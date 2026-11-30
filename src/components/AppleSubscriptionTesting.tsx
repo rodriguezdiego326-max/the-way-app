@@ -35,6 +35,7 @@ export default function AppleSubscriptionTesting() {
     <h2 className="font-serif text-xl text-ivory-100">{t('Apple subscription testing', 'Pruebas de suscripción de Apple')}</h2>
     <p className="text-sm text-ivory-300">{t('App owner only · Apple Sandbox · No real charges. This checks checkout and signed transactions; it does not change anyone’s access. Your free access remains in place.', 'Solo el propietario · Sandbox de Apple · Sin cargos reales. Verifica compras y transacciones firmadas; no cambia el acceso de nadie. Tu acceso gratuito se mantiene.')}</p>
     <p className="text-sm text-ivory-300">{t('Apple controls trial eligibility and sandbox renewal timing. A pending purchase requires approval. Return here and refresh after approval, cancellation, or renewal.', 'Apple controla la elegibilidad de la prueba y los tiempos de renovación del sandbox. Una compra pendiente requiere aprobación. Regresa y actualiza después de aprobar, cancelar o renovar.')}</p>
+    <p className="text-sm text-ivory-300">{t('Loading plans may ask you to sign in to Apple to verify this TestFlight installation. Loading plans does not start a purchase.', 'Al cargar los planes, Apple puede pedirte que inicies sesión para verificar esta instalación de TestFlight. Cargar los planes no inicia ninguna compra.')}</p>
     <div className="flex flex-wrap gap-2">
       <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => {
         setSelected(null); setProducts([]); const rows = await loadAppleProducts(); setProducts(rows);
