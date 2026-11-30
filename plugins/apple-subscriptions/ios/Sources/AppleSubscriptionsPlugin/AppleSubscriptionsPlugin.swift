@@ -46,8 +46,10 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     @objc func products(_ call: CAPPluginCall) {
         Task {
+            var stage = "sandbox_check"
             do {
                 try await requireSandbox()
+                stage = "product_lookup"
                 let products = try await Product.products(for: productIDs)
                 var rows: [[String: Any]] = []
                 for product in products where product.type == .autoRenewable {
@@ -62,7 +64,12 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     rows.append(row)
                 }
                 call.resolve(["environment": "Sandbox", "products": rows])
-            } catch { call.reject(error.localizedDescription) }
+            } catch {
+                // Only stable stage/domain/code metadata; never receipts or account details.
+                let nativeError = error as NSError
+                let domain = nativeError.domain.filter { $0.isLetter || $0.isNumber || $0 == "." || $0 == "_" }
+                call.reject(error.localizedDescription, "apple_plans_\(stage):\(domain.prefix(80)):\(nativeError.code)")
+            }
         }
     }
     @objc func purchase(_ call: CAPPluginCall) {
