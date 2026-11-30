@@ -10,6 +10,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "AppleSubscriptions"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "products", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "checkSandbox", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "transactions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
@@ -59,13 +60,44 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         init(_ message: String) { self.message = message }
         var errorDescription: String? { message }
     }
-    @objc func products(_ call: CAPPluginCall) {
+    private func reject(_ call: CAPPluginCall, _ error: Error, stage: String) {
+        // Bounded metadata only: do not expose descriptions, URLs, receipts or account data.
+        var reason = "native"
+        var underlying: Error?
+        if #available(iOS 16.0, *), let storeError = error as? StoreKitError {
+            switch storeError {
+            case .unknown: reason = "unknown"
+            case .userCancelled: reason = "cancelled"
+            case .networkError(let cause): reason = "network"; underlying = cause
+            case .systemError(let cause): reason = "system"; underlying = cause
+            case .notAvailableInStorefront: reason = "storefront"
+            case .notEntitled: reason = "not_entitled"
+            default: reason = "other_storekit"
+            }
+        }
+        func metadata(_ error: Error) -> String {
+            let native = error as NSError
+            let domain = native.domain.filter { "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._".contains($0) }
+            return "\(domain.prefix(80)):\(native.code)"
+        }
+        let cause = underlying ?? ((error as NSError).userInfo[NSUnderlyingErrorKey] as? Error)
+        let detail = cause.map { ":" + metadata($0) } ?? ""
+        call.reject((error as? Failure)?.message ?? "apple_operation_failed",
+                    "apple_\(stage)_\(reason):\(metadata(error))\(detail)")
+    }
+    @objc func checkSandbox(_ call: CAPPluginCall) {
         Task { @MainActor in
             var stage = "sandbox_check"
             do {
-                // Explicit Load Apple plans action only: refresh may prompt for Apple sign-in.
                 try await requireSandbox(onRefresh: { stage = "sandbox_refresh" })
-                stage = "product_lookup"
+                call.resolve(["environment": "Sandbox"])
+            } catch { reject(call, error, stage: stage) }
+        }
+    }
+    @objc func products(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            do {
+                // Product metadata is not a purchase or proof of the transaction environment.
                 let products = try await Product.products(for: productIDs)
                 var rows: [[String: Any]] = []
                 for product in products where product.type == .autoRenewable {
@@ -79,13 +111,8 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     }
                     rows.append(row)
                 }
-                call.resolve(["environment": "Sandbox", "products": rows])
-            } catch {
-                // Only stable stage/domain/code metadata; never receipts or account details.
-                let nativeError = error as NSError
-                let domain = nativeError.domain.filter { $0.isLetter || $0.isNumber || $0 == "." || $0 == "_" }
-                call.reject(error.localizedDescription, "apple_plans_\(stage):\(domain.prefix(80)):\(nativeError.code)")
-            }
+                call.resolve(["products": rows])
+            } catch { reject(call, error, stage: "plans_product_lookup") }
         }
     }
     @objc func purchase(_ call: CAPPluginCall) {
@@ -94,8 +121,10 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("invalid_purchase_request"); return
         }
         Task { @MainActor in
+            var stage = "purchase_sandbox_check"
             do {
                 try await requireSandbox() // Reject production BEFORE opening Apple's purchase sheet.
+                stage = "purchase_product_lookup"
                 guard let product = try await Product.products(for: [id]).first else { throw Failure("product_unavailable") }
                 guard let subscription = product.subscription,
                       let offer = subscription.introductoryOffer,
@@ -103,9 +132,12 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                       offer.period.unit == .week, offer.period.value == 1 else { throw Failure("trial_unavailable") }
                 let eligible = await subscription.isEligibleForIntroOffer
                 guard eligible else { throw Failure("trial_unavailable") }
+                stage = "purchase_checkout"
                 switch try await product.purchase(options: [.appAccountToken(token)]) {
                 case .success(let result):
+                    stage = "purchase_verification"
                     guard case .verified(let transaction) = result else { throw Failure("unverified_transaction") }
+                    guard #available(iOS 16.0, *), transaction.environment == .sandbox else { throw Failure("sandbox_required") }
                     guard transaction.appAccountToken == token else { throw Failure("account_mismatch") }
                     call.resolve(["status": "purchased", "signedTransaction": result.jwsRepresentation])
                     // Finish only after the server verifies this account and acknowledges the sample.
@@ -113,47 +145,46 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 case .pending: call.resolve(["status": "pending"])
                 @unknown default: throw Failure("unknown_purchase_result")
                 }
-            } catch { call.reject(error.localizedDescription) }
+            } catch { reject(call, error, stage: stage) }
         }
     }
     private func transactionSamples() async throws -> [String] {
-        try await requireSandbox()
+        guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
         var samples: [UInt64: String] = [:]
         for await result in Transaction.currentEntitlements {
-            if case .verified(let tx) = result, productIDs.contains(tx.productID) { samples[tx.id] = result.jwsRepresentation }
+            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox { samples[tx.id] = result.jwsRepresentation }
         }
         for await result in Transaction.unfinished {
-            if case .verified(let tx) = result, productIDs.contains(tx.productID) { samples[tx.id] = result.jwsRepresentation }
+            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox { samples[tx.id] = result.jwsRepresentation }
         }
         return Array(samples.values)
     }
     @objc func transactions(_ call: CAPPluginCall) {
         Task {
             do { call.resolve(["transactions": try await transactionSamples()]) }
-            catch { call.reject(error.localizedDescription) }
+            catch { reject(call, error, stage: "transactions") }
         }
     }
     @objc func restore(_ call: CAPPluginCall) {
         Task { @MainActor in
             do {
-                try await requireSandbox()
                 try await AppStore.sync() // Only from an explicit Restore button.
                 call.resolve(["transactions": try await transactionSamples()])
-            } catch { call.reject(error.localizedDescription) }
+            } catch { reject(call, error, stage: "restore") }
         }
     }
     @objc func finish(_ call: CAPPluginCall) {
         guard let rawID = call.getString("transactionId"), let id = UInt64(rawID) else { call.reject("invalid_transaction"); return }
         Task {
             do {
-                try await requireSandbox()
+                guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
                 for await result in Transaction.unfinished {
-                    if case .verified(let tx) = result, tx.id == id, productIDs.contains(tx.productID) {
+                    if case .verified(let tx) = result, tx.id == id, productIDs.contains(tx.productID), tx.environment == .sandbox {
                         await tx.finish(); break
                     }
                 }
                 call.resolve()
-            } catch { call.reject(error.localizedDescription) }
+            } catch { reject(call, error, stage: "finish") }
         }
     }
     @objc func manage(_ call: CAPPluginCall) {
@@ -163,7 +194,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let scene = self.bridge?.viewController?.view.window?.windowScene else { throw Failure("scene_unavailable") }
                 try await AppStore.showManageSubscriptions(in: scene)
                 call.resolve()
-            } catch { call.reject(error.localizedDescription) }
+            } catch { reject(call, error, stage: "manage") }
         }
     }
 }
