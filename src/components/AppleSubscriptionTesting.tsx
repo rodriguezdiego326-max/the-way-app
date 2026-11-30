@@ -15,16 +15,19 @@ export default function AppleSubscriptionTesting() {
   const title = (p: AppleProduct) => p.id.includes('.family.') ? t('Family', 'Familia') : 'Personal Plus';
   const interval = (p: AppleProduct) => p.id.endsWith('.annual') ? t('per year, billed annually', 'al año, con pago anual') : t('per month', 'al mes');
   const hasWeekTrial = (p: AppleProduct) => p.eligibleForIntro && p.trialValue === 1 && p.trialUnit === 'week';
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, loadingPlans = false) => {
     if (locked.current) return;
     locked.current = true; setBusy(true); setError(''); setMessage('');
     try { await action(); }
     catch (err) {
-      const code = err instanceof Error ? err.message : '';
+      const failure = err && typeof err === 'object' ? err as { message?: unknown; code?: unknown } : {};
+      const code = typeof failure.message === 'string' ? failure.message : '';
+      const diagnostic = typeof failure.code === 'string' && /^(apple_plans_[a-z_]+:[A-Za-z0-9._]{1,80}:-?\d+|UNIMPLEMENTED|UNAVAILABLE)$/.test(failure.code) ? failure.code : 'apple_plans_unknown';
       setError(code.includes('sandbox_required') ? t('Use the TestFlight build. Purchases are blocked in production.', 'Usa la versión de TestFlight. Las compras están bloqueadas en producción.')
         : code.includes('ios_16_required') || code.includes('ios_required') ? t('Use an iPhone with iOS 16 or later.', 'Usa un iPhone con iOS 16 o posterior.')
         : code.includes('app_owner_required') ? t('Only the signed-in app owner can run this test.', 'Solo el propietario de la aplicación puede realizar esta prueba.')
         : code.includes('trial_unavailable') ? t('Apple no longer confirms a seven-day trial. Reload the plans or use a fresh sandbox test account.', 'Apple ya no confirma una prueba de siete días. Recarga los planes o usa una nueva cuenta de prueba sandbox.')
+        : loadingPlans ? `${t('Unable to load Apple plans. No purchase was started. Diagnostic:', 'No se pudieron cargar los planes de Apple. No se inició ninguna compra. Diagnóstico:')} ${diagnostic}`
         : t('Could not complete the test. Check your connection and retry. An unverified purchase will stay pending for verification; do not purchase again. Use Refresh purchases.', 'No se pudo completar la prueba. Revisa tu conexión y vuelve a intentarlo. Una compra sin verificar quedará pendiente; no vuelvas a comprar. Usa Actualizar compras.'));
     } finally { locked.current = false; setBusy(false); }
   };
@@ -36,7 +39,7 @@ export default function AppleSubscriptionTesting() {
       <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => {
         setSelected(null); setProducts([]); const rows = await loadAppleProducts(); setProducts(rows);
         if (!rows.length) setMessage(t('No products returned by Apple. Check product availability and Paid Apps agreement status in App Store Connect.', 'Apple no devolvió productos. Revisa su disponibilidad y el acuerdo de apps de pago en App Store Connect.'));
-      })}>{t('Load Apple plans', 'Cargar planes de Apple')}</button>
+      }, true)}>{t('Load Apple plans', 'Cargar planes de Apple')}</button>
       <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => {
         setSamples([]); const rows = await restoreAppleSamples(false); setSamples(rows);
         setMessage(rows.length ? t('Purchase samples verified.', 'Muestras de compra verificadas.') : t('No current or unfinished purchases.', 'No hay compras actuales ni pendientes.'));
