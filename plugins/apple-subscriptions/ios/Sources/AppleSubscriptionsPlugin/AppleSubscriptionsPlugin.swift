@@ -31,9 +31,24 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     deinit { updates?.cancel() }
 
-    private func requireSandbox() async throws {
+    private func requireSandbox(onRefresh: (() -> Void)? = nil) async throws {
         guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
-        guard case .verified(let app) = try await AppTransaction.shared,
+        var result: VerificationResult<AppTransaction>
+        var refreshed = false
+        do {
+            result = try await AppTransaction.shared
+        } catch {
+            guard let onRefresh = onRefresh else { throw error }
+            onRefresh()
+            result = try await AppTransaction.refresh()
+            refreshed = true
+        }
+        if case .unverified = result, !refreshed, let onRefresh = onRefresh {
+            onRefresh()
+            result = try await AppTransaction.refresh()
+        }
+        // Never trust an unverified result or infer sandbox from a receipt filename.
+        guard case .verified(let app) = result,
               app.environment == .sandbox,
               app.bundleID == "com.rfgforge.solapath" else {
             throw Failure("sandbox_required")
@@ -45,10 +60,11 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         var errorDescription: String? { message }
     }
     @objc func products(_ call: CAPPluginCall) {
-        Task {
+        Task { @MainActor in
             var stage = "sandbox_check"
             do {
-                try await requireSandbox()
+                // Explicit Load Apple plans action only: refresh may prompt for Apple sign-in.
+                try await requireSandbox(onRefresh: { stage = "sandbox_refresh" })
                 stage = "product_lookup"
                 let products = try await Product.products(for: productIDs)
                 var rows: [[String: Any]] = []
