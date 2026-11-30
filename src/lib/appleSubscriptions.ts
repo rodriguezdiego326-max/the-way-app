@@ -5,7 +5,8 @@ import { getAppAdminRole } from '@/lib/appAdminEngine';
 export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; trialValue?: number; trialUnit?: string };
 export type VerifiedAppleSample = { verified: true; environment: 'Sandbox'; grantsAccess: false; transactionId: string; productId: string; expiresAt: string; state: 'active_sample' | 'expired' | 'revoked' | 'superseded' };
 const native = registerPlugin<{
-  products(): Promise<{ environment: string; products: AppleProduct[] }>;
+  products(): Promise<{ products: AppleProduct[] }>;
+  checkSandbox(): Promise<{ environment: string }>;
   purchase(options: { productId: string; accountToken: string }): Promise<{ status: string; signedTransaction?: string }>;
   transactions(): Promise<{ transactions: string[] }>;
   restore(): Promise<{ transactions: string[] }>;
@@ -22,8 +23,16 @@ async function requireOwner() {
 export async function loadAppleProducts() {
   await requireOwner();
   const result = await native.products();
-  if (result.environment !== 'Sandbox') throw new Error('sandbox_required');
   return result.products;
+}
+export async function verifyAppleTestEnvironment() {
+  await requireOwner();
+  const result = await native.checkSandbox();
+  if (result.environment !== 'Sandbox') throw new Error('sandbox_required');
+}
+export function appleDiagnostic(error: unknown) {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  return typeof code === 'string' && /^(apple_[a-z_]+:[A-Za-z0-9._]{1,80}:-?\d+(?::[A-Za-z0-9._]{1,80}:-?\d+)?|UNIMPLEMENTED|UNAVAILABLE)$/.test(code) ? code : 'apple_diagnostic_unavailable';
 }
 async function verifySample(signedTransaction: string): Promise<VerifiedAppleSample> {
   const { data, error } = await supabase.functions.invoke('apple-subscription-sandbox', { body: { signedTransaction } });
