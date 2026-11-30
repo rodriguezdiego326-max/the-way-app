@@ -56,9 +56,13 @@ test('real Apple verifier rejects a forged or unsigned transaction', async () =>
   ]) await assert.rejects(() => verifier.verifyAndDecodeTransaction(token));
 });
 
-async function clientHarness({ role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false } = {}) {
-  const counts = { purchase: 0, finish: 0, verify: 0 };
+async function clientHarness({ role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox' } = {}) {
+  const counts = { purchase: 0, finish: 0, verify: 0, products: 0, sandbox: 0, transactions: 0, restore: 0 };
   const native = {
+    products: async () => { counts.products++; return { products: [{ id: sample.productId, price: '$5.99' }] }; },
+    checkSandbox: async () => { counts.sandbox++; if (sandboxError) throw { code: 'apple_sandbox_refresh_unknown:StoreKit.StoreKitError:1' }; return { environment }; },
+    transactions: async () => { counts.transactions++; return { transactions: [] }; },
+    restore: async () => { counts.restore++; return { transactions: ['sample'] }; },
     purchase: async () => { counts.purchase++; return { status, signedTransaction: 'sample' }; },
     finish: async () => { counts.finish++; },
   };
@@ -99,4 +103,42 @@ test('verified sandbox sample is acknowledged and finished without granting acce
   const result = await module.testApplePurchase(sample.productId);
   assert.equal(result.status, 'verified'); assert.equal(result.samples[0].grantsAccess, false);
   assert.equal(counts.finish, 1);
+});
+test('catalog can load independently while Apple app verification fails', async () => {
+  const { module, counts } = await clientHarness({ sandboxError: true });
+  await assert.rejects(() => module.verifyAppleTestEnvironment());
+  const products = await module.loadAppleProducts();
+  assert.equal(products[0].price, '$5.99');
+  assert.equal(counts.sandbox, 1); assert.equal(counts.products, 1); assert.equal(counts.purchase, 0);
+});
+test('environment check rejects production and unknown responses', async () => {
+  for (const environment of ['Production', '', 'Xcode']) {
+    const { module } = await clientHarness({ environment });
+    await assert.rejects(() => module.verifyAppleTestEnvironment(), /sandbox_required/);
+  }
+});
+test('catalog, environment and history are all owner and iOS restricted', async () => {
+  for (const options of [{ role: 'APP_ADMIN' }, { role: null }, { platform: 'web' }]) {
+    const { module, counts } = await clientHarness(options);
+    for (const action of [module.loadAppleProducts, module.verifyAppleTestEnvironment, () => module.restoreAppleSamples(false), () => module.restoreAppleSamples(true)]) await assert.rejects(action);
+    assert.equal(counts.products + counts.sandbox + counts.transactions + counts.restore, 0);
+  }
+});
+test('history refresh with no purchases does not claim a pending transaction', async () => {
+  const { module, counts } = await clientHarness({ sandboxError: true });
+  assert.deepEqual(await module.restoreAppleSamples(false), []);
+  assert.equal(counts.sandbox + counts.purchase + counts.finish + counts.verify, 0);
+});
+test('restored samples must still pass server verification before finish', async () => {
+  const { module, counts } = await clientHarness({ verificationError: true });
+  await assert.rejects(() => module.restoreAppleSamples(true), /verification_failed/);
+  assert.equal(counts.verify, 1); assert.equal(counts.finish, 0);
+});
+test('diagnostics accept bounded metadata but never arbitrary native text', async () => {
+  const { module } = await clientHarness();
+  const safe = 'apple_restore_system:StoreKit.StoreKitError:1:ASDErrorDomain:500';
+  assert.equal(module.appleDiagnostic({ code: safe }), safe);
+  for (const code of ['account=user@example.com', safe + '\nprivate text', 'apple_restore:' + 'a'.repeat(81) + ':1', 'apple_restore:Error:1:https://private.test:1']) {
+    assert.equal(module.appleDiagnostic({ code }), 'apple_diagnostic_unavailable');
+  }
 });
