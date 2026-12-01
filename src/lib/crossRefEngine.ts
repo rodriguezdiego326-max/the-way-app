@@ -13,12 +13,13 @@
  * translations (WEB, RV1909).
  */
 
+import { fetchJsonAsset } from './jsonAsset';
+
 export interface CrossReference {
   target: string;
   rank: number;
 }
 
-const crossRefModules = import.meta.glob('../data/crossrefs/*.json');
 const crossRefCache = new Map<string, CrossReference[]>();
 const bookChunkCache = new Map<string, Record<string, CrossReference[]>>();
 
@@ -56,15 +57,7 @@ async function loadBookChunk(book: string): Promise<Record<string, CrossReferenc
   const cached = bookChunkCache.get(fileId);
   if (cached) return cached;
 
-  const globKey = `../data/crossrefs/${fileId}.json`;
-  const loader = crossRefModules[globKey];
-  if (!loader) {
-    bookChunkCache.set(fileId, {});
-    return {};
-  }
-
-  const mod = await loader() as Record<string, unknown>;
-  const data = (mod.default ?? mod) as unknown as Record<string, CrossReference[]>;
+  const data = await fetchJsonAsset<Record<string, CrossReference[]>>(`crossrefs/${fileId}.json`);
   bookChunkCache.set(fileId, data);
   return data;
 }

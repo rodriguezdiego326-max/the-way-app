@@ -1,7 +1,6 @@
 import type { BibleProvider } from './bibleProvider';
 import type { BibleChapter, BibleTranslation, BibleVerse } from './bibleTypes';
-
-const rv1909Modules = import.meta.glob('../data/bible/rv1909/*.json');
+import { fetchJsonAsset } from './jsonAsset';
 
 const FILE_MAP: Record<string, string> = {
   'Genesis': 'gen', 'Exodus': 'exo', 'Leviticus': 'lev',
@@ -42,12 +41,7 @@ async function loadBook(book: string): Promise<RV1909BookData> {
   const fileKey = FILE_MAP[book];
   if (!fileKey) throw new Error(`Unknown Bible book: ${book}`);
 
-  const globKey = `../data/bible/rv1909/${fileKey}.json`;
-  const loader = rv1909Modules[globKey];
-  if (!loader) throw new Error(`RV1909 data not found for: ${book}`);
-
-  const mod = await loader() as Record<string, unknown>;
-  const data = (mod.default ?? mod) as unknown as RV1909BookData;
+  const data = await fetchJsonAsset<RV1909BookData>(`bible/rv1909/${fileKey}.json`);
   bookCache.set(book, data);
   return data;
 }

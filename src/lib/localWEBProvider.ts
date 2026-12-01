@@ -1,7 +1,6 @@
 import type { BibleProvider } from './bibleProvider';
 import type { BibleChapter, BibleTranslation, BibleVerse } from './bibleTypes';
-
-const webBibleModules = import.meta.glob('../data/bible/web/*.json');
+import { fetchJsonAsset } from './jsonAsset';
 
 const FILE_MAP: Record<string, string> = {
   'Genesis': 'genesis', 'Exodus': 'exodus', 'Leviticus': 'leviticus',
@@ -45,12 +44,7 @@ async function loadBook(book: string): Promise<WEBBookData> {
   const fileKey = FILE_MAP[book];
   if (!fileKey) throw new Error(`Unknown Bible book: ${book}`);
 
-  const globKey = `../data/bible/web/${fileKey}.json`;
-  const loader = webBibleModules[globKey];
-  if (!loader) throw new Error(`Bible data not found for: ${book}`);
-
-  const mod = await loader() as Record<string, unknown>;
-  const data = (mod.default ?? mod) as unknown as WEBBookData;
+  const data = await fetchJsonAsset<WEBBookData>(`bible/web/${fileKey}.json`);
   bookCache.set(book, data);
   return data;
 }
