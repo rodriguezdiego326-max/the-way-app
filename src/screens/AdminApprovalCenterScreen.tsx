@@ -1,5 +1,6 @@
 import TranslationUsageAdmin from '@/components/TranslationUsageAdmin';
 import AppleSubscriptionTesting from '@/components/AppleSubscriptionTesting';
+import ComplimentaryAccessAdmin from '@/components/ComplimentaryAccessAdmin';
 import { useLanguage } from '@/lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Ban, BookOpen, Check, History, RefreshCw, ShieldCheck, Trash2, UserCheck, X, XCircle } from 'lucide-react';
@@ -218,7 +219,12 @@ export default function AdminApprovalCenterScreen({ currentProfileId, onBack }: 
 
             {tab === 'translation' && adminRole === 'APP_OWNER' && <TranslationUsageAdmin />}
             {adminRole === 'APP_OWNER' && <button className="btn-secondary w-full mb-5" onClick={() => setTab('subscriptions')}>{language === 'es' ? 'Pruebas de suscripción de Apple' : 'Apple subscription testing'}</button>}
-            {tab === 'subscriptions' && adminRole === 'APP_OWNER' && <AppleSubscriptionTesting />}
+            {tab === 'subscriptions' && adminRole === 'APP_OWNER' && (
+              <>
+                <AppleSubscriptionTesting />
+                <div className="mt-5"><ComplimentaryAccessAdmin /></div>
+              </>
+            )}
 
             {tab === 'pending' && (
               <section>
