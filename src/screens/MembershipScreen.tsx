@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react';
+import { X, Check } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
+import { useLanguage } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase';
+import { loadMembershipProducts, type AppleProduct } from '@/lib/appleSubscriptions';
+import { openPrivacyPolicy } from '@/lib/privacyConfig';
+
+type Access = { owner: boolean; subscription: boolean; translation: boolean };
+export default function MembershipScreen({ onBack }: { onBack: () => void }) {
+  const { language } = useLanguage();
+  const es = language === 'es';
+  const text = (en: string, spanish: string) => es ? spanish : en;
+  const [annual, setAnnual] = useState(false);
+  const [products, setProducts] = useState<AppleProduct[]>([]);
+  const [access, setAccess] = useState<Access | null>(null);
+  const [accessError, setAccessError] = useState(false);
+  const [priceError, setPriceError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [linkError, setLinkError] = useState(false);
+  const ios = Capacitor.getPlatform() === 'ios';
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setAccess(null); setProducts([]); setAccessError(false); setPriceError(false);
+    const status = Promise.resolve(supabase.rpc('get_my_membership_preview_status').abortSignal(AbortSignal.timeout(15000))).then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data || ['owner', 'subscription', 'translation'].some(key => typeof data[key] !== 'boolean')) setAccessError(true);
+      else setAccess(data as Access);
+    }).catch(() => { if (active) setAccessError(true); });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => { if (ios) timer = setTimeout(() => reject(new Error('catalog_timeout')), 15000); });
+    const catalog = ios ? Promise.race([loadMembershipProducts(), timeout]).then(rows => { if (active) setProducts(rows); }).catch(() => { if (active) setPriceError(true); }) : Promise.resolve();
+    Promise.allSettled([status, catalog]).then(() => { clearTimeout(timer); if (active) setLoading(false); });
+    return () => { active = false; clearTimeout(timer); };
+  }, [attempt, ios]);
+  const open = async (url: string) => {
+    setLinkError(false);
+    try { await Browser.open({ url }); } catch { setLinkError(true); }
+  };
+  return <div className="app-container bg-ink-950 bg-parchment min-h-screen nav-safe-padding">
+    <header className="px-6 pt-14 safe-top flex items-center justify-between">
+      <button type="button" onClick={onBack} className="btn-ghost" aria-label={text('Back to profile', 'Volver al perfil')}><X size={20} /></button>
+      <p className="ui-label">{text('Membership', 'Membresía')}</p><span className="w-10" />
+    </header>
+    <main className="px-6 py-6 space-y-5">
+      <h1 className="font-serif text-3xl text-ivory-50">{text('Grow in faith, together.', 'Crezcan juntos en la fe.')}</h1>
+      <section className="premium-card p-5 space-y-3" aria-live="polite">
+        <h2 className="font-medium text-ivory-100">{text('Your access', 'Tu acceso')}</h2>
+        <p className="text-sm text-ivory-300">{accessError ? text('We could not confirm your access. Please retry.', 'No pudimos confirmar tu acceso. Inténtalo de nuevo.') : !access ? text('Checking your access…', 'Consultando tu acceso…') : access.owner ? text('App owner · Full complimentary access', 'Propietario de la aplicación · Acceso completo gratuito') : access.subscription ? text('Complimentary personal subscription access', 'Acceso gratuito a la suscripción personal') : text('No personal subscription grant on file.', 'No hay una concesión de suscripción personal registrada.')}</p>
+        {access && !access.owner && access.translation && <p className="text-sm text-ivory-300">{text('Complimentary translation access', 'Acceso gratuito a la traducción')}</p>}
+        <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>
+        {(access?.owner || access?.subscription || access?.translation) && <p className="text-sm text-ivory-300">{text('Complimentary access does not automatically become paid and does not cancel an existing Apple subscription.', 'El acceso gratuito no se convierte automáticamente en acceso de pago ni cancela una suscripción existente de Apple.')}</p>}
+        <p className="text-xs text-ivory-500">{text('Church grants cover the church’s plan, not members’ personal subscriptions.', 'Las concesiones para iglesias cubren el plan de la iglesia, no las suscripciones personales de sus miembros.')}</p>
+      </section>
+      <h2 className="font-serif text-2xl text-ivory-100">{text('Upcoming plans', 'Próximos planes')}</h2>
+      <div className="grid grid-cols-2 gap-2" aria-label={text('Billing interval', 'Período de facturación')}>
+        {[false, true].map(value => <button type="button" key={String(value)} aria-pressed={annual === value} onClick={() => setAnnual(value)} className={`p-3 rounded-xl border text-sm ${annual === value ? 'border-gold-400 bg-gold-500/10 text-ivory-100' : 'border-ink-700 text-ivory-300'}`}>{value ? text('Yearly', 'Anual') : text('Monthly', 'Mensual')}</button>)}
+      </div>
+      <section className="premium-card p-5 space-y-2">
+        <h3 className="font-serif text-2xl text-ivory-100">{text('Free', 'Gratis')}</h3>
+        <p className="text-sm text-ivory-300">{text('Bible reading, personal prayer, manual sermon notes, and participation in features provided by your church.', 'Lectura de la Biblia, oración personal, notas manuales de sermones y participación en las funciones que ofrece tu iglesia.')}</p>
+      </section>
+      {(['plus', 'family'] as const).map(plan => {
+        const product = products.find(p => p.id === `com.rfgforge.solapath.${plan}.${annual ? 'annual' : 'monthly'}`);
+        const trial = product?.eligibleForIntro === true && ((product.trialUnit === 'week' && product.trialValue === 1) || (product.trialUnit === 'day' && product.trialValue === 7));
+        const benefits = plan === 'plus' ? [text('Personalized discipleship and Ask SOLAPATH', 'Discipulado personalizado y Pregunta a SOLAPATH'), text('Advanced study and REACH', 'Estudio avanzado y ALCANCE')] : [text('Personal Plus for two adults', 'Personal Plus para dos adultos'), text('Shared family discipleship and catechism', 'Discipulado familiar compartido y catecismo'), text('Parent-guided child profiles', 'Perfiles infantiles guiados por los padres')];
+        return <section key={plan} className="premium-card p-5 space-y-3">
+          <h3 className="font-serif text-2xl text-ivory-100">{plan === 'plus' ? 'Personal Plus' : text('Family', 'Familia')}</h3>
+          <p className="text-ivory-100 font-medium">{product ? `${product.price} ${annual ? text('per year, billed annually', 'al año, con cobro anual') : text('per month', 'al mes')}` : loading ? text('Loading price…', 'Cargando precio…') : text('Price unavailable', 'Precio no disponible')}</p>
+          <ul className="space-y-2 text-sm text-ivory-300">{benefits.map(benefit => <li key={benefit} className="flex gap-2"><Check size={16} className="shrink-0 text-gold-300 mt-0.5" />{benefit}</li>)}</ul>
+          <p className="text-sm text-ivory-300">{trial ? text('Apple currently reports eligibility for a seven-day free trial. Eligibility will be checked again when subscriptions become available.', 'Apple indica actualmente que puedes recibir una prueba gratuita de siete días. Se comprobará de nuevo cuando estén disponibles las suscripciones.') : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.')}</p>
+          <button type="button" disabled className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 cursor-not-allowed">{text('Subscriptions coming soon', 'Suscripciones próximamente')}</button>
+        </section>;
+      })}
+      <p className="text-sm text-ivory-300">{text('Live translation is separate from these paid plans. Church membership permissions remain separate from personal subscriptions.', 'La traducción en vivo es independiente de estos planes de pago. Los permisos de membresía de la iglesia son independientes de las suscripciones personales.')}</p>
+      {(!ios || priceError) && <p role="status" className="text-sm text-ivory-300">{ios ? text('Apple prices could not be loaded. You can retry below.', 'No se pudieron cargar los precios de Apple. Puedes volver a intentarlo abajo.') : text('Apple prices are available in the iPhone app.', 'Los precios de Apple están disponibles en la aplicación para iPhone.')}</p>}
+      <button type="button" className="btn-secondary" disabled={loading} onClick={() => setAttempt(n => n + 1)}>{text('Refresh plan details', 'Actualizar detalles de los planes')}</button>
+      <section className="premium-card p-5 space-y-3">
+        <h2 className="font-medium text-ivory-100">{text('Purchase management', 'Administración de compras')}</h2>
+        <button type="button" disabled className="btn-secondary text-ivory-300">{text('Restore purchases — coming soon', 'Restaurar compras — próximamente')}</button>
+        <p className="text-sm text-ivory-300">{text('Purchase restoration in SOLAPATH will be available when memberships launch. You can review existing Apple subscriptions with Apple.', 'La restauración de compras en SOLAPATH estará disponible cuando se lancen las membresías. Puedes consultar las suscripciones existentes de Apple con Apple.')}</p>
+        <button type="button" className="btn-secondary" onClick={() => void open('https://apps.apple.com/account/subscriptions')}>{text('Manage Apple subscriptions', 'Administrar suscripciones de Apple')}</button>
+      </section>
+      <div className="flex flex-wrap gap-4 text-sm">
+        <button type="button" className="underline text-ivory-300" onClick={() => void open('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')}>{text('Apple standard terms', 'Términos estándar de Apple')}</button>
+        <button type="button" className="underline text-ivory-300" onClick={() => void openPrivacyPolicy()}>{text('Privacy policy', 'Política de privacidad')}</button>
+      </div>
+      {linkError && <p role="alert" className="text-sm text-ivory-300">{text('Could not open the link. Please try again.', 'No se pudo abrir el enlace. Inténtalo de nuevo.')}</p>}
+    </main>
+  </div>;
+}

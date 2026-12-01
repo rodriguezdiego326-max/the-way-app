@@ -24,6 +24,7 @@
     "test:church-choices": "node --test scripts/test-church-choices.mjs",
     "test:church-membership": "node --test scripts/test-church-membership.mjs",
     "test:founding-churches": "node --test scripts/test-founding-churches.mjs",
+    "test:membership": "node --test scripts/test-membership-status.mjs scripts/test-membership-ui.mjs",
     "test:apple-sandbox": "node --test scripts/test-apple-sandbox.mjs"
   },
   "dependencies": {

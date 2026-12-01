@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Heart, Scroll, X, ChevronRight, Pencil } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import MembershipScreen from '@/screens/MembershipScreen';
 import ProfileEditor from '@/components/ProfileEditor';
 import { PrayersList, ReflectionsList, WalksList } from '@/components/WalkHistoryLists';
 import type { Profile, LifeStage, LifeArea, GrowthArea, TheologicalDepth } from '@/lib/types';
@@ -43,6 +44,7 @@ const historyConfig: Record<HistoryKind, { title: string; icon: typeof BookOpen;
 
 export default function ProfileHubScreen({ profile, onBack, onProfileUpdate }: ProfileHubScreenProps) {
   const { t } = useLanguage();
+  const [membership, setMembership] = useState(false);
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState<HistoryKind | null>(null);
   const [walkCount, setWalkCount] = useState(0);
@@ -72,6 +74,8 @@ export default function ProfileHubScreen({ profile, onBack, onProfileUpdate }: P
   useEffect(() => {
     loadStats();
   }, [loadStats, profile]);
+
+  if (membership) return <MembershipScreen onBack={() => setMembership(false)} />;
 
   if (editing) {
     return (
@@ -160,6 +164,14 @@ export default function ProfileHubScreen({ profile, onBack, onProfileUpdate }: P
           <div className="flex-1">
             <p className="text-ivory-100 font-medium text-sm">{t('Edit Profile')}</p>
             <p className="text-ivory-600 text-xs">{t('Name · Season · Study · Time · Translation')}</p>
+          </div>
+          <ChevronRight size={16} className="text-ivory-600 shrink-0" />
+        </button>
+        <button type="button" onClick={() => setMembership(true)} className="premium-card p-4 mt-3 w-full flex items-center gap-3 text-left">
+          <BookOpen size={20} className="text-gold-300 shrink-0" />
+          <div className="flex-1">
+            <p className="text-ivory-100 font-medium text-sm">{t('Membership')}</p>
+            <p className="text-ivory-600 text-xs">{t('Your access and upcoming plans')}</p>
           </div>
           <ChevronRight size={16} className="text-ivory-600 shrink-0" />
         </button>

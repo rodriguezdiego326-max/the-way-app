@@ -25,6 +25,14 @@ export async function loadAppleProducts() {
   const result = await native.products();
   return result.products;
 }
+// Read-only customer catalog. Purchase/restore test functions remain owner-only.
+export async function loadMembershipProducts() {
+  if (Capacitor.getPlatform() !== 'ios') throw new Error('ios_required');
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('sign_in_required');
+  const result = await native.products();
+  return result.products.filter(product => /^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/.test(product.id));
+}
 export async function verifyAppleTestEnvironment() {
   await requireOwner();
   const result = await native.checkSandbox();

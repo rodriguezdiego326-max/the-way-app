@@ -6,6 +6,8 @@ const STORAGE_KEY = 'solapath_ui_language';
 const SCRIPTURE_STORAGE_KEY = 'solapath_translation';
 
 const ES: Record<string, string> = {
+  'Membership': 'Membresía',
+  'Your access and upcoming plans': 'Tu acceso y próximos planes',
   // Paired microphone and USB mixer sender.
   "Pair church audio": "Vincular audio de la iglesia",
   "Paired audio": "Audio vinculado",

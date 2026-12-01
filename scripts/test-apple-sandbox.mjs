@@ -56,7 +56,7 @@ test('real Apple verifier rejects a forged or unsigned transaction', async () =>
   ]) await assert.rejects(() => verifier.verifyAndDecodeTransaction(token));
 });
 
-async function clientHarness({ role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox' } = {}) {
+async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox' } = {}) {
   const counts = { purchase: 0, finish: 0, verify: 0, products: 0, sandbox: 0, transactions: 0, restore: 0 };
   const native = {
     products: async () => { counts.products++; return { products: [{ id: sample.productId, price: '$5.99' }] }; },
@@ -67,7 +67,7 @@ async function clientHarness({ role = 'APP_OWNER', platform = 'ios', status = 'p
     finish: async () => { counts.finish++; },
   };
   const supabase = {
-    auth: { getSession: async () => ({ data: { session: { user: { id: owner } } } }) },
+    auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: owner } } : null } }) },
     functions: { invoke: async () => { counts.verify++; return verificationError ? { error: new Error('rejected') } : { data: describeVerifiedSample(sample, owner, now) }; } },
   };
   const key = `__appleTest${Math.random().toString(36).slice(2)}`;
@@ -141,4 +141,18 @@ test('diagnostics accept bounded metadata but never arbitrary native text', asyn
   for (const code of ['account=user@example.com', safe + '\nprivate text', 'apple_restore:' + 'a'.repeat(81) + ':1', 'apple_restore:Error:1:https://private.test:1']) {
     assert.equal(module.appleDiagnostic({ code }), 'apple_diagnostic_unavailable');
   }
+});
+
+test('regular members can preview prices without sandbox verification or purchases', async () => {
+ const { module, counts } = await clientHarness({role:null, sandboxError:true});
+ assert.equal((await module.loadMembershipProducts())[0].price, '$5.99');
+ assert.deepEqual(counts, {purchase:0,finish:0,verify:0,products:1,sandbox:0,transactions:0,restore:0});
+ await assert.rejects(() => module.testApplePurchase(sample.productId));
+});
+test('membership catalog requires signed-in iOS session', async () => {
+ for (const options of [{signedIn:false}, {platform:'web'}]) {
+  const {module,counts}=await clientHarness(options);
+  await assert.rejects(() => module.loadMembershipProducts());
+  assert.equal(counts.products,0);
+ }
 });

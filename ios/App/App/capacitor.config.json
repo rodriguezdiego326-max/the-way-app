@@ -43,6 +43,7 @@
 		"SharePlugin",
 		"SplashScreenPlugin",
 		"StatusBarPlugin",
+		"AppleSubscriptionsPlugin",
 		"ChurchSearchPlugin",
 		"SermonRecorderPlugin"
 	]
