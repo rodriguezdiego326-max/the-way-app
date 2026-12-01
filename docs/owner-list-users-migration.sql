@@ -1,6 +1,8 @@
 -- Owner user directory (read-only), for the website owner dashboard.
 -- Proposed SQL only — NOT applied. Presented for review.
 
+BEGIN;
+
 CREATE OR REPLACE FUNCTION public.owner_list_users(
   p_search text DEFAULT NULL,
   p_limit integer DEFAULT 50,
@@ -44,15 +46,16 @@ BEGIN
   RETURN QUERY
   SELECT
     u.id AS user_id,
-    p.display_name AS display_name,
+    (p.display_name)::text AS display_name,
     (u.email)::text AS email,
     (u.created_at)::timestamptz AS account_created_at,
-    p.app_language AS app_language,
+    (p.app_language)::text AS app_language,
     COALESCE(p.onboarding_completed, false) AS onboarding_completed,
     ARRAY(
-      SELECT DISTINCT g.scope
+      SELECT DISTINCT (g.scope)::text
       FROM private.complimentary_access g
       WHERE g.profile_id = u.id
+        AND g.church_id IS NULL
         AND g.active = true
         AND g.scope IN ('subscription', 'translation', 'full')
       ORDER BY 1
@@ -70,3 +73,5 @@ $function$;
 
 REVOKE EXECUTE ON FUNCTION public.owner_list_users(text, integer, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_list_users(text, integer, integer) TO authenticated;
+
+COMMIT;
