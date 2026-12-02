@@ -19,6 +19,9 @@ verify_jwt = false
 [functions.push-activity]
 verify_jwt = false
 
+[functions.push-onboarding-reminder]
+verify_jwt = false
+
 [functions.live-sermon-translation-session]
 verify_jwt = true
 
