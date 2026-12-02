@@ -24,7 +24,7 @@ Status: **Design only.** Nothing in this document has been implemented. No migra
 2. Durable, verified purchase-to-user linkage; unresolved purchases stay unresolved.
 3. Strict sandbox/production separation; sandbox never counts as revenue or grants paid access.
 4. Server-verified transaction and entitlement records (never trust client claims).
-5. Reliable notification ingestion (V2) with dedupe, ordering, retries, reconciliation.
+5. Reliable notification ingestion (V2) with dedupe, lineage-aware ordering, retries, reconciliation.
 6. Correct lifecycle handling: renewals, expiry, refunds, revocation, billing retry, grace period, renewal-off (access must survive to period end).
 7. Financial reporting separated from transactional data; original currency preserved; payouts reconciled from external reports only.
 8. Owner + aal2 protected reporting; no client access to service-role keys or raw receipts.
@@ -43,18 +43,20 @@ All in schema `private` (not exposed via PostgREST); access only through SECURIT
 - `user_id uuid NULL REFERENCES auth.users(id)` — NULL means **unresolved**, never guessed
 - `product_id text`, `event_type text` (purchase/renewal/expiration/refund/revocation/renewal_off/billing_retry/grace/grace_end), `event_at timestamptz`, `signed_date timestamptz`
 - `notification_id text` (dedupe key), `raw payload jsonb` (verified decode only; no raw client receipts)
-- `amount_microunis bigint NULL, currency char(3) NULL` — only when store reports it; NULL otherwise
+- `amount_micros bigint NULL, currency char(3) NULL` — only when store reports it; NULL otherwise
 - `ingested_at timestamptz default now()`
-- Unique `(store, environment, store_transaction_id, event_type, event_at)` or notification-id unique — exact key per store extension.
-- Index: `(user_id)`, `(store, environment, product_id, event_at)`, `notification_id` unique.
+- Unique `(store, environment, store_transaction_id, event_type)` for event dedupe; `notification_id` unique for notification dedupe.
+- Indexes: `(user_id)`, `(store, environment, product_id, event_at)`, `(original_transaction_id, signed_date)` for lineage ordering.
 
 **`private.store_entitlements`** — current paid-access state per user/product.
 - `id uuid PK`, `store text`, `environment text`, `user_id uuid NOT NULL`, `product_id text`
-- `status text CHECK (status IN ('active','grace','billing_retry','expired','refunded','revoked','canceled_pending_expiry'))`
+- `status text CHECK (status IN ('active','grace','expired','refunded','revoked','canceled_pending_expiry'))`
 - `paid_through timestamptz` — access survives until this even when status = `canceled_pending_expiry`
-- `will_renew boolean`, `auto_renew_product_id text NULL`, `last_transaction_id text`
+- `grace_through timestamptz NULL` — Apple-confirmed grace expiry; only set from an Apple-verified grace event
+- `will_renew boolean`, `auto_renew_product_id text NULL`, `last_transaction_id text`, `last_signed_date timestamptz` (per-entitlement ordering watermark)
 - `updated_at timestamptz`, unique `(store, environment, user_id, product_id)`
 - Sandbox and production entitlements are **separate rows**; production readers only ever see `environment='production'`.
+- Entitlement state is always **recomputable** from `store_transactions`; it is a derived cache, not the source of truth.
 
 **`private.store_customers`** — durable purchase-to-user linkage.
 - `store text`, `environment text`, `store_account_token uuid` (Apple appAccountToken = Supabase user id by construction at purchase time), `user_id uuid NULL`
@@ -90,30 +92,41 @@ Every transactional table carries `environment` in the key/predicate. Rules enfo
 ## 3. App Store Server Notifications V2
 
 **Endpoint:** new edge function `appstore-notifications` (public URL, no user JWT — Apple calls it).
-- **Authentication of Apple:** verify the `signedPayload` JWS with `SignedDataVerifier` (Production and Sandbox verifiers selected by the payload's environment field) plus Apple Root CA chain already pinned in `appleRoot.ts`. Reject anything that fails verification — never persist raw payload.
-- **Duplicate handling:** `notification_id` unique constraint; `ON CONFLICT DO NOTHING`; response 200 regardless so Apple stops retrying a stored event.
-- **Out-of-order events:** each event carries `signedDate`; the entitlement updater applies an event only if `signedDate` > the entitlement's `last_signed_date`; otherwise record it but skip state change. Transactions are always inserted (append-only ledger), entitlements are derived.
-- **Retries:** Apple retries on non-2xx. Endpoint is idempotent (dedupe above) and must respond fast; heavy work (reconciliation) happens in a queued table or later cron, not in the request path.
-- **Reconciliation:** nightly cron calls App Store Server API (transaction history + subscription status) for any subscription with no notification in N days and repairs entitlements; discrepancies logged to `report_import_log`-style audit.
+
+**Signature and trust chain.** Verify the `signedPayload` JWS with `SignedDataVerifier` from `@apple/app-store-server-library`, which performs full certificate-chain, expiry, and OCSP validation itself. Apple's official library documentation instructs downloading the root certificates found in the **Apple Root Certificates section of the Apple PKI site** (a set, not one certificate) and providing them as an array to the verifier; the library then validates that each JWS `x5c` chain terminates at one of those trusted roots. Current App Store JWS chains terminate at Apple Root CA — G3, but the design must not rely on that single fact: embed the documented set from the Apple PKI page (refreshing it if Apple updates it), not just the one pinned G3 certificate currently in `appleRoot.ts`. Before implementing notifications, re-check the Apple PKI page and pin the exact set with fingerprints recorded. (Verification status: Apple's library README, checked 2026-12-02 — see §6.)
+
+**Duplicate handling:** `notification_id` unique constraint; `ON CONFLICT DO NOTHING`; respond 200 regardless so Apple stops retrying a stored event. Events themselves are deduped by `(store, environment, store_transaction_id, event_type)`.
+
+**Out-of-order events — lineage-scoped, not global.** There is **no single global timestamp gate**. Ordering applies within a lineage: the subscription identified by `original_transaction_id` (and, within it, per transaction). Rules:
+- Every verified event is **retained** in `store_transactions`, even if stale for state purposes. Retention is never skipped.
+- When updating an entitlement, an event is applied only if its `signedDate` is newer than that entitlement's `last_signed_date` **for the same lineage** (`original_transaction_id` + product); otherwise it is recorded and skipped for state.
+- Apple-documented notification-type transitions (e.g. `EXPIRED` after `DID_RENEW` arriving late) are resolved by treating transactions as the ledger and recomputing entitlement state from the lineage's retained events, not by trusting arrival order.
+- **Ambiguous state is reconciled through the App Store Server API** (Get Subscription Status / transaction history) rather than guessed from notification arrival.
+
+**Retries:** Apple retries on non-2xx. The endpoint is idempotent (dedupe above), responds fast, and defers heavy work (reconciliation, report generation) out of the request path.
+
+**Reconciliation:** nightly cron calls the App Store Server API for any subscription with no notification in N days and repairs entitlements; discrepancies logged to an audit table.
 
 ## 4. Lifecycle mapping (Apple → entitlement)
+
+Access rule (production only): access exists iff **at least one verified, non-revoked, non-refunded entitlement for the user's product line still has valid paid coverage** — i.e. `status IN ('active') AND now < paid_through`, or `status = 'grace' AND now < grace_through` (grace valid only when confirmed by an Apple grace event). Billing retry alone does **not** extend access past `paid_through`; only Apple-confirmed grace-period coverage does. Refunds/revocations trigger a **recalculation across all of the user's current verified entitlements** for the affected product line — the affected transaction loses access, but unrelated valid purchases and complimentary access are untouched.
 
 | Event | Action |
 |---|---|
 | `PURCHASE` / `DID_RENEW` | upsert entitlement `active`, extend `paid_through = expiresDate` |
-| `EXPIRED` | status `expired` when `now > paid_through` |
-| `REFUND` (REVOKE) | status `refunded`/`revoked` with reason; access removed at once (Apple removed the right) |
-| `DID_FAIL_TO_RENEW` | `billing_retry`; still `active` until `paid_through` |
-| `GRACE_PERIOD` | `grace`; access continues; `paid_through` unchanged |
-| `DID_CHANGE_RENEWAL_PREF/STATUS` with auto-renew off | `canceled_pending_expiry`; **access survives to `paid_through`** |
+| `EXPIRED` | status `expired`; access ends when `paid_through` passes (event may arrive near that moment) |
+| `REFUND` / `REVOKE` | mark the **affected transaction** refunded/revoked with reason, then **recompute** the user's entitlement for that product from remaining verified transactions; unrelated valid purchases and complimentary access are unaffected |
+| `DID_FAIL_TO_RENEW` | `billing_retry`; access continues **only while `now < paid_through`**; retry alone never extends coverage |
+| `GRACE_PERIOD` / Apple-confirmed grace | `grace` with `grace_through` from the verified event; access continues through the confirmed grace window |
+| Grace ends without payment | status `expired` once both `paid_through` and `grace_through` have passed |
+| `DID_CHANGE_RENEWAL_STATUS` with auto-renew off | `canceled_pending_expiry`; **access survives to `paid_through`** |
 | Renewal re-enabled before expiry | back to `active` |
-| App access check | production environment, status `active`/`grace`/`billing_retry` AND `now < paid_through` |
 
-Renewal-off never cuts access early; refunds/revocations do.
+Turning off renewal never cuts access early; refunds/revocations remove only the affected transaction's contribution.
 
 ## 5. Reporting endpoints (owner + aal2)
 
-New SECURITY DEFINER functions following the `owner_portal_access()` gate (active APP_OWNER, `aal='aal2'`), all read-only, all in `private`-schema tables:
+New SECURITY DEFINER functions following the `owner_portal_access()` gate (active APP_OWNER, `aal='aal2'`), all read-only, all over `private`-schema tables:
 - `owner_subscription_status(p_environment)` — entitlement counts by status/product.
 - `owner_transaction_page(...)` — paginated verified transactions (like `owner_list_complimentary_access`), sandbox labeled "test only."
 - `owner_unresolved_purchases()` — linkage queue for `store_customers.unmatched_transaction_ids`.
@@ -125,9 +138,10 @@ New SECURITY DEFINER functions following the `owner_portal_access()` gate (activ
 
 | Item | Status |
 |---|---|
+| **Exact Apple root set to embed** — Apple's library docs say to download the root certificates from the Apple Root Certificates section of the Apple PKI site and pass the set to `SignedDataVerifier`. Current chains terminate at Apple Root CA — G3 (the certificate already pinned in `appleRoot.ts`, SHA256 `63343ABF…`), but the full documented set must be embedded and fingerprint-recorded at implementation time, in case Apple adds or rotates roots | **Partially known — pin the full documented set at implementation time** |
 | App Store Connect: enable App Store Server Notifications V2 (Production + Sandbox URLs) | **Unknown / user action** |
 | App Store Connect API key (issuer, key id, `.p8`) for Server API reconciliation | **Unknown — must be added as an edge secret; never in client** |
-| In-app purchase key / original transaction verification for Production verifier | **Unknown — needs App Store Connect setup** |
+| Production verifier environment / in-app purchase key setup | **Unknown — needs App Store Connect setup** |
 | Apple payout/financial report file access (App Store Connect → Payments) | Manual download initially; automation **unknown** |
 | Currency conversion method (if ever needed) | **Unknown by design** — not provided; never guessed |
 | Google Play service account + RTDN topic | Deferred; schema reserved, no code |
@@ -135,33 +149,143 @@ New SECURITY DEFINER functions following the `owner_portal_access()` gate (activ
 
 ## 7. Complimentary access separation
 
-`private.complimentary_access` remains the sole source of free access. Entitlement resolution for paid access checks paid tables only. No code path merges them; the dashboard shows them in separate sections with separate labels. `founding_church_slots` discounts remain pricing metadata and are not payments.
+`private.complimentary_access` remains the sole source of free access. Entitlement resolution for paid access checks paid tables only. No code path merges them; refund/revocation recalculation operates on paid entitlements only and can never revoke complimentary access. The dashboard shows them in separate sections with separate labels. `founding_church_slots` discounts remain pricing metadata and are not payments.
 
 ## 8. Staged rollout
 
-1. **Stage 1 (first implementation step):** sandbox persistence only — create core tables + `store_customers`, wire the *existing* sandbox diagnostic function to additionally persist verified samples as sandbox transactions (still `grantsAccess:false`, checkout still disabled). Deliverable: real verified sandbox data flowing into the ledger with zero user-facing change.
-2. **Stage 2:** App Store Server Notifications V2 (sandbox URL first), entitlement derivation, duplicate/ordering handling.
+1. **Stage 1 (first implementation step):** sandbox persistence only — see §9 proposal.
+2. **Stage 2:** App Store Server Notifications V2 (sandbox URL first), entitlement derivation, dedupe, lineage-aware ordering, Server API reconciliation.
 3. **Stage 3:** production verifier + production URL; enable entitlement checks behind a flag; enable real checkout in a TestFlight build only after Stage 3 verification passes.
 4. **Stage 4:** financial report import + payout reconciliation + owner reporting/CSV endpoints.
 5. **Stage 5:** Google Play schema extension.
 
-## 9. Meaningful tests (per stage)
+## 9. Stage 1 Proposal — SANDBOX PERSISTENCE ONLY (for review; not implemented)
 
-- Verifier rejects tampered JWS, wrong bundle, wrong environment, token mismatch (extend existing `scripts/test-apple-sandbox.mjs`).
-- Duplicate notification → single row. Out-of-order → older event never regresses newer entitlement. Renewal-off → `paid_through` unchanged, status `canceled_pending_expiry`; refund → immediate revoke.
-- Sandbox event never appears in production reporting; production entitlement read returns nothing for sandbox-only user.
-- Unmatched token lands in `unmatched_transaction_ids`, never assigned.
-- Financial import idempotent by row hash; cross-currency sum refuses without conversion method.
-- RLS/privilege test: anon and non-owner authenticated cannot read any new table; gated RPCs deny without aal2 (pattern proven by the complimentary-access migration).
+Scope: verified sandbox samples from the **existing** owner-gated diagnostic function are persisted, append-only, tied to the authenticated owner. `grantsAccess: false` preserved; public checkout stays disabled; no notifications, no production entitlements, no financial imports, no Google Play.
+
+### 9.1 Complete proposed SQL migration (single tracked migration)
+
+```sql
+/*
+# Stage 1: Sandbox Purchase Persistence (owner-only diagnostics)
+
+1. New Tables
+- `private.apple_sandbox_transactions`
+  - Append-only ledger of Apple SANDBOX transactions that the app owner
+    submitted and that passed full server-side signature verification.
+  - `id` uuid PK
+  - `transaction_id` text NOT NULL UNIQUE — Apple transactionId; makes repeat
+    submissions of the same transaction idempotent.
+  - `original_transaction_id` text NOT NULL — subscription lineage key.
+  - `user_id` uuid NOT NULL REFERENCES auth.users(id) — always the authenticated
+    caller; linkage is verified, never guessed.
+  - `app_account_token` uuid NOT NULL — decoded token; MUST equal user_id
+    (already enforced by policy.ts account_mismatch check before persisting).
+  - `product_id` text NOT NULL — one of the four known SOLAPATH product ids.
+  - `state` text NOT NULL CHECK in ('active_sample','expired','revoked','superseded')
+    — the diagnostic state from policy.ts describeVerifiedSample().
+  - `expires_at` timestamptz NOT NULL, `signed_date` timestamptz NOT NULL.
+  - `verified_at` timestamptz NOT NULL DEFAULT now().
+2. Security
+- RLS enabled. All privileges revoked from PUBLIC, anon, authenticated, service_role.
+- INSERT granted to `authenticated` with policy user_id = auth.uid(), so the edge
+  function's authenticated client can persist only rows for the calling owner.
+- SELECT granted to `authenticated` with policy user_id = auth.uid() (owner can
+  see only their own sandbox samples; the owner dashboard reads them through a
+  future owner+aal2 function, not the table).
+- No UPDATE/DELETE grants: append-only.
+3. Notes
+- Sandbox-only by name and by contract; nothing here grants app access
+  (grantsAccess stays false) and nothing here is revenue.
+- No top-level transaction control (tool wraps in a transaction).
+*/
+
+CREATE TABLE IF NOT EXISTS private.apple_sandbox_transactions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  transaction_id text NOT NULL UNIQUE,
+  original_transaction_id text NOT NULL,
+  user_id uuid NOT NULL REFERENCES auth.users(id),
+  app_account_token uuid NOT NULL,
+  product_id text NOT NULL,
+  state text NOT NULL CHECK (state IN ('active_sample','expired','revoked','superseded')),
+  expires_at timestamptz NOT NULL,
+  signed_date timestamptz NOT NULL,
+  verified_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS apple_sandbox_tx_user_idx
+  ON private.apple_sandbox_transactions(user_id, verified_at DESC);
+
+ALTER TABLE private.apple_sandbox_transactions ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON private.apple_sandbox_transactions
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP POLICY IF EXISTS "insert own sandbox transaction" ON private.apple_sandbox_transactions;
+CREATE POLICY "insert own sandbox transaction"
+  ON private.apple_sandbox_transactions FOR INSERT
+  TO authenticated
+  WITH CHECK (auth.uid() = user_id AND app_account_token = auth.uid());
+
+DROP POLICY IF EXISTS "select own sandbox transactions" ON private.apple_sandbox_transactions;
+CREATE POLICY "select own sandbox transactions"
+  ON private.apple_sandbox_transactions FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+GRANT INSERT, SELECT ON private.apple_sandbox_transactions TO authenticated;
+```
+
+### 9.2 Exact files/functions that would change
+
+| File | Change |
+|---|---|
+| `supabase/functions/apple-subscription-sandbox/index.ts` | After a successful `describeVerifiedSample(...)`, insert one row via the already-authenticated Supabase client (`client.from('apple_sandbox_transactions').insert({...})` using the decoded values), then add an optional `persisted: boolean` field to the JSON response. Everything else in the function (auth, role gate, body bounds, verification, `grantsAccess: false`) unchanged. The client-side `native.finish()` flow in `src/lib/appleSubscriptions.ts` is untouched. |
+| `supabase/functions/apple-subscription-sandbox/policy.ts` | **No change.** The existing account-token, bundle, environment, product, and date validation stays exactly as-is and remains the gate before persistence. |
+| `src/lib/appleSubscriptions.ts` | **No change required.** The client contract is unchanged (`verified`, `environment`, `grantsAccess`, `transactionId`, …); `persisted` is additive and ignored by the current UI. |
+| `supabase/migrations/<timestamp>_apple_sandbox_persistence.sql` | New tracked migration containing §9.1 verbatim. |
+| Deployed function | Redeploy `apple-subscription-sandbox` via the edge-function deploy tool (out of scope here). |
+
+### 9.3 How verified transactions are linked to the authenticated owner
+
+Linkage is **already verified, not new logic**: `policy.ts` rejects the sample with `account_mismatch` unless the decoded `appAccountToken` equals the calling user's id. Stage 1 therefore persists `user_id = auth.uid()` and `app_account_token = decoded token` only after that check passes, and the INSERT RLS policy re-asserts `auth.uid() = user_id AND app_account_token = auth.uid()` at the database layer as defense in depth. There is no guessing path: a sample that fails token match is never persisted anywhere. (The broader `store_customers` unresolved-purchase queue from §2.1 is a later stage; Stage 1 has no unmatched rows because the token must match to persist at all.)
+
+### 9.4 Idempotent handling of repeat submissions
+
+`transaction_id` is UNIQUE. Repeat submissions of the same signed transaction (re-run "Restore purchases", app restart, retry after timeout) resolve via `ON CONFLICT (transaction_id) DO NOTHING`. The response stays the same diagnostic shape either way; the ledger holds exactly one row per Apple transaction id. Repeated *distinct* transactions (renewal, repurchase) get their own rows keyed by their own `transaction_id` under the same `original_transaction_id` lineage — which is what later stages order events by.
+
+### 9.5 How production payloads are rejected
+
+Three independent layers, all pre-existing:
+1. The verifier is constructed with `Environment.SANDBOX` — a Production-signed JWS fails certificate/environment verification in `verifyAndDecodeTransaction` and the function returns `verification_failed`.
+2. `policy.ts` re-checks `tx.environment !== 'Sandbox'` → `sandbox_required`.
+3. The table is sandbox-only by name and by contract; nothing else can write to it (no other grants).
+
+### 9.6 How database write failures are reported
+
+- The verification response must never fail because persistence failed — the diagnostic value of the endpoint is preserved. On insert error, the function logs the Postgres error code/message server-side (no transaction contents, no user data) and returns the normal diagnostic body with `persisted: false`.
+- On success it returns `persisted: true`. The current client ignores the field, so the contract stays backward compatible.
+- A systematic failure (e.g. migration not yet applied) is visible as every response carrying `persisted: false` plus the server log, rather than as broken verification.
+
+### 9.7 Tests (extend `scripts/test-apple-sandbox.mjs` or add a sibling node test)
+
+1. **Invalid signature:** tamper the signed transaction JWS → endpoint returns `verification_failed`, nothing persisted.
+2. **Wrong bundle:** decoded payload with a foreign bundle id → rejected (`sandbox_required`/verification failure), nothing persisted.
+3. **Wrong product:** valid signature, product id outside the four allowed → `invalid_product`, nothing persisted.
+4. **Wrong account token:** `appAccountToken` ≠ caller id → `account_mismatch`, nothing persisted.
+5. **Duplicate transactions:** submit the same signed transaction twice (same signed JWS bytes, verified by a mocked verifier in the test harness) → the second insert hits the `transaction_id` unique constraint / `ON CONFLICT DO NOTHING`; ledger count stays 1; both responses succeed.
+6. **Sandbox isolation:** a Production-environment payload → rejected; the table contains zero production rows; `grantsAccess` is `false` in every response.
+7. **RLS (catalog checks + policy probe):** anon cannot INSERT/SELECT; authenticated user B cannot see or insert user A's rows; UPDATE/DELETE denied to all non-service roles.
+
+### 9.8 Explicitly out of scope for Stage 1
+
+App Store Server Notifications V2, production verification or entitlements, financial report imports, payouts, Google Play, checkout enablement, and any change to complimentary access (`grantsAccess: false` preserved; `private.complimentary_access` untouched).
 
 ## 10. Unknowns summary
 
-- Apple App Store Connect API credentials and notification URL registration (external, user-side).
+- Apple trust-root set for Production/Sandbox verifiers (see §6) — embed the full documented set from the Apple PKI page with fingerprints recorded, before Stage 2.
+- App Store Connect API credentials and notification URL registration (external, user-side).
 - Whether reports will be imported manually (file upload) or via API — affects Stage 4 shape.
 - Real tax/VAT treatment — out of scope; proceeds are taken from Apple's reports as-is.
 - Google Play product IDs, service account — deferred entirely.
 - Currency conversion policy — deliberately undefined; reports stay in original currency.
-
-## Smallest first implementation step
-
-Create the three core `private` tables (`store_transactions`, `store_entitlements`, `store_customers`) plus sandbox persistence in the existing owner-gated diagnostic function — while keeping checkout disabled, access unchanged, and no notification endpoint yet. This produces real verified sandbox data with the smallest blast radius.
