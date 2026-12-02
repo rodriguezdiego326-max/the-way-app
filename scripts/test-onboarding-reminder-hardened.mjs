@@ -14,7 +14,7 @@ const coreBundle = await build({
   format: 'esm',
   write: false,
 });
-const { runReminderPass, sanitizeCode, SANITIZE_FALLBACK, LEASE_SECONDS } =
+const { runReminderPass, sanitizeCode, SANITIZE_FALLBACK, LEASE_SECONDS, RpcTransportError } =
   await import('data:text/javascript;base64,' +
     Buffer.from(coreBundle.outputFiles[0].text).toString('base64'));
 
@@ -79,7 +79,7 @@ function makeDeps(overrides = {}) {
       calls.authorizeOptions = options;
       if (overrides.authorize) return overrides.authorize(deliveryId, attemptToken);
       return {
-        device_token: 'tok-' + deliveryId.slice(0, 4),
+        device_token: 'a'.repeat(64),
         environment: 'sandbox',
         device_timezone: 'America/Chicago',
         app_language: 'en',
@@ -126,8 +126,10 @@ test('sendApns receives the remaining budget snapshot taken after authorization'
 test('never starts authorization when less than the per-delivery minimum remains', async () => {
   const deps = makeDeps({
     claimRows: [claimRow()],
-    now: () => DEADLINE_MS + 1,
+    now: () => 0,
   });
+  const originalClaim = deps.claim;
+  deps.claim = async (...args) => { const rows = await originalClaim(...args); deps.now = () => DEADLINE_MS + 1; return rows; };
   const result = await runReminderPass(deps);
   assert.equal(result.status, 'stopped');
   assert.equal(result.stopped_reason, 'lease_deadline');
@@ -138,11 +140,12 @@ test('never starts authorization when less than the per-delivery minimum remains
 test('stops with lease_deadline when authorization consumed the budget (no APNs start)', async () => {
   const deps = makeDeps({ claimRows: [claimRow()], now: () => 0 });
   deps.authorize = async () => {
+    deps.calls.authorize++;
     // Once authorize RETURNS, the clock is past the deadline minus the
     // per-delivery minimum, so the pass must stop before any send.
     deps.now = () => DEADLINE_MS - 2_000;
     return {
-      device_token: 'tok', environment: 'sandbox',
+      device_token: 'a'.repeat(64), environment: 'sandbox',
       device_timezone: 'x', app_language: 'en', registration_version: 1,
     };
   };
@@ -211,12 +214,12 @@ test('sendApnsAlert passes the provided signal to the underlying fetch and abort
   let capturedSignal = null;
   await withFetchMock(async (url, init) => {
     capturedSignal = init.signal;
+    queueMicrotask(() => controller.abort());
     return new Promise((_, reject) => {
       init.signal.addEventListener('abort', () => reject(new Error('aborted')));
     });
   }, async () => {
     const promise = sendApnsAlert('sandbox', 'tok', 'apns-id-1', { aps: {} }, { signal: controller.signal });
-    controller.abort();
     const outcome = await promise;
     assert.ok(capturedSignal, 'signal was not forwarded to fetch');
     assert.equal(capturedSignal, controller.signal);
@@ -267,7 +270,9 @@ test('sendApnsAlert treats fetch rejection without a response as network_error (
 
 test('a send that completes AFTER the lease passed records from its real outcome, never reclassified as not-sent', async () => {
   const deps = makeDeps({ claimRows: [claimRow()], now: () => 0 });
-  deps.sendApns = async () => {
+  let requestedId;
+  deps.sendApns = async (_environment, _token, id) => {
+    requestedId = id;
     // The lease expires mid-request, then the request still completes.
     deps.now = () => LEASE_SECONDS * 1000;
     return { kind: 'sent', apnsId: 'late-id' };
@@ -275,7 +280,8 @@ test('a send that completes AFTER the lease passed records from its real outcome
   const result = await runReminderPass(deps);
   assert.equal(result.accepted, 1);
   assert.equal(deps.calls.record[0].p_status, 'accepted');
-  assert.equal(deps.calls.record[0].p_apns_id, 'late-id');
+  assert.equal(deps.calls.record[0].p_apns_id, requestedId);
+  assert.match(deps.calls.record[0].p_apns_id, /^[0-9a-f-]{36}$/);
 });
 
 test('cancellation after a request may have reached Apple records unknown, not failed', async () => {
@@ -318,10 +324,7 @@ test('a cancelled record call after acceptance counts as a recording failure, no
 test('authorization surfacing an invalid response (zero/multi-row) is rejected without sending', async () => {
   const deps = makeDeps({ claimRows: [claimRow()] });
   deps.authorize = async () => {
-    const e = new Error('authorize_invalid_response');
-    e.name = 'RpcTransportError';
-    e.code = 'authorize_invalid_response';
-    throw e;
+    throw new RpcTransportError('authorize_invalid_response');
   };
   const result = await runReminderPass(deps);
   assert.equal(deps.calls.send.length, 0);

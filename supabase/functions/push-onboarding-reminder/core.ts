@@ -136,8 +136,9 @@ export class RpcTransportError extends Error {
 
 export function refusalReasonFromMessage(message: unknown): string | null {
   if (typeof message !== "string") return null;
-  const match = message.match(/dispatch_refused_([a-z_]+)/);
-  return match ? match[1] : null;
+  const match = message.match(/^(?:ERROR: )?dispatch_refused_([a-z_]+)(?: \([0-9A-Z]{5}\))?$/);
+  return match && REFUSAL_CODES.includes(match[1] as typeof REFUSAL_CODES[number])
+    ? match[1] : null;
 }
 
 function constantTimeEqual(a: string, b: string): boolean {
@@ -272,6 +273,7 @@ const APNS_CODES = [
   "IdleTimeout",
   "InvalidCollapseId",
   "InvalidDate",
+  "InternalServerError",
   "InvalidProviderToken",
   "InvalidProviderTokenEpoch",
   "InvalidPushType",
@@ -320,26 +322,36 @@ export function sanitizeCode(code: unknown): string {
 
 // ---- Runtime validation of authorization responses -------------------------
 
-function isValidAuthorizedDispatch(
+export function isValidAuthorizedDispatch(
   value: unknown,
 ): value is AuthorizedDispatch {
   if (typeof value !== "object" || value === null) return false;
   const row = value as Record<string, unknown>;
   return (
     typeof row.device_token === "string" &&
-    row.device_token.length > 0 &&
-    row.device_token.length <= 256 &&
+    /^[0-9a-f]{32,255}$/i.test(row.device_token) &&
     (row.environment === "production" || row.environment === "sandbox") &&
     typeof row.device_timezone === "string" &&
     row.device_timezone.length > 0 &&
     row.device_timezone.length <= 64 &&
-    typeof row.app_language === "string" &&
-    row.app_language.length > 0 &&
-    row.app_language.length <= 35 &&
+    (row.app_language === "en" || row.app_language === "es") &&
     typeof row.registration_version === "number" &&
-    Number.isInteger(row.registration_version) &&
-    row.registration_version >= 0
+    Number.isSafeInteger(row.registration_version) &&
+    row.registration_version >= 1
   );
+}
+
+export function isValidClaimBatch(value: unknown, max: number): value is ClaimRow[] {
+  if (!Array.isArray(value) || value.length > max) return false;
+  const ids = new Set<string>();
+  return value.every((row: unknown) => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return false;
+    const r = row as Record<string, unknown>;
+    if (!isUuid(r.delivery_id) || !isUuid(r.user_id) || !isUuid(r.attempt_token) ||
+      (r.reminder_stage !== 1 && r.reminder_stage !== 2) || ids.has(r.delivery_id)) return false;
+    ids.add(r.delivery_id);
+    return true;
+  });
 }
 
 async function recordSafely(
@@ -399,7 +411,8 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
     const data = await deps.claim(LEASE_SECONDS, MAX_BATCH, {
       remainingMs: deadline - deps.now(),
     });
-    rows = Array.isArray(data) ? data : [];
+    if (!isValidClaimBatch(data, MAX_BATCH)) throw new RpcTransportError("claim_failed");
+    rows = data;
   } catch {
     // A timed-out or failed claim may still have committed server-side;
     // nothing here retries or re-claims. The lease/backoff rules decide.
@@ -407,9 +420,7 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
     return result;
   }
 
-  const valid = rows.filter(
-    (row) => isUuid(row?.delivery_id) && isUuid(row?.attempt_token),
-  );
+  const valid = rows;
   result.claimed = valid.length;
 
   for (const row of valid) {
@@ -440,7 +451,7 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
       }
       const reason =
         error instanceof RefusalError
-          ? error.reason
+          ? refusalReasonFromMessage(error.message)
           : refusalReasonFromMessage(
               error instanceof Error ? error.message : undefined,
             );
