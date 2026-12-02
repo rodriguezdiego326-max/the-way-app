@@ -519,8 +519,9 @@ BEGIN
                       WHERE p.id = d.user_id AND p.onboarding_completed = true)
       -- test_only restricts recipients to explicitly allowlisted accounts.
       AND ((SELECT v_mode) = 'production'
-           OR EXISTS (SELECT 1 FROM private.onboarding_reminder_test_accounts t
-                      WHERE t.user_id = s.user_id))
+           OR ((SELECT v_mode) = 'test_only'
+               AND EXISTS (SELECT 1 FROM private.onboarding_reminder_test_accounts t
+                           WHERE t.user_id = s.user_id)))
       AND d.attempts < 3
       AND (d.status = 'pending'
            OR (d.status = 'failed' AND d.failure_kind = 'retryable'
