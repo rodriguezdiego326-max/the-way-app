@@ -70,10 +70,10 @@ async function main() {
   console.log('Migration SQL executed (schema + functions created).\n');
 
   // ---- Helpers -----------------------------------------------------------
-  const setMode = (m) => q(`SELECT public.set_onboarding_reminder_rollout_mode($1)`, [m]);
+  const setMode = (m) => q(`SELECT public.set_onboarding_reminder_rollout_mode($1::text)`, [m]);
   const enroll = (u, install, tz, build) => q(
-    `SELECT public.enroll_onboarding_reminder($1,$2,'${TOKEN_OK}','production',$3,$4,'en') AS s`,
-    [u, install, build ?? 154, tz ?? 'America/New_York']);
+    `SELECT public.enroll_onboarding_reminder($1::uuid,'${TOKEN_OK}','production',$2::int,$3::text,'en') AS s`,
+    [install ?? u, build ?? 154, tz ?? 'America/New_York']);
   const withdraw = (u) => q(`SELECT public.withdraw_onboarding_reminder()`);
   // withdraw/auth.uid() need a session user; emulate by setting a GUC-backed
   // auth.uid via a temporary stub: we instead call SQL directly for tests
@@ -85,12 +85,12 @@ async function main() {
   // The auth.uid() stub was created earlier, before the migration body.
 
   const asUser = async (u, fn) => {
-    await q(`SELECT set_config('app.test_uid', $1, false)`, [u]);
+    await q(`SELECT set_config('app.test_uid', $1::text, false)`, [u]);
     try { return await fn(); } finally { await q(`SELECT set_config('app.test_uid', '', true)`); }
   };
   // The GUC persists per session; always keep a valid default so auth.uid()
   // never sees an empty string.
-  await q(`SELECT set_config('app.test_uid', $1, false)`, [uid(1)]);
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(1)]);
 
   const backdate = async (u, when) => {
     await q(`UPDATE private.onboarding_reminder_state SET enrolled_at = $2
@@ -131,7 +131,7 @@ async function main() {
   // ======================================================================
   console.log('\n== 2. Enrollment basics; completed account refused eagerly ==');
   await setMode('test_only');
-  await q(`SELECT set_config('app.test_uid', $1, false)`, [uid(1)]);
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(1)]);
   // user 1 NOT allowlisted yet: test_only claim should skip them.
   const e1 = await enroll(uid(1), INSTALL(1), tzName);
   check('enroll returns enrolled for incomplete account', e1[0].s === 'enrolled');
@@ -149,8 +149,9 @@ async function main() {
 
   // ======================================================================
   console.log('\n== 3. Timing: not claimed before 24h; claimed after; re-enroll re-arms ==');
-  // user 2: allowlist and enroll
-  await q(`SELECT public.set_onboarding_reminder_test_account($1, true)`, [uid(2)]);
+  // user 2: allowlist and enroll (switch session user to user 2 first)
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(2)]);
+  await q(`SELECT public.set_onboarding_reminder_test_account($1::uuid, true)`, [uid(2)]);
   await enroll(uid(2), INSTALL(2), tzName);
   // fresh enrolled_at = now: not due yet
   let c = await q(`SELECT * FROM public.claim_onboarding_reminder_batch(60, 10)`);
@@ -168,7 +169,7 @@ async function main() {
 
   // Withdraw + re-enroll (moves enrolled_at to now) with an existing pending
   // (here 'claimed') stage-1 row: timing recheck must re-arm.
-  await q(`SELECT set_config('app.test_uid', $1, false)`, [uid(2)]);
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(2)]);
   await q(`SELECT public.withdraw_onboarding_reminder()`);
   const e2r = await enroll(uid(2), INSTALL(2), tzName);
   check('re-enroll after withdrawal returns enrolled', e2r[0].s === 'enrolled');
@@ -210,17 +211,19 @@ async function main() {
   // device fields though — device rows always get created by enroll. So
   // simulate device-less by invalidating their rows.
   for (const n of [3, 4, 5]) {
-    await q(`SELECT public.set_onboarding_reminder_test_account($1, true)`, [uid(n)]);
+    await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(n)]);
+    await q(`SELECT public.set_onboarding_reminder_test_account($1::uuid, true)`, [uid(n)]);
     await enroll(uid(n), INSTALL(n), tzName);
     await q(`UPDATE private.onboarding_reminder_devices SET enabled=false, invalidated_at=now()
-             WHERE user_id=$1`, [uid(n)]);
+             WHERE installation_id=$1`, [INSTALL(n)]);
     await backdate(uid(n), new Date(Date.now() - 30 * 3600e3));
   }
   // Set p_max=2: the two device-less users must NOT occupy slots; user 2's
   // stage-2 may already be claimed; nothing else eligible. To force a real
   // competitor, add user 1 back? user 1 is completed. Create user 6.
   await q(`INSERT INTO auth.users (id) VALUES ($1)`, [uid(6)]);
-  await q(`SELECT public.set_onboarding_reminder_test_account($1, true)`, [uid(6)]);
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(6)]);
+  await q(`SELECT public.set_onboarding_reminder_test_account($1::uuid, true)`, [uid(6)]);
   await enroll(uid(6), INSTALL(6), tzName);
   await backdate(uid(6), new Date(Date.now() - 30 * 3600e3));
   const c5 = await q(`SELECT * FROM public.claim_onboarding_reminder_batch(60, 2)`);
@@ -264,7 +267,7 @@ async function main() {
   const d2b = await q(`SELECT id, attempt_token FROM private.onboarding_reminder_deliveries
     WHERE user_id=$1 AND reminder_stage=2`, [uid(2)]);
   if (d2b.length && d2b[0].attempt_token) {
-    await q(`SELECT public.record_onboarding_reminder_result($1,$2,'failed',null,'Unregistered',true,false)`,
+    await q(`SELECT public.record_onboarding_reminder_result($1::uuid,$2::uuid,'failed',null,'Unregistered',true,false)`,
       [d2b[0].id, d2b[0].attempt_token]);
     const f = await q(`SELECT status, failure_kind, next_retry_at FROM
       private.onboarding_reminder_deliveries WHERE id=$1`, [d2b[0].id]);
@@ -282,7 +285,7 @@ async function main() {
   // Fresh claim for user 2 stage 1? It's accepted already. Use user 3's
   // invalid device? Skip — dedicated scenario: re-enroll user 3 with device.
   await q(`UPDATE private.onboarding_reminder_devices SET enabled=true, invalidated_at=NULL WHERE user_id=$1`, [uid(3)]);
-  await q(`SELECT set_config('app.test_uid', $1, false)`, [uid(3)]);
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(3)]);
   await q(`UPDATE private.onboarding_reminder_state SET consent_active=true, status='enrolled',
            enrolled_at = now() - interval '30 hours' WHERE user_id=$1`, [uid(3)]);
   const c8 = await q(`SELECT * FROM public.claim_onboarding_reminder_batch(60, 10)`);
@@ -290,26 +293,26 @@ async function main() {
   check('user 3 stage-1 claimed', !!u3claim);
   if (u3claim) {
     // Stale record: wrong token
-    await q(`SELECT public.record_onboarding_reminder_result($1,$2,'accepted',null,null,false)`,
+    await q(`SELECT public.record_onboarding_reminder_result($1::uuid,$2::uuid,'accepted',null,null,false)`,
       [u3claim.delivery_id, '00000000-0000-0000-0000-000000000000']);
     const after = await q(`SELECT status FROM private.onboarding_reminder_deliveries WHERE id=$1`, [u3claim.delivery_id]);
     check('stale token cannot overwrite', after[0].status === 'claimed');
     // NULL status rejected
     let nullRejected = false;
     try {
-      await q(`SELECT public.record_onboarding_reminder_result($1,$2,NULL,null,null,false)`,
+      await q(`SELECT public.record_onboarding_reminder_result($1::uuid,$2::uuid,NULL,null,null,false)`,
         [u3claim.delivery_id, u3claim.attempt_token]);
     } catch (e) {
       nullRejected = String(e.message).includes('invalid_status');
     }
     check('NULL result status rejected explicitly', nullRejected);
     // Accept
-    await q(`SELECT public.record_onboarding_reminder_result($1,$2,'accepted','apns-1',null,false)`,
+    await q(`SELECT public.record_onboarding_reminder_result($1::uuid,$2::uuid,'accepted','apns-1',null,false)`,
       [u3claim.delivery_id, u3claim.attempt_token]);
     const acc = await q(`SELECT status, resolved_at, apns_id FROM private.onboarding_reminder_deliveries WHERE id=$1`, [u3claim.delivery_id]);
     check('accepted recorded with resolved_at', acc[0].status === 'accepted' && acc[0].resolved_at !== null);
     // accepted final: re-record with same token should not overwrite
-    await q(`SELECT public.record_onboarding_reminder_result($1,$2,'failed',null,'x',false,true)`,
+    await q(`SELECT public.record_onboarding_reminder_result($1::uuid,$2::uuid,'failed',null,'x',false,true)`,
       [u3claim.delivery_id, u3claim.attempt_token]);
     const acc2 = await q(`SELECT status FROM private.onboarding_reminder_deliveries WHERE id=$1`, [u3claim.delivery_id]);
     check('accepted row is final (no overwrite)', acc2[0].status === 'accepted');
@@ -319,7 +322,7 @@ async function main() {
   console.log('\n== 9. Dispatch authorization: token rotation binding ==');
   // user 4: allowlist, enroll, backdate, claim.
   await q(`UPDATE private.onboarding_reminder_devices SET enabled=true, invalidated_at=NULL WHERE user_id=$1`, [uid(4)]);
-  await q(`SELECT set_config('app.test_uid', $1, false)`, [uid(4)]);
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(4)]);
   await q(`UPDATE private.onboarding_reminder_state SET consent_active=true, status='enrolled',
            enrolled_at = now() - interval '30 hours' WHERE user_id=$1`, [uid(4)]);
   const c9 = await q(`SELECT * FROM public.claim_onboarding_reminder_batch(60, 10)`);
@@ -329,29 +332,29 @@ async function main() {
     // Authorize with valid claim: expect success (may fail if UTC-hour window issue)
     let authOk = false, authErr = '';
     try {
-      const a = await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1,$2)`,
+      const a = await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1::uuid,$2::uuid)`,
         [u4claim.delivery_id, u4claim.attempt_token]);
       authOk = a.length === 1;
     } catch (e) { authErr = String(e.message); }
     if (authOk) {
       // Rotate the token (re-register same install as same user)
-      await q(`SELECT set_config('app.test_uid', $1, false)`, [uid(4)]);
-      await q(`SELECT public.enroll_onboarding_reminder($1,$2,'${TOKEN_OK}','production',155,$3,'en')`,
-        [uid(4), INSTALL(4), tzName]);
+      await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(4)]);
+      await q(`SELECT public.enroll_onboarding_reminder($1::uuid,'${TOKEN_OK}','production',155::int,$2::text,'en')`,
+        [INSTALL(4), tzName]);
       let refused2 = false;
       try {
-        await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1,$2)`,
+        await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1::uuid,$2::uuid)`,
           [u4claim.delivery_id, u4claim.attempt_token]);
       } catch (e) {
         refused2 = String(e.message).includes('dispatch_refused_token_rotated');
       }
       check('authorization refuses after token rotation', refused2);
       // Record failure-with-invalidation bound to OLD claim: new registration survives
-      await q(`SELECT public.record_onboarding_reminder_result($1,$2,'failed',null,'Unregistered',true,false)`,
+      await q(`SELECT public.record_onboarding_reminder_result($1::uuid,$2::uuid,'failed',null,'Unregistered',true,false)`,
         [u4claim.delivery_id, u4claim.attempt_token]);
       const dv = await q(`SELECT enabled, invalidated_at, registration_version FROM
-        private.onboarding_reminder_devices WHERE user_id=$1 AND installation_id=$2
-        AND environment='production'`, [uid(4), INSTALL(4)]);
+        private.onboarding_reminder_devices WHERE user_id=$1::uuid
+        AND environment='production'`, [uid(4)]);
       check('rotated (new) token NOT invalidated by old-token result',
         dv[0].enabled === true && dv[0].invalidated_at === null && dv[0].registration_version === 2);
     } else {
@@ -363,9 +366,9 @@ async function main() {
   // ======================================================================
   console.log('\n== 10. Concurrent registration of same installation, different accounts ==');
   // user 5 device was invalidated in #5; re-register same install as user 2.
-  await q(`SELECT set_config('app.test_uid', $1, false)`, [uid(2)]);
-  await q(`SELECT public.enroll_onboarding_reminder($1,$2,'${TOKEN_OK}','production',154,$3,'en')`,
-    [uid(2), INSTALL(5), tzName]);
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(2)]);
+  await q(`SELECT public.enroll_onboarding_reminder($1::uuid,'${TOKEN_OK}','production',154::int,$2::text,'en')`,
+    [INSTALL(5), tzName]);
   const rows = await q(`SELECT user_id, enabled, invalidated_at FROM
     private.onboarding_reminder_devices WHERE installation_id=$1 AND environment='production'`,
     [INSTALL(5)]);
@@ -381,8 +384,8 @@ async function main() {
   // Compute a zone at hour +6 from window.
   const off = ((nowUtcHour + 6) % 24);
   const tzOff = off === 0 ? 'UTC' : `Etc/GMT${off <= 12 ? '-' : '+'}${Math.abs(off)}`;
-  const tzFix = await q(`UPDATE private.onboarding_reminder_devices SET device_timezone=$2
-    WHERE user_id=$1 AND installation_id=$3 AND environment='production' RETURNING device_timezone`,
+  const tzFix = await q(`UPDATE private.onboarding_reminder_devices SET device_timezone=$2::text
+    WHERE user_id=$1::uuid AND installation_id=$3::uuid AND environment='production' RETURNING device_timezone`,
     [uid(2), tzOff, INSTALL(5)]);
   check('device timezone updated for quiet-hours test', tzFix.length === 1);
 
@@ -396,7 +399,7 @@ async function main() {
   // ======================================================================
   console.log('\n== 13. Withdraw preserves deliveries + completed account flow ==');
   const delBefore = await q(`SELECT count(*)::int AS c FROM private.onboarding_reminder_deliveries WHERE user_id=$1`, [uid(2)]);
-  await q(`SELECT set_config('app.test_uid', $1, false)`, [uid(2)]);
+  await q(`SELECT set_config('app.test_uid', $1::text, false)`, [uid(2)]);
   await q(`SELECT public.withdraw_onboarding_reminder()`);
   const delAfter = await q(`SELECT count(*)::int AS c FROM private.onboarding_reminder_deliveries WHERE user_id=$1`, [uid(2)]);
   check('withdraw preserves delivery history', delAfter[0].c === delBefore[0].c);

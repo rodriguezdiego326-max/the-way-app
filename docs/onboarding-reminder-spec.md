@@ -240,26 +240,55 @@ foreground receipt surface the onboarding wizard already on screen.
 
 Exercised against an in-memory PGlite Postgres (`@electric-sql/pglite`,
 already a dev dependency) with a stub `auth` schema; synthetic UUIDs stand
-in for accounts; nothing touched production data. Verified PASS:
-- Disabled mode blocks claims and dispatch; expired leases still recovered.
-- Timing recheck honored for pre-existing pending rows after `enrolled_at`
-  moved (withdraw/re-enroll re-arm) — row not claimed before 24h from the
-  new timestamp.
-- Stage 2 requires stage-1 `accepted` + 7 days; failed/unknown terminal
-  stage 1 never schedules stage 2.
-- Device-less accounts filtered before the batch limit (a full batch of
-  device-less rows claims zero).
-- Concurrent double-claim of the same row: only one claim wins.
-- Expired-lease recovery records `unknown` with backoff; attempts cap at 3;
-  permanent failure is never re-claimed; retryable failure waits for
-  `next_retry_at`.
-- Stale `attempt_token` cannot overwrite a newer result; accepted is final.
-- Token rotation between claim and dispatch: authorization refuses
-  (`token_rotated`) and result recording does not invalidate the new token.
-- Enrollment on a completed account writes nothing and returns `completed`.
-- Advisory-lock serialization of two concurrent registrations of the same
-  installation by different accounts: exactly one enabled row.
-- NULL result status rejected explicitly.
-NOT covered locally (requires the live database or devices): RLS behavior
-under real Supabase roles, advisory-lock semantics on the managed Postgres
-(vs PGlite), the privilege grants as applied, and all device/APNs behavior.
+in for accounts; nothing touched production data. Command:
+`node scripts/test-onboarding-reminder-local.mjs` — exit 0, 40/40 checks
+PASS. IMPORTANT CAVEAT: PGlite runs each statement to completion, so every
+"concurrency" scenario below was exercised SEQUENTIALLY (the state another
+session would see), not as truly simultaneous sessions. Verified PASS:
+
+- Disabled mode (the migration default) blocks claims (zero rows) and
+  refuses dispatch with `dispatch_refused_rollout_disabled`.
+- Enrollment: state row created with active consent, no profile row written;
+  enrollment on an account with `onboarding_completed = true` returns
+  `completed` and writes nothing (eager check).
+- Timing recheck: a fresh enrollment is not claimed before 24h; after the
+  `enrolled_at` clock restarts (withdraw → re-enroll), an ALREADY-EXISTING
+  stage-1 row is not re-claimed before 24h from the NEW timestamp.
+- Stage 2: no stage-2 row before stage-1 `accepted` + 7 days; created and
+  claimed after the 7-day gate.
+- Device-less accounts are filtered BEFORE the batch limit (invalidated
+  devices, batch limit 2, device-ful competitor claimed instead).
+- Expired-lease recovery records `unknown` with retryable `next_retry_at`;
+  an `unknown` row is not re-claimed before `next_retry_at`; attempts cap
+  at 3 and the row is not re-claimed after the cap.
+- Permanent failure (`retryable = false`) is recorded without
+  `next_retry_at` and is never re-claimed; a retryable failure waits for
+  its `next_retry_at`.
+- A wrong (stale) `attempt_token` cannot overwrite the claimed row; a NULL
+  status is rejected explicitly (`invalid_status`); `accepted` is recorded
+  with `resolved_at` and is final (a later record call cannot overwrite it).
+- Dispatch authorization succeeds for a valid claim, refuses with
+  `dispatch_refused_token_rotated` after a same-installation
+  re-registration (version bump), and a failed-result recording bound to the
+  OLD claim does NOT invalidate the rotated token (version stays 2, row
+  still enabled).
+- Sequential cross-account registration of the same installation by a
+  different account disables the previous account's row and enables the new
+  account's row (sequential validation of the advisory-lock path; true
+  simultaneous sessions were not exercised — see caveat above).
+- Direct table privileges: zero grants to PUBLIC/anon/authenticated/
+  service_role on all five private tables (information_schema check in the
+  local database).
+- Withdrawal preserves delivery history and disables all account devices;
+  after re-enroll + onboarding completion, the claim batch transitions the
+  state to `completed`.
+
+NOT covered locally (requires the live database, real roles, or devices):
+RLS behavior under real Supabase roles, the privilege grants as applied on
+managed Postgres, advisory-lock semantics under TRUE simultaneous sessions,
+the expired-lease recovery branch WHILE mode is `disabled` (the disabled
+test only checked zero claims + dispatch refusal), terminal (failed/unknown)
+stage 1 never scheduling stage 2, the exact authorize refusal for quiet
+hours (only the timezone setup was exercised), exact backoff interval
+values (only presence and gating were checked), and all device/APNs
+behavior.

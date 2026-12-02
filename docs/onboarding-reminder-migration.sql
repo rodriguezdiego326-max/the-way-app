@@ -447,7 +447,7 @@ BEGIN
     AND now() >= s.enrolled_at + interval '24 hours'
     AND NOT EXISTS (SELECT 1 FROM private.onboarding_reminder_deliveries d
                     WHERE d.user_id = s.user_id AND d.reminder_stage = 1)
-  ON CONFLICT (user_id, reminder_stage) DO NOTHING;
+  ON CONFLICT DO NOTHING;
 
   INSERT INTO private.onboarding_reminder_deliveries (user_id, reminder_stage, status)
   SELECT d.user_id, 2, 'pending'
@@ -460,7 +460,7 @@ BEGIN
                   AND s.status = 'enrolled' AND s.consent_active)
     AND NOT EXISTS (SELECT 1 FROM private.onboarding_reminder_deliveries d2
                     WHERE d2.user_id = d.user_id AND d2.reminder_stage = 2)
-  ON CONFLICT (user_id, reminder_stage) DO NOTHING;
+  ON CONFLICT DO NOTHING;
 
   -- Claim. candidates picks the device per row FIRST and filters rows
   -- without an eligible device BEFORE the batch limit, so a device-less
@@ -497,7 +497,7 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM public.profiles p
                       WHERE p.id = d.user_id AND p.onboarding_completed = true)
       -- test_only restricts recipients to explicitly allowlisted accounts.
-      AND (v_mode = 'production'
+      AND ((SELECT v_mode) = 'production'
            OR EXISTS (SELECT 1 FROM private.onboarding_reminder_test_accounts t
                       WHERE t.user_id = s.user_id))
       AND d.attempts < 3
