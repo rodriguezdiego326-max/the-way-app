@@ -50,7 +50,12 @@ step 1 of the wizard, so `auth.uid()` is always available.
 
 ## 4. Account and device security
 
-- Owner always resolved from `auth.uid()`; no user-ID parameter exists on any
+- Clarification: "authenticated owner functions" are self-service — each
+  signed-in user manages only their OWN reminder settings (enroll, withdraw,
+  status, deregister device). This is not an APP_OWNER-only restriction;
+  `private.is_app_owner()` and the owner-portal MFA gate are deliberately not
+  involved. Cross-account access is impossible because the owner is always
+  resolved from `auth.uid()`; no user-ID parameter exists on any
   client-reachable function.
 - Withdrawal is account-wide: consent off + every device row disabled.
 - `get_onboarding_reminder_status()` returns only

@@ -26,7 +26,11 @@
 --      tests (see prepare_onboarding_reminder_test).
 --
 -- 3. Client-reachable RPCs (public schema, authenticated only, owner resolved
---    from auth.uid(); never from a parameter)
+--    from auth.uid(); never from a parameter). "Authenticated owner functions"
+--    means SELF-SERVICE: every signed-in user manages only their OWN reminder
+--    settings (consent, device, status, withdrawal). This is NOT an
+--    APP_OWNER-only restriction — private.is_app_owner() and the owner-portal
+--    MFA gate are deliberately NOT used here.
 --    - enroll_onboarding_reminder: validates token/environment/build/timezone
 --      server-side (timezone NULL when unknown/invalid). Active consent keeps
 --      its original enrolled_at (no clock reset); re-enrollment after
