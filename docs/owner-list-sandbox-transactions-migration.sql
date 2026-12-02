@@ -34,7 +34,9 @@
 --    - `state` is the recorded state captured at verification time. It is a
 --      HISTORICAL SNAPSHOT. It is NOT the subscriber's current entitlement
 --      and NOT proof of a currently paid subscription. A row with state
---      'active'/'expired' reflects what the record said when it was stored.
+--      'active_sample'/'expired' reflects what the record said when it was
+--      stored (allowed values per apple_sandbox_transactions_state_check:
+--      active_sample, expired, revoked, superseded).
 --    - An EMPTY page (offset past the end) returns ZERO rows: there is no
 --      total_count-only row. Clients must handle an empty result set and
 --      cannot read total_count from it.
