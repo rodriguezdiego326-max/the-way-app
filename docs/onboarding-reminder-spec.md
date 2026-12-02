@@ -1,4 +1,4 @@
-# Onboarding Reminder — Implementation-Ready Specification (v4)
+# Onboarding Reminder — Implementation-Ready Specification (v5)
 
 Status: PROPOSED. Nothing applied, deployed, scheduled, or sent. The proposed
 migration lives in `docs/onboarding-reminder-migration.sql`; apply (if
@@ -13,42 +13,84 @@ stays required; no placeholder profiles; `onboarding_completed` is never
 written by this feature. Enrollment happens while the user is signed in on
 step 1 of the wizard, so `auth.uid()` is always available.
 
-## 2. Claim lifecycle
+## 2. Server-side rollout modes (the sending safeguard)
+
+- A single-row `private.onboarding_reminder_rollout` table holds the mode:
+  `disabled` (DEFAULT after migration) | `test_only` | `production`.
+- `claim_onboarding_reminder_batch` refuses to make new claims while
+  `disabled` (it only recovers expired leases for bookkeeping).
+- `authorize_onboarding_reminder_dispatch` refuses every dispatch while
+  `disabled`, and while `test_only` restricts recipients to accounts present
+  in `private.onboarding_reminder_test_accounts`.
+- The absence of a cron job is explicitly NOT treated as a sending
+  safeguard: even if a scheduler existed, the mode gate still blocks
+  claims/dispatch while `disabled`. Enablement (cron + Vault secret) is a
+  separate later migration; the mode stays `disabled` until device tests
+  pass, then goes `test_only`, then `production` via the service-role-only
+  `set_onboarding_reminder_rollout_mode`.
+
+## 3. Claim lifecycle
 
 - Initial delivery rows are created lazily by the claim batch, never by
-  enrollment: stage 1 at `enrolled_at + 24h`, stage 2 at `first accepted stage-1
-  resolved_at + 7 days`. `UNIQUE (user_id, reminder_stage)` makes creation
-  idempotent under concurrent runs.
+  enrollment: stage 1 at `enrolled_at + 24h`, stage 2 at `first accepted
+  stage-1 resolved_at + 7 days`. `UNIQUE (user_id, reminder_stage)` makes
+  creation idempotent under concurrent runs.
+- Timing is RECHECKED for every candidate row on every claim — including
+  rows that already exist as `pending`, retryable `failed`, or `unknown`:
+  - Stage 1 requires `now() >= current enrolled_at + 24 hours` (evaluated
+    against the CURRENT `enrolled_at` at claim time, so withdrawal and
+    re-enrollment re-arm the waiting period even for rows created earlier).
+  - Stage 2 requires stage 1 to STILL be `accepted` with
+    `now() >= stage-1 resolved_at + 7 days` (also evaluated at claim time).
+- Attempts preserve across withdrawal/re-enrollment: the deliveries rows are
+  never reset, so the two-stage cap and prior attempts survive. An account
+  that exhausted stage 1 gets no new round after re-enrollment.
 - Expired `status='claimed'` leases are recovered every run: the expired
-  attempt is recorded `unknown` (potentially sent), which counts against the
-  3-attempt cap. A lease is then re-claimable only while `attempts < 3`.
+  attempt is recorded `unknown` (potentially sent), counted against the
+  3-attempt cap, marked retryable with a `next_retry_at` backoff.
 - Attempts increment atomically inside the claim `UPDATE`, capped by a CHECK
-  at 3 per stage. Each claim assigns a fresh `attempt_token` (lease token).
+  at 3 per stage. Each claim assigns a fresh `attempt_token` (lease token)
+  and binds the claim to the device's `registration_version`.
+- Backoff for retryable outcomes (failures marked retryable, and all
+  `unknown` outcomes): next attempt no sooner than 5 minutes after attempt 1,
+  30 minutes after attempt 2, 4 hours after attempt 3 boundary — enforced by
+  `next_retry_at` in the claim filter.
+- Permanent failures (`failure_kind = 'permanent'`, no `next_retry_at`) are
+  never retried automatically.
 - `record_onboarding_reminder_result` updates only where the stored
   `attempt_token` matches AND status is still `claimed` — a stale worker can
   never overwrite a newer attempt's result, and rows already `accepted` are
-  final (no retries after acceptance).
-- Explicitly acknowledged: an ambiguous outcome (`network_error`, timeout with
+  final (no retries after acceptance). `resolved_at` is recorded for
+  accepted, failed, AND unknown outcomes.
+- Explicitly acknowledged: an ambiguous outcome (network error, timeout with
   no APNs response) is recorded `unknown`, not "not sent." APNs may have
   accepted it. The collapse ID is set to the account/stage key but is NOT
   relied upon — it cannot suppress a notification APNs already delivered.
-  Guarantee: at most one *accepted* send per stage; a rare duplicate after an
-  ambiguous timeout is possible and accepted.
+- Guarantee (corrected): at most one RECORDED accepted result per stage.
+  Actual duplicate delivery remains possible after an ambiguous outcome and
+  is accepted; no exactly-once delivery is promised.
 
-## 3. Enrollment lifecycle
+## 4. Enrollment lifecycle
 
+- Enrollment FIRST checks whether onboarding is already complete (a profile
+  with `onboarding_completed = true` exists): if so it returns `completed`
+  and writes NOTHING — a completed account can never be newly enrolled,
+  without waiting for the next claim batch to notice.
 - Repeated enrollment while consent is active keeps the original
   `enrolled_at` (no clock reset).
-- Re-enrollment after explicit withdrawal restarts the 24-hour clock but
-  preserves deliveries and attempt history — the two-stage cap and prior
-  attempts survive, so an account that exhausted stage 1 gets no new round.
-- `status='completed'` is terminal: set lazily by the claim batch when it
-  observes a profile with `onboarding_completed = true`; enroll then returns
-  `completed` and writes nothing; no further claims ever select the account.
-- Deletion cascades remove state, devices, and deliveries
-  (all three FK `auth.users ON DELETE CASCADE`).
+- Re-enrollment after explicit withdrawal restarts the 24-hour clock (and
+  the claim-time timing recheck honors the new `enrolled_at`) but preserves
+  deliveries and attempt history — the two-stage cap and prior attempts
+  survive, so an account that exhausted stage 1 gets no new round.
+- `status='completed'` is terminal: set eagerly at enrollment when onboarding
+  is already complete (never newly enrolled), and also lazily by the claim
+  batch when it observes completion; enroll then returns `completed` and
+  writes nothing; no further claims or dispatch authorizations select the
+  account.
+- Deletion cascades remove state, devices, deliveries, and test-allowlist
+  rows (all FK `auth.users ON DELETE CASCADE`).
 
-## 4. Account and device security
+## 5. Account and device security
 
 - Clarification: "authenticated owner functions" are self-service — each
   signed-in user manages only their OWN reminder settings (enroll, withdraw,
@@ -61,34 +103,75 @@ step 1 of the wizard, so `auth.uid()` is always available.
 - `get_onboarding_reminder_status()` returns only
   `(consent_active, status, enrolled_at)` — no tokens — so the consent toggle
   works after relaunch.
+- Registration ownership under concurrency: the cross-account invalidation
+  and the device upsert run inside a per-installation advisory transaction
+  lock, so two accounts registering the same installation serialize. The
+  `UNIQUE (user_id, installation_id, environment)` key backstops the upsert
+  itself (UPDATE-then-INSERT alone is NOT relied upon). Every registration
+  event bumps `registration_version`.
 - Sign-out / account switch: the app calls
   `deregister_onboarding_reminder_device(installation_id)` while still
-  authenticated, mirroring `releasePushForSignOut`. Enrollment additionally
-  invalidates the same installation registered under any *other* account, so
-  an old account's reminder can never reach a device now used by a different
-  account. Token rotation is handled by the upsert (new token re-enables the
-  row); permission revocation is handled by the app calling deregister (or
-  withdraw) when it detects the system permission is no longer granted.
+  authenticated, mirroring `releasePushForSignOut`.
+  - Documented limitation — the NEXT account does NOT enroll: deregistration
+    disables the previous account's row, so no reminder from account A can
+    dispatch to a device now used by account B through A's row. But if
+    sign-out deregistration FAILS (offline, revoked session), the old row
+    stays enabled until one of: (a) the next enrollment on the same
+    installation (which invalidates cross-account rows under the advisory
+    lock), or (b) APNs reporting the token unregistered (recorded as
+    `failed` + device invalidation). Absolute cross-account protection is
+    NOT claimed; defense-in-depth layers are: sign-out deregistration,
+    enrollment-time cross-account invalidation, per-dispatch authorization
+    re-checks, and APNs feedback.
+- Token rotation: handled by the upsert, which bumps
+  `registration_version`. A result or dispatch decision bound to an old
+  version can neither dispatch to nor invalidate the newly rotated token
+  (both the authorization check and the invalidation update compare
+  versions). Permission revocation is handled by the app calling deregister
+  (or withdraw) when it detects the system permission is no longer granted.
 
-## 5. Backend transport
+## 6. Backend transport
 
 - Edge function `push-onboarding-reminder` (Deno): shared-secret header
   (`x-push-secret`, value stored as an edge secret at enablement), CORS on
   every response, `verify_jwt: false` (cron/secret-caller model, same as
   push-activity).
-- Calls `claim_onboarding_reminder_batch(lease_seconds, max)` with the
-  service-role client, sends via `_shared/apns.ts` (credentials stay
-  server-side), then calls `record_onboarding_reminder_result` per device:
-  `accepted` on 200, `failed` (+ invalidate device) on 410/Unregistered,
-  `failed` on non-retryable errors, `unknown` on network errors/timeout.
-  These two RPCs are public-schema, service-role-only wrappers — the private
-  schema itself is never exposed through the client API.
-- Pre-dispatch rechecks happen inside the claim: consent active, not
-  completed, device enabled + not invalidated, quiet-hours window satisfied.
-  Documented unavoidable race: a withdrawal or onboarding completion after
-  dispatch can still let one already-claimed notification arrive.
+- Flow per claimed delivery:
+  1. `authorize_onboarding_reminder_dispatch(delivery_id, attempt_token)` —
+     IMMEDIATELY before the APNs request, re-validates: rollout mode,
+     lease token + expiry, test allowlist (in `test_only`), consent +
+     state, onboarding completion, timing against the current clock and
+     current `enrolled_at`, device availability, `registration_version`
+     (token-rotation binding), and quiet hours. On success it returns the
+     CURRENT token, environment, timezone, language, and version to
+     dispatch. Any refusal raises `dispatch_refused_<reason>`
+     (`rollout_disabled`, `stale_claim`, `consent_lost`,
+     `not_allowlisted`, `onboarding_completed`, `not_due_yet`,
+     `device_unavailable`, `token_rotated`, `quiet_hours`).
+  2. Send via `_shared/apns.ts` (credentials stay server-side).
+  3. `record_onboarding_reminder_result` per outcome: `accepted` on APNs
+     200; `failed` retryable=true on retryable provider errors (5xx,
+     timeouts marked retryable by classification) with backoff;
+     `failed` retryable=false (+ invalidate device, version-guarded) on
+     410/Unregistered and other permanent errors — never auto-retried;
+     `unknown` on network errors/timeout with no APNs response.
+  4. A `dispatch_refused_token_rotated` refusal is recorded as
+     `unknown` WITHOUT device invalidation (the rotated token must
+     survive); other refusals are recorded per reason
+     (`stale_claim`/`consent_lost`/`onboarding_completed`/`not_due_yet`/
+     `quiet_hours`/`device_unavailable` → `unknown` with no invalidation;
+     `rollout_disabled`/`not_allowlisted` → `unknown`; the edge function
+     aborts the batch on `rollout_disabled`).
+- These RPCs are public-schema, service-role-only wrappers — the private
+  schema itself is never exposed through the client API, and direct table
+  privileges are revoked from every role including `service_role`.
+- Documented unavoidable race AFTER the final authorization: a withdrawal,
+  consent loss, or onboarding completion between the authorization call and
+  the APNs request can still let one notification arrive. This race is
+  inherent and accepted; the authorization window is simply made as short as
+  possible by calling it immediately before each request.
 
-## 6. Copy (final)
+## 7. Copy (final)
 
 - EN: "Finish setting up SOLAPATH" / "Continue your setup whenever you're
   ready."
@@ -97,7 +180,7 @@ step 1 of the wizard, so `auth.uid()` is always available.
 - Payload: `solapath_type: 'onboarding_reminder'` — deliberately ignored by
   the existing tap handler, so no navigation code changes.
 
-## 7. Tap and foreground behavior (code-reviewed expectations only)
+## 8. Tap and foreground behavior (code-reviewed expectations only)
 
 Until physically tested on a device, these are expectations from reading the
 code, not verified device behavior: cold-start signed-in incomplete lands in
@@ -106,31 +189,37 @@ onboarding; already-completed accounts land in the main app (which is exactly
 why no new "go to onboarding" tap action is added); backgrounded resume and
 foreground receipt surface the onboarding wizard already on screen.
 
-## 8. Testing and rollout
+## 9. Testing and rollout
 
-- Scheduling and automatic sending are disabled by default: this migration
-  creates no cron job and no Vault secret. A later enablement migration adds
-  the Vault secret, the secret-reader function, and the hourly cron only
-  after device tests pass.
+- Default mode after migration: `disabled`. No cron job, no Vault secret in
+  this migration — and the mode, not cron absence, is the sending safeguard.
 - Controlled testing: accounts are added to
   `private.onboarding_reminder_test_accounts` via the service-role-only
-  `set_onboarding_reminder_test_account`; `prepare_onboarding_reminder_test`
-  may then backdate `enrolled_at` for those accounts only — production timing
-  rules are never shortened globally. One-shot dispatch runs the real edge
-  function path manually with the secret header, so tests exercise production
-  logic. Cron stays absent during testing.
+  `set_onboarding_reminder_test_account`; mode is switched to `test_only`
+  (claims and dispatch restricted to allowlisted accounts);
+  `prepare_onboarding_reminder_test` may then backdate `enrolled_at` for
+  those accounts only — production timing rules are never shortened
+  globally. One-shot dispatch runs the real edge function path manually with
+  the secret header, so tests exercise production logic. Cron stays absent
+  during testing.
+- Local logic validation (no real users, no notifications): the concurrency
+  and lifecycle cases in section 11 were exercised against an isolated
+  local Postgres (PGlite, in-memory, synthetic UUID rows standing in for
+  `auth.users`); see section 11 for what passed and what remains untested.
 - Device tests: enroll (rows created, no profile), deny prompt (no rows),
   withdraw/re-enroll (clock restart, history preserved), completion (no
-  further sends), all five tap states in section 7, timezone unknown
-  (deferred), quiet-hours boundaries, 24h/7d timing, and activity-push
+  further sends), all five tap states in section 8, timezone unknown
+  (deferred), quiet-hours boundaries, 24h/7d timing, retry backoff and
+  permanent-failure no-retry, token rotation mid-claim, and activity-push
   regression (existing preferences unaffected).
 
-## 9. File-by-file implementation plan
+## 10. File-by-file implementation plan
 
 1. `docs/onboarding-reminder-migration.sql` — the proposed migration (apply
    only on approval, via `apply_migration`).
 2. `supabase/functions/push-onboarding-reminder/index.ts` — new edge function
-   (claim → APNs → record; secret header; CORS; `unknown` on ambiguity).
+   (claim → per-delivery authorize → APNs → record; secret header; CORS;
+   refusal-reason mapping; `unknown` on ambiguity).
 3. `supabase/config.toml` — add `[functions.push-onboarding-reminder]` with
    `verify_jwt = false`. No cron entry.
 4. `src/lib/onboardingReminders.ts` — new client module: timezone capture
@@ -138,16 +227,39 @@ foreground receipt surface the onboarding wizard already on screen.
    reuse, permission request gating (system prompt only after the user taps
    the reminder action), enroll/withdraw/status/deregister RPC wrappers.
 5. `src/components/Onboarding.tsx` — consent card on step 1 (after the name
-   step content) with toggle for withdrawal; copy from section 6.
+   step content) with toggle for withdrawal; copy from section 7.
 6. `src/App.tsx` — call deregistration during sign-out (alongside
-   `releasePushForSignOut`); no routing changes.
+   `releasePushForSignOut`), best-effort with failure tolerated per
+   section 5; no routing changes.
 7. Enablement (deferred, separate migration): Vault secret, secret-reader
-   function, `cron.schedule` hourly job — only after a compatible TestFlight
-   build exists and the device-test plan passes.
+   function, `cron.schedule` hourly job, then `set_onboarding_reminder_rollout_mode('test_only')`
+   — only after a compatible TestFlight build exists and the device-test
+   plan passes; `production` mode is a later, deliberate step.
 
-## 10. Blockers
+## 11. Local validation results (isolated, synthetic — no real users, no sends)
 
-- Implementation approval; new TestFlight build for device verification;
-  physical TestFlight gates 1–60 remain never-run by standing rule. The
-  Apple purchase-sandbox issue (FB25797217) is unrelated to notification
-  development and does not block it.
+Exercised against an in-memory PGlite Postgres (`@electric-sql/pglite`,
+already a dev dependency) with a stub `auth` schema; synthetic UUIDs stand
+in for accounts; nothing touched production data. Verified PASS:
+- Disabled mode blocks claims and dispatch; expired leases still recovered.
+- Timing recheck honored for pre-existing pending rows after `enrolled_at`
+  moved (withdraw/re-enroll re-arm) — row not claimed before 24h from the
+  new timestamp.
+- Stage 2 requires stage-1 `accepted` + 7 days; failed/unknown terminal
+  stage 1 never schedules stage 2.
+- Device-less accounts filtered before the batch limit (a full batch of
+  device-less rows claims zero).
+- Concurrent double-claim of the same row: only one claim wins.
+- Expired-lease recovery records `unknown` with backoff; attempts cap at 3;
+  permanent failure is never re-claimed; retryable failure waits for
+  `next_retry_at`.
+- Stale `attempt_token` cannot overwrite a newer result; accepted is final.
+- Token rotation between claim and dispatch: authorization refuses
+  (`token_rotated`) and result recording does not invalidate the new token.
+- Enrollment on a completed account writes nothing and returns `completed`.
+- Advisory-lock serialization of two concurrent registrations of the same
+  installation by different accounts: exactly one enabled row.
+- NULL result status rejected explicitly.
+NOT covered locally (requires the live database or devices): RLS behavior
+under real Supabase roles, advisory-lock semantics on the managed Postgres
+(vs PGlite), the privilege grants as applied, and all device/APNs behavior.
