@@ -1,3 +1,5 @@
+import { useOnboardingReminders } from '@/hooks/useOnboardingReminders';
+import { cancelOnboardingReminderWork, releaseOnboardingRemindersForSignOut } from '@/lib/onboardingReminders';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Profile, Walk } from '@/lib/types';
@@ -187,7 +189,7 @@ export type Overlay =
   | { type: 'mobile_build_guide' };
 
 function AppContent() {
-  const { setLanguage } = useLanguage();
+  const { language, setLanguage } = useLanguage();
   const [appState, setAppState] = useState<AppState>('splash');
   const [activeTab, setActiveTab] = useState<Tab>('today');
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -293,6 +295,7 @@ function AppContent() {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'SIGNED_OUT' || !s) {
+        cancelOnboardingReminderWork();
         authGenerationRef.current++;
         setSession(null);
         setProfile(null);
@@ -310,6 +313,7 @@ function AppContent() {
   }, []);
 
   const signedInUserId = session?.user?.id ?? null;
+  const reminders = useOnboardingReminders(signedInUserId, appState === 'onboarding', language);
   const [pendingPushActivityId, setPendingPushActivityId] = useState<string | null>(null);
   const refreshActivityRef = useRef(refreshActivity);
   refreshActivityRef.current = refreshActivity;
@@ -367,6 +371,7 @@ function AppContent() {
 
   async function handleSignOut() {
     setPendingPushActivityId(null);
+    await releaseOnboardingRemindersForSignOut(signedInUserId);
     await releasePushForSignOut();
     authGenerationRef.current++;
     setProfileLoading(false);
@@ -557,7 +562,7 @@ function AppContent() {
   }
 
   if (appState === 'onboarding') {
-    return <Onboarding onComplete={handleOnboardingComplete} saving={onboardingSaving} error={onboardingError} />;
+    return <Onboarding key={signedInUserId} reminders={reminders} onComplete={handleOnboardingComplete} saving={onboardingSaving} error={onboardingError} />;
   }
 
   // Only the successful initial profile save opens the film. Returning users
