@@ -44,7 +44,7 @@ async function main() {
     id uuid PRIMARY KEY,
     onboarding_completed boolean DEFAULT false
   )`);
-  for (let n = 1; n <= 20; n++) {
+  for (let n = 1; n <= 23; n++) {
     await q(`INSERT INTO auth.users (id) VALUES ($1)`, [uid(n)]);
   }
 
@@ -519,6 +519,146 @@ async function main() {
   const c15b = await claim();
   check('exhausted unknown stage 1 not re-claimed', !c15b.some(r => r.user_id === uid(17)));
   check('terminal unknown stage 1 never created stage 2', (await stage2Row(uid(17))).length === 0);
+
+  // ======================================================================
+  console.log('\n== 16. Rollout matrix (fail-closed) + post-claim refusals ==');
+  // 16a. disabled + allowlisted must grant NOTHING (claim and dispatch).
+  setUser(uid(18));
+  await allow(uid(18));
+  await enroll(uid(18), INSTALL(18), ALLOW_TZ);
+  await backdateHours(uid(18), 30);
+  await setMode('test_only');
+  const c16pre = await claim(); // obtain a valid claim while test_only
+  const u18claim = c16pre.find(r => r.user_id === uid(18));
+  check('disabled scenario: valid claim obtained while test_only', !!u18claim);
+  await setMode('disabled');
+  check('disabled + allowlisted: claim grants NOTHING', (await claim()).length === 0);
+  let refused16 = false;
+  if (u18claim) {
+    try {
+      await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1::uuid,$2::uuid)`,
+        [u18claim.delivery_id, u18claim.attempt_token]);
+    } catch (e) {
+      refused16 = String(e.message).includes('dispatch_refused_rollout_disabled');
+    }
+  }
+  check('disabled + allowlisted: dispatch refused rollout_disabled', refused16);
+
+  // 16b. Full matrix on one eligible account, one claim per mode state.
+  setUser(uid(19));
+  await enroll(uid(19), INSTALL(19), ALLOW_TZ); // NOT allowlisted initially
+  await backdateHours(uid(19), 30);
+  await setMode('disabled');
+  check('matrix disabled non-allowlisted: no claim', (await claim()).length === 0);
+  await allow(uid(19));
+  check('matrix disabled allowlisted: no claim', (await claim()).length === 0);
+  await setMode('test_only');
+  check('matrix test_only allowlisted: claim succeeds',
+    (await claim()).length === 1);
+  const u19claim = (await q(`SELECT id, attempt_token FROM
+    private.onboarding_reminder_deliveries WHERE user_id=$1 AND reminder_stage=1`,
+    [uid(19)]))[0];
+  await setMode('disabled');
+  check('matrix disabled non-allowlisted (2nd pass): no claim',
+    (await claim()).length === 0);
+  await setMode('test_only');
+  await q(`SELECT public.set_onboarding_reminder_test_account($1::uuid, false)`,
+    [uid(19)]);
+  check('matrix test_only allowlist-removed: no NEW claim',
+    (await claim()).some(r => r.user_id === uid(19)) === false);
+  await allow(uid(19));
+
+  // 16c. Dispatch refuses a previously valid claim after each state change.
+  // Withdrawal:
+  setUser(uid(20));
+  await allow(uid(20));
+  await enroll(uid(20), INSTALL(20), ALLOW_TZ);
+  await backdateHours(uid(20), 30);
+  await setMode('test_only');
+  const c16c1 = await claim();
+  const u20claim = c16c1.find(r => r.user_id === uid(20));
+  check('withdrawal scenario: valid claim obtained', !!u20claim);
+  if (u20claim) {
+    await q(`SELECT public.withdraw_onboarding_reminder()`); // sets uid(20)
+    let refused20 = false;
+    try {
+      await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1::uuid,$2::uuid)`,
+        [u20claim.delivery_id, u20claim.attempt_token]);
+    } catch (e) {
+      refused20 = String(e.message).includes('dispatch_refused_consent_lost');
+    }
+    check('dispatch refuses after withdrawal (consent_lost)', refused20);
+    await enroll(uid(20), INSTALL(20), ALLOW_TZ); // restore for next sub-case
+    await q(`UPDATE private.onboarding_reminder_deliveries
+             SET status='claimed', attempt_token=$2::uuid,
+                 lease_expires_at = now() + interval '10 minutes'
+             WHERE id=$1::uuid`, [u20claim.delivery_id, u20claim.attempt_token]);
+  }
+
+  // Completion:
+  setUser(uid(21));
+  await allow(uid(21));
+  await enroll(uid(21), INSTALL(21), ALLOW_TZ);
+  await backdateHours(uid(21), 30);
+  const c16c2 = await claim();
+  const u21claim = c16c2.find(r => r.user_id === uid(21));
+  check('completion scenario: valid claim obtained', !!u21claim);
+  if (u21claim) {
+    await completeOnboarding(uid(21));
+    let refused21 = false;
+    try {
+      await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1::uuid,$2::uuid)`,
+        [u21claim.delivery_id, u21claim.attempt_token]);
+    } catch (e) {
+      refused21 = String(e.message).includes('dispatch_refused_onboarding_completed');
+    }
+    check('dispatch refuses after completion (onboarding_completed)', refused21);
+  }
+
+  // Rollout disablement after a valid claim:
+  setUser(uid(22));
+  await allow(uid(22));
+  await enroll(uid(22), INSTALL(22), ALLOW_TZ);
+  await backdateHours(uid(22), 30);
+  const c16c3 = await claim();
+  const u22claim = c16c3.find(r => r.user_id === uid(22));
+  check('disablement scenario: valid claim obtained', !!u22claim);
+  if (u22claim) {
+    await setMode('disabled');
+    let refused22 = false;
+    try {
+      await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1::uuid,$2::uuid)`,
+        [u22claim.delivery_id, u22claim.attempt_token]);
+    } catch (e) {
+      refused22 = String(e.message).includes('dispatch_refused_rollout_disabled');
+    }
+    check('dispatch refuses after rollout disablement', refused22);
+    await setMode('test_only');
+  }
+
+  // Allowlist removal after a valid claim:
+  setUser(uid(23));
+  await allow(uid(23));
+  await enroll(uid(23), INSTALL(23), ALLOW_TZ);
+  await backdateHours(uid(23), 30);
+  const c16c4 = await claim();
+  const u23claim = c16c4.find(r => r.user_id === uid(23));
+  check('de-allowlist scenario: valid claim obtained', !!u23claim);
+  if (u23claim) {
+    await q(`SELECT public.set_onboarding_reminder_test_account($1::uuid, false)`,
+      [uid(23)]);
+    let refused23 = false;
+    try {
+      await q(`SELECT * FROM public.authorize_onboarding_reminder_dispatch($1::uuid,$2::uuid)`,
+        [u23claim.delivery_id, u23claim.attempt_token]);
+    } catch (e) {
+      refused23 = String(e.message).includes('dispatch_refused_not_allowlisted');
+    }
+    check('dispatch refuses after allowlist removal (not_allowlisted)',
+      refused23);
+    await allow(uid(23));
+  }
+  await setMode('test_only'); // leave harness in its usual mode
 
   // ======================================================================
   console.log('\n========================================');

@@ -59,14 +59,31 @@ step 1 of the wizard, so `auth.uid()` is always available.
   in the local harness.
 - Permanent failures (`failure_kind = 'permanent'`, no `next_retry_at`) are
   never retried automatically.
-- Concurrency: the claim's UPDATE re-verifies FULL eligibility at lock time
-  (mode/allowlist, consent, completion, the 24-hour/7-day timing gates,
-  retry window, attempts, device availability, registration version, and
-  quiet hours), so a candidate changed by another worker between the
-  candidate scan and the lock — a newly imposed backoff, a permanent
-  failure, a consent loss, a re-enrollment clock restart, or a token
-  rotation — is skipped rather than claimed through a stale snapshot.
-  PGlite exercises this sequentially only; see section 11.
+- Rollout permission is FAIL-CLOSED and expressed identically in every
+  eligibility predicate (claim candidates, claim UPDATE, dispatch
+  authorization): permission is exactly
+  `mode = 'production'` OR (`mode = 'test_only'` AND the account is on the
+  test allowlist). A missing or disabled mode satisfies neither branch and
+  grants nothing; the authorization additionally refuses a NULL or
+  `disabled` mode outright with `dispatch_refused_rollout_disabled`.
+- Concurrency (stated precisely): the claim's UPDATE re-checks only the
+  DELIVERY row's own fresh version at lock time — its `status`, retry
+  window, and `attempts` — so a delivery changed by another worker (a
+  newly imposed backoff, a recorded result, a permanent failure) is
+  skipped rather than claimed through a stale snapshot. The re-joined
+  `state`/`devices` predicates and the rollout mode, however, evaluate on
+  the statement's snapshot: rejoining those tables inside the same UPDATE
+  does NOT guarantee fresh visibility of concurrent changes to them. The
+  local sequential tests likewise establish eligibility BEFORE the call —
+  they do not exercise changes occurring between candidate selection and
+  the UPDATE. Therefore the separate pre-dispatch authorization remains
+  MANDATORY: a concurrent change (consent loss, completion, mode switch,
+  allowlist removal, device disablement, token rotation) may make a claim
+  obsolete, and authorization must refuse it before sending — subject to
+  the separately documented authorization-to-APNs race. No broad locking
+  redesign is added for this; the layers are deliberately distinct:
+  (a) delivery-row update guards, (b) snapshot-based eligibility checks at
+  claim time, (c) the later per-dispatch check immediately before send.
 - `record_onboarding_reminder_result` updates only where the stored
   `attempt_token` matches AND status is still `claimed` — a stale worker can
   never overwrite a newer attempt's result, and rows already `accepted` are
@@ -252,8 +269,8 @@ foreground receipt surface the onboarding wizard already on screen.
 Exercised against an in-memory PGlite Postgres (`@electric-sql/pglite`,
 already a dev dependency) with a stub `auth` schema; synthetic UUIDs stand
 in for accounts; nothing touched production data. Command:
-`node scripts/test-onboarding-reminder-local.mjs` — exit 0, 69/69 checks
-PASS across 16 sections. IMPORTANT CAVEAT: PGlite runs each statement to
+`node scripts/test-onboarding-reminder-local.mjs` — exit 0, 85/85 checks
+PASS across 17 sections. IMPORTANT CAVEAT: PGlite runs each statement to
 completion on a single connection, so every "concurrency" scenario below
 was exercised SEQUENTIALLY (the state another worker would observe,
 including the lock-time re-checks in the claim UPDATE) — not as truly
@@ -317,11 +334,21 @@ PASS:
 - Terminal stage 1 never creates stage 2: a permanently failed stage-1 row
   (attempts=3, 8 days old) is neither re-claimed nor scheduled for stage 2;
   likewise an exhausted `unknown` stage-1 row.
+- Rollout matrix (fail-closed, new section 16): `disabled` + allowlisted
+  grants NOTHING (zero claims; dispatch refused `rollout_disabled` for a
+  previously valid claim); `disabled` + non-allowlisted: no claim;
+  `test_only` + allowlisted: claim succeeds; `test_only` + allowlist
+  removed: no NEW claim; a previously valid claim is refused by dispatch
+  authorization after each of: withdrawal (`consent_lost`), onboarding
+  completion (`onboarding_completed`), rollout disablement
+  (`rollout_disabled`), and allowlist removal (`not_allowlisted`).
 
 NOT covered locally (requires the live database, real roles, or devices):
 RLS behavior under real Supabase roles, the privilege grants as applied on
 managed Postgres, advisory-lock semantics and lock-time eligibility
-re-checks under TRUE simultaneous sessions (the re-check logic is designed
-for that case and its sequential equivalents pass, but no multi-session
-PostgreSQL environment was available to prove it), and all device/APNs
-behavior.
+re-checks under TRUE simultaneous sessions (the delivery-row update guards
+are designed for that case and their sequential equivalents pass, but no
+multi-session PostgreSQL environment was available to prove it; changes to
+state/devices/mode between candidate selection and the claim UPDATE are
+NOT exercised and are delegated to the mandatory pre-dispatch
+authorization), and all device/APNs behavior.

@@ -20,7 +20,10 @@
 --      absence of a cron job, is the server-side sending safeguard: claim
 --      and dispatch authorization both refuse while disabled, and
 --      test_only restricts every claim and every dispatch to allowlisted
---      test accounts only.
+--      test accounts only. Every rollout predicate FAILS CLOSED: permission
+--      is exactly mode = 'production' OR (mode = 'test_only' AND the
+--      account is allowlisted); a missing or disabled mode matches neither
+--      branch and grants nothing.
 --    - onboarding_reminder_state: one row per account. status:
 --      'none' | 'enrolled' | 'withdrawn' | 'completed' (terminal).
 --    - onboarding_reminder_devices: device tokens keyed by auth.users.id,
@@ -77,12 +80,17 @@
 --      'accepted' AND at least 7 days since its resolution); accounts
 --      WITHOUT an eligible device are filtered out BEFORE the batch limit;
 --      deterministic oldest-first ordering (created_at, user_id,
---      reminder_stage); atomic claim whose UPDATE re-verifies FULL
---      eligibility at lock time (mode/allowlist, consent, completion,
---      timing, retry window, device availability/registration version/quiet
---      hours) so a candidate changed by another worker — e.g. a newly
---      imposed backoff or a permanent failure — can never be claimed
---      through a stale snapshot; attempts increment and a fresh
+--      reminder_stage); atomic claim whose UPDATE re-checks the DELIVERY
+--      row itself (status, retry window, attempts) against the fresh row
+--      version at lock time, so a delivery changed by another worker — e.g.
+--      a newly imposed backoff or a permanent failure — is skipped rather
+--      than claimed through a stale snapshot. The re-joined state/device
+--      predicates and the rollout mode run on the statement's snapshot;
+--      concurrent changes there are NOT guaranteed visible to this UPDATE
+--      and are caught instead by the MANDATORY pre-dispatch authorization
+--      (authorize_onboarding_reminder_dispatch) immediately before each
+--      send, subject to the separately documented authorization-to-APNs
+--      race; attempts increment and a fresh
 --      attempt_token lease is bound to the device's registration_version.
 --    - authorize_onboarding_reminder_dispatch: called IMMEDIATELY BEFORE each
 --      APNs request. Re-validates the lease token and expiry, rollout mode,
@@ -472,11 +480,17 @@ BEGIN
   -- account can never occupy a slot. Ordering is fully deterministic
   -- (created_at, user_id, reminder_stage) and each claim consumes one of at
   -- most 3 attempts, so a repeatedly failing row cannot starve others.
-  -- Concurrency: the UPDATE below re-verifies FULL eligibility at lock
-  -- time after waiting on a concurrently updated row, so a candidate
-  -- changed by another worker between the scan and the lock (newly imposed
-  -- backoff, permanent failure, consent loss, re-enrollment clock restart,
-  -- token rotation) is skipped, never claimed through a stale snapshot.
+  -- Concurrency layering: (a) the delivery-row UPDATE guards (status,
+  -- retry window, attempts) re-check the delivery row's own fresh version
+  -- at lock time; (b) the state/device/mode predicates below evaluate on
+  -- the statement's snapshot — a concurrent change to those tables is NOT
+  -- guaranteed visible here and is NOT this UPDATE's job to catch; (c) the
+  -- separate pre-dispatch authorization remains MANDATORY and re-reads
+  -- everything immediately before each send. A concurrent change may
+  -- therefore make a claim obsolete; authorization refuses it before
+  -- sending (subject to the separately documented authorization-to-APNs
+  -- race). No claim-level recheck should be relied on for consent,
+  -- completion, mode, or device state.
   RETURN QUERY
   WITH candidates AS (
     SELECT d.id AS delivery_id,
@@ -548,24 +562,34 @@ BEGIN
     JOIN private.onboarding_reminder_state s2 ON s2.user_id = c.user_id
     JOIN private.onboarding_reminder_devices dv2 ON dv2.id = c.device_id
     WHERE d.id = c.delivery_id
-      -- FULL eligibility re-check at lock time: another worker may have
-      -- recorded a result, imposed a backoff, or rotated the token between
-      -- the candidate scan and this UPDATE; such a row is skipped here
-      -- instead of being claimed through the stale snapshot.
+      -- Delivery-row update guards (fresh row version at lock time): if
+      -- another worker recorded a result, imposed a backoff, or consumed
+      -- the last attempt between the candidate scan and this UPDATE, the
+      -- status/retry-window/attempts predicates below no longer match and
+      -- the row is skipped instead of claimed through a stale snapshot.
+      -- Rollout permission, expressed fail-closed: exactly one of these
+      -- grants. A missing or disabled mode satisfies neither branch.
+      AND ((SELECT r.mode FROM private.onboarding_reminder_rollout r
+            WHERE r.id = 1) = 'production'
+           OR ((SELECT r2.mode FROM private.onboarding_reminder_rollout r2
+                WHERE r2.id = 1) = 'test_only'
+               AND EXISTS (SELECT 1 FROM private.onboarding_reminder_test_accounts t
+                           WHERE t.user_id = d.user_id)))
+      -- Snapshot-based re-checks (state, device, mode): see the layering
+      -- comment above — these are NOT a concurrency guarantee; the
+      -- pre-dispatch authorization is the mandatory later check.
       AND s2.status = 'enrolled' AND s2.consent_active
       AND s2.enrolled_at IS NOT NULL
       AND now() >= s2.enrolled_at + interval '24 hours'
       AND NOT EXISTS (SELECT 1 FROM public.profiles p
                       WHERE p.id = d.user_id AND p.onboarding_completed = true)
-      AND ((SELECT r.mode FROM private.onboarding_reminder_rollout r
-            WHERE r.id = 1) = 'production'
-           OR EXISTS (SELECT 1 FROM private.onboarding_reminder_test_accounts t
-                      WHERE t.user_id = d.user_id))
       AND dv2.enabled AND dv2.invalidated_at IS NULL
       AND dv2.registration_version = c.registration_version
       AND dv2.device_timezone IS NOT NULL
       AND EXTRACT(hour FROM (now() AT TIME ZONE dv2.device_timezone))
             BETWEEN 16 AND 19
+      -- Delivery-row update guards: re-checked against the delivery row's
+      -- own fresh version at lock time.
       AND d.attempts < 3
       AND (d.status = 'pending'
            OR (d.status = 'failed' AND d.failure_kind = 'retryable'
