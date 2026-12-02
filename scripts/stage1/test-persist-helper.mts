@@ -1,17 +1,17 @@
 /*
 ISOLATED TEST HARNESS — MOCKED RPC ONLY.
 
-The helper under test (persistVerifiedSample) is the exact proposed edge-function
-persistence code, typechecked against the pinned @supabase/supabase-js 2.57.4 and
-executed with a mocked rpc() callable. NO real database is contacted, no migration
-is applied, no edge function is deployed. Real Apple verification and the live
-service-role REST path are NOT tested here (planned, not run — see the proposal's
-test plan).
+The helper under test (persistVerifiedSample) is the INTEGRATED edge-function
+module (supabase/functions/apple-subscription-sandbox/persist.ts), typechecked
+against the pinned @supabase/supabase-js 2.57.4 and executed with a mocked
+rpc() callable. NO real database is contacted, no migration is applied, no edge
+function is deployed. Real Apple verification and the live service-role REST
+path are NOT tested here (planned, not run — see the design doc test plan).
 */
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { persistVerifiedSample } from './persistHelper.ts';
+import { persistVerifiedSample } from '../../supabase/functions/apple-subscription-sandbox/persist.ts';
 
 const userId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const token = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -129,7 +129,7 @@ test('timeout cancellation reaches the abort signal before the response', async 
         capture.signal = signal;
         // A real fetch rejects with an AbortError when the signal fires —
         // mirror that instead of resolving.
-        return new Promise((_resolve, reject) => {
+        return new Promise<{ data: null; error: null }>((_resolve, reject) => {
           signal.addEventListener('abort', () => reject(new Error('AbortError')), { once: true });
         });
       },

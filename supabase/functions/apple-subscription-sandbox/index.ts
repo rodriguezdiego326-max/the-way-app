@@ -3,10 +3,17 @@ import { Environment, SignedDataVerifier } from 'npm:@apple/app-store-server-lib
 import { Buffer } from 'node:buffer';
 import { appleRootG3 } from './appleRoot.ts';
 import { describeVerifiedSample } from './policy.ts';
+import { persistVerifiedSample } from './persist.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
 const verifier = new SignedDataVerifier([Buffer.from(appleRootG3, 'base64')], true, Environment.SANDBOX, 'com.rfgforge.solapath');
+// Trusted-server write path for the persistence RPC. The service-role key stays
+// server-side (edge function env only); the caller's anon-key client is used
+// solely for the auth + APP_OWNER gate below.
+const adminDb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
@@ -35,7 +42,19 @@ Deno.serve(async req => {
     if (typeof body.signedTransaction !== 'string' || body.signedTransaction.length > 30000) return json({ error: 'invalid_request' }, 400);
     // Validates Apple certificate chain, OCSP, signature, bundle and environment.
     const tx = await verifier.verifyAndDecodeTransaction(body.signedTransaction);
-    return json(describeVerifiedSample(tx as unknown as Record<string, unknown>, userData.user.id));
+    const sample = describeVerifiedSample(tx as unknown as Record<string, unknown>, userData.user.id);
+    // Reached only after auth, APP_OWNER gate, full Apple verification, and the
+    // policy checks in describeVerifiedSample have all succeeded. The rpc
+    // dependency is passed as a bound arrow (never the bare adminDb.rpc
+    // method) and returns an enumerated outcome only — nothing is logged.
+    const persistence = await persistVerifiedSample(
+      body.signedTransaction,
+      sample,
+      userData.user.id,
+      tx as unknown as Record<string, unknown>,
+      (fn, args) => adminDb.rpc(fn, args),
+    );
+    return json({ ...sample, persistence });
   } catch {
     // Never log signed transactions, account tokens, or certificate payloads.
     return json({ error: 'verification_failed' }, 400);

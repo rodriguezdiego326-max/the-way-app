@@ -325,32 +325,30 @@ GRANT EXECUTE ON FUNCTION public.record_apple_sandbox_transaction(text, timestam
   TO service_role;
 ```
 
-### 9.2 Exact files/functions that would change
+### 9.2 Exact files changed (integration prepared; migration NOT applied, function NOT deployed)
 
 | File | Change |
 |---|---|
-| `supabase/functions/apple-subscription-sandbox/index.ts` | After a successful `describeVerifiedSample(...)`, compute the SHA-256 of the verified payload and call `public.record_apple_sandbox_transaction` through a second `createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)` instance (the trusted-server write path; the caller's anon-key client is used only for the existing auth/role gate). Pass the verified decoded `appAccountToken`, `environment`, and `bundleId` explicitly. Replace the prior free-text `persistenceError` with the enumerated `persistence: { outcome }` field. Everything else — auth, APP_OWNER role gate, 32 KB body cap, verification, `grantsAccess: false` — unchanged. The client-side `native.finish()` flow in `src/lib/appleSubscriptions.ts` is untouched. |
+| `supabase/migrations/…apple_sandbox_persistence.sql` | **Prepared, not applied.** The reviewed §9.1 SQL is tracked verbatim in `docs/apple-sandbox-persistence-migration.sql` (the migration tool takes SQL inline; files under `supabase/migrations/` are not executed by anything in this environment). Apply it via the database migration tool as one migration when deployment is approved. |
+| `supabase/functions/apple-subscription-sandbox/persist.ts` | **New module** containing the tested `persistVerifiedSample` helper exactly as in §9.3 (no Supabase client import; the rpc dependency is injected). |
+| `supabase/functions/apple-subscription-sandbox/index.ts` | After a successful `describeVerifiedSample(...)`, calls `persistVerifiedSample` with the rpc dependency passed as `(fn, args) => adminDb.rpc(fn, args)` (never the bare `adminDb.rpc` method — it needs its client context) through a second `createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)` instance (the trusted-server write path; the caller's anon-key client is used only for the existing auth/role gate). The verified decoded `appAccountToken`, `environment`, and `bundleId` are passed explicitly. The response adds only the enumerated `persistence: { outcome }` field. Everything else — auth, APP_OWNER role gate, 32 KB body cap, verification, `grantsAccess: false` — unchanged. The client-side `native.finish()` flow in `src/lib/appleSubscriptions.ts` is untouched. |
 | `supabase/functions/apple-subscription-sandbox/policy.ts` | **No change.** The existing account-token, bundle, environment, product, and date validation stays exactly as-is and remains the gate before persistence. |
-| `src/lib/appleSubscriptions.ts` | **No change required.** The client contract is unchanged (`verified`, `environment`, `grantsAccess`, `transactionId`, …); the additive `persistence` object is ignored by the current UI. |
-| `supabase/migrations/<timestamp>_apple_sandbox_persistence.sql` | New tracked migration containing §9.1 verbatim. |
-| Deployed function | Redeploy `apple-subscription-sandbox` via the edge-function deploy tool (out of scope here). |
+| `src/lib/appleSubscriptions.ts` | **No change.** The client contract is unchanged (`verified`, `environment`, `grantsAccess`, `transactionId`, …); the additive `persistence` object is ignored by the current UI. |
+| `scripts/stage1/test-persist-helper.mts` | 11 mocked-RPC tests, now importing the integrated `persist.ts` module directly. |
+| `scripts/stage1/test-persist-rpc-binding.mts` | **New** integration test: a REAL `@supabase/supabase-js` 2.57.4 client with a mocked `fetch` — verifies the bound-arrow RPC call, the service-role REST URL/method/headers, all 11 arguments, and AbortSignal propagation into fetch. |
+| `scripts/stage1/tsconfig.stage1.json` | Isolated strict typecheck now covers `persist.ts` plus both test files. |
+| Deployed function | Redeploy `apple-subscription-sandbox` via the edge-function deploy tool (deliberately not done yet). |
 
-### 9.3 Concrete edge-function integration code (proposal; not applied; helper typechecked and mock-tested)
+**Deployment order when approved:** (1) apply the §9.1 migration via the database migration tool; (2) run the PLANNED-NOT-RUN tests in §9.8 against the live database; (3) deploy the updated `apple-subscription-sandbox` function. **Rollback:** (1) redeploy the previous function bundle (the response without `persistence` is fully backward compatible); (2) optionally revoke RPC EXECUTE from `service_role` to hard-disable writes; the table itself is append-only diagnostics and can safely remain. |
+
+### 9.3 Integrated helper (supabase/functions/apple-subscription-sandbox/persist.ts — in place, not deployed; typechecked and tested)
+
+The module as it exists on disk (identical body to the reviewed proposal; the rpc dependency is injected so the module carries no Supabase client import):
 
 ```ts
-import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 import { createHash } from 'node:crypto';
 
-// Existing anon-key client (caller's Bearer JWT) stays exactly as-is and is
-// used ONLY for the auth + APP_OWNER gate. This second client is the
-// trusted-server write path for the persistence RPC.
-const adminDb = createClient(
-  Deno.env.get('SUPABASE_URL')!,
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-  { auth: { persistSession: false, autoRefreshToken: false } },
-);
-
-type PersistenceOutcome = 'stored' | 'already_stored' | 'conflict' | 'rejected' | 'unknown';
+export type PersistenceOutcome = 'stored' | 'already_stored' | 'conflict' | 'rejected' | 'unknown';
 
 const RPC_TIMEOUT_MS = 5000;
 
@@ -366,7 +364,7 @@ export async function persistVerifiedSample(
   sample: { productId: string; expiresAt: string; state: string },
   userId: string,
   tx: Record<string, unknown>,
-  rpc: RpcCall, // in the edge function: adminDb.rpc (injected for testability)
+  rpc: RpcCall, // in the edge function: (fn, args) => adminDb.rpc(fn, args)
 ): Promise<{ outcome: PersistenceOutcome }> {
   // All fields below come from the VERIFIED decoded payload (tx) or values
   // already enforced by policy.ts — never from client-supplied input.
@@ -433,9 +431,13 @@ export async function persistVerifiedSample(
 }
 ```
 
-Handler wiring (only change to the success path) — `adminDb.rpc` is bound and passed as the `rpc` argument so the helper is testable without touching the real client:
+Handler wiring as it exists on disk (only change to the success path) — the rpc dependency is passed as `(fn, args) => adminDb.rpc(fn, args)`, which binds the call to its client context (never the bare `adminDb.rpc` method reference):
 
 ```ts
+const adminDb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+// …inside Deno.serve, after the auth + APP_OWNER gate and body cap:
 const tx = await verifier.verifyAndDecodeTransaction(body.signedTransaction);
 const sample = describeVerifiedSample(tx as unknown as Record<string, unknown>, userData.user.id);
 const persistence = await persistVerifiedSample(
@@ -443,7 +445,7 @@ const persistence = await persistVerifiedSample(
   sample,
   userData.user.id,
   tx as unknown as Record<string, unknown>,
-  adminDb.rpc.bind(adminDb),
+  (fn, args) => adminDb.rpc(fn, args),
 );
 return json({ ...sample, persistence });
 ```
@@ -518,7 +520,9 @@ Exact response when verification succeeds and persistence is undetermined — HT
 
 ### 9.8 Test results and remaining plan
 
-**Tests RUN (2026-12-02) — mocked RPC only, clearly labeled; no real database contacted, no migration applied, no deploy.** The helper under test is the exact proposed edge-function persistence code, typechecked in strict mode against the pinned `@supabase/supabase-js` 2.57.4 / `@supabase/postgrest-js` 1.21.4 types (`scripts/stage1/persistHelper.ts`, `scripts/stage1/test-persist-helper.mts`, isolated tsconfig). All 11 tests pass:
+**Tests RUN (2026-12-02) — all against the INTEGRATED `supabase/functions/apple-subscription-sandbox/persist.ts`.**
+
+*Mocked RPC tests* (`scripts/stage1/test-persist-helper.mts`, 11 passing; no real database contacted, no migration applied, no deploy). Strict typecheck in isolated tsconfig against the pinned `@supabase/supabase-js` 2.57.4 / `@supabase/postgrest-js` 1.21.4 types passes with exit 0, proving `.abortSignal(signal)` exists on the rpc builder chain in the pinned version. All 11 tests pass:
 
 1. **stored (happy path):** every required verified field present in the RPC args; `p_app_account_token` is the decoded token (not userId); `p_environment`/`p_bundle_id` are the decoded values; `abortSignal()` receives a real, un-aborted `AbortSignal`. PASS.
 2. **already_stored passthrough.** PASS.
@@ -532,7 +536,11 @@ Exact response when verification succeeds and persistence is undetermined — HT
 10. **Timeout cancellation reaches the abort signal** — the 5 s timer fires, the signal aborts, the mock (labeled) fetch-like rejection resolves to `unknown`. PASS.
 11. **Timeout cleanup runs in `finally` even on throw** — verified by the test process exiting promptly (a leaked timer would keep Node alive). PASS.
 
-The strict-mode typecheck against the real pinned dependency (NodeNext resolution, importing `@supabase/supabase-js`) passes with exit 0, proving `.abortSignal(signal)` exists on the rpc builder chain in the pinned version. The existing `test-apple-sandbox` suite (17 tests) still passes — no regressions.
+*Real-client integration test* (`scripts/stage1/test-persist-rpc-binding.mts`, 2 passing; a REAL `@supabase/supabase-js` 2.57.4 client with a MOCKED `fetch` — still no network access): (a) the bound-arrow rpc dependency `(fn, args) => adminDb.rpc(fn, args)` produces a working call to the exact service-role REST RPC path `/rest/v1/rpc/record_apple_sandbox_transaction`, POST, with the service-role `apikey` header and all 11 arguments byte-verified in the request body, and the helper's signal reaches fetch un-aborted; (b) the 5-second timer aborts the exact `AbortSignal` instance fetch received, and the outcome is `unknown`.
+
+The existing `test-apple-sandbox` suite (17 tests, transpiles and exercises the actual edge-function modules) still passes — no regressions. The app typecheck (`tsconfig.app.json`) passes with exit 0.
+
+**Tests PLANNED, NOT RUN (require an applied migration and deployed function — deliberately not done):**
 
 **Tests PLANNED, NOT RUN (require an applied migration and deployed function — deliberately out of scope here):**
 - Live service-role REST RPC against the real database: end-to-end stored / already_stored / conflict / rejected rows and counts.
