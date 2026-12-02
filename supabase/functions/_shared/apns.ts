@@ -64,6 +64,7 @@ export async function sendApnsAlert(
   deviceToken: string,
   apnsId: string,
   payload: Record<string, unknown>,
+  options?: { signal?: AbortSignal },
 ): Promise<ApnsOutcome> {
   const topic = Deno.env.get("APNS_TOPIC")!;
   const url = `${APNS_HOSTS[environment]}/3/device/${deviceToken}`;
@@ -82,6 +83,7 @@ export async function sendApnsAlert(
         "content-type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal: options?.signal,
     });
   } catch {
     return { kind: "failed", code: "network_error", retryable: true };

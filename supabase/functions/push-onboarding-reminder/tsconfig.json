@@ -8,10 +8,13 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": []
+    "types": ["@types/deno"],
+    "baseUrl": "../../../",
+    "paths": {
+      "npm:@supabase/supabase-js": ["node_modules/@supabase/supabase-js/dist/module/index.d.ts"]
+    }
   },
   "files": [
-    "types.d.ts",
     "core.ts",
     "index.ts"
   ]

@@ -2,9 +2,18 @@
 // (database RPCs, APNs transport, clock, logging) is injected, so the exact
 // same logic runs in the Deno edge function and in mocked local tests.
 //
+// Deadlines: the pass runs on a fixed budget measured from before the claim
+// request. Work for a delivery only STARTS when at least MIN_PER_DELIVERY_MS
+// remains, and the remaining budget is handed to every adapter call so the
+// real Deno adapters can cap each request with a cancelling AbortSignal
+// (never a bare Promise.race). A cancelled request is handled exactly like
+// any other non-definitive outcome: ambiguous, never "not sent".
+//
 // Privacy: never log or return device tokens, user IDs, payloads, or raw
 // provider/database errors. Public results carry sanitized aggregate counts
-// only.
+// only. Error codes are mapped through an explicit allowlist; anything else
+// maps to a fixed fallback. Arbitrary input is never preserved by stripping
+// punctuation.
 
 export const REMINDER_SECRET_ENV = "ONBOARDING_REMINDER_PUSH_SECRET";
 export const REMINDER_SECRET_HEADER = "x-push-secret";
@@ -22,7 +31,9 @@ export const REQUIRED_SECRET_NAMES = [
 // Bounded work: one claim per pass, well inside the lease window.
 export const LEASE_SECONDS = 120;
 export const MAX_BATCH = 50;
-const LEASE_SAFETY_MARGIN_MS = 10_000;
+const LEASE_SAFETY_MARGIN_MS = 15_000;
+// A delivery only starts (authorization + APNs transport + recording) when
+// at least this much budget remains; otherwise the pass stops early.
 const MIN_PER_DELIVERY_MS = 3_000;
 
 export type EnvLike = Record<string, string | undefined>;
@@ -64,18 +75,30 @@ export type RecordArgs = {
   p_retryable: boolean | null;
 };
 
+// Handed to every adapter call: milliseconds left in the lease budget at the
+// moment the call is made. Adapters must cancel the underlying request when
+// this (or their own per-phase cap) elapses.
+export type DispatchPhase = "claim" | "authorize" | "record" | "apns";
+export type DispatchOptions = { remainingMs: number };
+
 export type ReminderDeps = {
-  claim: (leaseSeconds: number, max: number) => Promise<ClaimRow[]>;
+  claim: (
+    leaseSeconds: number,
+    max: number,
+    options: DispatchOptions,
+  ) => Promise<ClaimRow[]>;
   authorize: (
     deliveryId: string,
     attemptToken: string,
+    options: DispatchOptions,
   ) => Promise<AuthorizedDispatch>;
-  record: (args: RecordArgs) => Promise<void>;
+  record: (args: RecordArgs, options: DispatchOptions) => Promise<void>;
   sendApns: (
     environment: string,
     deviceToken: string,
     apnsId: string,
     payload: Record<string, unknown>,
+    options: DispatchOptions,
   ) => Promise<ApnsOutcome>;
   now: () => number;
   log?: (level: "error" | "warn" | "info", message: string) => void;
@@ -207,11 +230,95 @@ export function buildReminderPayload(
   };
 }
 
-function sanitizeCode(code: unknown): string {
-  const text = typeof code === "string" ? code : "unclassified";
-  const cleaned = text.replace(/[^A-Za-z0-9_]/g, "").slice(0, 64);
-  return cleaned.length > 0 ? cleaned : "unclassified";
+// ---- Error-code allowlist --------------------------------------------------
+// Fixed allowlists for internal codes, database refusal reasons, and Apple
+// APNs error reasons. sanitizeCode maps anything else to a fixed fallback —
+// unknown strings are never preserved by stripping punctuation.
+
+const INTERNAL_CODES = [
+  "authorize_failed",
+  "authorize_invalid_response",
+  "claim_failed",
+  "network_unknown",
+  "unclassified",
+] as const;
+
+const REFUSAL_CODES = [
+  "rollout_disabled",
+  "stale_claim",
+  "consent_lost",
+  "not_allowlisted",
+  "onboarding_completed",
+  "not_due_yet",
+  "device_unavailable",
+  "token_rotated",
+  "quiet_hours",
+] as const;
+
+// Apple APNs error reasons (documented set) plus the synthetic http_<status>
+// codes the transport produces when no reason is parsed.
+const APNS_CODES = [
+  "BadCollapseId",
+  "BadDeviceToken",
+  "BadExpirationDate",
+  "BadMessageId",
+  "BadPriority",
+  "BadTopic",
+  "DeviceTokenNotForTopic",
+  "DuplicateHeaders",
+  "DuplicatePayload",
+  "ExpiredProviderToken",
+  "DryRun",
+  "IdleTimeout",
+  "InvalidCollapseId",
+  "InvalidDate",
+  "InvalidProviderToken",
+  "InvalidProviderTokenEpoch",
+  "InvalidPushType",
+  "InvalidRegistrationIntegrity",
+  "InvalidSigningKey",
+  "InvalidTokenSupply",
+  "InvalidVersion",
+  "MissingContentTopic",
+  "MissingDeviceToken",
+  "MissingProviderToken",
+  "PayloadEmpty",
+  "PayloadTooLarge",
+  "ProviderServerUnavailable",
+  "ProviderTokenLocked",
+  "ServiceUnavailable",
+  "Shutdown",
+  "TooManyProviderTokenUpdates",
+  "TooManyRequests",
+  "Unregistered",
+  "Forbidden",
+  "MethodNotAllowed",
+  "PayloadUnverifiable",
+  "ProviderAuthenticationFailed",
+  "ProviderTokenExpired",
+  "UnprocessableEntity",
+] as const;
+
+const ALLOWED_CODES = new Set<string>([
+  ...INTERNAL_CODES,
+  ...REFUSAL_CODES,
+  ...APNS_CODES,
+]);
+
+function isHttpCode(code: string): boolean {
+  return /^http_[1-5][0-9][0-9]$/.test(code);
 }
+
+export const SANITIZE_FALLBACK = "unclassified";
+
+export function sanitizeCode(code: unknown): string {
+  if (typeof code === "string" && (ALLOWED_CODES.has(code) || isHttpCode(code))) {
+    return code;
+  }
+  return SANITIZE_FALLBACK;
+}
+
+// ---- Runtime validation of authorization responses -------------------------
 
 function isValidAuthorizedDispatch(
   value: unknown,
@@ -221,13 +328,17 @@ function isValidAuthorizedDispatch(
   return (
     typeof row.device_token === "string" &&
     row.device_token.length > 0 &&
+    row.device_token.length <= 256 &&
     (row.environment === "production" || row.environment === "sandbox") &&
     typeof row.device_timezone === "string" &&
     row.device_timezone.length > 0 &&
+    row.device_timezone.length <= 64 &&
     typeof row.app_language === "string" &&
     row.app_language.length > 0 &&
+    row.app_language.length <= 35 &&
     typeof row.registration_version === "number" &&
-    Number.isFinite(row.registration_version)
+    Number.isInteger(row.registration_version) &&
+    row.registration_version >= 0
   );
 }
 
@@ -235,9 +346,10 @@ async function recordSafely(
   deps: ReminderDeps,
   result: PassResult,
   args: RecordArgs,
+  remainingMs: number,
 ): Promise<void> {
   try {
-    await deps.record(args);
+    await deps.record(args, { remainingMs });
   } catch {
     result.recording_failures++;
     deps.log?.("error", "record_onboarding_reminder_result failed");
@@ -249,6 +361,7 @@ async function recordUnknown(
   result: PassResult,
   row: ClaimRow,
   code: string,
+  remainingMs: number,
 ): Promise<void> {
   result.unknown++;
   await recordSafely(deps, result, {
@@ -259,7 +372,7 @@ async function recordUnknown(
     p_error_code: sanitizeCode(code),
     p_invalidate_device: false,
     p_retryable: null,
-  });
+  }, remainingMs);
 }
 
 export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
@@ -275,14 +388,21 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
     stopped_reason: null,
   };
 
+  // Conservative deadline measured from BEFORE the claim request, so the
+  // claim RPC itself is inside the budget. Adapters receive the remaining
+  // budget so they can cancel requests before the lease expires.
   const startedAt = deps.now();
   const deadline = startedAt + LEASE_SECONDS * 1000 - LEASE_SAFETY_MARGIN_MS;
 
   let rows: ClaimRow[];
   try {
-    const data = await deps.claim(LEASE_SECONDS, MAX_BATCH);
+    const data = await deps.claim(LEASE_SECONDS, MAX_BATCH, {
+      remainingMs: deadline - deps.now(),
+    });
     rows = Array.isArray(data) ? data : [];
   } catch {
+    // A timed-out or failed claim may still have committed server-side;
+    // nothing here retries or re-claims. The lease/backoff rules decide.
     result.status = "claim_failed";
     return result;
   }
@@ -294,6 +414,7 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
 
   for (const row of valid) {
     if (result.stopped_reason !== null) break;
+    // Budget recheck before STARTING any work for this delivery.
     if (deps.now() + MIN_PER_DELIVERY_MS > deadline) {
       result.stopped_reason = "lease_deadline";
       result.status = "stopped";
@@ -301,11 +422,22 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
     }
 
     // Authorization runs IMMEDIATELY before each APNs request and is the
-    // only source of dispatch data.
+    // only source for dispatch data.
     let auth: AuthorizedDispatch | null = null;
     try {
-      auth = await deps.authorize(row.delivery_id, row.attempt_token);
+      auth = await deps.authorize(row.delivery_id, row.attempt_token, {
+        remainingMs: deadline - deps.now(),
+      });
     } catch (error) {
+      if (
+        error instanceof RpcTransportError &&
+        error.code === "authorize_invalid_response"
+      ) {
+        await recordUnknown(
+          deps, result, row, "authorize_invalid_response", deadline - deps.now(),
+        );
+        continue;
+      }
       const reason =
         error instanceof RefusalError
           ? error.reason
@@ -315,7 +447,7 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
       if (reason !== null) {
         result.refusals[reason] = (result.refusals[reason] ?? 0) + 1;
         deps.log?.("warn", `dispatch_refused_${reason}`);
-        await recordUnknown(deps, result, row, reason);
+        await recordUnknown(deps, result, row, reason, deadline - deps.now());
         // Fail-closed: a disablement mid-batch ends all further sends.
         if (reason === "rollout_disabled") {
           result.stopped_reason = "rollout_disabled";
@@ -324,17 +456,30 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
         }
         continue;
       }
-      // RPC failure: never send, never resend; the claim is left ambiguous
-      // and the lease/backoff rules decide what happens next.
-      await recordUnknown(deps, result, row, "authorize_failed");
+      // RPC failure (including cancellation): never send, never resend; the
+      // claim stays ambiguous and lease/backoff rules decide what happens.
+      await recordUnknown(deps, result, row, "authorize_failed", deadline - deps.now());
       continue;
     }
 
+    // Runtime validation: the authorization response must be exactly one
+    // valid row (environment, token, language, registration version) before
+    // anything is sent.
     if (!isValidAuthorizedDispatch(auth)) {
-      await recordUnknown(deps, result, row, "authorize_invalid_response");
+      await recordUnknown(
+        deps, result, row, "authorize_invalid_response", deadline - deps.now(),
+      );
       continue;
     }
     result.authorized++;
+
+    // Budget recheck AFTER authorization and immediately before the APNs
+    // request. Never start a send that cannot fit in the lease.
+    if (deps.now() + MIN_PER_DELIVERY_MS > deadline) {
+      result.stopped_reason = "lease_deadline";
+      result.status = "stopped";
+      break;
+    }
 
     const apnsId = crypto.randomUUID();
     const payload = buildReminderPayload(auth.app_language);
@@ -345,8 +490,12 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
         auth.device_token,
         apnsId,
         payload,
+        { remainingMs: deadline - deps.now() },
       );
     } catch {
+      // No definitive response: ambiguous — the request may or may not have
+      // reached Apple (including cancellation mid-request). Never "not sent";
+      // duplicates remain possible by design.
       outcome = { kind: "failed", code: "network_error", retryable: true };
     }
 
@@ -361,7 +510,7 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
         p_error_code: null,
         p_invalidate_device: false,
         p_retryable: null,
-      });
+      }, deadline - deps.now());
       continue;
     }
 
@@ -377,12 +526,12 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
         p_error_code: sanitizeCode(outcome.code),
         p_invalidate_device: true,
         p_retryable: false,
-      });
+      }, deadline - deps.now());
       continue;
     }
 
-    // Ambiguous outcome: no definitive provider response. Recorded unknown,
-    // never "not sent"; duplicates remain possible by design.
+    // Ambiguous outcome (no definitive provider response). Recorded unknown,
+    // never "not sent".
     if (outcome.code === "network_error") {
       result.unknown++;
       await recordSafely(deps, result, {
@@ -393,7 +542,7 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
         p_error_code: "network_unknown",
         p_invalidate_device: false,
         p_retryable: null,
-      });
+      }, deadline - deps.now());
       continue;
     }
 
@@ -408,7 +557,7 @@ export async function runReminderPass(deps: ReminderDeps): Promise<PassResult> {
       p_error_code: sanitizeCode(outcome.code),
       p_invalidate_device: false,
       p_retryable: outcome.retryable === true,
-    });
+    }, deadline - deps.now());
   }
 
   return result;
