@@ -22,8 +22,9 @@
 --      reason stays owner_required/mfa_required.
 --    - SECURITY DEFINER, STABLE, SET search_path TO '', fully qualified refs.
 --    - Single row selected by auth.users.id = p_user_id via LEFT JOIN to
---      public.profiles, so accounts WITHOUT a profile row still return
---      (display_name/app_language NULL-coalesced per column shape).
+--      public.profiles, so accounts WITHOUT a profile row still return:
+--      display_name and app_language remain NULL, while only
+--      onboarding_completed is coalesced to false.
 --    - complimentary_scopes: ACTIVE personal grant scopes matching
 --      profile_id = the account, church_id IS NULL, active = true,
 --      scope restricted to the known whitelist
