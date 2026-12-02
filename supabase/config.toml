@@ -24,3 +24,15 @@ verify_jwt = true
 
 [functions.apple-subscription-sandbox]
 verify_jwt = true
+
+[functions.church-audio-pair]
+verify_jwt = true
+
+[functions.church-live-feed-admin]
+verify_jwt = true
+
+[functions.church-stream-source]
+verify_jwt = true
+
+[functions.church-youtube-live-source]
+verify_jwt = true

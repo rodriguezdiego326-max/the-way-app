@@ -1,6 +1,26 @@
 {
   "projectId": "70050774",
   "functions": {
+    "apple-subscription-sandbox": {
+      "hasChanged": false,
+      "hash": "90ac8ba77b7998690ed55f2ef6565bd298ede1242d7dfdffc24d2c09e610c3d9"
+    },
+    "church-audio-pair": {
+      "hasChanged": true,
+      "hash": "3fa767aba0b315941a5b2ac15a464d215dddeed57323001200bc4bdd0c414b56d764d401eaa62413325602efd296ede904fb160b4d1ded3fa77a1ec5a205f1cc"
+    },
+    "church-live-feed-admin": {
+      "hasChanged": true,
+      "hash": "bb291525767f34808bbc0d77e45b0f3493cd577f2ad6c47a99e03dad91f65385d764d401eaa62413325602efd296ede904fb160b4d1ded3fa77a1ec5a205f1cc"
+    },
+    "church-stream-source": {
+      "hasChanged": true,
+      "hash": "ea1793153da32e856eb53ca02d7b3bf51b4309b40e7e63f7a7afa82fce58022dd764d401eaa62413325602efd296ede904fb160b4d1ded3fa77a1ec5a205f1cc"
+    },
+    "church-youtube-live-source": {
+      "hasChanged": true,
+      "hash": "7e0c3e379dc5d7dd47e24e38c72109870f4d3ecf73635e9b36e1e6c3d11c28d0"
+    },
     "cleanup-sermon-transcription-temp": {
       "hasChanged": false,
       "hash": "d817572bcf3cae64cda127f57843bc3eebc75c979d09a1b57e7c2e3cecb6ade4"
@@ -10,16 +30,20 @@
       "hash": "264dc3c411b8ded5851d1627d76dc980973e4cd301ebeff02c07e8756ed9c1fb"
     },
     "generate-sermon-insights": {
-      "hasChanged": false,
-      "hash": "86cb6d4dc01118acd6e15ce017374ada08b45db460002b04c34790fa7cc446fa"
+      "hasChanged": true,
+      "hash": "2da55af5067aec0ac02bb557d272bf72d2eab1cd85bd7e3769b68fbb02a11a0b"
+    },
+    "live-sermon-translation-session": {
+      "hasChanged": true,
+      "hash": "46fe2cd6c611f517178e79fe4b31b10026746211c4c402db42a31754d3f96c02d764d401eaa62413325602efd296ede904fb160b4d1ded3fa77a1ec5a205f1cc"
     },
     "memory-retrieval": {
       "hasChanged": false,
       "hash": "9b6b425a800962c6b184c2fd1cdcc7a3beca7c904ef4fe782ace3a6a8dfd4a87"
     },
     "push-activity": {
-      "hasChanged": false,
-      "hash": "ae1391645f9b6ccc8f450ce90f71eff11e8d9c9a8ceeba2f63e9f2462570578081eb0b3175212b87da95a4d5582ce6e4d479403b27cda2e341da7159111059b5"
+      "hasChanged": true,
+      "hash": "852f9ce2ecbc4d39e866fa4d3a797b8d77ea2121b9f2f7582ac8e7cf67e2aa01d764d401eaa62413325602efd296ede904fb160b4d1ded3fa77a1ec5a205f1cc"
     },
     "the-way-intelligence": {
       "hasChanged": false,
