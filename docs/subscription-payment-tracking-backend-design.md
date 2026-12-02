@@ -329,7 +329,7 @@ GRANT EXECUTE ON FUNCTION public.record_apple_sandbox_transaction(text, timestam
 
 | File | Change |
 |---|---|
-| `supabase/migrations/…apple_sandbox_persistence.sql` | **Prepared, not applied.** The reviewed §9.1 SQL is tracked verbatim in `docs/apple-sandbox-persistence-migration.sql` (the migration tool takes SQL inline; files under `supabase/migrations/` are not executed by anything in this environment). Apply it via the database migration tool as one migration when deployment is approved. |
+| `supabase/migrations/…apple_sandbox_persistence.sql` | **APPLIED 2026-12-02** to project `tmdozaxdvammarxsxjai` as one tracked migration (recorded as `20261202005151_20261202000000_apple_sandbox_persistence.sql`), verbatim from `docs/apple-sandbox-persistence-migration.sql` (§9.1). Post-apply verification results are in §9.8. |
 | `supabase/functions/apple-subscription-sandbox/persist.ts` | **New module** containing the tested `persistVerifiedSample` helper exactly as in §9.3 (no Supabase client import; the rpc dependency is injected). |
 | `supabase/functions/apple-subscription-sandbox/index.ts` | After a successful `describeVerifiedSample(...)`, calls `persistVerifiedSample` with the rpc dependency passed as `(fn, args) => adminDb.rpc(fn, args)` (never the bare `adminDb.rpc` method — it needs its client context) through a second `createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)` instance (the trusted-server write path; the caller's anon-key client is used only for the existing auth/role gate). The verified decoded `appAccountToken`, `environment`, and `bundleId` are passed explicitly. The response adds only the enumerated `persistence: { outcome }` field. Everything else — auth, APP_OWNER role gate, 32 KB body cap, verification, `grantsAccess: false` — unchanged. The client-side `native.finish()` flow in `src/lib/appleSubscriptions.ts` is untouched. |
 | `supabase/functions/apple-subscription-sandbox/policy.ts` | **No change.** The existing account-token, bundle, environment, product, and date validation stays exactly as-is and remains the gate before persistence. |
@@ -540,15 +540,19 @@ Exact response when verification succeeds and persistence is undetermined — HT
 
 The existing `test-apple-sandbox` suite (17 tests, transpiles and exercises the actual edge-function modules) still passes — no regressions. The app typecheck (`tsconfig.app.json`) passes with exit 0.
 
-**Tests PLANNED, NOT RUN (require an applied migration and deployed function — deliberately not done):**
+**Migration applied and verified LIVE (2026-12-02, project `tmdozaxdvammarxsxjai`):**
+- Table exists in `private` with RLS enabled, 0 policies, 0 grants to any client role, 0 rows. All 11 constraints confirmed by catalog: transaction/original-transaction digit regexes, hash regex, token = user_id, environment = 'Sandbox' (no default), bundle pin, 4-product whitelist, state whitelist, user FK with ON DELETE CASCADE, UNIQUE (transaction_id, signed_date). PASS.
+- RPC exists in `public`: SECURITY DEFINER, `search_path=''`. Catalog privilege check: anon `false`, authenticated `false`, service_role `true`; `execute_roles: []` (no client-facing role) in the security posture. PASS.
+- Live REST denial: a real anon-key REST call to the RPC endpoint returned HTTP 401, `permission denied for function record_apple_sandbox_transaction` — nothing executed. PASS.
+- Live rejection path: RPC invoked with intentionally invalid input (bad ids, wrong environment/bundle/product/state, nulls) returned `rejected`; row count stayed 0. PASS.
+- Live constraint enforcement: 8 DO-block probes, each violating exactly one constraint (id regex, hash regex, environment, bundle, product, state, token ≠ user, nonexistent-user FK) — all 8 raised the expected violation inside one atomic block, row count stayed 0, nothing persisted. PASS.
 
-**Tests PLANNED, NOT RUN (require an applied migration and deployed function — deliberately out of scope here):**
-- Live service-role REST RPC against the real database: end-to-end stored / already_stored / conflict / rejected rows and counts.
-- Anon and authenticated RPC execution over the real REST transport → `permission denied` (isolation tests 13–14 of the prior plan).
-- Direct-SQL constraint enforcement (bad product, bad hash, wrong environment, token ≠ user).
-- Account-deletion cascade for users with recorded rows.
-- Production-payload rejection at the real verifier; zero production rows.
-- Real Apple signature verification — never mocked.
+**Still PLANNED, NOT RUN (require a deployed function or real Apple payloads — do not fabricate in the live project):**
+- Live service-role REST RPC with a real service-role key over the wire (the key is edge-function-secret-only in this environment): end-to-end stored / already_stored / conflict outcomes.
+- Authenticated-role REST denial with a real user JWT (grant-level denial is proven by catalog and by the live anon 401; the authenticated transport case needs a real session).
+- already_stored / conflict dedupe outcomes against real duplicate payloads; account-deletion cascade with recorded rows (a real user deletion in the live project is out of scope here).
+- Production-payload rejection at the real verifier; real Apple signature verification — never mocked.
+- Isolated test database: not available in this environment (single live project), so constraint checks ran as atomic, self-cleaning DO-block probes on the live database — every probe left 0 rows.
 
 ### 9.9 Explicitly out of scope for Stage 1
 
