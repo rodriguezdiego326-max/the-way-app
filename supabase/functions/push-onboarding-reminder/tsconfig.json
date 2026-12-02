@@ -11,7 +11,7 @@
     "types": ["@types/deno"],
     "baseUrl": "../../../",
     "paths": {
-      "npm:@supabase/supabase-js": ["node_modules/@supabase/supabase-js/dist/module/index.d.ts"]
+      "npm:@supabase/supabase-js@2.57.4": ["node_modules/@supabase/supabase-js/dist/module/index.d.ts"]
     }
   },
   "files": [

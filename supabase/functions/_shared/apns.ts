@@ -1,3 +1,5 @@
+import { waitWithSignal } from "./abort.ts";
+
 // Standard APNs alert delivery. Never logs device tokens or the signing key.
 
 const APNS_HOSTS = {
@@ -71,10 +73,14 @@ export async function sendApnsAlert(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    options?.signal?.throwIfAborted();
+    const jwt = await waitWithSignal(providerToken(), options?.signal);
+    // Signing may finish after a deadline: never start a late HTTP request.
+    options?.signal?.throwIfAborted();
+    response = await waitWithSignal(fetch(url, {
       method: "POST",
       headers: {
-        authorization: `bearer ${await providerToken()}`,
+        authorization: `bearer ${jwt}`,
         "apns-topic": topic,
         "apns-push-type": "alert",
         "apns-priority": "10",
@@ -84,7 +90,7 @@ export async function sendApnsAlert(
       },
       body: JSON.stringify(payload),
       signal: options?.signal,
-    });
+    }), options?.signal);
   } catch {
     return { kind: "failed", code: "network_error", retryable: true };
   }
@@ -93,9 +99,12 @@ export async function sendApnsAlert(
 
   let reason = "";
   try {
-    const body = await response.json();
+    const body = await waitWithSignal(response.json(), options?.signal);
     reason = typeof body?.reason === "string" ? body.reason : "";
   } catch {
+    if (options?.signal?.aborted) {
+      return { kind: "failed", code: "network_error", retryable: true };
+    }
     reason = "";
   }
 

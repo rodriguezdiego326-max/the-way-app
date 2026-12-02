@@ -44,7 +44,7 @@ function makeDeps(overrides = {}) {
       calls.authorize++;
       if (overrides.authorize) return overrides.authorize(deliveryId, attemptToken);
       return {
-        device_token: 'tok-' + deliveryId.slice(0, 4),
+        device_token: 'a'.repeat(64),
         environment: 'sandbox',
         device_timezone: 'America/Chicago',
         app_language: 'en',
@@ -159,16 +159,17 @@ test('claim RPC failure aborts the pass before any authorization or send', async
   assert.equal(deps.calls.record.length, 0);
 });
 
-test('malformed claim rows (bad UUIDs, non-array payload) are dropped safely', async () => {
+test('malformed claim batch fails closed before any downstream work', async () => {
   const deps = makeDeps({ claimRows: [
     claimRow({ delivery_id: 'not-a-uuid' }),
     claimRow({ attempt_token: 42 }),
     claimRow(),
   ]});
   const result = await runReminderPass(deps);
-  assert.equal(result.claimed, 1);
-  assert.equal(deps.calls.authorize, 1);
-  assert.equal(deps.calls.send.length, 1);
+  assert.equal(result.status, 'claim_failed');
+  assert.equal(result.claimed, 0);
+  assert.equal(deps.calls.authorize, 0);
+  assert.equal(deps.calls.send.length, 0);
 });
 
 test('claim rows do not drive dispatch data; authorization output does', async () => {
@@ -178,7 +179,7 @@ test('claim rows do not drive dispatch data; authorization output does', async (
   // The claim row carries production/es snapshot values that MUST be ignored.
   const send = deps.calls.send[0];
   assert.equal(send.environment, 'sandbox');
-  assert.equal(send.deviceToken, 'tok-' + UUID_A.slice(0, 4));
+  assert.equal(send.deviceToken, 'a'.repeat(64));
   assert.equal(send.payload.solapath_type, 'onboarding_reminder');
   assert.equal(send.payload.aps.alert.body, "Continue your setup whenever you're ready.");
 });
@@ -232,10 +233,10 @@ test('authorization RPC transport failure never sends and records unknown', asyn
 test('malformed authorization response (missing fields, bad env) is not sent to', async () => {
   for (const bad of [
     { device_token: '', environment: 'sandbox', device_timezone: 'x', app_language: 'en', registration_version: 1 },
-    { device_token: 't', environment: 'staging', device_timezone: 'x', app_language: 'en', registration_version: 1 },
-    { device_token: 't', environment: 'sandbox', device_timezone: '', app_language: 'en', registration_version: 1 },
-    { device_token: 't', environment: 'sandbox', device_timezone: 'x', app_language: '', registration_version: 1 },
-    { device_token: 't', environment: 'sandbox', device_timezone: 'x', app_language: 'en', registration_version: 'x' },
+    { device_token: 'a'.repeat(64), environment: 'staging', device_timezone: 'x', app_language: 'en', registration_version: 1 },
+    { device_token: 'a'.repeat(64), environment: 'sandbox', device_timezone: '', app_language: 'en', registration_version: 1 },
+    { device_token: 'a'.repeat(64), environment: 'sandbox', device_timezone: 'x', app_language: '', registration_version: 1 },
+    { device_token: 'a'.repeat(64), environment: 'sandbox', device_timezone: 'x', app_language: 'en', registration_version: 'x' },
     null,
   ]) {
     const deps = makeDeps({ claimRows: [claimRow()] });
@@ -262,7 +263,7 @@ test('other refusals do not stop the batch', async () => {
   deps.authorize = async (id) => {
     deps.calls.authorize++;
     if (id === UUID_A) throw new RefusalShim('quiet_hours');
-    return { device_token: 't2', environment: 'sandbox', device_timezone: 'x', app_language: 'en', registration_version: 1 };
+    return { device_token: 'a'.repeat(64), environment: 'sandbox', device_timezone: 'x', app_language: 'en', registration_version: 1 };
   };
   const result = await runReminderPass(deps);
   assert.equal(deps.calls.authorize, 2);
@@ -398,7 +399,7 @@ test('English and Spanish payloads use the reviewed copy', () => {
 test('error codes are sanitized; no tokens, user ids, payloads, or raw errors leak', async () => {
   const logged = [];
   const deps = makeDeps({
-    claimRows: [claimRow({ device_token: 'SECRET-TOKEN' }), claimRow({ delivery_id: UUID_B, user_id: 'user-secret' })],
+    claimRows: [claimRow({ device_token: 'SECRET-TOKEN' }), claimRow({ delivery_id: UUID_B, user_id: UUID_C })],
     log: (level, message) => logged.push(`${level}:${message}`),
     sendApns: ({ deviceToken }) => ({ kind: 'failed', code: 'x'.repeat(100) + '!!weird chars*', retryable: true }),
   });
@@ -417,7 +418,7 @@ test('sanitized public result carries aggregate counts only', async () => {
   const deps = makeDeps({ claimRows: [claimRow(), claimRow({ delivery_id: UUID_B })] });
   deps.authorize = async (id) => {
     if (id === UUID_A) throw new RefusalShim('quiet_hours');
-    return { device_token: 't', environment: 'sandbox', device_timezone: 'x', app_language: 'es', registration_version: 1 };
+    return { device_token: 'a'.repeat(64), environment: 'sandbox', device_timezone: 'x', app_language: 'es', registration_version: 1 };
   };
   const response = await handlePushRequest(
     { method: 'POST', secretHeader: 'secret-1' }, FULL_ENV, () => deps);
