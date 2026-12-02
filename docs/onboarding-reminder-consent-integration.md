@@ -9,9 +9,10 @@ a status read can show active consent, another device can withdraw, and a
 subsequent enrollment call would restore that consent.
 
 Do not wire automatic refresh to the enrollment RPC. The app-side card is
-pending this additive endpoint; this PR makes no UI or live database changes.
+not yet implemented. The endpoint was applied with explicit user approval on
+2026-12-02; this PR has no UI changes.
 
-## Proposed server contract
+## Applied server contract
 
 `docs/onboarding-reminder-device-refresh-migration.sql` adds only
 `public.refresh_onboarding_reminder_device(uuid,text,text,integer,text,text)`.
@@ -43,7 +44,7 @@ cleanup after offline sign-out. No such guarantee is claimed.
 
 ## Next app implementation
 
-After this proposed migration is reviewed and applied:
+The database prerequisite is applied. Next:
 
 1. Add a bilingual optional consent card on the name step. Never request
    system permission without an explicit tap; denied permission causes no
@@ -77,21 +78,48 @@ consent/timing, withdrawal, deregistration, account switching, completion,
 argument validation, ACLs, local role denials, no new direct table grants,
 unchanged existing function definitions/ACLs, and unchanged disabled rollout.
 
-Not tested: managed Supabase application or REST sessions, simultaneous
+Not tested: real authenticated REST sessions, simultaneous
 PostgreSQL connections, real permission/token callbacks, APNs, or TestFlight.
 The lock-order reasoning is not a claim of a concurrent-session test pass.
 No full app build was needed or run for these SQL/doc/test-only changes.
 
-## Application boundary
+## Live application and verification — 2026-12-02
 
-Review-only SQL in docs; nothing has been applied, deployed, scheduled,
-enrolled, sent, or published by this PR. Existing sender draft PR #2 is
-independent. This change does not authorize a rollout-mode switch.
+User approved application to `tmdozaxdvammarxsxjai`. The project API confirmed
+that exact reference and ACTIVE_HEALTHY before any database changes.
+Applied the exact SQL from commit `f414e08f8818d696e832e220e95f854136566237`
+as tracked migration `20261202175827_onboarding_reminder_device_refresh`.
+The SQL file's review-only comment records its original preparation status;
+this section records the subsequent approved application.
 
-If approved later: confirm project `tmdozaxdvammarxsxjai`, apply this exact
-file as a tracked atomic migration, verify the new function/ACLs and unchanged
-existing objects, and retain rollout `disabled`. The eventual app work must
-handle endpoint absence as an error, never as permission to enroll.
+Actual live passes:
 
-Rollback for this additive endpoint is dropping this exact signature after
-removing its app callers; no table or data rollback is required.
+- Catalog function body compared byte-for-byte with the reviewed SQL: exact match.
+- SECURITY DEFINER, VOLATILE, empty search_path, six named arguments and text result confirmed.
+- Effective EXECUTE: authenticated yes; anon, PUBLIC and service_role no.
+- Rolled-back SQL role probes: anon and service_role calls denied at the function
+  privilege layer; authenticated without a JWT identity raises not_authenticated.
+  These are role simulations, not authenticated REST calls.
+- All 16 previously existing reminder/owner function definition hashes and ACLs
+  match the before snapshot. All five reminder tables retain their RLS/ACLs.
+- Rollout remains disabled. State, devices, deliveries and test-account tables
+  each remain empty. No real users or fake transactions were inserted.
+- Migration history confirms the version and name above.
+
+Security advisors flag the intentionally authenticated SECURITY DEFINER endpoint
+([advisory explanation](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)).
+This is the reviewed access design: no direct table grants, auth.uid() checked
+before inputs/data, and every account/device write restricted to that identity.
+No unrelated advisor findings were changed.
+
+Not performed: authenticated REST success, simultaneous sessions, native permission
+or token callbacks, APNs delivery or TestFlight. The earlier 38 isolated checks
+remain distinct from this live catalog/role verification.
+
+No edge functions deployed, no cron/secrets configured, no rollout changes,
+no enrollments, no UI changes, no builds, no merge or publishing. Sender draft
+PR #2 remains independent. The eventual app must handle endpoint errors without
+falling back to enrollment.
+
+Rollback is dropping this exact new signature after removing its app callers;
+no table or data rollback is required.
