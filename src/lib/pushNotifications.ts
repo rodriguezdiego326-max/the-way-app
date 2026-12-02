@@ -41,7 +41,7 @@ export async function requestSystemPushPermission(): Promise<PushSystemStatus> {
   return toSystemStatus((await PushNotifications.requestPermissions()).receive);
 }
 
-async function getInstallationId(): Promise<string> {
+export async function getInstallationId(): Promise<string> {
   const existing = await secureStorageAdapter.getItem(INSTALLATION_KEY);
   if (existing) return existing;
   const created = crypto.randomUUID();
@@ -49,7 +49,7 @@ async function getInstallationId(): Promise<string> {
   return created;
 }
 
-async function currentAppBuild(): Promise<number> {
+export async function currentAppBuild(): Promise<number> {
   const info = await App.getInfo();
   const build = Number.parseInt(info.build, 10);
   if (!Number.isInteger(build)) throw new Error('app build unavailable');

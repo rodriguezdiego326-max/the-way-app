@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import OnboardingReminderCard from './OnboardingReminderCard';
+import type { ReminderCardModel } from '@/hooks/useOnboardingReminders';
 import { ChevronRight, Check } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
 import type { TheologicalDepth } from '@/lib/types';
 import { useLanguage, type AppLanguage } from '@/lib/i18n';
 
 interface OnboardingProps {
+  reminders: ReminderCardModel;
   onComplete: (data: OnboardingData) => void;
   saving?: boolean;
   error?: string | null;
@@ -52,7 +55,7 @@ const depthOptions: { value: TheologicalDepth; label: string; desc: string }[] =
 
 const timeOptions = [5, 7, 10, 15, 20];
 
-export default function Onboarding({ onComplete, saving, error }: OnboardingProps) {
+export default function Onboarding({ onComplete, saving, error, reminders }: OnboardingProps) {
   const { language, setLanguage } = useLanguage();
   const [step, setStep] = useState(0);
   const [data, setData] = useState<OnboardingData>({
@@ -155,6 +158,7 @@ export default function Onboarding({ onComplete, saving, error }: OnboardingProp
               placeholder="Your name"
               className="input-field text-lg"
             />
+            <OnboardingReminderCard model={reminders} language={language} />
           </div>
         )}
 
