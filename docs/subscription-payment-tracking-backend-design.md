@@ -335,7 +335,7 @@ GRANT EXECUTE ON FUNCTION public.record_apple_sandbox_transaction(text, timestam
 | `supabase/migrations/<timestamp>_apple_sandbox_persistence.sql` | New tracked migration containing §9.1 verbatim. |
 | Deployed function | Redeploy `apple-subscription-sandbox` via the edge-function deploy tool (out of scope here). |
 
-### 9.3 Concrete edge-function integration code (proposal; not applied)
+### 9.3 Concrete edge-function integration code (proposal; not applied; helper typechecked and mock-tested)
 
 ```ts
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
@@ -350,48 +350,58 @@ const adminDb = createClient(
   { auth: { persistSession: false, autoRefreshToken: false } },
 );
 
-type PersistenceOutcome = 'stored' | 'already_stored' | 'conflict' | 'rejected' | 'failed' | 'unknown';
+type PersistenceOutcome = 'stored' | 'already_stored' | 'conflict' | 'rejected' | 'unknown';
 
 const RPC_TIMEOUT_MS = 5000;
 
-function withTimeout(signal: AbortSignal): { signal: AbortSignal; cancel: () => void } {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), RPC_TIMEOUT_MS);
-  const onAbort = () => controller.abort(signal.reason);
-  signal.addEventListener('abort', onAbort, { once: true });
-  return {
-    signal: controller.signal,
-    cancel: () => { clearTimeout(timer); signal.removeEventListener('abort', onAbort); },
-  };
-}
+// The timeout is attached via the builder's .abortSignal(signal) chain method
+// (PostgrestBuilder in @supabase/postgrest-js 1.21.4 — verified present and
+// typechecked against the pinned version), NOT a third options argument.
+type RpcCall = (fn: string, args?: Record<string, unknown>) => {
+  abortSignal(signal: AbortSignal): PromiseLike<{ data: unknown; error: unknown }>;
+};
 
-async function persistVerifiedSample(
+export async function persistVerifiedSample(
   signedTransaction: string,
   sample: { productId: string; expiresAt: string; state: string },
   userId: string,
   tx: Record<string, unknown>,
+  rpc: RpcCall, // in the edge function: adminDb.rpc (injected for testability)
 ): Promise<{ outcome: PersistenceOutcome }> {
   // All fields below come from the VERIFIED decoded payload (tx) or values
   // already enforced by policy.ts — never from client-supplied input.
+  const transactionId = typeof tx.transactionId === 'string' ? tx.transactionId : null;
+  const originalTransactionId = typeof tx.originalTransactionId === 'string' ? tx.originalTransactionId : null;
   const appAccountToken = typeof tx.appAccountToken === 'string' ? tx.appAccountToken : null;
   const environment = typeof tx.environment === 'string' ? tx.environment : null;
   const bundleId = typeof tx.bundleId === 'string' ? tx.bundleId : null;
-  const transactionId = typeof tx.transactionId === 'string' ? tx.transactionId : null;
-  const originalTransactionId = typeof tx.originalTransactionId === 'string' ? tx.originalTransactionId : null;
   const signedDateMs = typeof tx.signedDate === 'number' && Number.isFinite(tx.signedDate) ? tx.signedDate : null;
 
   // Explicit null/missing-field guard before the RPC: anything absent from
   // the verified payload is a hard rejection, never a silent default.
-  if (!appAccountToken || !environment || !bundleId || !transactionId ||
-      !originalTransactionId || signedDateMs === null) {
+  if (!transactionId || !originalTransactionId || !appAccountToken || !environment || !bundleId || signedDateMs === null) {
+    return { outcome: 'rejected' };
+  }
+  // A signedDate that does not survive round-tripping through a Date is not a
+  // valid timestamp: reject instead of sending garbage to the database.
+  // toISOString() THROWS (RangeError) for out-of-range values, it does not
+  // return "Invalid Date" — verified by test.
+  let signedDateIso: string;
+  try {
+    signedDateIso = new Date(signedDateMs).toISOString();
+  } catch {
+    return { outcome: 'rejected' };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(signedDateIso)) {
     return { outcome: 'rejected' };
   }
 
-  const { signal, cancel } = withTimeout(new AbortController().signal);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RPC_TIMEOUT_MS);
   try {
-    const { data, error } = await adminDb.rpc('record_apple_sandbox_transaction', {
+    const { data, error } = await rpc('record_apple_sandbox_transaction', {
       p_transaction_id: transactionId,
-      p_signed_date: new Date(signedDateMs).toISOString(),
+      p_signed_date: signedDateIso,
       p_signed_payload_hash: createHash('sha256').update(signedTransaction).digest('hex'),
       p_user_id: userId,
       p_original_transaction_id: originalTransactionId,
@@ -401,8 +411,7 @@ async function persistVerifiedSample(
       p_product_id: sample.productId,
       p_state: sample.state,
       p_expires_at: sample.expiresAt,
-    }, { signal });
-    cancel();
+    }).abortSignal(controller.signal);
 
     // Supabase client returns transport/network failures as { error }, it does
     // not always throw. Classify honestly:
@@ -411,18 +420,20 @@ async function persistVerifiedSample(
         data === 'conflict' || data === 'rejected') {
       return { outcome: data };
     }
-    return { outcome: 'failed' };                    // definitive no-save: unexpected value
+    // Unexpected or empty response: a malformed reply does not prove the
+    // database rolled back, so the commit state is genuinely undetermined.
+    return { outcome: 'unknown' };
   } catch {
     // Thrown transport errors and our own timeout also leave the commit state
     // genuinely undetermined.
     return { outcome: 'unknown' };
   } finally {
-    cancel();
+    clearTimeout(timer); // always runs, even on throw or early return
   }
 }
 ```
 
-Wiring into the existing `Deno.serve` handler — the only change to the success path:
+Handler wiring (only change to the success path) — `adminDb.rpc` is bound and passed as the `rpc` argument so the helper is testable without touching the real client:
 
 ```ts
 const tx = await verifier.verifyAndDecodeTransaction(body.signedTransaction);
@@ -432,6 +443,7 @@ const persistence = await persistVerifiedSample(
   sample,
   userData.user.id,
   tx as unknown as Record<string, unknown>,
+  adminDb.rpc.bind(adminDb),
 );
 return json({ ...sample, persistence });
 ```
@@ -477,11 +489,12 @@ The response carries a `persistence: { outcome }` object alongside the existing 
 | `stored` | New verified row inserted | Yes, this row |
 | `already_stored` | Identical row (same tx + signedDate + hash) already existed | Yes — prior, identical submission |
 | `conflict` | Same tx + signedDate but different hash | **No** — nothing overwritten, nothing inserted |
-| `rejected` | Verified payload missing a required field or failing an RPC-level check | **No** — definitive, no write attempted or rolled back |
-| `failed` | Confirmed rejection or rollback after the RPC responded (e.g. unexpected return value) | **No** — definitive, no commit |
-| `unknown` | Transport error, timeout, or ambiguous server response — a commit **may** have occurred | **Undetermined** |
+| `rejected` | Verified payload missing a required field, failing an RPC-level check, or carrying an un-convertible signedDate | **No** — definitive, no write attempted or rolled back |
+| `unknown` | Transport error, timeout, malformed/unexpected/empty response, or any ambiguous result — a commit **may** have occurred | **Undetermined** |
 
-Exact response when verification succeeds and persistence fails or is undetermined — HTTP status stays 200 (the diagnostic succeeded), `grantsAccess` stays `false`:
+There is no `failed` outcome: an earlier draft reserved `failed` for "confirmed rejection or rollback", but a malformed or empty response does **not** prove the database rolled back, so every ambiguous case is honestly `unknown`.
+
+Exact response when verification succeeds and persistence is undetermined — HTTP status stays 200 (the diagnostic succeeded), `grantsAccess` stays `false`:
 
 ```json
 {
@@ -496,44 +509,38 @@ Exact response when verification succeeds and persistence fails or is undetermin
 }
 ```
 
-- `unknown` covers every case where a commit **might** have happened: the Supabase client reporting a network error through `{ error }` instead of throwing, a thrown transport exception, the bounded 5-second timeout firing, or an unparseable/ambiguous server response. It must **never** be reported or read as "nothing was saved." A later retry of the same payload resolves it cleanly (`stored` or `already_stored`).
-- `failed` is reserved for a **confirmed** no-save: the RPC answered but with an unexpected value, or the server definitively rejected/rolled back. It is never used for transport-level uncertainty.
+- `unknown` covers every case where a commit **might** have happened: the Supabase client reporting a network error through `{ error }` instead of throwing, a thrown transport exception, the bounded 5-second timeout firing, or an unexpected, malformed, or empty response body. It must **never** be reported or read as "nothing was saved." A later retry of the same payload resolves it cleanly (`stored` or `already_stored`).
 - `conflict` and `rejected` are definitive no-save outcomes; the client or operator can safely resubmit without risk of double-storage (the hash check makes retries idempotent).
 - No raw database errors, SQL text, signed payloads, tokens, or user data are ever logged or returned — the enumerated outcome is the entire error surface. The prior draft's free-text `persistenceError` field is replaced by this enumeration.
 - On success the same body appears with `persistence: { "outcome": "stored" }` (or `already_stored`).
 - The current client ignores the new field, so the contract is additive and backward compatible.
-- A systematic failure (e.g. migration not yet applied) is visible as every response carrying `outcome: "unknown"` or `"failed"` rather than as broken verification.
+- A systematic failure (e.g. migration not yet applied) is visible as every response carrying `outcome: "unknown"` rather than as broken verification.
 
-### 9.8 Focused test plan
+### 9.8 Test results and remaining plan
 
-All tests that exercise the write path run against the **service-role REST RPC path** (`adminDb.rpc(...)`, the exact transport the edge function uses) unless a case explicitly calls for direct SQL — and tests that need a signed payload but not Apple's servers use **mock verification only, clearly labeled as such** (a stub replacing `SignedDataVerifier`; real Apple verification is never mocked in production code).
+**Tests RUN (2026-12-02) — mocked RPC only, clearly labeled; no real database contacted, no migration applied, no deploy.** The helper under test is the exact proposed edge-function persistence code, typechecked in strict mode against the pinned `@supabase/supabase-js` 2.57.4 / `@supabase/postgrest-js` 1.21.4 types (`scripts/stage1/persistHelper.ts`, `scripts/stage1/test-persist-helper.mts`, isolated tsconfig). All 11 tests pass:
 
-Verification/owner checks (existing behavior, must remain intact):
+1. **stored (happy path):** every required verified field present in the RPC args; `p_app_account_token` is the decoded token (not userId); `p_environment`/`p_bundle_id` are the decoded values; `abortSignal()` receives a real, un-aborted `AbortSignal`. PASS.
+2. **already_stored passthrough.** PASS.
+3. **conflict passthrough.** PASS.
+4. **rejected passthrough** (RPC itself rejects the row). PASS.
+5. **Missing/malformed verified fields reject before any request is sent** — null/undefined/non-string `transactionId`, `originalTransactionId`, `appAccountToken`, `environment`, `bundleId`; null/NaN/Infinity/string `signedDate` — all return `rejected` with zero RPC calls. PASS.
+6. **Out-of-range signedDate (9e15 ms) rejects before sending.** This test surfaced a real defect during testing: `Date.toISOString()` **throws** RangeError for out-of-range values rather than returning "Invalid Date"; the helper now catches it explicitly. PASS.
+7. **Returned network error** (`{ error }` set, not thrown) → `unknown`, not `failed`. PASS.
+8. **Thrown network error** → `unknown`. PASS.
+9. **Unexpected/empty response** (`null`, `undefined`, `{}`, `"STORED"`, `42`, `['stored']`) → `unknown`, never `failed`. PASS.
+10. **Timeout cancellation reaches the abort signal** — the 5 s timer fires, the signal aborts, the mock (labeled) fetch-like rejection resolves to `unknown`. PASS.
+11. **Timeout cleanup runs in `finally` even on throw** — verified by the test process exiting promptly (a leaked timer would keep Node alive). PASS.
 
-1. **Invalid signature:** tamper the signed transaction JWS → endpoint returns `verification_failed`, nothing persisted.
-2. **Wrong bundle:** decoded payload with a foreign bundle id → rejected (`sandbox_required`/verification failure), nothing persisted.
-3. **Wrong product:** valid signature, product id outside the four allowed → `invalid_product`, nothing persisted.
-4. **Wrong account token:** `appAccountToken` ≠ caller id → `account_mismatch`, nothing persisted.
-5. **Owner gate:** a valid authenticated non-owner → `app_owner_required`, nothing persisted.
+The strict-mode typecheck against the real pinned dependency (NodeNext resolution, importing `@supabase/supabase-js`) passes with exit 0, proving `.abortSignal(signal)` exists on the rpc builder chain in the pinned version. The existing `test-apple-sandbox` suite (17 tests) still passes — no regressions.
 
-Write path (service-role REST RPC):
-
-6. **First submission:** valid verified payload → `persistence.outcome = "stored"`, exactly one row.
-7. **Identical resubmission:** same signed JWS bytes again → `already_stored`; count stays 1.
-8. **Same tx + signedDate, different hash:** mocked-verifier second payload with a different hash at the same timestamp (labeled mock) → `conflict`, stored row unchanged, count stays 1.
-9. **Re-signed payload (new signedDate):** state changes `active_sample` → `revoked` with a new `signedDate` → second row inserted in the same lineage; earlier row retained; count 2.
-10. **Constraint enforcement (direct SQL, service_role):** INSERT with a bad product id, a bad hash format, environment other than `Sandbox`, or `app_account_token ≠ user_id` → constraint violation, no row.
-11. **RPC-level rejection via REST:** service-role RPC call with `p_environment = 'Production'`, `p_bundle_id` wrong, `p_app_account_token` ≠ `p_user_id`, or any required parameter null/missing → returns `'rejected'`, no row. Confirms no defaults exist to relabel data.
-12. **Snapshot semantics:** a row recorded `active_sample` with `expires_at` in the past is still `active_sample` — documenting that state is verification-time only.
-
-Isolation / fabrication:
-
-13. **No direct-API writes:** with a valid authenticated owner session (or the anon key), attempt INSERT into `private.apple_sandbox_transactions` through the Data API → permission denied; likewise SELECT → permission denied (no table grants, no policies).
-14. **No direct RPC execution via REST:** call `public.record_apple_sandbox_transaction` through the Data API with an anon key and separately with a valid authenticated owner JWT → both `permission denied`. Confirms EXECUTE is service_role-only over the actual REST transport, not just in SQL.
-15. **Account deletion unaffected:** a user with recorded sandbox rows completes the existing `delete-account` flow; rows cascade; deletion succeeds.
-16. **Production payload rejected:** a Production-environment payload → rejected at verification; the table contains zero production rows; `grantsAccess` is `false` in every response.
-17. **Transport error classification:** point the service-role client at an unreachable host or kill the connection mid-request, exercising both failure modes — (a) Supabase client resolving with `{ error }` set rather than throwing, and (b) the call throwing — plus the 5-second timeout path → all three return `persistence.outcome = "unknown"`, never `"failed"` or `"nothing was saved"`. Tests use an injected fetch/client stub, clearly labeled as mock; the classification logic under test is the real code path.
-18. **No leakage:** responses and server logs contain no signed JWS, no account tokens, no payload hashes, no raw DB error text — only the enumerated `persistence.outcome`.
+**Tests PLANNED, NOT RUN (require an applied migration and deployed function — deliberately out of scope here):**
+- Live service-role REST RPC against the real database: end-to-end stored / already_stored / conflict / rejected rows and counts.
+- Anon and authenticated RPC execution over the real REST transport → `permission denied` (isolation tests 13–14 of the prior plan).
+- Direct-SQL constraint enforcement (bad product, bad hash, wrong environment, token ≠ user).
+- Account-deletion cascade for users with recorded rows.
+- Production-payload rejection at the real verifier; zero production rows.
+- Real Apple signature verification — never mocked.
 
 ### 9.9 Explicitly out of scope for Stage 1
 
