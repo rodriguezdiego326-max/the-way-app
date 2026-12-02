@@ -65,9 +65,16 @@ async function main() {
   await q("CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS ' SELECT pg_catalog.current_setting(''app.test_uid'', true)::uuid '");
 
   // ---- Load migration body ----------------------------------------------
-  const raw = fs.readFileSync('docs/onboarding-reminder-migration.sql', 'utf8');
-  await db.exec(raw);
-  console.log('Migration SQL executed (schema + functions created).\n');
+  // Default: the reviewed file, fresh. OR_MIGRATION_FILES (comma-separated)
+  // replays a different bootstrap sequence, e.g. the applied foundation files
+  // plus a corrective migration, to validate a corrected live-equivalent DB.
+  const migrationFiles = (
+    process.env.OR_MIGRATION_FILES ?? 'docs/onboarding-reminder-migration.sql'
+  ).split(',').map((f) => f.trim());
+  for (const file of migrationFiles) {
+    await db.exec(fs.readFileSync(file, 'utf8'));
+  }
+  console.log(`Migration SQL executed: ${migrationFiles.join(' -> ')}\n`);
 
   // ---- Helpers -----------------------------------------------------------
   const setMode = (m) =>
