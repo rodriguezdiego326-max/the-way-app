@@ -72,13 +72,18 @@
 --      claims are recorded as 'unknown' = potentially sent, with a retry
 --      backoff; they still count against the 3-attempt cap); lazy stage-row
 --      creation; TIMING RECHECKED FOR EVERY CANDIDATE ROW INCLUDING existing
---      pending/failed/unknown rows (stage 1: at least 24h since the CURRENT
---      enrolled_at; stage 2: stage 1 still 'accepted' AND at least 7 days
---      since its resolution); accounts WITHOUT an eligible device are
---      filtered out BEFORE the batch limit; deterministic oldest-first
---      ordering (created_at, user_id, reminder_stage); atomic claim with
---      attempts increment and a fresh attempt_token lease, bound to the
---      device's registration_version.
+--      pending/failed/unknown rows (BOTH stages require at least 24h since
+--      the CURRENT enrolled_at; stage 2 additionally requires stage 1 still
+--      'accepted' AND at least 7 days since its resolution); accounts
+--      WITHOUT an eligible device are filtered out BEFORE the batch limit;
+--      deterministic oldest-first ordering (created_at, user_id,
+--      reminder_stage); atomic claim whose UPDATE re-verifies FULL
+--      eligibility at lock time (mode/allowlist, consent, completion,
+--      timing, retry window, device availability/registration version/quiet
+--      hours) so a candidate changed by another worker — e.g. a newly
+--      imposed backoff or a permanent failure — can never be claimed
+--      through a stale snapshot; attempts increment and a fresh
+--      attempt_token lease is bound to the device's registration_version.
 --    - authorize_onboarding_reminder_dispatch: called IMMEDIATELY BEFORE each
 --      APNs request. Re-validates the lease token and expiry, rollout mode,
 --      test allowlist, consent, onboarding completion, timing, device
@@ -467,9 +472,11 @@ BEGIN
   -- account can never occupy a slot. Ordering is fully deterministic
   -- (created_at, user_id, reminder_stage) and each claim consumes one of at
   -- most 3 attempts, so a repeatedly failing row cannot starve others.
-  -- Concurrency: the UPDATE below re-evaluates its WHERE clause after
-  -- waiting on a concurrently updated row, so two runs can never claim the
-  -- same row twice even though the candidate scan itself is not locked.
+  -- Concurrency: the UPDATE below re-verifies FULL eligibility at lock
+  -- time after waiting on a concurrently updated row, so a candidate
+  -- changed by another worker between the scan and the lock (newly imposed
+  -- backoff, permanent failure, consent loss, re-enrollment clock restart,
+  -- token rotation) is skipped, never claimed through a stale snapshot.
   RETURN QUERY
   WITH candidates AS (
     SELECT d.id AS delivery_id,
@@ -510,7 +517,8 @@ BEGIN
       -- pending/failed/unknown rows, against the CURRENT enrolled_at:
       AND CASE d.reminder_stage
             WHEN 1 THEN now() >= s.enrolled_at + interval '24 hours'
-            WHEN 2 THEN EXISTS (
+            WHEN 2 THEN now() >= s.enrolled_at + interval '24 hours'
+                 AND EXISTS (
               SELECT 1 FROM private.onboarding_reminder_deliveries d1
               WHERE d1.user_id = d.user_id AND d1.reminder_stage = 1
                 AND d1.status = 'accepted'
@@ -537,11 +545,41 @@ BEGIN
         device_id = c.device_id,
         device_registration_version = c.registration_version
     FROM candidates c
+    JOIN private.onboarding_reminder_state s2 ON s2.user_id = c.user_id
+    JOIN private.onboarding_reminder_devices dv2 ON dv2.id = c.device_id
     WHERE d.id = c.delivery_id
-      -- Re-checked at lock time: a concurrent run that already claimed the
-      -- row makes these false, so the row is skipped, not double-claimed.
+      -- FULL eligibility re-check at lock time: another worker may have
+      -- recorded a result, imposed a backoff, or rotated the token between
+      -- the candidate scan and this UPDATE; such a row is skipped here
+      -- instead of being claimed through the stale snapshot.
+      AND s2.status = 'enrolled' AND s2.consent_active
+      AND s2.enrolled_at IS NOT NULL
+      AND now() >= s2.enrolled_at + interval '24 hours'
+      AND NOT EXISTS (SELECT 1 FROM public.profiles p
+                      WHERE p.id = d.user_id AND p.onboarding_completed = true)
+      AND ((SELECT r.mode FROM private.onboarding_reminder_rollout r
+            WHERE r.id = 1) = 'production'
+           OR EXISTS (SELECT 1 FROM private.onboarding_reminder_test_accounts t
+                      WHERE t.user_id = d.user_id))
+      AND dv2.enabled AND dv2.invalidated_at IS NULL
+      AND dv2.registration_version = c.registration_version
+      AND dv2.device_timezone IS NOT NULL
+      AND EXTRACT(hour FROM (now() AT TIME ZONE dv2.device_timezone))
+            BETWEEN 16 AND 19
       AND d.attempts < 3
-      AND d.status IN ('pending','failed','unknown')
+      AND (d.status = 'pending'
+           OR (d.status = 'failed' AND d.failure_kind = 'retryable'
+               AND d.next_retry_at IS NOT NULL AND d.next_retry_at <= now())
+           OR (d.status = 'unknown'
+               AND d.next_retry_at IS NOT NULL AND d.next_retry_at <= now()))
+      AND CASE d.reminder_stage
+            WHEN 2 THEN EXISTS (
+              SELECT 1 FROM private.onboarding_reminder_deliveries d1
+              WHERE d1.user_id = d.user_id AND d1.reminder_stage = 1
+                AND d1.status = 'accepted'
+                AND d1.resolved_at IS NOT NULL
+                AND now() >= d1.resolved_at + interval '7 days')
+            ELSE true END
     RETURNING d.id, d.user_id, d.reminder_stage, d.attempt_token, d.device_id
   )
   SELECT c.id, c.user_id, c.reminder_stage, c.attempt_token,
@@ -623,9 +661,11 @@ BEGIN
     RAISE EXCEPTION 'dispatch_refused_onboarding_completed' USING ERRCODE = '22023';
   END IF;
 
-  -- Timing recheck against the CURRENT clock and CURRENT enrolled_at.
+  -- Timing recheck against the CURRENT clock and CURRENT enrolled_at. The
+  -- fresh 24-hour waiting period after (re-)enrollment applies to BOTH
+  -- stages; stage 2 additionally requires stage 1 accepted >= 7 days.
   IF v_enrolled_at IS NULL
-     OR (v_stage = 1 AND now() < v_enrolled_at + interval '24 hours') THEN
+     OR now() < v_enrolled_at + interval '24 hours' THEN
     RAISE EXCEPTION 'dispatch_refused_not_due_yet' USING ERRCODE = '22023';
   END IF;
   IF v_stage = 2 AND NOT EXISTS (

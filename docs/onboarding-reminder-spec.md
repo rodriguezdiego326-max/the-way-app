@@ -40,7 +40,8 @@ step 1 of the wizard, so `auth.uid()` is always available.
   - Stage 1 requires `now() >= current enrolled_at + 24 hours` (evaluated
     against the CURRENT `enrolled_at` at claim time, so withdrawal and
     re-enrollment re-arm the waiting period even for rows created earlier).
-  - Stage 2 requires stage 1 to STILL be `accepted` with
+  - Stage 2 requires BOTH the same fresh 24-hour window since the current
+    `enrolled_at` AND stage 1 to STILL be `accepted` with
     `now() >= stage-1 resolved_at + 7 days` (also evaluated at claim time).
 - Attempts preserve across withdrawal/re-enrollment: the deliveries rows are
   never reset, so the two-stage cap and prior attempts survive. An account
@@ -52,11 +53,20 @@ step 1 of the wizard, so `auth.uid()` is always available.
   at 3 per stage. Each claim assigns a fresh `attempt_token` (lease token)
   and binds the claim to the device's `registration_version`.
 - Backoff for retryable outcomes (failures marked retryable, and all
-  `unknown` outcomes): next attempt no sooner than 5 minutes after attempt 1,
-  30 minutes after attempt 2, 4 hours after attempt 3 boundary — enforced by
-  `next_retry_at` in the claim filter.
+  `unknown` outcomes): next attempt no sooner than exactly 5 minutes after
+  attempt 1, 30 minutes after attempt 2, 4 hours after attempt 3 —
+  enforced by `next_retry_at` in the claim filter and verified by interval
+  in the local harness.
 - Permanent failures (`failure_kind = 'permanent'`, no `next_retry_at`) are
   never retried automatically.
+- Concurrency: the claim's UPDATE re-verifies FULL eligibility at lock time
+  (mode/allowlist, consent, completion, the 24-hour/7-day timing gates,
+  retry window, attempts, device availability, registration version, and
+  quiet hours), so a candidate changed by another worker between the
+  candidate scan and the lock — a newly imposed backoff, a permanent
+  failure, a consent loss, a re-enrollment clock restart, or a token
+  rotation — is skipped rather than claimed through a stale snapshot.
+  PGlite exercises this sequentially only; see section 11.
 - `record_onboarding_reminder_result` updates only where the stored
   `attempt_token` matches AND status is still `claimed` — a stale worker can
   never overwrite a newer attempt's result, and rows already `accepted` are
@@ -82,11 +92,12 @@ step 1 of the wizard, so `auth.uid()` is always available.
   the claim-time timing recheck honors the new `enrolled_at`) but preserves
   deliveries and attempt history — the two-stage cap and prior attempts
   survive, so an account that exhausted stage 1 gets no new round.
-- `status='completed'` is terminal: set eagerly at enrollment when onboarding
-  is already complete (never newly enrolled), and also lazily by the claim
-  batch when it observes completion; enroll then returns `completed` and
-  writes nothing; no further claims or dispatch authorizations select the
-  account.
+- `status='completed'` is terminal: enrollment on an already-completed
+  account returns `completed` WITHOUT updating the existing state row (the
+  state row itself is transitioned to `completed` lazily by the claim
+  batch, which observes completion and then stops selecting the account
+  for claims or dispatch); no further claims or dispatch authorizations
+  select the account.
 - Deletion cascades remove state, devices, deliveries, and test-allowlist
   rows (all FK `auth.users ON DELETE CASCADE`).
 
@@ -210,8 +221,8 @@ foreground receipt surface the onboarding wizard already on screen.
   withdraw/re-enroll (clock restart, history preserved), completion (no
   further sends), all five tap states in section 8, timezone unknown
   (deferred), quiet-hours boundaries, 24h/7d timing, retry backoff and
-  permanent-failure no-retry, token rotation mid-claim, and activity-push
-  regression (existing preferences unaffected).
+  permanent-failure no-retry, token rotation mid-claim, account switch, and
+  activity-push regression (existing preferences unaffected).
 
 ## 10. File-by-file implementation plan
 
@@ -241,29 +252,43 @@ foreground receipt surface the onboarding wizard already on screen.
 Exercised against an in-memory PGlite Postgres (`@electric-sql/pglite`,
 already a dev dependency) with a stub `auth` schema; synthetic UUIDs stand
 in for accounts; nothing touched production data. Command:
-`node scripts/test-onboarding-reminder-local.mjs` — exit 0, 40/40 checks
-PASS. IMPORTANT CAVEAT: PGlite runs each statement to completion, so every
-"concurrency" scenario below was exercised SEQUENTIALLY (the state another
-session would see), not as truly simultaneous sessions. Verified PASS:
+`node scripts/test-onboarding-reminder-local.mjs` — exit 0, 69/69 checks
+PASS across 16 sections. IMPORTANT CAVEAT: PGlite runs each statement to
+completion on a single connection, so every "concurrency" scenario below
+was exercised SEQUENTIALLY (the state another worker would observe,
+including the lock-time re-checks in the claim UPDATE) — not as truly
+simultaneous sessions; no isolated multi-session PostgreSQL environment was
+available, so true concurrent-session behavior remains UNPROVEN. Verified
+PASS:
 
 - Disabled mode (the migration default) blocks claims (zero rows) and
-  refuses dispatch with `dispatch_refused_rollout_disabled`.
+  refuses dispatch with `dispatch_refused_rollout_disabled`; expired-lease
+  recovery STILL runs while disabled (recorded `unknown`, retryable, exact
+  5-minute backoff at attempt 1) even though no new claims are made.
 - Enrollment: state row created with active consent, no profile row written;
   enrollment on an account with `onboarding_completed = true` returns
-  `completed` and writes nothing (eager check).
-- Timing recheck: a fresh enrollment is not claimed before 24h; after the
-  `enrolled_at` clock restarts (withdraw → re-enroll), an ALREADY-EXISTING
-  stage-1 row is not re-claimed before 24h from the NEW timestamp.
-- Stage 2: no stage-2 row before stage-1 `accepted` + 7 days; created and
-  claimed after the 7-day gate.
+  `completed` and writes nothing (eager check) and does NOT update the
+  existing state row (the enrolled→completed transition happens lazily in
+  the claim batch).
+- Re-enrollment re-arms the 24-hour window for EXISTING stage-1 rows in
+  each of the three states — `pending`, retryable `failed`, and `unknown` —
+  each with retry times already due: zero claims before the new 24-hour
+  window, then exactly one claim after it.
+- Stage 2 honors BOTH gates: no claim before the fresh 24-hour window after
+  re-enrollment even when stage 1 has been accepted for 8 days, then a
+  claim once both the 24-hour and 7-day gates pass; dispatch authorization
+  likewise refuses stage 2 with `not_due_yet` before the fresh 24-hour
+  window.
 - Device-less accounts are filtered BEFORE the batch limit (invalidated
-  devices, batch limit 2, device-ful competitor claimed instead).
-- Expired-lease recovery records `unknown` with retryable `next_retry_at`;
-  an `unknown` row is not re-claimed before `next_retry_at`; attempts cap
-  at 3 and the row is not re-claimed after the cap.
+  devices, batch limit 2, the specific eligible device-ful account appears
+  in the result; an empty result would fail the check).
+- Expired-lease recovery records `unknown` with retryable `next_retry_at`
+  at EXACTLY 5 minutes (attempt 1), 30 minutes (attempt 2), and 4 hours
+  (attempt 3) — interval-verified; an `unknown` row is not re-claimed
+  before `next_retry_at` but IS re-claimed once due; attempts cap at 3 and
+  the row is not re-claimed after the cap.
 - Permanent failure (`retryable = false`) is recorded without
-  `next_retry_at` and is never re-claimed; a retryable failure waits for
-  its `next_retry_at`.
+  `next_retry_at` and is never re-claimed.
 - A wrong (stale) `attempt_token` cannot overwrite the claimed row; a NULL
   status is rejected explicitly (`invalid_status`); `accepted` is recorded
   with `resolved_at` and is final (a later record call cannot overwrite it).
@@ -272,23 +297,31 @@ session would see), not as truly simultaneous sessions. Verified PASS:
   re-registration (version bump), and a failed-result recording bound to the
   OLD claim does NOT invalidate the rotated token (version stays 2, row
   still enabled).
-- Sequential cross-account registration of the same installation by a
-  different account disables the previous account's row and enables the new
-  account's row (sequential validation of the advisory-lock path; true
-  simultaneous sessions were not exercised — see caveat above).
+- Account switch: with account A's device enabled and valid, registering
+  the same installation/environment for account B disables A's row and
+  enables B's row (sequential validation of the advisory-lock path).
+- Quiet hours: the timezone is chosen from `pg_timezone_names` by its ACTUAL
+  current local hour (a zone at hour 18 for the allow window, hour 3 for
+  quiet) — no synthesized zone names; authorization refuses with the exact
+  `dispatch_refused_quiet_hours` and succeeds again after the timezone is
+  restored.
 - Direct table privileges: zero grants to PUBLIC/anon/authenticated/
   service_role on all five private tables (information_schema check in the
   local database).
 - Withdrawal preserves delivery history and disables all account devices;
   after re-enroll + onboarding completion, the claim batch transitions the
   state to `completed`.
+- test_only exclusion: a FULLY eligible account that is NOT allowlisted is
+  not claimed in `test_only`; the same account is claimed once allowlisted
+  (positive control).
+- Terminal stage 1 never creates stage 2: a permanently failed stage-1 row
+  (attempts=3, 8 days old) is neither re-claimed nor scheduled for stage 2;
+  likewise an exhausted `unknown` stage-1 row.
 
 NOT covered locally (requires the live database, real roles, or devices):
 RLS behavior under real Supabase roles, the privilege grants as applied on
-managed Postgres, advisory-lock semantics under TRUE simultaneous sessions,
-the expired-lease recovery branch WHILE mode is `disabled` (the disabled
-test only checked zero claims + dispatch refusal), terminal (failed/unknown)
-stage 1 never scheduling stage 2, the exact authorize refusal for quiet
-hours (only the timezone setup was exercised), exact backoff interval
-values (only presence and gating were checked), and all device/APNs
+managed Postgres, advisory-lock semantics and lock-time eligibility
+re-checks under TRUE simultaneous sessions (the re-check logic is designed
+for that case and its sequential equivalents pass, but no multi-session
+PostgreSQL environment was available to prove it), and all device/APNs
 behavior.
