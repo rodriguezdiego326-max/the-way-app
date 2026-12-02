@@ -159,6 +159,7 @@ New SECURITY DEFINER functions following the `owner_portal_access()` gate (activ
 4. **Stage 4:** financial report import + payout reconciliation + owner reporting/CSV endpoints.
 5. **Stage 5:** Google Play schema extension.
 
+
 ## 9. Stage 1 Proposal — SANDBOX PERSISTENCE ONLY (for review; not implemented)
 
 Scope: verified sandbox samples from the **existing** owner-gated diagnostic function are persisted, append-only, tied to the authenticated owner. `grantsAccess: false` preserved; public checkout stays disabled; no notifications, no production entitlements, no financial imports, no Google Play.
@@ -167,41 +168,53 @@ Scope: verified sandbox samples from the **existing** owner-gated diagnostic fun
 
 ```sql
 /*
-# Stage 1: Sandbox Purchase Persistence (owner-only diagnostics)
+# Stage 1: Sandbox Purchase Persistence (verification-time diagnostic snapshot)
 
-1. New Tables
+1. New Table
 - `private.apple_sandbox_transactions`
-  - Append-only ledger of Apple SANDBOX transactions that the app owner
-    submitted and that passed full server-side signature verification.
+  - Append-only ledger of Apple SANDBOX transactions that passed full Apple
+    signature verification in the existing owner-gated diagnostic function.
   - `id` uuid PK
-  - `transaction_id` text NOT NULL — Apple transactionId.
+  - `transaction_id` text NOT NULL — Apple transactionId (digits, per policy.ts).
   - `signed_date` timestamptz NOT NULL — Apple signedDate of THIS verified payload.
-  - UNIQUE (transaction_id, signed_date) — deduplicates byte-identical
-    resubmissions while RETAINING re-signed versions of the same transaction
-    (e.g. active_sample → revoked). Nothing verified is ever discarded.
-  - `signed_payload_hash` text NOT NULL — SHA-256 of the verified JWS payload,
-    making each row's exact verified content auditable.
+  - `signed_payload_hash` text NOT NULL — lowercase 64-char SHA-256 of the verified
+    JWS payload string; audit anchor for the exact verified content.
   - `original_transaction_id` text NOT NULL — subscription lineage key.
-  - `user_id` uuid NOT NULL REFERENCES auth.users(id) — the authenticated caller
-    whose verified appAccountToken matched; linkage is verified, never guessed.
-  - `app_account_token` uuid NOT NULL — decoded token; equals user_id (enforced
-    by policy.ts account_mismatch check before persistence).
-  - `product_id` text NOT NULL — one of the four known SOLAPATH product ids.
+  - `user_id` uuid NOT NULL — the authenticated caller whose verified
+    appAccountToken matched; linkage is verified, never guessed.
+  - `app_account_token` uuid NOT NULL — decoded token; MUST equal user_id
+    (CHECK constraint mirrors the policy.ts account_mismatch gate).
+  - `environment` text NOT NULL DEFAULT 'Sandbox' CHECK = 'Sandbox'.
+  - `bundle_id` text NOT NULL CHECK = 'com.rfgforge.solapath'.
+  - `product_id` text NOT NULL CHECK in the four SOLAPATH product ids.
   - `state` text NOT NULL CHECK ('active_sample','expired','revoked','superseded').
+    NOTE: this is a VERIFICATION-TIME SNAPSHOT. An active_sample row can expire
+    later without any new signed payload existing; it is never current status.
   - `expires_at` timestamptz NOT NULL, `verified_at` timestamptz NOT NULL DEFAULT now().
+  - UNIQUE (transaction_id, signed_date) — supports atomic insert-or-report.
 2. Security
-- RLS enabled. ALL privileges revoked from PUBLIC, anon, authenticated, service_role.
-- INSERT is granted to `service_role` ONLY. The edge function writes through its
-  service-role client AFTER Apple verification succeeds. There is NO INSERT grant
-  and NO INSERT policy for anon or authenticated: an authenticated app owner
-  CANNOT write a fabricated "verified" row through the Data API. Owner status
-  alone never authorizes ledger writes — only the trusted server does, and only
-  after Apple's signature checks pass.
-- SELECT granted to `authenticated` with policy auth.uid() = user_id (own rows
-  only). The private schema is not exposed through the Data API, so this grant
-  is defense in depth; future dashboard reads go through an owner+aal2 RPC.
-- No UPDATE or DELETE grant for any role: the ledger is append-only.
-3. Notes
+- RLS enabled. ALL table privileges revoked from PUBLIC, anon, authenticated,
+  service_role. NO direct table access for any browser role: no INSERT, no
+  SELECT, no UPDATE, no DELETE, no policies (rows are only reachable through
+  the RPC below and future owner+aal2 reporting RPCs).
+- Write path: `private.record_apple_sandbox_transaction(p_transaction_id, ...)`
+  SECURITY DEFINER, `SET search_path = ''`, fully qualified references,
+  REVOKE EXECUTE from PUBLIC/anon/authenticated, GRANT EXECUTE to service_role
+  ONLY. The edge function calls it through its service-role client after Apple
+  verification; authenticated/anon roles cannot call it at all, and the private
+  schema is not exposed through the Data API. Because the private schema is
+  unexposed, a bare service-role REST client cannot reach the table either —
+  this RPC is the ONLY write path.
+- No UPDATE or DELETE path exists anywhere: append-only.
+3. Foreign-key / account deletion interaction
+- The `user_id` FK uses ON DELETE CASCADE rather than the default NO ACTION.
+  Existing account deletion (`delete-account` edge function) removes auth.users
+  rows; a NO ACTION FK would make deletion fail for any user with recorded
+  sandbox diagnostics. CASCADE ensures sandbox diagnostics can never block
+  account deletion and never outlive the account.
+4. Notes
+- These constraints SUPPLEMENT Apple signature verification, never replace it:
+  the edge function still fully verifies the JWS before calling the RPC.
 - Sandbox-only by name and by contract; nothing here grants app access
   (grantsAccess stays false) and nothing here is revenue.
 - No top-level transaction control (tool wraps in a transaction).
@@ -209,78 +222,210 @@ Scope: verified sandbox samples from the **existing** owner-gated diagnostic fun
 
 CREATE TABLE IF NOT EXISTS private.apple_sandbox_transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  transaction_id text NOT NULL,
+  transaction_id text NOT NULL CHECK (transaction_id ~ '^[0-9]{6,25}$'),
   signed_date timestamptz NOT NULL,
-  signed_payload_hash text NOT NULL,
-  original_transaction_id text NOT NULL,
-  user_id uuid NOT NULL REFERENCES auth.users(id),
-  app_account_token uuid NOT NULL,
-  product_id text NOT NULL,
+  signed_payload_hash text NOT NULL CHECK (signed_payload_hash ~ '^[0-9a-f]{64}$'),
+  original_transaction_id text NOT NULL CHECK (original_transaction_id ~ '^[0-9]{6,25}$'),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  app_account_token uuid NOT NULL CHECK (app_account_token = user_id),
+  environment text NOT NULL DEFAULT 'Sandbox' CHECK (environment = 'Sandbox'),
+  bundle_id text NOT NULL DEFAULT 'com.rfgforge.solapath' CHECK (bundle_id = 'com.rfgforge.solapath'),
+  product_id text NOT NULL CHECK (product_id IN (
+    'com.rfgforge.solapath.plus.monthly',
+    'com.rfgforge.solapath.plus.annual',
+    'com.rfgforge.solapath.family.monthly',
+    'com.rfgforge.solapath.family.annual'
+  )),
   state text NOT NULL CHECK (state IN ('active_sample','expired','revoked','superseded')),
   expires_at timestamptz NOT NULL,
   verified_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT apple_sandbox_tx_identity UNIQUE (transaction_id, signed_date)
 );
 
-CREATE INDEX IF NOT EXISTS apple_sandbox_tx_user_idx
-  ON private.apple_sandbox_transactions(user_id, verified_at DESC);
-
 CREATE INDEX IF NOT EXISTS apple_sandbox_tx_lineage_idx
-  ON private.apple_sandbox_transactions(original_transaction_id, signed_date);
+  ON private.apple_sandbox_transactions (original_transaction_id, signed_date);
 
 ALTER TABLE private.apple_sandbox_transactions ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON private.apple_sandbox_transactions
   FROM PUBLIC, anon, authenticated, service_role;
 
-DROP POLICY IF EXISTS "select own sandbox transactions" ON private.apple_sandbox_transactions;
-CREATE POLICY "select own sandbox transactions"
-  ON private.apple_sandbox_transactions FOR SELECT
-  TO authenticated
-  USING (auth.uid() = user_id);
+CREATE OR REPLACE FUNCTION private.record_apple_sandbox_transaction(
+  p_transaction_id text,
+  p_signed_date timestamptz,
+  p_signed_payload_hash text,
+  p_user_id uuid,
+  p_original_transaction_id text,
+  p_app_account_token uuid,
+  p_product_id text,
+  p_state text,
+  p_expires_at timestamptz
+) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_existing_hash text;
+BEGIN
+  -- Parameter validation mirrors policy.ts gates so that even a caller with
+  -- service_role credentials cannot persist a row that the verifier would
+  -- have rejected. These SUPPLEMENT Apple signature verification.
+  IF p_transaction_id !~ '^[0-9]{6,25}$'
+     OR p_original_transaction_id !~ '^[0-9]{6,25}$'
+     OR p_signed_payload_hash !~ '^[0-9a-f]{64}$'
+     OR p_app_account_token <> p_user_id
+     OR p_product_id NOT IN (
+       'com.rfgforge.solapath.plus.monthly',
+       'com.rfgforge.solapath.plus.annual',
+       'com.rfgforge.solapath.family.monthly',
+       'com.rfgforge.solapath.family.annual'
+     )
+     OR p_state NOT IN ('active_sample','expired','revoked','superseded') THEN
+    RETURN 'rejected';
+  END IF;
 
-GRANT SELECT ON private.apple_sandbox_transactions TO authenticated;
-GRANT INSERT, SELECT ON private.apple_sandbox_transactions TO service_role;
+  BEGIN
+    INSERT INTO private.apple_sandbox_transactions (
+      transaction_id, signed_date, signed_payload_hash, original_transaction_id,
+      user_id, app_account_token, product_id, state, expires_at
+    ) VALUES (
+      p_transaction_id, p_signed_date, p_signed_payload_hash, p_original_transaction_id,
+      p_user_id, p_app_account_token, p_product_id, p_state, p_expires_at
+    );
+    RETURN 'stored';
+  EXCEPTION WHEN unique_violation THEN
+    SELECT signed_payload_hash INTO v_existing_hash
+      FROM private.apple_sandbox_transactions
+      WHERE transaction_id = p_transaction_id
+        AND signed_date = p_signed_date;
+    IF v_existing_hash = p_signed_payload_hash THEN
+      RETURN 'already_stored';
+    END IF;
+    RETURN 'conflict';
+  END;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION private.record_apple_sandbox_transaction(text, timestamptz, text, uuid, text, uuid, text, text, timestamptz)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.record_apple_sandbox_transaction(text, timestamptz, text, uuid, text, uuid, text, text, timestamptz)
+  TO service_role;
 ```
 
 ### 9.2 Exact files/functions that would change
 
 | File | Change |
 |---|---|
-| `supabase/functions/apple-subscription-sandbox/index.ts` | After a successful `describeVerifiedSample(...)`, compute the SHA-256 of the verified payload and insert one row through the function's **service-role client** (`SUPABASE_SERVICE_ROLE_KEY` — the trusted-server path; the caller's authenticated client is used only for the existing auth/role gate). The insert targets the existing `client` variable pattern already present for other functions in this repo: a second `createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)` instance, used solely for this insert. Add `persisted: boolean` (and `persistenceError?: string` on failure) to the JSON response. Everything else — auth, APP_OWNER role gate, 32 KB body cap, verification, `grantsAccess: false` — unchanged. The client-side `native.finish()` flow in `src/lib/appleSubscriptions.ts` is untouched. |
+| `supabase/functions/apple-subscription-sandbox/index.ts` | After a successful `describeVerifiedSample(...)`, compute the SHA-256 of the verified payload and call `private.record_apple_sandbox_transaction` through a second `createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)` instance (the trusted-server write path; the caller's anon-key client is used only for the existing auth/role gate). Replace the prior free-text `persistenceError` with the enumerated `persistence: { outcome }` field. Everything else — auth, APP_OWNER role gate, 32 KB body cap, verification, `grantsAccess: false` — unchanged. The client-side `native.finish()` flow in `src/lib/appleSubscriptions.ts` is untouched. |
 | `supabase/functions/apple-subscription-sandbox/policy.ts` | **No change.** The existing account-token, bundle, environment, product, and date validation stays exactly as-is and remains the gate before persistence. |
-| `src/lib/appleSubscriptions.ts` | **No change required.** The client contract is unchanged (`verified`, `environment`, `grantsAccess`, `transactionId`, …); `persisted` is additive and ignored by the current UI. |
+| `src/lib/appleSubscriptions.ts` | **No change required.** The client contract is unchanged (`verified`, `environment`, `grantsAccess`, `transactionId`, …); the additive `persistence` object is ignored by the current UI. |
 | `supabase/migrations/<timestamp>_apple_sandbox_persistence.sql` | New tracked migration containing §9.1 verbatim. |
 | Deployed function | Redeploy `apple-subscription-sandbox` via the edge-function deploy tool (out of scope here). |
 
-### 9.3 Who performs inserts, and why an owner cannot fabricate ledger rows
+### 9.3 Concrete edge-function integration code (proposal; not applied)
 
-**The database role that inserts is `service_role`, used only by the edge function.** Writes are restricted to the trusted server: the edge function first authenticates the caller (Bearer JWT), confirms the APP_OWNER role, verifies the Apple signature in full, re-checks token/bundle/environment/product in `policy.ts`, and only then inserts via its service-role client.
+```ts
+import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
+import { createHash } from 'node:crypto';
 
-**Direct-API fabrication is impossible by construction:** the migration grants INSERT to `service_role` only and creates no INSERT policy. `authenticated` has SELECT on own rows and nothing else; the `private` schema is additionally not reachable through the Data API. An owner who holds a valid session and APP_OWNER status — or anyone holding the anon key — has no path to write a row, fabricated or otherwise. The prior draft's `authenticated` INSERT policy is explicitly rejected because it would have let the owner persist unverified payloads that indistinguishably look Apple-verified.
+// Existing anon-key client (caller's Bearer JWT) stays exactly as-is and is
+// used ONLY for the auth + APP_OWNER gate. This second client is the
+// trusted-server write path for the persistence RPC.
+const adminDb = createClient(
+  Deno.env.get('SUPABASE_URL')!,
+  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  { auth: { persistSession: false, autoRefreshToken: false } },
+);
 
-Linkage itself remains the pre-existing verified check: `policy.ts` rejects the sample with `account_mismatch` unless the decoded `appAccountToken` equals the calling user's id, so `user_id` is always the authenticated caller and `app_account_token` always equals it. No guessing path exists. (The broader `store_customers` unresolved-purchase queue from §2.1 is a later stage; Stage 1 has no unmatched rows because the token must match to persist at all.)
+type PersistenceOutcome = 'stored' | 'already_stored' | 'conflict' | 'failed' | 'unknown';
 
-### 9.4 Repeated transaction IDs and changed signed data
+async function persistVerifiedSample(
+  signedTransaction: string,
+  sample: { productId: string; expiresAt: string; state: string },
+  userId: string,
+  tx: Record<string, unknown>,
+): Promise<{ outcome: PersistenceOutcome }> {
+  try {
+    const { data, error } = await adminDb.rpc('record_apple_sandbox_transaction', {
+      p_transaction_id: String(tx.transactionId),
+      p_signed_date: new Date(Number(tx.signedDate)).toISOString(),
+      p_signed_payload_hash: createHash('sha256').update(signedTransaction).digest('hex'),
+      p_user_id: userId,
+      p_original_transaction_id: String(tx.originalTransactionId),
+      p_app_account_token: userId,
+      p_product_id: sample.productId,
+      p_state: sample.state,
+      p_expires_at: sample.expiresAt,
+    });
+    if (error) return { outcome: 'failed' };
+    if (data === 'stored' || data === 'already_stored' || data === 'conflict') {
+      return { outcome: data };
+    }
+    return { outcome: 'failed' };
+  } catch {
+    return { outcome: 'unknown' };
+  }
+}
+```
 
-The dedupe key is `(transaction_id, signed_date)`, not `transaction_id` alone, with a `signed_payload_hash` recorded per row:
+Wiring into the existing `Deno.serve` handler — the only change to the success path:
 
-- **Byte-identical resubmission** (same transaction, same signed payload — restore-purchase re-run, app restart, client retry): `ON CONFLICT (transaction_id, signed_date) DO NOTHING`; the ledger keeps exactly one row; both responses succeed. This is the only thing the conflict clause discards.
-- **Same transaction ID with changed signed data** (Apple re-signs, e.g. `active_sample` → `revoked`, which carries a new `signedDate`): the new payload has a different `signed_date`, so the conflict clause does **not** trigger — the re-signed version is inserted as a new row under the same `transaction_id` and `original_transaction_id` lineage. Nothing is lost; the latest row by `signed_date` is the current state, and the earlier row remains as history. A blanket `ON CONFLICT (transaction_id) DO NOTHING` was explicitly rejected because it would silently discard the newer verified state (e.g. a revocation) forever.
-- **Anomaly guard:** identical `transaction_id` + `signed_date` but different payload bytes cannot occur for genuinely Apple-signed data (the signature covers the payload). If the function observes a conflict where the stored `signed_payload_hash` differs from the incoming one, it logs the anomaly server-side and reports `persisted: false` with `persistenceError: "duplicate_state_mismatch"` rather than overwriting or trusting either version.
+```ts
+const tx = await verifier.verifyAndDecodeTransaction(body.signedTransaction);
+const sample = describeVerifiedSample(tx as unknown as Record<string, unknown>, userData.user.id);
+const persistence = await persistVerifiedSample(
+  body.signedTransaction,
+  sample,
+  userData.user.id,
+  tx as unknown as Record<string, unknown>,
+);
+return json({ ...sample, persistence });
+```
+
+Nothing else in the handler changes: the bearer-JWT check, `auth.getUser`, the `get_app_admin_role === 'APP_OWNER'` gate, the streamed 32 KB cap, the 30,000-char `signedTransaction` cap, the catch-all `verification_failed` response, and the no-logging rule are all preserved verbatim.
+
+### 9.4 Who performs inserts, and why an owner cannot fabricate ledger rows
+
+**The database role that inserts is `service_role`, exercised only inside the edge function after full Apple verification.** Writes are restricted to the trusted server: the edge function first authenticates the caller (Bearer JWT), confirms the APP_OWNER role, verifies the Apple signature in full, re-checks token/bundle/environment/product in `policy.ts`, and only then calls the RPC via its service-role client.
+
+**Direct-API fabrication is impossible by construction:**
+- The table has **no INSERT/SELECT/UPDATE/DELETE grants and no policies** for any browser role — `REVOKE ALL ... FROM PUBLIC, anon, authenticated, service_role` with RLS enabled and zero policies. Even a bare service-role REST client cannot reach the table directly, because the `private` schema is not exposed through the Data API at all — the RPC is the only write path.
+- The RPC itself is `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated` and `GRANT EXECUTE ... TO service_role` only. An authenticated owner who calls `record_apple_sandbox_transaction` through the Data API gets `permission denied`, not a stored row.
+- The prior draft's `authenticated` INSERT grant/policy is explicitly rejected: it would have let the owner persist unverified payloads that indistinguishably look Apple-verified.
+
+Linkage itself remains the pre-existing verified check: `policy.ts` rejects the sample with `account_mismatch` unless the decoded `appAccountToken` equals the calling user's id, so `user_id` is always the authenticated caller and `app_account_token` always equals it (enforced again by the `app_account_token = user_id` CHECK). No guessing path exists. (The broader `store_customers` unresolved-purchase queue from §2.1 is a later stage; Stage 1 has no unmatched rows because the token must match to persist at all.)
+
+### 9.5 Duplicate handling, conflicts, and snapshot semantics
+
+The dedupe key is `(transaction_id, signed_date)`, not `transaction_id` alone, with `signed_payload_hash` (SHA-256 of the raw JWS string) recorded per row. Classification is **atomic**: the INSERT and the existing-row check happen inside one RPC call under a unique constraint, so two concurrent submissions of the same payload cannot both return `stored`.
+
+- **Byte-identical resubmission** (same transaction, same `signedDate`, same hash — restore-purchase re-run, app restart, client retry): the RPC returns `already_stored`. The ledger keeps exactly one row; this is the only case the unique constraint discards, and it discards nothing that differs.
+- **Same transaction ID + same `signedDate`, different hash → `conflict`.** This is reported to the caller, never treated as success, and nothing is overwritten. We do **not** claim this is impossible: `signedDate` has millisecond resolution and there is no cryptographic guarantee two distinct signed payloads could never share a timestamp, so the design treats a hash mismatch at the same `(transaction_id, signed_date)` as a genuine anomaly to surface, not an invariant to assume.
+- **Same transaction ID, different `signedDate` → a new row in the same lineage.** Apple re-signs on state change (e.g. `active_sample` → `revoked` carries a new `signedDate`), so the re-signed version is inserted as a new row under the same `transaction_id` and `original_transaction_id`. Nothing is lost; the latest row by `signed_date` is the most recent verified observation, and earlier rows remain history. A blanket `ON CONFLICT (transaction_id) DO NOTHING` was explicitly rejected because it would silently discard the newer verified state (e.g. a revocation) forever.
+
+**Stored state is a verification-time diagnostic snapshot, not current entitlement status.** A row recorded as `active_sample` can expire at `expires_at` with no new signed payload ever arriving (nothing in the sandbox re-signs on natural expiry), and a `revoked` row stays `revoked` even if the user later repurchases. Nothing reads these rows for access decisions — `grantsAccess` remains `false` in every response, and entitlement resolution (later stages) will be recomputed from verified events, never read from this snapshot column.
 
 Distinct transactions (renewals, repurchases) always get their own rows keyed by their own `transaction_id` under the same `original_transaction_id` lineage — the ordering key later stages use.
 
-### 9.5 How production payloads are rejected
+### 9.6 How production payloads are rejected
 
 Three independent layers, all pre-existing:
 1. The verifier is constructed with `Environment.SANDBOX` — a Production-signed JWS fails certificate/environment verification in `verifyAndDecodeTransaction` and the function returns `verification_failed`.
 2. `policy.ts` re-checks `tx.environment !== 'Sandbox'` → `sandbox_required`.
-3. The table is sandbox-only by name and by contract; nothing else can write to it (no other grants).
+3. The table is sandbox-only by name and by contract (a CHECK constraint pins `environment = 'Sandbox'`), and nothing else can write to it (no other grants or EXECUTE paths).
 
-### 9.6 Exact response when verification succeeds but persistence fails
+### 9.7 Persistence outcome contract
 
-Verification and persistence are reported independently, and persistence failure never implies the transaction was saved. HTTP status stays 200 (the diagnostic succeeded; a 4xx/5xx would misrepresent it) and `grantsAccess` is `false` in every case:
+The response carries a `persistence: { outcome }` object alongside the existing diagnostic fields. `verified` and `grantsAccess` are untouched and independent of persistence. Outcomes:
+
+| Outcome | Meaning | Was anything saved? |
+|---|---|---|
+| `stored` | New verified row inserted | Yes, this row |
+| `already_stored` | Identical row (same tx + signedDate + hash) already existed | Yes — prior, identical submission |
+| `conflict` | Same tx + signedDate but different hash | **No** — nothing overwritten, nothing inserted |
+| `failed` | The RPC returned an error or an unexpected value | **No** — the write did not commit |
+| `unknown` | The call threw before a definitive result (e.g. network timeout after the request left the function) | **Undetermined** — the commit may or may not have happened |
+
+Exact response when verification succeeds and persistence fails or is undetermined — HTTP status stays 200 (the diagnostic succeeded), `grantsAccess` stays `false`:
 
 ```json
 {
@@ -291,29 +436,45 @@ Verification and persistence are reported independently, and persistence failure
   "productId": "com.rfgforge.solapath.plus.monthly",
   "expiresAt": "2026-12-02T12:00:00.000Z",
   "state": "active_sample",
-  "persisted": false,
-  "persistenceError": "insert_failed"
+  "persistence": { "outcome": "failed" }
 }
 ```
 
-- `persisted: false` is authoritative: nothing was saved. `persistenceError` carries a coarse machine code only — `insert_failed` (generic), `duplicate_state_mismatch` (the §9.4 anomaly), `db_unavailable` — never row contents, SQL text, tokens, or user data. The Postgres error details go to the server log only.
-- On success the same body appears with `persisted: true` and no `persistenceError`.
-- The current client ignores both fields, so the contract is additive and backward compatible.
-- A systematic failure (e.g. migration not yet applied) is visible as every response carrying `persisted: false` + `persistenceError: "db_unavailable"` plus the server log, rather than as broken verification.
+- `unknown` must **never** be reported or read as "nothing was saved": a timeout leaves the commit genuinely undetermined, so the honest report is exactly that. A later retry of the same payload resolves it cleanly (`stored` or `already_stored`).
+- `conflict` and `failed` are definitive no-save outcomes; the client or operator can safely resubmit without risk of double-storage (the hash check makes retries idempotent).
+- No raw database errors, SQL text, signed payloads, tokens, or user data are ever logged or returned — the enumerated outcome is the entire error surface. The prior draft's free-text `persistenceError` field is replaced by this enumeration.
+- On success the same body appears with `persistence: { "outcome": "stored" }` (or `already_stored`).
+- The current client ignores the new field, so the contract is additive and backward compatible.
+- A systematic failure (e.g. migration not yet applied) is visible as every response carrying `outcome: "failed"` rather than as broken verification.
 
-### 9.7 Tests (extend `scripts/test-apple-sandbox.mjs` or add a sibling node test)
+### 9.8 Focused test plan
+
+Verification/owner checks (existing behavior, must remain intact):
 
 1. **Invalid signature:** tamper the signed transaction JWS → endpoint returns `verification_failed`, nothing persisted.
 2. **Wrong bundle:** decoded payload with a foreign bundle id → rejected (`sandbox_required`/verification failure), nothing persisted.
 3. **Wrong product:** valid signature, product id outside the four allowed → `invalid_product`, nothing persisted.
 4. **Wrong account token:** `appAccountToken` ≠ caller id → `account_mismatch`, nothing persisted.
-5. **Duplicate transactions:** submit the same signed transaction twice (same signed JWS bytes, verified by a mocked verifier in the test harness) → the second insert hits the `(transaction_id, signed_date)` unique constraint with `ON CONFLICT DO NOTHING`; ledger count stays 1; both responses succeed with `persisted: true`.
-6. **Same transaction, changed signed data:** a re-signed payload (new `signedDate`, state `revoked`) → inserted as a second row; ledger count becomes 2; the earlier `active_sample` row is retained.
-7. **Sandbox isolation:** a Production-environment payload → rejected; the table contains zero production rows; `grantsAccess` is `false` in every response.
-8. **No direct-API fabrication:** with a valid authenticated owner session (or the anon key), attempt `INSERT` into `private.apple_sandbox_transactions` through the Data API → permission denied; the owner session can only SELECT own rows. Confirms INSERT is service-role-only.
-9. **RLS (catalog checks + policy probe):** anon cannot SELECT; authenticated user B cannot see user A's rows; UPDATE/DELETE denied to every non-service role.
+5. **Owner gate:** a valid authenticated non-owner → `app_owner_required`, nothing persisted.
 
-### 9.8 Explicitly out of scope for Stage 1
+Write path:
+
+6. **First submission:** valid sandbox payload → `persistence.outcome = "stored"`, exactly one row.
+7. **Identical resubmission:** same signed JWS bytes again → `already_stored`; ledger count stays 1.
+8. **Same tx + signedDate, different hash:** craft a second payload with a different hash at the same timestamp (mocked verifier) → `conflict`, stored row unchanged, count stays 1.
+9. **Re-signed payload (new signedDate):** e.g. state changes `active_sample` → `revoked` with a new `signedDate` → second row inserted in the same lineage; earlier `active_sample` row retained; count becomes 2.
+10. **Constraint enforcement:** direct service-role RPC calls with a bad product id, a bad hash format, `environment` other than `Sandbox`, or `app_account_token ≠ user_id` → `rejected` (or constraint violation), no row.
+11. **Snapshot semantics:** a row recorded `active_sample` with `expires_at` in the past is still `active_sample` in the table — documenting that state is verification-time only.
+
+Isolation / fabrication:
+
+12. **No direct-API writes:** with a valid authenticated owner session (or the anon key), attempt INSERT into `private.apple_sandbox_transactions` through the Data API → permission denied; likewise SELECT → permission denied (no table grants, no policies). Confirms writes are RPC-only and service-role-only.
+13. **No direct RPC calls:** anon or authenticated call to `record_apple_sandbox_transaction` → permission denied.
+14. **Account deletion unaffected:** a user with recorded sandbox rows can complete the existing `delete-account` flow; the rows cascade away and deletion succeeds.
+15. **Production payload rejected:** a Production-environment payload → rejected at verification; the table contains zero production rows; `grantsAccess` is `false` in every response.
+16. **No leakage:** responses and server logs contain no signed JWS, no account tokens, no payload hashes, no raw DB error text — only the enumerated `persistence.outcome`.
+
+### 9.9 Explicitly out of scope for Stage 1
 
 App Store Server Notifications V2, production verification or entitlements, financial report imports, payouts, Google Play, checkout enablement, and any change to complimentary access (`grantsAccess: false` preserved; `private.complimentary_access` untouched).
 
