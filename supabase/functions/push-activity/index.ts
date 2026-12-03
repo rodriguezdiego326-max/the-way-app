@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendApnsAlert, type ApnsEnvironment } from "../_shared/apns.ts";
 import { buildActivityPushBody, PUSH_TITLE } from "../_shared/pushCopy.ts";
+import { authorizeSignedPush } from "../_shared/signedPush.ts";
 
 // ============================================================
 // SOLAPATH push-activity. Delivers a standard APNs alert for an
@@ -20,7 +21,6 @@ const corsHeaders = {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ATTEMPTS = 2;
 const REQUIRED_SECRETS = [
-  "PUSH_WEBHOOK_SECRET",
   "APNS_KEY_ID",
   "APNS_TEAM_ID",
   "APNS_PRIVATE_KEY",
@@ -32,13 +32,6 @@ function json(body: Record<string, unknown>, status: number) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 function isApnsEnvironment(value: unknown): value is ApnsEnvironment {
@@ -64,25 +57,22 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
 
-  const expectedSecret = Deno.env.get("PUSH_WEBHOOK_SECRET") ?? "";
-  const providedSecret = req.headers.get("x-push-secret") ?? "";
-  if (!expectedSecret || !constantTimeEqual(providedSecret, expectedSecret)) {
-    return json({ ok: false, error: "unauthorized" }, 401);
-  }
-
   const missing = missingSecrets();
   if (missing.length > 0) {
     console.error("push-activity configuration incomplete", missing.join(","));
     return json({ ok: false, error: "not_configured" }, 503);
   }
 
-  let activityId: unknown;
-  try {
-    activityId = (await req.json())?.activity_id;
-  } catch {
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch {
     return json({ ok: false, error: "invalid_body" }, 400);
   }
-  if (typeof activityId !== "string" || !UUID_PATTERN.test(activityId)) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return json({ ok: false, error: "invalid_body" }, 400);
+  }
+  const probe = body.probe === true && Object.keys(body).length === 1;
+  const activityId = typeof body.activity_id === "string" ? body.activity_id.toLowerCase() : "";
+  if (!probe && (Object.keys(body).length !== 1 || !UUID_PATTERN.test(activityId))) {
     return json({ ok: false, error: "invalid_body" }, 400);
   }
 
@@ -91,6 +81,11 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
+
+  const gate = await authorizeSignedPush(req.headers, "activity", probe ? "probe" : "activity:" + activityId,
+    fields => admin.rpc("consume_signed_push_dispatch", fields));
+  if (gate !== "accepted") return json({ ok: false, error: gate }, gate === "unauthorized" ? 401 : 503);
+  if (probe) return json({ ok: true, status: "signed_probe", sent: 0 }, 200);
 
   const { data: claimData, error: claimError } = await admin.rpc("push_claim_activity", {
     p_activity_id: activityId,
