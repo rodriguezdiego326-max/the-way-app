@@ -1,10 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { authorizeSignedPush } from "../_shared/signedPush.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey, X-Cleanup-Secret",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
 const BUCKET = "sermon-transcription-temp";
@@ -36,17 +37,20 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const presented = req.headers.get("x-cleanup-secret") ?? "";
-    const { data: expected, error: secretError } = await admin.rpc("sermon_transcription_cleanup_secret");
-    if (secretError || typeof expected !== "string" || expected.length < 32) {
-      console.error("cleanup-sermon-transcription-temp: secret lookup failed");
-      return json({ error: "server_error" }, 500);
-    }
-    if (presented !== expected) return json({ error: "unauthorized" }, 401);
+    let body: unknown;
+    try { body = await req.json(); } catch { return json({ error: "invalid_body" }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "invalid_body" }, 400);
+    const fields = body as Record<string, unknown>;
+    const probe = fields.probe === true && Object.keys(fields).length === 1;
+    if (!probe && Object.keys(fields).length !== 0) return json({ error: "invalid_body" }, 400);
+    const gate = await authorizeSignedPush(req.headers, "cleanup", probe ? "probe" : "cleanup",
+      args => admin.rpc("consume_signed_push_dispatch", args));
+    if (gate !== "accepted") return json({ error: gate }, gate === "unauthorized" ? 401 : 503);
+    if (probe) return json({ ok: true, status: "signed_probe", objectsRemoved: 0, jobsRemoved: 0 });
 
     const { data: objectRows, error: objectsError } = await admin.rpc("sermon_transcription_stale_objects");
     if (objectsError) {
-      console.error("cleanup-sermon-transcription-temp: object lookup failed", objectsError.message);
+      console.error("cleanup-sermon-transcription-temp: object lookup failed", objectsError.code);
       return json({ error: "server_error" }, 500);
     }
     const paths = (objectRows ?? []).map((row: { object_name: string }) => row.object_name);
@@ -55,14 +59,14 @@ Deno.serve(async (req: Request) => {
       const batch = paths.slice(start, start + REMOVE_BATCH_SIZE);
       const { error: removeError } = await admin.storage.from(BUCKET).remove(batch);
       if (removeError) {
-        console.error("cleanup-sermon-transcription-temp: object removal failed", removeError.message);
+        console.error("cleanup-sermon-transcription-temp: object removal failed", removeError.name);
         return json({ error: "server_error" }, 500);
       }
     }
 
     const { data: jobRows, error: jobsError } = await admin.rpc("sermon_transcription_stale_jobs");
     if (jobsError) {
-      console.error("cleanup-sermon-transcription-temp: job lookup failed", jobsError.message);
+      console.error("cleanup-sermon-transcription-temp: job lookup failed", jobsError.code);
       return json({ error: "server_error" }, 500);
     }
     let jobsRemoved = 0;
@@ -73,15 +77,15 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", job.user_id)
         .eq("recording_id", job.recording_id);
       if (deleteError) {
-        console.error("cleanup-sermon-transcription-temp: job removal failed", deleteError.message);
+        console.error("cleanup-sermon-transcription-temp: job removal failed", deleteError.code);
         return json({ error: "server_error" }, 500);
       }
       jobsRemoved += 1;
     }
 
     return json({ objectsRemoved: paths.length, jobsRemoved });
-  } catch (cause) {
-    console.error("cleanup-sermon-transcription-temp: unhandled error", cause);
+  } catch {
+    console.error("cleanup-sermon-transcription-temp: unhandled error");
     return json({ error: "server_error" }, 500);
   }
 });
