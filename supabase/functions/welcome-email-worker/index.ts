@@ -1,5 +1,5 @@
 import nodemailer from 'npm:nodemailer@10.6.3';
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, createHmac } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { runOne } from './core.mjs';
 
@@ -21,9 +21,29 @@ function configuredKey(req:Request):string|null {
   } catch {}
   return null;
 }
+function schedulerKey(req:Request):{key:string,minute:number}|null {
+  const raw=req.headers.get('x-solapath-tick')||'';
+  const signature=req.headers.get('x-solapath-signature')||'';
+  if(!/^[0-9]{1,12}$/.test(raw)||!/^[0-9a-f]{64}$/.test(signature))return null;
+  const minute=Number(raw), now=Math.floor(Date.now()/60000);
+  if(!Number.isSafeInteger(minute)||String(minute)!==raw||minute<now-1||minute>now)return null;
+  try {
+    const keys=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}');
+    if(!keys||typeof keys!=='object'||Array.isArray(keys))return null;
+    const supplied=Buffer.from(signature,'hex');
+    for(const key of Object.values(keys)){
+      if(typeof key!=='string'||!key.startsWith('sb_secret_'))continue;
+      const expected=createHmac('sha256',key).update('solapath:welcome-email-worker:v1:tmdozaxdvammarxsxjai:'+raw).digest();
+      if(timingSafeEqual(supplied,expected))return {key,minute};
+    }
+  }catch{}
+  return null;
+}
 Deno.serve(async(req:Request)=>{
   if(req.method!=='POST')return reply({error:'method_not_allowed'},405);
-  const key=configuredKey(req);
+  const manualKey=configuredKey(req);
+  const tick=manualKey?null:schedulerKey(req);
+  const key=manualKey||tick?.key;
   if(!key)return reply({error:'forbidden'},403);
   const url=Deno.env.get('SUPABASE_URL');
   const password=(Deno.env.get('WELCOME_GMAIL_APP_PASSWORD')||'').replace(/\s/g,'');
@@ -42,6 +62,9 @@ Deno.serve(async(req:Request)=>{
     } catch(e) {return (e as {code?:string})?.code==='EAUTH'?'failed':'unknown';}
     finally {clearTimeout(timer);try{transport.close();}catch{}}
   };
-  try {const result=await runOne(rpc,send,Deno.env.get('WELCOME_EMAIL_TEST_RECIPIENT'));return reply(result,result.ok?200:503);}
+  try {
+    if(tick&&await rpc('consume_welcome_email_tick',{p_minute:tick.minute})!==true)
+      return reply({ok:true,status:'duplicate_tick',accepted:0});
+    const result=await runOne(rpc,send,Deno.env.get('WELCOME_EMAIL_TEST_RECIPIENT'));return reply(result,result.ok?200:503);}
   catch {return reply({ok:false,status:'worker_error_do_not_retry_immediately',accepted:null},503);}
 });
