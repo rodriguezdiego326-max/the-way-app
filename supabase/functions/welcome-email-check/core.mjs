@@ -1,7 +1,8 @@
 // Connection diagnostic only. No sendMail call, recipients, or scheduling.
 export async function checkConnection(password, makeTransport) {
-  const pass = (password || '').replace(/\s/g, '');
-  if (!/^[a-zA-Z0-9]{16}$/.test(pass)) return { ok: false, status: 'missing_or_invalid_secret', sent: 0 };
+  if (typeof password !== 'string' || password.trim() === '') return { ok: false, status: 'gmail_secret_missing', sent: 0 };
+  const pass = password.replace(/\s/g, '');
+  if (!/^[a-zA-Z0-9]{16}$/.test(pass)) return { ok: false, status: 'gmail_secret_format_invalid', sent: 0 };
   let transport;
   let timer;
   try {
