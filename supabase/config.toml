@@ -39,3 +39,7 @@ verify_jwt = true
 
 [functions.church-youtube-live-source]
 verify_jwt = true
+
+# The worker validates secret API keys and single-use signed scheduler ticks internally.
+[functions.welcome-email-worker]
+verify_jwt = false
