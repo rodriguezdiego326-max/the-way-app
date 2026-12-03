@@ -39,3 +39,7 @@ verify_jwt = true
 
 [functions.church-youtube-live-source]
 verify_jwt = true
+
+# Exact project secret-key validation is enforced inside this no-send diagnostic.
+[functions.welcome-email-check]
+verify_jwt = false
