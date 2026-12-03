@@ -1,7 +1,7 @@
 // Only the server may issue signed tickets. The database validates the HMAC,
 // binds it to the exact operation and atomically consumes each ticket once.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export type PushScope = "activity" | "reminder";
+export type PushScope = "activity" | "reminder" | "cleanup";
 export type SignedGate = "accepted" | "unauthorized" | "unavailable";
 export function hasSignedHeaders(headers: Headers): boolean {
   return ["x-solapath-nonce", "x-solapath-time", "x-solapath-signature"].some(k => headers.has(k));
