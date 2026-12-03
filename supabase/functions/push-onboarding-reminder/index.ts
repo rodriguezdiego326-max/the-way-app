@@ -1,8 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { createAdapters } from "./adapters.ts";
+import { authorizeSignedPush } from "../_shared/signedPush.ts";
 import {
   REQUIRED_SECRET_NAMES,
-  REMINDER_SECRET_HEADER,
+  REMINDER_SECRET_ENV,
   handlePushRequest,
   type EnvLike,
   type ReminderDeps,
@@ -56,9 +57,26 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
+  if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch {
+    return json({ ok: false, error: "invalid_body" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "invalid_body" }, 400);
+  const probe = body.probe === true && Object.keys(body).length === 1;
+  if (!probe && Object.keys(body).length !== 0) return json({ ok: false, error: "invalid_body" }, 400);
+  const env = readEnv();
+  if (REQUIRED_SECRET_NAMES.some(name => !(env[name] ?? "").trim())) return json({ ok: false, error: "not_configured" }, 503);
+  const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  const gate = await authorizeSignedPush(req.headers, "reminder", probe ? "probe" : "reminder",
+    fields => admin.rpc("consume_signed_push_dispatch", fields));
+  if (gate !== "accepted") return json({ ok: false, error: gate }, gate === "unauthorized" ? 401 : 503);
+  if (probe) return json({ ok: true, status: "signed_probe", accepted: 0 }, 200);
+  // The core's legacy gate is satisfied internally only after signed authorization.
   const result = await handlePushRequest(
-    { method: req.method, secretHeader: req.headers.get(REMINDER_SECRET_HEADER) },
-    readEnv(),
+    { method: "POST", secretHeader: env[REMINDER_SECRET_ENV] ?? null },
+    env,
     createReminderDeps,
   );
   return json(result.body, result.status);
