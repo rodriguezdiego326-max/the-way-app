@@ -46,7 +46,7 @@ function roleLabel(role: VerifiedChurchRole | null | undefined): string {
 
 export default function AdminApprovalCenterScreen(props: Props) {
   return (
-    <AdminMfaGate currentProfileId={props.currentProfileId} onBack={props.onBack}>
+    <AdminMfaGate key={props.currentProfileId} currentProfileId={props.currentProfileId} onBack={props.onBack}>
       <AdminApprovalCenterContent {...props} />
     </AdminMfaGate>
   );
