@@ -7,7 +7,7 @@ type Preview = { preview_id: string; draft_id: string; revision: number; channel
 type Plan = { id: string; draft_id: string; revision: number; channel: Draft['channel']; audience: Draft['audience']; title_en: string; title_es: string; en: number; es: number; total: number; status: 'prepared' | 'superseded' | 'cancelled'; created_at: string; delivery_enabled: false };
 const countsValid = (v: Preview | Plan) => [v.en,v.es,v.total].every(n=>Number.isSafeInteger(n)&&n>=0) && v.total===v.en+v.es;
 
-export default function AdminCampaignPlanningPanel({ draft, blocked }: { draft: Draft | null; blocked: boolean }) {
+export default function AdminCampaignPlanningPanel({ draft, blocked, onPlanChange }: { draft: Draft | null; blocked: boolean; onPlanChange?: () => void }) {
   const { language } = useLanguage();
   const tr = (en: string, es: string) => language==='es'?es:en;
   const [history,setHistory] = useState<Plan[]>([]);
@@ -52,11 +52,11 @@ export default function AdminCampaignPlanningPanel({ draft, blocked }: { draft: 
       }else if(kind==='prepare'&&draft&&preview){
         const {data,error}=await supabase.rpc('communication_campaign_prepare',{p_draft_id:draft.id,p_revision:draft.revision,p_preview_id:preview.preview_id,p_confirm:true});
         if(error||data?.status!=='prepared'||data.delivery_enabled!==false||data.total!==preview.total)throw new Error('prepare unavailable');
-        setPreview(null);setNotice('prepared');setLoading(true);setReload(n=>n+1);
+        setPreview(null);setNotice('prepared');setLoading(true);setReload(n=>n+1);onPlanChange?.();
       }else if(kind==='cancel'&&id){
         const {data,error}=await supabase.rpc('communication_campaign_cancel',{p_plan_id:id,p_confirm:true});
         if(error||data?.status!=='cancelled'||data.delivery_enabled!==false||data.id!==id)throw new Error('cancel unavailable');
-        setCancelId(null);setNotice('cancelled');setPreview(null);setLoading(true);setReload(n=>n+1);
+        setCancelId(null);setNotice('cancelled');setPreview(null);setLoading(true);setReload(n=>n+1);onPlanChange?.();
       }
     }catch{setPreview(null);setCancelId(null);setFailed(true);}
     finally{lock.current=false;setBusy(false);}
@@ -76,7 +76,7 @@ export default function AdminCampaignPlanningPanel({ draft, blocked }: { draft: 
       {preview.total===0?<p>{tr('No eligible accounts. Nothing can be prepared.','No hay cuentas elegibles. No se puede preparar un plan.')}</p>:<label className="flex items-start gap-2"><input type="checkbox" disabled={disabled||blocked} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{tr('I confirm this draft and audience for planning only. No messages will be sent.','Confirmo este borrador y audiencia solo para planificación. No se enviarán mensajes.')}</label>}
       <button type="button" className="btn-primary w-full disabled:opacity-50" disabled={disabled||blocked||!confirmed||preview.total===0} onClick={()=>void perform('prepare')}>{tr('Prepare campaign plan','Preparar plan de campaña')}</button>
     </div>}
-    {notice&&<p role="status" className="text-ivory-300 text-sm">{notice==='prepared'?tr('Plan prepared. Nothing was sent.','Plan preparado. No se envió nada.'):tr('Plan cancelled. Nothing was sent.','Plan cancelado. No se envió nada.')}</p>}
+    {notice&&<p role="status" className="text-ivory-300 text-sm">{notice==='prepared'?tr('Plan prepared. Nothing was sent.','Plan preparado. No se envió nada.'):tr('Plan cancelled. Any associated pilot announcement is withdrawn.','Plan cancelado. Se retiró cualquier anuncio de prueba asociado.')}</p>}
     {failed&&<div role="alert"><p className="text-red-400 text-sm">{tr('Could not confirm this action. Refresh history and review a new audience preview before retrying.','No se pudo confirmar esta acción. Actualiza el historial y revisa una nueva vista previa antes de reintentar.')}</p><button type="button" className="btn-secondary w-full mt-2" onClick={()=>{setFailed(false);setLoading(true);setReload(n=>n+1);}}>{tr('Refresh history','Actualizar historial')}</button></div>}
     <p className="ui-label">{tr('Campaign plan history','Historial de planes de campaña')}</p>
     {loading&&<p className="text-ivory-500 text-xs">{tr('Loading…','Cargando…')}</p>}
