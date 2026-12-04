@@ -5,6 +5,7 @@ import { useLanguage } from '@/lib/i18n';
 import AdminCommunicationTestPanel from '@/components/AdminCommunicationTestPanel';
 import AdminExternalTestPanel from '@/components/AdminExternalTestPanel';
 import AdminCampaignPlanningPanel from '@/components/AdminCampaignPlanningPanel';
+import AdminInAppPilotPanel from '@/components/AdminInAppPilotPanel';
 
 type Channel = 'in_app' | 'email' | 'push';
 type Audience = 'all' | 'en' | 'es';
@@ -163,6 +164,7 @@ export default function AdminCommunicationCenter() {
         {archiveConfirm && <div className="space-y-2"><p className="text-ivory-400 text-sm">{tr('Archive this draft? It will no longer appear in the recent drafts list.', '¿Archivar este borrador? Ya no aparecerá en la lista de borradores recientes.')}</p><button disabled={disabled} className="btn-secondary w-full" onClick={() => void perform('archive')}>{tr('Confirm archive', 'Confirmar archivo')}</button></div>}
       </div>
       <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
+      <AdminInAppPilotPanel key={'pilot:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminCommunicationTestPanel key={draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminExternalTestPanel key={'external:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <div className="flex items-start gap-2 text-ivory-500 text-xs"><ShieldCheck size={16} className="shrink-0 text-gold-400" /><span>{tr('Owner MFA is required. Production delivery remains locked; provider acceptance does not prove receipt.', 'Se requiere MFA del propietario. La entrega en producción sigue bloqueada; la aceptación del proveedor no garantiza la recepción.')}</span></div>
