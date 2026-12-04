@@ -33,7 +33,7 @@ export default function AdminCampaignPlanningPanel({ draft, blocked }: { draft: 
     void load();
     return ()=>{active=false;};
   },[reload]);
-  const existing=history.some(p=>p.draft_id===draft?.id&&p.revision===draft.revision);
+  const existing=Boolean(draft&&history.some(p=>p.draft_id===draft.id&&p.revision===draft.revision));
   const disabled=busy||loading||failed;
   const channel=(c: Draft['channel'])=>c==='email'?tr('Email','Correo electrónico'):c==='push'?tr('iPhone push','Push en iPhone'):tr('In-app','En la aplicación');
   const audience=(a: Draft['audience'])=>a==='en'?tr('English profiles','Perfiles en inglés'):a==='es'?tr('Spanish profiles','Perfiles en español'):tr('All completed profiles','Todos los perfiles completados');
