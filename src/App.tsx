@@ -29,6 +29,7 @@ import { OPEN_SERMON_RECORDER_EVENT } from '@/hooks/sermonRecordingContext';
 import InviteRoutePreview from '@/components/invite/InviteRoutePreview';
 import { clearPendingInvite, loadInviteRoute, startInviteLinkListener, type InviteRoute } from '@/lib/inviteRouter';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
+import { clearSignInLanguage, requestedSignInLanguage } from '@/lib/signInLanguage';
 import AppGuideScreen from '@/screens/AppGuideScreen';
 import PurposeFilmPlayer, { PURPOSE_FILM_SOURCES } from '@/components/PurposeFilmPlayer';
 
@@ -209,6 +210,7 @@ function AppContent() {
   const { counts: activityCounts, refresh: refreshActivity } = useActivityUnread(session?.user?.id ?? null);
   const [authLoading, setAuthLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileLanguageError, setProfileLanguageError] = useState(false);
   const [askContext, setAskContext] = useState<string | AskHandoffContext | ChildAskedHandoff | SermonAskHandoff | null>(null);
   const [sermonAskRecordingId, setSermonAskRecordingId] = useState<string | null>(null);
   const [activeAskConversationId, setActiveAskConversationId] = useState<string | null>(null);
@@ -259,7 +261,27 @@ function AppContent() {
     }
 
     if (data) {
-      const loadedProfile = data as Profile;
+      let loadedProfile = data as Profile;
+      const requested = requestedSignInLanguage(session.user.email);
+      if (requested && requested !== loadedProfile.app_language) {
+        // Persist the explicit sign-in choice before loading the signed-in UI.
+        // Scope the write to the authenticated account and verify the returned row.
+        const { data: updated, error: languageError } = await supabase
+          .from('profiles')
+          .update({ app_language: requested, preferred_translation: requested === 'es' ? 'RV1909' : 'WEB' })
+          .eq('id', userId)
+          .select('*')
+          .maybeSingle();
+        if (gen !== authGenerationRef.current) return;
+        if (languageError || !updated || updated.app_language !== requested) {
+          setProfileLanguageError(true);
+          setProfileLoading(false);
+          return;
+        }
+        loadedProfile = updated as Profile;
+      }
+      clearSignInLanguage();
+      setProfileLanguageError(false);
       const loadedLanguage = loadedProfile.app_language === 'es' ? 'es' : 'en';
       const loadedTranslation: BibleTranslation =
         loadedProfile.preferred_translation === 'RV1909' || loadedProfile.preferred_translation === 'WEB'
@@ -267,10 +289,12 @@ function AppContent() {
           : loadedLanguage === 'es' ? 'RV1909' : 'WEB';
       setProfile(loadedProfile);
       setGlobalTranslation(loadedTranslation);
+      setLanguage(loadedLanguage);
+      // setLanguage sets a bundled default; restore the account's actual Bible
+      // preference afterwards, including when it differs from the UI language.
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('solapath_translation', loadedTranslation);
       }
-      setLanguage(loadedLanguage);
       if (!loadedProfile.onboarding_completed) {
         setAppState('onboarding');
       } else {
@@ -280,15 +304,16 @@ function AppContent() {
         }
       }
     } else {
+      clearSignInLanguage();
       setAppState('onboarding');
     }
     setProfileLoading(false);
   }, [profileLoading, session, setLanguage]);
 
   useEffect(() => {
-    if (appState !== 'app' || profile || profileLoading || !session) return;
+    if (appState !== 'app' || profile || profileLoading || profileLanguageError || !session) return;
     loadProfile();
-  }, [appState, profile, profileLoading, session, loadProfile]);
+  }, [appState, profile, profileLoading, profileLanguageError, session, loadProfile]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: s } }) => {
@@ -297,6 +322,8 @@ function AppContent() {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'SIGNED_OUT' || !s) {
+        if (event === 'SIGNED_OUT') clearSignInLanguage();
+        setProfileLanguageError(false);
         cancelOnboardingReminderWork();
         authGenerationRef.current++;
         setSession(null);
@@ -311,7 +338,10 @@ function AppContent() {
       }
       setSession(s as typeof session);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      authGenerationRef.current++;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const signedInUserId = session?.user?.id ?? null;
@@ -372,6 +402,8 @@ function AppContent() {
   }
 
   async function handleSignOut() {
+    clearSignInLanguage();
+    setProfileLanguageError(false);
     setPendingPushActivityId(null);
     await releaseOnboardingRemindersForSignOut(signedInUserId);
     await releasePushForSignOut();
@@ -561,6 +593,15 @@ function AppContent() {
 
   if (!session) {
     return <WelcomeScreen onAuthed={loadProfile} />;
+  }
+
+  if (profileLanguageError && !profile) {
+    return <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col items-center justify-center px-6 gap-4">
+      <h1 className="font-serif text-2xl text-ivory-50">{language === 'es' ? 'No se pudo guardar el idioma' : 'Could not save your language'}</h1>
+      <p role="alert" className="text-ivory-400 text-sm text-center">{language === 'es' ? 'Tu cuenta está segura. Intenta guardar de nuevo el idioma seleccionado antes de continuar.' : 'Your account is secure. Retry saving your selected language before continuing.'}</p>
+      <button type="button" className="btn-primary w-full" onClick={() => { setProfileLanguageError(false); void loadProfile(); }}>{language === 'es' ? 'Reintentar' : 'Try again'}</button>
+      <button type="button" className="btn-secondary w-full" onClick={() => void handleSignOut()}>{language === 'es' ? 'Cerrar sesión' : 'Sign out'}</button>
+    </div>;
   }
 
   if (appState === 'onboarding') {
