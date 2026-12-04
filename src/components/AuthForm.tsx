@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { beginSignInLanguage, cancelSignInLanguage } from '@/lib/signInLanguage';
 import { vibrate } from '@/lib/utils';
 import { Mail, Lock, ArrowRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -84,7 +85,8 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
   }
 
   function submitForm() {
-    if (!email.trim() || !password.trim()) return;
+    if (loading || !email.trim() || !password.trim()) return;
+    const languageAttempt = beginSignInLanguage(email);
     setLoading(true);
     setError(null);
     vibrate(8);
@@ -92,14 +94,18 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
     supabase.auth[mode === 'signin' ? 'signInWithPassword' : 'signUp']({
       email: email.trim(),
       password,
-    }).then(({ error: err }) => {
+    }).then(({ data, error: err }) => {
       if (err) {
+        cancelSignInLanguage(languageAttempt);
         setError(err.message);
         setLoading(false);
       } else {
+        // Sign-up may require email confirmation and return no session.
+        if (!data.session) { cancelSignInLanguage(languageAttempt); setLoading(false); }
         onAuthed();
       }
     }).catch(() => {
+      cancelSignInLanguage(languageAttempt);
       setError('Authentication failed. Please try again.');
       setLoading(false);
     });
