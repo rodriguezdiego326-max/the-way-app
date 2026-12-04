@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Mail, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/lib/i18n';
+import AdminCommunicationTestPanel from '@/components/AdminCommunicationTestPanel';
 
 type Channel = 'in_app' | 'email' | 'push';
 type Audience = 'all' | 'en' | 'es';
@@ -23,7 +24,7 @@ export default function AdminCommunicationCenter() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [preview, setPreview] = useState<{ audience: Audience; completed_profiles: number; delivery_enabled: false } | null>(null);
+  const [preview, setPreview] = useState<{ audience: Audience; completed_profiles: number; in_app: number; email: number; push: number; delivery_enabled: false } | null>(null);
   const [archiveConfirm, setArchiveConfirm] = useState(false);
   const [dirty, setDirty] = useState(false);
   const lock = useRef(false);
@@ -73,8 +74,8 @@ export default function AdminCommunicationCenter() {
     setSaved(false);
     try {
       if (kind === 'preview') {
-        const { data, error: rpcError } = await supabase.rpc('communication_audience_preview', { p_audience: draft.audience });
-        if (rpcError || !data || data.delivery_enabled !== false || data.audience !== draft.audience || !Number.isSafeInteger(data.completed_profiles)) throw new Error('preview failed');
+        const { data, error: rpcError } = await supabase.rpc('communication_eligibility_preview', { p_audience: draft.audience });
+        if (rpcError || !data || data.delivery_enabled !== false || data.audience !== draft.audience || !['completed_profiles','in_app','email','push'].every(key => Number.isSafeInteger(data[key]) && data[key] >= 0)) throw new Error('preview failed');
         setPreview(data);
       } else if (kind === 'save') {
         const { data, error: rpcError } = await supabase.rpc('communication_draft_save', {
@@ -108,7 +109,7 @@ export default function AdminCommunicationCenter() {
     <section className="space-y-4 pb-8">
       <div className="premium-card p-4">
         <div className="flex gap-3 items-center"><Mail size={20} className="text-gold-400" /><h2 className="font-serif text-xl text-ivory-50">{tr('Admin Communication Center', 'Centro de comunicaciones administrativas')}</h2></div>
-        <p className="text-ivory-400 text-sm mt-3">{tr('Draft-only mode. Messages cannot be published, emailed, or pushed from this screen.', 'Modo de borrador. No se pueden publicar ni enviar mensajes por correo o notificaciones desde esta pantalla.')}</p>
+        <p className="text-ivory-400 text-sm mt-3">{tr('Private testing mode. Bulk publishing, email and push delivery remain locked.', 'Modo de pruebas privadas. La publicación masiva, el correo y las notificaciones push siguen bloqueados.')}</p>
         <p className="text-ivory-500 text-xs mt-2">{tr('Do not include private user, prayer, or child information.', 'No incluyas información privada de usuarios, oraciones ni menores.')}</p>
       </div>
       {loading && <p role="status" className="text-ivory-400 text-sm">{tr('Loading drafts…', 'Cargando borradores…')}</p>}
@@ -132,7 +133,13 @@ export default function AdminCommunicationCenter() {
           </select>
         </label>
         <button type="button" disabled={disabled} onClick={() => void perform('preview')} className="btn-secondary w-full disabled:opacity-50">{tr('Preview audience count', 'Ver cantidad de perfiles')}</button>
-        {preview && <p role="status" className="text-ivory-400 text-sm">{preview.completed_profiles} {tr('completed profiles. This is not a delivery or consent count.', 'perfiles completados. No es una cifra de entregas ni de consentimiento.')}</p>}
+        {preview && <div role="status" className="rounded-xl bg-ink-900 p-3 text-ivory-300 text-sm space-y-1">
+          <p>{tr('Completed profiles', 'Perfiles completados')}: {preview.completed_profiles}</p>
+          <p>{tr('In-app opted in', 'Consentimiento en la aplicación')}: {preview.in_app}</p>
+          <p>{tr('Email eligible', 'Elegibles para correo')}: {preview.email}</p>
+          <p>{tr('iPhone push eligible', 'Elegibles para push en iPhone')}: {preview.push}</p>
+          <p className="text-ivory-500 text-xs">{tr('Current eligibility estimates, not guaranteed deliveries. No outbound delivery is enabled.', 'Estimaciones de elegibilidad actuales, no entregas garantizadas. El envío externo no está habilitado.')}</p>
+        </div>}
         {(['en','es'] as const).map(lang => {
           const titleKey = lang === 'en' ? 'title_en' : 'title_es';
           const bodyKey = lang === 'en' ? 'body_en' : 'body_es';
@@ -153,7 +160,8 @@ export default function AdminCommunicationCenter() {
         {!!draft.revision && !dirty && <button className="btn-secondary w-full" disabled={disabled} onClick={() => setArchiveConfirm(v => !v)}>{tr('Archive draft', 'Archivar borrador')}</button>}
         {archiveConfirm && <div className="space-y-2"><p className="text-ivory-400 text-sm">{tr('Archive this draft? It will no longer appear in the recent drafts list.', '¿Archivar este borrador? Ya no aparecerá en la lista de borradores recientes.')}</p><button disabled={disabled} className="btn-secondary w-full" onClick={() => void perform('archive')}>{tr('Confirm archive', 'Confirmar archivo')}</button></div>}
       </div>
-      <div className="flex items-start gap-2 text-ivory-500 text-xs"><ShieldCheck size={16} className="shrink-0 text-gold-400" /><span>{tr('Owner MFA is required. Delivery, recipient consent and test sending will be enabled only after separate verification.', 'Se requiere MFA del propietario. La entrega, el consentimiento y el envío de prueba se habilitarán solo después de verificarlos por separado.')}</span></div>
+      <AdminCommunicationTestPanel key={draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
+      <div className="flex items-start gap-2 text-ivory-500 text-xs"><ShieldCheck size={16} className="shrink-0 text-gold-400" /><span>{tr('Owner MFA is required. External test sending and production delivery require separate verification.', 'Se requiere MFA del propietario. El envío externo de prueba y la entrega en producción requieren una verificación por separado.')}</span></div>
     </section>
   );
 }
