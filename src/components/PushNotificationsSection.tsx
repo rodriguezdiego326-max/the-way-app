@@ -33,6 +33,8 @@ export default function PushNotificationsSection({ userId }: Props) {
   const [enabled, setEnabled] = useState(false);
   const [systemStatus, setSystemStatus] = useState<PushSystemStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [needsDeviceRetry, setNeedsDeviceRetry] = useState(false);
   const [showExplainer, setShowExplainer] = useState(false);
@@ -49,7 +51,8 @@ export default function PushNotificationsSection({ userId }: Props) {
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
     refresh()
-      .catch(() => { if (!cancelled) setMessage(t('Could not load your notification setting.')); })
+      .then(() => { if (!cancelled) setLoadFailed(false); })
+      .catch(() => { if (!cancelled) { setLoadFailed(true); setMessage(t('Could not load your notification setting.')); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     void subscribeToAppResume(() => {
       void refreshPushState().then(refresh).catch(() => undefined);
@@ -62,7 +65,7 @@ export default function PushNotificationsSection({ userId }: Props) {
       unsubscribe?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supported, userId]);
+  }, [supported, userId, reload]);
 
   if (!supported) return null;
 
@@ -82,7 +85,7 @@ export default function PushNotificationsSection({ userId }: Props) {
       if (result === 'enabled') {
         setEnabled(true);
       } else if (result === 'denied') {
-        setMessage(SETTINGS_MESSAGE);
+        setMessage(t(SETTINGS_MESSAGE));
       } else {
         setMessage(t('Notifications could not be turned on. Please try again.'));
       }
@@ -95,7 +98,7 @@ export default function PushNotificationsSection({ userId }: Props) {
 
   async function handleToggle() {
     vibrate(8);
-    if (busy) return;
+    if (busy || loading || loadFailed || !systemStatus) return;
     if (enabled) {
       setBusy(true);
       setMessage(null);
@@ -115,7 +118,7 @@ export default function PushNotificationsSection({ userId }: Props) {
     }
 
     if (systemStatus === 'off_in_settings') {
-      setMessage(SETTINGS_MESSAGE);
+      setMessage(t(SETTINGS_MESSAGE));
       return;
     }
     if (systemStatus === 'not_requested') {
@@ -149,7 +152,7 @@ export default function PushNotificationsSection({ userId }: Props) {
           role="switch"
           aria-checked={enabled}
           aria-label={t('Phone alerts')}
-          disabled={loading || busy}
+          disabled={loading || busy || loadFailed || !systemStatus}
           onClick={handleToggle}
           className={`relative w-12 h-7 rounded-full shrink-0 transition-colors duration-300 disabled:opacity-50 ${enabled ? 'bg-gold-500' : 'bg-ink-700'}`}
         >
@@ -164,6 +167,9 @@ export default function PushNotificationsSection({ userId }: Props) {
         </p>
       )}
       {message && <p className="text-ivory-500 text-xs mt-3 leading-relaxed">{message}</p>}
+      {loadFailed && (
+        <button type="button" className="mt-3 text-gold-400 text-xs underline" onClick={() => { setLoading(true); setMessage(null); setReload(n => n + 1); }}>{t('Try again')}</button>
+      )}
       {needsDeviceRetry && (
         <button
           type="button"
@@ -171,7 +177,7 @@ export default function PushNotificationsSection({ userId }: Props) {
           disabled={busy}
           className="mt-3 text-gold-400 text-xs font-medium underline underline-offset-4 disabled:opacity-50"
         >
-          Try again
+          {t('Try again')}
         </button>
       )}
       {showExplainer && (
