@@ -30,13 +30,20 @@ export default function AdminCommunicationCenter() {
 
   useEffect(() => {
     let active = true;
-    void supabase.rpc('communication_draft_list').then(({ data, error: rpcError }) => {
-      if (!active) return;
-      if (rpcError || !Array.isArray(data)) { setLoadFailed(true); return; }
-      setDrafts(data as Draft[]);
-      setLoadFailed(false);
-    }).catch(() => { if (active) setLoadFailed(true); })
-      .finally(() => { if (active) setLoading(false); });
+    async function loadDrafts() {
+      try {
+        const { data, error: rpcError } = await supabase.rpc('communication_draft_list');
+        if (!active) return;
+        if (rpcError || !Array.isArray(data)) { setLoadFailed(true); return; }
+        setDrafts(data as Draft[]);
+        setLoadFailed(false);
+      } catch {
+        if (active) setLoadFailed(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void loadDrafts();
     return () => { active = false; };
   }, [reload]);
 
