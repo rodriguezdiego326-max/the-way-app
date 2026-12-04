@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, Languages } from 'lucide-react';
 import AuthForm from '@/components/AuthForm';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, type AppLanguage } from '@/lib/i18n';
+import { selectWelcomeLanguage } from '@/lib/signInLanguage';
 
 interface WelcomeScreenProps {
   onAuthed: () => void;
@@ -26,6 +27,10 @@ type AuthMode = 'signin' | 'signup';
 export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const { language, setLanguage } = useLanguage();
+  function chooseLanguage(next: AppLanguage) {
+    selectWelcomeLanguage(next);
+    setLanguage(next);
+  }
 
   const languageToggle = (
     <div className="fixed top-4 right-4 z-[80] safe-top">
@@ -33,14 +38,14 @@ export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
         <Languages size={14} className="text-gold-300 ml-2" />
         <button
           type="button"
-          onClick={() => setLanguage('en')}
+          onClick={() => chooseLanguage('en')}
           className={`px-2.5 py-1.5 rounded-full text-xs ${language === 'en' ? 'bg-gold-500/15 text-gold-200' : 'text-ivory-500'}`}
         >
           English
         </button>
         <button
           type="button"
-          onClick={() => setLanguage('es')}
+          onClick={() => chooseLanguage('es')}
           className={`px-2.5 py-1.5 rounded-full text-xs ${language === 'es' ? 'bg-gold-500/15 text-gold-200' : 'text-ivory-500'}`}
         >
           Español
