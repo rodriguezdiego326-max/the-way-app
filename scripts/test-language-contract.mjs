@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import ts from 'typescript';
 
 function read(path) {
   return fs.readFileSync(path, 'utf8');
@@ -117,6 +118,46 @@ assert(profileEditor.includes("const { t } = useLanguage()")
   && profileEditor.includes("{t(f.label)}")
   && profileEditor.includes("{t(opt.desc)}"),
   'Life & Faith Profile editor must explicitly localize labels, options, and descriptions');
+
+// The helper has no runtime imports and keeps the explicit choice in memory
+// across the language boundary remount. Exercise its actual compiled code.
+const loginLanguageSource = read('src/lib/signInLanguage.ts');
+const loginLanguageJs = ts.transpileModule(loginLanguageSource, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+}).outputText;
+const login = await import('data:text/javascript;base64,' + Buffer.from(loginLanguageJs).toString('base64'));
+login.clearSignInLanguage();
+login.beginSignInLanguage('first@example.invalid');
+assert(login.requestedSignInLanguage('first@example.invalid') === null, 'no explicit login choice must preserve the saved profile preference');
+login.selectWelcomeLanguage('en');
+const firstAttempt = login.beginSignInLanguage(' First@Example.invalid ');
+assert(login.requestedSignInLanguage('first@example.invalid') === 'en', 'English choice must survive authentication');
+assert(login.requestedSignInLanguage('second@example.invalid') === null, 'choice must not apply to another account');
+assert(login.requestedSignInLanguage(undefined) === null, 'choice must not apply without matching account identity');
+login.cancelSignInLanguage(firstAttempt);
+assert(login.requestedSignInLanguage('first@example.invalid') === null, 'failed authentication must discard the pending choice');
+login.selectWelcomeLanguage('es');
+const secondAttempt = login.beginSignInLanguage('second@example.invalid');
+login.cancelSignInLanguage(firstAttempt);
+assert(login.requestedSignInLanguage('second@example.invalid') === 'es', 'stale failure must not cancel a newer Spanish selection');
+login.cancelSignInLanguage(secondAttempt);
+assert(login.requestedSignInLanguage('second@example.invalid') === null, 'current attempt cancellation must clear the choice');
+login.selectWelcomeLanguage('es');
+login.beginSignInLanguage('second@example.invalid');
+login.clearSignInLanguage();
+assert(login.requestedSignInLanguage('second@example.invalid') === null, 'successful profile load or sign-out clears the pending choice');
+login.beginSignInLanguage('first@example.invalid');
+assert(login.requestedSignInLanguage('first@example.invalid') === null, 'subsequent sign-in must not reuse the previous choice');
+const welcome = read('src/components/WelcomeScreen.tsx');
+const auth = read('src/components/AuthForm.tsx');
+assert(welcome.includes('selectWelcomeLanguage(next)') && welcome.includes("chooseLanguage('en')") && welcome.includes("chooseLanguage('es')"),
+  'welcome selector must record either explicit choice');
+assert(auth.indexOf('beginSignInLanguage(email)') < auth.indexOf('supabase.auth[mode') && auth.includes('cancelSignInLanguage(languageAttempt)'),
+  'auth must capture the choice before authentication and cancel failures');
+assert(app.includes('requestedSignInLanguage(session.user.email)') && app.includes('app_language: requested') && app.includes(".eq('id', userId)") && app.includes('updated.app_language !== requested'),
+  'profile load must persist the selected language to the matching account before rendering');
+assert(app.includes('profileLanguageError || !session') && app.includes('Could not save your language'),
+  'a failed preference write must show retry instead of silently restoring the old language');
 
 if (!process.exitCode) {
   console.log('Language contract: PASS');

@@ -29,7 +29,7 @@
 			"resizeOnFullScreen": true
 		},
 		"PushNotifications": {
-			"presentationOptions": []
+			"presentationOptions": ["banner", "list", "sound"]
 		}
 	},
 	"packageClassList": [
