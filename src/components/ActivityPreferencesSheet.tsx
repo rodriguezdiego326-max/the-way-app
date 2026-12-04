@@ -5,6 +5,7 @@ import { vibrate } from '@/lib/utils';
 import { type ActivityPreferences } from '@/lib/activityTypes';
 import { loadActivityPreferences, saveActivityPreferences } from '@/lib/activityEngine';
 import PushNotificationsSection from '@/components/PushNotificationsSection';
+import AnnouncementPreferences from '@/components/AnnouncementPreferences';
 import { isPushSupported } from '@/lib/pushNotifications';
 import { useLanguage } from '@/lib/i18n';
 
@@ -132,6 +133,8 @@ export default function ActivityPreferencesSheet({ userId, onClose, presentation
           </div>
         )}
       </section>
+
+      {fullScreen && <AnnouncementPreferences key={userId} />}
 
       <section className={fullScreen ? 'premium-card p-5 mt-4' : 'mt-6 pt-4 border-t border-ink-700'}>
         <div className="flex items-center gap-2 mb-2">
