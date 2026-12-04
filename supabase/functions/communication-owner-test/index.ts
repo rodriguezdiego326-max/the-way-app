@@ -36,7 +36,10 @@ async function deliverEmail(c: Claim): Promise<Outcome> {
       transport.sendMail({
         from: { name: "SOLAPATH", address: "solapath.team@gmail.com" },
         to: { name: "", address: c.destination },
-        subject: (es ? "[PRUEBA SOLAPATH] " : "[SOLAPATH TEST] ") + c.title.replace(/[\r\n\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120),
+        subject: (es ? "[PRUEBA SOLAPATH] " : "[SOLAPATH TEST] ") + c.title.split("").map(char => {
+          const code = char.charCodeAt(0);
+          return code <= 31 || code === 127 ? " " : char;
+        }).join("").trim().slice(0, 120),
         text: (es ? "Prueba privada para el propietario. No se requiere ninguna acción." : "Private owner-only test. No action is required.") + "\n\n" + c.body,
       }),
       new Promise<never>((_, reject) => { timer = setTimeout(() => { try { transport.close(); } finally { reject(new Error("deadline")); } }, 25000); }),
