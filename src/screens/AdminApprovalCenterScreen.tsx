@@ -1,3 +1,4 @@
+import AdminMfaGate from '@/components/AdminMfaGate';
 import TranslationUsageAdmin from '@/components/TranslationUsageAdmin';
 import AppleSubscriptionTesting from '@/components/AppleSubscriptionTesting';
 import { useLanguage } from '@/lib/i18n';
@@ -43,7 +44,15 @@ function roleLabel(role: VerifiedChurchRole | null | undefined): string {
   return role ? VERIFIED_CHURCH_ROLE_LABELS[role] || role : 'Church access';
 }
 
-export default function AdminApprovalCenterScreen({ currentProfileId, onBack }: Props) {
+export default function AdminApprovalCenterScreen(props: Props) {
+  return (
+    <AdminMfaGate currentProfileId={props.currentProfileId} onBack={props.onBack}>
+      <AdminApprovalCenterContent {...props} />
+    </AdminMfaGate>
+  );
+}
+
+function AdminApprovalCenterContent({ currentProfileId, onBack }: Props) {
   const { language } = useLanguage();
   const [adminRole, setAdminRole] = useState<AppAdminRole | null>(null);
   const [claims, setClaims] = useState<ChurchAdminReviewItem[]>([]);
