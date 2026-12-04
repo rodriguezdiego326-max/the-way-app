@@ -33,7 +33,8 @@ const config: CapacitorConfig = {
       resizeOnFullScreen: true,
     },
     PushNotifications: {
-      presentationOptions: [],
+      // Present permitted alerts while SOLAPATH is in the foreground.
+      presentationOptions: ['banner', 'list', 'sound'],
     },
   },
 };
