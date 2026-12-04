@@ -18,7 +18,7 @@ function configuredKey(req:Request):string|null {
       const expected=Buffer.from(key);
       if(supplied.length===expected.length&&timingSafeEqual(supplied,expected))return key;
     }
-  } catch {}
+  } catch { /* Invalid key configuration: fail closed without logging secrets. */ }
   return null;
 }
 function schedulerKey(req:Request):{key:string,minute:number}|null {
@@ -36,7 +36,7 @@ function schedulerKey(req:Request):{key:string,minute:number}|null {
       const expected=createHmac('sha256',key).update('solapath:welcome-email-worker:v1:tmdozaxdvammarxsxjai:'+raw).digest();
       if(timingSafeEqual(supplied,expected))return {key,minute};
     }
-  }catch{}
+  }catch{ /* Invalid scheduler authentication: fail closed. */ }
   return null;
 }
 Deno.serve(async(req:Request)=>{
@@ -60,7 +60,7 @@ Deno.serve(async(req:Request)=>{
       const info=await Promise.race([transport.sendMail(mail),new Promise<never>((_,reject)=>{timer=setTimeout(()=>{try{transport.close();}finally{reject(Error('deadline'));}},25000);})]);
       return Array.isArray(info.accepted)&&info.accepted.some((a:unknown)=>typeof a==='string'&&a.toLowerCase()===String(mail.to).toLowerCase())?'accepted':'unknown';
     } catch(e) {return (e as {code?:string})?.code==='EAUTH'?'failed':'unknown';}
-    finally {clearTimeout(timer);try{transport.close();}catch{}}
+    finally {clearTimeout(timer);try{transport.close();}catch{ /* Best-effort cleanup must not override the delivery result. */ }}
   };
   try {
     if(tick&&await rpc('consume_welcome_email_tick',{p_minute:tick.minute})!==true)
