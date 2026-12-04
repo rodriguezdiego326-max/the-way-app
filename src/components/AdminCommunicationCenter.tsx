@@ -30,6 +30,7 @@ export default function AdminCommunicationCenter() {
   const [preview, setPreview] = useState<{ audience: Audience; completed_profiles: number; in_app: number; email: number; push: number; delivery_enabled: false } | null>(null);
   const [archiveConfirm, setArchiveConfirm] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [campaignEpoch,setCampaignEpoch] = useState(0);
   const lock = useRef(false);
 
   useEffect(() => {
@@ -163,8 +164,8 @@ export default function AdminCommunicationCenter() {
         {!!draft.revision && !dirty && <button className="btn-secondary w-full" disabled={disabled} onClick={() => setArchiveConfirm(v => !v)}>{tr('Archive draft', 'Archivar borrador')}</button>}
         {archiveConfirm && <div className="space-y-2"><p className="text-ivory-400 text-sm">{tr('Archive this draft? It will no longer appear in the recent drafts list.', '¿Archivar este borrador? Ya no aparecerá en la lista de borradores recientes.')}</p><button disabled={disabled} className="btn-secondary w-full" onClick={() => void perform('archive')}>{tr('Confirm archive', 'Confirmar archivo')}</button></div>}
       </div>
-      <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
-      <AdminInAppPilotPanel key={'pilot:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
+      <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} onPlanChange={() => setCampaignEpoch(n=>n+1)} />
+      <AdminInAppPilotPanel key={'pilot:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminCommunicationTestPanel key={draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminExternalTestPanel key={'external:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <div className="flex items-start gap-2 text-ivory-500 text-xs"><ShieldCheck size={16} className="shrink-0 text-gold-400" /><span>{tr('Owner MFA is required. Production delivery remains locked; provider acceptance does not prove receipt.', 'Se requiere MFA del propietario. La entrega en producción sigue bloqueada; la aceptación del proveedor no garantiza la recepción.')}</span></div>
