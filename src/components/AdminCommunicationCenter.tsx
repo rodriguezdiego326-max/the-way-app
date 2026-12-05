@@ -32,6 +32,7 @@ export default function AdminCommunicationCenter() {
   const [archiveConfirm, setArchiveConfirm] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [campaignEpoch,setCampaignEpoch] = useState(0);
+  const [showTestTools,setShowTestTools] = useState(false);
   const lock = useRef(false);
 
   useEffect(() => {
@@ -167,9 +168,16 @@ export default function AdminCommunicationCenter() {
       </div>
       <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} onPlanChange={() => setCampaignEpoch(n=>n+1)} />
       <AdminInAppPublicationPanel key={'publication:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
+      <section className="premium-card p-4 space-y-3">
+        <h3 className="font-serif text-lg text-ivory-100">{tr('Owner-only test tools (not production)', 'Herramientas de prueba del propietario (no producción)')}</h3>
+        <p className="text-ivory-400 text-sm">{tr('Use these tools only for private testing. An in-app pilot publication consumes its campaign revision and cannot be reused for production. For real announcements, use Controlled in-app publication above.', 'Usa estas herramientas solo para pruebas privadas. Una publicación de prueba consume la revisión de campaña y no se puede reutilizar en producción. Para anuncios reales, usa Publicación controlada en la aplicación arriba.')}</p>
+        <button type="button" aria-expanded={showTestTools} className="btn-secondary w-full" onClick={()=>setShowTestTools(v=>!v)}>{showTestTools?tr('Hide owner-only test tools','Ocultar herramientas de prueba del propietario'):tr('Show owner-only test tools','Mostrar herramientas de prueba del propietario')}</button>
+      </section>
+      <div hidden={!showTestTools} className="space-y-4">
       <AdminInAppPilotPanel key={'pilot:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminCommunicationTestPanel key={draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminExternalTestPanel key={'external:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
+      </div>
       <div className="flex items-start gap-2 text-ivory-500 text-xs"><ShieldCheck size={16} className="shrink-0 text-gold-400" /><span>{tr('Owner MFA is required. In-app publication is separately controlled. Email and push provider acceptance does not prove receipt.', 'Se requiere MFA del propietario. La publicación en la aplicación tiene controles separados. La aceptación del proveedor de correo o push no garantiza la recepción.')}</span></div>
     </section>
   );
