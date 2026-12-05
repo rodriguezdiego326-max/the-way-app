@@ -63,7 +63,7 @@ export default function AdminCampaignPlanningPanel({ draft, blocked, onPlanChang
   }
   return <section className="premium-card p-4 space-y-3">
     <h3 className="font-serif text-lg text-ivory-100">{tr('Campaign planning','Planificación de campañas')}</h3>
-    <p className="text-ivory-400 text-sm">{tr('Prepare a plan for a saved bilingual draft. Planning does not authorize, schedule, publish or send messages. Production delivery is locked.','Prepara un plan para un borrador bilingüe guardado. La planificación no autoriza, programa, publica ni envía mensajes. La entrega en producción está bloqueada.')}</p>
+    <p className="text-ivory-400 text-sm">{tr('Prepare a plan for a saved bilingual draft. Planning does not authorize, schedule, publish or send messages. Publication requires a separate confirmation.','Prepara un plan para un borrador bilingüe guardado. La planificación no autoriza, programa, publica ni envía mensajes. Publicar requiere una confirmación separada.')}</p>
     {(!draft||blocked)&&<p className="text-ivory-500 text-xs">{tr('Select and save a complete draft first.','Primero selecciona y guarda un borrador completo.')}</p>}
     {existing&&<p className="text-ivory-400 text-sm">{tr('This revision already has a plan. Save a new revision to prepare another.','Esta revisión ya tiene un plan. Guarda una nueva revisión para preparar otro.')}</p>}
     <button type="button" className="btn-secondary w-full disabled:opacity-50" disabled={disabled||blocked||!draft||existing} onClick={()=>void perform('preview')}>{tr('Review eligible audience','Revisar audiencia elegible')}</button>
@@ -76,7 +76,7 @@ export default function AdminCampaignPlanningPanel({ draft, blocked, onPlanChang
       {preview.total===0?<p>{tr('No eligible accounts. Nothing can be prepared.','No hay cuentas elegibles. No se puede preparar un plan.')}</p>:<label className="flex items-start gap-2"><input type="checkbox" disabled={disabled||blocked} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{tr('I confirm this draft and audience for planning only. No messages will be sent.','Confirmo este borrador y audiencia solo para planificación. No se enviarán mensajes.')}</label>}
       <button type="button" className="btn-primary w-full disabled:opacity-50" disabled={disabled||blocked||!confirmed||preview.total===0} onClick={()=>void perform('prepare')}>{tr('Prepare campaign plan','Preparar plan de campaña')}</button>
     </div>}
-    {notice&&<p role="status" className="text-ivory-300 text-sm">{notice==='prepared'?tr('Plan prepared. Nothing was sent.','Plan preparado. No se envió nada.'):tr('Plan cancelled. Any associated pilot announcement is withdrawn.','Plan cancelado. Se retiró cualquier anuncio de prueba asociado.')}</p>}
+    {notice&&<p role="status" className="text-ivory-300 text-sm">{notice==='prepared'?tr('Plan prepared. Nothing was sent.','Plan preparado. No se envió nada.'):tr('Plan cancelled. Any associated in-app announcement is withdrawn.','Plan cancelado. Se retiró cualquier anuncio en la aplicación asociado.')}</p>}
     {failed&&<div role="alert"><p className="text-red-400 text-sm">{tr('Could not confirm this action. Refresh history and review a new audience preview before retrying.','No se pudo confirmar esta acción. Actualiza el historial y revisa una nueva vista previa antes de reintentar.')}</p><button type="button" className="btn-secondary w-full mt-2" onClick={()=>{setFailed(false);setLoading(true);setReload(n=>n+1);}}>{tr('Refresh history','Actualizar historial')}</button></div>}
     <p className="ui-label">{tr('Campaign plan history','Historial de planes de campaña')}</p>
     {loading&&<p className="text-ivory-500 text-xs">{tr('Loading…','Cargando…')}</p>}
@@ -84,7 +84,7 @@ export default function AdminCampaignPlanningPanel({ draft, blocked, onPlanChang
     {history.map(plan=><article key={plan.id} className="rounded-xl bg-ink-900 p-3 space-y-2 break-words">
       <p className="text-ivory-100 text-sm font-medium">{language==='es'?plan.title_es:plan.title_en}</p>
       <p className="text-ivory-300 text-xs">{channel(plan.channel)} · {audience(plan.audience)} · {tr('Revision','Revisión')} {plan.revision}</p>
-      <p className="text-ivory-300 text-xs">{tr('Accounts at preparation','Cuentas al preparar')}: {plan.total} · {plan.status==='cancelled'?tr('Cancelled','Cancelado'):plan.status==='superseded'?tr('Superseded','Reemplazado'):tr('Prepared — delivery locked','Preparado — entrega bloqueada')}</p>
+      <p className="text-ivory-300 text-xs">{tr('Accounts at preparation','Cuentas al preparar')}: {plan.total} · {plan.status==='cancelled'?tr('Cancelled','Cancelado'):plan.status==='superseded'?tr('Superseded','Reemplazado'):tr('Prepared — no publication authorization','Preparado — sin autorización de publicación')}</p>
       {plan.status!=='cancelled'&&<button type="button" disabled={disabled} className="btn-secondary w-full" onClick={()=>setCancelId(cancelId===plan.id?null:plan.id)}>{tr('Cancel plan','Cancelar plan')}</button>}
       {cancelId===plan.id&&<button type="button" disabled={disabled} className="btn-secondary w-full" onClick={()=>void perform('cancel',plan.id)}>{tr('Confirm cancellation','Confirmar cancelación')}</button>}
     </article>)}
