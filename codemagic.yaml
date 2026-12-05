@@ -35,6 +35,9 @@ workflows:
       - name: Language contract
         script: |
           npm run test:language
+      - name: Email preview and unsubscribe page contract
+        script: |
+          node --test scripts/test-email-announcement-preview.mjs
       - name: Build web application
         script: |
           npm run build:web
@@ -127,6 +130,9 @@ workflows:
       - name: Language contract
         script: |
           npm run test:language
+      - name: Email preview and unsubscribe page contract
+        script: |
+          node --test scripts/test-email-announcement-preview.mjs
       - name: Build web application
         script: |
           npm run build:web
