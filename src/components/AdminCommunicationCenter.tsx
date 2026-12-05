@@ -8,6 +8,7 @@ import AdminCampaignPlanningPanel from '@/components/AdminCampaignPlanningPanel'
 import AdminInAppPilotPanel from '@/components/AdminInAppPilotPanel';
 import AdminInAppPublicationPanel from '@/components/AdminInAppPublicationPanel';
 import AdminEmailReadinessPanel from '@/components/AdminEmailReadinessPanel';
+import AdminEmailPreviewPanel from '@/components/AdminEmailPreviewPanel';
 
 type Channel = 'in_app' | 'email' | 'push';
 type Audience = 'all' | 'en' | 'es';
@@ -169,6 +170,7 @@ export default function AdminCommunicationCenter() {
       </div>
       <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} onPlanChange={() => setCampaignEpoch(n=>n+1)} />
       <AdminInAppPublicationPanel key={'publication:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
+      <AdminEmailPreviewPanel key={'email-preview:'+draft.id+':'+draft.revision+':'+dirty} draft={draft.revision>0&&!dirty?draft:null} />
       <AdminEmailReadinessPanel />
       <section className="premium-card p-4 space-y-3">
         <h3 className="font-serif text-lg text-ivory-100">{tr('Owner-only test tools (not production)', 'Herramientas de prueba del propietario (no producción)')}</h3>
