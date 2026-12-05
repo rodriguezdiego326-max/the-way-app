@@ -5,7 +5,7 @@ export type BilingualEmailDraft = {title_en:string;body_en:string;title_es:strin
 // configurable URL can be supplied. A future delivery renderer must require
 // a verified mailing address and real recipient-specific unsubscribe URLs.
 function escapeHtml(value:string):string {
- return value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+ return value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 export function renderEmailAnnouncementPreview(draft:BilingualEmailDraft,lang:EmailPreviewLanguage) {
  const es=lang==='es';
