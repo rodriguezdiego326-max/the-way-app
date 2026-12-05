@@ -44,7 +44,7 @@ export default function AdminEmailReadinessPanel(){
     setToken(null);
     const {data,error}=await supabase.rpc('communication_email_test_token_issue',{p_confirm:true});
     if(error||data?.scope!=='owner_only'||data.email_sent!==false||typeof data.token!=='string'||!/^[0-9a-f]{64}$/.test(data.token)||!Number.isFinite(Date.parse(data.expires_at)))throw new Error('test unavailable');
-    setToken({value:data.token,expiresAt:data.expires_at});setNotice('issued');
+    setToken({value:data.token,expiresAt:data.expires_at});setStatus(previous=>previous?{...previous,test_state:'issued'}:previous);setNotice('issued');
    }else if(token){
     // No authorization header, API key, cookies, account address or URL token.
     // This exercises the unauthenticated recipient capability, not an admin RPC.
