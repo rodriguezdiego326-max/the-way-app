@@ -27,6 +27,7 @@ interface YouScreenProps {
   onOpenTogether: () => void;
   onOpenActivity: () => void;
   onOpenNotifications: () => void;
+  onOpenAnnouncements: () => void;
   activityCounts: UnreadCounts | null;
   onOpenMyChurch: () => void;
   onOpenAppGuide: () => void;
@@ -102,7 +103,7 @@ function memorySensitivityLabel(sensitivity: string, t: (english: string) => str
   return t('Medium sensitivity');
 }
 
-export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOpenReach, onOpenLibrarySearch, onOpenAdminSources, onOpenRetrievalDebug, onOpenRAGTests, onOpenPhase6Tests, onOpenQADashboard, onOpenSourceBatches, onOpenReleaseGate, onOpenProductionStatus, onOpenTogether, onOpenActivity, onOpenNotifications, activityCounts, onOpenMyChurch, onOpenAppGuide, onOpenAdminApprovalCenter, onOpenPhase8Tests, onOpenLegacy, onOpenPhase9Tests, onOpenPrivacyCenter, onOpenProductionReadiness, onOpenPhase10Tests, onOpenBetaFeedback, session, onSignOut }: YouScreenProps) {
+export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOpenReach, onOpenLibrarySearch, onOpenAdminSources, onOpenRetrievalDebug, onOpenRAGTests, onOpenPhase6Tests, onOpenQADashboard, onOpenSourceBatches, onOpenReleaseGate, onOpenProductionStatus, onOpenTogether, onOpenActivity, onOpenNotifications, onOpenAnnouncements, activityCounts, onOpenMyChurch, onOpenAppGuide, onOpenAdminApprovalCenter, onOpenPhase8Tests, onOpenLegacy, onOpenPhase9Tests, onOpenPrivacyCenter, onOpenProductionReadiness, onOpenPhase10Tests, onOpenBetaFeedback, session, onSignOut }: YouScreenProps) {
   const { language, setLanguage, t } = useLanguage();
   const [subView, setSubView] = useState<SubView>('main');
   const [appAdminRole, setAppAdminRole] = useState<AppAdminRole | null>(null);
@@ -543,6 +544,7 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
         <div className="flex flex-col gap-2">
           {[
             { icon: Bell, label: 'Activity', desc: 'Updates from your Family and Circles', onClick: onOpenActivity, badge: activityCounts?.total ?? 0 },
+            { icon: Bell, label: language === 'es' ? 'Anuncios' : 'Announcements', desc: language === 'es' ? 'Mensajes de SOLAPATH' : 'Messages from SOLAPATH', onClick: onOpenAnnouncements, badge: 0 },
             { icon: Settings, label: t('Notifications'), desc: t('Manage notification preferences'), onClick: onOpenNotifications, badge: 0 },
             { icon: Brain, label: 'Theological Learning', desc: 'Doctrine and depth', onClick: () => setSubView('library'), badge: 0 },
             { icon: Users, label: 'Together', desc: 'Walk with other believers', onClick: onOpenTogether, badge: activityCounts?.circle ?? 0 },

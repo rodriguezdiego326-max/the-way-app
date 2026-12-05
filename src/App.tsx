@@ -46,6 +46,7 @@ function getInitialTranslation(): BibleTranslation {
 // Phase 8 imports
 import TogetherScreen from '@/screens/TogetherScreen';
 import ActivityScreen from '@/screens/ActivityScreen';
+import AnnouncementsScreen from '@/screens/AnnouncementsScreen';
 import ActivityPreferencesSheet from '@/components/ActivityPreferencesSheet';
 import JoinCircleScreen from '@/screens/JoinCircleScreen';
 import CircleHomeScreen from '@/screens/CircleHomeScreen';
@@ -130,6 +131,7 @@ export type Overlay =
   | { type: 'together' }
   | { type: 'activity' }
   | { type: 'notifications' }
+  | { type: 'announcements' }
   | { type: 'together_join_code' }
   | { type: 'circle_home'; circle: Circle }
   | { type: 'circle_sermon_discussions'; circle: Circle }
@@ -829,6 +831,9 @@ function AppContent() {
   }
 
   // Phase 8 overlays
+  if (overlay.type === 'announcements' && session?.user?.id) {
+    return <ErrorBoundary><AnnouncementsScreen key={session.user.id} onClose={() => setOverlay({ type: 'none' })} onOpenPreferences={() => setOverlay({ type: 'notifications' })} /></ErrorBoundary>;
+  }
   if (overlay.type === 'notifications' && session?.user?.id) {
     return <ErrorBoundary><ActivityPreferencesSheet key={session.user.id} userId={session.user.id} presentation="screen" onClose={() => setOverlay({ type: 'none' })} /></ErrorBoundary>;
   }
@@ -1243,7 +1248,7 @@ function AppContent() {
       {activeTab === 'ask' && <AskScreen theologicalDepth={profile?.theological_depth || 'simple'} profile={profile} onProfileUpdate={handleProfileUpdate} onOpenBibleReference={handleOpenBibleReference} initialContext={askContext} onContextConsumed={() => setAskContext(null)} onKeyboardVisibilityChange={setAskKeyboardOpen} activeConversationId={activeAskConversationId} onConversationChange={setActiveAskConversationId} translation={globalTranslation} onTranslationChange={handleTranslationChange} onBackToFamily={() => setOverlay({ type: 'family' })} onBackToSermon={sermonAskRecordingId ? () => setOverlay({ type: 'sermon_recording_detail', recordingId: sermonAskRecordingId, fresh: false, interrupted: false, initialView: 'insights' }) : undefined} />}
 
       {activeTab === 'prayer' && <PrayerScreen profile={profile} />}
-      {activeTab === 'explore' && <YouScreen profile={profile} onProfileUpdate={handleProfileUpdate} session={session} onSignOut={handleSignOut} onOpenFamily={() => setOverlay({ type: 'family' })} onOpenReach={() => setOverlay({ type: 'reach' })} onOpenLibrarySearch={() => setOverlay({ type: 'library_search' })} onOpenTogether={() => setOverlay({ type: 'together' })} onOpenActivity={() => setOverlay({ type: 'activity' })} onOpenNotifications={() => setOverlay({ type: 'notifications' })} activityCounts={activityCounts} onOpenMyChurch={() => setOverlay({ type: 'my_church' })} onOpenAppGuide={() => setOverlay({ type: 'app_guide' })} onOpenAdminApprovalCenter={() => setOverlay({ type: 'admin_approval_center' })} onOpenLegacy={() => setOverlay({ type: 'legacy_home' })} onOpenPrivacyCenter={() => setOverlay({ type: 'privacy_center' })} onOpenBetaFeedback={() => setOverlay({ type: 'beta_feedback' })} {...(import.meta.env.DEV ? { onOpenAdminSources: () => setOverlay({ type: 'admin_sources' }), onOpenRetrievalDebug: () => setOverlay({ type: 'retrieval_debug' }), onOpenRAGTests: () => setOverlay({ type: 'rag_tests' }), onOpenPhase6Tests: () => setOverlay({ type: 'phase6_tests' }), onOpenQADashboard: () => setOverlay({ type: 'qa_dashboard' }), onOpenSourceBatches: () => setOverlay({ type: 'source_batches' }), onOpenReleaseGate: () => setOverlay({ type: 'release_gate' }), onOpenProductionStatus: () => setOverlay({ type: 'production_status' }), onOpenPhase8Tests: () => setOverlay({ type: 'phase8_tests' }), onOpenPhase9Tests: () => setOverlay({ type: 'phase9_tests' }), onOpenProductionReadiness: () => setOverlay({ type: 'production_readiness' }), onOpenPhase10Tests: () => setOverlay({ type: 'phase10_tests' }) } : {})} />}
+      {activeTab === 'explore' && <YouScreen profile={profile} onProfileUpdate={handleProfileUpdate} session={session} onSignOut={handleSignOut} onOpenFamily={() => setOverlay({ type: 'family' })} onOpenReach={() => setOverlay({ type: 'reach' })} onOpenLibrarySearch={() => setOverlay({ type: 'library_search' })} onOpenTogether={() => setOverlay({ type: 'together' })} onOpenActivity={() => setOverlay({ type: 'activity' })} onOpenNotifications={() => setOverlay({ type: 'notifications' })} onOpenAnnouncements={() => setOverlay({ type: 'announcements' })} activityCounts={activityCounts} onOpenMyChurch={() => setOverlay({ type: 'my_church' })} onOpenAppGuide={() => setOverlay({ type: 'app_guide' })} onOpenAdminApprovalCenter={() => setOverlay({ type: 'admin_approval_center' })} onOpenLegacy={() => setOverlay({ type: 'legacy_home' })} onOpenPrivacyCenter={() => setOverlay({ type: 'privacy_center' })} onOpenBetaFeedback={() => setOverlay({ type: 'beta_feedback' })} {...(import.meta.env.DEV ? { onOpenAdminSources: () => setOverlay({ type: 'admin_sources' }), onOpenRetrievalDebug: () => setOverlay({ type: 'retrieval_debug' }), onOpenRAGTests: () => setOverlay({ type: 'rag_tests' }), onOpenPhase6Tests: () => setOverlay({ type: 'phase6_tests' }), onOpenQADashboard: () => setOverlay({ type: 'qa_dashboard' }), onOpenSourceBatches: () => setOverlay({ type: 'source_batches' }), onOpenReleaseGate: () => setOverlay({ type: 'release_gate' }), onOpenProductionStatus: () => setOverlay({ type: 'production_status' }), onOpenPhase8Tests: () => setOverlay({ type: 'phase8_tests' }), onOpenPhase9Tests: () => setOverlay({ type: 'phase9_tests' }), onOpenProductionReadiness: () => setOverlay({ type: 'production_readiness' }), onOpenPhase10Tests: () => setOverlay({ type: 'phase10_tests' }) } : {})} />}
 
       {!(activeTab === 'ask' && askKeyboardOpen) && <BottomNav active={activeTab} onChange={setActiveTab} badges={{ explore: activityCounts?.total ?? 0 }} />}
     </>
