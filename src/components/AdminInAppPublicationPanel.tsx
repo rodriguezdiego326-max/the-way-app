@@ -20,6 +20,7 @@ export default function AdminInAppPublicationPanel({draft,blocked}:{draft:Draft|
  const [busy,setBusy]=useState(false);
  const [loading,setLoading]=useState(true);
  const [failed,setFailed]=useState(false);
+ const [failureReason,setFailureReason]=useState<string|null>(null);
  const [notice,setNotice]=useState<'armed'|'paused'|'published'|'withdrawn'|null>(null);
  const [reload,setReload]=useState(0);
  const lock=useRef(false);
@@ -53,7 +54,8 @@ export default function AdminInAppPublicationPanel({draft,blocked}:{draft:Draft|
    if(kind==='review'&&draft){
     resetReview();
     const {data,error}=await supabase.rpc('communication_in_app_publication_review',{p_draft_id:draft.id,p_revision:draft.revision});
-    if(error||!data||!validReview(data)||data.draft_id!==draft.id||data.revision!==draft.revision||data.audience!==draft.audience||typeof data.preview_id!=='string'||!data.content||!['title_en','title_es','body_en','body_es'].every(k=>typeof data.content[k]==='string'))throw new Error('review failed');
+    if(error)throw new Error(error.message);
+    if(!data||!validReview(data)||data.draft_id!==draft.id||data.revision!==draft.revision||data.audience!==draft.audience||typeof data.preview_id!=='string'||!data.content||!['title_en','title_es','body_en','body_es'].every(k=>typeof data.content[k]==='string'))throw new Error('review failed');
     setReview(data as Review);
    }else if(kind==='arm'&&review){
     const {data,error}=await supabase.rpc('communication_in_app_publication_arm',{p_preview_id:review.preview_id,p_confirm:true});
@@ -72,15 +74,18 @@ export default function AdminInAppPublicationPanel({draft,blocked}:{draft:Draft|
     if(error||data!==true)throw new Error('withdrawal unconfirmed');
     resetReview();setWithdrawId(null);setNotice('withdrawn');reloadStatus();
    }
-  }catch{resetReview();setWithdrawId(null);setStatus(null);setFailed(true);}
+  }catch(error){
+   setFailureReason(error instanceof Error?error.message:null);
+   resetReview();setWithdrawId(null);setStatus(null);setFailed(true);
+  }
   finally{lock.current=false;setBusy(false);}
  }
  return <section className="premium-card p-4 space-y-3">
   <h3 className="font-serif text-lg text-ivory-100">{tr('Controlled in-app publication','Publicación controlada en la aplicación')}</h3>
   <p className="text-ivory-400 text-sm">{tr('This publishes real announcements to consenting eligible accounts, not just your account. Maximum 25 accounts per publication. Email and push distribution are not available here.','Esto publica anuncios reales para cuentas elegibles con consentimiento, no solo para tu cuenta. Máximo de 25 cuentas por publicación. No se distribuye correo ni push aquí.')}</p>
   {loading&&<p role="status" className="text-ivory-400 text-sm">{tr('Loading publication status…','Cargando estado de publicación…')}</p>}
-  {failed&&<p role="alert" className="text-red-400 text-sm">{tr('Action not confirmed. Refresh status and check history before retrying. A changed audience may require a new draft revision and plan.','Acción no confirmada. Actualiza el estado y revisa el historial antes de reintentar. Una audiencia distinta puede requerir una nueva revisión y un plan.')}</p>}
-  <button type="button" disabled={busy||loading} className="btn-secondary w-full" onClick={()=>{resetReview();setFailed(false);reloadStatus();}}>{tr('Refresh publication status','Actualizar estado de publicación')}</button>
+  {failed&&<p role="alert" className="text-red-400 text-sm">{failureReason==='fresh_unpublished_plan_required'?tr('This campaign revision has already been used for a pilot or production publication. Save a new revision and prepare a new campaign plan.','Esta revisión ya se usó para una publicación de prueba o en producción. Guarda una nueva revisión y prepara un nuevo plan.'):failureReason==='current_in_app_plan_required'?tr('Prepare a campaign plan for this saved in-app draft before reviewing the final audience.','Prepara un plan de campaña para este borrador guardado antes de revisar la audiencia final.'):failureReason==='audience_changed_new_plan_required'?tr('The eligible audience changed. Save a new revision and prepare a new plan.','La audiencia elegible cambió. Guarda una nueva revisión y prepara un nuevo plan.'):tr('Action not confirmed. Refresh status and check history before retrying. A changed audience may require a new draft revision and plan.','Acción no confirmada. Actualiza el estado y revisa el historial antes de reintentar. Una audiencia distinta puede requerir una nueva revisión y un plan.')}</p>}
+  <button type="button" disabled={busy||loading} className="btn-secondary w-full" onClick={()=>{resetReview();setFailed(false);setFailureReason(null);reloadStatus();}}>{tr('Refresh publication status','Actualizar estado de publicación')}</button>
   {status&&<>
    <p className="text-ivory-300 text-sm font-medium">{status.armed?tr('Armed for one publication','Preparado para una publicación'):tr('Production in-app publication paused','Publicación en producción pausada')}</p>
    {status.armed&&<button type="button" disabled={disabled} className="btn-secondary w-full" onClick={()=>void perform('pause')}>{tr('Pause production publication','Pausar publicación en producción')}</button>}
