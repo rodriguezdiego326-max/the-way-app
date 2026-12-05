@@ -46,3 +46,7 @@ verify_jwt = false
 
 [functions.communication-owner-test]
 verify_jwt = true
+
+# Public POST-only test capability; token validated and redeemed in SQL.
+[functions.communication-email-unsubscribe-test]
+verify_jwt = false
