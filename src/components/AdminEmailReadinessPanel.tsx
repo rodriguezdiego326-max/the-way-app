@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Browser } from '@capacitor/browser';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/lib/i18n';
 
@@ -18,7 +19,7 @@ export default function AdminEmailReadinessPanel(){
  const [confirmIssue,setConfirmIssue]=useState(false);
  const [confirmRedeem,setConfirmRedeem]=useState(false);
  const [token,setToken]=useState<{value:string;expiresAt:string}|null>(null);
- const [notice,setNotice]=useState<'issued'|'redeemed'|null>(null);
+ const [notice,setNotice]=useState<'issued'|'opened'|null>(null);
  const [reload,setReload]=useState(0);
  const lock=useRef(false);
  useEffect(()=>{
@@ -34,10 +35,10 @@ export default function AdminEmailReadinessPanel(){
   void load();return()=>{active=false;};
  },[reload]);
  const disabled=busy||loading||failed||!status;
- async function perform(kind:'issue'|'redeem'){
+ async function perform(kind:'issue'|'open'){
   if(lock.current||disabled)return;
   if(kind==='issue'&&(!status?.eligible||!confirmIssue))return;
-  if(kind==='redeem'&&(!token||!confirmRedeem||Date.parse(token.expiresAt)<=Date.now()))return;
+  if(kind==='open'&&(!token||!confirmRedeem||Date.parse(token.expiresAt)<=Date.now()))return;
   lock.current=true;setBusy(true);setConfirmIssue(false);setConfirmRedeem(false);setNotice(null);
   try{
    if(kind==='issue'){
@@ -46,17 +47,12 @@ export default function AdminEmailReadinessPanel(){
     if(error||data?.scope!=='owner_only'||data.email_sent!==false||typeof data.token!=='string'||!/^[0-9a-f]{64}$/.test(data.token)||!Number.isFinite(Date.parse(data.expires_at)))throw new Error('test unavailable');
     setToken({value:data.token,expiresAt:data.expires_at});setStatus(previous=>previous?{...previous,test_state:'issued'}:previous);setNotice('issued');
    }else if(token){
-    // No authorization header, API key, cookies, account address or URL token.
-    // This exercises the unauthenticated recipient capability, not an admin RPC.
-    const url=String(import.meta.env.VITE_SUPABASE_URL).replace(/\/$/,'')+'/functions/v1/communication-email-unsubscribe-test';
-    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token.value}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
-    if(!response.ok)throw new Error('request unavailable');
-    const result=await response.json();
+    // The URL fragment is not part of the HTTP request. The isolated public
+    // page clears the fragment and asks the recipient to confirm before POST.
+    const url='https://solapath-unsubscribe-test.vercel.app/#'+new URLSearchParams({token:token.value,lang:language}).toString();
+    await Browser.open({url});
     setToken(null);
-    if(result?.ok!==true||result.status!=='request_processed')throw new Error('request unconfirmed');
-    const {data,error}=await supabase.rpc('communication_email_test_status');
-    if(error||!valid(data)||data.eligible||data.test_state!=='redeemed')throw new Error('revocation unconfirmed');
-    setStatus(data);setNotice('redeemed');
+    setNotice('opened');
    }
   }catch{setToken(null);setStatus(null);setFailed(true);}
   finally{lock.current=false;setBusy(false);}
@@ -76,10 +72,11 @@ export default function AdminEmailReadinessPanel(){
    </>}
    {token&&<div className="rounded-xl bg-ink-900 p-3 space-y-3">
     <p className="text-ivory-300 text-sm">{tr('Test capability ready. No email was sent.','Prueba preparada. No se envió correo.')}</p>
-    <label className="flex items-start gap-2 text-ivory-300 text-sm"><input type="checkbox" checked={confirmRedeem} disabled={disabled} onChange={e=>setConfirmRedeem(e.target.checked)}/>{tr('Revoke my email announcement consent through the public test endpoint.','Revocar mi consentimiento de anuncios por correo mediante el punto de prueba público.')}</label>
-    <button type="button" className="btn-primary w-full disabled:opacity-50" disabled={disabled||!confirmRedeem} onClick={()=>void perform('redeem')}>{tr('Run unsubscribe test','Ejecutar prueba de cancelación')}</button>
+    <label className="flex items-start gap-2 text-ivory-300 text-sm"><input type="checkbox" checked={confirmRedeem} disabled={disabled} onChange={e=>setConfirmRedeem(e.target.checked)}/>{tr('Open the recipient unsubscribe page for my own account. Consent changes only after confirmation on that page.','Abrir la página de cancelación para mi propia cuenta. El consentimiento cambia solo después de confirmar en esa página.')}</label>
+    <button type="button" className="btn-primary w-full disabled:opacity-50" disabled={disabled||!confirmRedeem} onClick={()=>void perform('open')}>{tr('Open unsubscribe test link','Abrir enlace de prueba de cancelación')}</button>
    </div>}
-   {notice==='redeemed'&&<p role="status" className="text-ivory-300 text-sm">{tr('Unsubscribe verified. Your optional email announcements are off.','Cancelación verificada. Tus anuncios opcionales por correo están desactivados.')}</p>}
+   {notice==='opened'&&<p role="status" className="text-ivory-300 text-sm">{tr('After confirming on the test page, return here and refresh email readiness.','Después de confirmar en la página de prueba, regresa y actualiza la preparación de correo.')}</p>}
+   {status.test_state==='redeemed'&&!status.eligible&&<p role="status" className="text-ivory-300 text-sm">{tr('Unsubscribe verified. Your optional email announcements are off.','Cancelación verificada. Tus anuncios opcionales por correo están desactivados.')}</p>}
    <p className="text-ivory-500 text-xs">{tr('Last unsubscribe test','Última prueba de cancelación')}: {status.test_state==='redeemed'?tr('Redeemed','Utilizada'):status.test_state==='expired'?tr('Expired','Vencida'):status.test_state==='issued'?tr('Issued','Emitida'):tr('None','Ninguna')}</p>
   </>}
  </section>;
