@@ -22,6 +22,15 @@ async function deliver(c:Claim,address:string,password:string):Promise<Outcome>{
  finally{clearTimeout(timer);try{transport.close();}catch{/* no retry */}}
 }
 
+async function readSmallBody(req:Request):Promise<string|null>{
+ const length=req.headers.get("content-length");
+ if(length!==null&&(!/^\d+$/.test(length)||Number(length)>1024))return null;
+ if(!req.body)return null;
+ const reader=req.body.getReader(),decoder=new TextDecoder();let size=0,result="";
+ try{while(true){const {done,value}=await reader.read();if(done)return result+decoder.decode();size+=value.byteLength;if(size>1024){await reader.cancel();return null;}result+=decoder.decode(value,{stream:true});}}
+ finally{reader.releaseLock();}
+}
+
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return reply({error:"method_not_allowed"},405);
@@ -37,7 +46,7 @@ Deno.serve(async(req:Request)=>{
   if(userError||!owner)return reply({error:"unauthorized"},401);
   const {data:status,error:statusError}=await caller.rpc("communication_branded_owner_status");
   if(statusError||status?.bulk_enabled!==false)return reply({error:"owner_mfa_required"},403);
-  const raw=await req.text();if(raw.length>1024)return reply({error:"invalid_request"},400);
+  const raw=await readSmallBody(req);if(raw===null)return reply({error:"invalid_request"},400);
   let body:Record<string,unknown>;try{body=JSON.parse(raw);}catch{return reply({error:"invalid_request"},400);}
   if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"invalid_request"},400);
   const address=(Deno.env.get("SOLAPATH_ANNOUNCEMENT_MAILING_ADDRESS")||"").trim();
