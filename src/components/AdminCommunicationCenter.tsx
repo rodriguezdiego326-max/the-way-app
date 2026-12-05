@@ -6,6 +6,7 @@ import AdminCommunicationTestPanel from '@/components/AdminCommunicationTestPane
 import AdminExternalTestPanel from '@/components/AdminExternalTestPanel';
 import AdminCampaignPlanningPanel from '@/components/AdminCampaignPlanningPanel';
 import AdminInAppPilotPanel from '@/components/AdminInAppPilotPanel';
+import AdminInAppPublicationPanel from '@/components/AdminInAppPublicationPanel';
 
 type Channel = 'in_app' | 'email' | 'push';
 type Audience = 'all' | 'en' | 'es';
@@ -113,7 +114,7 @@ export default function AdminCommunicationCenter() {
     <section className="space-y-4 pb-8">
       <div className="premium-card p-4">
         <div className="flex gap-3 items-center"><Mail size={20} className="text-gold-400" /><h2 className="font-serif text-xl text-ivory-50">{tr('Admin Communication Center', 'Centro de comunicaciones administrativas')}</h2></div>
-        <p className="text-ivory-400 text-sm mt-3">{tr('Owner-only testing mode. Bulk publishing and production delivery remain locked.', 'Modo de pruebas solo para el propietario. La publicación masiva y la entrega en producción siguen bloqueadas.')}</p>
+        <p className="text-ivory-400 text-sm mt-3">{tr('In-app publication requires a fresh review and explicit confirmation. Production email and push delivery remain locked.', 'La publicación en la aplicación requiere una revisión reciente y confirmación explícita. El correo y push en producción siguen bloqueados.')}</p>
         <p className="text-ivory-500 text-xs mt-2">{tr('Do not include private user, prayer, or child information.', 'No incluyas información privada de usuarios, oraciones ni menores.')}</p>
       </div>
       {loading && <p role="status" className="text-ivory-400 text-sm">{tr('Loading drafts…', 'Cargando borradores…')}</p>}
@@ -142,7 +143,7 @@ export default function AdminCommunicationCenter() {
           <p>{tr('In-app opted in', 'Consentimiento en la aplicación')}: {preview.in_app}</p>
           <p>{tr('Email eligible', 'Elegibles para correo')}: {preview.email}</p>
           <p>{tr('iPhone push eligible', 'Elegibles para push en iPhone')}: {preview.push}</p>
-          <p className="text-ivory-500 text-xs">{tr('Current eligibility estimates, not guaranteed deliveries. No bulk delivery is enabled.', 'Estimaciones de elegibilidad actuales, no entregas garantizadas. El envío masivo no está habilitado.')}</p>
+          <p className="text-ivory-500 text-xs">{tr('Current eligibility estimates, not guaranteed deliveries. Review the final audience before publishing.', 'Estimaciones de elegibilidad actuales, no entregas garantizadas. Revisa la audiencia final antes de publicar.')}</p>
         </div>}
         {(['en','es'] as const).map(lang => {
           const titleKey = lang === 'en' ? 'title_en' : 'title_es';
@@ -165,10 +166,11 @@ export default function AdminCommunicationCenter() {
         {archiveConfirm && <div className="space-y-2"><p className="text-ivory-400 text-sm">{tr('Archive this draft? It will no longer appear in the recent drafts list.', '¿Archivar este borrador? Ya no aparecerá en la lista de borradores recientes.')}</p><button disabled={disabled} className="btn-secondary w-full" onClick={() => void perform('archive')}>{tr('Confirm archive', 'Confirmar archivo')}</button></div>}
       </div>
       <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} onPlanChange={() => setCampaignEpoch(n=>n+1)} />
+      <AdminInAppPublicationPanel key={'publication:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminInAppPilotPanel key={'pilot:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminCommunicationTestPanel key={draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminExternalTestPanel key={'external:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
-      <div className="flex items-start gap-2 text-ivory-500 text-xs"><ShieldCheck size={16} className="shrink-0 text-gold-400" /><span>{tr('Owner MFA is required. Production delivery remains locked; provider acceptance does not prove receipt.', 'Se requiere MFA del propietario. La entrega en producción sigue bloqueada; la aceptación del proveedor no garantiza la recepción.')}</span></div>
+      <div className="flex items-start gap-2 text-ivory-500 text-xs"><ShieldCheck size={16} className="shrink-0 text-gold-400" /><span>{tr('Owner MFA is required. In-app publication is separately controlled. Email and push provider acceptance does not prove receipt.', 'Se requiere MFA del propietario. La publicación en la aplicación tiene controles separados. La aceptación del proveedor de correo o push no garantiza la recepción.')}</span></div>
     </section>
   );
 }
