@@ -46,3 +46,24 @@ test('browser page requires explicit action; no credentials, duplicate click or 
  await failed.nodes.confirm.cb();
  assert.ok(failed.nodes.result.textContent.includes('could not be confirmed'));
 });
+
+const ownerSource=readFileSync(new URL('../supabase/functions/communication-branded-owner/template.ts',import.meta.url),'utf8');
+const ownerCompiled=ts.transpileModule(ownerSource,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.ESNext}}).outputText;
+const {renderBrandedOwnerEmail:renderOwner,validMailingAddress}=await import('data:text/javascript;base64,'+Buffer.from(ownerCompiled).toString('base64'));
+test('owner email renderer requires authorized footer shape and scoped capability',()=>{
+ const address='123 Fictional Test Avenue, Test City, TX 00000',token='a'.repeat(64);
+ const en=renderOwner(draft,'en',address,token),es=renderOwner(draft,'es',address,token);
+ assert.ok(en.subject.startsWith('[SOLAPATH TEST] ')&&!/[\r\n]/.test(en.subject));
+ assert.ok(es.subject.startsWith('[PRUEBA SOLAPATH] '));
+ assert.ok(en.html.includes('&lt;script&gt;')&&!en.html.includes('<script>'));
+ assert.ok(en.html.includes('PRIVATE OWNER-ONLY TEST')&&es.html.includes('PRUEBA PRIVADA DEL PROPIETARIO'));
+ assert.ok(en.html.includes('href="https://solapath-unsubscribe-test.vercel.app/#token='+token+'&amp;lang=en"'));
+ assert.ok(es.text.includes('#token='+token+'&lang=es'));
+ assert.ok(en.html.includes(address)&&en.text.includes(address));
+ assert.ok(en.html.includes('href="https://solapath.app/privacy/"'));
+ for(const a of ['','placeholder 1234567890','<script>1234567890','123\n456 Fake Street','No numeric identifier here']){
+  assert.equal(validMailingAddress(a),false);
+  assert.throws(()=>renderOwner(draft,'en',a,token));
+ }
+ assert.throws(()=>renderOwner(draft,'en',address,'x'));
+});
