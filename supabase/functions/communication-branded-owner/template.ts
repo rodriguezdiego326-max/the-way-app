@@ -31,5 +31,5 @@ export function renderBrandedOwnerEmail(draft:BilingualEmailDraft,lang:EmailPrev
 }
 
 export function validMailingAddress(value:string):boolean {
- return value.length>=15&&value.length<=300&&/[0-9]/.test(value)&&!/[\u0000-\u001f\u007f<>]/.test(value)&&!/placeholder|verified mailing address|required before|example address|your address|direccion de ejemplo/i.test(value);
+ return value.length>=15&&value.length<=300&&/[0-9]/.test(value)&&!/[<>]/.test(value)&&Array.from(value).every(ch=>ch.charCodeAt(0)>=32&&ch.charCodeAt(0)!==127)&&!/placeholder|verified mailing address|required before|example address|your address|direccion de ejemplo/i.test(value);
 }
