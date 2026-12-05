@@ -7,6 +7,7 @@ import AdminExternalTestPanel from '@/components/AdminExternalTestPanel';
 import AdminCampaignPlanningPanel from '@/components/AdminCampaignPlanningPanel';
 import AdminInAppPilotPanel from '@/components/AdminInAppPilotPanel';
 import AdminInAppPublicationPanel from '@/components/AdminInAppPublicationPanel';
+import AdminEmailReadinessPanel from '@/components/AdminEmailReadinessPanel';
 
 type Channel = 'in_app' | 'email' | 'push';
 type Audience = 'all' | 'en' | 'es';
@@ -168,6 +169,7 @@ export default function AdminCommunicationCenter() {
       </div>
       <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} onPlanChange={() => setCampaignEpoch(n=>n+1)} />
       <AdminInAppPublicationPanel key={'publication:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
+      <AdminEmailReadinessPanel />
       <section className="premium-card p-4 space-y-3">
         <h3 className="font-serif text-lg text-ivory-100">{tr('Owner-only test tools (not production)', 'Herramientas de prueba del propietario (no producción)')}</h3>
         <p className="text-ivory-400 text-sm">{tr('Use these tools only for private testing. An in-app pilot publication consumes its campaign revision and cannot be reused for production. For real announcements, use Controlled in-app publication above.', 'Usa estas herramientas solo para pruebas privadas. Una publicación de prueba consume la revisión de campaña y no se puede reutilizar en producción. Para anuncios reales, usa Publicación controlada en la aplicación arriba.')}</p>
