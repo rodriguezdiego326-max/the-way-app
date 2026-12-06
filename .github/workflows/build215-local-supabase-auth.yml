@@ -94,10 +94,10 @@ jobs:
           cp "$next_migration" "$RUNNER_TEMP/build216-migration/"
           apply "$repo/docs/security/communication-audit-checks.sql"
           apply "$repo/docs/security/owner-insights-fixture.sql"
-          supabase migration new owner_build217_intelligence
-          overview_migration="$(find supabase/migrations -maxdepth 1 -name '*_owner_build217_intelligence.sql' -print)"
-          test -n "$overview_migration" && test -f "$overview_migration"
-          python3 "$repo/scripts/assemble-build217-migration.py" > "$overview_migration"
+          overview_migration="supabase/migrations/20261206055644_owner_build217_intelligence.sql"
+          python3 "$repo/scripts/assemble-build217-migration.py" > "$work/assembled217.sql"
+          cmp "$work/assembled217.sql" "$repo/$overview_migration"
+          cp "$repo/$overview_migration" "$overview_migration"
           supabase migration up --local
           supabase migration list --local
           overview_version="$(basename "$overview_migration" | cut -d_ -f1)"

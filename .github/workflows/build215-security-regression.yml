@@ -75,6 +75,7 @@ jobs:
           apply docs/security/communication-report-checks.sql
           apply docs/security/owner-insights-fixture.sql
           python3 scripts/assemble-build217-migration.py > /tmp/build217.sql
+          cmp /tmp/build217.sql "supabase/migrations/20261206055644_owner_build217_intelligence.sql"
           python3 scripts/make-build215-rollback-probe.py /tmp/build217.sql /tmp/build217-rollback-probe.sql
           if docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build217-rollback-probe.sql > /tmp/build217-rollback.log 2>&1; then
             echo "Expected Build 217 late migration failure was not raised"; exit 1
