@@ -129,7 +129,8 @@ begin
  -- Emergency pause is safe even from a stale screen. Resume must match
  -- the exact observed generation and a currently paused state.
  if not p_paused and (not c.paused or p_expected_generation is distinct from c.generation) then
-  raise exception 'refresh_global_control_required' using errcode='40001';end if;
+  -- A stale operator confirmation is not a transient serialization failure.
+  raise exception 'refresh_global_control_required' using errcode='22023';end if;
  if c.paused is distinct from p_paused then
   perform private.communication_clear_campaign_authorizations();
   update private.communication_global_control set paused=p_paused,generation=gen_random_uuid(),changed_at=clock_timestamp()

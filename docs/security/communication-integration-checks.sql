@@ -61,7 +61,8 @@ begin
  if not public.communication_in_app_publication_arm(old_review,true) then raise exception 'arm failed';end if;
  ctl:=public.communication_global_set_paused(true,null,true);
  if ctl->>'paused'<>'true' then raise exception 'pause failed';end if;
- begin perform public.communication_global_set_paused(false,old_generation,true);raise exception 'stale resume succeeded';exception when serialization_failure then null;end;
+ begin perform public.communication_global_set_paused(false,old_generation,true);raise exception 'stale resume succeeded';exception when invalid_parameter_value then if sqlerrm<>'refresh_global_control_required' then raise;end if;end;
+ if (public.communication_global_status()->>'paused') is distinct from 'true' or (public.communication_global_status()->>'generation') is distinct from (ctl->>'generation') then raise exception 'stale resume changed control state';end if;
  perform public.communication_global_set_paused(false,(ctl->>'generation')::uuid,true);
  begin perform public.communication_in_app_publication_arm(old_review,true);raise exception 'stale review armed';exception when invalid_parameter_value then null;end;
  review:=public.communication_in_app_publication_review(d,1);

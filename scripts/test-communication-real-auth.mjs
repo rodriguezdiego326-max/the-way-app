@@ -128,7 +128,11 @@ assert.equal(sql("select count(*) from private.communication_push_reviews;"),'0'
 denied(await c.rpc('communication_in_app_publication_arm',{p_preview_id:review.preview_id,p_confirm:true}),'paused stale authorization');
 assert.equal(state.paused,true);
 const stale = await c.rpc('communication_global_set_paused',{p_paused:false,p_expected_generation:oldGeneration,p_confirm:true});
-assert.equal(stale.error?.code,'40001');
+assert.equal(stale.error?.code,'22023','stale resume must be rejected explicitly');
+assert.equal(stale.error?.message,'refresh_global_control_required');
+const afterStale = ok(await c.rpc('communication_global_status'),'status after stale resume');
+assert.equal(afterStale.paused,true);
+assert.equal(afterStale.generation,state.generation);
 const audit = ok(await c.rpc('communication_audit_history',{p_channel:'control'}),'read control audit');
 assert.equal(audit.events.length,2);
 assert.deepEqual(audit.events.map(x=>x.event_type),['campaign_paused','campaign_resumed']);
