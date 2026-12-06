@@ -76,7 +76,7 @@ export default function FamilyJoinForm({ onBack, onJoined }: FamilyJoinFormProps
   }
 
   return (
-    <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
+    <div className="app-container bg-ink-950 bg-parchment h-[100dvh] min-h-0 flex flex-col overflow-hidden">
       <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
         <button onClick={onBack} className="btn-ghost" aria-label="Back to Family">
           <X size={20} />

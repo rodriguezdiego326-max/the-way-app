@@ -82,7 +82,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
 
   if (phase === 'complete') {
     return (
-      <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col items-center justify-center px-6 nav-safe-padding overflow-y-auto">
+      <div className="app-container bg-ink-950 bg-parchment h-[100dvh] min-h-0 flex flex-col items-center justify-center px-6 nav-safe-padding overflow-y-auto">
         <div className="w-16 h-16 rounded-2xl bg-sage-500/10 border border-sage-500/20 flex items-center justify-center mb-5 animate-fade-in">
           <Check size={28} className="text-sage-400" />
         </div>
@@ -102,7 +102,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
   const ageQuestions = walk.age_questions?.[selectedAge] || [];
 
   return (
-    <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
+    <div className="app-container bg-ink-950 bg-parchment h-[100dvh] min-h-0 flex flex-col overflow-hidden">
       <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
         <button onClick={onBack} className="btn-ghost">
           <X size={20} />
@@ -183,7 +183,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
               </p>
               <button onClick={startWalk} className="btn-primary w-full">
                 <BookOpen size={18} />
-                We're Opening Our Bible
+                {tr("We're Opening Our Bible", 'Estamos abriendo nuestra Biblia')}
               </button>
             </div>
 
@@ -441,7 +441,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
             }}
             className="btn-primary w-full text-sm"
           >
-            We've Read the Passage
+            {tr("We've Read the Passage", 'Hemos leído el pasaje')}
             <ChevronRight size={16} />
           </button>
         </div>

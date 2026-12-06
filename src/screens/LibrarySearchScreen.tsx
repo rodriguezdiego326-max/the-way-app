@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLanguage } from '@/lib/i18n';
 import { X, Search, BookOpen, Landmark, Scroll, Users, Sparkles, Info, Filter } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
 import ViewSources from '@/components/ViewSources';
@@ -18,6 +19,8 @@ const filterOptions: Array<{ value: SourceType | 'all'; label: string }> = [
 ];
 
 export default function LibrarySearchScreen({ onBack }: Props) {
+  const {language,t}=useLanguage();
+  const tr=(en:string,es:string)=>language==='es'?es:en;
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<RAGAnswer | null>(null);
   const [retrieval, setRetrieval] = useState<RetrievalResult | null>(null);
@@ -49,28 +52,28 @@ export default function LibrarySearchScreen({ onBack }: Props) {
       setResult(answer);
     } catch (err) {
       console.error('[LibrarySearch]', err);
-      setError('We could not complete the search. Please try again.');
+      setError(tr('We could not complete the search. Please try again.','No pudimos completar la búsqueda. Inténtalo de nuevo.'));
     } finally {
       setSearching(false);
     }
   }
 
   return (
-    <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
+    <div className="app-container bg-ink-950 bg-parchment h-[100dvh] min-h-0 flex flex-col overflow-hidden">
       <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
-        <button onClick={onBack} className="btn-ghost"><X size={20} /></button>
-        <p className="ui-label">Library Search</p><span className="w-10" />
+        <button type="button" onClick={onBack} className="btn-ghost" aria-label={tr("Close","Cerrar")}><X size={20} /></button>
+        <p className="ui-label">{t('Library Search')}</p><span className="w-10" />
       </header>
 
-      <div className="flex-1 overflow-y-auto px-6 mt-4">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 mt-4 pb-8 safe-bottom">
         <div className="animate-fade-in-up">
           <div className="flex items-start gap-3 mb-5">
             <div className="w-10 h-10 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center shrink-0">
               <Search size={18} className="text-gold-300" />
             </div>
             <div>
-              <h2 className="font-serif text-2xl text-ivory-50">Library Search</h2>
-              <p className="text-ivory-500 text-sm mt-1 leading-relaxed">Search SOLAPATH's verified theological library.</p>
+              <h2 className="font-serif text-2xl text-ivory-50">{t('Library Search')}</h2>
+              <p className="text-ivory-500 text-sm mt-1 leading-relaxed">{tr('App Owner preview. Search available theological source records; results may be incomplete.','Vista previa para el propietario. Busca registros de fuentes teológicas disponibles; los resultados pueden estar incompletos.')}</p>
             </div>
           </div>
 
@@ -82,11 +85,11 @@ export default function LibrarySearchScreen({ onBack }: Props) {
           <div className="flex gap-2 mb-3">
             <input type="text" value={query} onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              placeholder="Search: justification, providence, covenant..." className="input-field flex-1 text-sm" />
-            <button onClick={() => { vibrate(5); setShowFilters(!showFilters); }} className="btn-secondary px-3">
+              aria-label={tr('Search theological sources','Buscar fuentes teológicas')} placeholder={tr('Search: justification, providence, covenant…','Buscar: justificación, providencia, pacto…')} className="input-field flex-1 text-sm" />
+            <button onClick={() => { vibrate(5); setShowFilters(!showFilters); }} className="btn-secondary px-3" aria-label={tr('Filters','Filtros')} aria-expanded={showFilters}>
               <Filter size={16} />
             </button>
-            <button onClick={handleSearch} disabled={!query.trim() || searching} className="btn-primary px-4 disabled:opacity-40">
+            <button onClick={handleSearch} disabled={!query.trim() || searching} className="btn-primary px-4 disabled:opacity-40" aria-label={tr("Search","Buscar")}>
               <Search size={16} />
             </button>
           </div>
@@ -100,7 +103,7 @@ export default function LibrarySearchScreen({ onBack }: Props) {
                     className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-all no-tap-highlight ${
                       filter === f.value ? 'bg-gold-500/10 border-gold-500/40 text-ivory-50' : 'bg-ink-800/40 border-ink-700/40 text-ivory-400'
                     }`}>
-                      {f.label}
+                      {t(f.label)}
                     </button>
                 ))}
               </div>

@@ -35,7 +35,7 @@ test('all three menu entries, data loading and standalone route gated; guide no 
 test('Family subviews use constrained scroll areas and shared nav-safe clearance',()=>{
  for(const name of ['FamilyWalk','ChildAsked','FamilyJourney','Catechism','ParentGuide','FamilyPrayer','Family','EditFamilyMember']){
   const s=read('src/screens/'+name+'Screen.tsx');
-  assert.ok(s.includes('h-[100dvh]'),name+' dynamic viewport');
+  assert.ok(s.includes('h-[100dvh] min-h-0'),name+' constrained dynamic viewport overrides shared minimum height');
   assert.ok(s.includes('min-h-0 overflow-y-auto')||s.includes('flex-1 min-h-0 nav-safe-padding'),name+' constrained scrolling');
   assert.ok(s.includes('nav-safe-padding'),name+' navigation clearance');
  }

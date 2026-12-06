@@ -1,0 +1,3 @@
+# Build 219 viewport follow-up
+
+The shared app-container class applies min-h-screen; an explicit min-h-0 utility now overrides it on constrained dynamic-height Family screens and owner library views. This avoids a minimum 100vh forcing content beyond a 100dvh scroll region on short or keyboard-reduced viewports. Parent Prep navigation actions have explicit English/Spanish copy. Library Search is clearly labeled an incomplete App Owner preview with accessible search controls and bilingual error/placeholder text; no retrieval behavior or database permissions changed. Source test requires the minimum-height override. Physical-device safe-area and keyboard checks still required.
