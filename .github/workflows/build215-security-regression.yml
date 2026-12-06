@@ -41,9 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           apply() { echo "Applying $1"; docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < "$1"; }
-          apply docs/security/communication-audit-candidate.sql
-          apply docs/security/communication-pause-candidate.sql
-          apply docs/security/communication-duplicate-guard-candidate.sql
+          python3 scripts/assemble-build215-migration.py > /tmp/build215.sql
+          docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d solapath_test < /tmp/build215.sql
           apply docs/security/communication-audit-checks.sql
           apply docs/security/communication-integration-checks.sql
       - name: Run two-session reservation and pause races

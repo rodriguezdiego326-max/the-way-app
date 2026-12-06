@@ -93,8 +93,10 @@ begin
  if not found then raise exception 'pilot_control_unavailable';end if;
  update private.communication_test_control set enabled=false,updated_at=clock_timestamp() where singleton;
  if not found then raise exception 'test_control_unavailable';end if;
- delete from private.communication_in_app_publication_previews;
- delete from private.communication_push_reviews;
+ -- Explicit predicates cover every valid preview (id is NOT NULL) while
+ -- retaining Supabase's safety check for DELETE without WHERE.
+ delete from private.communication_in_app_publication_previews where id is not null;
+ delete from private.communication_push_reviews where id is not null;
  -- Claimed/attempting rows are intentionally not altered; existing result
  -- recording functions must remain callable to reconcile provider outcomes.
  update private.communication_external_tests set status='blocked',finished_at=clock_timestamp() where status='reserved';

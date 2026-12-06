@@ -103,7 +103,29 @@ state = ok(await c.rpc('communication_global_set_paused',{p_paused:false,p_expec
 assert.equal(state.paused,false);
 assert.equal(state.production_email_enabled,false);
 assert.equal(state.production_push_enabled,false);
+// Create real, nonempty previews before pause. Verify the corrected cleanup
+// actually removes authorizations rather than just succeeding on empty tables.
+const draft = randomUUID();
+ok(await c.rpc('communication_preferences_set',{p_channel:'in_app',p_opted_in:true}),'consent');
+ok(await c.rpc('communication_draft_save',{p_id:draft,p_revision:0,p_channel:'in_app',p_audience:'all',p_title_en:'CI test',p_body_en:'Body',p_title_es:'Prueba',p_body_es:'Texto'}),'draft');
+const preview = ok(await c.rpc('communication_campaign_preview',{p_draft_id:draft,p_revision:1}),'preview');
+ok(await c.rpc('communication_campaign_prepare',{p_draft_id:draft,p_revision:1,p_preview_id:preview.preview_id,p_confirm:true}),'prepare');
+const review = ok(await c.rpc('communication_in_app_publication_review',{p_draft_id:draft,p_revision:1}),'publication review');
+assert.equal(sql("select count(*) from private.communication_in_app_publication_previews;"),'1');
+// Push review fixture uses a distinct synthetic draft and a valid-looking token;
+// no provider integration is installed or invoked.
+const pushDraft = randomUUID();
+sql("insert into public.push_preferences(profile_id,push_enabled) values ('"+owner.id+"',true); insert into public.push_devices(id,profile_id,installation_id,platform,environment,enabled,token) values (gen_random_uuid(),'"+owner.id+"',gen_random_uuid(),'ios','production',true,repeat('a',64));");
+ok(await c.rpc('communication_preferences_set',{p_channel:'push',p_opted_in:true}),'push consent');
+ok(await c.rpc('communication_draft_save',{p_id:pushDraft,p_revision:0,p_channel:'push',p_audience:'all',p_title_en:'CI push',p_body_en:'Body',p_title_es:'Prueba',p_body_es:'Texto'}),'push draft');
+const pushPreview = ok(await c.rpc('communication_campaign_preview',{p_draft_id:pushDraft,p_revision:1}),'push preview');
+ok(await c.rpc('communication_campaign_prepare',{p_draft_id:pushDraft,p_revision:1,p_preview_id:pushPreview.preview_id,p_confirm:true}),'push plan');
+ok(await c.rpc('communication_push_review',{p_draft_id:pushDraft,p_revision:1}),'push review');
+assert.equal(sql("select count(*) from private.communication_push_reviews;"),'1');
 state = ok(await c.rpc('communication_global_set_paused',{p_paused:true,p_expected_generation:null,p_confirm:true}),'pause');
+assert.equal(sql("select count(*) from private.communication_in_app_publication_previews;"),'0');
+assert.equal(sql("select count(*) from private.communication_push_reviews;"),'0');
+denied(await c.rpc('communication_in_app_publication_arm',{p_preview_id:review.preview_id,p_confirm:true}),'paused stale authorization');
 assert.equal(state.paused,true);
 const stale = await c.rpc('communication_global_set_paused',{p_paused:false,p_expected_generation:oldGeneration,p_confirm:true});
 assert.equal(stale.error?.code,'40001');
