@@ -213,6 +213,7 @@ function AppContent() {
   const [authLoading, setAuthLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileLanguageError, setProfileLanguageError] = useState(false);
+  const [profileLoadError, setProfileLoadError] = useState(false);
   const [askContext, setAskContext] = useState<string | AskHandoffContext | ChildAskedHandoff | SermonAskHandoff | null>(null);
   const [sermonAskRecordingId, setSermonAskRecordingId] = useState<string | null>(null);
   const [activeAskConversationId, setActiveAskConversationId] = useState<string | null>(null);
@@ -247,7 +248,9 @@ function AppContent() {
     if (!session?.user?.id) return;
     const gen = authGenerationRef.current;
     setProfileLoading(true);
+    setProfileLoadError(false);
     const userId = session.user.id;
+    try {
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
@@ -257,8 +260,8 @@ function AppContent() {
     if (gen !== authGenerationRef.current) return;
 
     if (error) {
-      console.error('[App] loadProfile error', error);
-      setProfileLoading(false);
+      console.error('[App] loadProfile error', { code: error.code });
+      setProfileLoadError(true);
       return;
     }
 
@@ -309,13 +312,17 @@ function AppContent() {
       clearSignInLanguage();
       setAppState('onboarding');
     }
-    setProfileLoading(false);
+    } catch {
+      if (gen === authGenerationRef.current) setProfileLoadError(true);
+    } finally {
+      if (gen === authGenerationRef.current) setProfileLoading(false);
+    }
   }, [profileLoading, session, setLanguage]);
 
   useEffect(() => {
-    if (appState !== 'app' || profile || profileLoading || profileLanguageError || !session) return;
+    if (appState !== 'app' || profile || profileLoading || profileLoadError || profileLanguageError || !session) return;
     loadProfile();
-  }, [appState, profile, profileLoading, profileLanguageError, session, loadProfile]);
+  }, [appState, profile, profileLoading, profileLoadError, profileLanguageError, session, loadProfile]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: s } }) => {
@@ -326,6 +333,7 @@ function AppContent() {
       if (event === 'SIGNED_OUT' || !s) {
         if (event === 'SIGNED_OUT') clearSignInLanguage();
         setProfileLanguageError(false);
+        setProfileLoadError(false);
         cancelOnboardingReminderWork();
         authGenerationRef.current++;
         setSession(null);
@@ -406,6 +414,7 @@ function AppContent() {
   async function handleSignOut() {
     clearSignInLanguage();
     setProfileLanguageError(false);
+    setProfileLoadError(false);
     setPendingPushActivityId(null);
     await releaseOnboardingRemindersForSignOut(signedInUserId);
     await releasePushForSignOut();
@@ -595,6 +604,15 @@ function AppContent() {
 
   if (!session) {
     return <WelcomeScreen onAuthed={loadProfile} />;
+  }
+
+  if (profileLoadError && !profile) {
+    return <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col items-center justify-center px-6 gap-4">
+      <h1 className="font-serif text-2xl text-ivory-50">{language === 'es' ? 'No se pudo cargar tu perfil' : 'Could not load your profile'}</h1>
+      <p role="alert" className="text-ivory-400 text-sm text-center">{language === 'es' ? 'No se ha confirmado el estado de tu perfil. Verifica tu conexión e inténtalo de nuevo.' : 'Your profile status could not be confirmed. Check your connection and try again.'}</p>
+      <button type="button" className="btn-primary w-full" disabled={profileLoading} onClick={() => void loadProfile()}>{language === 'es' ? 'Reintentar' : 'Try again'}</button>
+      <button type="button" className="btn-secondary w-full" onClick={() => void handleSignOut()}>{language === 'es' ? 'Cerrar sesión' : 'Sign out'}</button>
+    </div>;
   }
 
   if (profileLanguageError && !profile) {

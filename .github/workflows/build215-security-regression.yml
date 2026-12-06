@@ -5,6 +5,7 @@ on:
       - codex/build215-campaign-audit
       - codex/build216-communication-usability
       - codex/build217-owner-intelligence
+      - codex/build218-user-activation
   workflow_dispatch:
 
 permissions:
@@ -105,6 +106,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:language
+      - run: node scripts/test-auth-entry-recovery.mjs
       - run: npm run test:church-stream
       - run: npm run test:translation-measurement
       - run: npm run test:church-choices

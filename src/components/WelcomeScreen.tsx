@@ -10,13 +10,14 @@ interface WelcomeScreenProps {
 }
 
 function PrivacyPolicyLink() {
+  const { language } = useLanguage();
   return (
     <button
       type="button"
       onClick={() => void openPrivacyPolicy()}
       className="mt-6 inline-flex items-center gap-1.5 text-xs text-ink-200 underline underline-offset-4 hover:text-gold-600 transition-colors"
     >
-      Privacy Policy
+      {language === 'es' ? 'Política de privacidad' : 'Privacy Policy'}
       <ExternalLink size={12} />
     </button>
   );
@@ -66,7 +67,7 @@ export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
               className="flex items-center gap-2 text-ink-200 hover:text-gold-600 transition-colors text-sm mb-8"
             >
               <ArrowLeft size={16} />
-              Back
+              {language === 'es' ? 'Atrás' : 'Back'}
             </button>
             <div className="text-center mb-8">
               <div className="mb-5 flex justify-center">
@@ -79,7 +80,7 @@ export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
                 />
               </div>
               <h1 className="font-serif text-3xl text-ivory-50 tracking-tight mb-2">SOLAPATH</h1>
-              <p className="text-ivory-500 text-sm">Scripture for the road ahead.</p>
+              <p className="text-ivory-500 text-sm">{language === 'es' ? 'Escritura para el camino por delante.' : 'Scripture for the road ahead.'}</p>
             </div>
             <AuthForm initialMode={authMode} onAuthed={onAuthed} />
             <PrivacyPolicyLink />
@@ -111,14 +112,14 @@ export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
             className="mx-auto rounded-[2rem] object-cover shadow-xl shadow-ink-950/15 mb-6"
           />
           <h1 className="font-serif text-5xl font-medium text-ivory-50 tracking-tight mb-2">SOLAPATH</h1>
-          <p className="font-serif text-xl text-ivory-200 italic mb-9">Scripture for the road ahead.</p>
+          <p className="font-serif text-xl text-ivory-200 italic mb-9">{language === 'es' ? 'Escritura para el camino por delante.' : 'Scripture for the road ahead.'}</p>
           <div className="flex flex-col gap-3">
             <button
               type="button"
               onClick={() => setAuthMode('signup')}
               className="btn-primary w-full justify-center rounded-full bg-gradient-to-b from-gold-700 to-gold-800 text-ivory-50 shadow-lg shadow-gold-900/20"
             >
-              Get Started
+              {language === 'es' ? 'Comenzar' : 'Get Started'}
               <ArrowRight size={17} />
             </button>
             <button
@@ -126,7 +127,7 @@ export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
               onClick={() => setAuthMode('signin')}
               className="w-full flex items-center justify-center gap-2 rounded-full border border-gold-500/70 bg-ink-800/70 px-5 py-3.5 text-sm font-medium text-ink-50 hover:bg-ink-800 transition-colors"
             >
-              I Already Have an Account
+              {language === 'es' ? 'Ya tengo una cuenta' : 'I Already Have an Account'}
             </button>
           </div>
           <PrivacyPolicyLink />

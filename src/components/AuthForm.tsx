@@ -4,6 +4,8 @@ import { beginSignInLanguage, cancelSignInLanguage } from '@/lib/signInLanguage'
 import { vibrate } from '@/lib/utils';
 import { Mail, Lock, ArrowRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { useLanguage } from '@/lib/i18n';
+import { entryOutcome, entryError } from '@/lib/authEntryOutcome';
 
 interface AuthFormProps {
   onAuthed: () => void;
@@ -11,6 +13,10 @@ interface AuthFormProps {
 }
 
 export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormProps) {
+  const { language } = useLanguage();
+  const tr = (en: string, es: string) => language === 'es' ? es : en;
+  const [confirmation, setConfirmation] = useState(false);
+  const submitting = useRef(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
@@ -85,8 +91,10 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
   }
 
   function submitForm() {
-    if (loading || !email.trim() || !password.trim()) return;
+    if (submitting.current || loading || !email.trim() || !password.trim()) return;
+    submitting.current = true;
     const languageAttempt = beginSignInLanguage(email);
+    setConfirmation(false);
     setLoading(true);
     setError(null);
     vibrate(8);
@@ -97,16 +105,29 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
     }).then(({ data, error: err }) => {
       if (err) {
         cancelSignInLanguage(languageAttempt);
-        setError(err.message);
-        setLoading(false);
-      } else {
-        // Sign-up may require email confirmation and return no session.
-        if (!data.session) { cancelSignInLanguage(languageAttempt); setLoading(false); }
+        setError(entryError(err.code, language));
+        return;
+      }
+      const outcome = entryOutcome(mode, Boolean(data.session));
+      if (outcome === 'authenticated') {
         onAuthed();
+        return;
+      }
+      cancelSignInLanguage(languageAttempt);
+      if (outcome === 'confirmation') {
+        // Do not assert an email was sent or disclose whether an account exists.
+        // The user can sign in after confirming, or sign in to an existing account.
+        setConfirmation(true);
+        setMode('signin');
+        setPassword('');
+      } else {
+        setError(entryError(undefined, language));
       }
     }).catch(() => {
       cancelSignInLanguage(languageAttempt);
-      setError('Authentication failed. Please try again.');
+      setError(entryError(undefined, language));
+    }).finally(() => {
+      submitting.current = false;
       setLoading(false);
     });
   }
@@ -125,7 +146,8 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
+            aria-label={tr('Email','Correo electrónico')}
+            placeholder={tr('Email','Correo electrónico')}
             className="flex-1 bg-transparent text-ivory-100 placeholder:text-ivory-600 focus:outline-none text-sm"
             autoComplete="email"
             enterKeyHint="next"
@@ -139,7 +161,8 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
+            aria-label={tr('Password','Contraseña')}
+            placeholder={tr('Password','Contraseña')}
             className="flex-1 bg-transparent text-ivory-100 placeholder:text-ivory-600 focus:outline-none text-sm"
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
             enterKeyHint="go"
@@ -147,24 +170,29 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
           />
         </div>
 
-        {error && <p className="text-error text-xs px-1">{error}</p>}
+        {error && <p role="alert" className="text-error text-xs px-1">{error}</p>}
+        {confirmation && <div role="status" className="premium-card p-3 space-y-2">
+          <p className="text-ivory-100 text-sm font-medium">{tr('Check your email before continuing','Revisa tu correo antes de continuar')}</p>
+          <p className="text-ivory-400 text-xs">{tr('If confirmation is required, follow the email link, then return here and sign in. Check your spam folder if needed. If you already have an account, sign in instead.','Si se requiere confirmación, sigue el enlace del correo y luego vuelve aquí e inicia sesión. Revisa la carpeta de correo no deseado si es necesario. Si ya tienes una cuenta, inicia sesión.')}</p>
+        </div>}
 
         <button
           type="submit"
           disabled={loading || !email.trim() || !password.trim()}
           className="btn-primary w-full disabled:opacity-40"
         >
-          {loading ? 'Please wait...' : mode === 'signin' ? 'Sign In' : 'Create Account'}
+          {loading ? tr('Please wait…','Espera…') : mode === 'signin' ? tr('Sign In','Iniciar sesión') : tr('Create Account','Crear cuenta')}
           {!loading && <ArrowRight size={16} />}
         </button>
       </form>
 
       <button
         type="button"
-        onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); }}
+        disabled={loading}
+        onClick={() => { if (submitting.current) return; setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); setConfirmation(false); }}
         className="text-ivory-500 text-sm hover:text-gold-300 transition-colors text-center"
       >
-        {mode === 'signin' ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
+        {mode === 'signin' ? tr("Don't have an account? Sign up",'¿No tienes cuenta? Regístrate') : tr('Already have an account? Sign in','¿Ya tienes cuenta? Inicia sesión')}
       </button>
     </div>
   );
