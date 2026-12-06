@@ -16,4 +16,4 @@ for name in names:
     if any(line.strip() and not line.lstrip().startswith("--") for line in lines[ends[0]+1:]):
         raise SystemExit(f"Unexpected content after commit in {path.name}")
     parts.append(f"-- Source: {path.name}\n" + "\n".join(lines[starts[0]+1:ends[0]]))
-sys.stdout.write("-- Build 215 combined candidate; transaction supplied by migration runner.\n" + "\n\n".join(parts) + "\n")
+sys.stdout.write("-- Build 215 combined candidate; explicit atomic schema transaction.\nBEGIN;\n\n" + "\n\n".join(parts) + "\n\nCOMMIT;\n")

@@ -72,8 +72,20 @@ jobs:
           supabase migration up --help >/dev/null
           supabase migration up --local
           supabase migration list --local
+          version="$(basename "$migration" | cut -d_ -f1)"
+          test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select count(*) from supabase_migrations.schema_migrations where version='$version';")" = 1
+          mkdir -p "$RUNNER_TEMP/build215-migration"
+          cp "$migration" "$RUNNER_TEMP/build215-migration/"
           apply "$repo/docs/security/communication-audit-checks.sql"
           docker exec "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
           sleep 3
           cd "$repo"
           node scripts/test-communication-real-auth.mjs
+      - name: Retain validated migration candidate
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build215-validated-migration
+          path: ${{ runner.temp }}/build215-migration/*.sql
+          if-no-files-found: error
+          retention-days: 14
