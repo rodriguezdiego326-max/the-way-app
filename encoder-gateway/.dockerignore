@@ -2,3 +2,5 @@
 !gateway.py
 !mediamtx.yml
 !Dockerfile
+
+!control.py

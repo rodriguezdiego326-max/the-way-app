@@ -4,6 +4,7 @@ on:
     branches:
       - codex/build220-direct-church-audio
       - codex/build221-push-church-audio
+      - codex/build222-custom-encoder-gateway
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,6 +1,8 @@
 """Isolated custom-key push gateway. No public registration or playback API."""
 import argparse
 import getpass
+import fcntl
+import time
 import hashlib
 import hmac
 import ipaddress
@@ -124,6 +126,8 @@ class AuthHandler(BaseHTTPRequestHandler):
             result = authorized(request)
         except Exception:
             result = False
+        if TEST_MODE and isinstance(locals().get('request'), dict) and request.get('action') == 'publish':
+            print('TEST publish ' + ('allowed' if result else 'denied'), flush=True)
         self.send_response(204 if result else 403)
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -136,20 +140,83 @@ def relay_command(path, destination):
         "-i", "rtsp://127.0.0.1:8554/" + path,
         "-map", "0:a:0", "-vn", "-sn", "-dn", "-c:a", "aac",
         "-ac", "1", "-ar", "48000", "-b:a", "96k",
-        "-f", "flv", "-flvflags", "no_duration_filesize", destination,
+        "-f", "flv", "-flvflags", "no_duration_filesize",
+        *(["-tls_verify", "1", "-ca_file", "/etc/ssl/certs/ca-certificates.crt"] if destination.startswith("rtmps://") else []), destination,
     ]
 
 def relay():
     # Only invoked on an incoming publication. Never pull an external URL.
     path = os.environ.get("MTX_PATH", "")
-    destination = load_route(path)
-    argv = relay_command(path, destination)
-    # No shell interpolation. Suppress FFmpeg diagnostics which may contain keys.
-    fd = os.open(os.devnull, os.O_WRONLY)
-    os.dup2(fd, 1)
-    os.dup2(fd, 2)
-    os.close(fd)
-    os.execv(argv[0], argv)
+    # MediaMTX stops this hook when the incoming publisher disconnects.
+    # Retry transient relay failures at most three times; never pull an external source.
+    stopped = threading.Event()
+    child = None
+    def stop(*_):
+        stopped.set()
+        if child is not None and child.poll() is None:
+            child.terminate()
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        for attempt in range(4):
+            if stopped.is_set():
+                break
+            argv = relay_command(path, load_route(path))
+            child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if stopped.is_set():
+                child.terminate()
+            while child.poll() is None and not stopped.wait(.25):
+                pass
+            if stopped.is_set():
+                break
+            if attempt == 3 or stopped.wait(2 ** (attempt + 1)):
+                break
+    finally:
+        if child is not None and child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+
+def write_registry(registry):
+    temp = CONFIG.with_suffix('.new')
+    fd = os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        with os.fdopen(fd, 'w') as out:
+            json.dump(registry, out)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(temp, CONFIG)
+    finally:
+        if temp.exists():
+            temp.unlink()
+
+
+def update_registry(change):
+    # Same lock for operator commands and the authenticated API; one host only.
+    fd = os.open(CONFIG.with_suffix('.lock'), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        registry = json.loads(read_private(CONFIG)) if CONFIG.exists() else {}
+        result = change(registry)
+        write_registry(registry)
+        return result
+    finally:
+        os.close(fd)
+
+
+def stage(args):
+    church = church_id(args.church)
+    destination = target_url(getpass.getpass('Private existing RTMPS relay destination: '), TARGET_HOST, TEST_MODE)
+    def add(registry):
+        if church in registry:
+            raise ValueError('existing_registration_stop_and_review_required')
+        registry[church] = {'target': destination, 'enabled': False}
+    update_registry(add)
+    print('Church staged for authorized in-app registration.')
+
 
 def register(args):
     church = church_id(args.church)
@@ -161,22 +228,11 @@ def register(args):
         raise ValueError("key_confirmation_mismatch")
     destination = target_url(getpass.getpass("Existing private RTMPS relay destination: "), TARGET_HOST, TEST_MODE)
     pepper = read_private(PEPPER)
-    registry = json.loads(read_private(CONFIG)) if CONFIG.exists() else {}
-    if church in registry:
-        raise ValueError("existing_registration_stop_and_review_required")
-    registry[church] = {"key_digest": key_digest(pepper, church, key), "target": destination, "enabled": True}
-    # Single operator, one file, no concurrent writers. Fail if a stale temporary file exists.
-    temp = CONFIG.with_suffix(".new")
-    fd = os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    try:
-        with os.fdopen(fd, "w") as out:
-            json.dump(registry, out)
-            out.flush()
-            os.fsync(out.fileno())
-        os.replace(temp, CONFIG)
-    finally:
-        if temp.exists():
-            temp.unlink()
+    def add(registry):
+        if church in registry:
+            raise ValueError("existing_registration_stop_and_review_required")
+        registry[church] = {"key_digest": key_digest(pepper, church, key), "target": destination, "enabled": True}
+    update_registry(add)
     print("Registration saved. No encoder connected yet.")
 
 def serve(config_path):
@@ -188,6 +244,10 @@ def serve(config_path):
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+    control_server = None
+    if os.environ.get('GATEWAY_ENABLE_CONTROL') == '1' and not TEST_MODE:
+        from control import start_control
+        control_server = start_control()
     child = subprocess.Popen(["/mediamtx", config_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     def shutdown(*_):
         child.terminate()
@@ -198,6 +258,9 @@ def serve(config_path):
     finally:
         server.shutdown()
         server.server_close()
+        if control_server is not None:
+            control_server.shutdown()
+            control_server.server_close()
 
 def main():
     parser = argparse.ArgumentParser()
@@ -205,6 +268,8 @@ def main():
     run = actions.add_parser("serve")
     run.add_argument("--config", default="/app/mediamtx.yml")
     actions.add_parser("relay")
+    staging = actions.add_parser("stage")
+    staging.add_argument("--church", required=True)
     reg = actions.add_parser("register")
     reg.add_argument("--church", required=True)
     reg.add_argument("--confirm-dedicated-key", action="store_true")
@@ -212,6 +277,8 @@ def main():
     try:
         if args.action == "relay":
             relay()
+        elif args.action == "stage":
+            stage(args)
         elif args.action == "register":
             register(args)
         else:

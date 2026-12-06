@@ -49,9 +49,19 @@ for port in [1935,1938,9091]:
 PY
 BASE=rtmp://127.0.0.1:1935/live/11111111-1111-4111-8111-111111111111
 # Wrong credential must not publish.
-if timeout 10 ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i sine=frequency=440 -t 1 -c:a aac -f flv "$BASE/fixture-wrong-key-000000000000" >/dev/null 2>&1; then
-  echo "FAIL: wrong key accepted"; exit 1
+# Some FFmpeg builds return 0 after an RTMP server rejects publishing.
+# Require the server-side denial AND no downstream stream, not exit status.
+timeout 10 ffmpeg -nostdin -hide_banner -loglevel error -re -f lavfi -i sine=frequency=440 -t 2 -c:a aac -f flv "$BASE/fixture-wrong-key-000000000000" >/dev/null 2>&1 || true
+if ! docker logs "$SRC" 2>&1 | grep -q 'TEST publish denied'; then
+  echo "FAIL: no verified authorization denial"; exit 1
 fi
+if docker logs "$SRC" 2>&1 | grep -q 'TEST publish allowed'; then
+  echo "FAIL: wrong key passed authorization"; exit 1
+fi
+if timeout 4 ffprobe -v error -show_entries stream=codec_type -of csv=p=0 rtmp://127.0.0.1:1938/live/sink >/dev/null 2>&1; then
+  echo "FAIL: unauthorized downstream media"; exit 1
+fi
+echo "PASS: invalid key rejected by actual HTTP auth hook, no downstream media"
 # Synthetic audio AND video enter; only audio is relayed.
 ffmpeg -nostdin -hide_banner -loglevel error -re -f lavfi -i sine=frequency=440:sample_rate=48000 -re -f lavfi -i color=c=black:s=160x120:r=10 -t 35 -c:a aac -c:v libx264 -preset ultrafast -tune zerolatency -g 10 -f flv "$BASE/fixture-dedicated-test-key-12345" >/dev/null 2>&1 &
 PUB=$!
@@ -62,6 +72,7 @@ for n in $(seq 1 8); do
   sleep 1
 done
 if [[ "$RESULT" != "audio" ]]; then echo "FAIL: expected audio-only relay"; exit 1; fi
+docker logs "$SRC" 2>&1 | grep -q "TEST publish allowed"
 echo "PASS: custom key accepted, incoming audio relayed, video omitted"
 kill "$PUB" 2>/dev/null || true
 wait "$PUB" 2>/dev/null || true

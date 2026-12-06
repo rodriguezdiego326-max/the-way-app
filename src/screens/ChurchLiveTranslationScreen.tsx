@@ -24,6 +24,7 @@ import {
 } from '@/lib/churchLiveListener';
 import ChurchAudioPairPanel from '@/components/ChurchAudioPairPanel';
 import ChurchEncoderGuide from '@/components/ChurchEncoderGuide';
+import CustomEncoderKeyPanel from '@/components/CustomEncoderKeyPanel';
 import type { EncoderHealth } from '../../shared/churchEncoderHealth';
 
 interface Props {
@@ -475,6 +476,7 @@ export default function ChurchLiveTranslationScreen({
                       : 'Authorized church leaders can connect compatible hardware, streaming software or a restreaming service. Stream keys stay private.')}
                   </p>
 
+                  <CustomEncoderKeyPanel key={churchId + ':' + profileId} churchId={churchId} />
                   <ChurchEncoderGuide inputType={inputType} onPair={()=>{void handleStopListening();setConnectionMode('pair');}}/>
                   <p className="ui-label mb-2">{t('Encoder Type')}</p>
                   <div className="grid grid-cols-2 gap-2 mb-4">
