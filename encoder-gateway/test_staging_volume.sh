@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=$(mktemp -d)
+chmod 0755 "$ROOT" # dedicated disposable bind mount; non-root service can traverse it
 NAME="solapath-private-stage-$$"
 cleanup() {
   rc=$?

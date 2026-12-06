@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test route binding and credential handling
-        run: cd encoder-gateway && python3 -m unittest -v test_gateway test_control
+        run: cd encoder-gateway && python3 -m unittest -v test_gateway test_control test_receiver
       - name: Install test media tools
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Test real local RTMP publish and audio-only relay
@@ -23,3 +23,9 @@ jobs:
 
       - name: Test private TLS and persistent registry across restart
         run: bash encoder-gateway/test_staging_volume.sh
+
+      - name: Build fail-closed Railway receiver image
+        run: |
+          cd encoder-gateway
+          docker build -f Dockerfile.railway -t solapath-live-receiver-ci .
+          if docker run --rm solapath-live-receiver-ci; then echo 'FAIL: activation without approval'; exit 1; fi

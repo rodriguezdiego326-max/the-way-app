@@ -18,12 +18,16 @@ def private_write(path, data):
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
         f.write(data)
 
-def persistent_staging_root():
-    """Use only a dedicated staging directory; never touch a live registry."""
+def persistent_gateway_root(name):
+    """Use a dedicated directory on an explicit Linux volume mount."""
+    if name not in ("staging","live"):
+        raise RuntimeError("invalid_gateway_volume_directory")
     mount = Path("/data")
-    if not mount.is_dir() or mount.is_symlink() or not os.path.ismount(mount):
-        raise RuntimeError("staging_volume_not_mounted")
-    root = mount / "staging"
+    # os.path.ismount can miss same-device bind mounts in containers.
+    mounted = any(line.split()[4] == "/data" for line in Path("/proc/self/mountinfo").read_text().splitlines() if len(line.split())>4)
+    if not mount.is_dir() or mount.is_symlink() or not mounted:
+        raise RuntimeError("gateway_volume_not_mounted")
+    root = mount / name
     try:
         root.mkdir(mode=0o700)
         if os.getuid() == 0:
@@ -34,6 +38,9 @@ def persistent_staging_root():
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != 10001 or info.st_mode & 0o077:
         raise RuntimeError("unsafe_staging_directory")
     return root
+
+def persistent_staging_root():
+    return persistent_gateway_root("staging")
 
 def drop_privileges():
     if os.getuid() == 0:
