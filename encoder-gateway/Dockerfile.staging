@@ -1,0 +1,9 @@
+FROM bluenviron/mediamtx:1.15.6 AS media
+FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates openssl && rm -rf /var/lib/apt/lists/* && groupadd -g 10001 gateway && useradd -u 10001 -g 10001 -M gateway
+COPY --from=media /mediamtx /mediamtx
+WORKDIR /app
+COPY gateway.py control.py mediamtx.yml railway_staging.py /app/
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+USER 10001:10001
+ENTRYPOINT ["python3","/app/railway_staging.py"]
