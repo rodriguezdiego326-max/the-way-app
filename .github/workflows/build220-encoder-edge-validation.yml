@@ -1,0 +1,23 @@
+name: Build 220 encoder Edge Function validation
+on:
+  push:
+    branches:
+      - codex/build220-direct-church-audio
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  encoder-edge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck production entrypoint and all dependencies
+        run: deno check supabase/functions/church-live-feed-admin/index.ts
+      - name: Run deterministic encoder health logic
+        run: deno test supabase/functions/church-live-feed-admin/encoderHealth.test.ts
