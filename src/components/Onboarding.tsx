@@ -13,6 +13,7 @@ interface OnboardingProps {
  saving?:boolean;
  error?:string|null;
  existingProfile?:Profile|null;
+ onLanguageChoice?:(language:AppLanguage)=>void;
 }
 export interface OnboardingData {
  app_language:AppLanguage;
@@ -30,7 +31,7 @@ const seasons=[['Growing','Creciendo'],['Dry','Sequedad espiritual'],['Busy','Oc
 const familiarity=[['New to the Bible','Nuevo/a en la Biblia'],['Some familiarity','Algo de familiaridad'],['Comfortable','Familiarizado/a'],['Experienced','Con experiencia'],['Studied deeply','Estudio profundo']] as const;
 const depths=[['simple','Simple','Sencillo'],['study','Study','Estudio'],['deep_study','Deep study','Estudio profundo']] as const;
 const times=[5,7,10,15,20];
-export default function Onboarding({onComplete,saving,error,reminders,existingProfile=null}:OnboardingProps){
+export default function Onboarding({onComplete,saving,error,reminders,existingProfile=null,onLanguageChoice}:OnboardingProps){
  const {language}=useLanguage();
  const [step,setStep]=useState(0);
  const [data,setData]=useState(()=>initialSetup(language,existingProfile));
@@ -62,7 +63,7 @@ export default function Onboarding({onComplete,saving,error,reminders,existingPr
     <h1 className="font-serif text-4xl text-ivory-50">{tr('Welcome to SOLAPATH','Bienvenido a SOLAPATH')}</h1>
     <p className="text-ivory-400">{tr('Scripture for the road ahead. Begin with God’s Word, prayer and a daily walk at your own pace.','Escritura para el camino por delante. Comienza con la Palabra de Dios, la oración y una caminata diaria a tu propio ritmo.')}</p>
     <h2 className="font-serif text-xl text-ivory-100">{tr('Choose your language','Elige tu idioma')}</h2>
-    <div className="grid grid-cols-2 gap-3">{(['en','es'] as const).map(v=><button type="button" key={v} aria-pressed={data.app_language===v} disabled={saving} className={pickClass(data.app_language===v)} onClick={()=>update({app_language:v,preferred_translation:v===data.app_language?data.preferred_translation:v==='es'?'RV1909':'WEB'})}>{v==='en'?'English':'Español'}</button>)}</div>
+    <div className="grid grid-cols-2 gap-3">{(['en','es'] as const).map(v=><button type="button" key={v} aria-pressed={data.app_language===v} disabled={saving} className={pickClass(data.app_language===v)} onClick={()=>{onLanguageChoice?.(v);update({app_language:v,preferred_translation:v===data.app_language?data.preferred_translation:v==='es'?'RV1909':'WEB'});}}>{v==='en'?'English':'Español'}</button>)}</div>
     <p className="text-ivory-500 text-sm">{tr('You can change language and Bible preferences later.','Puedes cambiar el idioma y las preferencias bíblicas después.')}</p>
    </>}
    {step===1&&<>

@@ -215,6 +215,7 @@ function AppContent() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileLanguageError, setProfileLanguageError] = useState(false);
   const [profileLoadError, setProfileLoadError] = useState(false);
+  const [setupLanguage, setSetupLanguage] = useState<'en'|'es'|null>(null);
   const [askContext, setAskContext] = useState<string | AskHandoffContext | ChildAskedHandoff | SermonAskHandoff | null>(null);
   const [sermonAskRecordingId, setSermonAskRecordingId] = useState<string | null>(null);
   const [activeAskConversationId, setActiveAskConversationId] = useState<string | null>(null);
@@ -333,6 +334,7 @@ function AppContent() {
         if (event === 'SIGNED_OUT') clearSignInLanguage();
         setProfileLanguageError(false);
         setProfileLoadError(false);
+        setSetupLanguage(null);
         cancelOnboardingReminderWork();
         authGenerationRef.current++;
         setSession(null);
@@ -355,7 +357,7 @@ function AppContent() {
   }, []);
 
   const signedInUserId = session?.user?.id ?? null;
-  const reminders = useOnboardingReminders(signedInUserId, appState === 'onboarding', language);
+  const reminders = useOnboardingReminders(signedInUserId, appState === 'onboarding', setupLanguage ?? language);
   const [pendingPushActivityId, setPendingPushActivityId] = useState<string | null>(null);
   const refreshActivityRef = useRef(refreshActivity);
   refreshActivityRef.current = refreshActivity;
@@ -415,6 +417,7 @@ function AppContent() {
     clearSignInLanguage();
     setProfileLanguageError(false);
     setProfileLoadError(false);
+    setSetupLanguage(null);
     setPendingPushActivityId(null);
     await releaseOnboardingRemindersForSignOut(signedInUserId);
     await releasePushForSignOut();
@@ -603,7 +606,7 @@ function AppContent() {
   }
 
   if (appState === 'onboarding') {
-    return <Onboarding key={signedInUserId} existingProfile={profile} reminders={reminders} onComplete={handleOnboardingComplete} saving={onboardingSaving} error={onboardingError} />;
+    return <Onboarding key={signedInUserId} existingProfile={profile} onLanguageChoice={setSetupLanguage} reminders={reminders} onComplete={handleOnboardingComplete} saving={onboardingSaving} error={onboardingError} />;
   }
 
   // Optional introductory film; never intercept a completed profile at launch.

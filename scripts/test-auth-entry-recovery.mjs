@@ -20,5 +20,5 @@ const app=read('src/App.tsx');
 assert.ok(app.includes('profileLoading || profileLoadError || profileLanguageError || !session'));
 assert.ok(app.includes('if (profileLoadError && !profile)'));
 assert.ok(app.includes('if (gen === authGenerationRef.current) setProfileLoading(false);'));
-assert.ok(app.includes('setProfileLoadError(false);\n        cancelOnboardingReminderWork();'));
+assert.ok(app.includes('setProfileLoadError(false);\n        setSetupLanguage(null);\n        cancelOnboardingReminderWork();'));
 console.log('PASS: entry outcome decisions, localized errors, confirmation and profile retry source contracts');

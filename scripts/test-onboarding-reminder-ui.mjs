@@ -11,14 +11,15 @@ globalThis.window=dom.window; globalThis.document=dom.window.document;
 globalThis.HTMLElement=dom.window.HTMLElement;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createRoot}=await import('react-dom/client');
 const dir=fs.mkdtempSync('scripts/.reminder-ui-');
-await build({ stdin:{contents:`export { default as Card } from './src/components/OnboardingReminderCard.tsx'; export { default as Onboarding } from './src/components/Onboarding.tsx';`,resolveDir:process.cwd()},
+await build({ stdin:{contents:`export { default as Card } from './src/components/OnboardingReminderCard.tsx'; export { default as Onboarding } from './src/components/Onboarding.tsx'; export { default as Discovery } from './src/components/JourneyDiscoveryCard.tsx';`,resolveDir:process.cwd()},
  bundle:true,platform:'node',format:'esm',outfile:path.join(dir,'ui.mjs'),external:['react','react/jsx-runtime','lucide-react'],jsx:'automatic',
  plugins:[{name:'onboarding-context',setup(build){
    build.onResolve({filter:/^@\/lib\/(i18n|utils)$/},args=>({path:args.path,namespace:'mock'}));
+   build.onResolve({filter:/^@\/lib\/onboardingSetup$/},()=>({path:path.resolve('src/lib/onboardingSetup.ts')}));
    build.onLoad({filter:/.*/,namespace:'mock'},args=>({contents:args.path.endsWith('i18n')?`export function useLanguage(){return {language:globalThis.__reminderLanguage||'en',setLanguage:()=>{}}}`:'export function vibrate(){}',loader:'js'}));
  }}],
 });
-const {Card,Onboarding}=await import(pathToFileURL(path.resolve(dir,'ui.mjs')).href);
+const {Card,Onboarding,Discovery}=await import(pathToFileURL(path.resolve(dir,'ui.mjs')).href);
 after(()=>{fs.rmSync(dir,{recursive:true,force:true});dom.window.close();});
 function model(overrides={}){return{supported:true,view:'off',busy:false,enable:()=>{},withdraw:()=>{},retry:()=>{},...overrides};}
 async function mounted(element,run){const root=createRoot(document.getElementById('root'));try{await act(async()=>root.render(element));await run(root);}finally{await act(async()=>root.unmount());}}
@@ -76,5 +77,42 @@ test('card appears only on name step; reminder failure never disables Continue',
   assert.equal(button('Continue').disabled,false);
   await act(async()=>button('Continue').click());
   assert.ok(!document.querySelector('#setup-reminder-title'));assert.match(text(),/Begin walking in Scripture/);assert.equal(calls,0);
+ });
+});
+
+test('Spanish setup preserves incomplete profile and explicit memory choice',async()=>{
+ let saved,reminderCalls=0;
+ await mounted(React.createElement(Onboarding,{existingProfile:{display_name:'Prueba',preferred_translation:'WEB',theological_depth:'study',available_time_minutes:10,memory_enabled:false},reminders:model({enable:()=>reminderCalls++}),onComplete:v=>{saved=v;}}),async()=>{
+  await act(async()=>button('Español').click());
+  assert.match(text(),/Bienvenido a SOLAPATH/);
+  await act(async()=>button('Continuar').click());
+  assert.equal(document.querySelector('input[type=text]').value,'Prueba');
+  assert.ok(button('Personalizar más (opcional)'));
+  await act(async()=>button('Continuar').click());
+  assert.match(text(),/Comienza a caminar en la Escritura/);
+  assert.equal(document.querySelector('input[type=checkbox]').checked,false);
+  await act(async()=>button('Comienza tu camino').click());
+  assert.equal(saved.app_language,'es');
+  assert.equal(saved.preferred_translation,'RV1909');
+  assert.equal(saved.memory_enabled,false);
+  assert.equal(saved.available_time_minutes,10);
+  assert.equal(saved.theological_depth,'study');
+  assert.equal(reminderCalls,0);
+ });
+});
+test('journey and discovery navigate only on explicit user clicks',async()=>{
+ const destinations=[];
+ await mounted(React.createElement(Discovery,{profile:{available_time_minutes:10,theological_depth:'study'},onOpen:v=>destinations.push(v)}),async()=>{
+  assert.deepEqual(destinations,[]);
+  await act(async()=>button('Explore the first-week journey').click());
+  assert.match(text(),/10 min/);
+  assert.equal(document.querySelectorAll('button[aria-label^="Day "]').length,7);
+  await act(async()=>document.querySelector('button[aria-label="Day 3"]').click());
+  assert.match(text(),/Respond in prayer/);
+  await act(async()=>button('Open suggested feature').click());
+  assert.deepEqual(destinations,['prayer']);
+  await act(async()=>button('Discover SOLAPATH features').click());
+  await act(async()=>button('My Church').click());
+  assert.deepEqual(destinations,['prayer','my_church']);
  });
 });

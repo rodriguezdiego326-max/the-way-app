@@ -243,6 +243,39 @@ assert.equal(ok(await c.rpc('communication_global_status'),'final pause').paused
 console.log('PASS: real PostgREST reporting, retention review and reconciliation authorization');
 console.log('PASS: real PostgREST owner RPCs, service separation, audit attribution and production locks');
 
+// Exercise actual PostgREST ownership policies using the minimal disposable
+// fixture and the same guarded profile writes as the app. Production policies
+// were inspected read-only; no real accounts or transactional senders involved.
+sql(`alter table public.profiles add column life_stage text,add column season text,add column preferred_translation text,add column theological_depth text,add column available_time_minutes integer,add column bible_familiarity text,add column memory_enabled boolean not null default true,add column guide_completed_at timestamptz,add column ai_processing_consent boolean not null default false;
+ grant select,insert,update on public.profiles to authenticated;
+ create policy select_own_profile on public.profiles for select to authenticated using(auth.uid()=id);
+ create policy insert_own_profile on public.profiles for insert to authenticated with check(auth.uid()=id);
+ create policy update_own_profile on public.profiles for update to authenticated using(auth.uid()=id) with check(auth.uid()=id);`);
+const setupMember=withToken(memberMfa.token);
+const payload={display_name:'Synthetic setup',life_stage:null,season:null,preferred_translation:'WEB',theological_depth:'simple',available_time_minutes:7,bible_familiarity:null,memory_enabled:false,app_language:'en',onboarding_completed:true};
+const otherProfile=ok(await setupMember.from('profiles').select('id').eq('id',owner.id).maybeSingle(),'cross account read');
+assert.equal(otherProfile,null);
+const otherUpdate=ok(await setupMember.from('profiles').update(payload).eq('id',owner.id).eq('onboarding_completed',false).select('id').maybeSingle(),'cross account update');
+assert.equal(otherUpdate,null);
+denied(await setupMember.from('profiles').insert({...payload,id:owner.id}),'cross account insert');
+sql("update public.profiles set onboarding_completed=false,ai_processing_consent=true,guide_completed_at=now() where id='"+member.id+"';");
+const beforeSetup=ok(await setupMember.from('profiles').select('*').eq('id',member.id).maybeSingle(),'read incomplete');
+const completedSetup=ok(await setupMember.from('profiles').update(payload).eq('id',member.id).eq('onboarding_completed',false).select('*').maybeSingle(),'complete incomplete profile');
+assert.equal(completedSetup.onboarding_completed,true);
+assert.equal(completedSetup.memory_enabled,false);
+assert.equal(completedSetup.ai_processing_consent,true);
+assert.equal(completedSetup.guide_completed_at,beforeSetup.guide_completed_at);
+const secondSetup=ok(await setupMember.from('profiles').update({...payload,display_name:'Must not overwrite'}).eq('id',member.id).eq('onboarding_completed',false).select('*').maybeSingle(),'repeat conditional completion');
+assert.equal(secondSetup,null);
+assert.equal(ok(await setupMember.from('profiles').select('display_name').eq('id',member.id).single(),'preserved completed profile').display_name,'Synthetic setup');
+const fresh=await createAccount('new-setup',null);
+sql("delete from public.profiles where id='"+fresh.id+"';");
+const freshSaved=ok(await fresh.c.from('profiles').insert({...payload,id:fresh.id,guide_completed_at:null}).select('*').maybeSingle(),'new profile');
+assert.equal(freshSaved.id,fresh.id);
+assert.equal(freshSaved.ai_processing_consent,false);
+assert.equal(freshSaved.memory_enabled,false);
+console.log('PASS: real local PostgREST profile ownership and guarded onboarding recovery');
+
 // Prove the existing JWT cannot bypass real session revocation. Sign out
 // locally via real GoTrue; verify session removed rather than just clearing client state.
 ok(await owner.c.auth.signOut({scope:'global'}),'revoke owner session');
