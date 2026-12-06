@@ -113,6 +113,7 @@ jobs:
       - run: node scripts/test-auth-entry-recovery.mjs
       - run: node --test scripts/test-owner-library-and-family-layout.mjs
       - run: node --test scripts/test-church-encoder-health.mjs
+      - run: node --test scripts/test-custom-encoder-key-ui.mjs
       - run: node --test scripts/test-onboarding-setup.mjs scripts/test-onboarding-reminder-ui.mjs
       - run: npm run test:church-stream
       - run: npm run test:translation-measurement

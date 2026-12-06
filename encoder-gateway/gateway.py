@@ -126,8 +126,10 @@ class AuthHandler(BaseHTTPRequestHandler):
             result = authorized(request)
         except Exception:
             result = False
-        if TEST_MODE and isinstance(locals().get('request'), dict) and request.get('action') == 'publish':
-            print('TEST publish ' + ('allowed' if result else 'denied'), flush=True)
+        if TEST_MODE and isinstance(locals().get('request'), dict):
+            action = request.get('action')
+            if action in ('publish', 'read'):
+                print('TEST ' + action + ' ' + ('allowed' if result else 'denied'), flush=True)
         self.send_response(204 if result else 403)
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -136,12 +138,13 @@ def relay_command(path, destination):
     parse_path(path)
     return [
         "/usr/bin/ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
-        "-rtsp_transport", "tcp", "-rw_timeout", "10000000",
+        "-rtsp_transport", "tcp", "-timeout", "10000000",
+        "-analyzeduration", "1000000", "-probesize", "65536",
         "-i", "rtsp://127.0.0.1:8554/" + path,
         "-map", "0:a:0", "-vn", "-sn", "-dn", "-c:a", "aac",
         "-ac", "1", "-ar", "48000", "-b:a", "96k",
         "-f", "flv", "-flvflags", "no_duration_filesize",
-        *(["-tls_verify", "1", "-ca_file", "/etc/ssl/certs/ca-certificates.crt"] if destination.startswith("rtmps://") else []), destination,
+        *(["-tls_verify", "1", "-verifyhost", urlsplit(destination).hostname, "-ca_file", "/etc/ssl/certs/ca-certificates.crt"] if destination.startswith("rtmps://") else []), destination,
     ]
 
 def relay():
@@ -162,13 +165,17 @@ def relay():
             if stopped.is_set():
                 break
             argv = relay_command(path, load_route(path))
-            child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if TEST_MODE:
+                print('TEST relay started', flush=True)
+            child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=None if TEST_MODE else subprocess.DEVNULL)
             if stopped.is_set():
                 child.terminate()
             while child.poll() is None and not stopped.wait(.25):
                 pass
             if stopped.is_set():
                 break
+            if TEST_MODE:
+                print('TEST relay exited ' + str(child.returncode), flush=True)
             if attempt == 3 or stopped.wait(2 ** (attempt + 1)):
                 break
     finally:
@@ -248,7 +255,7 @@ def serve(config_path):
     if os.environ.get('GATEWAY_ENABLE_CONTROL') == '1' and not TEST_MODE:
         from control import start_control
         control_server = start_control()
-    child = subprocess.Popen(["/mediamtx", config_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    child = subprocess.Popen(["/mediamtx", config_path], stdout=None if TEST_MODE else subprocess.DEVNULL, stderr=None if TEST_MODE else subprocess.DEVNULL)
     def shutdown(*_):
         child.terminate()
     signal.signal(signal.SIGTERM, shutdown)
