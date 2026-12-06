@@ -1,0 +1,29 @@
+# Production-shaped configuration; not deployed. Only public ingress is RTMPS.
+logLevel: error
+authMethod: http
+authHTTPAddress: http://127.0.0.1:9091/auth
+authHTTPExclude: []
+api: no
+metrics: no
+pprof: no
+playback: no
+rtsp: yes
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp]
+rtmp: yes
+rtmpEncryption: strict
+rtmpsAddress: :1936
+rtmpServerKey: /run/gateway/tls/server.key
+rtmpServerCert: /run/gateway/tls/server.crt
+hls: no
+webrtc: no
+srt: no
+pathDefaults:
+  source: publisher
+  overridePublisher: no
+  record: no
+  maxReaders: 1
+paths:
+  "~^live/[0-9a-f-]{36}/[A-Za-z0-9_-]{24,128}$":
+    runOnReady: python3 /app/gateway.py relay
+    runOnReadyRestart: no
