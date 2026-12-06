@@ -79,8 +79,19 @@ jobs:
           test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select count(*) from supabase_migrations.schema_migrations where version='$version';")" = 1
           mkdir -p "$RUNNER_TEMP/build215-migration"
           cp "$migration" "$RUNNER_TEMP/build215-migration/"
-          apply "$repo/docs/security/communication-audit-names-candidate.sql"
-          apply "$repo/docs/security/communication-report-candidate.sql"
+          # Generate and apply the combined Build 216 file with its own tracked
+          # migration identity in the disposable Supabase environment.
+          supabase migration new --help >/dev/null
+          supabase migration new communication_build216_reporting
+          next_migration="$(find supabase/migrations -maxdepth 1 -name '*_communication_build216_reporting.sql' -print)"
+          test -n "$next_migration" && test -f "$next_migration"
+          python3 "$repo/scripts/assemble-build216-migration.py" > "$next_migration"
+          supabase migration up --local
+          supabase migration list --local
+          next_version="$(basename "$next_migration" | cut -d_ -f1)"
+          test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select count(*) from supabase_migrations.schema_migrations where version='$next_version';")" = 1
+          mkdir -p "$RUNNER_TEMP/build216-migration"
+          cp "$next_migration" "$RUNNER_TEMP/build216-migration/"
           apply "$repo/docs/security/communication-audit-checks.sql"
           docker exec "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
           sleep 3
@@ -92,5 +103,13 @@ jobs:
         with:
           name: build215-validated-migration
           path: ${{ runner.temp }}/build215-migration/*.sql
+          if-no-files-found: error
+          retention-days: 14
+      - name: Retain validated Build 216 migration candidate
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build216-validated-migration
+          path: ${{ runner.temp }}/build216-migration/*.sql
           if-no-files-found: error
           retention-days: 14

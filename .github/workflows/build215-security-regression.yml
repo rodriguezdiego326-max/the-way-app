@@ -57,8 +57,15 @@ jobs:
           test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d solapath_test -c "select to_regclass('private.communication_audit_events') is null and to_regclass('private.communication_global_control') is null and to_regclass('private.communication_owner_test_guard') is null and to_regprocedure('public.communication_global_status()') is null;")" = t
           echo "PASS: deliberate late failure rolled back all three candidate components"
           docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build215.sql
-          apply docs/security/communication-audit-names-candidate.sql
-          apply docs/security/communication-report-candidate.sql
+          python3 scripts/assemble-build216-migration.py > /tmp/build216.sql
+          python3 scripts/make-build215-rollback-probe.py /tmp/build216.sql /tmp/build216-rollback-probe.sql
+          if docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build216-rollback-probe.sql > /tmp/build216-rollback.log 2>&1; then
+            echo "Expected Build 216 late migration failure was not raised"; exit 1
+          fi
+          grep -q 'ERROR:.*build215_expected_rollback_probe' /tmp/build216-rollback.log
+          test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d solapath_test -c "select to_regclass('private.communication_reconciliation_reviews') is null and to_regprocedure('public.communication_admin_report()') is null and to_regprocedure('public.communication_reconciliation_queue()') is null and to_regprocedure('public.communication_reconciliation_record(text,uuid,text,text,boolean)') is null and to_regprocedure('private.communication_audit_owner_display_name(uuid)') is null and md5(pg_get_functiondef('public.communication_audit_history(text,text,uuid,timestamptz,timestamptz,bigint,integer)'::regprocedure))='d5d7795cc8a886e2512a22f22ff8a7d3' and (select paused from private.communication_global_control where singleton);")" = t
+          echo "PASS: Build 216 rollback restores Build 215 audit function and removes every new object"
+          apply /tmp/build216.sql
           apply docs/security/communication-audit-checks.sql
           apply docs/security/communication-integration-checks.sql
           apply docs/security/communication-audit-names-checks.sql
