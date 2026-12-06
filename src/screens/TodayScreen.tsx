@@ -29,6 +29,8 @@ import { localizeObservationPrompt, localizeReadingObjective, localizeWalkReason
 import PullToRefresh from '@/components/PullToRefresh';
 import { useLanguage } from '@/lib/i18n';
 
+import JourneyDiscoveryCard, { type DiscoveryDestination } from '@/components/JourneyDiscoveryCard';
+
 interface TodayScreenProps {
   profile: Profile | null;
   onStartWalk: (walk: Walk) => void;
@@ -36,6 +38,7 @@ interface TodayScreenProps {
   onContinueInAsk?: (handoff: AskHandoffContext) => void;
   onProfileUpdate?: () => void;
   onOpenProfile: () => void;
+  onDiscover?: (destination: DiscoveryDestination) => void;
 }
 
 const moods = [
@@ -49,7 +52,7 @@ const moods = [
   { id: 'unsure', emoji: '😕' },
 ];
 
-export default function TodayScreen({ profile, onStartWalk, onReadInApp, onContinueInAsk, onProfileUpdate, onOpenProfile }: TodayScreenProps) {
+export default function TodayScreen({ profile, onStartWalk, onReadInApp, onContinueInAsk, onProfileUpdate, onOpenProfile, onDiscover }: TodayScreenProps) {
   const { language } = useLanguage();
   const { ensureAiConsent, consentDialog } = useAiConsentGate(profile, onProfileUpdate);
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
@@ -747,7 +750,8 @@ function localizeReference(ref: string, translation: string): string {
         </div>
       </section>
 
-      <section className="relative z-20 mt-8 px-5 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
+      {profile && onDiscover && <div className="px-5 mt-5"><JourneyDiscoveryCard key={profile.id} profile={profile} onOpen={onDiscover}/></div>}
+      <section id="today-walk-start" className="relative z-20 mt-8 px-5 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
         <div className="flex items-center gap-2 mb-3 px-1">
           <BookOpen size={15} className="text-gold-500" />
           <p className="text-xs uppercase tracking-[0.18em] text-ivory-400 font-medium">{copy.readingLabel}</p>

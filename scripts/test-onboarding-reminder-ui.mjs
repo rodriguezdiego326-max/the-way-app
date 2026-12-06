@@ -75,6 +75,6 @@ test('card appears only on name step; reminder failure never disables Continue',
   });
   assert.equal(button('Continue').disabled,false);
   await act(async()=>button('Continue').click());
-  assert.ok(!document.querySelector('#setup-reminder-title'));assert.match(text(),/Life Context/);assert.equal(calls,0);
+  assert.ok(!document.querySelector('#setup-reminder-title'));assert.match(text(),/Begin walking in Scripture/);assert.equal(calls,0);
  });
 });

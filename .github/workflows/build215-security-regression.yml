@@ -107,6 +107,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:language
       - run: node scripts/test-auth-entry-recovery.mjs
+      - run: node --test scripts/test-onboarding-setup.mjs scripts/test-onboarding-reminder-ui.mjs
       - run: npm run test:church-stream
       - run: npm run test:translation-measurement
       - run: npm run test:church-choices

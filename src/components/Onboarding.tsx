@@ -1,389 +1,98 @@
 import { useState } from 'react';
 import OnboardingReminderCard from './OnboardingReminderCard';
 import type { ReminderCardModel } from '@/hooks/useOnboardingReminders';
-import { ChevronRight, Check } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
-import type { TheologicalDepth } from '@/lib/types';
+import type { Profile, TheologicalDepth } from '@/lib/types';
 import { useLanguage, type AppLanguage } from '@/lib/i18n';
+import { initialSetup } from '@/lib/onboardingSetup';
 
 interface OnboardingProps {
-  reminders: ReminderCardModel;
-  onComplete: (data: OnboardingData) => void;
-  saving?: boolean;
-  error?: string | null;
+ reminders:ReminderCardModel;
+ onComplete:(data:OnboardingData)=>void;
+ saving?:boolean;
+ error?:string|null;
+ existingProfile?:Profile|null;
 }
-
 export interface OnboardingData {
-  app_language: AppLanguage;
-  display_name: string;
-  life_stage: string;
-  season: string;
-  preferred_translation: string;
-  theological_depth: TheologicalDepth;
-  available_time_minutes: number;
-  bible_familiarity: string;
-  memory_enabled: boolean;
+ app_language:AppLanguage;
+ display_name:string;
+ life_stage:string;
+ season:string;
+ preferred_translation:string;
+ theological_depth:TheologicalDepth;
+ available_time_minutes:number;
+ bible_familiarity:string;
+ memory_enabled:boolean;
 }
-
-const lifeStages = [
-  'Student',
-  'Young adult',
-  'Married',
-  'Parent of young children',
-  'Parent of teens',
-  'Empty nest',
-  'Retired',
-];
-
-const seasons = [
-  'Growing',
-  'Dry',
-  'Busy',
-  'Grieving',
-  'New to faith',
-  'Returning to faith',
-  'Steady',
-];
-
-const familiarity = ['New to the Bible', 'Some familiarity', 'Comfortable', 'Experienced', 'Studied deeply'];
-
-const depthOptions: { value: TheologicalDepth; label: string; desc: string }[] = [
-  { value: 'simple', label: 'Simple', desc: 'Plain-language explanation' },
-  { value: 'study', label: 'Study', desc: 'Scripture, context, cross-references, doctrine' },
-  { value: 'deep_study', label: 'Deep Study', desc: 'Confessional, historical, original-language depth' },
-];
-
-const timeOptions = [5, 7, 10, 15, 20];
-
-export default function Onboarding({ onComplete, saving, error, reminders }: OnboardingProps) {
-  const { language, setLanguage } = useLanguage();
-  const [step, setStep] = useState(0);
-  const [data, setData] = useState<OnboardingData>({
-    app_language: language,
-    display_name: '',
-    life_stage: '',
-    season: '',
-    preferred_translation: language === 'es' ? 'RV1909' : 'WEB',
-    theological_depth: 'simple',
-    available_time_minutes: 7,
-    bible_familiarity: '',
-    memory_enabled: true,
-  });
-
-  const totalSteps = 7;
-  const isLast = step === totalSteps - 1;
-
-  const next = () => {
-    vibrate(8);
-    if (isLast) {
-      if (!saving) onComplete(data);
-    } else {
-      setStep((s) => s + 1);
-    }
-  };
-
-  const back = () => {
-    vibrate(8);
-    setStep((s) => Math.max(0, s - 1));
-  };
-
-  return (
-    <div className="app-container flex flex-col bg-ink-950 bg-parchment min-h-screen">
-      {/* Progress */}
-      <div className="flex items-center gap-1.5 px-6 pt-12 safe-top">
-        {Array.from({ length: totalSteps }).map((_, i) => (
-          <div
-            key={i}
-            className={`h-1 flex-1 rounded-full transition-all duration-500 ${
-              i <= step ? 'bg-gold-400/70' : 'bg-ink-700'
-            }`}
-          />
-        ))}
-      </div>
-
-      <div className="flex-1 flex flex-col justify-center px-6 py-8">
-        {step === 0 && (
-          <div className="animate-fade-in-up flex flex-col gap-6">
-            <div>
-              <p className="ui-label mb-3">Language</p>
-              <h2 className="font-serif text-4xl text-ivory-50 leading-tight">
-                Choose your language
-              </h2>
-              <p className="text-ivory-500 mt-2 text-sm">Elige tu idioma · You can change this anytime.</p>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {([
-                ['en', 'English'],
-                ['es', 'Español'],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => {
-                    vibrate(8);
-                    setLanguage(value);
-                    setData({
-                      ...data,
-                      app_language: value,
-                      preferred_translation: value === 'es' ? 'RV1909' : 'WEB',
-                    });
-                  }}
-                  className={`px-5 py-5 rounded-2xl border text-base font-medium transition-all no-tap-highlight ${
-                    data.app_language === value
-                      ? 'bg-gold-500/10 border-gold-500/40 text-ivory-50'
-                      : 'bg-ink-800/40 border-ink-700/40 text-ivory-300'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 1 && (
-          <div className="animate-fade-in-up flex flex-col gap-6">
-            <div>
-              <p className="ui-label mb-3">Welcome</p>
-              <h2 className="font-serif text-4xl text-ivory-50 leading-tight">
-                What may we call you?
-              </h2>
-            </div>
-            <input
-              autoFocus
-              type="text"
-              value={data.display_name}
-              onChange={(e) => setData({ ...data, display_name: e.target.value })}
-              onKeyDown={(e) => e.key === 'Enter' && next()}
-              placeholder="Your name"
-              className="input-field text-lg"
-            />
-            <OnboardingReminderCard model={reminders} language={language} />
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="animate-fade-in-up flex flex-col gap-6">
-            <div>
-              <p className="ui-label mb-3">Life Context</p>
-              <h2 className="font-serif text-4xl text-ivory-50 leading-tight">
-                What is your life stage?
-              </h2>
-            </div>
-            <div className="flex flex-col gap-2">
-              {lifeStages.map((stage) => (
-                <button
-                  key={stage}
-                  onClick={() => {
-                    vibrate(8);
-                    setData({ ...data, life_stage: stage });
-                  }}
-                  className={`flex items-center justify-between px-5 py-4 rounded-2xl border transition-all duration-200 no-tap-highlight ${
-                    data.life_stage === stage
-                      ? 'bg-gold-500/10 border-gold-500/40 text-ivory-50'
-                      : 'bg-ink-800/40 border-ink-700/40 text-ivory-300 hover:border-ink-600'
-                  }`}
-                >
-                  <span className="font-medium">{stage}</span>
-                  {data.life_stage === stage && <Check size={18} className="text-gold-300" />}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="animate-fade-in-up flex flex-col gap-6">
-            <div>
-              <p className="ui-label mb-3">Current Season</p>
-              <h2 className="font-serif text-4xl text-ivory-50 leading-tight">
-                How would you describe this season?
-              </h2>
-              <p className="text-ivory-500 mt-2 text-sm">This helps SOLAPATH walk with you gently.</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              {seasons.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => {
-                    vibrate(8);
-                    setData({ ...data, season: s });
-                  }}
-                  className={`flex items-center justify-between px-5 py-4 rounded-2xl border transition-all duration-200 no-tap-highlight ${
-                    data.season === s
-                      ? 'bg-gold-500/10 border-gold-500/40 text-ivory-50'
-                      : 'bg-ink-800/40 border-ink-700/40 text-ivory-300 hover:border-ink-600'
-                  }`}
-                >
-                  <span className="font-medium">{s}</span>
-                  {data.season === s && <Check size={18} className="text-gold-300" />}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 4 && (
-          <div className="animate-fade-in-up flex flex-col gap-6">
-            <div>
-              <p className="ui-label mb-3">Translation</p>
-              <h2 className="font-serif text-4xl text-ivory-50 leading-tight">
-                Preferred Bible translation?
-              </h2>
-              <p className="text-ivory-500 mt-2 text-sm">You can change this anytime.</p>
-            </div>
-            <div className="premium-card p-5">
-              <p className="text-ivory-100 font-medium">
-                {data.app_language === 'es' ? 'Reina-Valera 1909 (RV1909)' : 'World English Bible (WEB)'}
-              </p>
-              <p className="text-ivory-500 text-xs mt-2 leading-relaxed">
-                {data.app_language === 'es'
-                  ? 'La Escritura se mostrará en español. Cambiar el idioma de la aplicación también cambia la versión bíblica.'
-                  : 'Scripture will display in English. Changing the app language also changes the Bible version.'}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {step === 5 && (
-          <div className="animate-fade-in-up flex flex-col gap-6">
-            <div>
-              <p className="ui-label mb-3">Theological Depth</p>
-              <h2 className="font-serif text-4xl text-ivory-50 leading-tight">
-                How deep would you like to go?
-              </h2>
-            </div>
-            <div className="flex flex-col gap-2">
-              {depthOptions.map((opt) => (
-                <button
-                  key={opt.value}
-                  onClick={() => {
-                    vibrate(8);
-                    setData({ ...data, theological_depth: opt.value });
-                  }}
-                  className={`flex flex-col items-start gap-1 px-5 py-4 rounded-2xl border text-left transition-all duration-200 no-tap-highlight ${
-                    data.theological_depth === opt.value
-                      ? 'bg-gold-500/10 border-gold-500/40'
-                      : 'bg-ink-800/40 border-ink-700/40 hover:border-ink-600'
-                  }`}
-                >
-                  <span className={`font-medium ${data.theological_depth === opt.value ? 'text-ivory-50' : 'text-ivory-200'}`}>
-                    {opt.label}
-                  </span>
-                  <span className="text-sm text-ivory-500">{opt.desc}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 6 && (
-          <div className="animate-fade-in-up flex flex-col gap-6">
-            <div>
-              <p className="ui-label mb-3">Almost There</p>
-              <h2 className="font-serif text-4xl text-ivory-50 leading-tight">
-                A few final questions
-              </h2>
-            </div>
-
-            <div className="flex flex-col gap-4">
-              <div>
-                <label className="text-sm text-ivory-400 mb-2 block">Available devotional time</label>
-                <div className="flex flex-wrap gap-2">
-                  {timeOptions.map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => {
-                        vibrate(8);
-                        setData({ ...data, available_time_minutes: t });
-                      }}
-                      className={`px-4 py-2.5 rounded-xl border text-sm font-medium transition-all no-tap-highlight ${
-                        data.available_time_minutes === t
-                          ? 'bg-gold-500/10 border-gold-500/40 text-ivory-50'
-                          : 'bg-ink-800/40 border-ink-700/40 text-ivory-300'
-                      }`}
-                    >
-                      {t} min
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-sm text-ivory-400 mb-2 block">Bible familiarity</label>
-                <div className="flex flex-col gap-1.5">
-                  {familiarity.map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => {
-                        vibrate(8);
-                        setData({ ...data, bible_familiarity: f });
-                      }}
-                      className={`px-4 py-3 rounded-xl border text-sm font-medium transition-all text-left no-tap-highlight ${
-                        data.bible_familiarity === f
-                          ? 'bg-gold-500/10 border-gold-500/40 text-ivory-50'
-                          : 'bg-ink-800/40 border-ink-700/40 text-ivory-300'
-                      }`}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="premium-card p-4 mt-2">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-ivory-100 font-medium text-sm">Remember my context</p>
-                    <p className="text-ivory-500 text-xs mt-1 leading-relaxed">
-                      SOLAPATH can remember your season, goals, and reflections to walk with you more personally. You control everything it remembers — and can forget it anytime.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      vibrate(10);
-                      setData({ ...data, memory_enabled: !data.memory_enabled });
-                    }}
-                    className={`relative w-12 h-7 rounded-full transition-all duration-300 shrink-0 ${
-                      data.memory_enabled ? 'bg-gold-500/40' : 'bg-ink-700'
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-1 w-5 h-5 rounded-full bg-ivory-100 transition-all duration-300 ${
-                        data.memory_enabled ? 'left-6' : 'left-1'
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Nav */}
-      <div className="flex flex-col gap-2 px-6 pb-10 safe-bottom">
-        {error && isLast && (
-          <p className="text-error text-sm text-center animate-fade-in">{error}</p>
-        )}
-        <div className="flex items-center justify-between">
-          {step > 0 ? (
-            <button onClick={back} className="btn-ghost" disabled={saving}>
-              Back
-            </button>
-          ) : (
-            <span />
-          )}
-          <button
-            onClick={next}
-            className="btn-primary"
-            disabled={(step === 1 && !data.display_name.trim()) || saving}
-          >
-            {saving ? 'Starting...' : isLast ? 'Begin' : 'Continue'}
-            {!saving && <ChevronRight size={18} />}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+const stages=[['Student','Estudiante'],['Young adult','Adulto joven'],['Married','Casado/a'],['Parent of young children','Padre o madre de niños pequeños'],['Parent of teens','Padre o madre de adolescentes'],['Empty nest','Nido vacío'],['Retired','Jubilado/a']] as const;
+const seasons=[['Growing','Creciendo'],['Dry','Sequedad espiritual'],['Busy','Ocupado/a'],['Grieving','En duelo'],['New to faith','Nuevo/a en la fe'],['Returning to faith','Regresando a la fe'],['Steady','Estable']] as const;
+const familiarity=[['New to the Bible','Nuevo/a en la Biblia'],['Some familiarity','Algo de familiaridad'],['Comfortable','Familiarizado/a'],['Experienced','Con experiencia'],['Studied deeply','Estudio profundo']] as const;
+const depths=[['simple','Simple','Sencillo'],['study','Study','Estudio'],['deep_study','Deep study','Estudio profundo']] as const;
+const times=[5,7,10,15,20];
+export default function Onboarding({onComplete,saving,error,reminders,existingProfile=null}:OnboardingProps){
+ const {language}=useLanguage();
+ const [step,setStep]=useState(0);
+ const [data,setData]=useState(()=>initialSetup(language,existingProfile));
+ const [personalize,setPersonalize]=useState(false);
+ const es=data.app_language==='es';
+ const tr=(en:string,sp:string)=>es?sp:en;
+ const update=(patch:Partial<OnboardingData>)=>setData(old=>({...old,...patch}));
+ const next=()=>{
+  if(saving||(step===1&&!data.display_name.trim()))return;
+  vibrate(8);
+  if(step===2){if(data.display_name.trim())onComplete(data);}
+  else setStep(s=>s+1);
+ };
+ const pickClass=(chosen:boolean)=>'px-3 py-3 rounded-xl border text-sm '+(chosen?'bg-gold-500/10 border-gold-500/40 text-ivory-50':'bg-ink-800/40 border-ink-700/40 text-ivory-300');
+ function optionalChoice(label:string,value:string,options:readonly (readonly [string,string])[],change:(v:string)=>void){
+  return <label className="block text-sm text-ivory-300">{label}<select disabled={saving} className="input-field w-full mt-2" value={value} onChange={e=>change(e.target.value)}>
+   <option value="">{tr('Prefer not to say','Prefiero no responder')}</option>
+   {value&&!options.some(([v])=>v===value)&&<option value={value}>{value}</option>}
+   {options.map(([v,sp])=><option key={v} value={v}>{es?sp:v}</option>)}
+  </select></label>;
+ }
+ return <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
+  <header className="px-6 pt-12 pb-3 safe-top shrink-0 space-y-2">
+   <p className="ui-label">{tr('Your setup','Tu configuración')} · {step+1}/3</p>
+   <div className="flex gap-1.5" aria-hidden="true">{[0,1,2].map(i=><div key={i} className={'h-1 flex-1 rounded-full '+(i<=step?'bg-gold-400/70':'bg-ink-700')}/>)}</div>
+  </header>
+  <main className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5" key={step}>
+   {step===0&&<>
+    <h1 className="font-serif text-4xl text-ivory-50">{tr('Welcome to SOLAPATH','Bienvenido a SOLAPATH')}</h1>
+    <p className="text-ivory-400">{tr('Scripture for the road ahead. Begin with God’s Word, prayer and a daily walk at your own pace.','Escritura para el camino por delante. Comienza con la Palabra de Dios, la oración y una caminata diaria a tu propio ritmo.')}</p>
+    <h2 className="font-serif text-xl text-ivory-100">{tr('Choose your language','Elige tu idioma')}</h2>
+    <div className="grid grid-cols-2 gap-3">{(['en','es'] as const).map(v=><button type="button" key={v} aria-pressed={data.app_language===v} disabled={saving} className={pickClass(data.app_language===v)} onClick={()=>update({app_language:v,preferred_translation:v===data.app_language?data.preferred_translation:v==='es'?'RV1909':'WEB'})}>{v==='en'?'English':'Español'}</button>)}</div>
+    <p className="text-ivory-500 text-sm">{tr('You can change language and Bible preferences later.','Puedes cambiar el idioma y las preferencias bíblicas después.')}</p>
+   </>}
+   {step===1&&<>
+    <h1 className="font-serif text-3xl text-ivory-50">{tr('Your discipleship journey','Tu camino de discipulado')}</h1>
+    <label className="block text-ivory-200 text-sm">{tr('What may we call you?','¿Cómo podemos llamarte?')}<input type="text" className="input-field w-full mt-2" value={data.display_name} maxLength={100} autoComplete="nickname" disabled={saving} onChange={e=>update({display_name:e.target.value})} placeholder={tr('Your name','Tu nombre')}/></label>
+    <p className="text-ivory-300 text-sm">{tr('How much time would you like to set aside?','¿Cuánto tiempo te gustaría dedicar?')}</p>
+    <div className="flex flex-wrap gap-2">{times.map(t=><button key={t} type="button" disabled={saving} aria-pressed={t===data.available_time_minutes} className={pickClass(t===data.available_time_minutes)} onClick={()=>update({available_time_minutes:t})}>{t} min</button>)}</div>
+    <button type="button" disabled={saving} aria-expanded={personalize} className="btn-secondary w-full" onClick={()=>setPersonalize(v=>!v)}>{personalize?tr('Hide optional personalization','Ocultar personalización opcional'):tr('Personalize more (optional)','Personalizar más (opcional)')}</button>
+    {personalize&&<div className="space-y-4 premium-card p-4">
+     {optionalChoice(tr('Life stage','Etapa de vida'),data.life_stage,stages,v=>update({life_stage:v}))}
+     {optionalChoice(tr('Current season','Temporada actual'),data.season,seasons,v=>update({season:v}))}
+     {optionalChoice(tr('Bible familiarity','Familiaridad con la Biblia'),data.bible_familiarity,familiarity,v=>update({bible_familiarity:v}))}
+     <label className="block text-sm text-ivory-300">{tr('Study depth','Profundidad de estudio')}<select disabled={saving} className="input-field w-full mt-2" value={data.theological_depth} onChange={e=>update({theological_depth:e.target.value as TheologicalDepth})}>{depths.map(([v,en,sp])=><option key={v} value={v}>{tr(en,sp)}</option>)}</select></label>
+    </div>}
+    <p className="text-ivory-500 text-xs">{tr('Personalization is optional. You can edit your Life & Faith Profile later.','La personalización es opcional. Puedes editar tu perfil de vida y fe después.')}</p>
+    <OnboardingReminderCard model={reminders} language={data.app_language}/>
+   </>}
+   {step===2&&<>
+    <h1 className="font-serif text-3xl text-ivory-50">{tr('Begin walking in Scripture','Comienza a caminar en la Escritura')}</h1>
+    <p className="text-ivory-400 text-sm">{tr('Your daily walk is ready to begin. Choose how SOLAPATH remembers your context.','Tu caminata diaria está lista para comenzar. Elige cómo SOLAPATH recuerda tu contexto.')}</p>
+    <label className="premium-card p-4 flex items-start gap-3"><input type="checkbox" checked={data.memory_enabled} disabled={saving} onChange={e=>update({memory_enabled:e.target.checked})}/><span><span className="block font-medium text-ivory-100">{tr('Remember my context (optional)','Recordar mi contexto (opcional)')}</span><span className="block mt-2 text-ivory-400 text-xs">{tr('You can use SOLAPATH without memory. You can review, disable or delete remembered context in Privacy settings. AI processing permission is requested separately when needed.','Puedes usar SOLAPATH sin memoria. Puedes revisar, desactivar o eliminar el contexto recordado en Privacidad. El permiso para procesamiento con IA se solicita por separado cuando sea necesario.')}</span></span></label>
+    <div className="premium-card p-4 space-y-2 text-sm text-ivory-300"><p>{tr('Bible translation','Traducción bíblica')}: {data.preferred_translation==='RV1909'?'Reina-Valera 1909 (RV1909)':'World English Bible (WEB)'}</p><p>{tr('Devotional time','Tiempo devocional')}: {data.available_time_minutes} min</p><p className="text-ivory-500 text-xs">{tr('You can watch the introduction and explore the guide later.','Puedes ver la introducción y explorar la guía después.')}</p></div>
+   </>}
+  </main>
+  <footer className="shrink-0 px-6 pt-3 pb-5 safe-bottom space-y-2 bg-ink-950">
+   {error&&step===2&&<p role="alert" className="text-error text-sm">{error}</p>}
+   <div className="flex items-center justify-between gap-3">
+    {step>0?<button type="button" className="btn-secondary" disabled={saving} onClick={()=>setStep(s=>Math.max(0,s-1))}>{tr('Back','Atrás')}</button>:<span/>}
+    <button type="button" className="btn-primary" disabled={saving||(step>0&&!data.display_name.trim())} onClick={next}>{saving?tr('Saving…','Guardando…'):step===2?tr('Begin your journey','Comienza tu camino'):tr('Continue','Continuar')}{!saving&&<ChevronRight size={18}/>}</button>
+   </div>
+  </footer>
+ </div>;
 }

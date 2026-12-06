@@ -6,6 +6,7 @@ import type { Profile, Walk } from '@/lib/types';
 import type { OnboardingData } from '@/components/Onboarding';
 import SplashScreen from '@/components/SplashScreen';
 import Onboarding from '@/components/Onboarding';
+import { finishSetup } from '@/lib/onboardingSetup';
 import BottomNav, { type Tab } from '@/components/BottomNav';
 import OverlayHomeButton from '@/components/OverlayHomeButton';
 import TodayScreen from '@/screens/TodayScreen';
@@ -304,9 +305,7 @@ function AppContent() {
         setAppState('onboarding');
       } else {
         setAppState('app');
-        if (!loadedProfile.guide_completed_at) {
-          setOverlay({ type: 'app_guide' });
-        }
+        // Intro and full guide are available on Today and Explore, never a launch gate.
       }
     } else {
       clearSignInLanguage();
@@ -337,6 +336,7 @@ function AppContent() {
         cancelOnboardingReminderWork();
         authGenerationRef.current++;
         setSession(null);
+        setAppState('app');
         setProfile(null);
         setProfileLoading(false);
         setAuthLoading(false);
@@ -422,6 +422,7 @@ function AppContent() {
     setProfileLoading(false);
     setAuthLoading(false);
     setSession(null);
+    setAppState('app');
     setProfile(null);
     setOverlay({ type: 'none' });
     setActiveTab('today');
@@ -432,74 +433,51 @@ function AppContent() {
   const [onboardingSaving, setOnboardingSaving] = useState(false);
   const [onboardingError, setOnboardingError] = useState<string | null>(null);
 
+  const onboardingLock = useRef(false);
   async function handleOnboardingComplete(data: OnboardingData) {
-    if (onboardingSaving) return;
+    if (onboardingLock.current || onboardingSaving) return;
+    const userId = session?.user?.id;
+    const gen = authGenerationRef.current;
+    const current = () => gen === authGenerationRef.current;
+    const fail = () => setOnboardingError(data.app_language === 'es' ? 'No se pudo confirmar el perfil. Verifica tu conexión e inténtalo de nuevo.' : 'Could not confirm your profile. Check your connection and try again.');
+    if (!userId) { fail(); return; }
+    onboardingLock.current = true;
     setOnboardingSaving(true);
     setOnboardingError(null);
-
-    const userId = session?.user?.id;
-    if (!userId) {
+    try {
+      const created = await finishSetup({
+        read: async () => {
+          const r = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+          return { data: r.data as Profile | null, error: r.error };
+        },
+        insert: async payload => {
+          const r = await supabase.from('profiles').insert({ ...payload, id: userId, guide_completed_at: null }).select('*').maybeSingle();
+          return { data: r.data as Profile | null, error: r.error };
+        },
+        updateIncomplete: async payload => {
+          const r = await supabase.from('profiles').update(payload).eq('id', userId).eq('onboarding_completed', false).select('*').maybeSingle();
+          return { data: r.data as Profile | null, error: r.error };
+        },
+      }, userId, data, current);
+      if (!current()) return;
+      // Profile preferences are sufficient. Do not create duplicate memory
+      // copies, change AI consent, or call the welcome sender here.
+      const savedLanguage = created.app_language === 'es' ? 'es' : 'en';
+      const savedTranslation: BibleTranslation = created.preferred_translation === 'RV1909' || created.preferred_translation === 'WEB' ? created.preferred_translation : savedLanguage === 'es' ? 'RV1909' : 'WEB';
+      clearSignInLanguage();
+      setProfile(created);
+      setAppState('app');
+      setActiveTab('today');
+      setOverlay({ type: 'none' });
+      setGlobalTranslation(savedTranslation);
+      setLanguage(savedLanguage);
+      try { localStorage.setItem('solapath_translation', savedTranslation); } catch { /* preference already saved on profile */ }
+    } catch {
+      if (current()) fail();
+    } finally {
+      onboardingLock.current = false;
       setOnboardingSaving(false);
-      setOnboardingError('Could not identify your account. Please sign in again.');
-      return;
     }
-
-    const { data: created, error: insertError } = await supabase
-      .from('profiles')
-      .insert({
-        id: userId,
-        display_name: data.display_name || null,
-        life_stage: data.life_stage || null,
-        season: data.season || null,
-        preferred_translation: data.preferred_translation,
-        theological_depth: data.theological_depth,
-        available_time_minutes: data.available_time_minutes,
-        bible_familiarity: data.bible_familiarity || null,
-        memory_enabled: data.memory_enabled,
-        app_language: data.app_language,
-        guide_completed_at: null,
-        onboarding_completed: true,
-      })
-      .select('*')
-      .single();
-
-    if (insertError || !created) {
-      console.error('[App] handleOnboardingComplete insert failed', insertError);
-      setOnboardingSaving(false);
-      setOnboardingError('Could not save your profile. Please check your connection and try again.');
-      return;
-    }
-
-    if (data.memory_enabled) {
-      const memories = [
-        { category: 'life_stage', content: data.life_stage, source: 'onboarding' as const, user_id: userId },
-        { category: 'preference', content: `Current season: ${data.season}`, source: 'onboarding' as const, user_id: userId },
-        { category: 'preference', content: `Preferred translation: ${data.preferred_translation}`, source: 'onboarding' as const, user_id: userId },
-        { category: 'preference', content: `Bible familiarity: ${data.bible_familiarity}`, source: 'onboarding' as const, user_id: userId },
-        { category: 'preference', content: `Available devotional time: ${data.available_time_minutes} minutes`, source: 'onboarding' as const, user_id: userId },
-      ].filter((m) => m.content);
-
-      if (memories.length > 0) {
-        const { error: memError } = await supabase.from('memories').insert(memories);
-        if (memError) {
-          console.error('[App] memory insert failed', memError);
-        }
-      }
-    }
-
-    const onboardingTranslation: BibleTranslation =
-      data.preferred_translation === 'RV1909' || data.preferred_translation === 'WEB'
-        ? data.preferred_translation
-        : data.app_language === 'es' ? 'RV1909' : 'WEB';
-    setGlobalTranslation(onboardingTranslation);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('solapath_translation', onboardingTranslation);
-    }
-    setLanguage(data.app_language);
-    setProfile(created as Profile);
-    setAppState('app');
-    setOverlay({ type: 'purpose_film' });
-    setOnboardingSaving(false);
   }
 
   async function handleGuideComplete() {
@@ -625,14 +603,13 @@ function AppContent() {
   }
 
   if (appState === 'onboarding') {
-    return <Onboarding key={signedInUserId} reminders={reminders} onComplete={handleOnboardingComplete} saving={onboardingSaving} error={onboardingError} />;
+    return <Onboarding key={signedInUserId} existingProfile={profile} reminders={reminders} onComplete={handleOnboardingComplete} saving={onboardingSaving} error={onboardingError} />;
   }
 
-  // Only the successful initial profile save opens the film. Returning users
-  // retain the existing guide-resume behavior and can replay the film in Help.
+  // Optional introductory film; never intercept a completed profile at launch.
   if (overlay.type === 'purpose_film' && profile) {
     const filmLanguage = profile.app_language === 'es' ? 'es' : 'en';
-    const continueToGuide = () => setOverlay({ type: 'app_guide' });
+    const closeFilm = () => setOverlay({ type: 'none' });
     return (
       <ErrorBoundary>
         <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col safe-top safe-bottom">
@@ -640,8 +617,8 @@ function AppContent() {
             src={PURPOSE_FILM_SOURCES[filmLanguage]}
             title={filmLanguage === 'es' ? '¿Qué es SOLAPATH?' : 'What is SOLAPATH?'}
             autoPlay
-            onEnded={continueToGuide}
-            onBack={continueToGuide}
+            onEnded={closeFilm}
+            onBack={closeFilm}
             backLabel={filmLanguage === 'es' ? 'Omitir' : 'Skip'}
           />
         </div>
@@ -654,7 +631,7 @@ function AppContent() {
       <ErrorBoundary>
         <AppGuideScreen
           onFinish={() => void handleGuideComplete()}
-          onClose={() => void handleGuideComplete()}
+          onClose={() => setOverlay({ type: 'none' })}
         />
       </ErrorBoundary>
     );
@@ -1249,6 +1226,11 @@ function AppContent() {
         <TodayScreen
           profile={profile}
           onOpenProfile={() => setOverlay({ type: 'profile_hub' })}
+          onDiscover={destination => {
+            if (destination === 'walk') { document.getElementById('today-walk-start')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+            if (destination === 'bible' || destination === 'ask' || destination === 'prayer') { if (destination === 'ask') setAskContext(null); setActiveTab(destination); return; }
+            if (destination === 'family' || destination === 'together' || destination === 'my_church' || destination === 'reach' || destination === 'app_guide' || destination === 'purpose_film') setOverlay({ type: destination });
+          }}
           onProfileUpdate={handleProfileUpdate}
           onStartWalk={handleStartWalk}
           onReadInApp={handleReadInApp}
