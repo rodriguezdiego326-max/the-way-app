@@ -1,0 +1,71 @@
+name: Build 215 isolated security regression
+on:
+  push:
+    branches:
+      - codex/build215-campaign-audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: solapath_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d solapath_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply fixture and original communication migrations
+        env:
+          TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          apply() { echo "Applying $1"; docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < "$1"; }
+          apply docs/security/communication-ci-fixture.sql
+          for file in supabase/migrations/*_communication_*.sql; do apply "$file"; done
+      - name: Install candidates and run isolated regression
+        env:
+          TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          apply() { echo "Applying $1"; docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < "$1"; }
+          apply docs/security/communication-audit-candidate.sql
+          apply docs/security/communication-pause-candidate.sql
+          apply docs/security/communication-duplicate-guard-candidate.sql
+          apply docs/security/communication-audit-checks.sql
+          apply docs/security/communication-integration-checks.sql
+  app-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:language
+      - run: npm run test:church-stream
+      - run: npm run test:translation-measurement
+      - run: npm run test:church-choices
+      - run: npm run test:church-membership
+      - run: npm run test:founding-churches
+      - run: npm run test:apple-sandbox
+      - run: npm run build:web
+      - run: npm run build:sender
