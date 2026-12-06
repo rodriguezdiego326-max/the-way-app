@@ -38,7 +38,7 @@ function setup(source = fixtureSource, canManage = true, language = 'en') {
   const fixture = { data: { source: structuredClone(source), revision: 1, canManage }, opened: [], calls: [], stopCount: 0,
     async request(churchId, action, values) {
       fixture.calls.push({ churchId, action, values });
-      if (action === 'save') fixture.data = { ...fixture.data, revision: 2, source: { ...fixtureSource, label: values.label, sourceUrl: values.sourceUrl, watchUrl: values.sourceUrl } };
+      if (action === 'save') fixture.data = { ...fixture.data, revision: 2, source: { ...fixtureSource, label: values.label, sourceUrl: values.sourceUrl, watchUrl: values.sourceUrl, ...(values.playbackAccess ? {playbackAccess:values.playbackAccess,kind:'hls',provider:'Mux',watchUrl:null,sourceUrl:undefined}: {}) } };
       if (action === 'start') fixture.data.source = { ...fixture.data.source, state: 'blocked', error: 'youtube_playback_manifest_unavailable' };
       return { data: structuredClone(fixture.data), error: null };
     },
@@ -119,4 +119,17 @@ test('Spanish mode renders the new saved-link and restricted-provider messages',
   assert.ok(document.body.textContent.includes('Tu enlace de YouTube está guardado'));
   assert.equal(document.body.textContent.includes('Translation unavailable'), false);
   assert.equal(document.querySelector('label').textContent, 'Nombre de la transmisión');
+});
+
+test('signed playback option sends only the entered provider credentials, masks token and clears it after save',async()=>{
+ const fixture=setup(null);await mount();
+ const select=document.querySelector('select');
+ await act(async()=>{select.value='mux_signed';select.dispatchEvent(new window.Event('change',{bubbles:true}));});
+ const inputs=document.querySelectorAll('input'),setValue=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+ assert.equal(inputs[2].type,'password');
+ await act(async()=>{setValue.call(inputs[1],'fixtureID');inputs[1].dispatchEvent(new window.Event('input',{bubbles:true}));setValue.call(inputs[2],'abc.def.ghi');inputs[2].dispatchEvent(new window.Event('input',{bubbles:true}));});
+ await click('Save stream link');const save=fixture.calls.find(c=>c.action==='save');
+ assert.equal(save.values.playbackAccess,'mux_signed');assert.equal(save.values.playbackId,'fixtureID');assert.equal(save.values.playbackToken,'abc.def.ghi');assert.equal(save.values.sourceUrl,undefined);
+ assert.equal(document.querySelector('input[type=password]').value,'');
+ assert.ok(document.body.textContent.includes('Saved playback credentials are hidden'));
 });

@@ -243,3 +243,39 @@ test('all shared stream messages and static panel labels have Spanish translatio
   for (const key of messages) assert.ok(keys.has(key), `Spanish translation missing: ${key}`);
   assert.ok(churchStreamMessage('youtube_playback_manifest_unavailable').includes('link is saved'));
 });
+
+test('signed playback accepts only a supported provider credential shape and fixed receiving host', async()=>{
+ const {muxSignedPlaybackUrl}=await load('shared/churchPlaybackAccess.ts');
+ assert.equal(muxSignedPlaybackUrl('fixtureID','abc.def.ghi'),'https://stream.mux.com/fixtureID.m3u8?token=abc.def.ghi');
+ for(const [id,token] of [['https://evil.example','abc.def.ghi'],['id','ordinary-publishing-key'],['id','abc.def.ghi&other=secret'],['id/path','abc.def.ghi'],['id','a'.repeat(3501)]])assert.throws(()=>muxSignedPlaybackUrl(id,token),/invalid_playback_credentials/);
+});
+test('protected receive source is authorized, private and never echoed in status even to leaders',async()=>{
+ reset();
+ const values={playbackAccess:'mux_signed',playbackId:'fixtureID',playbackToken:'abc.def.ghi',label:'Authorized service'};
+ role=null; assert.equal((await request('save',values)).status,403);
+ role='PASTOR';
+ assert.equal((await request('save',{...values,playbackToken:'ordinary-publishing-key'})).data.error,'invalid_playback_credentials');
+ assert.equal((await request('save',{...values,playbackAccess:'arbitrary'})).data.error,'unsupported_playback_access');
+ assert.equal(row.config,null);
+ const saved=await request('save',values);
+ assert.equal(saved.status,200);
+ assert.equal(row.config.url,'https://stream.mux.com/fixtureID.m3u8?token=abc.def.ghi');
+ assert.equal(saved.data.source.playbackAccess,'mux_signed');
+ for(const currentRole of ['PASTOR',null]){
+   role=currentRole;
+   const view=await request('get');
+   assert.equal(view.data.source.sourceUrl,undefined);
+   assert.equal(view.data.source.watchUrl,null);
+   assert.ok(!JSON.stringify(view.data).includes(values.playbackToken));
+ }
+ role='PASTOR';
+ const previousFetch=globalThis.fetch;globalThis.fetch=async url=>{assert.equal(String(url),row.config.url);return playlist('#EXTM3U\n#EXTINF:4\nsegment.ts');};
+ try{
+   const started=await request('start');
+   assert.equal(started.data.source.canListen,false);
+   assert.equal(calls.find(c=>Array.isArray(c)&&c[0]==='createIngress')[2].url,row.config.url);
+   assert.ok(!JSON.stringify(started.data).includes(values.playbackToken));
+   assert.equal((await request('save',values)).status,409);
+   await request('stop');await request('remove');assert.equal(row.config,null);
+ }finally{globalThis.fetch=previousFetch;}
+});

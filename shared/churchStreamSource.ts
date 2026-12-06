@@ -1,8 +1,10 @@
 export type StreamKind = 'youtube' | 'web' | 'hls' | 'media';
 export type StreamState = 'saved' | 'connecting' | 'live' | 'blocked' | 'offline' | 'error';
 export type StreamHint = 'auto' | 'direct';
+export type PlaybackAccess = 'mux_signed';
 export interface StreamConfig {
   url: string;
+  playbackAccess?: PlaybackAccess;
   kind: StreamKind;
   provider: string;
   label: string;
@@ -16,6 +18,7 @@ export interface ChurchStreamSource {
   label: string;
   watchUrl: string | null;
   sourceUrl?: string;
+  playbackAccess?: PlaybackAccess;
   sourceLanguage: 'en' | 'es';
   targetLanguage: 'en' | 'es';
   state: StreamState;
@@ -73,6 +76,8 @@ export function classifyStreamUrl(input: string, hint: StreamHint = 'auto') {
 
 export function churchStreamMessage(code: string | null | undefined): string {
   switch (code) {
+    case 'invalid_playback_credentials': return 'Enter a valid playback ID and signed playback token, not a publishing key.';
+    case 'unsupported_playback_access': return 'This playback credential type is not supported.';
     case 'invalid_youtube_url': return 'Enter a valid YouTube Live URL.';
     case 'invalid_stream_url':
     case 'public_https_required':

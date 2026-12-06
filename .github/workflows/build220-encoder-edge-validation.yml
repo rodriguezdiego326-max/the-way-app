@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - codex/build220-direct-church-audio
+      - codex/build221-external-feed
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,5 +20,7 @@ jobs:
           deno-version: v2.9.8
       - name: Typecheck production entrypoint and all dependencies
         run: deno check --node-modules-dir=auto supabase/functions/church-live-feed-admin/index.ts
+      - name: Typecheck receive-existing-feed backend
+        run: deno check --node-modules-dir=auto supabase/functions/church-stream-source/index.ts
       - name: Run deterministic encoder health logic
         run: deno test --node-modules-dir=auto supabase/functions/church-live-feed-admin/encoderHealth.test.ts

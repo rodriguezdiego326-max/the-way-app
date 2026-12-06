@@ -8,6 +8,7 @@ on:
       - codex/build218-user-activation
       - codex/build219-interface-refinement
       - codex/build220-direct-church-audio
+      - codex/build221-external-feed
   workflow_dispatch:
 permissions:
   contents: read

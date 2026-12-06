@@ -325,7 +325,7 @@ export default function ChurchLiveTranslationScreen({
           ) : (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4" role="group" aria-label={t('Connection method')}>
-                <button type="button" className={selectedButton(connectionMode === 'link')} onClick={() => { void handleStopListening(); setConnectionMode('link'); }}>{t('Stream link')}</button>
+                <button type="button" className={selectedButton(connectionMode === 'link')} onClick={() => { void handleStopListening(); setConnectionMode('link'); }}>{t('Receive existing feed')}</button>
                 <button type="button" className={selectedButton(connectionMode === 'pair')} onClick={() => { void handleStopListening(); setConnectionMode('pair'); }}>{t('Pair church audio')}</button>
                 <button type="button" className={selectedButton(connectionMode === 'equipment')} onClick={() => setConnectionMode('equipment')}>{tr('Direct audio / encoder','Audio directo / codificador')}</button>
               </div>

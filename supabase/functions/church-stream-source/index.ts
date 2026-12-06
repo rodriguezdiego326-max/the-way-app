@@ -5,9 +5,16 @@ import { AccessToken, IngressInput, LiveKitAPI } from 'npm:livekit-server-sdk@2.
 import { Innertube } from 'npm:youtubei.js@18.3.0';
 import { classifyStreamUrl, type StreamConfig, type ChurchStreamSource, type StreamState } from '../../../shared/churchStreamSource.ts';
 import { resolveYouTubeLiveHls } from '../church-youtube-live-source/youtubeSource.ts';
-import { corsHeaders, json } from '../church-youtube-live-source/response.ts';
+import { corsHeaders, json as streamJson } from '../church-youtube-live-source/response.ts';
 import { probeMediaSource } from './mediaSource.ts';
+import { muxSignedPlaybackUrl } from '../../../shared/churchPlaybackAccess.ts';
 
+// Do not allow cached responses containing any church media configuration.
+function json(body:unknown,status=200) {
+ const response=streamJson(body,status);
+ response.headers.set('Cache-Control','no-store');
+ return response;
+}
 interface Session { roomName: string; ingressId: string; sourceIdentity: string; startedAt: string }
 interface Row {
   config: StreamConfig | null; session: Session | null; state: StreamState;
@@ -18,6 +25,7 @@ const leadership = new Set(['PASTOR', 'CHURCH_ADMIN', 'ELDER', 'LEADER']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const failureCodes = new Set([
   'invalid_stream_url','public_https_required','stream_address_blocked','stream_dns_failed',
+  'invalid_playback_credentials','unsupported_playback_access',
   'stream_unreachable','stream_not_media','stream_requires_login','stream_manifest_restricted','stream_timeout',
   'viewing_link_only','stop_before_editing','source_changed','operation_in_progress','feed_not_ready',
   'livekit_not_configured','stream_ingress_failed','translation_agent_failed','stream_cleanup_failed',
@@ -105,7 +113,7 @@ Deno.serve(async (req: Request) => {
       const source: ChurchStreamSource = {
         revision: Number(row.revision), kind: config.kind, provider: config.provider, label: config.label,
         watchUrl: ['youtube','web'].includes(config.kind) ? config.url : null,
-        ...(canManage ? { sourceUrl: config.url } : {}),
+        ...(config.playbackAccess === 'mux_signed' ? { playbackAccess: config.playbackAccess } : canManage ? { sourceUrl: config.url } : {}),
         sourceLanguage: config.sourceLanguage, targetLanguage: config.targetLanguage,
         state, error, hasSession: !!row.session, canTranslate: config.kind !== 'web', canListen,
       };
@@ -141,10 +149,15 @@ Deno.serve(async (req: Request) => {
     };
     if (action === 'save') {
       if (row.session) throw new Error('stop_before_editing');
-      const classified = classifyStreamUrl(typeof body.sourceUrl === 'string' ? body.sourceUrl : '', body.hint === 'direct' ? 'direct' : 'auto');
+      if (body.playbackAccess !== undefined && body.playbackAccess !== 'mux_signed') throw new Error('unsupported_playback_access');
+      const signed = body.playbackAccess === 'mux_signed';
+      const classified = signed
+        ? { url: muxSignedPlaybackUrl(body.playbackId,body.playbackToken), kind: 'hls' as const, provider: 'Mux' }
+        : classifyStreamUrl(typeof body.sourceUrl === 'string' ? body.sourceUrl : '', body.hint === 'direct' ? 'direct' : 'auto');
       const sourceLanguage = body.sourceLanguage === 'es' ? 'es' : 'en';
       const targetLanguage = sourceLanguage === 'en' ? 'es' : 'en';
       const config: StreamConfig = { ...classified,
+        ...(signed ? { playbackAccess: 'mux_signed' as const } : {}),
         label: typeof body.label === 'string' && body.label.trim() ? body.label.trim().slice(0,80) : classified.provider,
         sourceLanguage, targetLanguage };
       await write({ config, session: null, state: 'saved', error_code: classified.kind === 'web' ? 'viewing_link_only' : null });

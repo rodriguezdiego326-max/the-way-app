@@ -7,6 +7,9 @@ import { startChurchLiveListenerFromConnection, type ChurchLiveListenerSession, 
 
 export default function ChurchStreamSourcePanel({ churchId }: { churchId: string }) {
   const { t } = useLanguage();
+  const [access,setAccess] = useState<'url'|'mux_signed'>('url');
+  const [playbackId,setPlaybackId] = useState('');
+  const [playbackToken,setPlaybackToken] = useState('');
   const [result, setResult] = useState<ChurchStreamResult | null>(null);
   const [url, setUrl] = useState('');
   const [label, setLabel] = useState('');
@@ -48,6 +51,7 @@ export default function ChurchStreamSourcePanel({ churchId }: { churchId: string
       setResult(next.data);
       if (!editingInitialized.current) {
         const source = next.data.source;
+        setAccess(source?.playbackAccess === 'mux_signed' ? 'mux_signed' : 'url');
         setUrl(source?.sourceUrl ?? source?.watchUrl ?? '');
         setLabel(source?.label ?? '');
         setLanguage(source?.sourceLanguage ?? 'en');
@@ -99,16 +103,18 @@ export default function ChurchStreamSourcePanel({ churchId }: { churchId: string
       if (action === 'stop' || action === 'remove') await stopListening();
       const next = await churchStreamRequest(churchId, action, {
         revision: result.revision,
-        ...(action === 'save' ? { sourceUrl: url, label, hint, sourceLanguage: language } : {}),
+        ...(action === 'save' ? (access === 'mux_signed'
+          ? { playbackAccess: 'mux_signed', playbackId, playbackToken, label, sourceLanguage: language }
+          : { sourceUrl: url, label, hint, sourceLanguage: language }) : {}),
       });
       if (!mounted.current) return;
       if (next.error || !next.data) { setError(next.error ?? 'stream_update_failed'); return; }
       setResult(next.data);
-      if (action === 'save') { setUrl(next.data.source?.sourceUrl ?? url); setLabel(next.data.source?.label ?? label); }
-      if (action === 'remove') { setUrl(''); setLabel(''); }
+      if (action === 'save') { setUrl(next.data.source?.sourceUrl ?? (access === 'mux_signed' ? '' : url)); setLabel(next.data.source?.label ?? label); setPlaybackId(''); setPlaybackToken(''); }
+      if (action === 'remove') { setUrl(''); setLabel(''); setAccess('url'); setPlaybackId(''); setPlaybackToken(''); }
     } finally {
       inProgress.current = false;
-      if (mounted.current) setBusy(false);
+      if (mounted.current) { setBusy(false); if(action==='save')setPlaybackToken(''); }
     }
   }
 
@@ -152,7 +158,7 @@ export default function ChurchStreamSourcePanel({ churchId }: { churchId: string
     : source?.state === 'error' ? 'Needs attention' : 'Stream link saved';
 
   return <div className="premium-card p-5 mb-4">
-    <div className="flex items-center gap-2 mb-2"><Link size={18} className="text-gold-300" /><h3 className="font-serif text-xl">{t('Stream link')}</h3></div>
+    <div className="flex items-center gap-2 mb-2"><Link size={18} className="text-gold-300" /><h3 className="font-serif text-xl">{t('Receive existing feed')}</h3></div>
     <p className="text-ivory-400 text-xs leading-relaxed mb-4">{t('Add a viewing link from YouTube, Vimeo, Facebook, Twitch or your church website. Direct media links can also supply audio for translation.')}</p>
     {loading ? <p className="text-sm text-ivory-400">{t('Loading church live feed...')}</p> : <>
       {source ? <div className="rounded-xl bg-ink-900/50 border border-ink-700/50 p-4 mb-4">
@@ -179,12 +185,22 @@ export default function ChurchStreamSourcePanel({ churchId }: { churchId: string
       </div> : <p className="text-ivory-400 text-sm mb-4">{t('No stream link has been saved for this church.')}</p>}
       {result?.canManage && <div className="grid gap-3">
         <label className="text-xs text-ivory-400">{t('Stream name')}<input className="input-field w-full mt-1" maxLength={80} value={label} disabled={busy || source?.hasSession} onChange={e => setLabel(e.target.value)} /></label>
+        <label className="text-xs text-ivory-400">{t('Playback access')}<select className="input-field w-full mt-1" value={access} disabled={busy || source?.hasSession} onChange={e=>{setAccess(e.target.value as 'url'|'mux_signed');setPlaybackId('');setPlaybackToken('');}}><option value="url">{t('Readable stream URL')}</option><option value="mux_signed">{t('Mux signed playback token')}</option></select></label>
+        <p className="text-[11px] text-ivory-500">{t('A publishing stream key sends a broadcast; a playback credential receives it. Do not enter a YouTube, Facebook or encoder publishing key here.')}</p>
+        {access==='mux_signed' ? <>
+          <p className="text-xs text-ivory-400">{t('Use a playback ID and a provider-issued signed video playback token for your authorized Mux live stream. Do not enter API keys or signing private keys.')}</p>
+          {source?.playbackAccess==='mux_signed'&&<p className="text-xs text-gold-300">{t('Saved playback credentials are hidden. To replace them, enter a fresh ID and token after stopping the connection.')}</p>}
+          <label className="text-xs text-ivory-400">{t('Playback ID')}<input className="input-field w-full mt-1" maxLength={128} autoCapitalize="none" autoCorrect="off" autoComplete="off" value={playbackId} disabled={busy || source?.hasSession} onChange={e=>setPlaybackId(e.target.value)} /></label>
+          <label className="text-xs text-ivory-400">{t('Signed playback token')}<input type="password" className="input-field w-full mt-1" maxLength={3500} autoCapitalize="none" autoCorrect="off" autoComplete="off" value={playbackToken} disabled={busy || source?.hasSession} onChange={e=>setPlaybackToken(e.target.value)} /></label>
+          <p className="text-[11px] text-ivory-500">{t('The signed URL is stored in the private church feed configuration and sent to the media service to receive audio. Use a short-lived, playback-only token. Expired tokens must be replaced. Only connect content you are authorized to translate.')}</p>
+        </> : <>
         <label className="text-xs text-ivory-400">{t('Stream URL')}<input type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" className="input-field w-full mt-1 text-xs" maxLength={4096} value={url} disabled={busy || source?.hasSession} placeholder="https://..." onChange={e => setUrl(e.target.value)} /></label>
         <label className="text-xs text-ivory-400">{t('Link type')}<select className="input-field w-full mt-1" value={hint} disabled={busy || source?.hasSession} onChange={e => setHint(e.target.value as StreamHint)}><option value="auto">{t('Detect automatically')}</option><option value="direct">{t('Direct audio or video URL')}</option></select></label>
         <p className="text-[11px] text-ivory-500">{t('Direct sources include HLS (.m3u8), MP3, M4A, MP4, WebM and OGG. Password-protected or restricted sources may not connect.')}</p>
+        </>}
         <label className="text-xs text-ivory-400">{t('Translation Direction')}<select className="input-field w-full mt-1" value={language} disabled={busy || source?.hasSession} onChange={e => setLanguage(e.target.value as 'en' | 'es')}><option value="en">{t('English')} → {t('Spanish')}</option><option value="es">{t('Spanish')} → {t('English')}</option></select></label>
         <p className="text-[11px] text-ivory-500">{t('Viewing links are shared with church members. Saving a link does not confirm that translation audio is available.')}</p>
-        <button type="button" disabled={busy || !url.trim() || source?.hasSession} className="btn-primary w-full disabled:opacity-40" onClick={() => void update('save')}>{busy ? t('Saving...') : t('Save stream link')}</button>
+        <button type="button" disabled={busy || (access==='mux_signed' ? !playbackId.trim() || !playbackToken.trim() : !url.trim()) || source?.hasSession} className="btn-primary w-full disabled:opacity-40" onClick={() => void update('save')}>{busy ? t('Saving...') : t('Save stream link')}</button>
       </div>}
     </>}
     {error && <div className="flex gap-2 mt-4 text-clay-300" role="alert"><AlertCircle size={16} className="shrink-0" /><p className="text-xs">{t(churchStreamMessage(error))}</p></div>}
