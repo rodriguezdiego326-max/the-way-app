@@ -75,7 +75,7 @@ begin
   left join private.communication_branded_owner_attempts b on g.source_kind='branded' and b.id=g.source_id and b.owner_id=u
   where g.owner_id=u order by g.created_at,g.source_id limit 50
  )t),'[]'::jsonb),
- 'recent_reviews',coalesce((select jsonb_agg(to_jsonb(t) order by t.id desc) from (
+ 'recent_reviews',coalesce((select jsonb_agg(to_jsonb(t) order by t.id::bigint desc) from (
   select id::text as id,source_kind,source_id,draft_id,channel,observed_status,disposition,recorded_at
   from private.communication_reconciliation_reviews where actor_id=u order by communication_reconciliation_reviews.id desc limit 20
  )t),'[]'::jsonb));

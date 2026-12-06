@@ -65,4 +65,27 @@ begin
  begin delete from private.communication_reconciliation_reviews where source_id=a;raise exception 'review deletion allowed';exception when insufficient_privilege then null;end;
 end
 $t$;
+-- Retention is a report only; prove old rows remain and numeric review IDs
+-- sort correctly across digit boundaries.
+insert into private.communication_audit_events(recorded_at,actor_id,actor_kind,campaign_owner_id,draft_id,revision,channel,event_type,outcome,source_id)
+values(now()-interval '366 days','10000000-0000-4000-8000-000000000001','authenticated_context','10000000-0000-4000-8000-000000000001',null,null,'control','campaign_paused','recorded',gen_random_uuid());
+insert into private.communication_reconciliation_reviews(actor_id,draft_id,channel,source_kind,source_id,observed_status,disposition,recorded_at)
+select '10000000-0000-4000-8000-000000000001','46000000-0000-4000-8000-000000000001','email','external',gen_random_uuid(),'unknown','inconclusive',now()-interval '366 days' from generate_series(1,12);
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","aal":"aal2","session_id":"20000000-0000-4000-8000-000000000001"}',true);
+do $t$
+declare r jsonb; q jsonb;
+begin
+ r:=public.communication_admin_report();q:=public.communication_reconciliation_queue();
+ if r->>'audit_review_due'<>'1' or r->>'reconciliation_review_due'<>'12' or r->>'automatic_purge_enabled'<>'false' then raise exception 'retention counts mismatch';end if;
+ if jsonb_array_length(q->'recent_reviews')<>13 or exists(select 1 from jsonb_array_elements(q->'recent_reviews') with ordinality a(e,n) join jsonb_array_elements(q->'recent_reviews') with ordinality b(e,n) on b.n=a.n+1 where (a.e->>'id')::bigint<=(b.e->>'id')::bigint) then raise exception 'review history ordering failed';end if;
+end
+$t$;
+reset role;
+do $t$
+begin
+ if (select count(*) from private.communication_reconciliation_reviews where recorded_at<now()-interval '365 days')<>12 then raise exception 'old reviews removed';end if;
+ if (select count(*) from private.communication_audit_events where recorded_at<now()-interval '365 days')<>1 then raise exception 'old audit removed';end if;
+end
+$t$;
 rollback;
