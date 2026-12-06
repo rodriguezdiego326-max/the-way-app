@@ -1,5 +1,6 @@
 import AdminMfaGate from '@/components/AdminMfaGate';
 import AdminCommunicationCenter from '@/components/AdminCommunicationCenter';
+import AdminOwnerOverviewPanel from '@/components/AdminOwnerOverviewPanel';
 import TranslationUsageAdmin from '@/components/TranslationUsageAdmin';
 import AppleSubscriptionTesting from '@/components/AppleSubscriptionTesting';
 import { useLanguage } from '@/lib/i18n';
@@ -33,7 +34,7 @@ interface Props {
   onBack: () => void;
 }
 
-type Tab = 'pending' | 'access' | 'studies' | 'audit' | 'translation' | 'subscriptions' | 'communications';
+type Tab = 'pending' | 'access' | 'studies' | 'audit' | 'translation' | 'subscriptions' | 'communications' | 'overview';
 
 type PendingAction =
   | { kind: 'approve'; id: string; title: string; body: string }
@@ -213,6 +214,11 @@ function AdminApprovalCenterContent({ currentProfileId, onBack }: Props) {
         </div>
 
         {adminRole === 'APP_OWNER' && (
+          <button type="button" aria-pressed={tab === 'overview'} className="btn-secondary w-full mb-3" onClick={() => setTab('overview')}>
+            {language === 'es' ? 'Panel del propietario de SOLAPATH' : 'SOLAPATH Owner Dashboard'}
+          </button>
+        )}
+        {adminRole === 'APP_OWNER' && (
           <button type="button" className="btn-secondary w-full mb-5" onClick={() => setTab('translation')}>
             Translation usage & free access
           </button>
@@ -226,6 +232,7 @@ function AdminApprovalCenterContent({ currentProfileId, onBack }: Props) {
           <>
             {error && <div className="premium-card p-3 mb-4 border-error/30"><p className="text-error text-xs">{error}</p></div>}
 
+            {tab === 'overview' && adminRole === 'APP_OWNER' && <AdminOwnerOverviewPanel />}
             {tab === 'translation' && adminRole === 'APP_OWNER' && <TranslationUsageAdmin />}
             {adminRole === 'APP_OWNER' && <button className="btn-secondary w-full mb-5" onClick={() => setTab('subscriptions')}>{language === 'es' ? 'Pruebas de suscripción de Apple' : 'Apple subscription testing'}</button>}
             {tab === 'subscriptions' && adminRole === 'APP_OWNER' && <AppleSubscriptionTesting />}

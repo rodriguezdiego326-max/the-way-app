@@ -75,6 +75,7 @@ async function elevate(account) {
 }
 async function assertOwnerDenied(c,label) {
   for (const [name,args] of [
+    ['app_owner_overview',{}],
     ['communication_global_status',{}],
     ['communication_global_set_paused',{p_paused:false,p_expected_generation:null,p_confirm:true}],
     ['communication_audit_history',{}],
@@ -96,6 +97,19 @@ const ownerMfa = await elevate(owner);
 const c = withToken(ownerMfa.token);
 await assertOwnerDenied(withToken(owner.aal1),'old AAL1 JWT');
 console.log('PASS: real JWT role and MFA denial');
+const overview=ok(await c.rpc('app_owner_overview'),'owner account overview');
+assert.equal(overview.scope,'app_owner');
+assert.equal(overview.schema_version,1);
+assert.equal(overview.registered_accounts,3);
+assert.equal(overview.profiles_created,3);
+assert.equal(overview.onboarding_completed,3);
+assert.equal(overview.onboarding_incomplete,0);
+assert.equal(overview.registrations_7d,3);
+assert.equal(overview.recent_signins_7d,3);
+assert.equal(overview.activity_measure,'last_sign_in');
+assert.equal(overview.new_telemetry_enabled,false);
+assert.ok(!JSON.stringify(overview).includes(owner.id));
+console.log('PASS: aggregate account overview via real local Auth');
 
 let state = ok(await c.rpc('communication_global_status'),'owner AAL2 status');
 assert.equal(state.paused,true);

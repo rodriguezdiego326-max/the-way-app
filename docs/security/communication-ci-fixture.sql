@@ -10,7 +10,8 @@ create extension pgcrypto with schema extensions;
 grant usage on schema auth,public to anon,authenticated,service_role;
 create table auth.users (
  id uuid primary key, email text, email_confirmed_at timestamptz,
- deleted_at timestamptz, is_anonymous boolean default false, banned_until timestamptz
+ deleted_at timestamptz, is_anonymous boolean default false, banned_until timestamptz,
+ created_at timestamptz default now(), last_sign_in_at timestamptz
 );
 create table auth.sessions (
  id uuid primary key, user_id uuid not null references auth.users(id), aal text, not_after timestamptz

@@ -4,6 +4,7 @@ on:
     branches:
       - codex/build215-campaign-audit
       - codex/build216-communication-usability
+      - codex/build217-owner-intelligence
   workflow_dispatch:
 permissions:
   contents: read
@@ -92,6 +93,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/build216-migration"
           cp "$next_migration" "$RUNNER_TEMP/build216-migration/"
           apply "$repo/docs/security/communication-audit-checks.sql"
+          apply "$repo/docs/security/owner-overview-candidate.sql"
           docker exec "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
           sleep 3
           cd "$repo"

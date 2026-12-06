@@ -4,6 +4,7 @@ on:
     branches:
       - codex/build215-campaign-audit
       - codex/build216-communication-usability
+      - codex/build217-owner-intelligence
   workflow_dispatch:
 
 permissions:
@@ -72,6 +73,8 @@ jobs:
           apply docs/security/communication-integration-checks.sql
           apply docs/security/communication-audit-names-checks.sql
           apply docs/security/communication-report-checks.sql
+          apply docs/security/owner-overview-candidate.sql
+          apply docs/security/owner-overview-checks.sql
       - name: Run two-session reservation and pause races
         env:
           TEST_CONTAINER: ${{ job.services.postgres.id }}
