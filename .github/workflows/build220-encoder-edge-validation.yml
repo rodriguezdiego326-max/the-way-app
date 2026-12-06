@@ -16,8 +16,8 @@ jobs:
           persist-credentials: false
       - uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.x
+          deno-version: v2.9.8
       - name: Typecheck production entrypoint and all dependencies
-        run: deno check supabase/functions/church-live-feed-admin/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/church-live-feed-admin/index.ts
       - name: Run deterministic encoder health logic
-        run: deno test supabase/functions/church-live-feed-admin/encoderHealth.test.ts
+        run: deno test --node-modules-dir=auto supabase/functions/church-live-feed-admin/encoderHealth.test.ts
