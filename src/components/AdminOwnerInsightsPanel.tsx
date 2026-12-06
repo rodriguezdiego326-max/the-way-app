@@ -39,10 +39,10 @@ export default function AdminOwnerInsightsPanel(){
   {value&&!busy&&<>
    <p className="text-ivory-500 text-xs">{tr('Snapshot (UTC)','Instantánea (UTC)')}: {new Date(value.as_of).toISOString()}</p>
    <h3 className="font-serif text-ivory-100">{tr('Discipleship feature engagement · last 30 days','Participación en funciones de discipulado · últimos 30 días')}</h3>
-   {cards(engagement,value.engagement)}
+   {cards<keyof typeof engagement>(engagement,value.engagement)}
    <p className="text-ivory-500 text-xs">{tr('Counts reflect saved record activity, not all Bible reading, app time, spiritual maturity or the content of studies. Reading updates can include progress changes.','Los recuentos reflejan actividad de registros guardados, no toda la lectura bíblica, tiempo de uso, madurez espiritual ni contenido de estudios. Las actualizaciones de lectura pueden incluir cambios de progreso.')}</p>
    <h3 className="font-serif text-ivory-100">{tr('Church and community adoption','Adopción en iglesias y comunidades')}</h3>
-   {cards(community,value.community)}
+   {cards<keyof typeof community>(community,value.community)}
    <p className="text-ivory-500 text-xs">{tr('Membership counts describe current stored relationships, not verified attendance or church registration. Publishing metric uses currently published records from the last 30 days.','Los recuentos de membresía describen relaciones guardadas actuales, no asistencia verificada ni registro de iglesias. La métrica de publicación usa registros actualmente publicados de los últimos 30 días.')}</p>
    <h3 className="font-serif text-ivory-100">{tr('Operational status','Estado operativo')}</h3>
    <div className="rounded-xl bg-ink-900 p-3 space-y-2 text-sm text-ivory-300">
@@ -50,7 +50,7 @@ export default function AdminOwnerInsightsPanel(){
     <p>{tr('Production marketing email and push locked','Correo comercial y push de producción bloqueados')}</p>
     <p>{tr('Unresolved administrative delivery locks','Bloqueos de envío administrativo sin resolver')}: {value.operations.unresolved_test_guards}</p>
    </div>
-   {cards(ops,value.operations)}
+   {cards<keyof typeof ops>(ops,value.operations)}
    <p className="text-ivory-500 text-xs">{tr('Job ranges count records, not unique accounts. Outstanding means currently pending or claimed/sending regardless of age. Provider acceptance does not prove receipt. This is not uptime monitoring, provider health or end-to-end delivery testing.','Los rangos cuentan registros, no cuentas únicas. Pendiente incluye tareas pendientes o reclamadas/en envío sin importar su antigüedad. La aceptación del proveedor no demuestra recepción. Esto no mide disponibilidad, salud del proveedor ni pruebas de entrega de extremo a extremo.')}</p>
    <p className="text-ivory-500 text-xs">{tr('A range of 0–4 intentionally does not distinguish zero from a small count. No new telemetry or private prayer, AI conversation, child or family information is used.','El rango 0–4 no distingue intencionadamente cero de un recuento pequeño. No se usa nueva telemetría ni información privada de oraciones, conversaciones con IA, menores o familias.')}</p>
   </>}
