@@ -46,6 +46,10 @@ jobs:
           apply docs/security/communication-duplicate-guard-candidate.sql
           apply docs/security/communication-audit-checks.sql
           apply docs/security/communication-integration-checks.sql
+      - name: Run two-session reservation and pause races
+        env:
+          TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash scripts/test-communication-concurrency.sh
   app-validation:
     runs-on: ubuntu-latest
     timeout-minutes: 15
