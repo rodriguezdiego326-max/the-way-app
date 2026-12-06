@@ -1,0 +1,9 @@
+# Build 215 validated release package
+
+Source commit: 1f97bb88418ff164d46b17d90038e48bf644fafa. Successful isolated PostgreSQL/application workflow 47607159131 and real Supabase authentication workflow 47607159112. Artifact 15970035377 was downloaded and its archive SHA-256 matched the Actions metadata. The CLI generated migration version 20261206041535 in disposable Supabase. The exact SQL artifact is retained here outside active migrations, pending production migration promotion. SQL SHA-256: fad21a7788074fa4d7e37cc67780b0f80d64b18687472aba675d01ff1b310cfe. Git blob SHA-1: 5d4ffedec63e8c66d7c2bf43b132ae84c2f561ea.
+
+Backup evidence supplied by owner: seven physical scheduled backups listed November 29 to December 5, 2026; latest completed December 5 at 10:57:17 UTC. Storage objects excluded. This backup predates later Build 214 migrations; no restore was attempted or verified. A whole-database restore would risk losing newer data. Use a forward fix and keep controls paused rather than restore by default.
+
+Live read-only preflight before this commit: 15/15 target definitions and ACLs match, zero unresolved owner tests, external, pilot, private inbox and publication/branded controls inactive, three new tables absent. No production writes performed. Repeat at deployment. The audit covers committed specified administrative events, not every denied request or legacy test. Owner UUIDs are retained in the audit; no content, recipient identifiers, tokens or addresses; retention policy and any audited unknown-outcome reconciliation remain follow-up design items. No production external marketing sends enabled.
+
+Do not deploy by restoring an old backup, reusing an already applied migration, or bypassing fingerprint checks. Record actual production migration version and commit the exact applied SQL under that version when promotion occurs. Current native build remains 214.
