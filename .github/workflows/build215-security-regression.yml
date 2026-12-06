@@ -58,9 +58,11 @@ jobs:
           echo "PASS: deliberate late failure rolled back all three candidate components"
           docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build215.sql
           apply docs/security/communication-audit-names-candidate.sql
+          apply docs/security/communication-report-candidate.sql
           apply docs/security/communication-audit-checks.sql
           apply docs/security/communication-integration-checks.sql
           apply docs/security/communication-audit-names-checks.sql
+          apply docs/security/communication-report-checks.sql
       - name: Run two-session reservation and pause races
         env:
           TEST_CONTAINER: ${{ job.services.postgres.id }}

@@ -62,7 +62,10 @@ const emptyFilters: Filters = { channel: '', event: '', actor: '', from: '', thr
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idPattern = /^[1-9][0-9]{0,18}$/;
 const validUuid = (v: unknown): v is string => typeof v === 'string' && uuid.test(v);
-const validDisplayName = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && Array.from(v).length <= 100 && v.trim().length > 0 && !/[@\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(v));
+const validDisplayName = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && Array.from(v).length <= 100 && v.trim().length > 0 && !Array.from(v).some(ch => {
+  const n = ch.codePointAt(0) ?? 0;
+  return ch === '@' || n < 32 || (n >= 127 && n <= 159) || (n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069);
+}));
 const validId = (v: unknown): v is string => typeof v === 'string' && idPattern.test(v);
 const owns = (obj: object, key: unknown) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
 const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

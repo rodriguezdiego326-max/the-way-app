@@ -5,6 +5,7 @@ import { useLanguage } from '@/lib/i18n';
 import AdminCommunicationTestPanel from '@/components/AdminCommunicationTestPanel';
 import AdminExternalTestPanel from '@/components/AdminExternalTestPanel';
 import AdminCampaignPausePanel from '@/components/AdminCampaignPausePanel';
+import AdminCommunicationReportPanel from '@/components/AdminCommunicationReportPanel';
 import AdminCommunicationAuditPanel from '@/components/AdminCommunicationAuditPanel';
 import AdminCampaignPlanningPanel from '@/components/AdminCampaignPlanningPanel';
 import AdminInAppPilotPanel from '@/components/AdminInAppPilotPanel';
@@ -125,6 +126,7 @@ export default function AdminCommunicationCenter() {
         <p className="text-ivory-500 text-xs mt-2">{tr('Do not include private user, prayer, or child information.', 'No incluyas información privada de usuarios, oraciones ni menores.')}</p>
       </div>
       <AdminCampaignPausePanel />
+      <AdminCommunicationReportPanel />
       <AdminCommunicationAuditPanel />
       {loading && <p role="status" className="text-ivory-400 text-sm">{tr('Loading drafts…', 'Cargando borradores…')}</p>}
       {loadFailed && <div role="alert" className="premium-card p-4"><p className="text-red-400 text-sm">{tr('Could not load drafts. Verify access and try again.', 'No se pudieron cargar los borradores. Verifica el acceso e inténtalo de nuevo.')}</p><button className="btn-secondary w-full mt-2" onClick={() => { setLoading(true); setReload(n => n + 1); }}>{tr('Retry', 'Reintentar')}</button></div>}

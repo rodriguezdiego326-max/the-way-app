@@ -78,6 +78,9 @@ async function assertOwnerDenied(c,label) {
     ['communication_global_status',{}],
     ['communication_global_set_paused',{p_paused:false,p_expected_generation:null,p_confirm:true}],
     ['communication_audit_history',{}],
+    ['communication_admin_report',{}],
+    ['communication_reconciliation_queue',{}],
+    ['communication_reconciliation_record',{p_source_kind:'external',p_source_id:randomUUID(),p_expected_status:'unknown',p_disposition:'inconclusive',p_confirm:true}],
   ]) denied(await c.rpc(name,args),label+' '+name);
 }
 const owner = await createAccount('owner','APP_OWNER');
@@ -169,6 +172,23 @@ for (const table of ['communication_audit_events','communication_global_control'
   const r = await c.schema('private').from(table).select('*');
   assert.ok(r.error,'private schema unexpectedly exposed: '+table);
 }
+const report = ok(await c.rpc('communication_admin_report'),'owner report');
+assert.equal(report.paused,true);
+assert.equal(report.active_drafts,2);
+assert.equal(report.current_plans,2);
+assert.equal(report.publications_30d,0);
+assert.equal(report.rehearsals_30d,0);
+assert.equal(report.retention_review_days,365);
+assert.equal(report.automatic_purge_enabled,false);
+assert.equal(report.production_email_enabled,false);
+assert.equal(report.production_push_enabled,false);
+const queue = ok(await c.rpc('communication_reconciliation_queue'),'owner queue');
+assert.equal(queue.total,0);
+assert.deepEqual(queue.attempts,[]);
+const invalidReview = await c.rpc('communication_reconciliation_record',{p_source_kind:'external',p_source_id:randomUUID(),p_expected_status:'unknown',p_disposition:'inconclusive',p_confirm:true});
+assert.equal(invalidReview.error?.code,'22023');
+assert.equal(invalidReview.error?.message,'refresh_unresolved_attempt_required');
+console.log('PASS: real PostgREST reporting, retention review and reconciliation authorization');
 console.log('PASS: real PostgREST owner RPCs, service separation, audit attribution and production locks');
 
 // Prove the existing JWT cannot bypass real session revocation. Sign out

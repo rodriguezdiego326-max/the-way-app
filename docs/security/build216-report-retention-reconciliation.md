@@ -1,0 +1,9 @@
+# Build 216 phases 2–6 integration candidate
+
+Phase 2 corrected lint control-character regex by using code points; existing names SQL candidate unchanged. Phase 3 fixed 30-day aggregate reporting plus current draft/plan/eligibility snapshots. No recipient lists or names. Current eligibility estimates use existing eligibility preview, not final audiences. Counts distinguish publications and no-send rehearsals, not provider deliveries.
+
+Phase 4 conservative interim retention: proposed 365-day review threshold, counts of old audit/reconciliation rows, no automated purge and no deletion privilege. Review purpose, legal/privacy needs, account deletion, backups and retention approval before any purge migration. This is not a final approved retention schedule and no data was removed.
+
+Phase 5 append-only owner investigation review ledger, not a verified provider reconciliation or retry-release mechanism. Bounded own queue (oldest 50), recent review history (20), fixed evidence classifications, no free text, explicit confirmation, live MFA, source and guard locks, stale status rejection, idempotency. Review never changes source status, guard, delivery controls or consent. Unknown outcomes remain locked even if owner records no-send evidence; a separate evidence-backed process is needed to authorize a release, and production external sending is not implemented. No provider API calls.
+
+Phase 6 extended disposable PostgreSQL and real Supabase Auth regression for report/queue/review authorization, immutable records, counts and stale/idempotent review. Existing Build 215 rollback and race tests retained. No live database change; native build remains 215. All candidate SQL remains outside active migrations until validation and promotion. Device verification pending. The actual user-approved retention policy and full provider reconciliation are not complete.
