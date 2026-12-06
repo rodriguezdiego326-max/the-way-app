@@ -79,6 +79,7 @@ jobs:
           test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select count(*) from supabase_migrations.schema_migrations where version='$version';")" = 1
           mkdir -p "$RUNNER_TEMP/build215-migration"
           cp "$migration" "$RUNNER_TEMP/build215-migration/"
+          apply "$repo/docs/security/communication-audit-names-candidate.sql"
           apply "$repo/docs/security/communication-audit-checks.sql"
           docker exec "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
           sleep 3

@@ -57,8 +57,10 @@ jobs:
           test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d solapath_test -c "select to_regclass('private.communication_audit_events') is null and to_regclass('private.communication_global_control') is null and to_regclass('private.communication_owner_test_guard') is null and to_regprocedure('public.communication_global_status()') is null;")" = t
           echo "PASS: deliberate late failure rolled back all three candidate components"
           docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build215.sql
+          apply docs/security/communication-audit-names-candidate.sql
           apply docs/security/communication-audit-checks.sql
           apply docs/security/communication-integration-checks.sql
+          apply docs/security/communication-audit-names-checks.sql
       - name: Run two-session reservation and pause races
         env:
           TEST_CONTAINER: ${{ job.services.postgres.id }}

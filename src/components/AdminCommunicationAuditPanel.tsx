@@ -46,6 +46,8 @@ type AuditRow = {
   id: string;
   recorded_at: string;
   actor_id: string | null;
+  actor_display_name?: string | null;
+  campaign_owner_display_name?: string | null;
   actor_kind: 'authenticated_context' | 'backend_context';
   campaign_owner_id: string | null;
   draft_id: string | null;
@@ -60,6 +62,7 @@ const emptyFilters: Filters = { channel: '', event: '', actor: '', from: '', thr
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idPattern = /^[1-9][0-9]{0,18}$/;
 const validUuid = (v: unknown): v is string => typeof v === 'string' && uuid.test(v);
+const validDisplayName = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && Array.from(v).length <= 100 && v.trim().length > 0 && !/[@\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(v));
 const validId = (v: unknown): v is string => typeof v === 'string' && idPattern.test(v);
 const owns = (obj: object, key: unknown) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
 const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -69,6 +72,9 @@ function isRow(v: unknown): v is AuditRow {
   return validId(v.id) && typeof v.recorded_at === 'string' && Number.isFinite(Date.parse(v.recorded_at))
     && ((v.actor_kind === 'authenticated_context' && validUuid(v.actor_id)) || (v.actor_kind === 'backend_context' && v.actor_id === null))
     && (v.campaign_owner_id === null || validUuid(v.campaign_owner_id))
+    && validDisplayName(v.actor_display_name) && validDisplayName(v.campaign_owner_display_name)
+    && (v.actor_id !== null || v.actor_display_name == null)
+    && (v.campaign_owner_id !== null || v.campaign_owner_display_name == null)
     && validUuid(v.source_id)
     && (v.channel === 'control'
       ? v.draft_id === null && v.revision === null && (v.event_type === 'campaign_paused' || v.event_type === 'campaign_resumed')
@@ -175,6 +181,7 @@ export default function AdminCommunicationAuditPanel() {
     <button type="button" aria-expanded={open} className="btn-secondary w-full" onClick={toggle}>{open ? tr('Hide audit history', 'Ocultar historial de auditoría') : tr('Open audit history', 'Abrir historial de auditoría')}</button>
     {open && <>
       <p className="text-ivory-500 text-xs">{tr('Only events recorded after audit activation are included. Rejected or rolled-back actions and some legacy test flows are not captured. Provider acceptance does not confirm delivery.', 'Solo se incluyen eventos registrados después de activar la auditoría. No se registran acciones rechazadas o revertidas ni algunos flujos de prueba anteriores. La aceptación del proveedor no confirma la entrega.')}</p>
+      <p className="text-ivory-500 text-xs">{tr('Names are current App Owner profile labels, not historical identity records. Original IDs remain in event details.', 'Los nombres son etiquetas actuales del perfil del propietario de la aplicación, no registros históricos de identidad. Los ID originales siguen en los detalles del evento.')}</p>
       <div className="space-y-2">
         <p className="ui-label">{tr('Quick views', 'Vistas rápidas')}</p>
         <div className="grid grid-cols-2 gap-2">
@@ -231,7 +238,8 @@ export default function AdminCommunicationAuditPanel() {
           <p className="text-ivory-100 text-sm font-medium">{local(events[row.event_type])}</p>
           <p className="text-ivory-300 text-xs">{local(channels[row.channel])} · {local(outcomes[row.outcome])}</p>
           <p className="text-ivory-400 text-xs">{new Date(row.recorded_at).toISOString().replace('T', ' ').replace('Z', ' UTC')}</p>
-          <p className="text-ivory-400 text-xs">{row.actor_id ? tr('Authenticated administrator', 'Administrador autenticado') : tr('Backend context', 'Contexto del servidor')}</p>
+          <p className="text-ivory-400 text-xs">{row.actor_id ? tr('Authenticated actor', 'Actor autenticado') : tr('Backend context', 'Contexto del servidor')}{row.actor_display_name ? ': ' + row.actor_display_name : ''}</p>
+          {row.campaign_owner_display_name && row.campaign_owner_id !== row.actor_id && <p className="text-ivory-500 text-xs">{tr('Campaign owner', 'Propietario de la campaña')}: {row.campaign_owner_display_name}</p>}
           <details className="text-ivory-400 text-xs space-y-2">
             <summary className="cursor-pointer text-ivory-200">{tr('Event details and identifiers', 'Detalles e identificadores del evento')}</summary>
             {row.channel !== 'control' && <p>{tr('Draft ID', 'ID del borrador')}: {row.draft_id} · {tr('Revision', 'Revisión')} {row.revision}</p>}

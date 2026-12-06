@@ -2,7 +2,7 @@
 create schema if not exists private;
 create extension if not exists pgcrypto with schema extensions;
 create table public.profiles (
- id uuid primary key references auth.users(id), onboarding_completed boolean default true, app_language text
+ id uuid primary key references auth.users(id), onboarding_completed boolean default true, app_language text, display_name text
 );
 create table private.app_admins (profile_id uuid primary key references auth.users(id), active boolean not null, role text not null);
 create table public.push_preferences (profile_id uuid primary key references auth.users(id), push_enabled boolean not null, updated_at timestamptz not null default now());

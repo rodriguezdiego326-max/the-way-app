@@ -16,7 +16,7 @@ create table auth.sessions (
  id uuid primary key, user_id uuid not null references auth.users(id), aal text, not_after timestamptz
 );
 create table public.profiles (
- id uuid primary key references auth.users(id), onboarding_completed boolean default true, app_language text
+ id uuid primary key references auth.users(id), onboarding_completed boolean default true, app_language text, display_name text
 );
 create table private.app_admins (profile_id uuid primary key references auth.users(id), active boolean not null, role text not null);
 create table public.push_preferences (profile_id uuid primary key references auth.users(id), push_enabled boolean not null, updated_at timestamptz not null default now());
