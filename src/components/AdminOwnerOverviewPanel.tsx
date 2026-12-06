@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/lib/i18n';
+import AdminOwnerInsightsPanel from '@/components/AdminOwnerInsightsPanel';
 
 const fields = ['registered_accounts','profiles_created','onboarding_completed','onboarding_incomplete','profiles_missing','profiles_incomplete','registrations_7d','registrations_previous_7d','registrations_30d','recent_signins_7d','recent_signins_30d'] as const;
 type Overview = Record<typeof fields[number],number> & {as_of:string};
@@ -37,7 +38,7 @@ export default function AdminOwnerOverviewPanel(){
  useEffect(()=>{void load();return()=>{seq.current+=1;lock.current=false;};},[load]);
  const number=(n:number)=>n.toLocaleString(es?'es-US':'en-US');
  const percent=overview&&overview.registered_accounts>0?Math.round(100*overview.onboarding_completed/overview.registered_accounts):null;
- return <section className="premium-card p-4 space-y-4">
+ return <div className="space-y-4"><section className="premium-card p-4 space-y-4">
   <h2 className="font-serif text-xl text-ivory-100">{tr('SOLAPATH Owner Dashboard','Panel del propietario de SOLAPATH')}</h2>
   <p className="text-ivory-400 text-sm">{tr('Read-only account growth and onboarding overview. Requires a live App Owner MFA session.','Resumen de solo lectura del crecimiento de cuentas y la incorporación. Requiere una sesión MFA activa del propietario de la aplicación.')}</p>
   <button type="button" className="btn-secondary w-full" disabled={busy} onClick={()=>void load()}>{busy?tr('Loading…','Cargando…'):tr('Refresh dashboard','Actualizar panel')}</button>
@@ -65,5 +66,5 @@ export default function AdminOwnerOverviewPanel(){
    </div>
    <p className="text-ivory-400 text-xs">{tr('No new activity tracking, private conversations, prayers, family details, or individual user data are collected or shown by this dashboard.','Este panel no recopila ni muestra nuevo seguimiento de actividad, conversaciones privadas, oraciones, datos familiares ni datos individuales de usuarios.')}</p>
   </>}
- </section>;
+ </section><AdminOwnerInsightsPanel /></div>;
 }

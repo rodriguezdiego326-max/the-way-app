@@ -76,6 +76,7 @@ async function elevate(account) {
 async function assertOwnerDenied(c,label) {
   for (const [name,args] of [
     ['app_owner_overview',{}],
+    ['app_owner_insights',{}],
     ['communication_global_status',{}],
     ['communication_global_set_paused',{p_paused:false,p_expected_generation:null,p_confirm:true}],
     ['communication_audit_history',{}],
@@ -110,6 +111,17 @@ assert.equal(overview.activity_measure,'last_sign_in');
 assert.equal(overview.new_telemetry_enabled,false);
 assert.ok(!JSON.stringify(overview).includes(owner.id));
 console.log('PASS: aggregate account overview via real local Auth');
+const insights=ok(await c.rpc('app_owner_insights'),'owner insights');
+assert.equal(insights.privacy,'fixed_bands_v1');
+assert.deepEqual(insights.engagement,{bible_accounts:'lt5',walk_accounts:'lt5',study_accounts:'lt5'});
+assert.deepEqual(insights.community,{church_accounts:'lt5',represented_churches:'lt5',group_accounts:'lt5',circle_accounts:'lt5',publishing_churches:'lt5'});
+assert.equal(insights.operations.campaigns_paused,true);
+assert.equal(insights.operations.production_email_enabled,false);
+assert.equal(insights.operations.production_push_enabled,false);
+assert.equal(insights.operations.service_uptime_measured,false);
+assert.equal(insights.operations.provider_delivery_verified,false);
+assert.ok(!JSON.stringify(insights).includes(owner.id));
+console.log('PASS: real local Auth insights, coarse ranges and production lock indicators');
 
 let state = ok(await c.rpc('communication_global_status'),'owner AAL2 status');
 assert.equal(state.paused,true);

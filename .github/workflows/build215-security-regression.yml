@@ -75,6 +75,9 @@ jobs:
           apply docs/security/communication-report-checks.sql
           apply docs/security/owner-overview-candidate.sql
           apply docs/security/owner-overview-checks.sql
+          apply docs/security/owner-insights-fixture.sql
+          apply docs/security/owner-insights-candidate.sql
+          apply docs/security/owner-insights-checks.sql
       - name: Run two-session reservation and pause races
         env:
           TEST_CONTAINER: ${{ job.services.postgres.id }}
