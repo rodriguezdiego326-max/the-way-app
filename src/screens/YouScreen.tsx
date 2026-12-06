@@ -11,6 +11,7 @@ const TestSuite = import.meta.env.DEV ? lazy(() => import('@/screens/TestSuite')
 import type { Profile, Memory, TheologicalDepth, TheologicalAuthor, ConfessionalDocument } from '@/lib/types';
 
 interface YouScreenProps {
+  ownerLibraryAllowed: boolean;
   profile: Profile | null;
   onProfileUpdate: () => void;
   onOpenFamily: () => void;
@@ -103,7 +104,7 @@ function memorySensitivityLabel(sensitivity: string, t: (english: string) => str
   return t('Medium sensitivity');
 }
 
-export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOpenReach, onOpenLibrarySearch, onOpenAdminSources, onOpenRetrievalDebug, onOpenRAGTests, onOpenPhase6Tests, onOpenQADashboard, onOpenSourceBatches, onOpenReleaseGate, onOpenProductionStatus, onOpenTogether, onOpenActivity, onOpenNotifications, onOpenAnnouncements, activityCounts, onOpenMyChurch, onOpenAppGuide, onOpenAdminApprovalCenter, onOpenPhase8Tests, onOpenLegacy, onOpenPhase9Tests, onOpenPrivacyCenter, onOpenProductionReadiness, onOpenPhase10Tests, onOpenBetaFeedback, session, onSignOut }: YouScreenProps) {
+export default function YouScreen({ ownerLibraryAllowed, profile, onProfileUpdate, onOpenFamily, onOpenReach, onOpenLibrarySearch, onOpenAdminSources, onOpenRetrievalDebug, onOpenRAGTests, onOpenPhase6Tests, onOpenQADashboard, onOpenSourceBatches, onOpenReleaseGate, onOpenProductionStatus, onOpenTogether, onOpenActivity, onOpenNotifications, onOpenAnnouncements, activityCounts, onOpenMyChurch, onOpenAppGuide, onOpenAdminApprovalCenter, onOpenPhase8Tests, onOpenLegacy, onOpenPhase9Tests, onOpenPrivacyCenter, onOpenProductionReadiness, onOpenPhase10Tests, onOpenBetaFeedback, session, onSignOut }: YouScreenProps) {
   const { language, setLanguage, t } = useLanguage();
   const [subView, setSubView] = useState<SubView>('main');
   const [appAdminRole, setAppAdminRole] = useState<AppAdminRole | null>(null);
@@ -114,8 +115,26 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
 
   useEffect(() => {
     if (subView === 'memories') loadMemories();
-    if (subView === 'library') loadLibrary();
   }, [subView]);
+
+  useEffect(() => {
+    if (subView !== 'library' || !ownerLibraryAllowed) {
+      setAuthors([]);
+      setConfessions([]);
+      if (subView === 'library' && !ownerLibraryAllowed) setSubView('main');
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([
+      supabase.from('theological_authors').select('*').order('era').order('born_year'),
+      supabase.from('confessional_documents').select('*').order('year'),
+    ]).then(([authorsRes, confessionsRes]) => {
+      if (cancelled) return;
+      setAuthors((authorsRes.data as TheologicalAuthor[]) || []);
+      setConfessions((confessionsRes.data as ConfessionalDocument[]) || []);
+    }).catch(() => { if (!cancelled) { setAuthors([]); setConfessions([]); } });
+    return () => { cancelled = true; };
+  }, [subView, ownerLibraryAllowed]);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,15 +153,6 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
   async function loadMemories() {
     const { data } = await supabase.from('memories').select('*').order('created_at', { ascending: false });
     setMemories((data as Memory[]) || []);
-  }
-
-  async function loadLibrary() {
-    const [authorsRes, confessionsRes] = await Promise.all([
-      supabase.from('theological_authors').select('*').order('era, born_year'),
-      supabase.from('confessional_documents').select('*').order('year'),
-    ]);
-    setAuthors((authorsRes.data as TheologicalAuthor[]) || []);
-    setConfessions((confessionsRes.data as ConfessionalDocument[]) || []);
   }
 
   async function toggleMemoryActive(memory: Memory) {
@@ -419,18 +429,18 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
   }
 
   // THEOLOGICAL LIBRARY VIEW
-  if (subView === 'library') {
+  if (subView === 'library' && ownerLibraryAllowed) {
     return (
-      <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col">
+      <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
           <button onClick={() => setSubView('main')} className="btn-ghost">
             <X size={20} />
           </button>
-          <p className="ui-label">Theological Library</p>
+          <p className="ui-label">{t('Theological Library')}</p>
           <span className="w-10" />
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6 animate-fade-in">
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 pt-6 nav-safe-padding animate-fade-in">
           <div className="flex items-start gap-3 mb-6">
             <div className="w-10 h-10 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center shrink-0">
               <Landmark size={18} className="text-gold-300" />
@@ -438,7 +448,7 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
             <div>
               <h2 className="font-serif text-2xl text-ivory-50">{t('Theological Library')}</h2>
               <p className="text-ivory-500 text-sm mt-1 leading-relaxed">
-                Metadata for historic theologians, selected teachers, and confessional documents. No quotations or source text — verified content connects later.
+                {language === 'es' ? 'Vista previa para el propietario. Metadatos de teólogos, maestros y documentos confesionales; las fuentes verificadas se incorporarán más adelante.' : 'App Owner preview. Metadata for historic theologians, selected teachers, and confessional documents; verified source content will be connected later.'}
               </p>
             </div>
           </div>
@@ -470,7 +480,7 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
 
           {/* Historic Theologians */}
           <div className="mb-8">
-            <p className="ui-label mb-3">Historic Theologians</p>
+            <p className="ui-label mb-3">{t('Historic Theologians')}</p>
             <div className="flex flex-col gap-2">
               {authors.filter((a) => a.era === 'historic').map((author) => (
                 <div key={author.id} className="premium-card p-4">
@@ -495,7 +505,7 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
 
           {/* Modern Teachers */}
           <div className="mb-8">
-            <p className="ui-label mb-3">Selected Teachers</p>
+            <p className="ui-label mb-3">{t('Selected Teachers')}</p>
             <div className="flex flex-col gap-2">
               {authors.filter((a) => a.era === 'modern').map((author) => (
                 <div key={author.id} className="premium-card p-4">
@@ -521,7 +531,7 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
           <div className="flex items-start gap-2 px-1">
             <Sparkles size={14} className="text-gold-400/60 shrink-0 mt-0.5" />
             <p className="text-ivory-600 text-xs leading-relaxed">
-              Metadata only. No quotations, sermons, or book excerpts are stored. Actual source material will be added through verified and legal sources.
+              {language === 'es' ? 'Esta vista es una vista previa de metadatos. El contenido de las fuentes requiere verificación y los permisos correspondientes.' : 'This is a metadata preview. Source content requires verification and appropriate permissions.'}
             </p>
           </div>
         </div>
@@ -546,7 +556,7 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
             { icon: Bell, label: 'Activity', desc: 'Updates from your Family and Circles', onClick: onOpenActivity, badge: activityCounts?.total ?? 0 },
             { icon: Bell, label: language === 'es' ? 'Anuncios' : 'Announcements', desc: language === 'es' ? 'Mensajes de SOLAPATH' : 'Messages from SOLAPATH', onClick: onOpenAnnouncements, badge: 0 },
             { icon: Settings, label: t('Notifications'), desc: t('Manage notification preferences'), onClick: onOpenNotifications, badge: 0 },
-            { icon: Brain, label: 'Theological Learning', desc: 'Doctrine and depth', onClick: () => setSubView('library'), badge: 0 },
+            ...(ownerLibraryAllowed ? [{ icon: Brain, label: t('Theological Learning'), desc: t('Doctrine and depth'), onClick: () => setSubView('library'), badge: 0 }] : []),
             { icon: Users, label: 'Together', desc: 'Walk with other believers', onClick: onOpenTogether, badge: activityCounts?.circle ?? 0 },
             { icon: Church, label: 'My Church', desc: 'Strengthen your local church', onClick: onOpenMyChurch, badge: 0 },
             { icon: BookHeart, label: 'Legacy', desc: 'Remember God\'s faithfulness', onClick: onOpenLegacy, badge: 0 },
@@ -594,6 +604,7 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
             <ChevronRight size={16} className="text-ivory-600 shrink-0" />
           </button>
 
+          {ownerLibraryAllowed && (<>
           <button
             onClick={() => setSubView('library')}
             className="premium-card p-4 flex items-center gap-3 text-left no-tap-highlight hover:border-gold-500/30 transition-all duration-300 group"
@@ -602,8 +613,8 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
               <Landmark size={17} className="text-sage-400" />
             </div>
             <div className="flex-1">
-              <p className="text-ivory-100 font-medium text-sm">Theological Library</p>
-              <p className="text-ivory-600 text-xs">Authors · Confessions · Doctrines</p>
+              <p className="text-ivory-100 font-medium text-sm">{t('Theological Library')}</p>
+              <p className="text-ivory-600 text-xs">{t('Authors · Confessions · Doctrines')}</p>
             </div>
             <ChevronRight size={16} className="text-ivory-600 shrink-0" />
           </button>
@@ -616,11 +627,13 @@ export default function YouScreen({ profile, onProfileUpdate, onOpenFamily, onOp
               <Search size={17} className="text-gold-300" />
             </div>
             <div className="flex-1">
-              <p className="text-ivory-100 font-medium text-sm">Library Search</p>
-              <p className="text-ivory-600 text-xs">Search verified theological sources</p>
+              <p className="text-ivory-100 font-medium text-sm">{t('Library Search')}</p>
+              <p className="text-ivory-600 text-xs">{t('Search verified theological sources')}</p>
             </div>
             <ChevronRight size={16} className="text-ivory-600 shrink-0" />
           </button>
+
+          </>)}
 
           {import.meta.env.DEV && (<>
           <button

@@ -72,7 +72,7 @@ export default function FamilyInviteAdult({ familyProfileId, familyName, onBack 
   }
 
   return (
-    <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col">
+    <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
       <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
         <button onClick={onBack} className="btn-ghost" aria-label="Close invite">
           <X size={20} />

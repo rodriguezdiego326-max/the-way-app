@@ -108,7 +108,7 @@ export default function FamilyPrayerScreen({ familyProfile, onBack }: FamilyPray
   if (selectedPrayer) {
     const cfg = statusConfig[selectedPrayer.status];
     return (
-      <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col">
+      <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
           <button onClick={() => setSelectedPrayer(null)} className="btn-ghost">
             <X size={20} />
@@ -117,7 +117,7 @@ export default function FamilyPrayerScreen({ familyProfile, onBack }: FamilyPray
           <span className="w-10" />
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 pt-6 nav-safe-padding">
           <div className="animate-fade-in-up">
             <span className={`inline-block px-3 py-1.5 rounded-full ${cfg.bg} ${cfg.border} border ${cfg.color} text-xs font-medium mb-4`}>
               {t(cfg.label)}
@@ -193,7 +193,7 @@ export default function FamilyPrayerScreen({ familyProfile, onBack }: FamilyPray
   // New prayer form
   if (showNew) {
     return (
-      <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col">
+      <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
           <button onClick={() => setShowNew(false)} className="btn-ghost">
             <X size={20} />
@@ -227,7 +227,7 @@ export default function FamilyPrayerScreen({ familyProfile, onBack }: FamilyPray
 
   // Main list
   return (
-    <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28">
+    <div className="app-container bg-ink-950 bg-parchment min-h-screen nav-safe-padding">
       <header className="px-6 pt-14 safe-top">
         <div className="flex items-center justify-between">
           <button onClick={onBack} className="btn-ghost" aria-label="Close Family Prayer">

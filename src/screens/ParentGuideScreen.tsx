@@ -15,7 +15,7 @@ export default function ParentGuideScreen({ onBack }: ParentGuideScreenProps) {
   const [expandedGuide, setExpandedGuide] = useState<string | null>(null);
 
   return (
-    <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
+    <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
       <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
         <button onClick={onBack} className="btn-ghost">
           <X size={20} />
@@ -24,7 +24,7 @@ export default function ParentGuideScreen({ onBack }: ParentGuideScreenProps) {
         <span className="w-10" />
       </header>
 
-      <div className="flex-1 overflow-y-auto px-6 mt-4">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 mt-4 nav-safe-padding">
         <div className="animate-fade-in-up">
           <div className="flex items-start gap-3 mb-5">
             <div className="w-10 h-10 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center shrink-0">

@@ -85,12 +85,12 @@ const STEPS: GuideStep[] = [
     icon: Compass,
     en: {
       title: 'Explore',
-      body: 'Explore is the hub for the rest of SOLAPATH: Family, Together, My Church, REACH, activity, privacy, settings, and your theological library.',
+      body: 'Explore is the hub for the rest of SOLAPATH: Family, Together, My Church, REACH, activity, privacy, settings, and the app guide.',
       bullets: ['Open Family and household discipleship.', 'Open Together and private Circles.', 'Open My Church, REACH, settings, privacy, and this guide.'],
     },
     es: {
       title: 'Explorar',
-      body: 'Explorar es el centro para el resto de SOLAPATH: Familia, Juntos, Mi Iglesia, Alcance, actividad, privacidad, configuración y biblioteca teológica.',
+      body: 'Explorar es el centro para el resto de SOLAPATH: Familia, Juntos, Mi Iglesia, Alcance, actividad, privacidad, configuración y la guía de la aplicación.',
       bullets: ['Abre Familia y discipulado del hogar.', 'Abre Juntos y círculos privados.', 'Abre Mi Iglesia, Alcance, configuración, privacidad y esta guía.'],
     },
   },

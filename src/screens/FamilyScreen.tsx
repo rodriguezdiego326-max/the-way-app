@@ -198,7 +198,7 @@ export default function FamilyScreen({ onClose, onAskHandoff, onOpenSermonDiscus
   // Create family form
   if (showCreateFamily) {
     return (
-      <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col">
+      <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
           <button onClick={() => setShowCreateFamily(false)} className="btn-ghost">
             <X size={20} />
@@ -259,7 +259,7 @@ export default function FamilyScreen({ onClose, onAskHandoff, onOpenSermonDiscus
   // Add member form
   if (showAddMember) {
     return (
-      <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col">
+      <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
           <button onClick={() => setShowAddMember(false)} className="btn-ghost">
             <X size={20} />

@@ -376,12 +376,12 @@ const GUIDES: HelpGuide[] = [
   {
     id: 'library',
     icon: BookOpen,
-    title: c('Library & Confessions', 'Biblioteca y Confesiones'),
-    summary: c('Search trusted theological sources and browse confessional resources.', 'Busca fuentes teológicas confiables y explora recursos confesionales.'),
+    title: c('Biblical Confessions & Catechism', 'Confesiones bíblicas y catecismo'),
+    summary: c('Explore biblical confessions and catechism resources for discipleship.', 'Explora confesiones bíblicas y recursos de catecismo para el discipulado.'),
     frames: [
       {
-        title: c('Search trusted sources', 'Busca fuentes confiables'),
-        body: c('Use the theological library to search curated Reformed and historic Christian sources that support deeper study.', 'Usa la biblioteca teológica para buscar fuentes reformadas e históricas cristianas seleccionadas que apoyan un estudio más profundo.'),
+        title: c('Study with Scripture first', 'Estudia con la Escritura primero'),
+        body: c('Use Bible and Ask for Scripture-focused study, and explore the existing catechism resources in Family.', 'Usa Biblia y Preguntar para estudiar la Escritura y explora los recursos de catecismo existentes en Familia.'),
       },
       {
         title: c('Browse confessional resources', 'Explora recursos confesionales'),
@@ -389,7 +389,7 @@ const GUIDES: HelpGuide[] = [
       },
       {
         title: c('Use sources as support', 'Usa las fuentes como apoyo'),
-        body: c('The library helps explain and contextualize doctrine, but Scripture remains the final authority for faith and practice.', 'La biblioteca ayuda a explicar y contextualizar la doctrina, pero la Escritura sigue siendo la autoridad final para la fe y la práctica.'),
+        body: c('Confessions and catechisms help explain and contextualize doctrine, but Scripture remains the final authority for faith and practice.', 'Las confesiones y los catecismos ayudan a explicar y contextualizar la doctrina, pero la Escritura sigue siendo la autoridad final para la fe y la práctica.'),
       },
     ],
   },

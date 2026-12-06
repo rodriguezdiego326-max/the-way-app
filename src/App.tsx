@@ -7,6 +7,7 @@ import type { OnboardingData } from '@/components/Onboarding';
 import SplashScreen from '@/components/SplashScreen';
 import Onboarding from '@/components/Onboarding';
 import { finishSetup } from '@/lib/onboardingSetup';
+import { useOwnerLibraryAccess } from '@/hooks/useOwnerLibraryAccess';
 import BottomNav, { type Tab } from '@/components/BottomNav';
 import OverlayHomeButton from '@/components/OverlayHomeButton';
 import TodayScreen from '@/screens/TodayScreen';
@@ -357,6 +358,8 @@ function AppContent() {
   }, []);
 
   const signedInUserId = session?.user?.id ?? null;
+  const ownerLibraryScope = overlay.type === 'library_search' ? 'search' : overlay.type === 'none' && activeTab === 'explore' ? 'explore' : null;
+  const ownerLibraryAccess = useOwnerLibraryAccess(signedInUserId, ownerLibraryScope);
   const reminders = useOnboardingReminders(signedInUserId, appState === 'onboarding', setupLanguage ?? language);
   const [pendingPushActivityId, setPendingPushActivityId] = useState<string | null>(null);
   const refreshActivityRef = useRef(refreshActivity);
@@ -818,7 +821,14 @@ function AppContent() {
   }
 
   if (overlay.type === 'library_search') {
-    return <ErrorBoundary><LibrarySearchScreen onBack={() => setOverlay({ type: 'none' })} /></ErrorBoundary>;
+    if (ownerLibraryAccess !== 'allowed') {
+      return <ErrorBoundary><div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col justify-center gap-4 px-6 safe-top safe-bottom">
+        <h1 className="font-serif text-2xl text-ivory-50">{language === 'es' ? 'Biblioteca teológica' : 'Theological Library'}</h1>
+        <p role="status" className="text-ivory-400 text-sm">{ownerLibraryAccess === 'checking' ? (language === 'es' ? 'Verificando acceso del propietario…' : 'Checking App Owner access…') : (language === 'es' ? 'Esta vista previa solo está disponible para el propietario de la aplicación.' : 'This preview is available only to the App Owner.')}</p>
+        <button type="button" className="btn-secondary w-full" onClick={() => setOverlay({ type: 'none' })}>{language === 'es' ? 'Volver' : 'Go back'}</button>
+      </div></ErrorBoundary>;
+    }
+    return <ErrorBoundary><LibrarySearchScreen key={signedInUserId} onBack={() => setOverlay({ type: 'none' })} /></ErrorBoundary>;
   }
   if (import.meta.env.DEV && DevOverlayRenderer && isDevOverlayType(overlay.type)) {
     return (
@@ -1251,7 +1261,7 @@ function AppContent() {
       {activeTab === 'ask' && <AskScreen theologicalDepth={profile?.theological_depth || 'simple'} profile={profile} onProfileUpdate={handleProfileUpdate} onOpenBibleReference={handleOpenBibleReference} initialContext={askContext} onContextConsumed={() => setAskContext(null)} onKeyboardVisibilityChange={setAskKeyboardOpen} activeConversationId={activeAskConversationId} onConversationChange={setActiveAskConversationId} translation={globalTranslation} onTranslationChange={handleTranslationChange} onBackToFamily={() => setOverlay({ type: 'family' })} onBackToSermon={sermonAskRecordingId ? () => setOverlay({ type: 'sermon_recording_detail', recordingId: sermonAskRecordingId, fresh: false, interrupted: false, initialView: 'insights' }) : undefined} />}
 
       {activeTab === 'prayer' && <PrayerScreen profile={profile} />}
-      {activeTab === 'explore' && <YouScreen profile={profile} onProfileUpdate={handleProfileUpdate} session={session} onSignOut={handleSignOut} onOpenFamily={() => setOverlay({ type: 'family' })} onOpenReach={() => setOverlay({ type: 'reach' })} onOpenLibrarySearch={() => setOverlay({ type: 'library_search' })} onOpenTogether={() => setOverlay({ type: 'together' })} onOpenActivity={() => setOverlay({ type: 'activity' })} onOpenNotifications={() => setOverlay({ type: 'notifications' })} onOpenAnnouncements={() => setOverlay({ type: 'announcements' })} activityCounts={activityCounts} onOpenMyChurch={() => setOverlay({ type: 'my_church' })} onOpenAppGuide={() => setOverlay({ type: 'app_guide' })} onOpenAdminApprovalCenter={() => setOverlay({ type: 'admin_approval_center' })} onOpenLegacy={() => setOverlay({ type: 'legacy_home' })} onOpenPrivacyCenter={() => setOverlay({ type: 'privacy_center' })} onOpenBetaFeedback={() => setOverlay({ type: 'beta_feedback' })} {...(import.meta.env.DEV ? { onOpenAdminSources: () => setOverlay({ type: 'admin_sources' }), onOpenRetrievalDebug: () => setOverlay({ type: 'retrieval_debug' }), onOpenRAGTests: () => setOverlay({ type: 'rag_tests' }), onOpenPhase6Tests: () => setOverlay({ type: 'phase6_tests' }), onOpenQADashboard: () => setOverlay({ type: 'qa_dashboard' }), onOpenSourceBatches: () => setOverlay({ type: 'source_batches' }), onOpenReleaseGate: () => setOverlay({ type: 'release_gate' }), onOpenProductionStatus: () => setOverlay({ type: 'production_status' }), onOpenPhase8Tests: () => setOverlay({ type: 'phase8_tests' }), onOpenPhase9Tests: () => setOverlay({ type: 'phase9_tests' }), onOpenProductionReadiness: () => setOverlay({ type: 'production_readiness' }), onOpenPhase10Tests: () => setOverlay({ type: 'phase10_tests' }) } : {})} />}
+      {activeTab === 'explore' && <YouScreen ownerLibraryAllowed={ownerLibraryAccess === 'allowed'} profile={profile} onProfileUpdate={handleProfileUpdate} session={session} onSignOut={handleSignOut} onOpenFamily={() => setOverlay({ type: 'family' })} onOpenReach={() => setOverlay({ type: 'reach' })} onOpenLibrarySearch={() => { if (ownerLibraryAccess === 'allowed') setOverlay({ type: 'library_search' }); }} onOpenTogether={() => setOverlay({ type: 'together' })} onOpenActivity={() => setOverlay({ type: 'activity' })} onOpenNotifications={() => setOverlay({ type: 'notifications' })} onOpenAnnouncements={() => setOverlay({ type: 'announcements' })} activityCounts={activityCounts} onOpenMyChurch={() => setOverlay({ type: 'my_church' })} onOpenAppGuide={() => setOverlay({ type: 'app_guide' })} onOpenAdminApprovalCenter={() => setOverlay({ type: 'admin_approval_center' })} onOpenLegacy={() => setOverlay({ type: 'legacy_home' })} onOpenPrivacyCenter={() => setOverlay({ type: 'privacy_center' })} onOpenBetaFeedback={() => setOverlay({ type: 'beta_feedback' })} {...(import.meta.env.DEV ? { onOpenAdminSources: () => setOverlay({ type: 'admin_sources' }), onOpenRetrievalDebug: () => setOverlay({ type: 'retrieval_debug' }), onOpenRAGTests: () => setOverlay({ type: 'rag_tests' }), onOpenPhase6Tests: () => setOverlay({ type: 'phase6_tests' }), onOpenQADashboard: () => setOverlay({ type: 'qa_dashboard' }), onOpenSourceBatches: () => setOverlay({ type: 'source_batches' }), onOpenReleaseGate: () => setOverlay({ type: 'release_gate' }), onOpenProductionStatus: () => setOverlay({ type: 'production_status' }), onOpenPhase8Tests: () => setOverlay({ type: 'phase8_tests' }), onOpenPhase9Tests: () => setOverlay({ type: 'phase9_tests' }), onOpenProductionReadiness: () => setOverlay({ type: 'production_readiness' }), onOpenPhase10Tests: () => setOverlay({ type: 'phase10_tests' }) } : {})} />}
 
       {!(activeTab === 'ask' && askKeyboardOpen) && <BottomNav active={activeTab} onChange={setActiveTab} badges={{ explore: activityCounts?.total ?? 0 }} />}
     </>

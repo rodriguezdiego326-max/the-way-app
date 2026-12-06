@@ -6,6 +6,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { vibrate } from '@/lib/utils';
 import AuthorityLabel from '@/components/AuthorityLabel';
+import { useLanguage } from '@/lib/i18n';
 import type { FamilyProfile, AgeRange } from '@/lib/familyTypes';
 import type { FamilyWalkRecommendation } from '@/lib/familyEngine';
 
@@ -27,6 +28,8 @@ const phases: { id: Phase; label: string; icon: typeof BookOpen }[] = [
 ];
 
 export default function FamilyWalkScreen({ walk, familyProfile, onBack }: FamilyWalkScreenProps) {
+  const { language, t } = useLanguage();
+  const tr = (en: string, es: string) => language === 'es' ? es : en;
   const [phase, setPhase] = useState<Phase>('open');
   const [selectedAge, setSelectedAge] = useState<AgeRange>('6-8');
   const [showParentPrep, setShowParentPrep] = useState(false);
@@ -79,7 +82,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
 
   if (phase === 'complete') {
     return (
-      <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col items-center justify-center px-6">
+      <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col items-center justify-center px-6 nav-safe-padding overflow-y-auto">
         <div className="w-16 h-16 rounded-2xl bg-sage-500/10 border border-sage-500/20 flex items-center justify-center mb-5 animate-fade-in">
           <Check size={28} className="text-sage-400" />
         </div>
@@ -99,7 +102,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
   const ageQuestions = walk.age_questions?.[selectedAge] || [];
 
   return (
-    <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
+    <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
       <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
         <button onClick={onBack} className="btn-ghost">
           <X size={20} />
@@ -108,7 +111,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
         <span className="w-10" />
       </header>
 
-      <div className="px-6 mt-4">
+      <div className="px-6 mt-4 shrink-0">
         <div className="flex items-center gap-2 mb-1">
           <Sparkles size={14} className="text-gold-400" />
           <p className="text-xs uppercase tracking-[0.2em] text-gold-400/80 font-medium">
@@ -118,12 +121,12 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
         <h1 className="font-serif text-3xl text-ivory-50 tracking-tight">{walk.topic}</h1>
         <div className="flex items-center gap-1.5 text-ivory-500 text-sm mt-1">
           <Clock size={13} />
-          <span>{walk.estimated_minutes} minutes</span>
+          <span>{walk.estimated_minutes} {tr('minutes','minutos')}</span>
         </div>
       </div>
 
       {/* Phase progress */}
-      <div className="px-6 mt-5">
+      <div className="px-6 mt-5 shrink-0">
         <div className="flex items-center justify-between gap-1">
           {phases.map((p, i) => {
             const isActive = p.id === phase;
@@ -154,13 +157,13 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
               key={p.id}
               className={`text-[10px] font-medium ${p.id === phase ? 'text-gold-300' : 'text-ivory-600'}`}
             >
-              {p.label}
+              {p.id === 'open' ? tr('Open', 'Abrir') : t(p.label)}
             </span>
           ))}
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 mt-6">
+      <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 mt-6 ${phase === 'open' && !walkStarted ? 'nav-safe-padding' : 'pb-6'}`}>
         {/* OPEN */}
         {phase === 'open' && (
           <div className="animate-fade-in-up">
@@ -195,6 +198,9 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
                   vibrate(6);
                   setShowParentPrep(!showParentPrep);
                 }}
+                type="button"
+                aria-expanded={showParentPrep}
+                aria-controls="family-parent-prep"
                 className="premium-card p-4 w-full text-left no-tap-highlight"
               >
                 <div className="flex items-center justify-between">
@@ -203,8 +209,8 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
                       <Lightbulb size={15} className="text-gold-300" />
                     </div>
                     <div>
-                      <p className="text-ivory-100 font-medium text-sm">Parent Prep</p>
-                      <p className="text-ivory-600 text-xs">2 minutes · Prepare before teaching</p>
+                      <p className="text-ivory-100 font-medium text-sm">{t('Parent Prep')}</p>
+                      <p className="text-ivory-600 text-xs">{t('2 minutes · Prepare before teaching')}</p>
                     </div>
                   </div>
                   <ChevronDown size={16} className={`text-ivory-500 transition-transform ${showParentPrep ? 'rotate-180' : ''}`} />
@@ -212,13 +218,13 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
               </button>
 
               {showParentPrep && (
-                <div className="mt-2 space-y-2 animate-fade-in">
-                  <PrepCard label="Main Truth" content={walk.parent_prep.main_truth} />
-                  <PrepCard label="Biblical Context" content={walk.parent_prep.biblical_context} />
-                  <PrepCard label="Biblical Foundation" content={walk.parent_prep.biblical_foundation} authority="historic_theology" />
-                  <PrepCard label="Words Children May Ask About" content={walk.parent_prep.words_children_may_ask_about} />
-                  <PrepCard label="Common Misunderstanding" content={walk.parent_prep.common_misunderstanding} />
-                  <PrepCard label="One Thing to Emphasize" content={walk.parent_prep.one_thing_to_emphasize} />
+                <div id="family-parent-prep" className="mt-2 space-y-2 animate-fade-in">
+                  <PrepCard label={t('Main Truth')} content={walk.parent_prep.main_truth} />
+                  <PrepCard label={t('Biblical Context')} content={walk.parent_prep.biblical_context} />
+                  <PrepCard label={t('Biblical Foundation')} content={walk.parent_prep.biblical_foundation} authority="historic_theology" />
+                  <PrepCard label={t('Words Children May Ask About')} content={walk.parent_prep.words_children_may_ask_about} />
+                  <PrepCard label={t('Common Misunderstanding')} content={walk.parent_prep.common_misunderstanding} />
+                  <PrepCard label={t('One Thing to Emphasize')} content={walk.parent_prep.one_thing_to_emphasize} />
                 </div>
               )}
             </div>
@@ -266,22 +272,22 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
 
               <div className="space-y-3">
                 <div>
-                  <p className="ui-label mb-1">Main Truth</p>
+                  <p className="ui-label mb-1">{t('Main Truth')}</p>
                   <p className="text-ivory-200 text-sm leading-relaxed">{walk.parent_prep.main_truth}</p>
                 </div>
                 <div>
-                  <p className="ui-label mb-1">Biblical Context</p>
+                  <p className="ui-label mb-1">{t('Biblical Context')}</p>
                   <p className="text-ivory-300 text-sm leading-relaxed">{walk.parent_prep.biblical_context}</p>
                 </div>
                 <div>
-                  <p className="ui-label mb-1">Biblical Foundation</p>
+                  <p className="ui-label mb-1">{t('Biblical Foundation')}</p>
                   <div className="flex items-start gap-2 mb-1">
                     <AuthorityLabel level="historic_theology" />
                   </div>
                   <p className="text-ivory-300 text-sm leading-relaxed">{walk.parent_prep.biblical_foundation}</p>
                 </div>
                 <div>
-                  <p className="ui-label mb-1">Common Misunderstanding</p>
+                  <p className="ui-label mb-1">{t('Common Misunderstanding')}</p>
                   <p className="text-ivory-400 text-xs leading-relaxed italic">{walk.parent_prep.common_misunderstanding}</p>
                 </div>
               </div>
@@ -398,7 +404,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
 
       {/* Phase navigation */}
       {phase !== 'open' && (
-        <div className="shrink-0 px-6 pb-24 safe-bottom flex gap-2">
+        <div className="shrink-0 px-6 pt-3 nav-safe-padding flex gap-2">
           {currentPhaseIndex > 0 && (
             <button
               onClick={() => {
@@ -418,7 +424,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
               }}
               className="btn-primary flex-1 text-sm"
             >
-              {phases[currentPhaseIndex + 1].label}
+              {t(phases[currentPhaseIndex + 1].label)}
               <ChevronRight size={16} />
             </button>
           )}
@@ -427,7 +433,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
 
       {/* Open phase — just the next button */}
       {phase === 'open' && walkStarted && (
-        <div className="shrink-0 px-6 pb-24 safe-bottom">
+        <div className="shrink-0 px-6 pt-3 nav-safe-padding">
           <button
             onClick={() => {
               vibrate(8);

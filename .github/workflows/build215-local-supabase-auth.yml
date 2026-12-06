@@ -6,6 +6,7 @@ on:
       - codex/build216-communication-usability
       - codex/build217-owner-intelligence
       - codex/build218-user-activation
+      - codex/build219-interface-refinement
   workflow_dispatch:
 permissions:
   contents: read
