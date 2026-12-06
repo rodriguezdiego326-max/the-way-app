@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - codex/build220-direct-church-audio
+      - codex/build221-push-church-audio
   workflow_dispatch:
 permissions:
   contents: read

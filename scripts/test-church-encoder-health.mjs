@@ -31,7 +31,23 @@ test('ATEM and other encoder choices use receiving credentials not foreign secre
  const guide=read('src/components/ChurchEncoderGuide.tsx'),screen=read('src/screens/ChurchLiveTranslationScreen.tsx');
  assert.ok(guide.includes('Blackmagic ATEM')&&guide.includes('OBS / vMix / Wirecast')&&guide.includes('Restreaming service'));
  assert.ok(guide.includes('Do not paste your YouTube, Facebook or other private publishing key'));
- assert.ok(guide.includes('onClick={onPair}')&&guide.includes('onClick={onLink}'));
+ assert.ok(guide.includes('onClick={onPair}')&&!guide.includes('onClick={onLink}'));
  assert.ok(screen.includes("type={showStreamKey?'text':'password'}"));
  assert.ok(screen.includes('checkChurchEncoderHealth(churchId)')&&screen.includes('A detected audio track does not confirm audible speech'));
+});
+
+test('push-only church screen has no URL pull option or foreign key entry',()=>{
+ const screen=read('src/screens/ChurchLiveTranslationScreen.tsx'),guide=read('src/components/ChurchEncoderGuide.tsx');
+ assert.ok(screen.includes("useState<'equipment' | 'pair'>('equipment')"));
+ assert.ok(!screen.includes('ChurchStreamSourcePanel')&&!screen.includes("setConnectionMode('link')"));
+ assert.ok(!guide.includes('onLink'));
+ assert.ok(screen.includes('SOLAPATH receiving server URL')&&screen.includes('SOLAPATH stream key'));
+ assert.ok(screen.includes('healthRequest.current !== null'));
+ assert.ok(screen.includes('window.setInterval(refreshVisible, 15000)'));
+ assert.ok(screen.includes('window.clearInterval(interval)'));
+ assert.ok(screen.includes('if (!canManageFeed) return;'));
+ assert.ok(screen.includes("encoderHealth === 'audio_track'"));
+ const backend=read('supabase/functions/church-live-feed-admin/index.ts');
+ assert.ok(backend.includes('IngressInput.RTMP_INPUT')&&backend.includes('IngressInput.WHIP_INPUT'));
+ assert.ok(!backend.includes('IngressInput.URL_INPUT'));
 });
