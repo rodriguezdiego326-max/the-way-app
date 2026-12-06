@@ -124,6 +124,8 @@ export default function AdminCommunicationCenter() {
         <p className="text-ivory-400 text-sm mt-3">{tr('In-app publication requires a fresh review and explicit confirmation. Production email and push delivery remain locked.', 'La publicación en la aplicación requiere una revisión reciente y confirmación explícita. El correo y push en producción siguen bloqueados.')}</p>
         <p className="text-ivory-500 text-xs mt-2">{tr('Do not include private user, prayer, or child information.', 'No incluyas información privada de usuarios, oraciones ni menores.')}</p>
       </div>
+      <AdminCampaignPausePanel />
+      <AdminCommunicationAuditPanel />
       {loading && <p role="status" className="text-ivory-400 text-sm">{tr('Loading drafts…', 'Cargando borradores…')}</p>}
       {loadFailed && <div role="alert" className="premium-card p-4"><p className="text-red-400 text-sm">{tr('Could not load drafts. Verify access and try again.', 'No se pudieron cargar los borradores. Verifica el acceso e inténtalo de nuevo.')}</p><button className="btn-secondary w-full mt-2" onClick={() => { setLoading(true); setReload(n => n + 1); }}>{tr('Retry', 'Reintentar')}</button></div>}
       <div className="premium-card p-4 space-y-3">
@@ -173,8 +175,6 @@ export default function AdminCommunicationCenter() {
         {archiveConfirm && <div className="space-y-2"><p className="text-ivory-400 text-sm">{tr('Archive this draft? It will no longer appear in the recent drafts list.', '¿Archivar este borrador? Ya no aparecerá en la lista de borradores recientes.')}</p><button disabled={disabled} className="btn-secondary w-full" onClick={() => void perform('archive')}>{tr('Confirm archive', 'Confirmar archivo')}</button></div>}
       </div>
       <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} onPlanChange={() => setCampaignEpoch(n=>n+1)} />
-      <AdminCampaignPausePanel />
-      <AdminCommunicationAuditPanel />
       <AdminInAppPublicationPanel key={'publication:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminPushReadinessPanel key={'push-readiness:'+draft.id+':'+draft.revision+':'+dirty+':'+campaignEpoch} draft={draft.revision>0&&!dirty?draft:null} blocked={disabled||dirty} />
       <AdminEmailPreviewPanel key={'email-preview:'+draft.id+':'+draft.revision+':'+dirty} draft={draft.revision>0&&!dirty?draft:null} />

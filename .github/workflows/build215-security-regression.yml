@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - codex/build215-campaign-audit
+      - codex/build216-communication-usability
   workflow_dispatch:
 
 permissions:

@@ -175,6 +175,18 @@ export default function AdminCommunicationAuditPanel() {
     <button type="button" aria-expanded={open} className="btn-secondary w-full" onClick={toggle}>{open ? tr('Hide audit history', 'Ocultar historial de auditoría') : tr('Open audit history', 'Abrir historial de auditoría')}</button>
     {open && <>
       <p className="text-ivory-500 text-xs">{tr('Only events recorded after audit activation are included. Rejected or rolled-back actions and some legacy test flows are not captured. Provider acceptance does not confirm delivery.', 'Solo se incluyen eventos registrados después de activar la auditoría. No se registran acciones rechazadas o revertidas ni algunos flujos de prueba anteriores. La aceptación del proveedor no confirma la entrega.')}</p>
+      <div className="space-y-2">
+        <p className="ui-label">{tr('Quick views', 'Vistas rápidas')}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {([
+            ['', '', tr('All activity', 'Toda la actividad')],
+            ['control', '', tr('Pause / resume', 'Pausa / reanudación')],
+            ['push', 'push_rehearsed', tr('Push rehearsals', 'Simulaciones push')],
+            ['in_app', 'publication_published', tr('Published in-app', 'Publicados en la aplicación')],
+          ] as const).map(([channel,event,label]) => <button type="button" key={label} disabled={busy} className="btn-secondary w-full text-xs" onClick={() => { const f = {...emptyFilters,channel,event}; setFilters(f); void load(f,null); }}>{label}</button>)}
+        </div>
+        <p className="text-ivory-500 text-xs">{tr('Quick views replace current filters.', 'Las vistas rápidas reemplazan los filtros actuales.')}</p>
+      </div>
       <label className="block text-ivory-300 text-sm">{tr('Channel', 'Canal')}
         <select className={fieldClass} disabled={busy} value={filters.channel} onChange={e => setFilters(f => ({ ...f, channel: e.target.value }))}>
           <option value="">{tr('All channels', 'Todos los canales')}</option>
@@ -205,15 +217,29 @@ export default function AdminCommunicationAuditPanel() {
       {changed && status === 'ready' && <p role="status" className="text-ivory-400 text-xs">{tr('Filters changed. Apply them to load matching events.', 'Los filtros cambiaron. Aplícalos para cargar los eventos correspondientes.')}</p>}
       {status === 'ready' && !changed && <>
         {!rows.length && <p role="status" className="text-ivory-400 text-sm">{tr('No recorded events match these filters.', 'Ningún evento registrado coincide con estos filtros.')}</p>}
-        {rows.length > 0 && <p className="text-ivory-500 text-xs">{tr('Events on this page', 'Eventos en esta página')}: {rows.length}</p>}
+        {rows.length > 0 && <div className="rounded-xl bg-ink-900 p-3 space-y-2">
+          <p className="text-ivory-200 text-sm font-medium">{tr('Activity on this page', 'Actividad en esta página')}: {rows.length}</p>
+          <div className="grid grid-cols-2 gap-2 text-xs text-ivory-400">
+            <p>{tr('Control changes', 'Cambios de control')}: {rows.filter(r => r.channel === 'control').length}</p>
+            <p>{tr('No-send events', 'Eventos sin envío')}: {rows.filter(r => r.outcome === 'no_send').length}</p>
+            <p>{tr('Published in-app', 'Publicados en la aplicación')}: {rows.filter(r => r.outcome === 'published').length}</p>
+            <p>{tr('Unknown outcomes', 'Resultados desconocidos')}: {rows.filter(r => r.outcome === 'unknown').length}</p>
+          </div>
+          <p className="text-ivory-500 text-xs">{tr('Counts describe these displayed audit events only, not total campaigns, recipients or current delivery status.', 'Los recuentos describen solo estos eventos visibles, no el total de campañas, destinatarios ni el estado actual de entrega.')}</p>
+        </div>}
         {rows.map(row => <article key={row.id} className="rounded-xl bg-ink-900 p-3 space-y-1 break-words">
           <p className="text-ivory-100 text-sm font-medium">{local(events[row.event_type])}</p>
           <p className="text-ivory-300 text-xs">{local(channels[row.channel])} · {local(outcomes[row.outcome])}</p>
           <p className="text-ivory-400 text-xs">{new Date(row.recorded_at).toISOString().replace('T', ' ').replace('Z', ' UTC')}</p>
-          {row.channel !== 'control' && <p className="text-ivory-400 text-xs">{tr('Draft ID', 'ID del borrador')}: {row.draft_id} · {tr('Revision', 'Revisión')} {row.revision}</p>}
-          <p className="text-ivory-400 text-xs">{tr('Authenticated actor', 'Actor autenticado')}: {row.actor_id ?? tr('None — backend context', 'Ninguno — contexto del servidor')}</p>
-          <p className="text-ivory-500 text-xs">{tr('Campaign owner ID', 'ID del propietario de la campaña')}: {row.campaign_owner_id ?? tr('Unavailable', 'No disponible')}</p>
-          <p className="text-ivory-500 text-xs">{tr('Event ID', 'ID del evento')}: {row.id}</p>
+          <p className="text-ivory-400 text-xs">{row.actor_id ? tr('Authenticated administrator', 'Administrador autenticado') : tr('Backend context', 'Contexto del servidor')}</p>
+          <details className="text-ivory-400 text-xs space-y-2">
+            <summary className="cursor-pointer text-ivory-200">{tr('Event details and identifiers', 'Detalles e identificadores del evento')}</summary>
+            {row.channel !== 'control' && <p>{tr('Draft ID', 'ID del borrador')}: {row.draft_id} · {tr('Revision', 'Revisión')} {row.revision}</p>}
+            <p>{tr('Authenticated actor', 'Actor autenticado')}: {row.actor_id ?? tr('None — backend context', 'Ninguno — contexto del servidor')}</p>
+            <p>{tr('Campaign owner ID', 'ID del propietario de la campaña')}: {row.campaign_owner_id ?? tr('Unavailable', 'No disponible')}</p>
+            <p>{tr('Event ID', 'ID del evento')}: {row.id}</p>
+          </details>
+          {row.actor_id && <button type="button" className="btn-secondary w-full text-xs" onClick={() => {const f = {...applied,actor:row.actor_id ?? ''};setFilters(f);void load(f,null);}}>{tr('Filter by this administrator', 'Filtrar por este administrador')}</button>}
         </article>)}
         {next && <button type="button" className="btn-secondary w-full" onClick={() => void load(applied, next)}>{tr('Older events', 'Eventos anteriores')}</button>}
       </>}
