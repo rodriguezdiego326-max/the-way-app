@@ -3,11 +3,14 @@ import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/lib/i18n';
 
 const channels = {
+  control: ['Campaign controls', 'Controles de campaña'],
   in_app: ['In-app', 'En la aplicación'],
   email: ['Email', 'Correo electrónico'],
   push: ['Push notification', 'Notificación push'],
 } as const;
 const events = {
+  campaign_paused: ['Campaigns paused', 'Campañas pausadas'],
+  campaign_resumed: ['Campaign controls resumed', 'Controles de campaña reanudados'],
   draft_created: ['Draft created', 'Borrador creado'],
   draft_revised: ['Draft revised', 'Borrador revisado'],
   draft_archived: ['Draft archived', 'Borrador archivado'],
@@ -45,8 +48,8 @@ type AuditRow = {
   actor_id: string | null;
   actor_kind: 'authenticated_context' | 'backend_context';
   campaign_owner_id: string | null;
-  draft_id: string;
-  revision: number;
+  draft_id: string | null;
+  revision: number | null;
   channel: Channel;
   event_type: EventName;
   outcome: Outcome;
@@ -66,8 +69,10 @@ function isRow(v: unknown): v is AuditRow {
   return validId(v.id) && typeof v.recorded_at === 'string' && Number.isFinite(Date.parse(v.recorded_at))
     && ((v.actor_kind === 'authenticated_context' && validUuid(v.actor_id)) || (v.actor_kind === 'backend_context' && v.actor_id === null))
     && (v.campaign_owner_id === null || validUuid(v.campaign_owner_id))
-    && validUuid(v.draft_id) && validUuid(v.source_id)
-    && typeof v.revision === 'number' && Number.isSafeInteger(v.revision) && v.revision > 0
+    && validUuid(v.source_id)
+    && (v.channel === 'control'
+      ? v.draft_id === null && v.revision === null && (v.event_type === 'campaign_paused' || v.event_type === 'campaign_resumed')
+      : validUuid(v.draft_id) && typeof v.revision === 'number' && Number.isSafeInteger(v.revision) && v.revision > 0 && v.event_type !== 'campaign_paused' && v.event_type !== 'campaign_resumed')
     && owns(channels, v.channel) && owns(events, v.event_type) && owns(outcomes, v.outcome);
 }
 
@@ -205,7 +210,7 @@ export default function AdminCommunicationAuditPanel() {
           <p className="text-ivory-100 text-sm font-medium">{local(events[row.event_type])}</p>
           <p className="text-ivory-300 text-xs">{local(channels[row.channel])} · {local(outcomes[row.outcome])}</p>
           <p className="text-ivory-400 text-xs">{new Date(row.recorded_at).toISOString().replace('T', ' ').replace('Z', ' UTC')}</p>
-          <p className="text-ivory-400 text-xs">{tr('Draft ID', 'ID del borrador')}: {row.draft_id} · {tr('Revision', 'Revisión')} {row.revision}</p>
+          {row.channel !== 'control' && <p className="text-ivory-400 text-xs">{tr('Draft ID', 'ID del borrador')}: {row.draft_id} · {tr('Revision', 'Revisión')} {row.revision}</p>}
           <p className="text-ivory-400 text-xs">{tr('Authenticated actor', 'Actor autenticado')}: {row.actor_id ?? tr('None — backend context', 'Ninguno — contexto del servidor')}</p>
           <p className="text-ivory-500 text-xs">{tr('Campaign owner ID', 'ID del propietario de la campaña')}: {row.campaign_owner_id ?? tr('Unavailable', 'No disponible')}</p>
           <p className="text-ivory-500 text-xs">{tr('Event ID', 'ID del evento')}: {row.id}</p>

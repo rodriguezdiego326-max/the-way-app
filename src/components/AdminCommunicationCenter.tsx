@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/lib/i18n';
 import AdminCommunicationTestPanel from '@/components/AdminCommunicationTestPanel';
 import AdminExternalTestPanel from '@/components/AdminExternalTestPanel';
+import AdminCampaignPausePanel from '@/components/AdminCampaignPausePanel';
 import AdminCommunicationAuditPanel from '@/components/AdminCommunicationAuditPanel';
 import AdminCampaignPlanningPanel from '@/components/AdminCampaignPlanningPanel';
 import AdminInAppPilotPanel from '@/components/AdminInAppPilotPanel';
@@ -172,6 +173,7 @@ export default function AdminCommunicationCenter() {
         {archiveConfirm && <div className="space-y-2"><p className="text-ivory-400 text-sm">{tr('Archive this draft? It will no longer appear in the recent drafts list.', '¿Archivar este borrador? Ya no aparecerá en la lista de borradores recientes.')}</p><button disabled={disabled} className="btn-secondary w-full" onClick={() => void perform('archive')}>{tr('Confirm archive', 'Confirmar archivo')}</button></div>}
       </div>
       <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} onPlanChange={() => setCampaignEpoch(n=>n+1)} />
+      <AdminCampaignPausePanel />
       <AdminCommunicationAuditPanel />
       <AdminInAppPublicationPanel key={'publication:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
       <AdminPushReadinessPanel key={'push-readiness:'+draft.id+':'+draft.revision+':'+dirty+':'+campaignEpoch} draft={draft.revision>0&&!dirty?draft:null} blocked={disabled||dirty} />

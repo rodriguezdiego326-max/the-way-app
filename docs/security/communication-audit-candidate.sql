@@ -8,19 +8,21 @@ create table private.communication_audit_events (
  actor_id uuid,
  actor_kind text not null check(actor_kind in ('authenticated_context','backend_context')),
  campaign_owner_id uuid,
- draft_id uuid not null,
- revision integer not null check(revision>0),
- channel text not null check(channel in ('in_app','email','push')),
+ draft_id uuid,
+ revision integer check(revision>0),
+ channel text not null check(channel in ('in_app','email','push','control')),
  event_type text not null check(event_type in (
   'draft_created','draft_revised','draft_archived','plan_prepared','plan_cancelled',
   'plan_reviewed','publication_reviewed','publication_armed','publication_published',
   'publication_withdrawn','push_reviewed','push_rehearsed',
-  'owner_external_test_status','owner_branded_email_status'
+  'owner_external_test_status','owner_branded_email_status','campaign_paused','campaign_resumed'
  )),
  outcome text not null check(outcome in ('recorded','no_send','published','withdrawn',
   'reserved','attempting','accepted','failed','unknown','blocked')),
  source_id uuid not null,
- check((actor_id is null)=(actor_kind='backend_context'))
+ check((actor_id is null)=(actor_kind='backend_context')),
+ check((channel='control' and draft_id is null and revision is null and event_type in ('campaign_paused','campaign_resumed')) or
+ (channel<>'control' and draft_id is not null and revision is not null and event_type not in ('campaign_paused','campaign_resumed')))
 );
 alter table private.communication_audit_events enable row level security;
 revoke all on private.communication_audit_events from public,anon,authenticated,service_role;
@@ -136,8 +138,8 @@ begin
  perform private.communication_live_owner_session();
  if p_limit is null or p_limit not between 1 and 100
  or (p_before_id is not null and p_before_id<=0)
- or (p_channel is not null and p_channel not in ('in_app','email','push'))
- or (p_event is not null and p_event not in ('draft_created','draft_revised','draft_archived','plan_prepared','plan_cancelled','plan_reviewed','publication_reviewed','publication_armed','publication_published','publication_withdrawn','push_reviewed','push_rehearsed','owner_external_test_status','owner_branded_email_status'))
+ or (p_channel is not null and p_channel not in ('in_app','email','push','control'))
+ or (p_event is not null and p_event not in ('draft_created','draft_revised','draft_archived','plan_prepared','plan_cancelled','plan_reviewed','publication_reviewed','publication_armed','publication_published','publication_withdrawn','push_reviewed','push_rehearsed','owner_external_test_status','owner_branded_email_status','campaign_paused','campaign_resumed'))
  or (p_from is not null and p_until is not null and p_from>=p_until)
  then raise exception 'invalid_audit_filter' using errcode='22023';end if;
  with page as (
