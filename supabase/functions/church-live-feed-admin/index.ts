@@ -2,6 +2,7 @@ import { registerTranslationMeasurement } from '../_shared/translationMeasuremen
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { AccessToken, IngressInput, LiveKitAPI } from "npm:livekit-server-sdk@2.20.0";
+import { encoderHealth } from "../../../shared/churchEncoderHealth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,7 +16,7 @@ const TRANSLATION_AGENT_NAME = "solapath-sermon-translator";
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
@@ -134,6 +135,37 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (error) return json({ error: "status_failed" }, 500);
     return json({ settings, isLeadership, isAppOwner, canManageLiveFeed, verifiedRole });
+  }
+
+  // Read-only check. Membership was verified above; only the configured
+  // church ingress and exact source participant are queried. No keys, room
+  // identifiers, participant lists, provider error strings or audio returned.
+  if (action === "feed_health") {
+    const { data: settings, error: settingsError } = await userClient
+      .from("church_live_translation_settings")
+      .select("enabled")
+      .eq("church_id", churchId)
+      .maybeSingle();
+    if (settingsError) return json({ health: "unavailable" });
+    if (!settings?.enabled) return json({ health: "not_configured" });
+    if (!livekitUrl || !livekitApiKey || !livekitApiSecret) return json({ health: "unavailable" });
+    try {
+      const { data, error } = await serviceClient.rpc(
+        "get_church_live_provider_config_for_service", { p_church_id: churchId },
+      );
+      if (error) return json({ health: "unavailable" });
+      const config = Array.isArray(data) ? data[0] : null;
+      if (!config?.ingress_id || !config?.room_name) return json({ health: "not_configured" });
+      const api = new LiveKitAPI({ host: serverHost(livekitUrl), apiKey: livekitApiKey, secret: livekitApiSecret, requestTimeout: 8 });
+      const ingress = (await api.ingress.listIngress({ ingressId: config.ingress_id }))[0];
+      const status = ingress?.state?.status;
+      const expectedSource = `church-feed-${churchId}`;
+      if (!ingress || ingress.roomName !== config.room_name || ingress.participantIdentity !== expectedSource) return json({ health: "unavailable" });
+      const participants = status === 2 ? await api.room.listParticipants(config.room_name) : [];
+      return json({ health: encoderHealth(status, participants, expectedSource) });
+    } catch {
+      return json({ health: "unavailable" });
+    }
   }
 
   if (action === "provision") {

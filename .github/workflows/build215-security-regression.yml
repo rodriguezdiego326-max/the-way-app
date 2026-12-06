@@ -7,6 +7,7 @@ on:
       - codex/build217-owner-intelligence
       - codex/build218-user-activation
       - codex/build219-interface-refinement
+      - codex/build220-direct-church-audio
   workflow_dispatch:
 
 permissions:
@@ -109,6 +110,7 @@ jobs:
       - run: npm run test:language
       - run: node scripts/test-auth-entry-recovery.mjs
       - run: node --test scripts/test-owner-library-and-family-layout.mjs
+      - run: node --test scripts/test-church-encoder-health.mjs
       - run: node --test scripts/test-onboarding-setup.mjs scripts/test-onboarding-reminder-ui.mjs
       - run: npm run test:church-stream
       - run: npm run test:translation-measurement
