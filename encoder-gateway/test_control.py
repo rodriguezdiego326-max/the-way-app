@@ -9,12 +9,13 @@ KEY="fixture-custom-dedicated-key-12345"
 PEPPER=b"fixture-only-pepper-32-bytes-long!"
 class ControlTests(unittest.TestCase):
     def setUp(self):
-        self.old_host,self.old_public=gw.TARGET_HOST,control.PUBLIC_HOST
+        self.old_host,self.old_public,self.old_port=gw.TARGET_HOST,control.PUBLIC_HOST,control.PUBLIC_PORT
         gw.TARGET_HOST="fixture.livekit.cloud"
-        control.PUBLIC_HOST="gateway.example"
+        control.PUBLIC_HOST="media.gateway.example"
+        control.PUBLIC_PORT="46286"
         self.registry={CHURCH:{"enabled":False,"target":"rtmps://fixture.livekit.cloud/x/private-test-key"}}
     def tearDown(self):
-        gw.TARGET_HOST,control.PUBLIC_HOST=self.old_host,self.old_public
+        gw.TARGET_HOST,control.PUBLIC_HOST,control.PUBLIC_PORT=self.old_host,self.old_public,self.old_port
     def call(self, action, **kwargs):
         token=kwargs.pop("token","leader")
         church=kwargs.pop("church",CHURCH)
@@ -34,7 +35,7 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.call("status"),(200,{"state":"staged"}))
         status,body=self.call("register",key=KEY,dedicated=True)
         self.assertEqual(status,200)
-        self.assertEqual(body,{"state":"registered","serverUrl":"rtmps://gateway.example:1936/live/"+CHURCH})
+        self.assertEqual(body,{"state":"registered","serverUrl":"rtmps://media.gateway.example:46286/live/"+CHURCH})
         self.assertNotIn(KEY,str(self.registry))
         self.assertNotIn("private-test-key",str(body))
         self.assertEqual(self.call("register",key=KEY,dedicated=True),(status,body))

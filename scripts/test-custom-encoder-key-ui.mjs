@@ -58,3 +58,15 @@ test('Spanish and failed registration remain honest and require refreshed status
  assert.match(document.body.textContent,/Clave de codificador de la iglesia/);
  assert.equal(button('Registrar clave del codificador').disabled,true);
 });
+
+test('registration and media endpoints are separate and exactly pinned',async()=>{
+ const built=await build({entryPoints:[join(cwd,'src/lib/encoderGatewayEndpoints.ts')],bundle:true,write:false,format:'esm',platform:'node'});
+ const {encoderGatewayEndpoints:parse,expectedReceivingUrl:expected}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+ const api='https://api.gateway.example',media='rtmps://media.gateway.example:46286/live';
+ const config=parse('true',api,media);
+ assert.deepEqual(config,{origin:api,mediaBase:media});
+ assert.equal(expected(config.mediaBase,id),media+'/'+id);
+ assert.equal(expected(config.mediaBase,'../other'),null);
+ for(const invalid of ['rtmp://media.gateway.example:46286/live','rtmps://media.gateway.example/live','rtmps://media.gateway.example:46286/other','rtmps://user:secret@media.gateway.example:46286/live','rtmps://127.0.0.1:46286/live','rtmps://media.gateway.example:46286/live?key=x'])assert.equal(parse('true',api,invalid),null);
+ assert.equal(parse('false',api,media),null);assert.equal(parse('true',api,undefined),null);
+});

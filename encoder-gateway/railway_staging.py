@@ -4,6 +4,7 @@ import os
 import signal
 import socket
 import ssl
+import stat
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,47 @@ from pathlib import Path
 def private_write(path, data):
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
         f.write(data)
+
+def persistent_staging_root():
+    """Use only a dedicated staging directory; never touch a live registry."""
+    mount = Path("/data")
+    if not mount.is_dir() or mount.is_symlink() or not os.path.ismount(mount):
+        raise RuntimeError("staging_volume_not_mounted")
+    root = mount / "staging"
+    try:
+        root.mkdir(mode=0o700)
+        if os.getuid() == 0:
+            os.chown(root,10001,10001)
+    except FileExistsError:
+        pass
+    info = root.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 10001 or info.st_mode & 0o077:
+        raise RuntimeError("unsafe_staging_directory")
+    return root
+
+def drop_privileges():
+    if os.getuid() == 0:
+        os.setgroups([])
+        os.setgid(10001)
+        os.setuid(10001)
+    if os.getuid() != 10001:
+        raise RuntimeError("gateway_uid_required")
+
+def staging_state(root):
+    registry,pepper = root/"registry.json",root/"pepper"
+    if registry.exists() != pepper.exists():
+        raise RuntimeError("partial_staging_state")
+    existed=registry.exists()
+    if not existed:
+        private_write(registry,b"{}")
+        private_write(pepper,os.urandom(32))
+    for file in (registry,pepper):
+        info=file.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:
+            raise RuntimeError("unsafe_staging_state")
+    if json.loads(registry.read_text())!={} or len(pepper.read_bytes())!=32:
+        raise RuntimeError("nonempty_or_invalid_staging_registry")
+    return registry,pepper,existed
 
 def smoke(cert, child):
     context = ssl.create_default_context(cafile=str(cert))
@@ -44,6 +86,8 @@ def smoke(cert, child):
     print("PASS: private RTMPS receiver TLS handshake; empty registry denies publication", flush=True)
 
 def main():
+    persistent = persistent_staging_root() if os.environ.get("GATEWAY_STAGING_VOLUME")=="1" else None
+    drop_privileges()
     with tempfile.TemporaryDirectory(prefix="gateway-private-") as root:
         root = Path(root)
         cert, key = root / "server.crt", root / "server.key"
@@ -51,15 +95,16 @@ def main():
             "-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost",
             "-keyout",str(key),"-out",str(cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         os.chmod(key,0o600)
-        private_write(root/"registry.json", b"{}")
-        private_write(root/"pepper", os.urandom(32))
+        registry,pepper,existed = staging_state(persistent or root)
+        if persistent is not None:
+            print("PASS: private persistent staging registry " + ("reopened" if existed else "initialized"),flush=True)
         config = (Path("/app")/"mediamtx.yml").read_text()
         config = config.replace("rtmpsAddress: :1936", "rtmpsAddress: 127.0.0.1:1936")
         config = config.replace("/run/gateway/tls/server.key",str(key)).replace("/run/gateway/tls/server.crt",str(cert))
         if "rtmpsAddress: 127.0.0.1:1936" not in config:
             raise RuntimeError("private_binding_missing")
         private_write(root/"media.yml",config.encode())
-        env = {**os.environ, "GATEWAY_REGISTRY":str(root/"registry.json"), "GATEWAY_PEPPER":str(root/"pepper"),
+        env = {**os.environ, "GATEWAY_REGISTRY":str(registry), "GATEWAY_PEPPER":str(pepper),
                "GATEWAY_LOCAL_TEST":"0", "GATEWAY_ENABLE_CONTROL":"0", "GATEWAY_LIVEKIT_HOST":""}
         child = subprocess.Popen([sys.executable,"/app/gateway.py","serve","--config",str(root/"media.yml")],env=env)
         def stop(*_):

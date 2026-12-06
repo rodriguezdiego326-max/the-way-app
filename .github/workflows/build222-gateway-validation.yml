@@ -20,3 +20,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Test real local RTMP publish and audio-only relay
         run: bash encoder-gateway/test_local_push.sh
+
+      - name: Test private TLS and persistent registry across restart
+        run: bash encoder-gateway/test_staging_volume.sh

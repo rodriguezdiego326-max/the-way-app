@@ -14,6 +14,7 @@ import gateway as gw
 SUPABASE = os.environ.get("GATEWAY_SUPABASE_URL", "")
 ANON = os.environ.get("GATEWAY_SUPABASE_ANON_KEY", "")
 PUBLIC_HOST = os.environ.get("GATEWAY_PUBLIC_HOST", "")
+PUBLIC_PORT = os.environ.get("GATEWAY_PUBLIC_PORT", "1936")
 ORIGINS = frozenset(x.strip() for x in os.environ.get("GATEWAY_APP_ORIGINS", "").split(",") if x.strip())
 SLOTS = threading.BoundedSemaphore(8)
 JWT = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\Z")
@@ -29,6 +30,8 @@ def check_config():
         raise ValueError("invalid_auth_service")
     if not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", PUBLIC_HOST) or not ORIGINS:
         raise ValueError("invalid_public_host")
+    if not re.fullmatch(r"[1-9][0-9]{0,4}", PUBLIC_PORT) or int(PUBLIC_PORT)>65535:
+        raise ValueError("invalid_public_port")
 
 def authorize_leader(token, church):
     # No token forwarding to caller-chosen URLs and no redirects.
@@ -50,7 +53,7 @@ def public_status(registry, church):
         return {"state":"not_staged"}
     # Does not mean audio is flowing; existing feed_health handles that.
     if entry.get("enabled") is True and gw.DIGEST_RE.fullmatch(str(entry.get("key_digest",""))):
-        return {"state":"registered", "serverUrl":"rtmps://"+PUBLIC_HOST+":1936/live/"+church}
+        return {"state":"registered", "serverUrl":"rtmps://"+PUBLIC_HOST+":"+PUBLIC_PORT+"/live/"+church}
     if entry.get("enabled") is False and "key_digest" not in entry:
         return {"state":"staged"}
     return {"state":"unavailable"}
