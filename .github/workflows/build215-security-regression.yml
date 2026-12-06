@@ -44,12 +44,7 @@ jobs:
           python3 scripts/assemble-build215-migration.py > /tmp/build215.sql
           # Inject a deliberate late failure before the sole COMMIT and prove
           # the exact package rolls back instead of leaving partial schema.
-          python3 - <<'PY'
-          from pathlib import Path
-          s = Path('/tmp/build215.sql').read_text()
-          assert s.endswith('COMMIT;\n')
-          Path('/tmp/build215-rollback-probe.sql').write_text(s[:-len('COMMIT;\n')] + "DO $ BEGIN RAISE EXCEPTION 'build215_expected_rollback_probe'; END $;\nCOMMIT;\n")
-          PY
+          python3 scripts/make-build215-rollback-probe.py /tmp/build215.sql /tmp/build215-rollback-probe.sql
           if docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build215-rollback-probe.sql > /tmp/build215-rollback.log 2>&1; then
             echo "Expected late migration failure was not raised"; exit 1
           fi
