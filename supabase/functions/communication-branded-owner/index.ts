@@ -68,11 +68,12 @@ Deno.serve(async(req:Request)=>{
   }
   if(body.action!=="send"||keys!=="action,confirm,draft_id,footer_hash,language,revision"||typeof body.draft_id!=="string"||!uuid.test(body.draft_id)||typeof body.revision!=="number"||!Number.isSafeInteger(body.revision)||body.revision<1||(body.language!=="en"&&body.language!=="es"))return reply({error:"invalid_request"},400);
   const {data:reservation,error:reserveError}=await caller.rpc("communication_branded_owner_reserve",{p_draft_id:body.draft_id,p_revision:body.revision,p_language:body.language,p_confirm:true,p_footer_hash:hash});
+  if(reserveError?.message==="unresolved_owner_test")return reply({error:"unresolved_owner_test"},409);
   if(reserveError||typeof reservation?.id!=="string"||!uuid.test(reservation.id))return reply({error:"reservation_unconfirmed_check_history"},409);
   if(reservation.created!==true)return reply({status:reservation.status,duplicate:true,bulk_enabled:false});
   const {data:claim,error:claimError}=await service.rpc("communication_branded_owner_claim",{p_id:reservation.id,p_owner_id:owner,p_footer_hash:hash});
   if(claimError)return reply({error:"claim_unconfirmed_check_history"},503);
-  if(!claim)return reply({status:"blocked",duplicate:false,bulk_enabled:false});
+  if(!claim)return reply({status:"unknown",duplicate:false,bulk_enabled:false}); // Consult durable history; no retry.
   let outcome:Outcome="unknown";
   const c=claim as Claim;
   try{if(c.id===reservation.id&&typeof c.destination==="string"&&typeof c.token==="string"&&typeof c.title==="string"&&typeof c.body==="string"&&(c.language==="en"||c.language==="es"))outcome=await deliver(c,address,password);}catch{/* never retry an uncertain attempt */}

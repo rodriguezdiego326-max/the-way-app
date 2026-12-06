@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
       p_installation_id: body.installation_id, p_confirm: true,
     });
     if (reserveError) {
-      const known = ["external_tests_paused","test_consent_required","eligible_owner_destination_required","draft_conflict_or_wrong_channel","test_rate_limit","invalid_destination","live_mfa_session_required","mfa_required","app_owner_required"];
+      const known = ["unresolved_owner_test","administrative_campaigns_paused","external_tests_paused","test_consent_required","eligible_owner_destination_required","draft_conflict_or_wrong_channel","test_rate_limit","invalid_destination","live_mfa_session_required","mfa_required","app_owner_required"];
       const error = known.includes(reserveError.message) ? reserveError.message : "reservation_failed";
       return reply({ error }, reserveError.code === "42501" ? 403 : 400);
     }
@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
     if (reservation.created !== true) return reply({ id: reservation.id, status: reservation.status, duplicate: true, bulk_enabled: false });
     const { data: claim, error: claimError } = await service.rpc("communication_external_claim", { p_id: reservation.id, p_owner_id: owner });
     if (claimError) return reply({ error: "claim_unconfirmed" }, 503);
-    if (!claim) return reply({ id: reservation.id, status: "blocked", duplicate: false, bulk_enabled: false });
+    if (!claim) return reply({ id: reservation.id, status: "unknown", duplicate: false, bulk_enabled: false }); // A missing claim does not establish delivery state; consult durable history.
     const c = claim as Claim;
     let outcome: Outcome = "unknown";
     try {

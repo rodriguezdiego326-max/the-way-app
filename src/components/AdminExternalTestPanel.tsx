@@ -51,7 +51,7 @@ export default function AdminExternalTestPanel({ draft, blocked }: Props) {
       case 'failed': return tr('Failed', 'Fallido');
       case 'blocked': return tr('Blocked before sending', 'Bloqueado antes del envío');
       case 'reserved': return tr('Reserved — not confirmed', 'Reservado — sin confirmar');
-      case 'attempting': return tr('In progress', 'En curso');
+      case 'attempting': return tr('In progress — do not resend', 'En curso — no reenviar');
       default: return tr('Unknown — do not resend', 'Desconocido — no reenviar');
     }
   }
@@ -103,6 +103,8 @@ export default function AdminExternalTestPanel({ draft, blocked }: Props) {
       <button type="button" className="btn-primary w-full disabled:opacity-50" disabled={!canTest || !confirmed || !!existing} onClick={()=>void perform('send')}>{busy ? tr('Working…','Procesando…') : tr('Send owner-only test','Enviar prueba solo al propietario')}</button>
       {result && <p role="status" className="text-ivory-300 text-sm">{label(result.status)}. {result.duplicate ? tr('Duplicate prevented.','Duplicado evitado.') : tr('Provider acceptance is not proof of receipt.','La aceptación del proveedor no garantiza la recepción.')}</p>}
       {error && <p role="alert" className="text-red-400 text-xs">{error==='device' ? tr('Use an iPhone with system alerts enabled.','Usa un iPhone con alertas del sistema habilitadas.') : tr('Test not confirmed. Check consent, MFA, saved draft and history. Do not resend an uncertain attempt.','Prueba sin confirmar. Revisa el consentimiento, MFA, el borrador y el historial. No repitas un intento incierto.')}</p>}
+      <p className="text-ivory-400 text-xs">{tr('If a prior attempt is reserved, in progress or unknown, do not create a new revision, switch language or use another email test mode to retry. Refresh history and investigate the original attempt.','Si un intento anterior está reservado, en curso o tiene resultado desconocido, no crees otra revisión, cambies el idioma ni uses otro modo de prueba de correo para reintentar. Actualiza el historial e investiga el intento original.')}</p>
+      <button type="button" className="btn-secondary w-full" disabled={busy||loading} onClick={()=>{setConfirmed(false);setResult(null);setError(null);setLoading(true);setReload(n=>n+1);}}>{tr('Refresh external test history','Actualizar historial de pruebas externas')}</button>
       <p className="ui-label">{tr('External test history','Historial de pruebas externas')}</p>
       {!history.length && <p className="text-ivory-500 text-sm">{tr('No external tests yet.','Aún no hay pruebas externas.')}</p>}
       {history.map(item=><article key={item.id} className="rounded-xl bg-ink-900 p-3"><p className="text-ivory-100 text-sm">{item.channel==='email'?tr('Email','Correo'):tr('Push','Push')} · {item.language.toUpperCase()} · {label(item.status)}</p><p className="text-ivory-500 text-xs mt-1">{tr('Revision','Revisión')} {item.draft_revision} · {new Date(item.created_at).toLocaleString(language==='es'?'es':'en')}</p></article>)}
