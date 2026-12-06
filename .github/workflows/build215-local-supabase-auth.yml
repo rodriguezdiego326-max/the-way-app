@@ -60,14 +60,15 @@ jobs:
           test -n "$SERVICE_ROLE_KEY"
           apply() { echo "Applying ${1##*/}"; docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "$1"; }
           apply "$repo/docs/security/communication-local-auth-fixture.sql"
-          for file in "$repo"/supabase/migrations/*_communication_*.sql; do apply "$file"; done
-          # Use CLI-generated migration filename in the disposable project,
-          # and the same combined body that will be reviewed for promotion.
-          supabase migration new --help >/dev/null
-          supabase migration new communication_build215_security
-          migration="$(find supabase/migrations -maxdepth 1 -name '*_communication_build215_security.sql' -print)"
-          test -n "$migration" && test -f "$migration"
-          python3 "$repo/scripts/assemble-build215-migration.py" > "$migration"
+          for file in "$repo"/supabase/migrations/*_communication_*.sql; do
+            [[ "$file" == "$repo/supabase/migrations/20261206042120_communication_build215_security.sql" ]] && continue
+            apply "$file"
+          done
+          # Validate the byte-identical production migration under its actual ledger version.
+          migration="supabase/migrations/20261206042120_communication_build215_security.sql"
+          cp "$repo/$migration" "$migration"
+          python3 "$repo/scripts/assemble-build215-migration.py" > "$work/assembled.sql"
+          cmp "$work/assembled.sql" "$migration"
           # Local runner only; no linked project or hosted database credentials.
           supabase migration up --help >/dev/null
           supabase migration up --local

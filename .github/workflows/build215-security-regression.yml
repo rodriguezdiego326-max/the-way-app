@@ -34,7 +34,10 @@ jobs:
           set -euo pipefail
           apply() { echo "Applying $1"; docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < "$1"; }
           apply docs/security/communication-ci-fixture.sql
-          for file in supabase/migrations/*_communication_*.sql; do apply "$file"; done
+          for file in supabase/migrations/*_communication_*.sql; do
+            [[ "$file" == "supabase/migrations/20261206042120_communication_build215_security.sql" ]] && continue
+            apply "$file"
+          done
       - name: Install candidates and run isolated regression
         env:
           TEST_CONTAINER: ${{ job.services.postgres.id }}
@@ -42,6 +45,7 @@ jobs:
           set -euo pipefail
           apply() { echo "Applying $1"; docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < "$1"; }
           python3 scripts/assemble-build215-migration.py > /tmp/build215.sql
+          cmp /tmp/build215.sql "supabase/migrations/20261206042120_communication_build215_security.sql"
           # Inject a deliberate late failure before the sole COMMIT and prove
           # the exact package rolls back instead of leaving partial schema.
           python3 scripts/make-build215-rollback-probe.py /tmp/build215.sql /tmp/build215-rollback-probe.sql

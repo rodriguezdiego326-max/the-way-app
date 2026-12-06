@@ -1,0 +1,9 @@
+# Build 215 production backend deployment
+
+Deployed after owner supplied completed daily backup evidence and after successful real local Supabase Auth and isolated rollback/concurrency validations. Production ledger version: 20261206042120, name communication_build215_security. Exact applied SQL matches validated artifact 15970035377 (Git blob 5d4ffedec63e8c66d7c2bf43b132ae84c2f561ea). The active migration filename uses the actual production ledger version, not the earlier disposable CLI version.
+
+Post-deployment catalog checks: global paused true; 15 guarded RPCs; all 3 new tables RLS-enabled; zero direct client/service table grants; 11 audit triggers enabled; zero unresolved guards; external/private inbox/pilot controls disabled, publication/branded controls disarmed. Both communication-owner-test and communication-branded-owner upgraded to version 3, ACTIVE with JWT verification true. Deployed files verified byte-identical to source. No sending endpoint was invoked, no backup restored, no transactional messaging code changed.
+
+Security advisor review complete: 112 authenticated SECURITY DEFINER warnings (previously 109, three expected new owner RPCs). These require runtime authorization review, not automatic revocation; new owner RPC denial was tested in local Supabase. Production real-device authorization and send-free behavior remain to be verified. No full restore test; daily backup precedes recent migrations and excludes storage objects. Audit retention/reconciliation remain follow-up design constraints. Keep global pause in force, production email/push locked, no home address required.
+
+Native source version set to 0.3.1 (215), including both Xcode configurations and Codemagic expected build. CI reruns against the actual production migration; signed native build and physical-device checks pending. No automatic promotion to main or Codemagic trigger in this commit.
