@@ -2,7 +2,9 @@
 create schema if not exists private;
 create extension if not exists pgcrypto with schema extensions;
 create table public.profiles (
- id uuid primary key references auth.users(id), onboarding_completed boolean default true, app_language text, display_name text
+ id uuid primary key references auth.users(id), onboarding_completed boolean default true, app_language text, display_name text,
+ life_stage text, season text, preferred_translation text, theological_depth text, available_time_minutes integer, bible_familiarity text,
+ memory_enabled boolean not null default true, guide_completed_at timestamptz, ai_processing_consent boolean not null default false
 );
 create table private.app_admins (profile_id uuid primary key references auth.users(id), active boolean not null, role text not null);
 create table public.push_preferences (profile_id uuid primary key references auth.users(id), push_enabled boolean not null, updated_at timestamptz not null default now());
@@ -34,3 +36,8 @@ alter table public.push_preferences enable row level security;
 alter table public.push_devices enable row level security;
 alter table private.app_admins enable row level security;
 revoke all on public.profiles,public.push_preferences,public.push_devices,private.app_admins from public,anon,authenticated,service_role;
+-- Match inspected production own-profile policies for the disposable client tests.
+grant select,insert,update on public.profiles to authenticated;
+create policy select_own_profile on public.profiles for select to authenticated using(auth.uid()=id);
+create policy insert_own_profile on public.profiles for insert to authenticated with check(auth.uid()=id);
+create policy update_own_profile on public.profiles for update to authenticated using(auth.uid()=id) with check(auth.uid()=id);

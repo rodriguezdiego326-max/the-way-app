@@ -246,24 +246,9 @@ console.log('PASS: real PostgREST owner RPCs, service separation, audit attribut
 // Exercise actual PostgREST ownership policies using the minimal disposable
 // fixture and the same guarded profile writes as the app. Production policies
 // were inspected read-only; no real accounts or transactional senders involved.
-sql(`alter table public.profiles add column life_stage text,add column season text,add column preferred_translation text,add column theological_depth text,add column available_time_minutes integer,add column bible_familiarity text,add column memory_enabled boolean not null default true,add column guide_completed_at timestamptz,add column ai_processing_consent boolean not null default false;
- grant select,insert,update on public.profiles to authenticated;
- create policy select_own_profile on public.profiles for select to authenticated using(auth.uid()=id);
- create policy insert_own_profile on public.profiles for insert to authenticated with check(auth.uid()=id);
- create policy update_own_profile on public.profiles for update to authenticated using(auth.uid()=id) with check(auth.uid()=id);`);
-// DDL changes are committed before PostgREST refreshes its schema cache.
-sql("NOTIFY pgrst, 'reload schema';");
+// The complete fixture schema and own-profile policies are installed before
+// the initial workflow schema reload. No mid-test DDL or cache race.
 const setupMember=withToken(memberMfa.token);
-// Wait for the actual new column to be visible over HTTP, not a fixed sleep
-// or a relaxed assertion. Only the disposable schema cache may be retried.
-let schemaReady=false;
-for(let i=0;i<20;i++){
- const probe=await setupMember.from('profiles').select('available_time_minutes').eq('id',member.id).maybeSingle();
- if(!probe.error){schemaReady=true;break;}
- if(!['PGRST204','42703'].includes(probe.error.code))throw Error('profile schema probe: '+probe.error.code);
- await delay(500);
-}
-assert.ok(schemaReady,'profile fixture schema cache did not refresh');
 const payload={display_name:'Synthetic setup',life_stage:null,season:null,preferred_translation:'WEB',theological_depth:'simple',available_time_minutes:7,bible_familiarity:null,memory_enabled:false,app_language:'en',onboarding_completed:true};
 const otherProfile=ok(await setupMember.from('profiles').select('id').eq('id',owner.id).maybeSingle(),'cross account read');
 assert.equal(otherProfile,null);
