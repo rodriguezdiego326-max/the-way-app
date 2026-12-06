@@ -9,6 +9,7 @@ import AdminInAppPilotPanel from '@/components/AdminInAppPilotPanel';
 import AdminInAppPublicationPanel from '@/components/AdminInAppPublicationPanel';
 import AdminEmailReadinessPanel from '@/components/AdminEmailReadinessPanel';
 import AdminBrandedOwnerEmailPanel from '@/components/AdminBrandedOwnerEmailPanel';
+import AdminPushReadinessPanel from '@/components/AdminPushReadinessPanel';
 import AdminEmailPreviewPanel from '@/components/AdminEmailPreviewPanel';
 
 type Channel = 'in_app' | 'email' | 'push';
@@ -171,6 +172,7 @@ export default function AdminCommunicationCenter() {
       </div>
       <AdminCampaignPlanningPanel key={'campaign:' + draft.id + ':' + draft.revision + ':' + dirty} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} onPlanChange={() => setCampaignEpoch(n=>n+1)} />
       <AdminInAppPublicationPanel key={'publication:' + draft.id + ':' + draft.revision + ':' + dirty + ':' + campaignEpoch} draft={draft.revision > 0 && !dirty ? draft : null} blocked={disabled || dirty} />
+      <AdminPushReadinessPanel key={'push-readiness:'+draft.id+':'+draft.revision+':'+dirty+':'+campaignEpoch} draft={draft.revision>0&&!dirty?draft:null} blocked={disabled||dirty} />
       <AdminEmailPreviewPanel key={'email-preview:'+draft.id+':'+draft.revision+':'+dirty} draft={draft.revision>0&&!dirty?draft:null} />
       <AdminEmailReadinessPanel />
       <AdminBrandedOwnerEmailPanel key={'branded-owner:'+draft.id+':'+draft.revision+':'+dirty} draft={draft.revision>0&&!dirty?draft:null} blocked={disabled||dirty} />
