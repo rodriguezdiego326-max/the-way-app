@@ -66,6 +66,7 @@ jobs:
           done
           # Validate the byte-identical production migration under its actual ledger version.
           migration="supabase/migrations/20261206042120_communication_build215_security.sql"
+          mkdir -p "$(dirname "$migration")"
           cp "$repo/$migration" "$migration"
           python3 "$repo/scripts/assemble-build215-migration.py" > "$work/assembled.sql"
           cmp "$work/assembled.sql" "$migration"
