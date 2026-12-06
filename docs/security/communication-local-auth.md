@@ -1,0 +1,7 @@
+# Build 215 — local Supabase authentication gate
+
+Branch-only GitHub Actions, no hosted project, no production keys, no payment authorization, no deployment. Starts Supabase CLI 2.84.2 in a fresh temporary project with PostgreSQL 17 and TOTP enabled; uses real GoTrue, JWTs, Auth sessions and PostgREST. Minimal synthetic app tables and exact role-check behavior reproduce the communication prerequisites, not the entire hosted app schema. Real communication migrations and all three candidates are applied with fingerprint guards intact.
+
+The test creates synthetic accounts through local Auth admin API, signs in using passwords, enrolls and verifies real TOTP factors, checks actual AAL2 session rows, denies anonymous/AAL1/non-owner/church admin and spoofed metadata, checks authenticated owner pause/resume/audit attribution, service-role separation and private schema exposure, and signs out to verify stale real JWT denial. No provider calls. Local-only keys and temporary credentials are never intentionally printed. Disposable stack stopped on exit.
+
+This is not an assertion of full production equivalence. Hosted security advisors, exact schema compatibility, migration promotion and rollback plan, audit retention/reconciliation gaps and native device verification are still required. If setup fails, inspect runner logs and fix without weakening the tests. Never target the linked production Supabase project.

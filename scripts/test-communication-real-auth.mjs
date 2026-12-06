@@ -1,0 +1,128 @@
+// Real local Supabase Auth + PostgREST. No hosted credentials or provider calls.
+import assert from 'node:assert/strict';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createClient } from '@supabase/supabase-js';
+
+const url = process.env.API_URL;
+assert.equal(url, 'http://127.0.0.1:54321', 'must target disposable local Supabase');
+assert.ok(process.env.ANON_KEY && process.env.SERVICE_ROLE_KEY);
+assert.equal(process.env.TEST_CONTAINER, 'supabase_db_build215auth');
+const opts = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
+const anon = createClient(url, process.env.ANON_KEY, opts);
+const service = createClient(url, process.env.SERVICE_ROLE_KEY, opts);
+const client = () => createClient(url, process.env.ANON_KEY, opts);
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function sql(query) {
+  return execFileSync('docker', ['exec','-i',process.env.TEST_CONTAINER,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'], { input: query, encoding: 'utf8' }).trim();
+}
+function ok(response, label) {
+  if (response.error) throw new Error(label + ': ' + (response.error.code ?? '') + ' ' + response.error.message);
+  return response.data;
+}
+function denied(response, label) {
+  assert.ok(response.error, label + ' unexpectedly succeeded');
+  assert.ok(['42501','PGRST202','PGRST301','PGRST302'].includes(response.error.code), label + ': unexpected code ' + response.error.code);
+}
+function claims(token) {
+  return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+}
+function withToken(token) {
+  return createClient(url, process.env.ANON_KEY, { ...opts, global: { headers: { Authorization: 'Bearer ' + token } } });
+}
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let value = 0, bits = 0;
+  const bytes = [];
+  for (const char of secret.replace(/=+$/, '').toUpperCase()) {
+    const index = alphabet.indexOf(char);
+    assert.ok(index >= 0, 'invalid local TOTP secret');
+    value = (value << 5) | index;
+    bits += 5;
+    if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const digest = createHmac('sha1', Buffer.from(bytes)).update(counter).digest();
+  return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1000000).padStart(6,'0');
+}
+async function createAccount(name, role) {
+  const email = name + '-' + randomUUID() + '@example.com';
+  const password = randomBytes(24).toString('base64url');
+  const created = ok(await service.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { role: 'APP_OWNER' } }), 'create synthetic account');
+  const id = created.user.id;
+  assert.match(id,uuid);
+  sql("insert into public.profiles(id,app_language) values ('"+id+"','en');" +
+    (role ? "insert into private.app_admins(profile_id,active,role) values ('"+id+"',true,'"+role+"');" : ""));
+  const c = client();
+  const login = ok(await c.auth.signInWithPassword({email,password}), 'sign in');
+  assert.equal(claims(login.session.access_token).aal, 'aal1');
+  return { c, id, aal1: login.session.access_token };
+}
+async function elevate(account) {
+  const enrolled = ok(await account.c.auth.mfa.enroll({factorType:'totp',friendlyName:'CI only'}),'enroll TOTP');
+  // Avoid generating a code at the end of its 30-second validity window.
+  const remaining = 30000 - Date.now() % 30000;
+  if (remaining < 4000) await delay(remaining+100);
+  ok(await account.c.auth.mfa.challengeAndVerify({factorId:enrolled.id,code:totp(enrolled.totp.secret)}),'verify TOTP');
+  const { session } = ok(await account.c.auth.getSession(),'read verified session');
+  const jwt = claims(session.access_token);
+  assert.equal(jwt.aal,'aal2');
+  assert.match(jwt.session_id,uuid);
+  assert.equal(sql("select aal::text from auth.sessions where id='"+jwt.session_id+"' and user_id='"+account.id+"';"),'aal2');
+  return { token: session.access_token, sessionId: jwt.session_id };
+}
+async function assertOwnerDenied(c,label) {
+  for (const [name,args] of [
+    ['communication_global_status',{}],
+    ['communication_global_set_paused',{p_paused:false,p_expected_generation:null,p_confirm:true}],
+    ['communication_audit_history',{}],
+  ]) denied(await c.rpc(name,args),label+' '+name);
+}
+const owner = await createAccount('owner','APP_OWNER');
+const member = await createAccount('member',null);
+const church = await createAccount('church','CHURCH_ADMIN');
+await assertOwnerDenied(anon,'anonymous');
+await assertOwnerDenied(owner.c,'AAL1 owner');
+const memberMfa = await elevate(member);
+const churchMfa = await elevate(church);
+await assertOwnerDenied(withToken(memberMfa.token),'AAL2 member with forged user metadata');
+await assertOwnerDenied(withToken(churchMfa.token),'AAL2 church administrator');
+const ownerMfa = await elevate(owner);
+const c = withToken(ownerMfa.token);
+await assertOwnerDenied(withToken(owner.aal1),'old AAL1 JWT');
+console.log('PASS: real JWT role and MFA denial');
+
+let state = ok(await c.rpc('communication_global_status'),'owner AAL2 status');
+assert.equal(state.paused,true);
+assert.equal(state.production_email_enabled,false);
+assert.equal(state.production_push_enabled,false);
+const oldGeneration = state.generation;
+state = ok(await c.rpc('communication_global_set_paused',{p_paused:false,p_expected_generation:oldGeneration,p_confirm:true}),'resume');
+assert.equal(state.paused,false);
+assert.equal(state.production_email_enabled,false);
+assert.equal(state.production_push_enabled,false);
+state = ok(await c.rpc('communication_global_set_paused',{p_paused:true,p_expected_generation:null,p_confirm:true}),'pause');
+assert.equal(state.paused,true);
+const stale = await c.rpc('communication_global_set_paused',{p_paused:false,p_expected_generation:oldGeneration,p_confirm:true});
+assert.equal(stale.error?.code,'40001');
+const audit = ok(await c.rpc('communication_audit_history',{p_channel:'control'}),'read control audit');
+assert.equal(audit.events.length,2);
+assert.deepEqual(audit.events.map(x=>x.event_type),['campaign_paused','campaign_resumed']);
+assert.ok(audit.events.every(x=>x.actor_id===owner.id));
+denied(await c.rpc('communication_external_set_enabled',{p_enabled:true}),'paused external enable');
+denied(await c.rpc('communication_external_record',{p_id:randomUUID(),p_owner_id:owner.id,p_status:'accepted'}),'owner service-only outcome');
+await assertOwnerDenied(service,'service role cannot use owner RPC');
+for (const table of ['communication_audit_events','communication_global_control','communication_owner_test_guard']) {
+  const r = await c.schema('private').from(table).select('*');
+  assert.ok(r.error,'private schema unexpectedly exposed: '+table);
+}
+console.log('PASS: real PostgREST owner RPCs, service separation, audit attribution and production locks');
+
+// Prove the existing JWT cannot bypass real session revocation. Sign out
+// locally via real GoTrue; verify session removed rather than just clearing client state.
+ok(await owner.c.auth.signOut({scope:'global'}),'revoke owner session');
+assert.equal(sql("select count(*) from auth.sessions where id='"+ownerMfa.sessionId+"';"),'0');
+await assertOwnerDenied(c,'revoked owner JWT');
+console.log('PASS: stale real AAL2 JWT rejected after session revocation');

@@ -1,0 +1,71 @@
+name: Build 215 local Supabase authentication
+on:
+  push:
+    branches:
+      - codex/build215-campaign-audit
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+      - name: Start isolated Supabase, install candidates and test real Auth
+        shell: bash
+        env:
+          SUPABASE_TELEMETRY_DISABLED: "true"
+          TEST_CONTAINER: supabase_db_build215auth
+        run: |
+          set -euo pipefail
+          repo="$PWD"
+          work="$(mktemp -d)"
+          trap 'cd "$work"; supabase stop --no-backup >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+          cd "$work"
+          supabase --version
+          supabase init
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('supabase/config.toml')
+          s = p.read_text()
+          s,n = re.subn(r'(?m)^project_id\s*=.*$', 'project_id = "build215auth"', s, count=1)
+          assert n == 1
+          s,n = re.subn(r'(?m)^major_version\s*=\s*\d+\s*$', 'major_version = 17', s, count=1)
+          assert n == 1
+          # Only modify the TOTP section, not SMS or WebAuthn.
+          pattern = r'(?ms)^\[auth\.mfa\.totp\]\s*\n.*?(?=^\[|\Z)'
+          s,n = re.subn(pattern, '[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true\n\n', s, count=1)
+          assert n == 1
+          p.write_text(s)
+          PY
+          supabase start --help >/dev/null
+          supabase start >"$work/start.log" 2>&1 || { echo "Local Supabase startup failed"; tail -n 30 "$work/start.log" | sed -E 's/(eyJ[A-Za-z0-9._-]+|sb_secret_[A-Za-z0-9_-]+)/[redacted]/g'; exit 1; }
+          supabase status -o env > "$work/local.env"
+          set -a
+          source "$work/local.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          test -n "$ANON_KEY"
+          test -n "$SERVICE_ROLE_KEY"
+          apply() { echo "Applying ${1##*/}"; docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "$1"; }
+          apply "$repo/docs/security/communication-local-auth-fixture.sql"
+          for file in "$repo"/supabase/migrations/*_communication_*.sql; do apply "$file"; done
+          apply "$repo/docs/security/communication-audit-candidate.sql"
+          apply "$repo/docs/security/communication-pause-candidate.sql"
+          apply "$repo/docs/security/communication-duplicate-guard-candidate.sql"
+          apply "$repo/docs/security/communication-audit-checks.sql"
+          docker exec "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          sleep 3
+          cd "$repo"
+          node scripts/test-communication-real-auth.mjs
