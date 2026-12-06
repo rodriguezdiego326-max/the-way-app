@@ -29,7 +29,7 @@ export default function AdminOwnerInsightsPanel(){
   finally{if(ticket===seq.current){lock.current=false;setBusy(false);}}
  },[]);
  useEffect(()=>{void load();return()=>{seq.current+=1;lock.current=false;};},[load]);
- const cards=(labels:Record<string,readonly [string,string]>,values:Record<string,Band>)=><div className="grid grid-cols-2 gap-2">{Object.entries(labels).map(([k,l])=><div key={k} className="rounded-xl bg-ink-900 p-3"><p className="font-serif text-xl text-ivory-100">{bands[values[k]]}</p><p className="text-ivory-400 text-xs">{l[es?1:0]}</p></div>)}</div>;
+ const cards=<K extends string,>(labels:Record<K,readonly [string,string]>,values:Record<K,Band>)=><div className="grid grid-cols-2 gap-2">{(Object.keys(labels) as K[]).map(k=><div key={k} className="rounded-xl bg-ink-900 p-3"><p className="font-serif text-xl text-ivory-100">{bands[values[k]]}</p><p className="text-ivory-400 text-xs">{labels[k][es?1:0]}</p></div>)}</div>;
  return <section className="premium-card p-4 space-y-4">
   <h2 className="font-serif text-xl text-ivory-100">{tr('Engagement, community and operations','Participación, comunidad y operaciones')}</h2>
   <p className="text-ivory-400 text-sm">{tr('Fixed aggregate ranges reduce exposure of individual behavior. No user, church, group or language drilldown. Includes retained administrative and test accounts.','Los rangos agregados fijos reducen la exposición del comportamiento individual. Sin desglose por usuario, iglesia, grupo o idioma. Incluye cuentas administrativas y de prueba conservadas.')}</p>

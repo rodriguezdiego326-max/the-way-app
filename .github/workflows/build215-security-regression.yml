@@ -73,10 +73,17 @@ jobs:
           apply docs/security/communication-integration-checks.sql
           apply docs/security/communication-audit-names-checks.sql
           apply docs/security/communication-report-checks.sql
-          apply docs/security/owner-overview-candidate.sql
-          apply docs/security/owner-overview-checks.sql
           apply docs/security/owner-insights-fixture.sql
-          apply docs/security/owner-insights-candidate.sql
+          python3 scripts/assemble-build217-migration.py > /tmp/build217.sql
+          python3 scripts/make-build215-rollback-probe.py /tmp/build217.sql /tmp/build217-rollback-probe.sql
+          if docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build217-rollback-probe.sql > /tmp/build217-rollback.log 2>&1; then
+            echo "Expected Build 217 late migration failure was not raised"; exit 1
+          fi
+          grep -q 'ERROR:.*build215_expected_rollback_probe' /tmp/build217-rollback.log
+          test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d solapath_test -c "select to_regprocedure('public.app_owner_overview()') is null and to_regprocedure('public.app_owner_insights()') is null and to_regprocedure('private.owner_analytics_band(bigint)') is null and to_regprocedure('public.communication_admin_report()') is not null and (select paused from private.communication_global_control where singleton);")" = t
+          echo "PASS: Build 217 combined migration rollback preserves Build 216"
+          apply /tmp/build217.sql
+          apply docs/security/owner-overview-checks.sql
           apply docs/security/owner-insights-checks.sql
       - name: Run two-session reservation and pause races
         env:
