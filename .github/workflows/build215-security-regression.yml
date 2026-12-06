@@ -37,6 +37,7 @@ jobs:
           apply docs/security/communication-ci-fixture.sql
           for file in supabase/migrations/*_communication_*.sql; do
             [[ "$file" == "supabase/migrations/20261206042120_communication_build215_security.sql" ]] && continue
+            [[ "$file" == "supabase/migrations/20261206052020_communication_build216_reporting.sql" ]] && continue
             apply "$file"
           done
       - name: Install candidates and run isolated regression
@@ -58,6 +59,7 @@ jobs:
           echo "PASS: deliberate late failure rolled back all three candidate components"
           docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build215.sql
           python3 scripts/assemble-build216-migration.py > /tmp/build216.sql
+          cmp /tmp/build216.sql "supabase/migrations/20261206052020_communication_build216_reporting.sql"
           python3 scripts/make-build215-rollback-probe.py /tmp/build216.sql /tmp/build216-rollback-probe.sql
           if docker exec -i "$TEST_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d solapath_test < /tmp/build216-rollback-probe.sql > /tmp/build216-rollback.log 2>&1; then
             echo "Expected Build 216 late migration failure was not raised"; exit 1

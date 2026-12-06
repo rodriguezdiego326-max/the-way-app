@@ -63,6 +63,7 @@ jobs:
           apply "$repo/docs/security/communication-local-auth-fixture.sql"
           for file in "$repo"/supabase/migrations/*_communication_*.sql; do
             [[ "$file" == "$repo/supabase/migrations/20261206042120_communication_build215_security.sql" ]] && continue
+            [[ "$file" == "$repo/supabase/migrations/20261206052020_communication_build216_reporting.sql" ]] && continue
             apply "$file"
           done
           # Validate the byte-identical production migration under its actual ledger version.
@@ -79,13 +80,11 @@ jobs:
           test "$(docker exec "$TEST_CONTAINER" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "select count(*) from supabase_migrations.schema_migrations where version='$version';")" = 1
           mkdir -p "$RUNNER_TEMP/build215-migration"
           cp "$migration" "$RUNNER_TEMP/build215-migration/"
-          # Generate and apply the combined Build 216 file with its own tracked
-          # migration identity in the disposable Supabase environment.
-          supabase migration new --help >/dev/null
-          supabase migration new communication_build216_reporting
-          next_migration="$(find supabase/migrations -maxdepth 1 -name '*_communication_build216_reporting.sql' -print)"
-          test -n "$next_migration" && test -f "$next_migration"
-          python3 "$repo/scripts/assemble-build216-migration.py" > "$next_migration"
+          # Revalidate the exact production migration and ledger identity.
+          next_migration="supabase/migrations/20261206052020_communication_build216_reporting.sql"
+          python3 "$repo/scripts/assemble-build216-migration.py" > "$work/assembled216.sql"
+          cmp "$work/assembled216.sql" "$repo/$next_migration"
+          cp "$repo/$next_migration" "$next_migration"
           supabase migration up --local
           supabase migration list --local
           next_version="$(basename "$next_migration" | cut -d_ -f1)"
