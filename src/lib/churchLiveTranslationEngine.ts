@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isEncoderHealth, type EncoderHealth } from '../../shared/churchEncoderHealth';
 
 export type ChurchLiveInputType = 'rtmp' | 'whip';
 export type ChurchLiveLanguage = 'en' | 'es';
@@ -135,4 +136,17 @@ export async function getChurchLiveListenerToken(
 
   if (error || data?.error) return null;
   return data as ChurchLiveListenerToken;
+}
+
+/** One bounded, read-only status request. No provider credentials returned. */
+export async function checkChurchEncoderHealth(churchId:string):Promise<EncoderHealth>{
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ try{
+  const timeout=new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('feed_health_timeout')),22000);});
+  const result=await Promise.race([
+   supabase.functions.invoke<{health?:unknown}>('church-live-feed-admin',{body:{action:'feed_health',churchId}}),timeout,
+  ]);
+  return !result.error&&isEncoderHealth(result.data?.health)?result.data.health:'unavailable';
+ }catch{return 'unavailable';}
+ finally{if(timer!==undefined)clearTimeout(timer);}
 }
