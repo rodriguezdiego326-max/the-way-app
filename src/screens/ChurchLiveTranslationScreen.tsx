@@ -476,7 +476,7 @@ export default function ChurchLiveTranslationScreen({
                       : 'Authorized church leaders can connect compatible hardware, streaming software or a restreaming service. Stream keys stay private.')}
                   </p>
 
-                  <CustomEncoderKeyPanel key={churchId + ':' + profileId} churchId={churchId} />
+                  {churchId === 'b2317dd2-ab8a-407c-8dbb-1b38ca67593c' && <CustomEncoderKeyPanel key={churchId + ':' + profileId} churchId={churchId} />}
                   <ChurchEncoderGuide inputType={inputType} onPair={()=>{void handleStopListening();setConnectionMode('pair');}}/>
                   <p className="ui-label mb-2">{t('Encoder Type')}</p>
                   <div className="grid grid-cols-2 gap-2 mb-4">
