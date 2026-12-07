@@ -1,0 +1,47 @@
+name: iOS Build 220 candidate validation
+on:
+  push:
+    branches: [codex/ios-build220-security-closure]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/sql/build220-*.sql'
+      - '.github/workflows/ios-build220-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable local Supabase
+        run: supabase start
+      - name: Replay local migrations
+        run: supabase db reset --local --no-seed
+      - name: Apply candidate and assert security
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f scripts/sql/build220-security-hardening.sql
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f scripts/sql/build220-security-checks.sql
+  app-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:language
+      - run: node --test scripts/test-owner-library-and-family-layout.mjs
+      - run: npm run test:apple-sandbox
+      - run: npm run test:church-stream
+      - run: npm run build:web
