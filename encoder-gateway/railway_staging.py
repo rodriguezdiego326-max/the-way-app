@@ -101,15 +101,22 @@ def certificate_mode(root):
         raise ValueError("invalid_certificate_check_mode")
     if mode == "1":
         # Lazy import avoids a circular import during module initialization.
-        from railway_receiver import checked_files, env_secret
+        from railway_receiver import checked_files, env_secret, CertificateError, CERTIFICATE_CODES
         try:
             cert = env_secret("GATEWAY_TLS_CERT_B64",65536)
             key = env_secret("GATEWAY_TLS_KEY_B64",32768)
             certfile,keyfile=checked_files(cert,key,"encoder.solapath.app",root)
             return certfile,keyfile,"encoder.solapath.app",True
-        except Exception:
-            print("FAIL: certificate preflight; check Base64, hostname, chain, expiry and key match",file=sys.stderr,flush=True)
+        except CertificateError as exc:
+            code = str(exc) if str(exc) in CERTIFICATE_CODES else "certificate_verification_failed"
+            print("FAIL: certificate preflight [" + code + "]",file=sys.stderr,flush=True)
             raise
+        except Exception:
+            print("FAIL: certificate preflight [certificate_verification_failed]",file=sys.stderr,flush=True)
+            raise
+        finally:
+            os.environ.pop("GATEWAY_TLS_CERT_B64",None)
+            os.environ.pop("GATEWAY_TLS_KEY_B64",None)
     # Strip saved real certificate secrets even when not checking them; the
     # staging media child does not need these in its environment.
     os.environ.pop("GATEWAY_TLS_CERT_B64",None)

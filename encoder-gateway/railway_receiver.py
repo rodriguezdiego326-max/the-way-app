@@ -5,6 +5,7 @@ approved isolated church and end-to-end verification. No generated test certific
 or fixture route is accepted. Secrets are never printed.
 """
 import base64
+import binascii
 import json
 import os
 import re
@@ -22,35 +23,76 @@ from railway_staging import persistent_gateway_root,drop_privileges,private_writ
 
 CA_FILE="/etc/ssl/certs/ca-certificates.crt"
 
+class CertificateError(ValueError):
+    """Only fixed diagnostic codes; never include PEM or provider stderr."""
+
+CERTIFICATE_CODES = frozenset({
+    "cert_missing","key_missing","cert_invalid_base64","key_invalid_base64",
+    "cert_size_invalid","key_size_invalid","invalid_public_hostname",
+    "invalid_certificate_chain","certificate_parse_failed","certificate_hostname_mismatch",
+    "certificate_expired_or_not_yet_valid","certificate_chain_untrusted",
+    "certificate_verification_failed","certificate_expiring","private_key_parse_failed",
+    "private_key_mismatch","certificate_key_load_failed",
+})
+
 def env_secret(name,limit):
+    kind = {"GATEWAY_TLS_CERT_B64":"cert","GATEWAY_TLS_KEY_B64":"key"}[name]
     raw=os.environ.pop(name,"")
-    if not raw or len(raw)>limit*2:
-        raise ValueError("required_secret_missing")
-    data=base64.b64decode(raw,validate=True)
+    if not raw:
+        raise CertificateError(kind+"_missing")
+    if len(raw)>limit*2:
+        raise CertificateError(kind+"_size_invalid")
+    try:
+        data=base64.b64decode(raw,validate=True)
+    except (ValueError,binascii.Error):
+        raise CertificateError(kind+"_invalid_base64") from None
     if not data or len(data)>limit:
-        raise ValueError("invalid_secret")
+        raise CertificateError(kind+"_size_invalid")
     return data
+
+def certificate_command(args):
+    return subprocess.run(args,check=False,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=10)
 
 def checked_files(cert,key,host,root):
     if not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+",host):
-        raise ValueError("invalid_public_hostname")
+        raise CertificateError("invalid_public_hostname")
     certfile,keyfile=root/"server.crt",root/"server.key"
     blocks=re.findall(rb"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",cert,re.S)
     if not blocks or len(blocks)>8:
-        raise ValueError("invalid_certificate_chain")
+        raise CertificateError("invalid_certificate_chain")
     private_write(certfile,cert)
     private_write(keyfile,key)
     leaf=root/"leaf.pem"
     private_write(leaf,blocks[0]+b"\n")
+    if certificate_command(["openssl","x509","-in",str(leaf),"-noout"]).returncode:
+        raise CertificateError("certificate_parse_failed")
+    if certificate_command(["openssl","pkey","-in",str(keyfile),"-passin","pass:","-noout"]).returncode:
+        raise CertificateError("private_key_parse_failed")
+    context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    try:
+        context.load_cert_chain(certfile,keyfile,password="")
+    except ssl.SSLError as exc:
+        raise CertificateError("private_key_mismatch" if exc.reason=="KEY_VALUES_MISMATCH" else "certificate_key_load_failed") from None
     argv=["openssl","verify","-purpose","sslserver","-verify_hostname",host,"-CAfile",CA_FILE]
     if len(blocks)>1:
         intermediate=root/"intermediate.pem"
         private_write(intermediate,b"\n".join(blocks[1:])+b"\n")
         argv+=["-untrusted",str(intermediate)]
-    subprocess.run(argv+[str(leaf)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
-    subprocess.run(["openssl","x509","-in",str(leaf),"-checkend","86400","-noout"],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
-    context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(certfile,keyfile)
+    result=certificate_command(argv+[str(leaf)])
+    if result.returncode:
+        # Interpret only numeric OpenSSL verification errors; never print stderr.
+        errors=set(re.findall(rb"\berror (\d+) at \d+ depth",result.stderr+result.stdout))
+        if b"62" in errors:
+            code="certificate_hostname_mismatch"
+        elif errors & {b"9",b"10",b"13",b"14"}:
+            code="certificate_expired_or_not_yet_valid"
+        elif errors & {b"2",b"18",b"19",b"20",b"21",b"27",b"28"}:
+            code="certificate_chain_untrusted"
+        else:
+            code="certificate_verification_failed"
+        raise CertificateError(code)
+    if certificate_command(["openssl","x509","-in",str(leaf),"-checkend","86400","-noout"]).returncode:
+        raise CertificateError("certificate_expiring")
     return certfile,keyfile
 
 def initialize_route(root,church,bootstrap,gw):
