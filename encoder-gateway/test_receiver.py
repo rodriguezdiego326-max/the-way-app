@@ -39,3 +39,24 @@ class ReceiverTests(unittest.TestCase):
             out.mkdir(mode=0o700)
             with self.assertRaises(subprocess.CalledProcessError):
                 checked_files(cert.read_bytes(),key.read_bytes(),"encoder.example.com",out)
+
+class PrivateCertificatePreflightTests(unittest.TestCase):
+    def test_missing_or_bad_certificate_does_not_fallback_to_temporary_cert(self):
+        from unittest.mock import patch
+        from railway_staging import certificate_mode
+        with tempfile.TemporaryDirectory() as d:
+            with patch.dict(os.environ,{"GATEWAY_STAGING_VERIFY_TLS":"1","GATEWAY_TLS_CERT_B64":"not valid","GATEWAY_TLS_KEY_B64":"not valid"},clear=True):
+                with self.assertRaises(Exception):
+                    certificate_mode(Path(d))
+                self.assertFalse((Path(d)/"server.crt").exists())
+    def test_disabled_mode_does_not_forward_saved_secrets(self):
+        from unittest.mock import patch
+        from railway_staging import certificate_mode
+        with tempfile.TemporaryDirectory() as d:
+            with patch.dict(os.environ,{"GATEWAY_STAGING_VERIFY_TLS":"0","GATEWAY_TLS_CERT_B64":"fixture","GATEWAY_TLS_KEY_B64":"fixture"},clear=True):
+                cert,key,host,trusted=certificate_mode(Path(d))
+                self.assertEqual(host,"localhost")
+                self.assertFalse(trusted)
+                self.assertTrue(cert.exists() and key.exists())
+                self.assertNotIn("GATEWAY_TLS_CERT_B64",os.environ)
+                self.assertNotIn("GATEWAY_TLS_KEY_B64",os.environ)

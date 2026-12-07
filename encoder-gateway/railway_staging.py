@@ -66,14 +66,14 @@ def staging_state(root):
         raise RuntimeError("nonempty_or_invalid_staging_registry")
     return registry,pepper,existed
 
-def smoke(cert, child):
-    context = ssl.create_default_context(cafile=str(cert))
+def smoke(cert, child, hostname='localhost', trusted=False):
+    context = ssl.create_default_context() if trusted else ssl.create_default_context(cafile=str(cert))
     for _ in range(40):
         if child.poll() is not None:
             raise RuntimeError("receiver_exited")
         try:
             with socket.create_connection(("127.0.0.1", 1936), timeout=1) as conn:
-                with context.wrap_socket(conn, server_hostname="localhost") as tls:
+                with context.wrap_socket(conn, server_hostname=hostname) as tls:
                     if tls.version() not in ("TLSv1.2", "TLSv1.3"):
                         raise RuntimeError("tls_version")
             break
@@ -91,17 +91,42 @@ def smoke(cert, child):
         if exc.code != 403:
             raise
     print("PASS: private RTMPS receiver TLS handshake; empty registry denies publication", flush=True)
+    if trusted:
+        print("PASS: trusted encoder.solapath.app certificate, matching private key and private TLS handshake", flush=True)
+
+def certificate_mode(root):
+    """Explicit private preflight; never open a public port or enroll a church."""
+    mode = os.environ.get("GATEWAY_STAGING_VERIFY_TLS","0")
+    if mode not in ("0","1"):
+        raise ValueError("invalid_certificate_check_mode")
+    if mode == "1":
+        # Lazy import avoids a circular import during module initialization.
+        from railway_receiver import checked_files, env_secret
+        try:
+            cert = env_secret("GATEWAY_TLS_CERT_B64",65536)
+            key = env_secret("GATEWAY_TLS_KEY_B64",32768)
+            certfile,keyfile=checked_files(cert,key,"encoder.solapath.app",root)
+            return certfile,keyfile,"encoder.solapath.app",True
+        except Exception:
+            print("FAIL: certificate preflight; check Base64, hostname, chain, expiry and key match",file=sys.stderr,flush=True)
+            raise
+    # Strip saved real certificate secrets even when not checking them; the
+    # staging media child does not need these in its environment.
+    os.environ.pop("GATEWAY_TLS_CERT_B64",None)
+    os.environ.pop("GATEWAY_TLS_KEY_B64",None)
+    cert,key=root/"server.crt",root/"server.key"
+    subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1",
+        "-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost",
+        "-keyout",str(key),"-out",str(cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    os.chmod(key,0o600)
+    return cert,key,"localhost",False
 
 def main():
     persistent = persistent_staging_root() if os.environ.get("GATEWAY_STAGING_VOLUME")=="1" else None
     drop_privileges()
     with tempfile.TemporaryDirectory(prefix="gateway-private-") as root:
         root = Path(root)
-        cert, key = root / "server.crt", root / "server.key"
-        subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1",
-            "-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost",
-            "-keyout",str(key),"-out",str(cert)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        os.chmod(key,0o600)
+        cert,key,hostname,trusted=certificate_mode(root)
         registry,pepper,existed = staging_state(persistent or root)
         if persistent is not None:
             print("PASS: private persistent staging registry " + ("reopened" if existed else "initialized"),flush=True)
@@ -119,7 +144,7 @@ def main():
         signal.signal(signal.SIGTERM,stop)
         signal.signal(signal.SIGINT,stop)
         try:
-            smoke(cert,child)
+            smoke(cert,child,hostname,trusted)
             class Health(BaseHTTPRequestHandler):
                 def log_message(self,*_): pass
                 def do_GET(self):
