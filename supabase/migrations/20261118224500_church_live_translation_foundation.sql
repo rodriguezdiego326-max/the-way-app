@@ -94,7 +94,7 @@ returns void
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   if p_input_type not in ('rtmp','whip') then
     raise exception 'invalid_input_type';
@@ -135,11 +135,11 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
+as $$
   select c.room_name, c.ingress_id, c.ingress_url, c.stream_key, c.input_type
   from private.church_live_provider_config c
   where c.church_id = p_church_id;
-$;
+$$;
 
 revoke execute on function public.get_church_live_provider_config_for_service(uuid)
 from public, anon, authenticated;
