@@ -1,6 +1,7 @@
 // Disposable synthetic-audio test. Never attaches to an existing church room.
 import { AccessToken, IngressInput, LiveKitAPI } from "npm:livekit-server-sdk@2.20.0";
 
+const translationSmoke=Deno.env.get("SMOKE_TRANSLATION")==="1";
 const uuid=crypto.randomUUID();
 const roomName="solapath-gateway-smoke-"+uuid;
 const identity="solapath-gateway-fixture-"+uuid;
@@ -9,6 +10,7 @@ const container="solapath-gateway-smoke-"+uuid;
 const key=crypto.randomUUID()+crypto.randomUUID();
 const allowedHost="solapath-kd4eoy2g.rtmp.livekit.cloud";
 const pause=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+let dispatchId:string|undefined;
 let stage="credentials",api:LiveKitAPI|undefined,tmp:string|undefined,createdId:string|undefined,publisher:Deno.ChildProcess|undefined,attemptedCreate=false,containerStarted=false,passed=false,cleanupPassed=true;
 const quiet=async(cmd:string,args:string[])=>{
   const result=await new Deno.Command(cmd,{args,stdout:"null",stderr:"null"}).output();
@@ -57,7 +59,11 @@ try{
  if(!wrong||wrong.state?.status===2)throw Error("unexpected_publication");
  console.log("PASS: incorrect fixture key did not publish to disposable cloud ingress");
  stage="cloud_audio_track";
- publisher=new Deno.Command("ffmpeg",{args:["-nostdin","-hide_banner","-loglevel","error","-re","-f","lavfi","-i","sine=frequency=440:sample_rate=48000","-re","-f","lavfi","-i","color=c=black:s=160x120:r=10","-t","85","-c:a","aac","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-g","10","-f","flv",base+key],stdout:"null",stderr:"null"}).spawn();
+ const audioArgs=translationSmoke?["-stream_loop","-1","-re","-i",tmp+"/speech.wav"]:["-re","-f","lavfi","-i","sine=frequency=440:sample_rate=48000"];
+ if(translationSmoke){
+  if(!await quiet("espeak-ng",["-v","en-us","-s","135","-w",tmp+"/speech.wav","The Lord is my shepherd. I shall not want. We give thanks for his mercy and love."]))throw Error("fixture_speech_failed");
+ }
+ publisher=new Deno.Command("ffmpeg",{args:["-nostdin","-hide_banner","-loglevel","error",...audioArgs,"-re","-f","lavfi","-i","color=c=black:s=160x120:r=10","-t",translationSmoke?"150":"85","-c:a","aac","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-g","10","-f","flv",base+key],stdout:"null",stderr:"null"}).spawn();
  let active=false;
  const deadline=Date.now()+60000;
  while(Date.now()<deadline){
@@ -72,13 +78,25 @@ try{
  }
  if(!active)throw Error("audio_track_not_seen");
  console.log("PASS: gateway forwarded audio-only track to real isolated LiveKit RTMPS ingress");
- stage="decoded_audio";
+ if(translationSmoke){
+  stage="translation_agent_dispatch";
+  const dispatch=await api.agentDispatch.createDispatch(roomName,"solapath-sermon-translator",{metadata:JSON.stringify({churchId:uuid,sourceLanguage:"en",targetLanguage:"es",sourceParticipantIdentity:identity})});
+  dispatchId=dispatch.id;
+  if(!dispatchId)throw Error("dispatch_failed");
+  console.log("PASS: translator dispatched only to disposable synthetic speech room");
+ }
+ stage=translationSmoke?"translation_output":"decoded_audio";
  const access=new AccessToken(apiKey,secret,{identity:"solapath-fixture-listener-"+uuid,ttl:"3m"});
  access.addGrant({roomJoin:true,room:roomName,canSubscribe:true,canPublish:false,canPublishData:false});
  const token=await access.toJwt();
- const result=await new Deno.Command("python",{args:["encoder-gateway/livekit_smoke_listener.py"],clearEnv:true,env:{PATH:Deno.env.get("PATH")??"/usr/bin:/bin",HOME:Deno.env.get("HOME")??"/tmp",LIVEKIT_URL:url,PROBE_TOKEN:token,PROBE_IDENTITY:identity},stdout:"null",stderr:"null"}).output();
- if(!result.success)throw Error("decoded_audio_unverified");
- console.log("PASS: subscribe-only synthetic listener decoded non-silent audio samples");
+ const result=await new Deno.Command("python",{args:[translationSmoke?"encoder-gateway/livekit_translation_smoke_listener.py":"encoder-gateway/livekit_smoke_listener.py"],clearEnv:true,env:{PATH:Deno.env.get("PATH")??"/usr/bin:/bin",HOME:Deno.env.get("HOME")??"/tmp",LIVEKIT_URL:url,PROBE_TOKEN:token,PROBE_IDENTITY:identity},stdout:"piped",stderr:"null"}).output();
+ if(translationSmoke){
+  // Never print arbitrary library output or transcript content.
+  const known=new Set(["PASS: synthetic source audio received","PASS: translated agent audio received","PASS: original caption stream received","PASS: translated caption stream received","PASS: Spanish fixture vocabulary detected","FAIL: translation output incomplete"]);
+  for(const line of new TextDecoder().decode(result.stdout).split("\n"))if(known.has(line))console.log(line);
+ }
+ if(!result.success)throw Error("decoded_audio_or_translation_unverified");
+ console.log(translationSmoke?"PASS: isolated speech translation audio and caption smoke":"PASS: subscribe-only synthetic listener decoded non-silent audio samples");
  passed=true;
 }catch{
  console.error("FAIL: isolated LiveKit smoke stage ["+stage+"]");
@@ -87,6 +105,10 @@ try{
  if(containerStarted){try{await quiet("docker",["rm","-f",container]);}catch{cleanupPassed=false;}}
  if(api&&attemptedCreate){
   try{
+   if(dispatchId){
+    const dispatches=await api.agentDispatch.listDispatch(roomName);
+    if(dispatches.some(d=>d.id===dispatchId))await api.agentDispatch.deleteDispatch(dispatchId,roomName);
+   }
    const ingresses=await api.ingress.listIngress({roomName});
    for(const i of ingresses){
     if(i.roomName===roomName&&i.participantIdentity===identity&&(i.ingressId===createdId||i.name===ingressName))await api.ingress.deleteIngress(i.ingressId);
