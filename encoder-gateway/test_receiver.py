@@ -96,3 +96,21 @@ class PrivateCertificatePreflightTests(unittest.TestCase):
                             checked_files(leaf.read_bytes(),private.read_bytes(),host,output)
                     else:
                         checked_files(leaf.read_bytes(),private.read_bytes(),host,output)
+
+
+    def test_public_probe_mode_never_allows_untrusted_or_live_configuration(self):
+        from unittest.mock import patch
+        from railway_staging import public_probe_mode
+        with patch.dict(os.environ,{},clear=True):
+            self.assertFalse(public_probe_mode(False))
+        for trusted,env in [
+            (False,{"GATEWAY_STAGING_PUBLIC_TLS_PROBE":"1"}),
+            (True,{"GATEWAY_STAGING_PUBLIC_TLS_PROBE":"1","GATEWAY_ENABLE_CONTROL":"1"}),
+            (True,{"GATEWAY_STAGING_PUBLIC_TLS_PROBE":"1","GATEWAY_RAILWAY_LIVE":"1"}),
+            (True,{"GATEWAY_STAGING_PUBLIC_TLS_PROBE":"bad"}),
+        ]:
+            with patch.dict(os.environ,env,clear=True):
+                with self.assertRaises(ValueError):
+                    public_probe_mode(trusted)
+        with patch.dict(os.environ,{"GATEWAY_STAGING_PUBLIC_TLS_PROBE":"1"},clear=True):
+            self.assertTrue(public_probe_mode(True))

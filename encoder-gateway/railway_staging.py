@@ -8,6 +8,8 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import hashlib
 import time
 import urllib.error
 import urllib.request
@@ -66,13 +68,13 @@ def staging_state(root):
         raise RuntimeError("nonempty_or_invalid_staging_registry")
     return registry,pepper,existed
 
-def smoke(cert, child, hostname='localhost', trusted=False):
+def smoke(cert, child, hostname='localhost', trusted=False, port=1936):
     context = ssl.create_default_context() if trusted else ssl.create_default_context(cafile=str(cert))
     for _ in range(40):
         if child.poll() is not None:
             raise RuntimeError("receiver_exited")
         try:
-            with socket.create_connection(("127.0.0.1", 1936), timeout=1) as conn:
+            with socket.create_connection(("127.0.0.1", port), timeout=1) as conn:
                 with context.wrap_socket(conn, server_hostname=hostname) as tls:
                     if tls.version() not in ("TLSv1.2", "TLSv1.3"):
                         raise RuntimeError("tls_version")
@@ -128,19 +130,92 @@ def certificate_mode(root):
     os.chmod(key,0o600)
     return cert,key,"localhost",False
 
+def public_probe_mode(trusted):
+    mode=os.environ.get("GATEWAY_STAGING_PUBLIC_TLS_PROBE","0")
+    if mode not in ("0","1"):
+        raise ValueError("invalid_public_probe_mode")
+    if mode=="1" and (not trusted or os.environ.get("GATEWAY_ENABLE_CONTROL","0")!="0" or os.environ.get("GATEWAY_RAILWAY_LIVE","0")!="0"):
+        raise ValueError("public_probe_requires_trusted_private_staging")
+    return mode=="1"
+
+def public_tls_probe(cert,key,hostname,stop):
+    """Temporary TLS-only socket, not an RTMP listener, no registration or media.
+
+    Reach the actual public Railway TCP route from the deployed container. The
+    listener accepts a TLS handshake and closes immediately. No payload, key,
+    request body, or peer address is read/logged. It closes after success or a
+    bounded 45-second window, while private staging remains healthy.
+    """
+    done=threading.Event()
+    server_thread=None
+    listener=None
+    try:
+        # Fixed, previously provisioned route; fail closed on unexpected config.
+        if hostname!="encoder.solapath.app" or os.environ.get("RAILWAY_TCP_PROXY_PORT")!="46286" or os.environ.get("RAILWAY_TCP_APPLICATION_PORT")!="1936":
+            print("FAIL: public TLS probe [unexpected_route]",flush=True)
+            return
+        ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version=ssl.TLSVersion.TLSv1_2
+        ctx.load_cert_chain(cert,key,password="")
+        listener=socket.create_server(("::",1936),family=socket.AF_INET6,dualstack_ipv6=True,backlog=8)
+        listener.settimeout(.5)
+        def serve():
+            end=time.monotonic()+45
+            while not done.is_set() and not stop.is_set() and time.monotonic()<end:
+                try:
+                    conn,_=listener.accept()
+                except (OSError,TimeoutError):
+                    continue
+                try:
+                    with conn:
+                        conn.settimeout(1)
+                        with ctx.wrap_socket(conn,server_side=True):
+                            pass
+                except (OSError,ssl.SSLError):
+                    pass
+        server_thread=threading.Thread(target=serve,daemon=True)
+        server_thread.start()
+        client=ssl.create_default_context()
+        expected=hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text().split("-----END CERTIFICATE-----",1)[0]+"-----END CERTIFICATE-----")).digest()
+        end=time.monotonic()+40
+        while time.monotonic()<end and not stop.is_set():
+            try:
+                with socket.create_connection((hostname,46286),timeout=3) as conn:
+                    with client.wrap_socket(conn,server_hostname=hostname) as tls:
+                        if hashlib.sha256(tls.getpeercert(binary_form=True)).digest()!=expected:
+                            raise ssl.SSLError("certificate_mismatch")
+                        if tls.version() not in ("TLSv1.2","TLSv1.3"):
+                            raise ssl.SSLError("unsupported_tls")
+                print("PASS: public DNS/TCP/TLS route to encoder.solapath.app:46286 using installed certificate; no media or registration exposed",flush=True)
+                return
+            except (OSError,ssl.SSLError):
+                stop.wait(2)
+        print("FAIL: public TLS probe [public_route_unverified]",flush=True)
+    except Exception:
+        print("FAIL: public TLS probe [probe_startup_failed]",flush=True)
+    finally:
+        done.set()
+        if listener is not None:
+            listener.close()
+        if server_thread is not None:
+            server_thread.join(timeout=2)
+        print("Public TLS probe closed; private staging only",flush=True)
+
 def main():
     persistent = persistent_staging_root() if os.environ.get("GATEWAY_STAGING_VOLUME")=="1" else None
     drop_privileges()
     with tempfile.TemporaryDirectory(prefix="gateway-private-") as root:
         root = Path(root)
         cert,key,hostname,trusted=certificate_mode(root)
+        public_probe=public_probe_mode(trusted)
+        private_port=1937 if public_probe else 1936
         registry,pepper,existed = staging_state(persistent or root)
         if persistent is not None:
             print("PASS: private persistent staging registry " + ("reopened" if existed else "initialized"),flush=True)
         config = (Path("/app")/"mediamtx.yml").read_text()
-        config = config.replace("rtmpsAddress: :1936", "rtmpsAddress: 127.0.0.1:1936")
+        config = config.replace("rtmpsAddress: :1936", f"rtmpsAddress: 127.0.0.1:{private_port}")
         config = config.replace("/run/gateway/tls/server.key",str(key)).replace("/run/gateway/tls/server.crt",str(cert))
-        if "rtmpsAddress: 127.0.0.1:1936" not in config:
+        if f"rtmpsAddress: 127.0.0.1:{private_port}" not in config:
             raise RuntimeError("private_binding_missing")
         private_write(root/"media.yml",config.encode())
         env = {**os.environ, "GATEWAY_REGISTRY":str(registry), "GATEWAY_PEPPER":str(pepper),
@@ -150,8 +225,10 @@ def main():
             raise SystemExit(0)
         signal.signal(signal.SIGTERM,stop)
         signal.signal(signal.SIGINT,stop)
+        probe_stop=threading.Event()
+        probe_thread=None
         try:
-            smoke(cert,child,hostname,trusted)
+            smoke(cert,child,hostname,trusted,private_port)
             class Health(BaseHTTPRequestHandler):
                 def log_message(self,*_): pass
                 def do_GET(self):
@@ -165,10 +242,16 @@ def main():
                     self.wfile.write(body)
             with ThreadingHTTPServer(("0.0.0.0",int(os.environ.get("PORT","8080"))),Health) as server:
                 server.timeout=1
+                if public_probe:
+                    probe_thread=threading.Thread(target=public_tls_probe,args=(cert,key,hostname,probe_stop),daemon=True)
+                    probe_thread.start()
                 while child.poll() is None:
                     server.handle_request()
             raise RuntimeError("receiver_exited")
         finally:
+            probe_stop.set()
+            if probe_thread is not None:
+                probe_thread.join(timeout=5)
             if child.poll() is None:
                 child.terminate()
                 try: child.wait(timeout=8)
