@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Welcome email outbox. No network in profile transactions; sending starts disabled.
 -- Existing completions and completions outside production are permanently suppressed.
 -- SMTP has no idempotency key: ambiguous sends are terminal unknown, never retried.
@@ -126,3 +128,5 @@ REVOKE ALL ON FUNCTION public.queue_welcome_email_test(text),public.claim_welcom
  public.authorize_welcome_email(uuid,uuid),public.record_welcome_email(uuid,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.queue_welcome_email_test(text),public.claim_welcome_email(),
  public.authorize_welcome_email(uuid,uuid),public.record_welcome_email(uuid,uuid,text) TO service_role;
+
+COMMIT;
