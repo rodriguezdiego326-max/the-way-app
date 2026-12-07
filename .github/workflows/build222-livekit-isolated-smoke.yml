@@ -1,0 +1,40 @@
+name: Build 222 disposable LiveKit audio smoke
+on:
+  push:
+    branches:
+      - codex/build222-livekit-smoke
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build222-disposable-livekit-smoke
+  cancel-in-progress: false
+jobs:
+  livekit-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.8
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install media fixture tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --quiet 'livekit==1.2.1'
+      - name: Build isolated gateway without provider credentials
+        run: docker build -t solapath-gateway-cloud-ci encoder-gateway
+      - name: Check cloud test entrypoint
+        run: deno check --node-modules-dir=auto encoder-gateway/livekit_smoke.ts
+      - name: Verify real LiveKit RTMPS forwarding and decoded synthetic audio
+        env:
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+        run: deno run -A --node-modules-dir=auto encoder-gateway/livekit_smoke.ts
