@@ -40,10 +40,12 @@ test('undeployed gateway cannot collect keys or send any requests',async()=>{
 test('approved staged church enters masked key, confirms dedicated use, registers and sees only destination',async()=>{
  const f=fixture();await mount();await click('Check custom-key availability');
  const input=document.querySelector('input[type=password]'),checkbox=document.querySelector('input[type=checkbox]');
- assert.ok(input);assert.equal(button('Register encoder key').disabled,true);
+ assert.ok(input);assert.equal(button('Register encoder key').disabled,false);
+ await click('Register encoder key');assert.match(document.querySelector('[role=alert]').textContent,/24–128/);assert.equal(f.calls.length,1);
  const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
  await act(async()=>{set.call(input,key);input.dispatchEvent(new window.Event('input',{bubbles:true}));});
- assert.equal(button('Register encoder key').disabled,true);
+ assert.equal(button('Register encoder key').disabled,false);
+ await click('Register encoder key');assert.match(document.querySelector('[role=alert]').textContent,/Confirm that/);assert.equal(f.calls.length,1);
  await act(async()=>checkbox.click());
  assert.equal(button('Register encoder key').disabled,false);
  await click('Register encoder key');
@@ -56,7 +58,7 @@ test('Spanish and failed registration remain honest and require refreshed status
  const f=fixture(true,'es');f.request=async()=>({state:'staged'});await mount();
  await click('Verificar disponibilidad de clave propia');assert.ok(document.querySelector('input[type=password]'));
  assert.match(document.body.textContent,/Clave de codificador de la iglesia/);
- assert.equal(button('Registrar clave del codificador').disabled,true);
+ assert.equal(button('Registrar clave del codificador').disabled,false);
 });
 
 test('registration and media endpoints are separate and exactly pinned',async()=>{
@@ -69,4 +71,32 @@ test('registration and media endpoints are separate and exactly pinned',async()=
  assert.equal(expected(config.mediaBase,'../other'),null);
  for(const invalid of ['rtmp://media.gateway.example:46286/live','rtmps://media.gateway.example/live','rtmps://media.gateway.example:46286/other','rtmps://user:secret@media.gateway.example:46286/live','rtmps://127.0.0.1:46286/live','rtmps://media.gateway.example:46286/live?key=x'])assert.equal(parse('true',api,invalid),null);
  assert.equal(parse('false',api,media),null);assert.equal(parse('true',api,undefined),null);
+});
+
+test('invalid characters produce visible feedback without sending the key',async()=>{
+ const f=fixture();await mount();await click('Check custom-key availability');
+ const input=document.querySelector('input[type=password]'),checkbox=document.querySelector('input[type=checkbox]');
+ const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+ await act(async()=>{set.call(input,'fixture custom invalid key with spaces');input.dispatchEvent(new window.Event('input',{bubbles:true}));});
+ await act(async()=>checkbox.click());
+ await click('Register encoder key');
+ assert.match(document.querySelector('[role=alert]').textContent,/unsupported characters/);
+ assert.equal(f.calls.length,1);
+ assert.match(document.body.textContent,/Unsupported characters detected/);
+});
+test('valid registration shows in-flight feedback and nonconfirmed gateway state is explicit',async()=>{
+ const f=fixture();let resolve;
+ f.request=async(...args)=>{f.calls.push(args);return args[1]==='status'?{state:'staged'}:new Promise(r=>{resolve=r;});};
+ await mount();await click('Check custom-key availability');
+ const input=document.querySelector('input[type=password]');
+ const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+ await act(async()=>{set.call(input,key);input.dispatchEvent(new window.Event('input',{bubbles:true}));});
+ await act(async()=>document.querySelector('input[type=checkbox]').click());
+ await click('Register encoder key');
+ assert.equal(button('Registering key…').disabled,true);
+ assert.match(document.body.textContent,/Submitting your key securely/);
+ await act(async()=>resolve({state:'staged'}));
+ assert.match(document.querySelector('[role=alert]').textContent,/did not confirm registration/);
+ assert.equal(document.querySelector('input[type=password]').value,'');
+ assert.equal(f.calls.length,2);
 });
