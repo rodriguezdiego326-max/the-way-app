@@ -8,7 +8,7 @@ export default function CustomEncoderKeyPanel({churchId}:{churchId:string}){
  const [key,setKey]=useState('');
  const [confirm,setConfirm]=useState(false);
  const [busy,setBusy]=useState(false);
- const [failed,setFailed]=useState(false);
+ const [failed,setFailed]=useState<string|null>(null);
  const generation=useRef(0);
  const locked=useRef(false);
  const enabled=!!gatewayOrigin();
@@ -16,18 +16,30 @@ export default function CustomEncoderKeyPanel({churchId}:{churchId:string}){
  async function request(action:'status'|'register'){
   if(!enabled||locked.current||action==='register'&&(!confirm||status?.state!=='staged'||!/^[A-Za-z0-9_-]{24,128}$/.test(key)))return;
   const gen=++generation.current;
-  locked.current=true;setBusy(true);setFailed(false);
+  locked.current=true;setBusy(true);setFailed(null);
   if(action==='status')setStatus(null);
   try{
    const result=await encoderGatewayRequest(churchId,action,action==='register'?key:undefined);
    if(gen===generation.current)setStatus(result);
-  }catch{
-   if(gen===generation.current){setFailed(true);setStatus(null);}
+  }catch(error){
+   if(gen===generation.current){setFailed(error instanceof Error ? error.message : 'gateway_unknown');setStatus(null);}
   }finally{
    locked.current=false;
    if(gen===generation.current){setBusy(false);setKey('');setConfirm(false);}
   }
  }
+ const failureText=failed===null?null:({
+  sign_in_required:tr('Your session is unavailable. Sign in again. (AUTH)','Tu sesión no está disponible. Inicia sesión de nuevo. (AUTH)'),
+  gateway_auth:tr('The gateway rejected your session. Sign in again. (401)','La puerta de enlace rechazó tu sesión. Inicia sesión de nuevo. (401)'),
+  gateway_forbidden:tr('The gateway could not verify church leadership and enabled RTMP. (403)','La puerta de enlace no pudo verificar el liderazgo y RTMP habilitado. (403)'),
+  gateway_conflict:tr('Registration already exists or is not staged. Refresh status. (409)','El registro ya existe o no está preparado. Actualiza el estado. (409)'),
+  gateway_invalid:tr('The gateway rejected the request or key format. Refresh status. (400)','La puerta de enlace rechazó la solicitud o el formato de la clave. Actualiza el estado. (400)'),
+  gateway_native_transport:tr('iPhone HTTPS connection failed. Refresh status. (NATIVE)','Falló la conexión HTTPS del iPhone. Actualiza el estado. (NATIVE)'),
+  gateway_web_transport:tr('Browser connection failed. Refresh status. (WEB)','Falló la conexión del navegador. Actualiza el estado. (WEB)'),
+  gateway_response:tr('The gateway returned an unexpected response. Refresh status. (RESPONSE)','La puerta de enlace devolvió una respuesta inesperada. Actualiza el estado. (RESPONSE)'),
+  gateway_http:tr('The gateway service is temporarily unavailable. Refresh status. (HTTP)','La puerta de enlace no está disponible temporalmente. Actualiza el estado. (HTTP)'),
+  gateway_unavailable:tr('The test gateway configuration is unavailable. (CONFIG)','La configuración de prueba no está disponible. (CONFIG)')
+ } as Record<string,string>)[failed]||tr('Could not confirm registration. Refresh status before retrying. (UNKNOWN)','No se pudo confirmar el registro. Actualiza el estado antes de reintentar. (UNKNOWN)');
  return <section className="rounded-xl border border-gold-500/20 p-4 mb-5 space-y-3">
   <h3 className="font-serif text-lg">{tr('Use your own encoder key','Usa tu propia clave de codificador')}</h3>
   <p className="text-xs text-ivory-400">{tr('Register a dedicated key controlled by your church. Your encoder must send to the SOLAPATH receiving address. Do not enter a private YouTube or Facebook key.','Registra una clave dedicada que controle tu iglesia. El codificador debe enviar a la dirección receptora de SOLAPATH. No ingreses claves privadas de YouTube ni Facebook.')}</p>
@@ -46,7 +58,7 @@ export default function CustomEncoderKeyPanel({churchId}:{churchId:string}){
     <label className="text-xs">{tr('Receiving server URL','URL del servidor receptor')}<input readOnly value={status.serverUrl||''} className="input-field w-full mt-1 text-xs"/></label>
     <p className="text-xs text-ivory-400">{tr('Use this URL and your own key in the encoder, then check direct audio status above. Keys are not displayed again. Contact support to change a key after stopping the encoder.','Usa esta URL y tu propia clave en el codificador. Luego verifica el estado del audio arriba. No se muestran las claves de nuevo. Contacta al soporte para cambiar una clave después de detener el codificador.')}</p>
    </div>}
-   {failed&&<p role="alert" className="text-clay-300 text-xs">{tr('Could not confirm registration. Refresh status before retrying.','No se pudo confirmar el registro. Actualiza el estado antes de reintentar.')}</p>}
+   {failureText&&<p role="alert" className="text-clay-300 text-xs">{failureText}</p>}
   </>}
  </section>;
 }
