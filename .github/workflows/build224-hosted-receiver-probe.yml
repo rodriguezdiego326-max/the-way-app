@@ -1,0 +1,52 @@
+name: Build 224 hosted receiver connectivity
+on:
+  push:
+    branches: [codex/ios-build224-universal-encoder]
+    paths: ['.github/workflows/build224-hosted-receiver-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  external-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify HTTPS receiver and unauthorized request rejection
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          origin = 'https://encoder-gateway-staging.up.railway.app'
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          client = urllib.request.build_opener(NoRedirect())
+          with client.open(origin + '/health', timeout=15) as r:
+              assert r.status == 200
+              assert json.loads(r.read(4096)).get('state') == 'receiver_ready'
+          print('PASS: public HTTPS receiver ready')
+          req = urllib.request.Request(origin + '/v1/encoder', data=json.dumps({'action':'status','churchId':'b2317dd2-ab8a-407c-8dbb-1b38ca67593c'}).encode(), headers={'Content-Type':'application/json','Origin':'capacitor://localhost'})
+          try:
+              client.open(req, timeout=15)
+          except urllib.error.HTTPError as e:
+              assert e.code == 401
+              print('PASS: unauthenticated status denied')
+          else:
+              raise AssertionError('Unauthenticated access unexpectedly allowed')
+          preflight = urllib.request.Request(origin + '/v1/encoder', method='OPTIONS', headers={'Origin':'capacitor://localhost','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'})
+          with client.open(preflight, timeout=15) as r:
+              assert r.status == 204
+              assert r.headers.get('Access-Control-Allow-Origin') == 'capacitor://localhost'
+          print('PASS: iOS registration preflight')
+          PY
+      - name: Verify public RTMPS certificate and transport
+        run: |
+          python3 - <<'PY'
+          import socket, ssl
+          host = 'encoder.solapath.app'
+          ctx = ssl.create_default_context()
+          ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+          with socket.create_connection((host,46286),timeout=15) as raw:
+              with ctx.wrap_socket(raw,server_hostname=host) as tls:
+                  assert tls.version() in ('TLSv1.2','TLSv1.3')
+                  print('PASS: external RTMPS trusted TLS handshake')
+          PY
