@@ -1,7 +1,7 @@
 name: iOS Build 220 candidate validation
 on:
   push:
-    branches: [codex/ios-build220-security-closure, codex/ios-build223-integration, codex/ios-build224-universal-encoder, codex/ios-build225-encoder-connectivity]
+    branches: [codex/ios-build220-security-closure, codex/ios-build223-integration, codex/ios-build224-universal-encoder, codex/ios-build225-encoder-connectivity, codex/ios-build226-upload-safety]
   pull_request:
     branches: [main]
     paths:
@@ -37,6 +37,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: python3 scripts/test-allocate-ios-build.py
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
