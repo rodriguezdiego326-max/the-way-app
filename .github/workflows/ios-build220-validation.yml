@@ -1,7 +1,7 @@
 name: iOS Build 220 candidate validation
 on:
   push:
-    branches: [codex/ios-build220-security-closure]
+    branches: [codex/ios-build220-security-closure, codex/ios-build223-integration]
   pull_request:
     branches: [main]
     paths:
