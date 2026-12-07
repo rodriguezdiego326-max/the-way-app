@@ -1,7 +1,7 @@
 name: iOS Build 220 candidate validation
 on:
   push:
-    branches: [codex/ios-build220-security-closure, codex/ios-build223-integration, codex/ios-build224-universal-encoder]
+    branches: [codex/ios-build220-security-closure, codex/ios-build223-integration, codex/ios-build224-universal-encoder, codex/ios-build225-encoder-connectivity]
   pull_request:
     branches: [main]
     paths:
@@ -45,4 +45,6 @@ jobs:
       - run: node --test scripts/test-custom-encoder-key-ui.mjs
       - run: npm run test:apple-sandbox
       - run: npm run test:church-stream
+      - run: node scripts/test-encoder-gateway-csp.mjs
       - run: npm run build:web
+      - run: node scripts/test-encoder-gateway-csp.mjs dist/index.html
