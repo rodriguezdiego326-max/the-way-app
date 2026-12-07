@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const origin = 'https://encoder-gateway-staging.up.railway.app';
+const html = readFileSync(process.argv[2] || 'index.html', 'utf8');
+const policy = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i)?.[1];
+assert.ok(policy, 'CSP must remain present');
+const directives = policy.split(';').map(x => x.trim().split(/\s+/)).filter(x => x[0]);
+const connect = directives.filter(x => x[0] === 'connect-src');
+assert.equal(connect.length, 1, 'Exactly one connect-src directive required');
+assert.ok(connect[0].includes(origin), 'Trusted gateway must be allowed');
+assert.ok(!connect[0].some(x => ['*','https:','http:','https://*.railway.app','https://*.up.railway.app'].includes(x)), 'Broad connection permissions prohibited');
+assert.equal(directives.find(x=>x[0]==='default-src')?.join(' '), "default-src 'self'");
+console.log('PASS: exact gateway HTTPS origin is permitted without broadening CSP');
