@@ -12,7 +12,7 @@ workflows:
         XCODE_PROJECT: ios/App/App.xcodeproj
         XCODE_SCHEME: App
         BUNDLE_ID: com.rfgforge.solapath
-        EXPECTED_BUILD_NUMBER: "224"
+        EXPECTED_BUILD_NUMBER: "225"
         VITE_ENCODER_GATEWAY_ENABLED: "true"
         VITE_ENCODER_GATEWAY_URL: "https://encoder-gateway-staging.up.railway.app"
         VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: "rtmps://encoder.solapath.app:46286/live"
