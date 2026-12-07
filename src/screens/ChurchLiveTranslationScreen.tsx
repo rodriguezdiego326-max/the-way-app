@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Cable, Check, Copy, Headphones, Languages, Mic, Radio, ShieldCheck, Square, Volume2, X } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
 import { vibrate } from '@/lib/utils';
@@ -10,6 +10,7 @@ import {
   getChurchLiveFeedCredentials,
   getChurchLiveTranslationSettings,
   provisionChurchLiveFeed,
+  checkChurchEncoderHealth,
   type ChurchLiveFeedCredentials,
   type ChurchLiveInputType,
   type ChurchLiveLanguage,
@@ -21,8 +22,9 @@ import {
   type ChurchLiveListenerSession,
   type ChurchLiveListenerState,
 } from '@/lib/churchLiveListener';
-import ChurchStreamSourcePanel from '@/components/ChurchStreamSourcePanel';
 import ChurchAudioPairPanel from '@/components/ChurchAudioPairPanel';
+import ChurchEncoderGuide from '@/components/ChurchEncoderGuide';
+import type { EncoderHealth } from '../../shared/churchEncoderHealth';
 
 interface Props {
   profileId: string;
@@ -56,7 +58,12 @@ export default function ChurchLiveTranslationScreen({
   onBack,
   onOpenMicrophoneTranslator,
 }: Props) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const tr = (en:string,es:string) => language === 'es' ? es : en;
+  const [encoderHealth,setEncoderHealth] = useState<EncoderHealth|'checking'|'unchecked'>('unchecked');
+  const [showStreamKey,setShowStreamKey] = useState(false);
+  const healthGeneration = useRef(0);
+  const healthRequest = useRef<number|null>(null);
   const [churchName, setChurchName] = useState<string | null>(null);
   const [membership, setMembership] = useState<ChurchMembership | null>(null);
   const [appAdminRole, setAppAdminRole] = useState<string | null>(null);
@@ -74,7 +81,7 @@ export default function ChurchLiveTranslationScreen({
   const [needsAudioStart, setNeedsAudioStart] = useState(false);
   const [sourceTranscript, setSourceTranscript] = useState('');
   const [translatedTranscript, setTranslatedTranscript] = useState('');
-  const [connectionMode, setConnectionMode] = useState<'link' | 'equipment' | 'pair'>('link');
+  const [connectionMode, setConnectionMode] = useState<'equipment' | 'pair'>('equipment');
   const listenerSessionRef = useRef<ChurchLiveListenerSession | null>(null);
   const listenerGeneration = useRef(0);
 
@@ -101,6 +108,10 @@ export default function ChurchLiveTranslationScreen({
       }
 
       setLoading(true);
+      setMembership(null);
+      setAppAdminRole(null);
+      setSettings(null);
+      setCredentials(null);
       const [church, member, next, adminRole] = await Promise.all([
         getChurch(churchId),
         getChurchMembershipForChurch(profileId, churchId),
@@ -143,7 +154,41 @@ export default function ChurchLiveTranslationScreen({
       listenerSessionRef.current = null;
       if (activeSession) void activeSession.stop();
     };
-  }, [churchId]);
+  }, [churchId, profileId]);
+
+  useEffect(() => {
+    healthGeneration.current++;
+    healthRequest.current = null;
+    setEncoderHealth('unchecked');
+    setShowStreamKey(false);
+    return () => { healthGeneration.current++; healthRequest.current = null; };
+  }, [churchId,profileId,connectionMode]);
+
+  const refreshEncoderHealth = useCallback(async (showChecking = true) => {
+    if (!churchId || connectionMode !== 'equipment' || healthRequest.current !== null) return;
+    const gen = ++healthGeneration.current;
+    healthRequest.current = gen;
+    if (showChecking) setEncoderHealth('checking');
+    try {
+      const health = await checkChurchEncoderHealth(churchId);
+      if (gen === healthGeneration.current) setEncoderHealth(health);
+    } finally {
+      if (healthRequest.current === gen) healthRequest.current = null;
+    }
+  }, [churchId,connectionMode]);
+
+  // Status queries inspect provider metadata only; the encoder pushes media.
+  // One initial check for members, periodic visible checks for technicians.
+  // Do not allocate ingress, dispatch agents or pull media from this effect.
+  useEffect(() => {
+    if (!churchId || loading || busy || !settings?.enabled || connectionMode !== 'equipment') return;
+    void refreshEncoderHealth();
+    if (!canManageFeed) return;
+    const refreshVisible = () => { if (!document.hidden) void refreshEncoderHealth(false); };
+    const interval = window.setInterval(refreshVisible, 15000);
+    document.addEventListener('visibilitychange',refreshVisible);
+    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange',refreshVisible); };
+  }, [churchId,profileId,loading,busy,settings?.enabled,connectionMode,canManageFeed,refreshEncoderHealth]);
 
   function selectDirection(source: ChurchLiveLanguage) {
     setSourceLanguage(source);
@@ -156,7 +201,12 @@ export default function ChurchLiveTranslationScreen({
     setBusy(true);
     setError(null);
     setCredentials(null);
+    healthGeneration.current++;
+    healthRequest.current=null;
+    setEncoderHealth('unchecked');
+    setShowStreamKey(false);
 
+    try {
     const result = await provisionChurchLiveFeed(
       churchId,
       inputType,
@@ -179,6 +229,9 @@ export default function ChurchLiveTranslationScreen({
 
     setCredentials(result.credentials);
     setInputType(result.credentials.inputType);
+    } catch {
+      setError(tr('Feed preparation could not be confirmed. Reopen this screen to check saved credentials before retrying.','No se pudo confirmar la preparación. Vuelve a abrir esta pantalla para verificar las credenciales guardadas antes de reintentar.'));
+    } finally { setBusy(false); }
   }
 
   async function copyValue(kind: 'server' | 'key', value: string) {
@@ -243,14 +296,24 @@ export default function ChurchLiveTranslationScreen({
     }
   }
 
-  const displayedFeedStatus = listenerError ? 'Needs attention' : statusLabel(settings?.provider_status);
+  const healthCopy:Record<EncoderHealth|'checking'|'unchecked',string> = {
+    not_configured:tr('No direct encoder configured','No hay codificador directo configurado'),
+    waiting:tr('Waiting for encoder output','Esperando la salida del codificador'),
+    buffering:tr('Encoder connecting…','Conectando el codificador…'),
+    audio_track:tr('Source audio track detected','Pista de audio de origen detectada'),
+    no_audio:tr('Encoder connected, no active source audio track detected','Codificador conectado, no se detecta una pista de audio de origen activa'),
+    unavailable:tr('Could not verify source audio. Refresh status.','No se pudo verificar el audio. Actualiza el estado.'),
+    checking:tr('Checking direct audio…','Verificando el audio directo…'),
+    unchecked:tr('Audio not yet verified','Audio aún no verificado'),
+  };
+  const displayedFeedStatus = listenerError ? t('Needs attention') : connectionMode==='equipment' ? healthCopy[encoderHealth] : t(statusLabel(settings?.provider_status));
 
   const statusDot = listenerError
     ? 'bg-error'
-    : settings?.provider_status === 'live'
-      ? 'bg-error animate-pulse'
-      : feedAvailable
-        ? 'bg-sage-400'
+    : encoderHealth === 'audio_track'
+      ? 'bg-sage-400'
+      : encoderHealth === 'buffering' || encoderHealth === 'checking'
+        ? 'bg-gold-400 animate-pulse'
         : 'bg-ivory-700';
 
   return (
@@ -271,7 +334,7 @@ export default function ChurchLiveTranslationScreen({
             </div>
             <h2 className="font-serif text-2xl text-ivory-50 mb-2">{t('Church Live Feed')}</h2>
             <p className="text-ivory-400 text-sm leading-relaxed">
-              {t('Connect your church’s stream link or audio equipment, then listen to translation when source audio is available.')}
+              {tr('Send live audio from your church equipment directly to SOLAPATH. No public livestream link is needed.','Envía audio en vivo desde el equipo de tu iglesia directamente a SOLAPATH. No necesitas un enlace de transmisión pública.')}
             </p>
             {churchName && <p className="text-gold-300 text-xs mt-3">{churchName}</p>}
           </div>
@@ -286,17 +349,16 @@ export default function ChurchLiveTranslationScreen({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4" role="group" aria-label={t('Connection method')}>
-                <button type="button" className={selectedButton(connectionMode === 'link')} onClick={() => { void handleStopListening(); setConnectionMode('link'); }}>{t('Stream link')}</button>
-                <button type="button" className={selectedButton(connectionMode === 'pair')} onClick={() => { void handleStopListening(); setConnectionMode('pair'); }}>{t('Pair church audio')}</button>
-                <button type="button" className={selectedButton(connectionMode === 'equipment')} onClick={() => setConnectionMode('equipment')}>{t('Church equipment')}</button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4" role="group" aria-label={t('Connection method')}>
+                <button type="button" aria-pressed={connectionMode==='equipment'} className={selectedButton(connectionMode === 'equipment')} onClick={() => setConnectionMode('equipment')}>{tr('Send audio from encoder','Enviar audio desde el codificador')}</button>
+                <button type="button" aria-pressed={connectionMode==='pair'} className={selectedButton(connectionMode === 'pair')} onClick={() => { void handleStopListening(); setConnectionMode('pair'); }}>{tr('Send audio from computer / mixer','Enviar audio desde computadora / consola')}</button>
               </div>
-              {connectionMode === 'pair' ? <ChurchAudioPairPanel key={churchId} churchId={churchId} /> : connectionMode === 'link' ? <ChurchStreamSourcePanel key={churchId} churchId={churchId} /> : <>
+              {connectionMode === 'pair' ? <ChurchAudioPairPanel key={churchId} churchId={churchId} /> : <>
               <div className="premium-card p-5 mb-4">
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <div>
                     <p className="ui-label">{t('Church Feed Status')}</p>
-                    <p className="text-ivory-100 text-sm mt-1">{t(displayedFeedStatus)}</p>
+                    <p role="status" className="text-ivory-100 text-sm mt-1">{displayedFeedStatus}</p>
                   </div>
                   <span className={'w-3 h-3 rounded-full ' + statusDot} />
                 </div>
@@ -311,6 +373,11 @@ export default function ChurchLiveTranslationScreen({
                   </span>
                 </div>
 
+                <div className="rounded-xl border border-ink-700/40 p-3 mt-4">
+                  <p className="text-sm text-ivory-200">{tr('Incoming encoder audio','Audio entrante del codificador')}</p>
+                  <p className="text-xs text-ivory-500 mt-1">{tr('A detected audio track does not confirm audible speech or translated playback. Test with headphones.','Una pista detectada no confirma voz audible ni reproducción traducida. Prueba con auriculares.')}</p>
+                  <button type="button" className="btn-secondary w-full mt-3 text-xs" disabled={encoderHealth==='checking'||busy||!churchId} onClick={()=>void refreshEncoderHealth()}>{tr('Check direct audio connection','Verificar conexión de audio directo')}</button>
+                </div>
                 {feedAvailable ? (
                   <div className="rounded-xl border border-gold-500/20 bg-gold-500/5 p-4 mt-4">
                     <div className="flex items-center gap-2">
@@ -408,7 +475,7 @@ export default function ChurchLiveTranslationScreen({
                       : 'Authorized church leaders can connect compatible hardware, streaming software or a restreaming service. Stream keys stay private.')}
                   </p>
 
-                  <p className="text-xs text-ivory-400 mb-4">{t('RTMP supports compatible hardware encoders such as ATEM Mini Pro, streaming applications such as OBS or vMix, and restreaming services with a custom RTMP destination. WHIP requires a compatible sender.')}</p>
+                  <ChurchEncoderGuide inputType={inputType} onPair={()=>{void handleStopListening();setConnectionMode('pair');}}/>
                   <p className="ui-label mb-2">{t('Encoder Type')}</p>
                   <div className="grid grid-cols-2 gap-2 mb-4">
                     {(['rtmp', 'whip'] as ChurchLiveInputType[]).map((type) => (
@@ -458,14 +525,14 @@ export default function ChurchLiveTranslationScreen({
                     onClick={() => void handleProvision()}
                     className="btn-primary w-full disabled:opacity-40"
                   >
-                    <Cable size={16} /> {busy ? t('Preparing...') : t('Prepare Church Feed')}
+                    <Cable size={16} /> {busy ? t('Preparing...') : credentials ? tr('Update translation direction','Actualizar dirección de traducción') : tr('Create SOLAPATH destination','Crear destino de SOLAPATH')}
                   </button>
 
                   {credentials && (
                     <div className="mt-5 pt-5 border-t border-ink-700/40">
                       <p className="text-sage-300 text-xs font-medium mb-3">{t('Encoder credentials ready')}</p>
 
-                      <p className="ui-label mb-1">{t('Server URL')}</p>
+                      <p className="ui-label mb-1">{tr('SOLAPATH receiving server URL','URL del servidor receptor de SOLAPATH')}</p>
                       <div className="flex gap-2 mb-3">
                         <input readOnly value={credentials.serverUrl} className="input-field flex-1 text-xs" />
                         <button type="button" className="btn-secondary px-3" onClick={() => void copyValue('server', credentials.serverUrl)}>
@@ -475,9 +542,10 @@ export default function ChurchLiveTranslationScreen({
 
                       {credentials.streamKey && (
                         <>
-                          <p className="ui-label mb-1">{t('Stream Key')}</p>
+                          <p className="ui-label mb-1">{tr('SOLAPATH stream key','Clave de transmisión de SOLAPATH')}</p>
                           <div className="flex gap-2">
-                            <input readOnly value={credentials.streamKey} className="input-field flex-1 text-xs" />
+                            <input readOnly type={showStreamKey?'text':'password'} autoComplete="off" aria-label={t('Stream Key')} value={credentials.streamKey} className="input-field flex-1 min-w-0 text-xs" />
+                            <button type="button" className="btn-secondary px-3 text-xs" aria-pressed={showStreamKey} onClick={()=>setShowStreamKey(v=>!v)}>{showStreamKey?tr('Hide','Ocultar'):tr('Show','Mostrar')}</button>
                             <button type="button" className="btn-secondary px-3" onClick={() => void copyValue('key', credentials.streamKey || '')}>
                               {copied === 'key' ? <Check size={14} /> : <Copy size={14} />}
                             </button>
@@ -485,6 +553,7 @@ export default function ChurchLiveTranslationScreen({
                         </>
                       )}
 
+                      <p className="text-ivory-400 text-xs mt-3">{tr('These credentials belong to SOLAPATH. Keep them private. Configure the encoder, start the output, then check direct audio connection above.','Estas credenciales pertenecen a SOLAPATH. Mantenlas privadas. Configura el codificador, inicia la salida y verifica arriba la conexión de audio directo.')}</p>
                       <p className="text-ivory-600 text-[11px] mt-3 leading-relaxed">
                         {t('For RTMP, enter the Server URL and Stream Key in your encoder or restreaming service. For WHIP, use the endpoint and token fields required by your compatible sender.')}
                       </p>
@@ -507,7 +576,7 @@ export default function ChurchLiveTranslationScreen({
               <div className="premium-card p-5 mb-8">
                 <p className="ui-label mb-2">{t('How it works')}</p>
                 <p className="text-ivory-500 text-xs leading-relaxed">
-                  {t('Use a saved viewing link, an accessible direct media URL, or compatible RTMP/WHIP equipment. Translation begins only when SOLAPATH receives source audio. OBS is one option, not a requirement.')}
+                  {tr('Your encoder initiates the connection to SOLAPATH using its receiving URL and key. The computer audio sender also pushes audio directly. SOLAPATH does not fetch a public livestream in this setup.','Tu codificador inicia la conexión con SOLAPATH usando su URL y clave de recepción. El emisor de audio de la computadora también envía audio directamente. SOLAPATH no obtiene una transmisión pública en esta configuración.')}
                 </p>
               </div>
             </>
