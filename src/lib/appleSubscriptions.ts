@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 
 export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; introOfferPresent?: boolean; introOfferIsFreeTrial?: boolean; trialValue?: number; trialUnit?: string; trialPeriodCount?: number };
-export type AppleTestMode = 'trial' | 'standard';
+export type AppleTestMode = 'trial' | 'standard' | 'internal_diagnostic';
 export function appleTrialStatus(product: AppleProduct) {
   const unitKnown = ['day', 'week', 'month', 'year'].includes(product.trialUnit ?? '');
   const valueKnown = typeof product.trialValue === 'number' && Number.isSafeInteger(product.trialValue) && product.trialValue > 0;
@@ -18,6 +18,7 @@ export type VerifiedAppleSample = { verified: true; environment: 'Sandbox'; gran
 const native = registerPlugin<{
   products(): Promise<{ products: AppleProduct[] }>;
   checkSandbox(): Promise<{ environment: string }>;
+  internalCheckoutStatus(): Promise<{ enabled: boolean }>;
   purchase(options: { productId: string; accountToken: string; mode: AppleTestMode }): Promise<{ status: string; signedTransaction?: string }>;
   transactions(): Promise<{ transactions: string[] }>;
   restore(): Promise<{ transactions: string[] }>;
@@ -64,11 +65,19 @@ async function verifySample(signedTransaction: string): Promise<VerifiedAppleSam
   await native.finish({ transactionId: data.transactionId });
   return data;
 }
+export async function internalAppleCheckoutAvailable() {
+  await requireOwner();
+  try { return (await native.internalCheckoutStatus()).enabled === true; } catch { return false; }
+}
 export async function testApplePurchase(productId: string, mode: AppleTestMode = 'trial') {
   const accountToken = await requireOwner();
-  if (mode !== 'trial' && mode !== 'standard') throw new Error('invalid_purchase_mode');
-  // Native code independently checks the environment before opening StoreKit.
-  await verifyAppleTestEnvironment();
+  if (mode === 'internal_diagnostic') {
+    if (productId !== 'com.rfgforge.solapath.plus.monthly' || !await internalAppleCheckoutAvailable()) throw new Error('internal_checkout_disabled');
+  } else {
+    if (mode !== 'trial' && mode !== 'standard') throw new Error('invalid_purchase_mode');
+    await verifyAppleTestEnvironment();
+  }
+  // Native code independently enforces the chosen checkout gate.
   const result = await native.purchase({ productId, accountToken, mode });
   if (result.status === 'cancelled' || result.status === 'pending') return { status: result.status, samples: [] };
   if (result.status !== 'purchased' || !result.signedTransaction) throw new Error('purchase_failed');
