@@ -26,6 +26,16 @@ export default function AppleSubscriptionTesting() {
       default: return t('Introductory offer metadata is unavailable.', 'Los datos de la oferta introductoria no están disponibles.');
     }
   };
+  const durationText = (p: AppleProduct) => {
+    const units: Record<string, string> = {
+      day: t('day(s)', 'día(s)'), week: t('week(s)', 'semana(s)'),
+      month: t('month(s)', 'mes(es)'), year: t('year(s)', 'año(s)'),
+    };
+    const unit = typeof p.trialUnit === 'string' && Object.prototype.hasOwnProperty.call(units, p.trialUnit) ? units[p.trialUnit] : t('unknown unit', 'unidad desconocida');
+    const value = typeof p.trialValue === 'number' && Number.isSafeInteger(p.trialValue) && p.trialValue > 0 ? String(p.trialValue) : t('unknown', 'desconocido');
+    const count = typeof p.trialPeriodCount === 'number' && Number.isSafeInteger(p.trialPeriodCount) && p.trialPeriodCount > 0 ? String(p.trialPeriodCount) : t('unknown', 'desconocido');
+    return t('StoreKit duration:', 'Duración de StoreKit:') + ' ' + value + ' ' + unit + ' · ' + t('Period count:', 'Número de períodos:') + ' ' + count;
+  };
   const eligibilityText = (p: AppleProduct) => {
     const status = appleTrialStatus(p).eligibility;
     return status === 'eligible' ? t('Apple reports this account is eligible.', 'Apple indica que esta cuenta es elegible.') : status === 'ineligible' ? t('Apple reports this account is not eligible.', 'Apple indica que esta cuenta no es elegible.') : t('Account eligibility is unknown.', 'Se desconoce la elegibilidad de la cuenta.');
@@ -81,6 +91,7 @@ export default function AppleSubscriptionTesting() {
       <h3 className="text-ivory-100">{title(p)} — {p.price} {interval(p)}</h3>
       <p className="text-sm text-ivory-300">{hasWeekTrial(p) ? t('7 days free, then automatic renewal at the price above unless canceled.', '7 días gratis; después se renueva automáticamente al precio indicado salvo cancelación.') : t('Apple has not confirmed a seven-day trial for this account and product. Trial checkout is unavailable.', 'Apple no ha confirmado una prueba de siete días para esta cuenta y producto. La compra de prueba no está disponible.')}</p>
       <p className="text-xs text-ivory-300">{t('Offer:', 'Oferta:')} {offerText(p)}</p>
+      {p.introOfferIsFreeTrial === true && <p className="text-xs text-ivory-300">{durationText(p)}</p>}
       <p className="text-xs text-ivory-300">{t('Eligibility:', 'Elegibilidad:')} {eligibilityText(p)}</p>
       <button className="btn-secondary" disabled={busy || !sandboxVerified || !hasWeekTrial(p)} onClick={() => setSelected({ product: p, mode: 'trial' })}>{t('Review trial test', 'Revisar prueba')}</button>
       <button className="btn-secondary" disabled={busy || !sandboxVerified} onClick={() => setSelected({ product: p, mode: 'standard' })}>{t('Review standard sandbox purchase', 'Revisar compra estándar sandbox')}</button>
