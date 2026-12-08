@@ -1,0 +1,41 @@
+name: SOLAPATHLocalStoreKit
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGNING_ALLOWED: NO
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  LocalHost:
+    type: application
+    platform: iOS
+    sources:
+      - path: Host
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rfgforge.solapath.localstorekittest
+  LocalTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+      - path: Local.storekit
+        buildPhase: resources
+    dependencies:
+      - target: LocalHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rfgforge.solapath.localstorekittest.tests
+schemes:
+  LocalStoreKit:
+    build:
+      targets:
+        LocalHost: all
+        LocalTests: [test]
+    test:
+      targets:
+        - name: LocalTests
+          parallelizable: false
+      gatherCoverageData: false
