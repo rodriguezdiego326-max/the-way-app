@@ -226,3 +226,24 @@ workflows:
           bash scripts/run-local-storekit-tests.sh
     artifacts:
       - tests/storekit-local/results/**
+  solapath-apple-sandbox-api-probe:
+    name: SOLAPATH — Read-only Apple Sandbox API Check
+    instance_type: mac_mini_m2
+    max_build_duration: 15
+    environment:
+      node: "22"
+      groups:
+        - solapath_apple_iap_probe
+    scripts:
+      - name: Verify isolated branch and install locked dependencies
+        script: |
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-subscription-api-connection"
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY npm ci --ignore-scripts
+      - name: Run offline probe regression
+        script: |
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY node --test scripts/test-probe-apple-sandbox-api.mjs
+      - name: Verify sandbox API authentication without recording transaction data
+        script: |
+          set +x
+          node scripts/probe-apple-sandbox-api.mjs
