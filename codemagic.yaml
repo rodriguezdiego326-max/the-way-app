@@ -226,3 +226,72 @@ workflows:
           bash scripts/run-local-storekit-tests.sh
     artifacts:
       - tests/storekit-local/results/**
+
+  solapath-storekit-support-device:
+    name: SOLAPATH — Standalone StoreKit Support Sample (Internal Only)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      vars:
+        BUNDLE_ID: com.rfgforge.solapath
+        MIN_IOS_BUILD_NUMBER: "273"
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath
+    scripts:
+      - name: Verify branch and prepare disposable sample
+        script: |
+          set -eu
+          test "$CM_BRANCH" = "codex/storekit-support-sample"
+          python3 - <<'PY'
+          import json, os, runpy
+          a=runpy.run_path("scripts/allocate-ios-build.py")
+          apple_id=a["app_id"](json.loads(a["cli"]("apps","list","--bundle-id-identifier",os.environ["BUNDLE_ID"],"--strict-match-identifier","--json")),os.environ["BUNDLE_ID"])
+          number=a["choose_number"](os.environ["MIN_IOS_BUILD_NUMBER"],a["latest_number"](apple_id),os.environ["PROJECT_BUILD_NUMBER"])
+          with open(os.environ["CM_ENV"],"a") as f:
+              f.write(f"EXPECTED_BUILD_NUMBER={number}\nSOLAPATH_APPLE_ID={apple_id}\n")
+          import subprocess
+          subprocess.check_call(["python3","scripts/prepare-storekit-support-device.py","--build-number",str(number)])
+          PY
+      - name: Apply internal-only signing to sample project
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR/tests/storekit-support-device"
+          xcode-project use-profiles --project StoreKitSupportSample.xcodeproj --custom-export-options='{"testFlightInternalTestingOnly": true}'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :testFlightInternalTestingOnly' "$HOME/export_options.plist")" = true
+      - name: Archive and export only the support sample
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR/tests/storekit-support-device"
+          xcode-project build-ipa --project StoreKitSupportSample.xcodeproj --scheme StoreKitSupportSample --config Release --export-options-plist "$HOME/export_options.plist"
+      - name: Verify internal export and signed sample identity
+        script: |
+          set -eu
+          test "$(/usr/libexec/PlistBuddy -c 'Print :testFlightInternalTestingOnly' "$HOME/export_options.plist")" = true
+          IPA=$(find tests/storekit-support-device/build/ios/ipa -name '*.ipa' -type f | head -n 1)
+          test -n "$IPA"
+          TMP=$(mktemp -d)
+          trap 'rm -rf "$TMP"' EXIT
+          unzip -q "$IPA" -d "$TMP"
+          APP="$TMP/Payload/StoreKitSupportSample.app"
+          test -d "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "$BUNDLE_ID"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "$EXPECTED_BUILD_NUMBER"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = 0.3.1
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")" = "SOLAPATH Diagnostic"
+          codesign --verify --strict "$APP"
+          LATEST=$(app-store-connect get-latest-build-number "$SOLAPATH_APPLE_ID" --platform IOS --all-versions --no-color)
+          case "$LATEST" in ""|*[!0-9]*) exit 1;; esac
+          test "$EXPECTED_BUILD_NUMBER" -gt "$LATEST"
+          echo "Signed standalone diagnostic verified for internal-only export."
+    artifacts:
+      - tests/storekit-support-device/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
