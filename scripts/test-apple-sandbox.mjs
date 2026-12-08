@@ -277,3 +277,23 @@ test('native internal diagnostic has default-off marker, signed plist gate and s
  assert.match(yaml,/testFlightInternalTestingOnly": true/);
  assert.match(yaml,/enable-internal-checkout.py/);
 });
+
+test('internal diagnostic uses the active UIKit scene and cannot silently fall back to implicit presentation',()=>{
+ const swift=fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
+ const purchase=swift.slice(swift.indexOf('let purchaseResult: Product.PurchaseResult'),swift.indexOf('switch purchaseResult'));
+ assert.match(purchase,/if mode == "internal_diagnostic"/);
+ assert.match(purchase,/#available\(iOS 17.0, \*\)/);
+ assert.match(purchase,/self\.bridge\?\.viewController\?\.viewIfLoaded\?\.window/);
+ assert.match(purchase,/window\.isKeyWindow/);
+ assert.match(purchase,/scene\.activationState == \.foregroundActive/);
+ assert.match(purchase,/UIApplication\.shared\.applicationState == \.active/);
+ assert.match(purchase,/throw Failure\("purchase_scene_unavailable"\)/);
+ assert.match(purchase,/product\.purchase\(confirmIn: scene, options: \[\.appAccountToken\(token\)\]\)/);
+ assert.match(purchase,/\} else \{\s*purchaseResult = try await product\.purchase\(options:/);
+});
+test('a cancelled internal diagnostic never verifies or finishes a transaction',async()=>{
+ const {module,counts}=await clientHarness({internalEnabled:true,sandboxError:true,status:'cancelled'});
+ const r=await module.testApplePurchase(sample.productId,'internal_diagnostic');
+ assert.equal(r.status,'cancelled');
+ assert.equal(counts.purchase,1);assert.equal(counts.verify,0);assert.equal(counts.finish,0);
+});
