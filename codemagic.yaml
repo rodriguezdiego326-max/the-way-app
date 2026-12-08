@@ -1,6 +1,6 @@
 workflows:
   solapath-ios-testflight:
-    name: SOLAPATH — iOS TestFlight Build
+    name: SOLAPATH — Internal TestFlight Checkout Diagnostic
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
@@ -12,7 +12,7 @@ workflows:
         XCODE_PROJECT: ios/App/App.xcodeproj
         XCODE_SCHEME: App
         BUNDLE_ID: com.rfgforge.solapath
-        MIN_IOS_BUILD_NUMBER: "270"
+        MIN_IOS_BUILD_NUMBER: "271"
         VITE_ENCODER_GATEWAY_ENABLED: "true"
         VITE_ENCODER_GATEWAY_URL: "https://encoder-gateway-staging.up.railway.app"
         VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: "rtmps://encoder.solapath.app:46286/live"
@@ -77,7 +77,11 @@ workflows:
           fi
       - name: Apply provisioning profiles
         script: |
-          xcode-project use-profiles
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: Enable internal-only checkout after export verification
+        script: |
+          set -eu
+          python3 scripts/enable-internal-checkout.py
       - name: Build signed IPA
         script: |
           cd "$CM_BUILD_DIR/ios/App"
@@ -97,6 +101,9 @@ workflows:
           test "$SIGNED_BUILD" = "$EXPECTED_BUILD_NUMBER"
           test "$SIGNED_VERSION" = "$EXPECTED_MARKETING_VERSION"
           test "$SIGNED_BUNDLE" = "$BUNDLE_ID"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :SolapathInternalCheckoutDiagnostic' "$APP/Info.plist")" = true
+          test "$(/usr/libexec/PlistBuddy -c 'Print :testFlightInternalTestingOnly' "$HOME/export_options.plist")" = true
+          echo "Internal-only export and signed diagnostic marker verified."
           LATEST=$(app-store-connect get-latest-build-number "$SOLAPATH_APPLE_ID" --platform IOS --all-versions --no-color)
           case "$LATEST" in ""|*[!0-9]*) echo "Invalid Apple build-number response"; exit 1;; esac
           if [ "$SIGNED_BUILD" -le "$LATEST" ]; then
