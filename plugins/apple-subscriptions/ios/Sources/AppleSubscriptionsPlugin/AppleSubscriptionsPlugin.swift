@@ -94,6 +94,16 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
             } catch { reject(call, error, stage: stage) }
         }
     }
+    // Serialize documented enum cases, not Swift's unstable descriptive text.
+    private func periodUnit(_ unit: Product.SubscriptionPeriod.Unit) -> String {
+        switch unit {
+        case .day: return "day"
+        case .week: return "week"
+        case .month: return "month"
+        case .year: return "year"
+        @unknown default: return "unknown"
+        }
+    }
     @objc func products(_ call: CAPPluginCall) {
         Task { @MainActor in
             do {
@@ -109,7 +119,8 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     row["introOfferIsFreeTrial"] = subscription.introductoryOffer?.paymentMode == .freeTrial
                     if let offer = subscription.introductoryOffer, offer.paymentMode == .freeTrial {
                         row["trialValue"] = offer.period.value
-                        row["trialUnit"] = String(describing: offer.period.unit)
+                        row["trialUnit"] = periodUnit(offer.period.unit)
+                        row["trialPeriodCount"] = offer.periodCount
                     }
                     rows.append(row)
                 }
