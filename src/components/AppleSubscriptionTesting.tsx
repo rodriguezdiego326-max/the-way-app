@@ -30,6 +30,7 @@ export default function AppleSubscriptionTesting() {
         : code.includes('app_owner_required') ? t('Only the signed-in app owner can run this test.', 'Solo el propietario de la aplicación puede realizar esta prueba.')
         : code.includes('trial_unavailable') ? t('Apple no longer confirms a seven-day trial. Reload the plans or use a fresh sandbox test account.', 'Apple ya no confirma una prueba de siete días. Recarga los planes o usa una nueva cuenta de prueba sandbox.')
         : loadingPlans ? `${t('Unable to load Apple plans. No purchase was started. Diagnostic:', 'No se pudieron cargar los planes de Apple. No se inició ninguna compra. Diagnóstico:')} ${diagnostic}`
+        : code.includes('verification_failed_persistence') ? t('The server did not confirm a durable transaction record. Do not purchase again. Use Refresh purchases to retry safely.', 'El servidor no confirmó un registro duradero de la transacción. No vuelvas a comprar. Usa Actualizar compras para reintentar de forma segura.')
         : code.includes('verification_failed') || code.includes('unverified_transaction') || code.includes('account_mismatch') ? t('A purchase could not be verified. Do not purchase again. Use Refresh purchases to retry verification.', 'No se pudo verificar una compra. No vuelvas a comprar. Usa Actualizar compras para intentar verificarla de nuevo.')
         : `${t('Apple could not complete this action. Diagnostic:', 'Apple no pudo completar esta acción. Diagnóstico:')} ${diagnostic}`);
     } finally { locked.current = false; setBusy(false); }
@@ -80,6 +81,7 @@ export default function AppleSubscriptionTesting() {
     {samples.map(s => <div key={s.transactionId} className="rounded-xl border border-ink-600 p-3 text-sm text-ivory-200">
       <p>{s.productId}</p>
       <p>{t('Verified sandbox sample', 'Muestra sandbox verificada')}: {s.state === 'active_sample' ? t('Active at signed snapshot', 'Activa en la muestra firmada') : s.state === 'expired' ? t('Expired', 'Vencida') : s.state === 'revoked' ? t('Revoked', 'Revocada') : t('Replaced by an upgrade', 'Reemplazada por una mejora')}</p>
+      <p>{t('Transaction record', 'Registro de transacción')}: {s.persistence.outcome === 'stored' ? t('Saved', 'Guardado') : t('Already saved', 'Ya guardado')}</p>
       <p>{t('Sample expiration', 'Vencimiento de la muestra')}: {new Date(s.expiresAt).toLocaleString(language === 'es' ? 'es-US' : 'en-US')}</p>
     </div>)}
   </section>;
