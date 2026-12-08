@@ -58,12 +58,13 @@ test('real Apple verifier rejects a forged or unsigned transaction', async () =>
 
 async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored' } = {}) {
   const counts = { purchase: 0, finish: 0, verify: 0, products: 0, sandbox: 0, transactions: 0, restore: 0 };
+  const purchaseArgs = [];
   const native = {
     products: async () => { counts.products++; return { products: [{ id: sample.productId, price: '$5.99' }] }; },
     checkSandbox: async () => { counts.sandbox++; if (sandboxError) throw { code: 'apple_sandbox_refresh_unknown:StoreKit.StoreKitError:1' }; return { environment }; },
     transactions: async () => { counts.transactions++; return { transactions: [] }; },
     restore: async () => { counts.restore++; return { transactions: ['sample'] }; },
-    purchase: async () => { counts.purchase++; return { status, signedTransaction: 'sample' }; },
+    purchase: async (args) => { purchaseArgs.push(args); counts.purchase++; return { status, signedTransaction: 'sample' }; },
     finish: async () => { counts.finish++; },
   };
   const supabase = {
@@ -77,7 +78,7 @@ async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = '
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   const module = await import('data:text/javascript;base64,' + Buffer.from(`const { Capacitor, registerPlugin, supabase, getAppAdminRole } = globalThis['${key}'];\n${outputText}`).toString('base64'));
   delete globalThis[key];
-  return { module, counts };
+  return { module, counts, purchaseArgs };
 }
 test('client blocks non-owner and non-iOS purchase attempts', async () => {
   for (const options of [{ role: 'APP_ADMIN' }, { role: null }, { platform: 'web' }]) {
@@ -172,4 +173,52 @@ test('idempotent previously stored transaction can safely finish on restore', as
   assert.equal(samples[0].persistence.outcome,'already_stored');
   assert.equal(samples[0].grantsAccess,false);
   assert.equal(counts.finish,1);
+});
+
+test('offer availability and account eligibility are diagnosed independently', async () => {
+  const {module}=await clientHarness();
+  const base={id:sample.productId,name:'Personal Plus',price:'$5.99',eligibleForIntro:true};
+  const trial={...base,introOfferPresent:true,introOfferIsFreeTrial:true,trialValue:1,trialUnit:'week'};
+  assert.deepEqual(module.appleTrialStatus(trial),{offer:'seven_day',eligibility:'eligible',trialAvailable:true});
+  assert.equal(module.appleTrialStatus({...trial,trialValue:7,trialUnit:'day'}).trialAvailable,true);
+  assert.deepEqual(module.appleTrialStatus({...trial,eligibleForIntro:false}),{offer:'seven_day',eligibility:'ineligible',trialAvailable:false});
+  assert.equal(module.appleTrialStatus({...base,introOfferPresent:false}).offer,'missing');
+  assert.equal(module.appleTrialStatus({...base,introOfferPresent:true,introOfferIsFreeTrial:false}).offer,'not_free');
+  assert.equal(module.appleTrialStatus({...trial,trialValue:2}).offer,'different_duration');
+  assert.equal(module.appleTrialStatus({...base,eligibleForIntro:undefined}).offer,'unknown');
+  assert.equal(module.appleTrialStatus({...base,eligibleForIntro:undefined}).eligibility,'unknown');
+});
+test('standard and trial modes pass only after verified sandbox preflight',async()=>{
+ for(const mode of ['standard','trial']){
+  for(const options of [{environment:'Production'},{environment:'Xcode'},{sandboxError:true},{role:null}]){
+   const {module,counts}=await clientHarness(options);
+   await assert.rejects(()=>module.testApplePurchase(sample.productId,mode));
+   assert.equal(counts.purchase,0);assert.equal(counts.verify,0);assert.equal(counts.finish,0);
+  }
+  const {module,counts,purchaseArgs}=await clientHarness();
+  assert.equal((await module.testApplePurchase(sample.productId,mode)).status,'verified');
+  assert.equal(counts.sandbox,1);assert.equal(counts.finish,1);
+  assert.deepEqual(purchaseArgs,[{productId:sample.productId,accountToken:owner,mode}]);
+ }
+});
+test('standard test preserves unfinished purchase on persistence failure',async()=>{
+ const {module,counts}=await clientHarness({persistenceOutcome:'unknown'});
+ await assert.rejects(()=>module.testApplePurchase(sample.productId,'standard'),/verification_failed_persistence/);
+ assert.equal(counts.purchase,1);assert.equal(counts.finish,0);
+});
+test('invalid purchase mode cannot open checkout',async()=>{
+ const {module,counts}=await clientHarness();
+ await assert.rejects(()=>module.testApplePurchase(sample.productId,'invalid'),/invalid_purchase_mode/);
+ assert.equal(counts.purchase,0);
+});
+test('native source requires verified sandbox before checkout in either mode',()=>{
+ const swift=fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
+ const purchase=swift.slice(swift.indexOf('@objc func purchase'),swift.indexOf('private func transactionSamples'));
+ assert.match(purchase,/\["trial", "standard"\]\.contains\(mode\)/);
+ assert.ok(purchase.indexOf('try await requireSandbox()')<purchase.indexOf('if mode == "trial"'));
+ assert.ok(purchase.indexOf('if mode == "trial"')<purchase.indexOf('product.purchase('));
+ assert.match(purchase,/offer\.period\.unit == \.day && offer\.period\.value == 7/);
+ assert.match(purchase,/transaction\.environment == \.sandbox/);
+ assert.match(purchase,/transaction\.appAccountToken == token/);
+ assert.doesNotMatch(purchase,/await transaction\.finish/);
 });
