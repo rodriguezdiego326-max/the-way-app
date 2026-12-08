@@ -174,7 +174,23 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     internalAttemptInFlight = true
                 }
                 defer { if mode == "internal_diagnostic" { internalAttemptInFlight = false } }
-                switch try await product.purchase(options: [.appAccountToken(token)]) {
+                let purchaseResult: Product.PurchaseResult
+                if mode == "internal_diagnostic" {
+                    stage = "purchase_scene"
+                    guard #available(iOS 17.0, *) else { throw Failure("scene_checkout_ios_17_required") }
+                    guard let window = self.bridge?.viewController?.viewIfLoaded?.window,
+                          window.isKeyWindow, !window.isHidden,
+                          let scene = window.windowScene,
+                          scene.activationState == .foregroundActive,
+                          UIApplication.shared.applicationState == .active else {
+                        throw Failure("purchase_scene_unavailable")
+                    }
+                    stage = "purchase_scene_checkout"
+                    purchaseResult = try await product.purchase(confirmIn: scene, options: [.appAccountToken(token)])
+                } else {
+                    purchaseResult = try await product.purchase(options: [.appAccountToken(token)])
+                }
+                switch purchaseResult {
                 case .success(let result):
                     stage = "purchase_verification"
                     guard case .verified(let transaction) = result else { throw Failure("unverified_transaction") }
