@@ -53,6 +53,8 @@ export default function AppleSubscriptionTesting() {
       const diagnostic = appleDiagnostic(err);
       setSelected(null); setSandboxVerified(false);
       setError(code.includes('sandbox_required') ? t('Apple has not verified this installation as SOLAPATH sandbox. Test checkout remains locked. Use the TestFlight build.', 'Apple no ha verificado esta instalación como sandbox de SOLAPATH. La compra de prueba sigue bloqueada. Usa la versión de TestFlight.')
+        : code.includes('purchase_scene_unavailable') ? t('The active iPhone window is unavailable for checkout. Return to the foreground and refresh purchases before another attempt.', 'La ventana activa del iPhone no está disponible para la compra. Regresa a la aplicación y actualiza las compras antes de otro intento.')
+        : code.includes('scene_checkout_ios_17_required') ? t('This internal checkout diagnostic requires iOS 17 or later.', 'Este diagnóstico interno requiere iOS 17 o posterior.')
         : code.includes('ios_16_required') || code.includes('ios_required') ? t('Use an iPhone with iOS 16 or later.', 'Usa un iPhone con iOS 16 o posterior.')
         : code.includes('app_owner_required') ? t('Only the signed-in app owner can run this test.', 'Solo el propietario de la aplicación puede realizar esta prueba.')
         : code.includes('trial_unavailable') ? t('Apple no longer confirms a seven-day trial. Reload the plans or use a fresh sandbox test account.', 'Apple ya no confirma una prueba de siete días. Recarga los planes o usa una nueva cuenta de prueba sandbox.')
@@ -111,7 +113,7 @@ export default function AppleSubscriptionTesting() {
       <button className="btn-primary" disabled={busy || (selected.mode === 'internal_diagnostic' ? !internalAvailable || internalAttempted || !internalConfirmed : !sandboxVerified)} onClick={() => void run(async () => {
         if (selected.mode === 'internal_diagnostic') { if (!internalAvailable || internalAttempted || !internalConfirmed) return; setInternalAttempted(true); }
         const result = await testApplePurchase(selected.product.id, selected.mode); setSelected(null); setSamples(result.samples);
-        setMessage(result.status === 'cancelled' ? t('Purchase canceled.', 'Compra cancelada.') : result.status === 'pending' ? t('Awaiting Apple approval. Refresh after approval.', 'Pendiente de aprobación de Apple. Actualiza después de aprobar.') : t('Apple transaction verified by the server. Access is unchanged.', 'Transacción de Apple verificada por el servidor. El acceso no ha cambiado.'));
+        setMessage(result.status === 'cancelled' ? t('StoreKit returned cancellation. No purchase was confirmed. If no Apple sheet appeared, report this result before retrying.', 'StoreKit devolvió una cancelación. No se confirmó ninguna compra. Si no apareció la pantalla de Apple, informa este resultado antes de reintentar.') : result.status === 'pending' ? t('Awaiting Apple approval. Refresh after approval.', 'Pendiente de aprobación de Apple. Actualiza después de aprobar.') : t('Apple transaction verified by the server. Access is unchanged.', 'Transacción de Apple verificada por el servidor. El acceso no ha cambiado.'));
         setProducts([]); // Reload eligibility before any second trial attempt.
       })}>{t('Continue to Apple test checkout', 'Continuar a la compra de prueba de Apple')}</button>
       <button className="btn-secondary ml-2" disabled={busy} onClick={() => setSelected(null)}>{t('Cancel', 'Cancelar')}</button>
