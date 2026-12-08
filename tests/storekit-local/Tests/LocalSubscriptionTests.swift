@@ -16,8 +16,8 @@ final class LocalSubscriptionTests: XCTestCase {
         guard Bundle.main.bundleIdentifier == "com.rfgforge.solapath.localstorekittest" else {
             throw NSError(domain: "LocalStoreKitHostRequired", code: 1)
         }
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Local", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: url)
+        _ = try XCTUnwrap(Bundle.main.url(forResource: "Local", withExtension: "storekit"))
+        let session = try SKTestSession(configurationFileNamed: "Local")
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
@@ -27,7 +27,10 @@ final class LocalSubscriptionTests: XCTestCase {
         let session = try localSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let products = try await Product.products(for: ids)
-        XCTAssertEqual(Set(products.map(\.id)), Set(ids))
+        guard Set(products.map(\.id)) == Set(ids) else {
+            XCTFail("Local StoreKit catalog incomplete; lifecycle test stopped before simulated purchase")
+            return
+        }
         for product in products {
             XCTAssertEqual(product.type, .autoRenewable)
             let subscription = try XCTUnwrap(product.subscription)
