@@ -13,7 +13,9 @@ final class LocalSubscriptionTests: XCTestCase {
         "com.rfgforge.solapath.family.annual"
     ]
     private func localSession() throws -> SKTestSession {
-        XCTAssertEqual(Bundle.main.bundleIdentifier, "com.rfgforge.solapath.localstorekittest")
+        guard Bundle.main.bundleIdentifier == "com.rfgforge.solapath.localstorekittest" else {
+            throw NSError(domain: "LocalStoreKitHostRequired", code: 1)
+        }
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Local", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: url)
         session.resetToDefaultState()
