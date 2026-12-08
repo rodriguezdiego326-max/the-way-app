@@ -17,7 +17,7 @@ def assert_export():
         raise SystemExit("Internal-only App Store Connect export required")
 
 def main():
-    if os.environ.get("CM_BRANCH") != "codex/ios-build271-internal-checkout":
+    if os.environ.get("CM_BRANCH") != "codex/ios-build272-storekit-scene":
         raise SystemExit("Unexpected diagnostic branch")
     assert_export()
     manifest = (ROOT / "ios/App/CapApp-SPM/Package.swift").read_text()
