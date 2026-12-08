@@ -1,7 +1,7 @@
 name: SOLAPATH subscription entitlement policy
 on:
   push:
-    branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage, codex/ios-subscription-notification-policy, codex/ios-subscription-notification-inbox, codex/ios-subscription-reconciliation, codex/ios-subscription-feature-access]
+    branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage, codex/ios-subscription-notification-policy, codex/ios-subscription-notification-inbox, codex/ios-subscription-reconciliation, codex/ios-subscription-feature-access, codex/ios-subscription-family-seats]
     paths:
       - 'tests/subscriptions/**'
       - '.github/workflows/subscription-entitlement-policy.yml'
@@ -22,4 +22,4 @@ jobs:
       - name: Typecheck isolated policy
         run: npx tsc --noEmit --strict --target ES2022 --moduleResolution bundler --module ESNext --types node tests/subscriptions/entitlement-policy.ts tests/subscriptions/notification-policy.ts tests/subscriptions/reconciliation-worker.ts tests/subscriptions/feature-access-policy.ts
       - name: Verify offline entitlement decisions
-        run: node --test tests/subscriptions/entitlement-policy.test.mjs tests/subscriptions/entitlement-storage.test.mjs tests/subscriptions/notification-policy.test.mjs tests/subscriptions/notification-inbox.test.mjs tests/subscriptions/reconciliation-worker.test.mjs tests/subscriptions/feature-access-policy.test.mjs
+        run: node --test tests/subscriptions/entitlement-policy.test.mjs tests/subscriptions/entitlement-storage.test.mjs tests/subscriptions/notification-policy.test.mjs tests/subscriptions/notification-inbox.test.mjs tests/subscriptions/reconciliation-worker.test.mjs tests/subscriptions/feature-access-policy.test.mjs tests/subscriptions/family-seats.test.mjs
