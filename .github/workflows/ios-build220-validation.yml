@@ -1,7 +1,7 @@
 name: iOS Build 220 candidate validation
 on:
   push:
-    branches: [codex/ios-build220-security-closure, codex/ios-build223-integration, codex/ios-build224-universal-encoder, codex/ios-build225-encoder-connectivity, codex/ios-build226-upload-safety, codex/ios-build267-native-encoder-transport, codex/ios-build268-encoder-registration, codex/ios-subscription-transaction-safety, codex/ios-build269-sandbox-checkout-diagnostics, codex/ios-build270-storekit-duration, codex/ios-build271-internal-checkout]
+    branches: [codex/ios-build220-security-closure, codex/ios-build223-integration, codex/ios-build224-universal-encoder, codex/ios-build225-encoder-connectivity, codex/ios-build226-upload-safety, codex/ios-build267-native-encoder-transport, codex/ios-build268-encoder-registration, codex/ios-subscription-transaction-safety, codex/ios-build269-sandbox-checkout-diagnostics, codex/ios-build270-storekit-duration, codex/ios-build271-internal-checkout, codex/ios-build272-storekit-scene]
   pull_request:
     branches: [main]
     paths:
