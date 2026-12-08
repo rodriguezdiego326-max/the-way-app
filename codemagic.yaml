@@ -12,7 +12,7 @@ workflows:
         XCODE_PROJECT: ios/App/App.xcodeproj
         XCODE_SCHEME: App
         BUNDLE_ID: com.rfgforge.solapath
-        MIN_IOS_BUILD_NUMBER: "268"
+        MIN_IOS_BUILD_NUMBER: "269"
         VITE_ENCODER_GATEWAY_ENABLED: "true"
         VITE_ENCODER_GATEWAY_URL: "https://encoder-gateway-staging.up.railway.app"
         VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: "rtmps://encoder.solapath.app:46286/live"
@@ -45,6 +45,10 @@ workflows:
       - name: Email preview and unsubscribe page contract
         script: |
           node --test scripts/test-email-announcement-preview.mjs
+      - name: Subscription sandbox regression
+        script: |
+          npm run test:apple-sandbox
+          npm run test:membership
       - name: Encoder transport regression
         script: |
           node --test scripts/test-custom-encoder-key-ui.mjs scripts/test-encoder-gateway-native-transport.mjs
