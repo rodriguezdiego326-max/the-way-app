@@ -1,0 +1,144 @@
+{
+  "identifier": "630000001",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "630000002",
+      "name": "SOLAPATH Local Test Membership",
+      "localizations": [],
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "5.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "630000010",
+          "introductoryOffer": {
+            "internalID": "630000020",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Local StoreKit test only",
+              "displayName": "Personal Plus Monthly",
+              "locale": "en_US"
+            },
+            {
+              "description": "Solo prueba local de StoreKit",
+              "displayName": "Personal Plus mensual",
+              "locale": "es_ES"
+            }
+          ],
+          "productID": "com.rfgforge.solapath.plus.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Personal Plus Monthly",
+          "subscriptionGroupID": "630000002",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "49.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "630000011",
+          "introductoryOffer": {
+            "internalID": "630000021",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Local StoreKit test only",
+              "displayName": "Personal Plus Annual",
+              "locale": "en_US"
+            },
+            {
+              "description": "Solo prueba local de StoreKit",
+              "displayName": "Personal Plus anual",
+              "locale": "es_ES"
+            }
+          ],
+          "productID": "com.rfgforge.solapath.plus.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Personal Plus Annual",
+          "subscriptionGroupID": "630000002",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "630000012",
+          "introductoryOffer": {
+            "internalID": "630000022",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Local StoreKit test only",
+              "displayName": "Family Monthly",
+              "locale": "en_US"
+            },
+            {
+              "description": "Solo prueba local de StoreKit",
+              "displayName": "Familia mensual",
+              "locale": "es_ES"
+            }
+          ],
+          "productID": "com.rfgforge.solapath.family.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Family Monthly",
+          "subscriptionGroupID": "630000002",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "89.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "630000013",
+          "introductoryOffer": {
+            "internalID": "630000023",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Local StoreKit test only",
+              "displayName": "Family Annual",
+              "locale": "en_US"
+            },
+            {
+              "description": "Solo prueba local de StoreKit",
+              "displayName": "Familia anual",
+              "locale": "es_ES"
+            }
+          ],
+          "productID": "com.rfgforge.solapath.family.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Family Annual",
+          "subscriptionGroupID": "630000002",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
