@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
-import { appleDiagnostic, loadAppleProducts, manageAppleSubscriptions, restoreAppleSamples, testApplePurchase, verifyAppleTestEnvironment, type AppleProduct, type VerifiedAppleSample } from '@/lib/appleSubscriptions';
+import { appleDiagnostic, appleTrialStatus, type AppleTestMode, loadAppleProducts, manageAppleSubscriptions, restoreAppleSamples, testApplePurchase, verifyAppleTestEnvironment, type AppleProduct, type VerifiedAppleSample } from '@/lib/appleSubscriptions';
 
 export default function AppleSubscriptionTesting() {
   const { language } = useLanguage();
@@ -12,10 +12,24 @@ export default function AppleSubscriptionTesting() {
   const [samples, setSamples] = useState<VerifiedAppleSample[]>([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<AppleProduct | null>(null);
+  const [selected, setSelected] = useState<{ product: AppleProduct; mode: AppleTestMode } | null>(null);
   const title = (p: AppleProduct) => p.id.includes('.family.') ? t('Family', 'Familia') : 'Personal Plus';
   const interval = (p: AppleProduct) => p.id.endsWith('.annual') ? t('per year, billed annually', 'al año, con pago anual') : t('per month', 'al mes');
-  const hasWeekTrial = (p: AppleProduct) => p.eligibleForIntro && p.trialValue === 1 && p.trialUnit === 'week';
+  const hasWeekTrial = (p: AppleProduct) => appleTrialStatus(p).trialAvailable;
+  const offerText = (p: AppleProduct) => {
+    const status = appleTrialStatus(p);
+    switch (status.offer) {
+      case 'seven_day': return t('Seven-day free trial returned by Apple.', 'Apple devolvió una prueba gratuita de siete días.');
+      case 'missing': return t('Apple returned no introductory offer for this product.', 'Apple no devolvió una oferta introductoria para este producto.');
+      case 'not_free': return t('Apple returned an introductory offer that is not a free trial.', 'Apple devolvió una oferta introductoria que no es una prueba gratuita.');
+      case 'different_duration': return t('Apple returned a free trial with a different duration.', 'Apple devolvió una prueba gratuita con otra duración.');
+      default: return t('Introductory offer metadata is unavailable.', 'Los datos de la oferta introductoria no están disponibles.');
+    }
+  };
+  const eligibilityText = (p: AppleProduct) => {
+    const status = appleTrialStatus(p).eligibility;
+    return status === 'eligible' ? t('Apple reports this account is eligible.', 'Apple indica que esta cuenta es elegible.') : status === 'ineligible' ? t('Apple reports this account is not eligible.', 'Apple indica que esta cuenta no es elegible.') : t('Account eligibility is unknown.', 'Se desconoce la elegibilidad de la cuenta.');
+  };
   const run = async (action: () => Promise<void>, loadingPlans = false) => {
     if (locked.current) return;
     locked.current = true; setBusy(true); setError(''); setMessage('');
@@ -39,8 +53,8 @@ export default function AppleSubscriptionTesting() {
     <h2 className="font-serif text-xl text-ivory-100">{t('Apple subscription testing', 'Pruebas de suscripción de Apple')}</h2>
     <p className="text-sm text-ivory-300">{t('App owner only · Apple Sandbox · No real charges. This checks checkout and signed transactions; it does not change anyone’s access. Your free access remains in place.', 'Solo el propietario · Sandbox de Apple · Sin cargos reales. Verifica compras y transacciones firmadas; no cambia el acceso de nadie. Tu acceso gratuito se mantiene.')}</p>
     <p className="text-sm text-ivory-300">{t('Apple controls trial eligibility and sandbox renewal timing. A pending purchase requires approval. Return here and refresh after approval, cancellation, or renewal.', 'Apple controla la elegibilidad de la prueba y los tiempos de renovación del sandbox. Una compra pendiente requiere aprobación. Regresa y actualiza después de aprobar, cancelar o renovar.')}</p>
-    <p className="text-sm text-ivory-300">{t('Load Apple plans reads prices without starting a purchase. Verify Apple test environment separately before trial checkout; Apple may ask you to sign in.', 'Cargar planes de Apple consulta los precios sin iniciar una compra. Verifica el entorno de prueba de Apple por separado antes de la compra de prueba; Apple puede pedirte que inicies sesión.')}</p>
-    <p role="status" className="text-sm text-ivory-300">{sandboxVerified ? t('Apple sandbox verified. Eligible trial tests are available.', 'Sandbox de Apple verificado. Las pruebas elegibles están disponibles.') : t('Test checkout is locked until Apple sandbox verification succeeds.', 'La compra de prueba está bloqueada hasta que se verifique el sandbox de Apple.')}</p>
+    <p className="text-sm text-ivory-300">{t('Load Apple plans reads prices without starting a purchase. Verify Apple test environment separately before any test checkout; Apple may ask you to sign in.', 'Cargar planes de Apple consulta los precios sin iniciar una compra. Verifica el entorno de prueba de Apple por separado antes de cualquier compra de prueba; Apple puede pedirte que inicies sesión.')}</p>
+    <p role="status" className="text-sm text-ivory-300">{sandboxVerified ? t('Apple sandbox verified. Standard checkout tests and eligible trial tests are available.', 'Sandbox de Apple verificado. Las compras de prueba estándar y las pruebas elegibles están disponibles.') : t('Test checkout is locked until Apple sandbox verification succeeds.', 'La compra de prueba está bloqueada hasta que se verifique el sandbox de Apple.')}</p>
     <div className="flex flex-wrap gap-2">
       <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => {
         setSelected(null); setProducts([]); const rows = await loadAppleProducts(); setProducts(rows);
@@ -66,13 +80,17 @@ export default function AppleSubscriptionTesting() {
     {products.map(p => <div key={p.id} className="rounded-xl border border-ink-600 p-4 space-y-2">
       <h3 className="text-ivory-100">{title(p)} — {p.price} {interval(p)}</h3>
       <p className="text-sm text-ivory-300">{hasWeekTrial(p) ? t('7 days free, then automatic renewal at the price above unless canceled.', '7 días gratis; después se renueva automáticamente al precio indicado salvo cancelación.') : t('Apple has not confirmed a seven-day trial for this account and product. Trial checkout is unavailable.', 'Apple no ha confirmado una prueba de siete días para esta cuenta y producto. La compra de prueba no está disponible.')}</p>
-      <button className="btn-secondary" disabled={busy || !sandboxVerified || !hasWeekTrial(p)} onClick={() => setSelected(p)}>{t('Review trial test', 'Revisar prueba')}</button>
+      <p className="text-xs text-ivory-300">{t('Offer:', 'Oferta:')} {offerText(p)}</p>
+      <p className="text-xs text-ivory-300">{t('Eligibility:', 'Elegibilidad:')} {eligibilityText(p)}</p>
+      <button className="btn-secondary" disabled={busy || !sandboxVerified || !hasWeekTrial(p)} onClick={() => setSelected({ product: p, mode: 'trial' })}>{t('Review trial test', 'Revisar prueba')}</button>
+      <button className="btn-secondary" disabled={busy || !sandboxVerified} onClick={() => setSelected({ product: p, mode: 'standard' })}>{t('Review standard sandbox purchase', 'Revisar compra estándar sandbox')}</button>
     </div>)}
-    {selected && <div className="rounded-xl border border-gold-500 p-4 space-y-3" role="group" aria-label={t('Confirm sandbox trial', 'Confirmar prueba sandbox')}>
-      <p className="text-ivory-100">{title(selected)} — {t('7 days free, then', '7 días gratis, después')} {selected.price} {interval(selected)}.</p>
+    {selected && <div className="rounded-xl border border-gold-500 p-4 space-y-3" role="group" aria-label={t('Confirm sandbox purchase', 'Confirmar compra sandbox')}>
+      <p className="text-ivory-100">{title(selected.product)} — {selected.mode === 'trial' ? t('7 days free, then', '7 días gratis, después') : t('Standard listed price:', 'Precio estándar indicado:')} {selected.product.price} {interval(selected.product)}.</p>
+      {selected.mode === 'standard' && <p className="text-sm text-ivory-300">{t('Trial eligibility is not required for this test. Apple may still apply an eligible offer; review the actual terms in the Apple sheet. No real charge in sandbox.', 'No se requiere elegibilidad para esta prueba. Apple puede aplicar una oferta elegible; revisa los términos reales en la pantalla de Apple. No hay cargos reales en sandbox.')}</p>}
       <p className="text-sm text-ivory-300">{t('Sandbox test only. Confirm the offer in Apple’s purchase sheet. Cancel through Manage subscription to stop renewal. Sandbox time may run faster than seven calendar days.', 'Solo prueba sandbox. Confirma la oferta en la pantalla de compra de Apple. Cancela en Administrar suscripción para detener la renovación. El tiempo del sandbox puede ser más rápido que siete días naturales.')}</p>
       <button className="btn-primary" disabled={busy || !sandboxVerified} onClick={() => void run(async () => {
-        const result = await testApplePurchase(selected.id); setSelected(null); setSamples(result.samples);
+        const result = await testApplePurchase(selected.product.id, selected.mode); setSelected(null); setSamples(result.samples);
         setMessage(result.status === 'cancelled' ? t('Purchase canceled.', 'Compra cancelada.') : result.status === 'pending' ? t('Awaiting Apple approval. Refresh after approval.', 'Pendiente de aprobación de Apple. Actualiza después de aprobar.') : t('Apple transaction verified by the server. Access is unchanged.', 'Transacción de Apple verificada por el servidor. El acceso no ha cambiado.'));
         setProducts([]); // Reload eligibility before any second trial attempt.
       })}>{t('Continue to Apple test checkout', 'Continuar a la compra de prueba de Apple')}</button>
