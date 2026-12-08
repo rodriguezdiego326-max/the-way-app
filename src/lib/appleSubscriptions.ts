@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 
 export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; trialValue?: number; trialUnit?: string };
-export type VerifiedAppleSample = { verified: true; environment: 'Sandbox'; grantsAccess: false; transactionId: string; productId: string; expiresAt: string; state: 'active_sample' | 'expired' | 'revoked' | 'superseded' };
+export type VerifiedAppleSample = { verified: true; environment: 'Sandbox'; grantsAccess: false; persistence: { outcome: 'stored' | 'already_stored' }; transactionId: string; productId: string; expiresAt: string; state: 'active_sample' | 'expired' | 'revoked' | 'superseded' };
 const native = registerPlugin<{
   products(): Promise<{ products: AppleProduct[] }>;
   checkSandbox(): Promise<{ environment: string }>;
@@ -45,6 +45,11 @@ export function appleDiagnostic(error: unknown) {
 async function verifySample(signedTransaction: string): Promise<VerifiedAppleSample> {
   const { data, error } = await supabase.functions.invoke('apple-subscription-sandbox', { body: { signedTransaction } });
   if (error || data?.verified !== true || data?.environment !== 'Sandbox' || data?.grantsAccess !== false || typeof data?.transactionId !== 'string') throw new Error('verification_failed');
+  // A valid signature is not proof that the durable ledger write succeeded.
+  // On an ambiguous or rejected write, preserve the unfinished transaction for retry.
+  if (data.persistence?.outcome !== 'stored' && data.persistence?.outcome !== 'already_stored') {
+    throw new Error('verification_failed_persistence');
+  }
   await native.finish({ transactionId: data.transactionId });
   return data;
 }
