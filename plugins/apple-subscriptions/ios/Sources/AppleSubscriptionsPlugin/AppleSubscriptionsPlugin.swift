@@ -11,6 +11,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "products", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkSandbox", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "internalCheckoutStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "transactions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
@@ -21,6 +22,16 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         "com.rfgforge.solapath.plus.monthly", "com.rfgforge.solapath.plus.annual",
         "com.rfgforge.solapath.family.monthly", "com.rfgforge.solapath.family.annual"
     ]
+    // Default OFF. Only the internal-only export workflow may enable this marker.
+    private let internalCheckoutCompiled = false // INTERNAL_CHECKOUT_BUILD_MARKER
+    private var internalCheckoutEnabled: Bool {
+        internalCheckoutCompiled && Bundle.main.bundleIdentifier == "com.rfgforge.solapath" &&
+        (Bundle.main.object(forInfoDictionaryKey: "SolapathInternalCheckoutDiagnostic") as? Bool) == true
+    }
+    private var internalAttemptInFlight = false
+    @objc func internalCheckoutStatus(_ call: CAPPluginCall) {
+        call.resolve(["enabled": internalCheckoutEnabled])
+    }
     private var updates: Task<Void, Never>?
     public override func load() {
         updates = Task { [weak self] in
@@ -131,13 +142,19 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func purchase(_ call: CAPPluginCall) {
         guard let id = call.getString("productId"), productIDs.contains(id),
               let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken),
-              let mode = call.getString("mode"), ["trial", "standard"].contains(mode) else {
+              let mode = call.getString("mode"), ["trial", "standard", "internal_diagnostic"].contains(mode) else {
             call.reject("invalid_purchase_request"); return
         }
         Task { @MainActor in
             var stage = "purchase_sandbox_check"
             do {
-                try await requireSandbox() // Reject production BEFORE opening Apple's purchase sheet.
+                if mode == "internal_diagnostic" {
+                    guard internalCheckoutEnabled, id == "com.rfgforge.solapath.plus.monthly", !internalAttemptInFlight else { throw Failure("internal_checkout_disabled") }
+                    // Only exported with Apple TestFlight Internal Only distribution.
+                    // This route tests Product.purchase without AppTransaction.refresh.
+                } else {
+                    try await requireSandbox() // Reject production BEFORE opening normal purchase sheet.
+                }
                 stage = "purchase_product_lookup"
                 guard let product = try await Product.products(for: [id]).first else { throw Failure("product_unavailable") }
                 guard product.type == .autoRenewable, let subscription = product.subscription else { throw Failure("product_unavailable") }
@@ -149,14 +166,20 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard eligible else { throw Failure("trial_unavailable") }
                 }
                 // Standard test still uses StoreKit pricing/offer selection. Apple may apply an eligible offer.
-                // Both modes must pass requireSandbox above and sandbox verification below.
+                // Ordinary modes require verified AppTransaction; the internal-only route
+                // is distribution-restricted. All returned transactions must be verified sandbox.
                 stage = "purchase_checkout"
+                if mode == "internal_diagnostic" {
+                    guard !internalAttemptInFlight else { throw Failure("internal_checkout_busy") }
+                    internalAttemptInFlight = true
+                }
+                defer { if mode == "internal_diagnostic" { internalAttemptInFlight = false } }
                 switch try await product.purchase(options: [.appAccountToken(token)]) {
                 case .success(let result):
                     stage = "purchase_verification"
                     guard case .verified(let transaction) = result else { throw Failure("unverified_transaction") }
                     guard #available(iOS 16.0, *), transaction.environment == .sandbox else { throw Failure("sandbox_required") }
-                    guard transaction.appAccountToken == token else { throw Failure("account_mismatch") }
+                    guard transaction.appAccountToken == token, transaction.productID == id else { throw Failure("account_mismatch") }
                     call.resolve(["status": "purchased", "signedTransaction": result.jwsRepresentation])
                     // Finish only after the server verifies this account and acknowledges the sample.
                 case .userCancelled: call.resolve(["status": "cancelled"])
