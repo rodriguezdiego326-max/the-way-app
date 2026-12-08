@@ -1,0 +1,22 @@
+name: Apple sandbox API probe regression
+on:
+  push:
+    branches: [codex/ios-subscription-api-connection]
+    paths:
+      - 'scripts/*probe-apple-sandbox-api.mjs'
+      - '.github/workflows/apple-sandbox-api-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/test-probe-apple-sandbox-api.mjs
