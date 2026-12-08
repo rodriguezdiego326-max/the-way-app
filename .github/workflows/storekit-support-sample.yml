@@ -1,0 +1,45 @@
+name: Focused StoreKit support sample compilation
+on:
+  push:
+    branches: [codex/storekit-support-sample]
+    paths:
+      - 'tests/storekit-support-sample/**'
+      - '.github/workflows/storekit-support-sample.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests/storekit-support-sample
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify sample matches submitted ZIP source
+        run: |
+          set -eu
+          shasum -a 256 -c <<'EOF'
+          0b6270e94e106d157fe122d4f5ac10db43f0724ffcd62793ca644a2208340d3c  App/Info.plist
+          974541ea996fbf61c08bcb3250f8b0053cdee29beb82b5571bc52f219f233190  App/StoreKitSample.swift
+          feb4b237ed0b484f3e6c903d193062f2469c9c32fb09d9690d9413c6068582d9  StoreKitSupportSample.xcodeproj/project.pbxproj
+          7827199d41a1eb214617685fe84de65778f59b35c6f9f57ab311bc00a03367ef  StoreKitSupportSample.xcodeproj/xcshareddata/xcschemes/StoreKitSupportSample.xcscheme
+          EOF
+          test "$(wc -l < App/StoreKitSample.swift)" -le 250
+          plutil -lint App/Info.plist StoreKitSupportSample.xcodeproj/project.pbxproj
+      - name: Compile focused sample for iOS SDK without signing
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project StoreKitSupportSample.xcodeproj -scheme StoreKitSupportSample -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath /tmp/storekit-support-debug CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          xcodebuild -project StoreKitSupportSample.xcodeproj -scheme StoreKitSupportSample -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/storekit-support-release CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify placeholder identity
+        run: |
+          set -eu
+          for config in debug release; do
+            APP="/tmp/storekit-support-$config/Build/Products"
+            PLIST=$(find "$APP" -path '*/StoreKitSupportSample.app/Info.plist' | head -n 1)
+            test -n "$PLIST"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")" = com.example.StoreKitSupportSample
+          done
