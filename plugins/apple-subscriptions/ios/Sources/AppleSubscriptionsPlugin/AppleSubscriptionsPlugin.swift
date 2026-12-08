@@ -105,6 +105,8 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     let eligible = await subscription.isEligibleForIntroOffer
                     var row: [String: Any] = ["id": product.id, "name": product.displayName,
                         "price": product.displayPrice, "eligibleForIntro": eligible]
+                    row["introOfferPresent"] = subscription.introductoryOffer != nil
+                    row["introOfferIsFreeTrial"] = subscription.introductoryOffer?.paymentMode == .freeTrial
                     if let offer = subscription.introductoryOffer, offer.paymentMode == .freeTrial {
                         row["trialValue"] = offer.period.value
                         row["trialUnit"] = String(describing: offer.period.unit)
@@ -117,7 +119,8 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     @objc func purchase(_ call: CAPPluginCall) {
         guard let id = call.getString("productId"), productIDs.contains(id),
-              let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken) else {
+              let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken),
+              let mode = call.getString("mode"), ["trial", "standard"].contains(mode) else {
             call.reject("invalid_purchase_request"); return
         }
         Task { @MainActor in
@@ -126,12 +129,16 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 try await requireSandbox() // Reject production BEFORE opening Apple's purchase sheet.
                 stage = "purchase_product_lookup"
                 guard let product = try await Product.products(for: [id]).first else { throw Failure("product_unavailable") }
-                guard let subscription = product.subscription,
-                      let offer = subscription.introductoryOffer,
-                      offer.paymentMode == .freeTrial,
-                      offer.period.unit == .week, offer.period.value == 1 else { throw Failure("trial_unavailable") }
-                let eligible = await subscription.isEligibleForIntroOffer
-                guard eligible else { throw Failure("trial_unavailable") }
+                guard product.type == .autoRenewable, let subscription = product.subscription else { throw Failure("product_unavailable") }
+                if mode == "trial" {
+                    guard let offer = subscription.introductoryOffer, offer.paymentMode == .freeTrial,
+                          (offer.period.unit == .week && offer.period.value == 1) ||
+                          (offer.period.unit == .day && offer.period.value == 7) else { throw Failure("trial_unavailable") }
+                    let eligible = await subscription.isEligibleForIntroOffer
+                    guard eligible else { throw Failure("trial_unavailable") }
+                }
+                // Standard test still uses StoreKit pricing/offer selection. Apple may apply an eligible offer.
+                // Both modes must pass requireSandbox above and sandbox verification below.
                 stage = "purchase_checkout"
                 switch try await product.purchase(options: [.appAccountToken(token)]) {
                 case .success(let result):
