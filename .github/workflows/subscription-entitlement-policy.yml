@@ -1,7 +1,7 @@
 name: SOLAPATH subscription entitlement policy
 on:
   push:
-    branches: [codex/ios-subscription-entitlement-policy]
+    branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage]
     paths:
       - 'tests/subscriptions/**'
       - '.github/workflows/subscription-entitlement-policy.yml'
@@ -22,4 +22,4 @@ jobs:
       - name: Typecheck isolated policy
         run: npx tsc --noEmit --strict --target ES2022 --moduleResolution bundler --module ESNext --types node tests/subscriptions/entitlement-policy.ts
       - name: Verify offline entitlement decisions
-        run: node --test tests/subscriptions/entitlement-policy.test.mjs
+        run: node --test tests/subscriptions/entitlement-policy.test.mjs tests/subscriptions/entitlement-storage.test.mjs
