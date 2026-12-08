@@ -1,0 +1,25 @@
+name: SOLAPATH subscription entitlement policy
+on:
+  push:
+    branches: [codex/ios-subscription-entitlement-policy]
+    paths:
+      - 'tests/subscriptions/**'
+      - '.github/workflows/subscription-entitlement-policy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  entitlement-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Typecheck isolated policy
+        run: npx tsc --noEmit --strict --target ES2022 --moduleResolution bundler --module ESNext tests/subscriptions/entitlement-policy.ts
+      - name: Verify offline entitlement decisions
+        run: node --test tests/subscriptions/entitlement-policy.test.mjs
