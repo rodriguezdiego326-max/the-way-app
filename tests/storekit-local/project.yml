@@ -13,6 +13,8 @@ targets:
     platform: iOS
     sources:
       - path: Host
+      - path: Local.storekit
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rfgforge.solapath.localstorekittest
@@ -34,6 +36,8 @@ schemes:
       targets:
         LocalHost: all
         LocalTests: [test]
+    run:
+      storeKitConfiguration: Local.storekit
     test:
       targets:
         - name: LocalTests
