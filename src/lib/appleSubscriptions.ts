@@ -2,11 +2,15 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 
-export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; introOfferPresent?: boolean; introOfferIsFreeTrial?: boolean; trialValue?: number; trialUnit?: string };
+export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; introOfferPresent?: boolean; introOfferIsFreeTrial?: boolean; trialValue?: number; trialUnit?: string; trialPeriodCount?: number };
 export type AppleTestMode = 'trial' | 'standard';
 export function appleTrialStatus(product: AppleProduct) {
-  const duration = (product.trialUnit === 'week' && product.trialValue === 1) || (product.trialUnit === 'day' && product.trialValue === 7);
-  const offer = product.introOfferPresent === false ? 'missing' : product.introOfferIsFreeTrial === false ? 'not_free' : duration ? 'seven_day' : product.introOfferIsFreeTrial === true ? 'different_duration' : 'unknown';
+  const unitKnown = ['day', 'week', 'month', 'year'].includes(product.trialUnit ?? '');
+  const valueKnown = typeof product.trialValue === 'number' && Number.isSafeInteger(product.trialValue) && product.trialValue > 0;
+  const countValid = product.trialPeriodCount === undefined || product.trialPeriodCount === 1;
+  const durationKnown = unitKnown && valueKnown && countValid;
+  const duration = durationKnown && ((product.trialUnit === 'week' && product.trialValue === 1) || (product.trialUnit === 'day' && product.trialValue === 7));
+  const offer = product.introOfferPresent === false ? 'missing' : product.introOfferIsFreeTrial === false ? 'not_free' : duration ? 'seven_day' : product.introOfferIsFreeTrial === true && durationKnown ? 'different_duration' : 'unknown';
   const eligibility = product.eligibleForIntro === true ? 'eligible' : product.eligibleForIntro === false ? 'ineligible' : 'unknown';
   return { offer, eligibility, trialAvailable: offer === 'seven_day' && eligibility === 'eligible' };
 }
