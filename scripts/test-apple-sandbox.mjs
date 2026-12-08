@@ -56,12 +56,13 @@ test('real Apple verifier rejects a forged or unsigned transaction', async () =>
   ]) await assert.rejects(() => verifier.verifyAndDecodeTransaction(token));
 });
 
-async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored' } = {}) {
+async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored', internalEnabled = false } = {}) {
   const counts = { purchase: 0, finish: 0, verify: 0, products: 0, sandbox: 0, transactions: 0, restore: 0 };
   const purchaseArgs = [];
   const native = {
     products: async () => { counts.products++; return { products: [{ id: sample.productId, price: '$5.99' }] }; },
     checkSandbox: async () => { counts.sandbox++; if (sandboxError) throw { code: 'apple_sandbox_refresh_unknown:StoreKit.StoreKitError:1' }; return { environment }; },
+    internalCheckoutStatus: async () => ({enabled:internalEnabled}),
     transactions: async () => { counts.transactions++; return { transactions: [] }; },
     restore: async () => { counts.restore++; return { transactions: ['sample'] }; },
     purchase: async (args) => { purchaseArgs.push(args); counts.purchase++; return { status, signedTransaction: 'sample' }; },
@@ -214,12 +215,12 @@ test('invalid purchase mode cannot open checkout',async()=>{
 test('native source requires verified sandbox before checkout in either mode',()=>{
  const swift=fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
  const purchase=swift.slice(swift.indexOf('@objc func purchase'),swift.indexOf('private func transactionSamples'));
- assert.match(purchase,/\["trial", "standard"\]\.contains\(mode\)/);
+ assert.match(purchase,/\["trial", "standard", "internal_diagnostic"\]\.contains\(mode\)/);
  assert.ok(purchase.indexOf('try await requireSandbox()')<purchase.indexOf('if mode == "trial"'));
  assert.ok(purchase.indexOf('if mode == "trial"')<purchase.indexOf('product.purchase('));
  assert.match(purchase,/offer\.period\.unit == \.day && offer\.period\.value == 7/);
  assert.match(purchase,/transaction\.environment == \.sandbox/);
- assert.match(purchase,/transaction\.appAccountToken == token/);
+ assert.match(purchase,/transaction\.appAccountToken == token, transaction\.productID == id/);
  assert.doesNotMatch(purchase,/await transaction\.finish/);
 });
 
@@ -241,4 +242,38 @@ test('native StoreKit duration uses explicit enum mapping instead of debug descr
  assert.match(swift,/row\["trialUnit"\] = periodUnit\(offer.period.unit\)/);
  assert.match(swift,/row\["trialPeriodCount"\] = offer.periodCount/);
  assert.doesNotMatch(swift,/String\(describing: offer.period.unit\)/);
+});
+
+test('internal checkout is disabled by default and restricted to owner, iOS and one product',async()=>{
+ for(const options of [{},{internalEnabled:true,role:null},{internalEnabled:true,platform:'web'},{internalEnabled:true,signedIn:false}]){
+  const {module,counts}=await clientHarness(options);
+  await assert.rejects(()=>module.testApplePurchase(sample.productId,'internal_diagnostic'));
+  assert.equal(counts.purchase,0);
+ }
+ const {module,counts}=await clientHarness({internalEnabled:true});
+ await assert.rejects(()=>module.testApplePurchase('com.rfgforge.solapath.family.monthly','internal_diagnostic'),/internal_checkout_disabled/);
+ assert.equal(counts.purchase,0);
+});
+test('explicitly enabled internal diagnostic does not call failing AppTransaction preflight, but requires durable sandbox verification',async()=>{
+ const {module,counts,purchaseArgs}=await clientHarness({internalEnabled:true,sandboxError:true});
+ const result=await module.testApplePurchase(sample.productId,'internal_diagnostic');
+ assert.equal(result.status,'verified');assert.equal(counts.sandbox,0);assert.equal(counts.verify,1);assert.equal(counts.finish,1);
+ assert.deepEqual(purchaseArgs,[{productId:sample.productId,accountToken:owner,mode:'internal_diagnostic'}]);
+ assert.equal(result.samples[0].grantsAccess,false);
+ for(const options of [{persistenceOutcome:'unknown'},{verificationError:true}]){
+  const f=await clientHarness({internalEnabled:true,sandboxError:true,...options});
+  await assert.rejects(()=>f.module.testApplePurchase(sample.productId,'internal_diagnostic'));
+  assert.equal(f.counts.finish,0);
+ }
+});
+test('native internal diagnostic has default-off marker, signed plist gate and sandbox transaction check',()=>{
+ const swift=fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
+ const yaml=fs.readFileSync(new URL('../codemagic.yaml',import.meta.url),'utf8');
+ assert.match(swift,/internalCheckoutCompiled = false/);
+ assert.match(swift,/internalCheckoutCompiled && Bundle.main.bundleIdentifier/);
+ assert.match(swift,/SolapathInternalCheckoutDiagnostic/);
+ assert.match(swift,/guard internalCheckoutEnabled, id == "com.rfgforge.solapath.plus.monthly"/);
+ assert.match(swift,/transaction\.environment == \.sandbox/);
+ assert.match(yaml,/testFlightInternalTestingOnly": true/);
+ assert.match(yaml,/enable-internal-checkout.py/);
 });
