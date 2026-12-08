@@ -222,3 +222,23 @@ test('native source requires verified sandbox before checkout in either mode',()
  assert.match(purchase,/transaction\.appAccountToken == token/);
  assert.doesNotMatch(purchase,/await transaction\.finish/);
 });
+
+test('unknown or malformed StoreKit period metadata never masquerades as a different duration',async()=>{
+ const {module}=await clientHarness();
+ const trial={id:sample.productId,name:'Personal Plus',price:'$5.99',eligibleForIntro:true,introOfferPresent:true,introOfferIsFreeTrial:true,trialValue:1,trialUnit:'week',trialPeriodCount:1};
+ assert.equal(module.appleTrialStatus(trial).trialAvailable,true);
+ for(const patch of [{trialUnit:'unknown'},{trialUnit:'debug description'},{trialValue:0},{trialValue:NaN},{trialValue:'1'},{trialPeriodCount:2},{trialPeriodCount:0}]){
+  const result=module.appleTrialStatus({...trial,...patch});
+  assert.equal(result.offer,'unknown');assert.equal(result.trialAvailable,false);
+ }
+ assert.equal(module.appleTrialStatus({...trial,trialValue:7,trialUnit:'day'}).trialAvailable,true);
+ assert.equal(module.appleTrialStatus({...trial,trialValue:1,trialUnit:'month'}).offer,'different_duration');
+});
+test('native StoreKit duration uses explicit enum mapping instead of debug descriptions',()=>{
+ const swift=fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
+ assert.match(swift,/case \.week: return "week"/);
+ assert.match(swift,/case \.day: return "day"/);
+ assert.match(swift,/row\["trialUnit"\] = periodUnit\(offer.period.unit\)/);
+ assert.match(swift,/row\["trialPeriodCount"\] = offer.periodCount/);
+ assert.doesNotMatch(swift,/String\(describing: offer.period.unit\)/);
+});
