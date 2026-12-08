@@ -2,12 +2,19 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 
-export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; trialValue?: number; trialUnit?: string };
+export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; introOfferPresent?: boolean; introOfferIsFreeTrial?: boolean; trialValue?: number; trialUnit?: string };
+export type AppleTestMode = 'trial' | 'standard';
+export function appleTrialStatus(product: AppleProduct) {
+  const duration = (product.trialUnit === 'week' && product.trialValue === 1) || (product.trialUnit === 'day' && product.trialValue === 7);
+  const offer = product.introOfferPresent === false ? 'missing' : product.introOfferIsFreeTrial === false ? 'not_free' : duration ? 'seven_day' : product.introOfferIsFreeTrial === true ? 'different_duration' : 'unknown';
+  const eligibility = product.eligibleForIntro === true ? 'eligible' : product.eligibleForIntro === false ? 'ineligible' : 'unknown';
+  return { offer, eligibility, trialAvailable: offer === 'seven_day' && eligibility === 'eligible' };
+}
 export type VerifiedAppleSample = { verified: true; environment: 'Sandbox'; grantsAccess: false; persistence: { outcome: 'stored' | 'already_stored' }; transactionId: string; productId: string; expiresAt: string; state: 'active_sample' | 'expired' | 'revoked' | 'superseded' };
 const native = registerPlugin<{
   products(): Promise<{ products: AppleProduct[] }>;
   checkSandbox(): Promise<{ environment: string }>;
-  purchase(options: { productId: string; accountToken: string }): Promise<{ status: string; signedTransaction?: string }>;
+  purchase(options: { productId: string; accountToken: string; mode: AppleTestMode }): Promise<{ status: string; signedTransaction?: string }>;
   transactions(): Promise<{ transactions: string[] }>;
   restore(): Promise<{ transactions: string[] }>;
   finish(options: { transactionId: string }): Promise<void>;
@@ -53,9 +60,12 @@ async function verifySample(signedTransaction: string): Promise<VerifiedAppleSam
   await native.finish({ transactionId: data.transactionId });
   return data;
 }
-export async function testApplePurchase(productId: string) {
+export async function testApplePurchase(productId: string, mode: AppleTestMode = 'trial') {
   const accountToken = await requireOwner();
-  const result = await native.purchase({ productId, accountToken });
+  if (mode !== 'trial' && mode !== 'standard') throw new Error('invalid_purchase_mode');
+  // Native code independently checks the environment before opening StoreKit.
+  await verifyAppleTestEnvironment();
+  const result = await native.purchase({ productId, accountToken, mode });
   if (result.status === 'cancelled' || result.status === 'pending') return { status: result.status, samples: [] };
   if (result.status !== 'purchased' || !result.signedTransaction) throw new Error('purchase_failed');
   return { status: 'verified', samples: [await verifySample(result.signedTransaction)] };
