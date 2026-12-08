@@ -56,7 +56,7 @@ test('real Apple verifier rejects a forged or unsigned transaction', async () =>
   ]) await assert.rejects(() => verifier.verifyAndDecodeTransaction(token));
 });
 
-async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox' } = {}) {
+async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored' } = {}) {
   const counts = { purchase: 0, finish: 0, verify: 0, products: 0, sandbox: 0, transactions: 0, restore: 0 };
   const native = {
     products: async () => { counts.products++; return { products: [{ id: sample.productId, price: '$5.99' }] }; },
@@ -68,7 +68,7 @@ async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = '
   };
   const supabase = {
     auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: owner } } : null } }) },
-    functions: { invoke: async () => { counts.verify++; return verificationError ? { error: new Error('rejected') } : { data: describeVerifiedSample(sample, owner, now) }; } },
+    functions: { invoke: async () => { counts.verify++; return verificationError ? { error: new Error('rejected') } : { data: { ...describeVerifiedSample(sample, owner, now), persistence: persistenceOutcome === null ? undefined : { outcome: persistenceOutcome } } }; } },
   };
   const key = `__appleTest${Math.random().toString(36).slice(2)}`;
   globalThis[key] = { Capacitor: { getPlatform: () => platform }, registerPlugin: () => native, supabase, getAppAdminRole: async () => role };
@@ -155,4 +155,21 @@ test('membership catalog requires signed-in iOS session', async () => {
   await assert.rejects(() => module.loadMembershipProducts());
   assert.equal(counts.products,0);
  }
+});
+
+test('ambiguous, rejected, conflicting or missing persistence never finishes a purchase', async () => {
+  for (const persistenceOutcome of ['unknown','rejected','conflict','failed',null]) {
+    const { module, counts } = await clientHarness({ persistenceOutcome });
+    await assert.rejects(() => module.testApplePurchase(sample.productId), /verification_failed_persistence/);
+    assert.equal(counts.verify, 1); assert.equal(counts.finish, 0);
+    await assert.rejects(() => module.restoreAppleSamples(true), /verification_failed_persistence/);
+    assert.equal(counts.verify, 2); assert.equal(counts.finish, 0);
+  }
+});
+test('idempotent previously stored transaction can safely finish on restore', async () => {
+  const { module, counts } = await clientHarness({ persistenceOutcome: 'already_stored' });
+  const samples = await module.restoreAppleSamples(true);
+  assert.equal(samples[0].persistence.outcome,'already_stored');
+  assert.equal(samples[0].grantsAccess,false);
+  assert.equal(counts.finish,1);
 });
