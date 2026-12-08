@@ -1,9 +1,13 @@
 name: SOLAPATH subscription entitlement policy
 on:
   push:
-    branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage, codex/ios-subscription-notification-policy, codex/ios-subscription-notification-inbox, codex/ios-subscription-reconciliation, codex/ios-subscription-feature-access, codex/ios-subscription-family-seats, codex/ios-subscription-apple-api]
+    branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage, codex/ios-subscription-notification-policy, codex/ios-subscription-notification-inbox, codex/ios-subscription-reconciliation, codex/ios-subscription-feature-access, codex/ios-subscription-family-seats, codex/ios-subscription-apple-api, codex/ios-build269-sandbox-checkout-diagnostics]
     paths:
       - 'tests/subscriptions/**'
+      - 'src/lib/appleSubscriptions.ts'
+      - 'src/components/AppleSubscriptionTesting.tsx'
+      - 'plugins/apple-subscriptions/**'
+      - 'codemagic.yaml'
       - '.github/workflows/subscription-entitlement-policy.yml'
   workflow_dispatch:
 permissions:
