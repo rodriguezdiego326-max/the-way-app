@@ -1,0 +1,26 @@
+name: SOLAPATH isolated StoreKit simulator
+on:
+  push:
+    branches: [codex/ios-subscription-transaction-safety]
+    paths:
+      - 'tests/storekit-local/**'
+      - 'scripts/run-local-storekit-tests.sh'
+      - '.github/workflows/storekit-local.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storekit-local:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated local subscription tests
+        run: bash scripts/run-local-storekit-tests.sh
+      - name: Collect diagnostic logs and XCTest results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-storekit-results
+          path: tests/storekit-local/results/
+          if-no-files-found: warn
