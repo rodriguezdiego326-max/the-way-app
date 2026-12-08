@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
-import { appleDiagnostic, appleTrialStatus, type AppleTestMode, loadAppleProducts, manageAppleSubscriptions, restoreAppleSamples, testApplePurchase, verifyAppleTestEnvironment, type AppleProduct, type VerifiedAppleSample } from '@/lib/appleSubscriptions';
+import { appleDiagnostic, appleTrialStatus, internalAppleCheckoutAvailable, type AppleTestMode, loadAppleProducts, manageAppleSubscriptions, restoreAppleSamples, testApplePurchase, verifyAppleTestEnvironment, type AppleProduct, type VerifiedAppleSample } from '@/lib/appleSubscriptions';
 
 export default function AppleSubscriptionTesting() {
   const { language } = useLanguage();
@@ -8,6 +8,9 @@ export default function AppleSubscriptionTesting() {
   const locked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [sandboxVerified, setSandboxVerified] = useState(false);
+  const [internalAvailable, setInternalAvailable] = useState(false);
+  const [internalAttempted, setInternalAttempted] = useState(false);
+  const [internalConfirmed, setInternalConfirmed] = useState(false);
   const [products, setProducts] = useState<AppleProduct[]>([]);
   const [samples, setSamples] = useState<VerifiedAppleSample[]>([]);
   const [message, setMessage] = useState('');
@@ -67,7 +70,9 @@ export default function AppleSubscriptionTesting() {
     <p role="status" className="text-sm text-ivory-300">{sandboxVerified ? t('Apple sandbox verified. Standard checkout tests and eligible trial tests are available.', 'Sandbox de Apple verificado. Las compras de prueba estándar y las pruebas elegibles están disponibles.') : t('Test checkout is locked until Apple sandbox verification succeeds.', 'La compra de prueba está bloqueada hasta que se verifique el sandbox de Apple.')}</p>
     <div className="flex flex-wrap gap-2">
       <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => {
-        setSelected(null); setProducts([]); const rows = await loadAppleProducts(); setProducts(rows);
+        setSelected(null); setProducts([]); setInternalAvailable(false);
+        const rows = await loadAppleProducts(); setProducts(rows);
+        setInternalAvailable(await internalAppleCheckoutAvailable());
         if (!rows.length) setMessage(t('No products returned by Apple. Check product availability and Paid Apps agreement status in App Store Connect.', 'Apple no devolvió productos. Revisa su disponibilidad y el acuerdo de apps de pago en App Store Connect.'));
       }, true)}>{t('Load Apple plans', 'Cargar planes de Apple')}</button>
       <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => {
@@ -84,6 +89,7 @@ export default function AppleSubscriptionTesting() {
       })}>{t('Restore Purchases', 'Restaurar compras')}</button>
       <button className="btn-secondary" disabled={busy || !sandboxVerified} onClick={() => void run(manageAppleSubscriptions)}>{t('Manage subscription', 'Administrar suscripción')}</button>
     </div>
+    {internalAvailable && <p className="text-sm text-ivory-300">{t('Internal TestFlight diagnostic enabled. This does not verify AppTransaction or grant premium access. Use only the Apple internal TestFlight build.', 'Diagnóstico interno de TestFlight habilitado. No verifica AppTransaction ni concede acceso premium. Usa solo la versión interna de TestFlight de Apple.')}</p>}
     {busy && <p role="status">{t('Working with Apple…', 'Conectando con Apple…')}</p>}
     {error && <p role="alert" className="text-error">{error}</p>}
     {message && <p role="status" className="text-ivory-200">{message}</p>}
@@ -95,12 +101,15 @@ export default function AppleSubscriptionTesting() {
       <p className="text-xs text-ivory-300">{t('Eligibility:', 'Elegibilidad:')} {eligibilityText(p)}</p>
       <button className="btn-secondary" disabled={busy || !sandboxVerified || !hasWeekTrial(p)} onClick={() => setSelected({ product: p, mode: 'trial' })}>{t('Review trial test', 'Revisar prueba')}</button>
       <button className="btn-secondary" disabled={busy || !sandboxVerified} onClick={() => setSelected({ product: p, mode: 'standard' })}>{t('Review standard sandbox purchase', 'Revisar compra estándar sandbox')}</button>
+      {internalAvailable && p.id === 'com.rfgforge.solapath.plus.monthly' && <button className="btn-secondary" disabled={busy || internalAttempted} onClick={() => { setInternalConfirmed(false); setSelected({ product: p, mode: 'internal_diagnostic' }); }}>{t('Review internal TestFlight checkout diagnostic', 'Revisar diagnóstico de compra interna de TestFlight')}</button>}
     </div>)}
     {selected && <div className="rounded-xl border border-gold-500 p-4 space-y-3" role="group" aria-label={t('Confirm sandbox purchase', 'Confirmar compra sandbox')}>
       <p className="text-ivory-100">{title(selected.product)} — {selected.mode === 'trial' ? t('7 days free, then', '7 días gratis, después') : t('Standard listed price:', 'Precio estándar indicado:')} {selected.product.price} {interval(selected.product)}.</p>
       {selected.mode === 'standard' && <p className="text-sm text-ivory-300">{t('Trial eligibility is not required for this test. Apple may still apply an eligible offer; review the actual terms in the Apple sheet. No real charge in sandbox.', 'No se requiere elegibilidad para esta prueba. Apple puede aplicar una oferta elegible; revisa los términos reales en la pantalla de Apple. No hay cargos reales en sandbox.')}</p>}
       <p className="text-sm text-ivory-300">{t('Sandbox test only. Confirm the offer in Apple’s purchase sheet. Cancel through Manage subscription to stop renewal. Sandbox time may run faster than seven calendar days.', 'Solo prueba sandbox. Confirma la oferta en la pantalla de compra de Apple. Cancela en Administrar suscripción para detener la renovación. El tiempo del sandbox puede ser más rápido que siete días naturales.')}</p>
-      <button className="btn-primary" disabled={busy || !sandboxVerified} onClick={() => void run(async () => {
+      {selected.mode === 'internal_diagnostic' && <label className="flex gap-2 text-sm text-ivory-300"><input type="checkbox" checked={internalConfirmed} onChange={e => setInternalConfirmed(e.target.checked)} />{t('I verified this build is marked Internal in App Store Connect. I will cancel if Apple does not identify the purchase as a sandbox test. The trial or price shown by Apple is authoritative.', 'Confirmé que esta versión está marcada como interna en App Store Connect. Cancelaré si Apple no identifica la compra como una prueba sandbox. Los términos que muestre Apple son los definitivos.')}</label>}
+      <button className="btn-primary" disabled={busy || (selected.mode === 'internal_diagnostic' ? !internalAvailable || internalAttempted || !internalConfirmed : !sandboxVerified)} onClick={() => void run(async () => {
+        if (selected.mode === 'internal_diagnostic') { if (!internalAvailable || internalAttempted || !internalConfirmed) return; setInternalAttempted(true); }
         const result = await testApplePurchase(selected.product.id, selected.mode); setSelected(null); setSamples(result.samples);
         setMessage(result.status === 'cancelled' ? t('Purchase canceled.', 'Compra cancelada.') : result.status === 'pending' ? t('Awaiting Apple approval. Refresh after approval.', 'Pendiente de aprobación de Apple. Actualiza después de aprobar.') : t('Apple transaction verified by the server. Access is unchanged.', 'Transacción de Apple verificada por el servidor. El acceso no ha cambiado.'));
         setProducts([]); // Reload eligibility before any second trial attempt.
