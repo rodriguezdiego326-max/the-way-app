@@ -19,7 +19,8 @@ begin
    case
     when l.eligible and l.apple_status=1 and l.expires_at>l.observed_at
       then least(l.observed_at+interval '5 minutes',l.expires_at)
-    when l.apple_status in (3,4) then l.observed_at+interval '15 minutes'
+    when l.apple_status=4 then l.observed_at+interval '5 minutes'
+    when l.apple_status=3 then l.observed_at+interval '15 minutes'
     else l.observed_at+interval '24 hours'
    end as deadline,
    case
