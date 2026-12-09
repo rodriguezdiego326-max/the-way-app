@@ -53,5 +53,11 @@ jobs:
         run: node --test scripts/test-customer-apple-release.mjs
       - run: npm run test:church-stream
       - run: node scripts/test-encoder-gateway-csp.mjs
+      - name: Check pinned Scripture source assets
+        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        run: node scripts/verify-scripture-assets.mjs
       - run: npm run build:web
+      - name: Check emitted Scripture assets
+        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        run: node scripts/verify-scripture-assets.mjs dist/bible
       - run: node scripts/test-encoder-gateway-csp.mjs dist/index.html
