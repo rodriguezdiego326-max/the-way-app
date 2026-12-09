@@ -110,6 +110,62 @@ jobs:
             if public.billing_release_enabled() is distinct from false then raise exception 'fixture activated public billing'; end if;
             if exists(select 1 from billing_candidate.daily_usage) then raise exception 'disabled quota consumed usage'; end if;
           end $$;
+          -- Client role, missing session, and fabricated session rejection.
+          do $$
+          declare sig text;
+          begin
+            foreach sig in array array[
+              'public.request_family_adult_review(uuid)',
+              'public.review_family_adult_eligibility(uuid,text,boolean)',
+              'public.withdraw_family_adult_review(uuid)',
+              'public.get_my_family_adult_review()',
+              'public.list_pending_family_adult_reviews()'
+            ] loop
+              if has_function_privilege('anon',sig,'EXECUTE') or has_function_privilege('service_role',sig,'EXECUTE') or not has_function_privilege('authenticated',sig,'EXECUTE') then raise exception 'unsafe adult review API grant: %',sig; end if;
+            end loop;
+            if has_table_privilege('authenticated','billing_candidate.adult_review_requests','SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('authenticated','billing_candidate.family_adult_eligibility','SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('authenticated','billing_candidate.family_seats','SELECT,INSERT,UPDATE,DELETE') then raise exception 'direct family billing table access'; end if;
+            if not billing_candidate.check_active_session('f0000000-0000-4000-8000-000000000001','f0000000-0000-4000-8000-000000000099') is false then raise exception 'fabricated session accepted'; end if;
+          end $$;
+          set local role authenticated;
+          select set_config('request.jwt.claims','{"sub":"f0000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","session_id":"f0000000-0000-4000-8000-000000000099"}',true);
+          do $$
+          begin
+            begin
+              perform public.request_family_adult_review('f0000000-0000-4000-8000-000000000098');
+              raise exception 'adult request allowed without active session';
+            exception when insufficient_privilege then
+              if SQLERRM <> 'active_session_required' then raise; end if;
+            end;
+            begin
+              perform public.review_family_adult_eligibility('f0000000-0000-4000-8000-000000000098','approved',true);
+              raise exception 'adult approval allowed without active session';
+            exception when insufficient_privilege then
+              if SQLERRM <> 'active_session_required' then raise; end if;
+            end;
+            begin
+              perform public.list_pending_family_adult_reviews();
+              raise exception 'review queue allowed without active session';
+            exception when insufficient_privilege then
+              if SQLERRM <> 'active_session_required' then raise; end if;
+            end;
+          end $$;
+          reset role;
+          select set_config('request.jwt.claims','{}',true);
+          -- Exercise emergency-disable statements in this disposable transaction.
+          -- The original script's BEGIN/COMMIT are stripped by the shell so
+          -- even this local simulation is rolled back with the test fixtures.
+          update billing_candidate.purchase_binding_config set enabled=true where singleton;
+          update billing_candidate.feature_enforcement_config set enabled=true where singleton;
+          update billing_candidate.grace_config set enabled=true where singleton;
+          create temp table emergency_observation_snapshot as select * from billing_candidate.observations;
+          SQL
+            sed -E '/^[[:space:]]*(begin;|commit;)[[:space:]]*$/Id' tests/subscriptions/release-host/emergency-disable.sql
+            cat <<'SQL'
+          do $$
+          begin
+            if billing_candidate.release_enabled() or exists(select 1 from billing_candidate.feature_enforcement_config where enabled) or exists(select 1 from billing_candidate.grace_config where enabled) then raise exception 'emergency disable failed'; end if;
+            if exists((select * from billing_candidate.observations except select * from emergency_observation_snapshot) union all (select * from emergency_observation_snapshot except select * from billing_candidate.observations)) then raise exception 'emergency disable altered ledger'; end if;
+          end $$;
           ROLLBACK;
           SQL
           } | psql "$db" -X -v ON_ERROR_STOP=1
