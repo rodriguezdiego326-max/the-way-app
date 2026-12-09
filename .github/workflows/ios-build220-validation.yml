@@ -47,6 +47,7 @@ jobs:
       - run: node --test scripts/test-encoder-gateway-native-transport.mjs
       - run: npm run test:apple-sandbox
       - run: npm run test:membership
+      - run: node --test scripts/test-bible-provider-identity.mjs scripts/test-scripture-status.mjs
       - name: Verify customer release client
         if: github.ref_name == 'codex/ios-subscription-release-integration'
         run: node --test scripts/test-customer-apple-release.mjs
