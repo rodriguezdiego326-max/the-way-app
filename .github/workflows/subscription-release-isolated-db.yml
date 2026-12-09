@@ -34,7 +34,7 @@ jobs:
             entitlement-refresh-planning.sql entitlement-refresh-queue.sql billing-grace-ledger.sql
             purchase-ownership-binding.sql authenticated-subscription-api.sql release-host/session.sql
             release-host/family-memberships.sql release-host/notification-worker-controls.sql
-            release-host/production-worker-rpc.sql release-host/usage-family-api.sql
+            release-host/production-worker-rpc.sql release-host/usage-family-api.sql release-host/feature-adult-review.sql
           )
           {
             echo 'BEGIN;'
@@ -44,6 +44,8 @@ jobs:
           begin
             if billing_candidate.release_enabled() then raise exception 'billing enabled'; end if;
             if exists(select 1 from billing_candidate.grace_config where enabled) then raise exception 'grace enabled'; end if;
+            if exists(select 1 from billing_candidate.feature_enforcement_config where enabled) then raise exception 'feature enforcement enabled'; end if;
+            if (select count(*) from pg_policies where schemaname='public' and policyname in ('billing_family_new_child','billing_family_new_walk') and permissive='RESTRICTIVE' and cmd='INSERT')<>2 then raise exception 'family gate missing'; end if;
             if exists(select 1 from billing_candidate.observations) then raise exception 'unexpected initial observations'; end if;
             if exists(select 1 from billing_candidate.family_adult_eligibility) then raise exception 'unexpected adult attestations'; end if;
             if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='billing_candidate' and c.relkind='r' and not c.relrowsecurity) then raise exception 'missing RLS'; end if;
