@@ -16,7 +16,12 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "transactions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "productionCheckoutStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "productionPurchase", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "productionTransactions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "productionRestore", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "productionFinish", returnType: CAPPluginReturnPromise)
     ]
     private let productIDs: Set<String> = [
         "com.rfgforge.solapath.plus.monthly", "com.rfgforge.solapath.plus.annual",
@@ -252,6 +257,115 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 try await AppStore.showManageSubscriptions(in: scene)
                 call.resolve()
             } catch { reject(call, error, stage: "manage") }
+        }
+    }
+
+    // Public billing remains OFF in this candidate. Do not enable until real
+    // checkout, backend, App Review and all release gates pass. Independent
+    // from the existing TestFlight-only diagnostic marker.
+    private let productionCheckoutCompiled = false // PRODUCTION_CHECKOUT_BUILD_MARKER
+    private var productionCheckoutEnabled: Bool {
+        productionCheckoutCompiled && Bundle.main.bundleIdentifier == "com.rfgforge.solapath" &&
+        (Bundle.main.object(forInfoDictionaryKey: "SolapathProductionCheckout") as? Bool) == true
+    }
+    private var productionAttemptInFlight = false
+
+    @objc func productionCheckoutStatus(_ call: CAPPluginCall) {
+        call.resolve(["enabled": productionCheckoutEnabled])
+    }
+
+    private func productionAppVerified() async throws {
+        guard productionCheckoutEnabled, #available(iOS 16.0, *) else { throw Failure("production_checkout_disabled") }
+        let result = try await AppTransaction.shared
+        guard case .verified(let app) = result, app.environment == .production,
+              app.bundleID == "com.rfgforge.solapath" else { throw Failure("production_environment_required") }
+    }
+
+    @objc func productionPurchase(_ call: CAPPluginCall) {
+        guard let id = call.getString("productId"), productIDs.contains(id),
+              let raw = call.getString("accountToken"), let token = UUID(uuidString: raw) else {
+            call.reject("invalid_purchase_request"); return
+        }
+        Task { @MainActor in
+            do {
+                guard productionCheckoutEnabled, !productionAttemptInFlight else { throw Failure("production_checkout_disabled") }
+                productionAttemptInFlight = true
+                defer { productionAttemptInFlight = false }
+                try await productionAppVerified()
+                guard let product = try await Product.products(for: [id]).first, product.type == .autoRenewable else {
+                    throw Failure("product_unavailable")
+                }
+                guard #available(iOS 17.0, *),
+                      let window = bridge?.viewController?.viewIfLoaded?.window,
+                      window.isKeyWindow, !window.isHidden,
+                      let scene = window.windowScene, scene.activationState == .foregroundActive,
+                      UIApplication.shared.applicationState == .active else { throw Failure("purchase_scene_unavailable") }
+                switch try await product.purchase(confirmIn: scene, options: [.appAccountToken(token)]) {
+                case .success(let result):
+                    guard case .verified(let tx) = result, tx.environment == .production,
+                          tx.appAccountToken == token, tx.productID == id else { throw Failure("account_or_environment_mismatch") }
+                    call.resolve(["status": "purchased", "transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation])
+                    // The client must obtain durable acknowledgement of this exact
+                    // transaction and recheck session ownership before finishing.
+                case .userCancelled: call.resolve(["status": "cancelled"])
+                case .pending: call.resolve(["status": "pending"])
+                @unknown default: throw Failure("unknown_purchase_result")
+                }
+            } catch { reject(call, error, stage: "production_purchase") }
+        }
+    }
+
+    private func productionSamples(_ token: UUID) async throws -> [[String: String]] {
+        try await productionAppVerified()
+        guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
+        var rows: [UInt64: [String: String]] = [:]
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let tx) = result, tx.environment == .production, tx.appAccountToken == token, productIDs.contains(tx.productID) {
+                rows[tx.id] = ["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation]
+            }
+        }
+        for await result in Transaction.unfinished {
+            if case .verified(let tx) = result, tx.environment == .production, tx.appAccountToken == token, productIDs.contains(tx.productID) {
+                rows[tx.id] = ["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation]
+            }
+        }
+        return Array(rows.values)
+    }
+
+    @objc func productionTransactions(_ call: CAPPluginCall) {
+        guard let raw = call.getString("accountToken"), let token = UUID(uuidString: raw) else { call.reject("invalid_account"); return }
+        Task { @MainActor in
+            do { call.resolve(["transactions": try await productionSamples(token)]) }
+            catch { reject(call, error, stage: "production_transactions") }
+        }
+    }
+
+    @objc func productionRestore(_ call: CAPPluginCall) {
+        guard let raw = call.getString("accountToken"), let token = UUID(uuidString: raw) else { call.reject("invalid_account"); return }
+        Task { @MainActor in
+            do {
+                try await productionAppVerified()
+                try await AppStore.sync() // Explicit Restore action only.
+                call.resolve(["transactions": try await productionSamples(token)])
+            } catch { reject(call, error, stage: "production_restore") }
+        }
+    }
+
+    @objc func productionFinish(_ call: CAPPluginCall) {
+        guard let raw = call.getString("accountToken"), let token = UUID(uuidString: raw),
+              let rawID = call.getString("transactionId"), let id = UInt64(rawID) else { call.reject("invalid_transaction"); return }
+        Task { @MainActor in
+            do {
+                try await productionAppVerified()
+                guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
+                for await result in Transaction.unfinished {
+                    if case .verified(let tx) = result, tx.id == id, tx.environment == .production,
+                       tx.appAccountToken == token, productIDs.contains(tx.productID) {
+                        await tx.finish(); break
+                    }
+                }
+                call.resolve()
+            } catch { reject(call, error, stage: "production_finish") }
         }
     }
 }
