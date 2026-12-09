@@ -1,14 +1,23 @@
 {
   "schema_version": 1,
   "record_date": "2026-12-09",
-  "scope": "Sanitized Apple escalation preparation and immutable sample preservation; no technical resolution or Feedback Assistant submission claimed",
+  "scope": "Sanitized verified Apple submissions and immutable sample preservation; diagnostic attachment uploads incomplete and no technical resolution claimed",
   "dts_case": "24014448",
   "storekit_feedback": {
     "id": "FB25797217",
     "release_record_state": "open_unresolved",
     "authenticated_record_review": "review_complete",
     "observed_resolution": "Open",
-    "supplement_state": "prepared_not_submitted",
+    "supplement_state": "submitted_verified",
+    "supplement_receipt": {
+      "followup_id": "followup-5940094",
+      "displayed_local_time": "2026-12-09 4:19 PM",
+      "displayed_timezone": "America/Chicago",
+      "time_utc": "2026-12-09T22:19Z",
+      "timestamp_precision": "minute",
+      "cross_references": ["FB25926088", "DTS 24014448", "637f8b24622b56dcf0113abae2e7fffe9ffd131c"],
+      "new_attachment_claim_made": false
+    },
     "visible_history": [
       {"record_date": "2026-11-30", "app_build": 197, "ios_version": "27.3", "ios_build": "24C5049f", "observation": "original_report"},
       {"record_date": "2026-11-30", "ios_version": "27.0.1", "observation": "second_iPhone_with_different_Media_and_Purchases_account"},
@@ -18,23 +27,41 @@
     "visible_existing_attachments": ["Image_01.png", "Image_02.png"],
     "standalone_zip_visible_in_existing_attachments": false,
     "six_later_diagnostic_screenshots_visible_in_existing_attachments": false,
-    "new_attachment_upload_state": "file_selection_failed_no_upload"
+    "new_attachment_upload_state": "supported_file_selection_timed_out_no_upload"
   },
   "notification_feedback": {
     "reporting_approach": "separate_report_cross_referencing_existing_storekit_issue",
-    "state": "prepared_not_submitted",
-    "feedback_id": null,
+    "state": "submitted_verified_open",
+    "feedback_id": "FB25926088",
+    "observed_resolution": "Open",
+    "submission_receipt": {
+      "displayed_local_time": "2026-12-09 4:18 PM",
+      "displayed_timezone": "America/Chicago",
+      "time_utc": "2026-12-09T22:18Z",
+      "timestamp_precision": "minute"
+    },
     "authenticated_existing_report_review": "review_complete",
-    "available_report_search_result": "No Results Found",
-    "apple_hosted_draft_saved": true,
-    "draft_topic": "Developer Tools & Resources",
-    "draft_area": "App Store Server Notifications",
-    "draft_feedback_type": "Incorrect/Unexpected Behavior",
-    "draft_environment": "Sandbox",
-    "draft_notification_version": "V2",
-    "draft_exact_occurrence_date": null,
-    "draft_occurrence_date_blank_reason": "exact_historical_request_time_unknown",
-    "new_attachment_upload_state": "file_selection_failed_no_upload",
+    "pre_submission_available_report_search_result": "No Results Found",
+    "report_topic": "Developer Tools & Resources",
+    "report_area": "App Store Server Notifications",
+    "report_feedback_type": "Incorrect/Unexpected Behavior",
+    "report_environment": "Sandbox",
+    "report_notification_version": "V2",
+    "occurrence_field_visibly_cleared_during_preparation": true,
+    "submitted_inherited_occurrence_value": "2026-12-09T16:05:45-06:00",
+    "submitted_inherited_value_is_failure_time": false,
+    "exact_historical_request_time": null,
+    "occurrence_correction_receipt": {
+      "followup_id": "followup-5940096",
+      "displayed_local_time": "2026-12-09 4:20 PM",
+      "displayed_timezone": "America/Chicago",
+      "time_utc": "2026-12-09T22:20Z",
+      "timestamp_precision": "minute",
+      "state": "posted_verified",
+      "correction": "Inherited occurrence value is form-preparation time, not actual API failure time; exact failed request time remains unknown",
+      "attachment_status_disclosed": true
+    },
+    "new_attachment_upload_state": "supported_file_selection_timed_out_no_upload",
     "shared_root_cause_established": false,
     "guidance": [
       "https://developer.apple.com/forums/thread/774053",
@@ -42,14 +69,18 @@
     ]
   },
   "submission_gate": {
-    "state": "authorization_pending",
-    "automatic_approval_review": "final_submit_rejected",
-    "review_reason": "Existing request interpreted as preparation-only; explicit filing permission required",
-    "explicit_authorization_requested_for": ["StoreKit supplement submission", "Separate notification report submission", "Diagnostic attachments"],
-    "attachment_completion": "pending",
+    "state": "submissions_verified_attachments_pending",
+    "initial_automatic_approval_review": "submit_rejected_preparation_only_interpretation",
+    "authorization_block_resolved": true,
+    "explicit_user_authorization_received_for": ["StoreKit supplement submission", "Separate notification report submission", "Diagnostic attachments"],
+    "attachment_completion": "authorized_pending_upload",
+    "attachment_blocker": "Supported file-selector attempts including coordinate-based selection timed out",
     "new_attachments_uploaded": 0,
-    "storekit_supplement_submitted": false,
-    "notification_report_submitted": false
+    "storekit_supplement_submitted": true,
+    "notification_report_submitted": true,
+    "notification_occurrence_correction_posted": true,
+    "additional_evidence_already_sent_through_dts": true,
+    "live_apple_test_request_rerun": false
   },
   "confirmed_correspondence": [
     {
