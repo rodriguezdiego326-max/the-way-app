@@ -15,3 +15,20 @@ export async function authorizeAskRequest(input:{
   return result==='allowed'||result==='upgrade_required'||result==='limit_reached'?result:'unavailable';
  }catch{return 'unavailable'}
 }
+
+// Extract claims ONLY after the caller has independently authenticated this bearer
+// with Supabase Auth. This parser is not a signature verifier.
+export function verifiedBillingSessionId(token:string,account:string):string|null{
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ try{
+  const parts=token.split('.');
+  if(parts.length!==3||parts.some(p=>!p||!/^[A-Za-z0-9_-]+$/.test(p))||!uuid.test(account))return null;
+  const base=parts[1].replace(/-/g,'+').replace(/_/g,'/');
+  const payload=JSON.parse(atob(base.padEnd(Math.ceil(base.length/4)*4,'=')));
+  return payload?.sub===account&&typeof payload.session_id==='string'&&uuid.test(payload.session_id)?payload.session_id:null;
+ }catch{return null;}
+}
+export async function requireActiveBillingSession(token:string,account:string,check:(args:{p_account:string;p_session:string})=>Promise<unknown>):Promise<void>{
+ const session=verifiedBillingSessionId(token,account);
+ if(!session||await check({p_account:account,p_session:session})!==true)throw Error('billing_session_unavailable');
+}
