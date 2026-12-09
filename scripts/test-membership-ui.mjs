@@ -10,11 +10,12 @@ globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createElement,act}=await import('react');
 const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url);
-const fixture=globalThis.__membership={language:'en',error:false,access:{owner:false,subscription:true,translation:false},links:[]};
+const fixture=globalThis.__membership={language:'en',error:false,access:{owner:false,subscription:true,translation:false},links:[],billing:{enabled:false},purchases:[],restores:0};
 const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
- '@/lib/appleSubscriptions':`export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
+ '@/lib/appleSubscriptions':`export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
+ '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){return globalThis.__membership.billing};export async function purchaseCustomerMembership(id){globalThis.__membership.purchases.push(id);return 'verified'};export async function restoreCustomerMembership(){globalThis.__membership.restores++;return {verified:1,unresolved:0}}`,
  '@/lib/privacyConfig':`export const openPrivacyPolicy=()=>{};`,
  '@capacitor/core':`export const Capacitor={getPlatform:()=> 'ios'};`,
  '@capacitor/browser':`export const Browser={open:async({url})=>globalThis.__membership.links.push(url)};`,
@@ -52,5 +53,20 @@ test('Spanish errors are recoverable and do not falsely report access or trial e
  await act(async()=>button('Actualizar detalles de los planes').click());
  assert.match(host.textContent,/Propietario de la aplicación · Acceso completo gratuito/);
  assert.equal(button('Suscripciones próximamente').disabled,true);
+ await act(async()=>root.unmount());
+});
+
+test('both purchase actions remain unavailable until billing release status is enabled',async()=>{
+ fixture.language='en';fixture.error=false;fixture.billing={enabled:true,plan:'personal_plus'};
+ const root=createRoot(host);await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));
+ assert.match(host.textContent,/Verified paid plan: Personal Plus/);
+ const buy=button('Continue with Apple');assert.equal(buy.disabled,false);
+ await act(async()=>buy.click());assert.deepEqual(fixture.purchases,['com.rfgforge.solapath.plus.monthly']);
+ assert.match(host.textContent,/Subscription verified/);
+ await act(async()=>button('Restore purchases').click());assert.equal(fixture.restores,1);
+ fixture.billing={enabled:false};
+ await act(async()=>button('Refresh plan details').click());
+ assert.equal(button('Subscriptions coming soon').disabled,true);
+ assert.equal(button('Restore purchases — coming soon').disabled,true);
  await act(async()=>root.unmount());
 });
