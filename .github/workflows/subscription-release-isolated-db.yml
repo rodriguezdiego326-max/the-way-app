@@ -221,6 +221,8 @@ jobs:
             if has_schema_privilege('authenticated','billing_candidate','USAGE') or has_schema_privilege('anon','billing_candidate','USAGE') then raise exception 'recovery exposed private schema'; end if;
           end $$;
           SQL
+          health="$(psql "$db" -XqAt -v ON_ERROR_STOP=1 -f tests/subscriptions/release-host/operations-health.sql)"
+          printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const h=JSON.parse(s);if(h.billing_enabled!==false||Object.entries(h).some(([k,v])=>k!=="billing_enabled"&&v!==0))throw Error("unexpected recovery health");})'
           echo 'Synthetic ledger backup and restore fingerprint matched; billing remains disabled.'
 
       - name: Stop disposable local stack
