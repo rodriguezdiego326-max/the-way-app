@@ -160,3 +160,14 @@ test('adult eligibility request requires own active membership; independent MFA 
  await db.query('delete from auth.sessions where id=$1',[memberSession]);
  await assert.rejects(asUser(recipient,memberSession,req,[membership]),/active_session_required/);
 });
+
+test('emergency disable is non-destructive and idempotent',async()=>{
+ const before=(await db.query('select count(*)::int n from billing_candidate.observations')).rows[0].n;
+ const script=readFileSync(new URL('./release-host/emergency-disable.sql',import.meta.url),'utf8');
+ await db.exec('update billing_candidate.purchase_binding_config set enabled=true;update billing_candidate.feature_enforcement_config set enabled=true;update billing_candidate.grace_config set enabled=true');
+ await db.exec(script);await db.exec(script);
+ assert.equal((await rpc('select public.billing_release_enabled() enabled'))[0].enabled,false);
+ assert.equal((await db.query('select enabled from billing_candidate.feature_enforcement_config')).rows[0].enabled,false);
+ assert.equal((await db.query('select enabled from billing_candidate.grace_config')).rows[0].enabled,false);
+ assert.equal((await db.query('select count(*)::int n from billing_candidate.observations')).rows[0].n,before);
+});
