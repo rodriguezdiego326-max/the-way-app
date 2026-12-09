@@ -77,7 +77,8 @@ begin
  if not exists(select 1 from public.family_account_memberships m where m.id=p_membership and m.profile_id=actor) then return false; end if;
  insert into billing_candidate.adult_review_requests as r(membership_id,account_id) values(p_membership,actor)
  on conflict(membership_id) do update set state='pending',requested_at=clock_timestamp(),reviewed_at=null,reviewer_id=null
- where r.account_id=actor and r.state in ('declined','withdrawn') and r.requested_at<=clock_timestamp()-interval '24 hours';
+ where r.account_id=actor and r.requested_at<=clock_timestamp()-interval '24 hours'
+ and (r.state in ('declined','withdrawn') or (r.state='approved' and not exists(select 1 from billing_candidate.family_adult_eligibility a where a.membership_id=r.membership_id and a.account_id=actor and a.expires_at>clock_timestamp())));
  return found or exists(select 1 from billing_candidate.adult_review_requests r where r.membership_id=p_membership and r.account_id=actor and r.state='pending');
 end; $$;
 create function private.billing_review_adult(p_membership uuid,p_decision text,p_independent_check boolean)
@@ -121,3 +122,28 @@ create function public.review_family_adult_eligibility(p_membership uuid,p_decis
 create function public.withdraw_family_adult_review(p_membership uuid) returns boolean language sql security invoker set search_path='' as $$ select private.billing_withdraw_adult_review(p_membership) $$;
 revoke all on function private.billing_request_adult_review(uuid),private.billing_review_adult(uuid,text,boolean),private.billing_withdraw_adult_review(uuid),public.request_family_adult_review(uuid),public.review_family_adult_eligibility(uuid,text,boolean),public.withdraw_family_adult_review(uuid) from public,anon,authenticated,service_role;
 grant execute on function private.billing_request_adult_review(uuid),private.billing_review_adult(uuid,text,boolean),private.billing_withdraw_adult_review(uuid),public.request_family_adult_review(uuid),public.review_family_adult_eligibility(uuid,text,boolean),public.withdraw_family_adult_review(uuid) to authenticated;
+
+-- A member can discover only their own review, and the MFA-protected App
+-- Owner can list pending reviews without collecting documents or birth dates.
+create function private.billing_my_adult_review()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare actor uuid:=private.billing_require_active_actor();
+begin
+ return (select jsonb_build_object('membership_id',m.id,'state',case
+ when r.state='approved' and not exists(select 1 from billing_candidate.family_adult_eligibility a where a.membership_id=m.id and a.account_id=actor and a.expires_at>statement_timestamp()) then 'expired'
+ else coalesce(r.state,'not_requested') end)
+ from public.family_account_memberships m left join billing_candidate.adult_review_requests r on r.membership_id=m.id and r.account_id=actor where m.profile_id=actor);
+end; $$;
+create function private.billing_pending_adult_reviews()
+returns table(membership_id uuid,account_id uuid,requested_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ perform private.billing_require_active_actor(); perform private.require_app_owner();
+ return query select r.membership_id,r.account_id,r.requested_at from billing_candidate.adult_review_requests r
+ join public.family_account_memberships m on m.id=r.membership_id and m.profile_id=r.account_id
+ where r.state='pending' and r.account_id<>auth.uid() order by r.requested_at limit 100;
+end; $$;
+create function public.get_my_family_adult_review() returns jsonb language sql stable security invoker set search_path='' as $$ select private.billing_my_adult_review() $$;
+create function public.list_pending_family_adult_reviews() returns table(membership_id uuid,account_id uuid,requested_at timestamptz) language sql stable security invoker set search_path='' as $$ select * from private.billing_pending_adult_reviews() $$;
+revoke all on function private.billing_my_adult_review(),private.billing_pending_adult_reviews(),public.get_my_family_adult_review(),public.list_pending_family_adult_reviews() from public,anon,authenticated,service_role;
+grant execute on function private.billing_my_adult_review(),private.billing_pending_adult_reviews(),public.get_my_family_adult_review(),public.list_pending_family_adult_reviews() to authenticated;
