@@ -37,7 +37,7 @@ Use Codemagic workflow **SOLAPATH — Locked Subscription Release Candidate (Int
 
 The workflow now pins Node 22, runs converter/original-edition/reader tests, checks assets before and after the web build, stops on native sync failure, and checks copied and signed-IPA assets. Both native checkout compile flags must remain false and signed activation markers must not be true. Internal-only export and unique build-number checks remain required.
 
-This workspace has verified web compilation and Capacitor asset copying. It has **not** produced a signed Xcode/IPA build or installed this candidate. The owner's prior 10/10 device passes remain valid evidence for the previous installation only.
+This workspace has verified web compilation and Capacitor asset copying. It has **not** independently inspected a matching signed Xcode/IPA build. The owner subsequently reports **Build 280 installed**; its focused checks and source-identity limits are recorded in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md). The owner's prior 10/10 device passes remain valid evidence for the previous installation only.
 
 ## Focused physical-device checks for the new candidate
 

@@ -1,6 +1,13 @@
 # Latest locked internal TestFlight candidate — device validation
 Date: December 9, 2026, Central time.
-The app owner reports the latest locked internal build installed and all ten physical-device checks passing. Expected build was 279 or the next available number; exact installed build number, signed IPA and Codemagic build log have not been independently confirmed. The prepared source baseline was c56d8949dc4f073f686d6195c2538bd8dfd2060d; exact installed commit remains unverified.
+
+## Current installation: Build 280
+
+The owner now reports **Build 280 installed**. Its focused device checks are pending in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md). The results below describe the previous installation and do not transfer to Build 280. The installed source commit and signed build evidence remain unverified.
+
+## Previous installation
+
+The app owner reported the previous locked internal build installed and all ten physical-device checks passing. Expected build was 279 or the next available number; exact installed build number, signed IPA and Codemagic build log have not been independently confirmed. The prepared source baseline was c56d8949dc4f073f686d6195c2538bd8dfd2060d; exact installed commit remains unverified.
 ## Owner-reported checks
 1. Membership screen and Apple pricing — PASS
 2. English subscription disclosures — PASS
