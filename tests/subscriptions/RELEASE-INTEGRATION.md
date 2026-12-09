@@ -20,13 +20,15 @@ Typecheck the three entrypoints (index.ts, notifications.ts, worker.ts) with Den
 10. release-host/family-memberships.sql (not family-seats.sql fixture)
 11. release-host/notification-worker-controls.sql
 12. release-host/production-worker-rpc.sql
+13. release-host/usage-family-api.sql
+14. release-host/feature-adult-review.sql
 Use the existing integration test to verify combined schema. Generate tracked migrations using the actual deployment tooling, test in an isolated Supabase environment, check grants, RLS, service-only RPCs, live auth session revocation, and rollback procedure before production changes. Do not apply this candidate SQL blindly to the live project.
 ## Integration gates still required
 - Apple DTS case 24014448 / Feedback FB25797217: independent StoreKit sample reproduces SKInternalErrorDomain:14 and unexpected userCancelled. Sandbox requestTestNotification 4040007 despite saved URL; do not infer shared root cause.
 - Genuine Apple test notification delivery and matching private receipt.
 - Hosted production adapter validation in an isolated environment, secure credential configuration, migration tracking, API quota/capacity and bounded scheduler verification, handling reviewed/quarantined jobs and retention/cleanup.
 - Actual feature-specific resource authorization and quota enforcement in server routes, preserve free Bible/prayer/privacy rights and complimentary/owner/church scopes. Existing app access must not be changed while billing disabled.
-- Family seat integration uses actual membership IDs; adult eligibility cannot be inferred from OWNER/ADULT role or client metadata. Attestation workflow and authenticated invite/accept/revoke UI/API remain required. Second adult Personal Plus matches MembershipScreen advertised benefits; family-specific access is household-scoped.
+- Family seat integration uses actual membership IDs; adult eligibility cannot be inferred from OWNER/ADULT role or client metadata. Candidate attestation workflow and authenticated invite/accept/revoke UI/API exist; real session and household lifecycle tests, independent eligibility verification procedure, and review coverage remain required. Second adult Personal Plus matches MembershipScreen advertised benefits; family-specific access is household-scoped.
 - Native customer checkout, restoration, transaction update/finish flow and localized membership UI must be wired and validated with a gated internal build. Existing native bridge is sandbox-only. Finish only after durable server acknowledgement of exact presented verified transaction. Never enable production purchase to bypass StoreKit diagnosis.
 - Confirm trial eligibility, current prices, refunds, cancellation, upgrades/downgrades, expiration, renewal, billing retry/grace and cross-account restoration with real sandbox transactions, then commercial licensing audit, privacy disclosures and App Review materials.
 - Public release blocked until all of the above are verified; no public subscription charge or production endpoint registration.
