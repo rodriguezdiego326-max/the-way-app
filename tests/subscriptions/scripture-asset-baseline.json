@@ -1,0 +1,811 @@
+{
+  "version": 1,
+  "status": "repository_baseline_only_not_edition_or_commercial_clearance",
+  "baselineCommit": "28dcf784a05e881dc1d3fbb1ce988ac137afa2fb",
+  "files": [
+    {
+      "path": "rv1909/1ch.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "a8a86a77657cfe30db2f92bc05f8ebbafe7b7e47",
+      "bytes": 127407
+    },
+    {
+      "path": "rv1909/1co.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "2f703ce8353974379c3cf995a669150a6accaebe",
+      "bytes": 59096
+    },
+    {
+      "path": "rv1909/1jn.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "81a918c8324619dfd3ae2ae15564609d10ff8cf0",
+      "bytes": 15538
+    },
+    {
+      "path": "rv1909/1ki.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "49566e40e1cc43cc3870b52c33f0bd5da5a4dc13",
+      "bytes": 141089
+    },
+    {
+      "path": "rv1909/1pe.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "306a0f7272c6365b6b9fbb730d8dfb781baedd79",
+      "bytes": 16762
+    },
+    {
+      "path": "rv1909/1sa.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "f1bb03ec645efb546d21a1ccaf597c64a4721dbe",
+      "bytes": 143500
+    },
+    {
+      "path": "rv1909/1th.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "1ac41c68059e2c28890e24c64a43c0a0774068d1",
+      "bytes": 12689
+    },
+    {
+      "path": "rv1909/1ti.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "8bd0b550626ac858e8d71666aad1a9a405dfb2f3",
+      "bytes": 15633
+    },
+    {
+      "path": "rv1909/2ch.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "0ca9f8b107dbca4961dbc582fff84b65f0a43cd2",
+      "bytes": 152930
+    },
+    {
+      "path": "rv1909/2co.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "cd2424d117696fc5b5e508d0253f51aa07808dcc",
+      "bytes": 39089
+    },
+    {
+      "path": "rv1909/2jn.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "d96f529bece33e6a5c763b5930ac3f5cc79eb125",
+      "bytes": 2008
+    },
+    {
+      "path": "rv1909/2ki.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "59ef4837de9361414257422425994bd4b06952eb",
+      "bytes": 132377
+    },
+    {
+      "path": "rv1909/2pe.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "520f36f09cf999d46abbd1518590eec7241b5e34",
+      "bytes": 10656
+    },
+    {
+      "path": "rv1909/2sa.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "219e2762fc4b3311b78d3eecdd8a6089e6176c65",
+      "bytes": 118046
+    },
+    {
+      "path": "rv1909/2th.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "effc9493e8455299f2b56a84f1cc16bf7667fa86",
+      "bytes": 6849
+    },
+    {
+      "path": "rv1909/2ti.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "ea0f6ef60e1387471481cf7e82a1a596adc2c1f8",
+      "bytes": 11149
+    },
+    {
+      "path": "rv1909/3jn.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "d1a0e680fde7b37299709afe6c36b012345cae24",
+      "bytes": 2022
+    },
+    {
+      "path": "rv1909/act.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "665b8406f00fec9390000eae3034b1faeb8bf72a",
+      "bytes": 149834
+    },
+    {
+      "path": "rv1909/amo.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "19c1b1904bfd6fdee8e10dbf8448ea2667f68cb3",
+      "bytes": 23759
+    },
+    {
+      "path": "rv1909/col.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "b781c990bcea3faf2a82a0e3160df5c79f81b49e",
+      "bytes": 13550
+    },
+    {
+      "path": "rv1909/dan.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "9f49df5e16d2904917e15bd3a0a02d58c3c63419",
+      "bytes": 67579
+    },
+    {
+      "path": "rv1909/deu.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "de4ffb711c3e750f92c4c7d8339069cd8e023e62",
+      "bytes": 156347
+    },
+    {
+      "path": "rv1909/ecc.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "cc5b2bcadd399e702e15e0bd5076059e0e2af308",
+      "bytes": 33337
+    },
+    {
+      "path": "rv1909/eph.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "69586ba702f4cf6d4177875a5ae8978ac9a867fd",
+      "bytes": 20292
+    },
+    {
+      "path": "rv1909/est.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "56940f62442e841d71d514590f0e56fa3c9f3c3d",
+      "bytes": 33116
+    },
+    {
+      "path": "rv1909/exo.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "0fde6d68dab29f0f837c26f388b9d41f9a4c0d57",
+      "bytes": 186316
+    },
+    {
+      "path": "rv1909/ezk.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "4ddf6004e545424409dacdad59cee250d8c0248f",
+      "bytes": 219266
+    },
+    {
+      "path": "rv1909/ezr.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "713811ae1f17c8e7989da9400b51bdfed7095164",
+      "bytes": 44889
+    },
+    {
+      "path": "rv1909/gal.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "d4ba8f365aec68765c7b89417863af2f4620c674",
+      "bytes": 20169
+    },
+    {
+      "path": "rv1909/gen.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "db02949993305a04d577d79a2ba6d16c5593f89f",
+      "bytes": 224437
+    },
+    {
+      "path": "rv1909/hab.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "393024734e1c0ee63f281fc7eb2b209e12f44cce",
+      "bytes": 8770
+    },
+    {
+      "path": "rv1909/hag.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "dbb1498276b58a3e56075e84ed492bc0441d7ed3",
+      "bytes": 6721
+    },
+    {
+      "path": "rv1909/heb.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "fa897e38d506df43e7d6aabf3a83caf611e8380d",
+      "bytes": 44512
+    },
+    {
+      "path": "rv1909/hos.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "6e19e4f382bc9d8b01b8453a93b91995dc6b84f5",
+      "bytes": 29641
+    },
+    {
+      "path": "rv1909/index.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "5289f2fce10f8a83cc8e41f36730dbd14f7809e4",
+      "bytes": 1563
+    },
+    {
+      "path": "rv1909/isa.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "7a18c3fe48a5520dae74ceee3bd2aaa4eacfb0d6",
+      "bytes": 211114
+    },
+    {
+      "path": "rv1909/jas.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "da904500c509e8789281810371a7fdf1feed932b",
+      "bytes": 15224
+    },
+    {
+      "path": "rv1909/jdg.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "e3494b76d9e42837c615bdc408eedce062187a05",
+      "bytes": 109126
+    },
+    {
+      "path": "rv1909/jer.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "927a7f9c9083701b78ed55c002bdfde25795dd04",
+      "bytes": 242267
+    },
+    {
+      "path": "rv1909/jhn.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "3e0d88225c0d1770019ce42d3c637a3fb8517368",
+      "bytes": 115204
+    },
+    {
+      "path": "rv1909/job.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "48f2b1081a26da90d193dc77b3e6f93ffe0426c6",
+      "bytes": 115276
+    },
+    {
+      "path": "rv1909/jol.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "d9cd3a219498de0ea810c4f3205ac9302c2e1305",
+      "bytes": 11726
+    },
+    {
+      "path": "rv1909/jon.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "568abb294c34cb034b72d2d20d71f65b5a08ecdc",
+      "bytes": 7647
+    },
+    {
+      "path": "rv1909/jos.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "2752b19d3fed83f0bf10c747064143535de01d35",
+      "bytes": 111290
+    },
+    {
+      "path": "rv1909/jud.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "03215eb24489ae2a6468e1b5005ad58718680fb9",
+      "bytes": 4321
+    },
+    {
+      "path": "rv1909/lam.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "5fcd61c85f5dcdb8fa481d96af90b9adc66a6610",
+      "bytes": 20482
+    },
+    {
+      "path": "rv1909/lev.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "7e888eec4f2c53cc3207a4983ab76ad7f346c127",
+      "bytes": 137184
+    },
+    {
+      "path": "rv1909/luk.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "4a18d52bd6acf7315bef562cd7ad4c83bb5c0e4d",
+      "bytes": 154601
+    },
+    {
+      "path": "rv1909/mal.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "fabd84bc5208049b48833bd4457d65da06b48a15",
+      "bytes": 10603
+    },
+    {
+      "path": "rv1909/mat.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "46b7324c1af966d674af00704db08e14482caaf0",
+      "bytes": 144849
+    },
+    {
+      "path": "rv1909/mic.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "f95078cc8b4479108807a1e350e033358e2ccce4",
+      "bytes": 17277
+    },
+    {
+      "path": "rv1909/mrk.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "a91256d1d892883c1086fb455fdcc57ccf96c80b",
+      "bytes": 90517
+    },
+    {
+      "path": "rv1909/nam.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "a9d0989e2106494da66233fa85f495a41c2e53bd",
+      "bytes": 7472
+    },
+    {
+      "path": "rv1909/neh.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "a519658a9300bc75221f6f892281040cf830e931",
+      "bytes": 63763
+    },
+    {
+      "path": "rv1909/num.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "239cd205c48466720c344f5d0f5d7222816ee6bf",
+      "bytes": 191004
+    },
+    {
+      "path": "rv1909/oba.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "b8b7034cbcd138b70b3f3dc88b331911ed3973b7",
+      "bytes": 3786
+    },
+    {
+      "path": "rv1909/phm.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "30357e847b65d6461765b88590cf8056bfb9f425",
+      "bytes": 2936
+    },
+    {
+      "path": "rv1909/php.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "b04535ab62fb4e3a6e15f855c9f7c3462de8f950",
+      "bytes": 14161
+    },
+    {
+      "path": "rv1909/pro.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "9dda7927083f0b217df6d5e4793509f6601652e9",
+      "bytes": 98609
+    },
+    {
+      "path": "rv1909/psa.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "e14c791f7f677218560034d8915e553b2040f86f",
+      "bytes": 278306
+    },
+    {
+      "path": "rv1909/rev.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "ec69ed249c004d46dedfe9b9d1e08d8ce204e6d5",
+      "bytes": 70628
+    },
+    {
+      "path": "rv1909/rom.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "59032250a39a2b69f82593de9d37341d7424939e",
+      "bytes": 61074
+    },
+    {
+      "path": "rv1909/rut.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "27a6fcc4d356cd8aefcb3da28ddf4cc2fc6283a0",
+      "bytes": 14323
+    },
+    {
+      "path": "rv1909/sng.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "b82018cdba63d810ed69d1087cd1d917d4dd118f",
+      "bytes": 16349
+    },
+    {
+      "path": "rv1909/tit.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "b19f5f79a763d81c162d0980594409c1de4234fd",
+      "bytes": 6598
+    },
+    {
+      "path": "rv1909/zec.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "a3f6851c6062ad5c1656e1106e4e31d279e62067",
+      "bytes": 36388
+    },
+    {
+      "path": "rv1909/zep.json",
+      "translation": "RV1909",
+      "gitBlobSha1": "5c5cd8b71c9e5238dca0437103e96627efbc1a1b",
+      "bytes": 9334
+    },
+    {
+      "path": "web/1chronicles.json",
+      "translation": "WEB",
+      "gitBlobSha1": "12fb84e394c42d56cefbdb7dac7424f48c708448",
+      "bytes": 128358
+    },
+    {
+      "path": "web/1corinthians.json",
+      "translation": "WEB",
+      "gitBlobSha1": "d565197c90b641ce8c1926111c230c0a46f5047f",
+      "bytes": 59203
+    },
+    {
+      "path": "web/1john.json",
+      "translation": "WEB",
+      "gitBlobSha1": "bd67591a7fb831d9bc76cfb1abab69ef14c8d0b2",
+      "bytes": 15031
+    },
+    {
+      "path": "web/1kings.json",
+      "translation": "WEB",
+      "gitBlobSha1": "66f82f132535a3effad1cc3744ade4d3295524d5",
+      "bytes": 140490
+    },
+    {
+      "path": "web/1peter.json",
+      "translation": "WEB",
+      "gitBlobSha1": "cdd700976a34f7cf364de1f071720247cabc8a8e",
+      "bytes": 15776
+    },
+    {
+      "path": "web/1samuel.json",
+      "translation": "WEB",
+      "gitBlobSha1": "d1e81bf39181a393ce0f48ccad787d331d534811",
+      "bytes": 143386
+    },
+    {
+      "path": "web/1thessalonians.json",
+      "translation": "WEB",
+      "gitBlobSha1": "b92168b83416531676ee84b7b54446b173c3fb76",
+      "bytes": 11807
+    },
+    {
+      "path": "web/1timothy.json",
+      "translation": "WEB",
+      "gitBlobSha1": "c2eaaea341e81e00b26f294807990060b174290d",
+      "bytes": 15472
+    },
+    {
+      "path": "web/2chronicles.json",
+      "translation": "WEB",
+      "gitBlobSha1": "9e15f7c23398b318468a38002041eb5cbb5028b6",
+      "bytes": 153237
+    },
+    {
+      "path": "web/2corinthians.json",
+      "translation": "WEB",
+      "gitBlobSha1": "4e06944e57dbfcd33d2b106179874aea601eeb1f",
+      "bytes": 38112
+    },
+    {
+      "path": "web/2john.json",
+      "translation": "WEB",
+      "gitBlobSha1": "11389e2660335d521432adb5cb74a2215dacd98e",
+      "bytes": 1923
+    },
+    {
+      "path": "web/2kings.json",
+      "translation": "WEB",
+      "gitBlobSha1": "7a70251fafe83fbe9e3195c6130d368dafca2e05",
+      "bytes": 133820
+    },
+    {
+      "path": "web/2peter.json",
+      "translation": "WEB",
+      "gitBlobSha1": "b05f126576ceca6e6410c246e7d0badfae94a23c",
+      "bytes": 9970
+    },
+    {
+      "path": "web/2samuel.json",
+      "translation": "WEB",
+      "gitBlobSha1": "2bc02bf0aa3fd7c3b4f0a25b50480d36c10a05a6",
+      "bytes": 118846
+    },
+    {
+      "path": "web/2thessalonians.json",
+      "translation": "WEB",
+      "gitBlobSha1": "c848d92adf109d3017cad7eba835b90961dfe89f",
+      "bytes": 6636
+    },
+    {
+      "path": "web/2timothy.json",
+      "translation": "WEB",
+      "gitBlobSha1": "90d41235d49c68e118b719ad97b7cc0633112752",
+      "bytes": 10905
+    },
+    {
+      "path": "web/3john.json",
+      "translation": "WEB",
+      "gitBlobSha1": "63dafa1dcbef67030df563e31e5b640a302f8ea7",
+      "bytes": 1923
+    },
+    {
+      "path": "web/acts.json",
+      "translation": "WEB",
+      "gitBlobSha1": "1b3d5928ced563948e28577c8f83ad0520e2387e",
+      "bytes": 148940
+    },
+    {
+      "path": "web/amos.json",
+      "translation": "WEB",
+      "gitBlobSha1": "b6673612d7d9dc6b13ea1da7ab1b74fb1968f617",
+      "bytes": 24843
+    },
+    {
+      "path": "web/colossians.json",
+      "translation": "WEB",
+      "gitBlobSha1": "bc435f157b58b7783a306c766067935c43f5da63",
+      "bytes": 12998
+    },
+    {
+      "path": "web/daniel.json",
+      "translation": "WEB",
+      "gitBlobSha1": "bfbff95ee5fd5723a6de3ada89bb788f2b27aa95",
+      "bytes": 69029
+    },
+    {
+      "path": "web/deuteronomy.json",
+      "translation": "WEB",
+      "gitBlobSha1": "f1fdb4c9e7ddc4cfd3f23a43ba6d9283476c5346",
+      "bytes": 162015
+    },
+    {
+      "path": "web/ecclesiastes.json",
+      "translation": "WEB",
+      "gitBlobSha1": "63d1fc679c1428f40b950d48691d4086a5a7afc6",
+      "bytes": 33007
+    },
+    {
+      "path": "web/ephesians.json",
+      "translation": "WEB",
+      "gitBlobSha1": "4ac77b6b297f5478c38cafb54aa2c7447d3d7606",
+      "bytes": 20055
+    },
+    {
+      "path": "web/esther.json",
+      "translation": "WEB",
+      "gitBlobSha1": "8b4fe8dd815ed8b7476fd81730804c90dc0594d8",
+      "bytes": 33399
+    },
+    {
+      "path": "web/exodus.json",
+      "translation": "WEB",
+      "gitBlobSha1": "6581edab44a6da26c9ab1fe065f10399f5049e0e",
+      "bytes": 189318
+    },
+    {
+      "path": "web/ezekiel.json",
+      "translation": "WEB",
+      "gitBlobSha1": "e00c358b1ccc2fa5df0791e6fabf970354d4ac76",
+      "bytes": 229323
+    },
+    {
+      "path": "web/ezra.json",
+      "translation": "WEB",
+      "gitBlobSha1": "c0f49aa8b1d5ff4995212508b7be3a1e927a7be9",
+      "bytes": 45652
+    },
+    {
+      "path": "web/galatians.json",
+      "translation": "WEB",
+      "gitBlobSha1": "6172058f6a4498da3deb983e00609715b905b9ee",
+      "bytes": 19958
+    },
+    {
+      "path": "web/genesis.json",
+      "translation": "WEB",
+      "gitBlobSha1": "647a24c73a3411bad8f840b90e9cfa028e3fc7c5",
+      "bytes": 224881
+    },
+    {
+      "path": "web/habakkuk.json",
+      "translation": "WEB",
+      "gitBlobSha1": "a0c2d74371578fb8dba78377c01a7df59ee408c7",
+      "bytes": 8741
+    },
+    {
+      "path": "web/haggai.json",
+      "translation": "WEB",
+      "gitBlobSha1": "3da64a879efe720f461b8ef1ca88bd4cfc3a96ef",
+      "bytes": 6534
+    },
+    {
+      "path": "web/hebrews.json",
+      "translation": "WEB",
+      "gitBlobSha1": "fa68b5e9dd9eb9d266290442debd5d919fdb941e",
+      "bytes": 44632
+    },
+    {
+      "path": "web/hosea.json",
+      "translation": "WEB",
+      "gitBlobSha1": "27233032ebab1241a760ce10dad5516ec4b1e854",
+      "bytes": 31585
+    },
+    {
+      "path": "web/index.json",
+      "translation": "WEB",
+      "gitBlobSha1": "4ba3b7247c74496ea6e55822cf93faba808858b4",
+      "bytes": 4204
+    },
+    {
+      "path": "web/isaiah.json",
+      "translation": "WEB",
+      "gitBlobSha1": "dca1a8c7a0edb518344ad19a6cea721d570cf676",
+      "bytes": 217796
+    },
+    {
+      "path": "web/james.json",
+      "translation": "WEB",
+      "gitBlobSha1": "ea7416853f3831031ec35a287c9e08aaf0c54612",
+      "bytes": 14586
+    },
+    {
+      "path": "web/jeremiah.json",
+      "translation": "WEB",
+      "gitBlobSha1": "7ab689952f6f59c8eabb50d1ecbb2d63ec01e44e",
+      "bytes": 250456
+    },
+    {
+      "path": "web/job.json",
+      "translation": "WEB",
+      "gitBlobSha1": "8bde1bb383543872ac0f1775e45b3d9e15d6219d",
+      "bytes": 116380
+    },
+    {
+      "path": "web/joel.json",
+      "translation": "WEB",
+      "gitBlobSha1": "b000c6449bbb275f6cd23440160d7afa64a432ae",
+      "bytes": 12065
+    },
+    {
+      "path": "web/john.json",
+      "translation": "WEB",
+      "gitBlobSha1": "6f71bf4652c32324a9abaf64a3bd41299a16090d",
+      "bytes": 118668
+    },
+    {
+      "path": "web/jonah.json",
+      "translation": "WEB",
+      "gitBlobSha1": "bbfcb7b1fd90f37765326c1e9ff2cc946d360150",
+      "bytes": 7708
+    },
+    {
+      "path": "web/joshua.json",
+      "translation": "WEB",
+      "gitBlobSha1": "57f98a9137e96597eee8bea2858957fedd161f15",
+      "bytes": 110635
+    },
+    {
+      "path": "web/jude.json",
+      "translation": "WEB",
+      "gitBlobSha1": "3e471ad1e626b57019eef26bbf1bba4f55a2f098",
+      "bytes": 4122
+    },
+    {
+      "path": "web/judges.json",
+      "translation": "WEB",
+      "gitBlobSha1": "effdf19987a6fc1450db6ce0f84ec96f92f18842",
+      "bytes": 109167
+    },
+    {
+      "path": "web/lamentations.json",
+      "translation": "WEB",
+      "gitBlobSha1": "ecd5df047e8adfef40dffe4a3564a24406799bf4",
+      "bytes": 21547
+    },
+    {
+      "path": "web/leviticus.json",
+      "translation": "WEB",
+      "gitBlobSha1": "b802a4173a6eeba1d0b7344e86861aa69d71467c",
+      "bytes": 141627
+    },
+    {
+      "path": "web/luke.json",
+      "translation": "WEB",
+      "gitBlobSha1": "6c1a6c59528bff64f5db4933a4e8c42ceedb3092",
+      "bytes": 156450
+    },
+    {
+      "path": "web/malachi.json",
+      "translation": "WEB",
+      "gitBlobSha1": "d02d1524e45957995de06e9667227026e0848e3e",
+      "bytes": 10474
+    },
+    {
+      "path": "web/mark.json",
+      "translation": "WEB",
+      "gitBlobSha1": "674b93af44fe0dc2dd8037482d2713f9882aab19",
+      "bytes": 92502
+    },
+    {
+      "path": "web/matthew.json",
+      "translation": "WEB",
+      "gitBlobSha1": "9ab37c585f064cf007f7a21cc2e784d343bf7f13",
+      "bytes": 147447
+    },
+    {
+      "path": "web/micah.json",
+      "translation": "WEB",
+      "gitBlobSha1": "b7ee351447f8c7cdd370317fa10296714d549a08",
+      "bytes": 18170
+    },
+    {
+      "path": "web/nahum.json",
+      "translation": "WEB",
+      "gitBlobSha1": "6667f9ae5dc4047dac782a6600953f307d259457",
+      "bytes": 7661
+    },
+    {
+      "path": "web/nehemiah.json",
+      "translation": "WEB",
+      "gitBlobSha1": "a9fb42d8d8a079065071c36ddabd0bd56c04a4c5",
+      "bytes": 64733
+    },
+    {
+      "path": "web/numbers.json",
+      "translation": "WEB",
+      "gitBlobSha1": "89c6e72c61b3f16e351007991f5ce436c339014c",
+      "bytes": 196708
+    },
+    {
+      "path": "web/obadiah.json",
+      "translation": "WEB",
+      "gitBlobSha1": "894391b75a181ce85246b9bfee14cbcb6bf8163e",
+      "bytes": 3855
+    },
+    {
+      "path": "web/philemon.json",
+      "translation": "WEB",
+      "gitBlobSha1": "8f36dad982cd5a2c8907fce5c365c8f64ad1db1e",
+      "bytes": 2899
+    },
+    {
+      "path": "web/philippians.json",
+      "translation": "WEB",
+      "gitBlobSha1": "1d87085db3570c4c5539c8f9250884d2ae221474",
+      "bytes": 14055
+    },
+    {
+      "path": "web/proverbs.json",
+      "translation": "WEB",
+      "gitBlobSha1": "c8e7fc695cd88b52ad82c6626ec891ac0670435f",
+      "bytes": 98033
+    },
+    {
+      "path": "web/psalms.json",
+      "translation": "WEB",
+      "gitBlobSha1": "8d0666ab053723ca710249e8ca1dbd5fe43a56be",
+      "bytes": 272092
+    },
+    {
+      "path": "web/revelation.json",
+      "translation": "WEB",
+      "gitBlobSha1": "3982a195fd444397b1d95089327ff198f0320c23",
+      "bytes": 69099
+    },
+    {
+      "path": "web/romans.json",
+      "translation": "WEB",
+      "gitBlobSha1": "b1a3406a56a2a4ea1e4cbc6a407669f57941ae86",
+      "bytes": 60518
+    },
+    {
+      "path": "web/ruth.json",
+      "translation": "WEB",
+      "gitBlobSha1": "f368c8c00b05700332aa39a3d17b7355352ca44e",
+      "bytes": 14793
+    },
+    {
+      "path": "web/songofsolomon.json",
+      "translation": "WEB",
+      "gitBlobSha1": "19473b8de21fa8be932dfee9272c866a617f8a4d",
+      "bytes": 16112
+    },
+    {
+      "path": "web/titus.json",
+      "translation": "WEB",
+      "gitBlobSha1": "205efbd87aad2c95183ad409fab69bb024138af6",
+      "bytes": 6315
+    },
+    {
+      "path": "web/zechariah.json",
+      "translation": "WEB",
+      "gitBlobSha1": "08115fee8b5d6d0c10605d4a63a5e9de504a86c2",
+      "bytes": 36737
+    },
+    {
+      "path": "web/zephaniah.json",
+      "translation": "WEB",
+      "gitBlobSha1": "582ed89321889755713339c3db2dfbb52ec7b9f7",
+      "bytes": 9551
+    }
+  ]
+}
