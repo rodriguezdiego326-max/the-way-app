@@ -5,18 +5,22 @@
  * Never trust client-provided status, account identity or timestamps.
  */
 import { evaluatePurchaserSnapshot } from './entitlement-policy';
+import { evaluateVerifiedGrace, type GraceConfig } from './billing-grace-policy';
 
 type Row=Record<string,unknown>;
+export type GraceDependencies={config:GraceConfig;verifyRenewal:(jws:string)=>Promise<Row>};
+export type GraceEvidence={renewalSignedAtMs:number;graceExpiresAtMs:number;paidRenewal:boolean};
 export type Lease={environment:'Production'; notificationId:string; originalTransactionId:string; leaseToken:string};
 export type Observation={
  accountId:string; originalTransactionId:string; transactionId:string;
  observedAtMs:number; signedAtMs:number; productId:string; appleStatus:number;
- expiresAtMs:number; eligible:boolean; environment:'Production';
+ expiresAtMs:number; eligible:boolean; environment:'Production'; grace?:GraceEvidence;
 };
 type Dependencies={
  appAppleId:number;
  now:()=>number;
  lookupOwner:(original:string)=>Promise<string|null>;
+ grace?:GraceDependencies;
  getAllSubscriptionStatuses:(original:string)=>Promise<unknown>;
  verifyTransaction:(jws:string)=>Promise<Row>;
  commitAndComplete:(lease:Lease,observation:Observation)=>Promise<'committed'|'retry'>;
@@ -26,7 +30,7 @@ const object=(x:unknown):x is Row=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
 const id=(x:unknown):x is string=>typeof x==='string'&&/^[0-9]{1,30}$/.test(x);
 const jws=(x:unknown):x is string=>typeof x==='string'&&x.length<=65536&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(x);
-export type BoundDependencies=Pick<Dependencies,'appAppleId'|'now'|'getAllSubscriptionStatuses'|'verifyTransaction'> & {
+export type BoundDependencies=Pick<Dependencies,'appAppleId'|'now'|'getAllSubscriptionStatuses'|'verifyTransaction'|'grace'> & {
  commit:(observation:Observation)=>Promise<'committed'|'retry'>;
 };
 // Shared verified observation path for notification and periodic refresh jobs.
@@ -54,18 +58,34 @@ export async function reconcileBoundPurchaser(original:string,accountId:string,d
   if(typeof entry.status!=='number'||![1,2,3,4,5].includes(entry.status)||!jws(entry.signedTransactionInfo))return 'review';
   const tx=await deps.verifyTransaction(entry.signedTransactionInfo);
   if(!object(tx)||tx.multiSeatInfo!=null||tx.originalTransactionId!==original)return 'review';
-  const verdict=evaluatePurchaserSnapshot(tx,{accountId,boundOriginalTransactionId:original,
-   appleStatus:entry.status,observedAtMs,nowMs:deps.now(),maximumSnapshotAgeMs:120000});
-  // Only a valid negative lifecycle decision may overwrite the prior grant.
-  // Malformed, wrong-owner, stale or unsupported snapshots never write.
-  // Grace period needs verified renewal details and a separate policy.
-  if(!verdict.eligible&&!['revoked','superseded','expired','billing_retry'].includes(verdict.reason)){
+  const context={accountId,boundOriginalTransactionId:original,appleStatus:entry.status,observedAtMs,nowMs:deps.now(),maximumSnapshotAgeMs:120000};
+  const verdict=evaluatePurchaserSnapshot(tx,context);
+  let grace:GraceEvidence|undefined;
+  if(!verdict.eligible&&verdict.reason==='grace_requires_reconciliation'){
+   if(!deps.grace)return 'review';
+   const captured:{renewal?:Row}={};
+   const decision=await evaluateVerifiedGrace(tx,context,entry.signedRenewalInfo,deps.grace.config,async signed=>{
+    const verified=await deps.grace!.verifyRenewal(signed);
+    captured.renewal=verified;
+    return verified;
+   });
+   if(decision.eligible){
+    const signed=captured.renewal?.signedDate;
+    if(typeof signed!=='number')return 'review';
+    const finishedAt=deps.now();
+    if(finishedAt<observedAtMs||finishedAt-observedAtMs>120000||decision.expiresAtMs<=finishedAt)return 'retry';
+    grace={renewalSignedAtMs:signed,graceExpiresAtMs:decision.expiresAtMs,
+     paidRenewal:typeof tx.price==='number'&&Number.isSafeInteger(tx.price)&&tx.price>0&&tx.offerDiscountType!=='FREE_TRIAL'};
+   }else if(decision.reason==='verification_unavailable')return 'retry';
+   else if(!['expired_grace','not_paid','disabled'].includes(decision.reason))return 'review';
+   // A known expired or excluded grace becomes a denial; uncertainty never writes.
+  }else if(!verdict.eligible&&!['revoked','superseded','expired','billing_retry'].includes(verdict.reason)){
    return verdict.reason==='stale_snapshot'?'retry':'review';
   }
   if(!id(tx.transactionId)||typeof tx.productId!=='string'||typeof tx.signedDate!=='number'||typeof tx.expiresDate!=='number')return 'review';
   const result=await deps.commit({accountId,originalTransactionId:original,
    transactionId:tx.transactionId,observedAtMs,signedAtMs:tx.signedDate,productId:tx.productId,
-   appleStatus:entry.status,expiresAtMs:tx.expiresDate,eligible:verdict.eligible,environment:'Production'});
+   appleStatus:entry.status,expiresAtMs:tx.expiresDate,eligible:verdict.eligible,environment:'Production',...(grace?{grace}:{})});
   return result==='committed'?'committed':'retry';
  }catch{return 'retry';}
 }
@@ -78,7 +98,7 @@ export async function reconcileProductionLease(lease:Lease,deps:Dependencies):Pr
   if(!accountId)return 'unbound';
   return await reconcileBoundPurchaser(lease.originalTransactionId,accountId,{
    appAppleId:deps.appAppleId,now:deps.now,getAllSubscriptionStatuses:deps.getAllSubscriptionStatuses,
-   verifyTransaction:deps.verifyTransaction,commit:o=>deps.commitAndComplete(lease,o)
+   verifyTransaction:deps.verifyTransaction,grace:deps.grace,commit:o=>deps.commitAndComplete(lease,o)
   });
  }catch{return 'retry';}
 }
