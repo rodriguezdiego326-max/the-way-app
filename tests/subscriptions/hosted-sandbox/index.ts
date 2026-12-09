@@ -1,0 +1,24 @@
+// Candidate deployment bundle. No deployment is implied by committing this file.
+import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
+import { Environment, SignedDataVerifier } from 'npm:@apple/app-store-server-library@3.1.0';
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
+import { appleRootG3 } from './appleRoot.ts';
+import { makeSandboxTestReceiver } from './receiver.ts';
+
+const url=Deno.env.get('SUPABASE_URL');
+const serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+if(!url||!serviceKey) throw new Error('missing_server_configuration');
+const root=Buffer.from(appleRootG3,'base64');
+if(createHash('sha256').update(root).digest('hex')!=='63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179') throw new Error('invalid_trust_root');
+const verifier=new SignedDataVerifier([root],true,Environment.SANDBOX,'com.rfgforge.solapath');
+const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+Deno.serve(makeSandboxTestReceiver({
+ now:Date.now,
+ verify:async jws=>await verifier.verifyAndDecodeNotification(jws) as unknown as Record<string,unknown>,
+ record:async receipt=>{
+  const {data,error}=await db.rpc('record_apple_sandbox_test_receipt',{p_id:receipt.notificationId,p_hash:receipt.payloadHash,p_signed:receipt.signedAt});
+  if(error)return 'unknown';
+  return data==='stored'||data==='already_stored'||data==='conflict'?data:'unknown';
+ }
+}));
