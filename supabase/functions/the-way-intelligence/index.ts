@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { commercialSourceAllowed } from "./commercialSourceGate.ts";
 import { authorizeAskRequest, requireActiveBillingSession } from "./subscriptionGate.ts";
 
 // ============================================================
@@ -594,7 +595,7 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
 
     let sources: Array<Record<string, unknown>> = [];
     if (srcRes.ok) sources = await srcRes.json();
-    if (commercialRightsGate) sources = sources.filter(s => s.public_domain === true && s.copyright_status === 'public_domain' && ['biblical_text','public_domain_text','public_domain_translation'].includes(String(s.license_type)));
+    if (commercialRightsGate) sources = sources.filter(s => commercialSourceAllowed(s));
 
     let chunks: Array<Record<string, unknown>> = [];
     if (doctrineIds.length > 0) {
