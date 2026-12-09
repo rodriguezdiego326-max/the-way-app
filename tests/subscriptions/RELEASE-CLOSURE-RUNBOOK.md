@@ -32,7 +32,9 @@ For an authorized emergency drill, disable SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED,
 
 ## 5. Obtain genuine Apple lifecycle evidence
 
-Track DTS 24014448 / FB25797217. Acknowledgments and synthetic transactions do not prove StoreKit recovery. Once resolved, use a separately controlled sandbox candidate to verify signed notification receipt and real purchase, pending/cancel, trial eligibility, monthly/annual products, durable acknowledgement before finish, restart recovery, same-account restore/cross-account rejection, renewal, expiry, grace, refund, and revocation. Keep private receipts, credentials, and signed diagnostic material out of the repository.
+Track DTS 24014448 / FB25797217 using the [December 9 diagnostic status](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md). Linda's response at 21:13 UTC, the owner's sent reply at 21:21:33 UTC, and acknowledgment at 21:22:16 UTC are confirmed; do not send a duplicate reply. The StoreKit supplement and separate App Store Server Notifications report are prepared, not submitted. Review the authenticated Feedback Assistant record before adding the supplement or filing the separate report; record any resulting submission evidence and report ID. Preserve the original standalone ZIP unchanged and use a dated external addendum for later compile/device observations. Keep the two failure diagnoses separate and mark missing historical request evidence explicitly.
+
+Correspondence, unsigned compilation, and synthetic transactions do not prove StoreKit recovery. Once resolved, use a separately controlled sandbox candidate to verify signed notification receipt and real purchase, pending/cancel, trial eligibility, monthly/annual products, durable acknowledgement before finish, restart recovery, same-account restore/cross-account rejection, renewal, expiry, grace, refund, and revocation. Keep private receipts, credentials, and signed diagnostic material out of the repository. Both native checkout compile flags remain false; this escalation preparation makes no architecture or payment changes.
 
 ## 6. Prepare a release decision
 

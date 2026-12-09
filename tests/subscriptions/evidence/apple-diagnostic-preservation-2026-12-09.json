@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "record_date": "2026-12-09",
+  "scope": "Sanitized Apple escalation preparation and immutable sample preservation; no technical resolution or Feedback Assistant submission claimed",
+  "dts_case": "24014448",
+  "storekit_feedback": {
+    "id": "FB25797217",
+    "release_record_state": "open_unresolved",
+    "authenticated_record_review": "awaiting_apple_sign_in",
+    "supplement_state": "prepared_not_submitted"
+  },
+  "notification_feedback": {
+    "reporting_approach": "separate_report_cross_referencing_existing_storekit_issue",
+    "state": "prepared_not_submitted",
+    "feedback_id": null,
+    "authenticated_existing_report_review": "awaiting_apple_sign_in",
+    "shared_root_cause_established": false,
+    "guidance": [
+      "https://developer.apple.com/forums/thread/774053",
+      "https://developer.apple.com/feedback-assistant/"
+    ]
+  },
+  "confirmed_correspondence": [
+    {
+      "event": "linda_dts_response_received",
+      "time_utc": "2026-12-09T21:13Z",
+      "timestamp_precision": "minute"
+    },
+    {
+      "event": "owner_reply_sent",
+      "time_utc": "2026-12-09T21:21:33Z",
+      "timestamp_precision": "second",
+      "sent_by_this_milestone": false
+    },
+    {
+      "event": "automated_acknowledgment_received",
+      "time_utc": "2026-12-09T21:22:16Z",
+      "timestamp_precision": "second",
+      "technical_resolution": false
+    }
+  ],
+  "original_sample_archive": {
+    "filename": "SOLAPATH_StoreKit_Support_Sample.zip",
+    "sent_date": "2026-12-08",
+    "bytes": 9001,
+    "sha256": "a70cc4ce401840a66785742aff3e3b10f9e95a7fb3fa34c12ccb402333314876",
+    "preserved_unchanged": true,
+    "archive_in_repository": false,
+    "source_branch": "codex/storekit-support-sample",
+    "source_commit": "637f8b24622b56dcf0113abae2e7fffe9ffd131c",
+    "source_directory": "tests/storekit-support-sample",
+    "comparison": "Four source/project files independently compared byte-for-byte against the immutable Git source",
+    "matched_files": [
+      {
+        "archive_path": "StoreKitSupportSample/App/StoreKitSample.swift",
+        "repository_relative_path": "App/StoreKitSample.swift",
+        "bytes": 7014,
+        "sha256": "974541ea996fbf61c08bcb3250f8b0053cdee29beb82b5571bc52f219f233190",
+        "git_blob_sha1": "c63736203daba7b4a95ef23c15db205f823ec790",
+        "exact_match": true
+      },
+      {
+        "archive_path": "StoreKitSupportSample/App/Info.plist",
+        "repository_relative_path": "App/Info.plist",
+        "bytes": 1344,
+        "sha256": "0b6270e94e106d157fe122d4f5ac10db43f0724ffcd62793ca644a2208340d3c",
+        "git_blob_sha1": "6944a1171d990c1e8768efc2dfbaf03da121e119",
+        "exact_match": true
+      },
+      {
+        "archive_path": "StoreKitSupportSample/StoreKitSupportSample.xcodeproj/project.pbxproj",
+        "repository_relative_path": "StoreKitSupportSample.xcodeproj/project.pbxproj",
+        "bytes": 3960,
+        "sha256": "feb4b237ed0b484f3e6c903d193062f2469c9c32fb09d9690d9413c6068582d9",
+        "git_blob_sha1": "5045b448eba32c7908434bbc46fce923d6089027",
+        "exact_match": true
+      },
+      {
+        "archive_path": "StoreKitSupportSample/StoreKitSupportSample.xcodeproj/xcshareddata/xcschemes/StoreKitSupportSample.xcscheme",
+        "repository_relative_path": "StoreKitSupportSample.xcodeproj/xcshareddata/xcschemes/StoreKitSupportSample.xcscheme",
+        "bytes": 1421,
+        "sha256": "7827199d41a1eb214617685fe84de65778f59b35c6f9f57ab311bc00a03367ef",
+        "git_blob_sha1": "e1653793869f26818a4b0e9aa1e604be53c497a8",
+        "exact_match": true
+      }
+    ],
+    "archive_only_readme": {
+      "archive_path": "StoreKitSupportSample/README.md",
+      "bytes": 4672,
+      "sha256": "05b20899e42bd33b5c37099a1b3f6cedb8e080647331add493b1c9cfabe8f635",
+      "matched_to_source_commit": false,
+      "status_statement": "Historical December 8 preparation snapshot says standalone sample not yet compiled or run",
+      "preservation_decision": "Keep original archive bytes; document later compilation and separately reported device observations in a dated external addendum"
+    }
+  },
+  "sample_compilation": {
+    "github_actions_run_id": "48073439664",
+    "source_commit": "637f8b24622b56dcf0113abae2e7fffe9ffd131c",
+    "conclusion": "success",
+    "checks": [
+      "Pinned source matches submitted archive",
+      "Unsigned Debug and Release generic-iOS compilation",
+      "Placeholder identity verification",
+      "Disposable device configuration compiled without signing and preserved tracked sample source"
+    ],
+    "signed_ipa_verified": false,
+    "installed_device_identity_verified_by_this_comparison": false,
+    "genuine_purchase_verified_by_this_comparison": false,
+    "owner_device_reports_separate": true,
+    "local_storekit_simulation_separate": true
+  },
+  "historical_notification_failure": {
+    "operation": "requestTestNotification",
+    "environment": "Sandbox",
+    "notification_version": "V2",
+    "sanitized_log_bytes": 237,
+    "http_status": 404,
+    "apple_error_code": 4040007,
+    "sanitized_reason": "notification_url_not_found",
+    "exact_request_time_utc": null,
+    "raw_http_error_response_body_available": false,
+    "apple_request_or_correlation_ids_available": false,
+    "test_notification_token_available": false,
+    "delivered_signed_notification_body_available": false,
+    "verified_matching_receiver_receipt_available": false,
+    "affected_purchase_transaction_id": null,
+    "affected_purchase_transaction_id_applicability": "not_applicable_to_TEST_request",
+    "email_timestamps_are_request_timestamps": false
+  },
+  "future_notification_diagnostic": {
+    "branch": "codex/ios-subscription-hosted-sandbox-notifications",
+    "commit": "34a6bb89c116a6c6af6e0d1f24c7e55b1a61e43d",
+    "state": "ready_for_future_explicitly_authorized_run",
+    "offline_tests_passed": 11,
+    "github_workflow_run_id": "48412982395",
+    "github_workflow_conclusion": "success",
+    "apple_test_request_run_by_this_preparation": false,
+    "schema_version": 1,
+    "new_context_fields": ["startedAtUtc", "completedAtUtc", "clockStatus", "environment", "bundleId", "appleAppId", "endpoint"],
+    "result_format": "sanitized_summary",
+    "raw_response_captured": false,
+    "historical_request_time_inferred": false
+  },
+  "release_boundary": {
+    "native_source_path": "plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift",
+    "internal_checkout_compiled": false,
+    "production_checkout_compiled": false,
+    "architecture_changed_by_this_preparation": false,
+    "payments_changed_by_this_preparation": false,
+    "production_release_authorized": false
+  },
+  "privacy": {
+    "private_screenshots_included": false,
+    "email_bodies_or_addresses_included": false,
+    "private_urls_included": false,
+    "raw_receipts_or_credentials_included": false
+  }
+}

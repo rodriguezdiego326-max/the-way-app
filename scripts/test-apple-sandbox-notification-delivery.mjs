@@ -40,8 +40,32 @@ export async function testDelivery(env,{makeClient=c=>new AppStoreServerAPIClien
  }
  return {status:'delivery_unconfirmed',environment:'Sandbox'};
 }
+const clockValue=now=>{
+ try{const value=now();return Number.isSafeInteger(value)&&value>0&&value<=8640000000000000?value:null;}catch{return null;}
+};
+export async function testDeliveryEvidence(env,{now=Date.now,...dependencies}={}){
+ const started=clockValue(now);
+ let result;
+ if(started===null)result={status:'invalid_clock'};
+ else{
+  // Keep unexpected adapter/clock failures from printing credentials or raw SDK errors.
+  try{result=await testDelivery(env,dependencies);}catch{result={status:'diagnostic_failed'};}
+ }
+ const completed=started===null?null:clockValue(now);
+ const validCompletion=completed!==null&&completed>=started;
+ return {
+  schemaVersion:1,
+  startedAtUtc:started===null?null:new Date(started).toISOString(),
+  completedAtUtc:validCompletion?new Date(completed).toISOString():null,
+  clockStatus:started===null?'invalid_start_clock':validCompletion?'valid':'invalid_completion_clock',
+  environment:'Sandbox',bundleId:'com.rfgforge.solapath',appleAppId:6803636196,
+  endpoint:'https://api.storekit-sandbox.apple.com/inApps/v1/notifications/test',
+  // This is a sanitized diagnostic summary, never the raw Apple HTTP body.
+  resultFormat:'sanitized_summary',rawResponseCaptured:false,result,
+ };
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const r=await testDelivery(process.env);
+ const r=await testDeliveryEvidence(process.env);
  console.log(JSON.stringify(r));
- process.exitCode=r.status==='apple_reported_delivery'?0:1;
+ process.exitCode=r.result.status==='apple_reported_delivery'?0:1;
 }
