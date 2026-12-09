@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { authorizeAskRequest } from "./subscriptionGate.ts";
 
 // ============================================================
 // THE WAY Intelligence — Phase 7 Production Edge Function
@@ -2866,6 +2867,32 @@ Deno.serve(async (req: Request) => {
         message: "Too many requests. Please wait a moment and try again.",
         remaining: rateLimit.remaining,
       }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // Billing restrictions are independently disabled until a validated release.
+    // Always retain pastoral crisis/abuse/emergency support and existing rate limits.
+    const billingAccess = await authorizeAskRequest({
+      enabled: Deno.env.get("SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED") === "true",
+      safetySupport: detectCrisis(request.question) || detectAbuse(request.question) || detectEmergency(request.question),
+      advanced: request.theological_depth === "deep_study",
+      account: verifiedUserId,
+      preview: async () => {
+        const r = await fetch(`${supabaseUrl}/rest/v1/rpc/get_my_membership_preview_status`, {
+          method: "POST", headers: { "apikey": supabaseAnonKey, "Authorization": `Bearer ${callerToken}`, "Content-Type": "application/json" }, body: "{}"
+        });
+        if (!r.ok) throw Error("membership_unavailable");
+        return await r.json();
+      },
+      reserve: async args => {
+        const r = await fetch(`${supabaseUrl}/rest/v1/rpc/billing_reserve_ask`, {
+          method: "POST", headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" }, body: JSON.stringify(args)
+        });
+        if (!r.ok) throw Error("quota_unavailable");
+        return await r.json();
+      },
+    });
+    if (billingAccess !== "allowed") {
+      return new Response(JSON.stringify({error: billingAccess}), {status: billingAccess === "upgrade_required" ? 403 : billingAccess === "limit_reached" ? 429 : 503, headers: {...corsHeaders, "Content-Type":"application/json"}});
     }
 
     const filteredMemories = filterRelevantMemories(request.question, request.relevant_memories);
