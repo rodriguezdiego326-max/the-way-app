@@ -486,9 +486,12 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const detectedAuthor = detectTeacherQuestion(question);
 
+  // Commercial launch candidate: exclude pending-rights sources and bypass
+  // old retrieval cache until its contents can be revalidated against rights metadata.
+  const commercialRightsGate = Deno.env.get('SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED') === 'true' || Deno.env.get('SOLAPATH_PRODUCTION_BILLING_ENABLED') === 'true';
   const cacheKey = await hashRetrievalQuery(question);
   const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-  if (!detectedAuthor) {
+  if (!detectedAuthor && !commercialRightsGate) {
     const nowIso = encodeURIComponent(new Date().toISOString());
     fetch(`${supabaseUrl}/rest/v1/retrieval_cache?expires_at=lte.${nowIso}`, {
       method: "DELETE",
@@ -585,12 +588,13 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
   const rejectedSourceIds: string[] = [];
 
   try {
-    const srcRes = await fetch(`${supabaseUrl}/rest/v1/library_sources?content_status=eq.verified&verified=eq.true&select=id,title,source_type,authority_level,author_id,chapter,section,verified,content_status&order=authority_level.asc&limit=50`, {
+    const srcRes = await fetch(`${supabaseUrl}/rest/v1/library_sources?content_status=eq.verified&verified=eq.true&select=id,title,source_type,authority_level,author_id,chapter,section,verified,content_status,public_domain,copyright_status,license_type&order=authority_level.asc&limit=50`, {
       headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}` },
     });
 
     let sources: Array<Record<string, unknown>> = [];
     if (srcRes.ok) sources = await srcRes.json();
+    if (commercialRightsGate) sources = sources.filter(s => s.public_domain === true && s.copyright_status === 'public_domain' && ['biblical_text','public_domain_text','public_domain_translation'].includes(String(s.license_type)));
 
     let chunks: Array<Record<string, unknown>> = [];
     if (doctrineIds.length > 0) {
@@ -684,7 +688,7 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
     rejected_source_ids: rejectedSourceIds,
   };
 
-  if (!detectedAuthor && citations.length > 0) {
+  if (!commercialRightsGate && !detectedAuthor && citations.length > 0) {
     try {
       await fetch(`${supabaseUrl}/rest/v1/retrieval_cache`, {
         method: "POST",
