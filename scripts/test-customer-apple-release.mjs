@@ -1,0 +1,71 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {readFileSync} from 'node:fs';
+const account='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf7',other='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf8';
+const product='com.rfgforge.solapath.plus.monthly';
+async function harness(patch={}){
+ const f={account,nativeEnabled:false,serverEnabled:false,platform:'ios',claim:{status:'bound',transactionId:'8001',environment:'Production'},purchase:{status:'purchased',transactionId:'8001',signedTransaction:'fixture.purchase.signature'},restored:[{transactionId:'8001',signedTransaction:'fixture.purchase.signature'}],calls:[],...patch};
+ globalThis.__customerRelease=f;
+ const mocks={
+ '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x])}});`,
+ '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:true,plan:'personal_plus'}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
+ };
+ const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
+ const module=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64')+'#'+Math.random());
+ return {module,f};
+}
+test('native release lock blocks purchase and server access even if server is enabled',async()=>{
+ const {module,f}=await harness({serverEnabled:true});
+ assert.deepEqual(await module.loadCustomerBillingStatus(),{enabled:false});
+ await assert.rejects(module.purchaseCustomerMembership(product),/billing_disabled/);
+ assert.deepEqual(f.calls,[]);
+});
+test('server release lock blocks native checkout and restore',async()=>{
+ const {module,f}=await harness({nativeEnabled:true});
+ await assert.rejects(module.purchaseCustomerMembership(product),/billing_disabled/);
+ await assert.rejects(module.restoreCustomerMembership(true),/billing_disabled/);
+ assert.ok(f.calls.every(c=>c[0]==='status'));
+});
+test('exact durable acknowledgement required before native finish',async()=>{
+ const {module,f}=await harness({nativeEnabled:true,serverEnabled:true});
+ assert.equal(await module.purchaseCustomerMembership(product),'verified');
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','purchase','claim','finish']);
+ assert.deepEqual(f.calls.at(-1)[1],{accountToken:account,transactionId:'8001'});
+});
+test('unconfirmed, mismatched, sandbox or cancelled purchase never finishes',async()=>{
+ for(const claim of [{status:'bound',transactionId:'9999',environment:'Production'},{status:'bound',transactionId:'8001',environment:'Sandbox'},{status:'retry'}]){
+  const {module,f}=await harness({nativeEnabled:true,serverEnabled:true,claim});
+  await assert.rejects(module.purchaseCustomerMembership(product),/verification_unconfirmed/);
+  assert.ok(!f.calls.some(c=>c[0]==='finish'));
+ }
+ for(const status of ['cancelled','pending']){
+  const {module,f}=await harness({nativeEnabled:true,serverEnabled:true,purchase:{status}});
+  assert.equal(await module.purchaseCustomerMembership(product),status);
+  assert.ok(!f.calls.some(c=>['claim','finish'].includes(c[0])));
+ }
+});
+test('account switch during verification leaves transaction unfinished',async()=>{
+ const {module,f}=await harness({nativeEnabled:true,serverEnabled:true,switchOnClaim:other});
+ await assert.rejects(module.purchaseCustomerMembership(product),/account_changed/);
+ assert.ok(!f.calls.some(c=>c[0]==='finish'));
+});
+test('restore is explicit; unresolved transactions remain unfinished',async()=>{
+ const {module,f}=await harness({nativeEnabled:true,serverEnabled:true,claim:{status:'retry'}});
+ assert.deepEqual(await module.restoreCustomerMembership(true),{verified:0,unresolved:1});
+ assert.ok(f.calls.some(c=>c[0]==='restore'));
+ assert.ok(!f.calls.some(c=>c[0]==='finish'));
+ const g=await harness({nativeEnabled:true,serverEnabled:true});
+ assert.deepEqual(await g.module.restoreCustomerMembership(false),{verified:1,unresolved:0});
+ assert.ok(!g.f.calls.some(c=>c[0]==='restore'));
+});
+test('native release lock is false and production methods do not weaken sandbox guards',()=>{
+ const source=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+ assert.match(source,/productionCheckoutCompiled = false/);
+ assert.match(source,/SolapathProductionCheckout/);
+ assert.match(source,/app\.environment == \.production/);
+ assert.match(source,/transaction\.environment == \.sandbox/);
+ const purchase=source.slice(source.indexOf('@objc func productionPurchase'),source.indexOf('private func productionSamples'));
+ assert.ok(purchase.indexOf('try await productionAppVerified()')<purchase.indexOf('product.purchase('));
+ assert.doesNotMatch(purchase,/await tx\.finish/);
+});
