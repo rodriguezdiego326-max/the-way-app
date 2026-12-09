@@ -1,0 +1,19 @@
+# Latest locked internal TestFlight candidate — device validation
+Date: December 9, 2026, Central time.
+The app owner reports the latest locked internal build installed and all ten physical-device checks passing. Expected build was 279 or the next available number; exact installed build number, signed IPA and Codemagic build log have not been independently confirmed. The prepared source baseline was c56d8949dc4f073f686d6195c2538bd8dfd2060d; exact installed commit remains unverified.
+## Owner-reported checks
+1. Membership screen and Apple pricing — PASS
+2. English subscription disclosures — PASS
+3. Spanish subscription disclosures — PASS
+4. Manage Apple subscriptions link — PASS
+5. Apple refund link — PASS
+6. Account deletion warning — PASS
+7. Spanish account deletion confirmation — PASS
+8. Checkout and restoration remain disabled — PASS
+9. Family and Church access — PASS
+10. Existing Bible, Ask and Prayer functionality — PASS
+No actual primary-account deletion or real purchase is established by these checks.
+## CI evidence
+Prepared source: application and isolated-security run 48293326748 passed. Subscription entitlement/privacy fixture run 48292334995 passed. Isolated database candidate including privacy SQL and synthetic recovery run 48292292906 passed. These are not production or hosted staging validation.
+## Decision
+Accept reported locked device regression; do not label the exact signed build verified until its identity is confirmed. Keep production and diagnostic checkout disabled. No additional physical build solely to wait for Apple. DTS case 24014448 search on Dec 9 still returns automated acknowledgments only. Genuine signed notification, checkout, lifecycle, licensing, complete premium feature scope, retention approval, independent adult eligibility process and hosted staging remain release blockers. No public submission.
