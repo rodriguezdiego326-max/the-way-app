@@ -40,6 +40,11 @@ test('member preview shows Apple prices, toggles intervals, keeps checkout disab
  assert.equal(button('Yearly').getAttribute('aria-pressed'),'true');
  await act(async()=>button('Manage Apple subscriptions').click());
  assert.deepEqual(fixture.links,['https://apps.apple.com/account/subscriptions']);
+ assert.match(host.textContent,/Deleting your SOLAPATH account does not cancel an Apple subscription/);
+ assert.match(host.textContent,/24 hours before the trial ends/);
+ assert.match(host.textContent,/do not buy again/);
+ await act(async()=>button('Request an Apple refund').click());
+ assert.equal(fixture.links.at(-1),'https://support.apple.com/118223');
  await act(async()=>host.querySelector('[aria-label="Back to profile"]').click());assert.equal(back,1);
  await act(async()=>root.unmount());
 });
@@ -53,6 +58,10 @@ test('Spanish errors are recoverable and do not falsely report access or trial e
  await act(async()=>button('Actualizar detalles de los planes').click());
  assert.match(host.textContent,/Propietario de la aplicación · Acceso completo gratuito/);
  assert.equal(button('Suscripciones próximamente').disabled,true);
+ assert.match(host.textContent,/Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple/);
+ assert.match(host.textContent,/24 horas antes/);
+ assert.match(host.textContent,/no vuelvas a comprar/);
+ assert.ok(button('Solicitar un reembolso a Apple'));
  await act(async()=>root.unmount());
 });
 
