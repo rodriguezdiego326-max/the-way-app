@@ -3,6 +3,7 @@ on:
   push:
     branches: [codex/ios-subscription-release-integration]
     paths:
+      - 'scripts/assemble-subscription-release-db.mjs'
       - 'tests/subscriptions/**/*.sql'
       - 'tests/subscriptions/release-host/**'
       - '.github/workflows/subscription-release-isolated-db.yml'
@@ -17,6 +18,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: supabase/setup-cli@v3
         with:
           version: 2.84.2
@@ -51,16 +55,19 @@ jobs:
           set -euo pipefail
           # Fixed local destination; no linked project or production credentials.
           db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
-          files=(
-            entitlement-storage.sql notification-inbox.sql reconciliation-commit.sql
-            entitlement-refresh-planning.sql entitlement-refresh-queue.sql billing-grace-ledger.sql
-            purchase-ownership-binding.sql authenticated-subscription-api.sql release-host/session.sql
-            release-host/family-memberships.sql release-host/notification-worker-controls.sql
-            release-host/production-worker-rpc.sql release-host/usage-family-api.sql release-host/feature-adult-review.sql
+          package="$RUNNER_TEMP/subscription-db-candidate"
+          node scripts/assemble-subscription-release-db.mjs "$package"
+          node scripts/assemble-subscription-release-db.mjs "$RUNNER_TEMP/subscription-db-repro"
+          for f in candidate.sql emergency-disable.sql manifest.json; do
+            cmp "$package/$f" "$RUNNER_TEMP/subscription-db-repro/$f"
+          done
+          (
+            cd "$package"
+            node --input-type=module -e 'import {readFileSync} from "node:fs"; import {createHash} from "node:crypto"; const m=JSON.parse(readFileSync("manifest.json","utf8")); for(const x of [m.assembled,m.recovery]){if(createHash("sha256").update(readFileSync(x.file)).digest("hex")!==x.sha256)throw Error("digest mismatch");}'
           )
           {
             echo 'BEGIN;'
-            for f in "${files[@]}"; do printf '\\i tests/subscriptions/%s\n' "$f"; done
+            cat "$package/candidate.sql"
             cat <<'SQL'
           do $$
           begin
@@ -159,7 +166,7 @@ jobs:
           update billing_candidate.grace_config set enabled=true where singleton;
           create temp table emergency_observation_snapshot as select * from billing_candidate.observations;
           SQL
-            sed -E '/^[[:space:]]*(begin;|commit;)[[:space:]]*$/Id' tests/subscriptions/release-host/emergency-disable.sql
+            sed -E '/^[[:space:]]*(begin;|commit;)[[:space:]]*$/Id' "$package/emergency-disable.sql"
             cat <<'SQL'
           do $$
           begin
@@ -179,3 +186,12 @@ jobs:
             cd "$work"
             supabase stop --no-backup
           fi
+
+      - name: Retain tested candidate only after successful validation and cleanup
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-subscription-db-candidate
+          path: ${{ runner.temp }}/subscription-db-candidate/
+          if-no-files-found: error
+          retention-days: 14
