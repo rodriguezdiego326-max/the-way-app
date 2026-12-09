@@ -1,0 +1,30 @@
+name: SOLAPATH hosted sandbox notification smoke
+on:
+  push:
+    branches: [codex/ios-subscription-hosted-sandbox-notifications]
+    paths: ['.github/workflows/apple-sandbox-notification-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check live endpoint rejects unsupported and forged requests
+        shell: bash
+        run: |
+          set -eu
+          url='https://tmdozaxdvammarxsxjai.supabase.co/functions/v1/apple-sandbox-notifications'
+          check() {
+            expected="$1"; shift
+            actual="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$@" "$url")"
+            printf 'Expected HTTP %s, observed HTTP %s\n' "$expected" "$actual"
+            test "$actual" = "$expected"
+          }
+          check 405 -X GET
+          check 415 -X POST -H 'Content-Type: text/plain' --data 'invalid'
+          check 400 -H 'Content-Type: application/json' --data '{"signedPayload":"bad"}'
+          check 400 -H 'Content-Type: application/json' --data '{"signedPayload":"eyJhbGciOiJFUzI1NiIsIng1YyI6W119.eyJub3RpZmljYXRpb25UeXBlIjoiVEVTVCJ9.YWJj"}'
+          python3 -c 'print("x"*65537)' > /tmp/apple-probe-oversize
+          check 413 -H 'Content-Type: application/json' --data-binary @/tmp/apple-probe-oversize
