@@ -1,0 +1,24 @@
+name: SOLAPATH locked subscription native compile
+on:
+  push:
+    branches: [codex/ios-subscription-release-integration]
+    paths:
+      - 'plugins/apple-subscriptions/**'
+      - '.github/workflows/subscription-native-release-compile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-compile:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify disabled build marker and compile native plugin for simulator
+        working-directory: plugins/apple-subscriptions
+        run: |
+          set -euo pipefail
+          grep -F 'private let productionCheckoutCompiled = false' ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift
+          xcodebuild -version
+          xcodebuild -list
+          xcodebuild -scheme AppleSubscriptions -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
