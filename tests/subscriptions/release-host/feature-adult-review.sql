@@ -93,6 +93,10 @@ begin
  if p_decision='revoked' then
   if req.state<>'approved' then return false; end if;
   delete from billing_candidate.family_adult_eligibility a where a.membership_id=p_membership and a.account_id=req.account_id;
+  -- Explicit eligibility withdrawal/revocation also terminates associated seat consent.
+  update billing_candidate.family_seats s set state='revoked',revoked_at=clock_timestamp()
+  where s.state in ('pending','accepted') and ((s.purchaser_membership_id=p_membership and s.purchaser_id=req.account_id)
+   or (s.recipient_membership_id=p_membership and s.recipient_id=req.account_id));
  else
   if req.state<>'pending' or not exists(select 1 from public.family_account_memberships m where m.id=p_membership and m.profile_id=req.account_id) then return false; end if;
   if p_decision='approved' then
@@ -113,6 +117,10 @@ begin
  where membership_id=p_membership and account_id=actor and state in ('pending','approved');
  if not found then return false; end if;
  delete from billing_candidate.family_adult_eligibility a where a.membership_id=p_membership and a.account_id=actor;
+ -- Explicit eligibility withdrawal/revocation also terminates associated seat consent.
+ update billing_candidate.family_seats s set state='revoked',revoked_at=clock_timestamp()
+ where s.state in ('pending','accepted') and ((s.purchaser_membership_id=p_membership and s.purchaser_id=actor)
+  or (s.recipient_membership_id=p_membership and s.recipient_id=actor));
  return true;
 end; $$;
 -- Private functions intentionally require verified actor and active session.
