@@ -1,0 +1,61 @@
+name: SOLAPATH isolated subscription release database
+on:
+  push:
+    branches: [codex/ios-subscription-release-integration]
+    paths:
+      - 'tests/subscriptions/**/*.sql'
+      - 'tests/subscriptions/release-host/**'
+      - '.github/workflows/subscription-release-isolated-db.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start and replay disposable local Supabase
+        run: |
+          set -euo pipefail
+          supabase start
+          supabase db reset --local --no-seed
+      - name: Apply all candidate modules in one local transaction; validate and roll back
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Fixed local destination; no linked project or production credentials.
+          db='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          files=(
+            entitlement-storage.sql notification-inbox.sql reconciliation-commit.sql
+            entitlement-refresh-planning.sql entitlement-refresh-queue.sql billing-grace-ledger.sql
+            purchase-ownership-binding.sql authenticated-subscription-api.sql release-host/session.sql
+            release-host/family-memberships.sql release-host/notification-worker-controls.sql
+            release-host/production-worker-rpc.sql release-host/usage-family-api.sql
+          )
+          {
+            echo 'BEGIN;'
+            for f in "${files[@]}"; do printf '\\i tests/subscriptions/%s\n' "$f"; done
+            cat <<'SQL'
+          do $$
+          begin
+            if billing_candidate.release_enabled() then raise exception 'billing enabled'; end if;
+            if exists(select 1 from billing_candidate.grace_config where enabled) then raise exception 'grace enabled'; end if;
+            if exists(select 1 from billing_candidate.observations) then raise exception 'unexpected initial observations'; end if;
+            if exists(select 1 from billing_candidate.family_adult_eligibility) then raise exception 'unexpected adult attestations'; end if;
+            if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='billing_candidate' and c.relkind='r' and not c.relrowsecurity) then raise exception 'missing RLS'; end if;
+            if has_schema_privilege('anon','billing_candidate','USAGE') or has_schema_privilege('authenticated','billing_candidate','USAGE') then raise exception 'private schema accessible'; end if;
+            if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'billing\_%' escape '\' and (p.prosecdef or has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or not has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'unsafe public billing bridge'; end if;
+            if has_table_privilege('service_role','billing_candidate.daily_usage','SELECT,INSERT,UPDATE,DELETE') then raise exception 'direct service table access'; end if;
+          end $$;
+          set local role service_role;
+          select public.billing_release_enabled() as billing_enabled;
+          select public.billing_enqueue_refresh() as refresh_count;
+          select public.billing_reserve_ask(null,false,false,false) as quota_state;
+          reset role;
+          ROLLBACK;
+          SQL
+          } | psql "$db" -X -v ON_ERROR_STOP=1
