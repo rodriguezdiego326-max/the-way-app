@@ -19,7 +19,9 @@ create view billing_candidate.family_membership_authoritative with (security_inv
 revoke all on billing_candidate.family_membership_authoritative from public,anon,authenticated,service_role;
 create table billing_candidate.family_seats (
  invitation_id uuid primary key default gen_random_uuid(),
- family_id uuid not null, purchaser_id uuid not null, recipient_id uuid not null,
+ family_id uuid not null,
+ purchaser_id uuid not null references public.profiles(id) on delete cascade,
+ recipient_id uuid not null references public.profiles(id) on delete cascade,
  purchaser_membership_id uuid not null, recipient_membership_id uuid not null,
  state text not null check(state in ('pending','accepted','revoked')),
  created_at timestamptz not null default clock_timestamp(),
