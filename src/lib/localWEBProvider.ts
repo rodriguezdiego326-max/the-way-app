@@ -45,12 +45,14 @@ async function loadBook(book: string): Promise<WEBBookData> {
   if (!fileKey) throw new Error(`Unknown Bible book: ${book}`);
 
   const data = await fetchJsonAsset<WEBBookData>(`bible/web/${fileKey}.json`);
+  if (data.translation !== 'WEB') throw new Error('Bible asset translation mismatch');
   bookCache.set(book, data);
   return data;
 }
 
 export const localWEBProvider: BibleProvider = {
   async getChapter(translation: BibleTranslation, book: string, chapter: number): Promise<BibleChapter> {
+    if (translation !== 'WEB') throw new Error('Unsupported Bible translation for provider');
     const data = await loadBook(book);
     const ch = data.chapters.find((c) => c.chapter === chapter);
     if (!ch) throw new Error(`Chapter ${chapter} not found in ${book}`);
