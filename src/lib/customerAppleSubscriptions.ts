@@ -28,7 +28,8 @@ async function sameAccount(account: string) {
   if (s.user.id !== account) throw new Error('account_changed');
   return s;
 }
-async function request(account: string, body: { action: 'status' } | { action: 'claim'; signedTransaction: string }) {
+type FamilySeatAction = {action:'family_list'} | {action:'family_invite';familyId:string;recipientId:string} | {action:'family_accept'|'family_revoke';invitationId:string};
+async function request(account: string, body: { action: 'status' } | { action: 'claim'; signedTransaction: string } | FamilySeatAction) {
   const s = await sameAccount(account);
   const { data, error } = await supabase.functions.invoke('apple-subscription-production', { body, headers: { Authorization: 'Bearer ' + s.access_token } });
   if (error) throw new Error('billing_unavailable');
@@ -84,4 +85,31 @@ export async function restoreCustomerMembership(explicitRestore: boolean): Promi
     }
     return { verified, unresolved };
   } finally { busy = false; }
+}
+
+export type CustomerFamilySeat = {invitation_id:string;family_id:string;purchaser_id:string;recipient_id:string;state:'pending'|'accepted';expires_at:string};
+export async function listCustomerFamilySeats(): Promise<CustomerFamilySeat[]> {
+  const account = (await session()).user.id;
+  await requireEnabled(account);
+  const data=await request(account,{action:'family_list'});
+  if(data?.status!=='ok'||!Array.isArray(data.result)||data.result.length>10)throw Error('family_seats_unavailable');
+  const rows:unknown[]=data.result;
+  return rows.map(row=>{
+    if(!row||typeof row!=='object')throw Error('invalid_seat');
+    const r=row as CustomerFamilySeat;
+    if(![r.invitation_id,r.family_id,r.purchaser_id,r.recipient_id].every(uuid)||
+      (r.purchaser_id!==account&&r.recipient_id!==account)||!['pending','accepted'].includes(r.state)||
+      typeof r.expires_at!=='string'||!Number.isFinite(Date.parse(r.expires_at)))throw Error('invalid_seat');
+    return r;
+  });
+}
+export async function manageCustomerFamilySeat(action:Exclude<FamilySeatAction,{action:'family_list'}>):Promise<boolean>{
+  const account=(await session()).user.id;
+  await requireEnabled(account);
+  if(action.action==='family_invite'){
+    if(!uuid(action.familyId)||!uuid(action.recipientId)||action.recipientId===account)throw Error('invalid_seat_request');
+  }else if(!uuid(action.invitationId))throw Error('invalid_seat_request');
+  const data=await request(account,action);
+  if(data?.status!=='ok')throw Error('family_seats_unavailable');
+  return action.action==='family_invite'?uuid(data.result):data.result===true;
 }
