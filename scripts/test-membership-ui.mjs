@@ -79,3 +79,14 @@ test('both purchase actions remain unavailable until billing release status is e
  assert.equal(button('Restore purchases — coming soon').disabled,true);
  await act(async()=>root.unmount());
 });
+
+test('account deletion subscription disclosure remains bilingual and optional',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync('src/screens/PrivacyCenterScreen.tsx','utf8');
+ assert.match(source,/Deleting your SOLAPATH account does not cancel an Apple subscription/);
+ assert.match(source,/Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple/);
+ assert.match(source,/https:\/\/apps\.apple\.com\/account\/subscriptions/);
+ assert.match(source,/You can continue deleting your account without cancelling or waiting for expiration/);
+ assert.match(source,/const confirmWord = es \? 'ELIMINAR' : 'DELETE'/);
+ assert.match(source,/disabled=\{deleteConfirm !== confirmWord \|\| deleting\}/);
+});
