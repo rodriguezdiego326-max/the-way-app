@@ -9,7 +9,7 @@ create table auth.users(id uuid primary key,banned_until timestamptz,deleted_at 
 create table auth.sessions(id uuid primary key,user_id uuid references auth.users,not_after timestamptz);
 create table public.profiles(id uuid primary key references auth.users);
 create table public.family_account_memberships(id uuid primary key,family_profile_id uuid not null,profile_id uuid not null unique references public.profiles,role text not null check(role in ('OWNER','ADULT')),unique(family_profile_id,profile_id));`);
-for(const p of ['entitlement-storage.sql','notification-inbox.sql','reconciliation-commit.sql','entitlement-refresh-planning.sql','entitlement-refresh-queue.sql','billing-grace-ledger.sql','purchase-ownership-binding.sql','authenticated-subscription-api.sql','release-host/session.sql','release-host/family-memberships.sql'])await db.exec(readFileSync(new URL(p,import.meta.url),'utf8'));
+for(const p of ['entitlement-storage.sql','notification-inbox.sql','reconciliation-commit.sql','entitlement-refresh-planning.sql','entitlement-refresh-queue.sql','billing-grace-ledger.sql','purchase-ownership-binding.sql','authenticated-subscription-api.sql','release-host/session.sql','release-host/family-memberships.sql','release-host/notification-worker-controls.sql','release-host/production-worker-rpc.sql'])await db.exec(readFileSync(new URL(p,import.meta.url),'utf8'));
 after(()=>db.close());
 const id=n=>'bb60bd46-25f0-4baa-abe0-'+String(n).padStart(12,'0');
 const owner=id(1),recipient=id(2),family=id(3),session=id(4),m1=id(5),m2=id(6),now=Date.now(),iso=t=>new Date(t).toISOString();
@@ -57,4 +57,27 @@ test('private attestation and session bridge cannot be used directly by ordinary
   await assert.rejects(rpc('select * from billing_candidate.family_membership_authoritative',[],role),/permission denied/);
  }
  for(const role of ['anon','authenticated','service_role'])await assert.rejects(rpc('delete from billing_candidate.family_adult_eligibility',[],role),/permission denied/);
+});
+
+test('production worker controls respect release gate and quarantine unknown ownership',async()=>{
+ await db.exec('update billing_candidate.purchase_binding_config set enabled=false');
+ assert.equal((await rpc('select public.billing_enqueue_refresh() n'))[0].n,0);
+ assert.equal((await rpc('select * from public.billing_claim_refresh()')).length,0);
+ assert.equal((await rpc('select * from public.billing_claim_notification()')).length,0);
+ const args=[id(88),'a'.repeat(64),iso(now-1000),'DID_RENEW','reconcile','9999','8888'];
+ const sql='select public.billing_record_notification($1,$2,$3,$4,$5,$6,$7) r';
+ assert.equal((await rpc(sql,args))[0].r,'unknown');
+ await db.exec('update billing_candidate.purchase_binding_config set enabled=true');
+ assert.equal((await rpc(sql,args))[0].r,'stored');
+ assert.equal((await rpc(sql,args))[0].r,'already_stored');
+ const j=(await rpc('select * from public.billing_claim_notification()'))[0];
+ assert.equal(j.notification_id,id(88));
+ assert.equal((await rpc('select public.billing_lookup_bound_owner($1) owner',['9999']))[0].owner,null);
+ assert.equal((await rpc('select public.billing_fail_notification($1,$2,$3) ok',[j.notification_id,j.lease_token,'unbound']))[0].ok,true);
+ assert.equal((await rpc('select * from public.billing_claim_notification()')).length,0);
+ assert.equal((await db.query('select reason from billing_candidate.notification_review')).rows[0].reason,'unbound');
+ for(const role of ['anon','authenticated']){
+  await assert.rejects(rpc('select * from public.billing_claim_notification()',[],role),/permission denied/);
+  await assert.rejects(rpc('select public.billing_enqueue_refresh()',[],role),/permission denied/);
+ }
 });
