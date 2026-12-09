@@ -14,7 +14,7 @@ create function public.billing_enqueue_refresh()
 returns integer language sql security invoker set search_path='' as $$ select case when billing_candidate.release_enabled() then billing_candidate.enqueue_refresh_jobs(50) else 0 end $$;
 create function public.billing_claim_refresh()
 returns table(original_transaction_id text,account_id uuid,lease_token uuid,attempts integer)
-language plpgsql security invoker set search_path='' as $ begin if not billing_candidate.release_enabled() then return; end if; return query select * from billing_candidate.claim_refresh_job(); end; $;
+language plpgsql security invoker set search_path='' as $$ begin if not billing_candidate.release_enabled() then return; end if; return query select * from billing_candidate.claim_refresh_job(); end; $$;
 create function public.billing_fail_refresh(p_original text,p_lease uuid,p_review boolean,p_retry_seconds integer)
 returns boolean language sql security invoker set search_path='' as $$ select billing_candidate.fail_refresh_job(p_original,p_lease,p_review,p_retry_seconds) $$;
 create function public.billing_commit_notification(p_id uuid,p_lease uuid,p_original text,p_account uuid,p_transaction text,p_observed timestamptz,p_signed timestamptz,p_product text,p_status integer,p_expires timestamptz,p_eligible boolean,p_renewal_signed timestamptz default null,p_grace_expires timestamptz default null,p_paid boolean default null)
