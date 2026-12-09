@@ -32,8 +32,9 @@ function getProvider(translation: BibleTranslation) {
     case 'RV1909':
       return localRV1909Provider;
     case 'WEB':
-    default:
       return localWEBProvider;
+    default:
+      throw new Error('Bible translation is not available');
   }
 }
 
