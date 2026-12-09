@@ -17,6 +17,7 @@ function harness(fetchVerses, parsed = {book:'Psalm',chapter:119,verseStart:1,ve
     '@/lib/bibleEngine': {fetchVerses},
     '@/lib/bibleTypes': {getBookDisplayName: x => x},
     '@/lib/utils': {vibrate: () => {}},
+    '@/lib/i18n': {useLanguage: () => ({language:'en',t: value => value})},
   };
   const context = vm.createContext({exports:{},require: name => dependencies[name]});
   vm.runInContext(code,context);
