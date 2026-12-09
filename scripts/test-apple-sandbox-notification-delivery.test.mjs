@@ -33,3 +33,12 @@ test('unconfirmed delivery stops after eight status queries',async()=>{
  const result=await testDelivery(env,{pause:async()=>{},makeClient:()=>({requestTestNotification:async()=>({testNotificationToken:'private-token'}),getTestNotificationStatus:async()=>{count++;return {sendAttempts:[]};}})});
  assert.equal(count,8);assert.equal(result.status,'delivery_unconfirmed');
 });
+
+test('Apple URL-not-found error is distinguished without exposing arbitrary messages',async()=>{
+ const result=await testDelivery(env,{makeClient:()=>({requestTestNotification:async()=>{throw {httpStatusCode:404,apiError:4040007,errorMessage:'private token or response'};}})});
+ assert.deepEqual(result,{status:'request_failed',httpStatus:404,appleErrorCode:4040007,reason:'notification_url_not_found'});
+});
+test('arbitrary error values cannot leak into diagnostic output',async()=>{
+ const result=await testDelivery(env,{makeClient:()=>({requestTestNotification:async()=>{throw {httpStatusCode:404,apiError:env.SOLAPATH_IAP_PRIVATE_KEY,errorMessage:'secret'};}})});
+ assert.deepEqual(result,{status:'request_failed',httpStatus:404});
+});
