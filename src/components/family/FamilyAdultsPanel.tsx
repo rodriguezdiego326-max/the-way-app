@@ -12,6 +12,7 @@ import {
 import CircleConfirmDialog from '@/components/circle/CircleConfirmDialog';
 import FamilyPendingInvitations from '@/components/family/FamilyPendingInvitations';
 import { useLanguage } from '@/lib/i18n';
+import FamilySubscriptionSeats from '@/components/family/FamilySubscriptionSeats';
 
 interface FamilyAdultsPanelProps {
   familyProfileId: string;
@@ -144,6 +145,8 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
           })}
         </div>
       )}
+
+      {!loading && !loadFailed && self && accountId && <FamilySubscriptionSeats key={`${familyProfileId}:${accountId}`} familyId={familyProfileId} accountId={accountId} adults={adults} isOwner={isOwner} />}
 
       {!loading && !loadFailed && isOwner && (
         <FamilyPendingInvitations familyProfileId={familyProfileId} familyName={familyName} />
