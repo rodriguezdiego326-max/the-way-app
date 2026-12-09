@@ -16,9 +16,9 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: 2.84.2
       - name: Start disposable local Supabase
         run: supabase start
       - name: Replay local migrations
