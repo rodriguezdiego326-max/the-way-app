@@ -177,6 +177,52 @@ jobs:
           SQL
           } | psql "$db" -X -v ON_ERROR_STOP=1
 
+      - name: Restore synthetic subscription ledger after clean local replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
+          work="$RUNNER_TEMP/solapath-subscription-db"
+          package="$RUNNER_TEMP/subscription-db-candidate"
+          container='supabase_db_solapath-subscription-db'
+          dump="$(mktemp "$RUNNER_TEMP/solapath-ledger.XXXXXX")"
+          trap 'rm -f "$dump"' EXIT
+          # This database is initialized in this workflow; no live data or credentials.
+          test "$(psql "$db" -XqAt -v ON_ERROR_STOP=1 -c "select to_regnamespace('billing_candidate') is null")" = t
+          { echo 'BEGIN;'; cat "$package/candidate.sql"; echo 'COMMIT;'; } | psql "$db" -X -v ON_ERROR_STOP=1
+          psql "$db" -X -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          declare t timestamptz:=statement_timestamp();
+          begin
+            if billing_candidate.release_enabled() then raise exception 'unsafe backup fixture'; end if;
+            if billing_candidate.record_observation('991001','f0000000-0000-4000-8000-000000000011','991002',t,t,'com.rfgforge.solapath.plus.monthly',1,t+interval '1 day',true,'Production') is distinct from 'stored' then raise exception 'backup fixture failed'; end if;
+            if billing_candidate.record_observation('991003','f0000000-0000-4000-8000-000000000012','991004',t,t,'com.rfgforge.solapath.family.annual',5,t+interval '1 day',false,'Production') is distinct from 'stored' then raise exception 'revoked fixture failed'; end if;
+          end $$;
+          SQL
+          fingerprint() {
+            psql "$db" -XqAt -v ON_ERROR_STOP=1 -c "select jsonb_build_object('lineages',(select jsonb_agg(to_jsonb(l) order by original_transaction_id) from billing_candidate.lineages l),'owners',(select jsonb_agg(to_jsonb(o) order by transaction_id) from billing_candidate.transaction_owners o),'observations',(select jsonb_agg(to_jsonb(o) order by original_transaction_id,observed_at) from billing_candidate.observations o))" | sha256sum | cut -d' ' -f1
+          }
+          before="$(fingerprint)"
+          docker exec "$container" pg_dump -U postgres -d postgres --data-only --format=custom \
+            --table=billing_candidate.lineages --table=billing_candidate.transaction_owners --table=billing_candidate.observations > "$dump"
+          test -s "$dump"
+          # Reset only the local stack and install exactly the same candidate.
+          (cd "$work"; supabase db reset --local --no-seed)
+          { echo 'BEGIN;'; cat "$package/candidate.sql"; echo 'COMMIT;'; } | psql "$db" -X -v ON_ERROR_STOP=1
+          test "$(psql "$db" -XqAt -v ON_ERROR_STOP=1 -c 'select count(*) from billing_candidate.observations')" = 0
+          docker exec -i "$container" pg_restore -U postgres -d postgres --data-only --single-transaction --exit-on-error < "$dump"
+          test "$(fingerprint)" = "$before"
+          psql "$db" -X -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if billing_candidate.release_enabled() or exists(select 1 from billing_candidate.grace_config where enabled) or exists(select 1 from billing_candidate.feature_enforcement_config where enabled) then raise exception 'recovery enabled billing'; end if;
+            if (select count(*) from billing_candidate.observations)<>2 then raise exception 'recovery count mismatch'; end if;
+            if billing_candidate.resolve_purchaser('f0000000-0000-4000-8000-000000000012') is distinct from 'free' then raise exception 'revoked access restored'; end if;
+            if has_schema_privilege('authenticated','billing_candidate','USAGE') or has_schema_privilege('anon','billing_candidate','USAGE') then raise exception 'recovery exposed private schema'; end if;
+          end $$;
+          SQL
+          echo 'Synthetic ledger backup and restore fingerprint matched; billing remains disabled.'
+
       - name: Stop disposable local stack
         if: always()
         shell: bash
