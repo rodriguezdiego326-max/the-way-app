@@ -1,5 +1,5 @@
 /** OFFLINE CANDIDATE. No scheduler, deployment, or production API calls in tests. */
-import { reconcileBoundPurchaser, type Observation } from './reconciliation-worker';
+import { reconcileBoundPurchaser, type Observation, type GraceDependencies } from './reconciliation-worker';
 import type { createAppleServerAdapter } from './apple-server-adapter';
 type AppleAdapter=Pick<ReturnType<typeof createAppleServerAdapter>,'environment'|'appAppleId'|'getAllSubscriptionStatuses'|'verifyAndDecodeTransaction'>;
 export type RefreshJob={originalTransactionId:string;accountId:string;leaseToken:string;attempts:number};
@@ -11,7 +11,7 @@ export type RefreshQueue={
 const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
 const valid=(j:RefreshJob)=>!!j&&typeof j.originalTransactionId==='string'&&/^[0-9]{1,30}$/.test(j.originalTransactionId)&&uuid(j.accountId)&&uuid(j.leaseToken)&&Number.isSafeInteger(j.attempts)&&j.attempts>=1&&j.attempts<=8;
 type Result={status:'drained'|'batch_limit'|'retry'|'review'|'queue_unavailable'|'invalid_configuration';claimed:number;committed:number};
-export async function runRefreshBatch(apple:AppleAdapter,queue:RefreshQueue,{limit=10,now=Date.now}:{limit?:number;now?:()=>number}={}):Promise<Result>{
+export async function runRefreshBatch(apple:AppleAdapter,queue:RefreshQueue,{limit=10,now=Date.now,grace}:{limit?:number;now?:()=>number;grace?:GraceDependencies}={}):Promise<Result>{
  let claimed=0,committed=0;
  const result=(status:Result['status']):Result=>({status,claimed,committed});
  if(apple.environment!=='Production'||apple.appAppleId!==6803636196||!Number.isSafeInteger(limit)||limit<1||limit>10)return result('invalid_configuration');
@@ -23,7 +23,7 @@ export async function runRefreshBatch(apple:AppleAdapter,queue:RefreshQueue,{lim
   if(!valid(job))return result('queue_unavailable');
   claimed++;
   const verdict=await reconcileBoundPurchaser(job.originalTransactionId,job.accountId,{
-   appAppleId:apple.appAppleId,now,
+   appAppleId:apple.appAppleId,now,grace,
    getAllSubscriptionStatuses:original=>apple.getAllSubscriptionStatuses(original),
    verifyTransaction:jws=>apple.verifyAndDecodeTransaction(jws),
    commit:observation=>queue.commit(job!,observation)
