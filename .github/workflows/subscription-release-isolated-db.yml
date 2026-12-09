@@ -225,6 +225,18 @@ jobs:
           printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const h=JSON.parse(s);if(h.billing_enabled!==false||Object.entries(h).some(([k,v])=>k!=="billing_enabled"&&v!==0))throw Error("unexpected recovery health");})'
           echo 'Synthetic ledger backup and restore fingerprint matched; billing remains disabled.'
 
+      - name: Validate separate direct Library commercial read candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
+          {
+            echo 'BEGIN;'
+            cat tests/subscriptions/release-host/direct-library-rights.sql
+            cat tests/subscriptions/direct-library-rights-checks.sql
+            echo 'ROLLBACK;'
+          } | psql "$db" -X -v ON_ERROR_STOP=1
+
       - name: Stop disposable local stack
         if: always()
         shell: bash
