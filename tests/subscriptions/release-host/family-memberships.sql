@@ -15,7 +15,8 @@ create view billing_candidate.family_membership_authoritative with (security_inv
  select m.family_profile_id as family_id,m.profile_id as account_id,m.id as membership_id,m.role,true as adult_eligible
  from public.family_account_memberships m
  join billing_candidate.family_adult_eligibility a on a.membership_id=m.id and a.account_id=m.profile_id
- where a.expires_at>statement_timestamp() and a.verified_at<=statement_timestamp();
+ where a.expires_at>statement_timestamp() and a.verified_at<=statement_timestamp()
+ and exists(select 1 from auth.users u where u.id=m.profile_id and u.deleted_at is null and (u.banned_until is null or u.banned_until<=statement_timestamp()));
 revoke all on billing_candidate.family_membership_authoritative from public,anon,authenticated,service_role;
 create table billing_candidate.family_seats (
  invitation_id uuid primary key default gen_random_uuid(),
