@@ -49,3 +49,20 @@ test('public database bridges require service role and use invoker rights',async
  const rows=(await db.query("select prosecdef from pg_proc where proname in ('billing_release_enabled','billing_resolve_purchaser','billing_bind_purchase')")).rows;
  assert.equal(rows.length,3);assert.ok(rows.every(r=>!r.prosecdef));
 });
+
+test('family action identity comes from verified session and rejects extra actor fields',async()=>{
+ const f=fixture(),calls=[];
+ f.deps.family=async(a,action)=>{calls.push([a,action]);return action.action==='family_list'?[]:true;};
+ f.deps.enabled=async()=>true;
+ const h=make(f.deps),invite={action:'family_invite',familyId:other,recipientId:other};
+ assert.equal((await h(request({...invite,actorId:other}))).status,400);
+ assert.equal((await h(request({action:'family_accept',invitationId:'bad'}))).status,400);
+ assert.equal((await h(request({action:'family_list'},'invalid'))).status,401);
+ assert.equal((await h(request(invite))).status,200);
+ assert.deepEqual(calls,[[uid,invite]]);
+ assert.equal((await h(request({action:'family_accept',invitationId:uid},'other'))).status,200);
+ assert.equal(calls.at(-1)[0],other);
+ f.deps.enabled=async()=>false;
+ assert.equal((await h(request({action:'family_list'}))).status,403);
+ assert.equal((await h(request({action:'family_revoke',invitationId:uid}))).status,200);
+});
