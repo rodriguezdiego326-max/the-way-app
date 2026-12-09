@@ -44,6 +44,13 @@ begin
 end $$;
 reset role;
 update public.source_chunks set text='Synthetic changed chunk' where id='f0000000-0000-4000-8000-000000000203';
+set local role authenticated;
+do $$
+begin
+ if (select count(*) from public.library_sources where id='f0000000-0000-4000-8000-000000000201')<>1 then raise exception 'parent approval unexpectedly lost'; end if;
+ if exists(select 1 from public.source_chunks where id='f0000000-0000-4000-8000-000000000203') then raise exception 'changed chunk exposed despite unchanged parent'; end if;
+end $$;
+reset role;
 update billing_candidate.library_read_clearances set expires_at=statement_timestamp()-interval '1 second' where kind='source';
 set local role authenticated;
 do $$
