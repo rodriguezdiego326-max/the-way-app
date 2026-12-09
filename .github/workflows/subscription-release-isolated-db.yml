@@ -75,11 +75,41 @@ jobs:
             if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'billing\_%' escape '\' and (p.prosecdef or has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or not has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'unsafe public billing bridge'; end if;
             if has_table_privilege('service_role','billing_candidate.daily_usage','SELECT,INSERT,UPDATE,DELETE') then raise exception 'direct service table access'; end if;
           end $$;
+          -- Test the actual disabled bridge and synthetic ledger transitions.
+          -- These fixtures exist only inside the disposable transaction.
           set local role service_role;
-          select public.billing_release_enabled() as billing_enabled;
+          do $$
+          begin
+            if public.billing_release_enabled() is distinct from false then raise exception 'release bridge not disabled'; end if;
+            if public.billing_resolve_purchaser(null) is not null then raise exception 'disabled bridge exposed entitlement'; end if;
+            if public.billing_reserve_ask(null,false,false,false) is distinct from 'disabled' then raise exception 'disabled quota guard changed'; end if;
+          end $$;
           select public.billing_enqueue_refresh() as refresh_count;
-          select public.billing_reserve_ask(null,false,false,false) as quota_state;
           reset role;
+          do $$
+          declare
+            a uuid := 'f0000000-0000-4000-8000-000000000001';
+            b uuid := 'f0000000-0000-4000-8000-000000000002';
+            t timestamptz := statement_timestamp();
+            plus_id text := 'com.rfgforge.solapath.plus.monthly';
+            family_id text := 'com.rfgforge.solapath.family.annual';
+          begin
+            if billing_candidate.resolve_purchaser(a) is distinct from 'free' then raise exception 'unknown account not free'; end if;
+            if billing_candidate.record_observation('990001',a,'990001',t-interval '2 minutes',t-interval '2 minutes',plus_id,1,t+interval '1 day',true,'Production') is distinct from 'stored' then raise exception 'synthetic plus fixture rejected'; end if;
+            if billing_candidate.resolve_purchaser(a) is distinct from 'personal_plus' then raise exception 'plus entitlement missing'; end if;
+            if billing_candidate.resolve_purchaser(b) is distinct from 'free' then raise exception 'cross-account access'; end if;
+            if billing_candidate.record_observation('990001',b,'990003',t-interval '1 minute',t-interval '1 minute',plus_id,1,t+interval '1 day',true,'Production') is distinct from 'ownership_conflict' then raise exception 'cross-account ownership accepted'; end if;
+            if billing_candidate.record_observation('990002',a,'990002',t-interval '2 minutes',t-interval '2 minutes',family_id,1,t+interval '1 day',true,'Production') is distinct from 'stored' then raise exception 'synthetic family fixture rejected'; end if;
+            if billing_candidate.resolve_purchaser(a) is distinct from 'family' then raise exception 'family priority missing'; end if;
+            if billing_candidate.record_observation('990002',a,'990002',t-interval '1 minute',t-interval '1 minute',family_id,5,t+interval '1 day',false,'Production') is distinct from 'stored' then raise exception 'revocation fixture rejected'; end if;
+            if billing_candidate.resolve_purchaser(a) is distinct from 'personal_plus' then raise exception 'revoked family access retained'; end if;
+            if billing_candidate.record_observation('990001',a,'990001',t-interval '30 seconds',t-interval '30 seconds',plus_id,2,t-interval '1 minute',false,'Production') is distinct from 'stored' then raise exception 'expiry fixture rejected'; end if;
+            if billing_candidate.resolve_purchaser(a) is distinct from 'free' then raise exception 'expired plus access retained'; end if;
+            if billing_candidate.record_observation('990001',a,'990001',t-interval '2 minutes',t-interval '2 minutes',plus_id,1,t+interval '1 day',true,'Production') is distinct from 'stale' then raise exception 'stale purchase replay accepted'; end if;
+            if billing_candidate.resolve_shared_family(b) is not null then raise exception 'unverified shared seat granted'; end if;
+            if public.billing_release_enabled() is distinct from false then raise exception 'fixture activated public billing'; end if;
+            if exists(select 1 from billing_candidate.daily_usage) then raise exception 'disabled quota consumed usage'; end if;
+          end $$;
           ROLLBACK;
           SQL
           } | psql "$db" -X -v ON_ERROR_STOP=1
