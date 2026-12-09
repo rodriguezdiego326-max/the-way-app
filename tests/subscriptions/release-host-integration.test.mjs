@@ -4,12 +4,27 @@ import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 const db=new PGlite();
 await db.exec(`create role anon;create role authenticated;create role service_role;
-create schema auth;
+create schema auth;create schema private;
+create function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $;
+create function auth.jwt() returns jsonb language sql stable as $ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $;
+grant usage on schema auth,private to authenticated;
 create table auth.users(id uuid primary key,banned_until timestamptz,deleted_at timestamptz);
 create table auth.sessions(id uuid primary key,user_id uuid references auth.users,not_after timestamptz);
 create table public.profiles(id uuid primary key references auth.users);
-create table public.family_account_memberships(id uuid primary key,family_profile_id uuid not null,profile_id uuid not null unique references public.profiles,role text not null check(role in ('OWNER','ADULT')),unique(family_profile_id,profile_id));`);
-for(const p of ['entitlement-storage.sql','notification-inbox.sql','reconciliation-commit.sql','entitlement-refresh-planning.sql','entitlement-refresh-queue.sql','billing-grace-ledger.sql','purchase-ownership-binding.sql','authenticated-subscription-api.sql','release-host/session.sql','release-host/family-memberships.sql','release-host/notification-worker-controls.sql','release-host/production-worker-rpc.sql','release-host/usage-family-api.sql'])await db.exec(readFileSync(new URL(p,import.meta.url),'utf8'));
+create table public.family_account_memberships(id uuid primary key,family_profile_id uuid not null,profile_id uuid not null unique references public.profiles,role text not null check(role in ('OWNER','ADULT')),unique(family_profile_id,profile_id));
+create function private.is_family_account_member(p_family uuid) returns boolean language sql stable security definer as $ select exists(select 1 from public.family_account_memberships m where m.family_profile_id=p_family and m.profile_id=auth.uid()) $;
+create table private.fixture_app_owners(account_id uuid primary key);
+create function public.get_app_admin_role() returns text language sql stable security definer as $ select case when exists(select 1 from private.fixture_app_owners where account_id=auth.uid()) then 'APP_OWNER' else null end $;
+create function private.require_app_owner() returns void language plpgsql security definer as $ begin if public.get_app_admin_role() is distinct from 'APP_OWNER' or auth.jwt()->>'aal' is distinct from 'aal2' then raise exception 'owner_mfa_required' using errcode='42501'; end if; end; $;
+create table public.family_members(id uuid primary key,family_profile_id uuid not null);
+create table public.family_walks(id uuid primary key,family_profile_id uuid not null);
+alter table public.family_members enable row level security;
+alter table public.family_walks enable row level security;
+grant select,insert,update,delete on public.family_members,public.family_walks to authenticated;
+create policy fixture_members on public.family_members for all to authenticated using(private.is_family_account_member(family_profile_id)) with check(private.is_family_account_member(family_profile_id));
+create policy fixture_walks on public.family_walks for all to authenticated using(private.is_family_account_member(family_profile_id)) with check(private.is_family_account_member(family_profile_id));
+`);
+for(const p of ['entitlement-storage.sql','notification-inbox.sql','reconciliation-commit.sql','entitlement-refresh-planning.sql','entitlement-refresh-queue.sql','billing-grace-ledger.sql','purchase-ownership-binding.sql','authenticated-subscription-api.sql','release-host/session.sql','release-host/family-memberships.sql','release-host/notification-worker-controls.sql','release-host/production-worker-rpc.sql','release-host/usage-family-api.sql','release-host/feature-adult-review.sql'])await db.exec(readFileSync(new URL(p,import.meta.url),'utf8'));
 after(()=>db.close());
 const id=n=>'bb60bd46-25f0-4baa-abe0-'+String(n).padStart(12,'0');
 const owner=id(1),recipient=id(2),family=id(3),session=id(4),m1=id(5),m2=id(6),now=Date.now(),iso=t=>new Date(t).toISOString();
@@ -109,4 +124,39 @@ test('family management bridges list only actor seats and prohibit unrelated rev
  assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[id(999),seat]))[0].ok,false);
  assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[recipient,seat]))[0].ok,true);
  assert.equal((await list(owner)).length,0);
+});
+
+async function asUser(actor,sid,sql,args=[],aal='aal1'){
+ await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)",[actor,JSON.stringify({session_id:sid,aal})]);
+ try{return await rpc(sql,args,'authenticated')}finally{await db.exec("reset request.jwt.claim.sub; reset request.jwt.claims")}
+}
+test('new family content gates preserve legacy and existing data access without bypassing household checks',async()=>{
+ const sid=id(90);
+ await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[sid,recipient]);
+ const create='insert into public.family_members values($1,$2)';
+ await asUser(recipient,sid,create,[id(91),family]);
+ await assert.rejects(asUser(recipient,sid,create,[id(92),id(93)]),/row-level security/);
+ await db.exec('update billing_candidate.feature_enforcement_config set enabled=true');
+ await assert.rejects(asUser(recipient,sid,create,[id(94),family]),/row-level security/);
+ assert.equal((await asUser(recipient,sid,'select * from public.family_members')).length,1);
+ await asUser(recipient,sid,'delete from public.family_members where id=$1',[id(91)]);
+ assert.equal((await asUser(recipient,sid,'select * from public.family_members')).length,0);
+});
+test('adult eligibility request requires own active membership; independent MFA review, no self approval, withdrawal',async()=>{
+ const reviewer=id(95),reviewSession=id(96),memberSession=id(90),membership=id(7);
+ await db.query('insert into auth.users(id) values($1)',[reviewer]);await db.query('insert into public.profiles values($1)',[reviewer]);
+ await db.query('insert into private.fixture_app_owners values($1)',[reviewer]);
+ await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[reviewSession,reviewer]);
+ const req='select public.request_family_adult_review($1) ok',review='select public.review_family_adult_eligibility($1,$2,$3) ok';
+ assert.equal((await asUser(recipient,memberSession,req,[m1]))[0].ok,false);
+ assert.equal((await asUser(recipient,memberSession,req,[membership]))[0].ok,true);
+ await assert.rejects(asUser(recipient,memberSession,review,[membership,'approved',true]),/owner_mfa_required/);
+ await assert.rejects(asUser(reviewer,reviewSession,review,[membership,'approved',true]),/owner_mfa_required/);
+ assert.equal((await asUser(reviewer,reviewSession,review,[membership,'approved',false],'aal2'))[0].ok,false);
+ assert.equal((await asUser(reviewer,reviewSession,review,[membership,'approved',true],'aal2'))[0].ok,true);
+ assert.equal((await db.query('select count(*)::int n from billing_candidate.adult_review_audit')).rows[0].n,1);
+ assert.equal((await asUser(recipient,memberSession,'select public.withdraw_family_adult_review($1) ok',[membership]))[0].ok,true);
+ assert.equal((await db.query('select count(*)::int n from billing_candidate.family_adult_eligibility where membership_id=$1',[membership])).rows[0].n,0);
+ await db.query('delete from auth.sessions where id=$1',[memberSession]);
+ await assert.rejects(asUser(recipient,memberSession,req,[membership]),/active_session_required/);
 });
