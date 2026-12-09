@@ -9,7 +9,7 @@ create table auth.users(id uuid primary key,banned_until timestamptz,deleted_at 
 create table auth.sessions(id uuid primary key,user_id uuid references auth.users,not_after timestamptz);
 create table public.profiles(id uuid primary key references auth.users);
 create table public.family_account_memberships(id uuid primary key,family_profile_id uuid not null,profile_id uuid not null unique references public.profiles,role text not null check(role in ('OWNER','ADULT')),unique(family_profile_id,profile_id));`);
-for(const p of ['entitlement-storage.sql','notification-inbox.sql','reconciliation-commit.sql','entitlement-refresh-planning.sql','entitlement-refresh-queue.sql','billing-grace-ledger.sql','purchase-ownership-binding.sql','authenticated-subscription-api.sql','release-host/session.sql','release-host/family-memberships.sql','release-host/notification-worker-controls.sql','release-host/production-worker-rpc.sql'])await db.exec(readFileSync(new URL(p,import.meta.url),'utf8'));
+for(const p of ['entitlement-storage.sql','notification-inbox.sql','reconciliation-commit.sql','entitlement-refresh-planning.sql','entitlement-refresh-queue.sql','billing-grace-ledger.sql','purchase-ownership-binding.sql','authenticated-subscription-api.sql','release-host/session.sql','release-host/family-memberships.sql','release-host/notification-worker-controls.sql','release-host/production-worker-rpc.sql','release-host/usage-family-api.sql'])await db.exec(readFileSync(new URL(p,import.meta.url),'utf8'));
 after(()=>db.close());
 const id=n=>'bb60bd46-25f0-4baa-abe0-'+String(n).padStart(12,'0');
 const owner=id(1),recipient=id(2),family=id(3),session=id(4),m1=id(5),m2=id(6),now=Date.now(),iso=t=>new Date(t).toISOString();
@@ -80,4 +80,33 @@ test('production worker controls respect release gate and quarantine unknown own
   await assert.rejects(rpc('select * from public.billing_claim_notification()',[],role),/permission denied/);
   await assert.rejects(rpc('select public.billing_enqueue_refresh()',[],role),/permission denied/);
  }
+});
+
+test('Ask quota reserves atomically, free advanced requests denied, no caller-controlled limit',async()=>{
+ await db.exec('update billing_candidate.purchase_binding_config set enabled=false');
+ const sql='select public.billing_reserve_ask($1,$2,$3,$4) r';
+ const reserve=async(a,ownerFlag=false,comp=false,advanced=false)=>(await rpc(sql,[a,ownerFlag,comp,advanced]))[0].r;
+ assert.equal(await reserve(recipient),'disabled');
+ await db.exec('update billing_candidate.purchase_binding_config set enabled=true');
+ assert.equal(await reserve(recipient,false,false,true),'upgrade_required');
+ for(let i=0;i<5;i++)assert.equal(await reserve(recipient),'allowed');
+ assert.equal(await reserve(recipient),'limit_reached');
+ assert.equal(await reserve(recipient,false,true,true),'allowed');
+ assert.equal(await reserve(owner,false,false,true),'allowed');
+ assert.equal(await reserve(id(999)),'unavailable');
+ for(const role of ['anon','authenticated']){
+  await assert.rejects(rpc(sql,[recipient,true,true,false],role),/permission denied/);
+  await assert.rejects(rpc('select * from public.billing_list_family_seats($1)',[owner],role),/permission denied/);
+ }
+ await assert.rejects(rpc('select * from billing_candidate.daily_usage'),/permission denied/);
+});
+test('family management bridges list only actor seats and prohibit unrelated revocation',async()=>{
+ const list=async a=>await rpc('select * from public.billing_list_family_seats($1)',[a]);
+ assert.equal((await list(owner)).length,1);
+ assert.equal((await list(recipient)).length,1);
+ assert.equal((await list(id(999))).length,0);
+ const seat=(await list(owner))[0].invitation_id;
+ assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[id(999),seat]))[0].ok,false);
+ assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[recipient,seat]))[0].ok,true);
+ assert.equal((await list(owner)).length,0);
 });
