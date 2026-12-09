@@ -34,12 +34,20 @@ begin
 end; $$;
 revoke all on function private.billing_library_row_allowed(text,uuid,jsonb) from public,anon,authenticated,service_role;
 grant execute on function private.billing_library_row_allowed(text,uuid,jsonb) to anon,authenticated;
+-- Global switch lookup discloses no private user data. Used only to preserve
+-- the existing chunk policy exactly while the candidate is disabled.
+create function private.billing_library_legacy_mode()
+returns boolean language sql stable security definer set search_path='' as $$
+ select coalesce((select not c.enabled from billing_candidate.library_rights_config c where c.singleton),false)
+$$;
+revoke all on function private.billing_library_legacy_mode() from public,anon,authenticated,service_role;
+grant execute on function private.billing_library_legacy_mode() to anon,authenticated;
 create policy billing_commercial_library_source_read on public.library_sources
  as restrictive for select to anon,authenticated
  using(private.billing_library_row_allowed('source',id,to_jsonb(library_sources)));
 create policy billing_commercial_library_chunk_read on public.source_chunks
  as restrictive for select to anon,authenticated
  using(private.billing_library_row_allowed('chunk',id,to_jsonb(source_chunks))
- and exists(select 1 from public.library_sources s where s.id=source_chunks.source_id));
+ and (private.billing_library_legacy_mode() or exists(select 1 from public.library_sources s where s.id=source_chunks.source_id)));
 -- Service-role retrieval bypasses RLS; it still needs its independent AI rights
 -- gate. Do not treat this as licensing approval or coverage of other tables.
