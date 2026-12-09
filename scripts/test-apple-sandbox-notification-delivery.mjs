@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { validateConfig } from './probe-apple-sandbox-api.mjs';
 const outcomes=new Set(['SUCCESS','CIRCULAR_REDIRECT','INVALID_RESPONSE','NO_RESPONSE','OTHER','PREMATURE_CLOSE','SOCKET_ISSUE','TIMED_OUT','TLS_ISSUE','UNSUCCESSFUL_HTTP_RESPONSE_CODE','UNSUPPORTED_CHARSET']);
-const errorStatus=e=>Number.isInteger(e?.httpStatusCode)&&e.httpStatusCode>=400&&e.httpStatusCode<=599?{httpStatus:e.httpStatusCode}:{};
+const errorStatus=e=>{
+ const httpStatus=e?.httpStatusCode;
+ if(!Number.isInteger(httpStatus)||httpStatus<400||httpStatus>599)return {};
+ const apiError=e?.apiError;
+ return {httpStatus,...(Number.isInteger(apiError)&&apiError>=4000000&&apiError<=5999999?{appleErrorCode:apiError}:{}),...(apiError===4040007?{reason:'notification_url_not_found'}:{})};
+};
 export async function testDelivery(env,{makeClient=c=>new AppStoreServerAPIClient(c.privateKey,c.keyId,c.issuerId,'com.rfgforge.solapath',Environment.SANDBOX),pause=()=>new Promise(r=>setTimeout(r,5000))}={}){
  let config;
  try{config=validateConfig(env);}catch{return {status:'invalid_configuration'};}
