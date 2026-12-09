@@ -1,0 +1,525 @@
+{
+  "version": 1,
+  "retrievedOn": "2026-12-09",
+  "baselineCommit": "5098dc49fb198c676bf51958e4d148f6b2ef736a",
+  "scope": "Offline reader text evidence; not approval to enable billing or other copyrighted resources.",
+  "archives": [
+    {
+      "id": "web-html",
+      "path": "tests/scripture/sources/web-2017-06-14-signed-html.zip",
+      "bytes": 5361760,
+      "sha256": "24ce9f01a789b583c1c9e857c179f860e5a059087344f987237f84dac109e4c9",
+      "sourceUrl": "https://github.com/TehShrike/world-english-bible/tree/68669ba3be9719ae4d1135b19d9e0b6587b7c356/html"
+    },
+    {
+      "id": "rv-html",
+      "path": "tests/scripture/sources/spaRV1909_html.zip",
+      "bytes": 3292356,
+      "sha256": "4034873e6c7a86d32d8149900c396a9e7099c93a62a161e3a15c27a8aa462cc1",
+      "sourceUrl": "https://ebible.org/Scriptures/spaRV1909_html.zip"
+    },
+    {
+      "id": "rv-usfx",
+      "path": "tests/scripture/sources/spaRV1909_usfx.zip",
+      "bytes": 2441273,
+      "sha256": "ab70a084471e54c9f6f3ac472ebae549802001ed472443bdf04e0a905e18d069",
+      "sourceUrl": "https://ebible.org/Scriptures/spaRV1909_usfx.zip"
+    }
+  ],
+  "webBookCodes": {
+    "GEN": "genesis",
+    "EXO": "exodus",
+    "LEV": "leviticus",
+    "NUM": "numbers",
+    "DEU": "deuteronomy",
+    "JOS": "joshua",
+    "JDG": "judges",
+    "RUT": "ruth",
+    "1SA": "1samuel",
+    "2SA": "2samuel",
+    "1KI": "1kings",
+    "2KI": "2kings",
+    "1CH": "1chronicles",
+    "2CH": "2chronicles",
+    "EZR": "ezra",
+    "NEH": "nehemiah",
+    "EST": "esther",
+    "JOB": "job",
+    "PSA": "psalms",
+    "PRO": "proverbs",
+    "ECC": "ecclesiastes",
+    "SNG": "songofsolomon",
+    "ISA": "isaiah",
+    "JER": "jeremiah",
+    "LAM": "lamentations",
+    "EZK": "ezekiel",
+    "DAN": "daniel",
+    "HOS": "hosea",
+    "JOL": "joel",
+    "AMO": "amos",
+    "OBA": "obadiah",
+    "JON": "jonah",
+    "MIC": "micah",
+    "NAM": "nahum",
+    "HAB": "habakkuk",
+    "ZEP": "zephaniah",
+    "HAG": "haggai",
+    "ZEC": "zechariah",
+    "MAL": "malachi",
+    "MAT": "matthew",
+    "MRK": "mark",
+    "LUK": "luke",
+    "JHN": "john",
+    "ACT": "acts",
+    "ROM": "romans",
+    "1CO": "1corinthians",
+    "2CO": "2corinthians",
+    "GAL": "galatians",
+    "EPH": "ephesians",
+    "PHP": "philippians",
+    "COL": "colossians",
+    "1TH": "1thessalonians",
+    "2TH": "2thessalonians",
+    "1TI": "1timothy",
+    "2TI": "2timothy",
+    "TIT": "titus",
+    "PHM": "philemon",
+    "HEB": "hebrews",
+    "JAS": "james",
+    "1PE": "1peter",
+    "2PE": "2peter",
+    "1JN": "1john",
+    "2JN": "2john",
+    "3JN": "3john",
+    "JUD": "jude",
+    "REV": "revelation"
+  },
+  "web": {
+    "editionDate": "2017-06-14",
+    "upstreamRepository": "TehShrike/world-english-bible",
+    "upstreamRevision": "68669ba3be9719ae4d1135b19d9e0b6587b7c356",
+    "htmlImportRevision": "412115c12a70158ff269bd3633dbc241f6da06ad",
+    "archiveKind": "Reproducible local ZIP of exact upstream html/ file bytes; not the original publisher ZIP.",
+    "noticeUrl": "https://ebible.org/eng-web/copyright.htm",
+    "faqUrl": "https://ebible.org/eng-web/webfaq.htm",
+    "signature": {
+      "manifestFiles": 1505,
+      "matchingFiles": 1505,
+      "mismatchFiles": [],
+      "missingFiles": [],
+      "signerFingerprint": "54D714D76956DA6673DC1EEA5F62009D93505F26",
+      "signatureVerification": "Good signature by GnuPG 2.4.7 default settings; full fingerprint independently matches editor-published fingerprint at https://mljohnson.org/gpg.htm; legacy DSA/SHA1 signature; no cryptographic policy overrides used",
+      "signatureSha256": "b39fb006e525bb5d804b6f015943e88a9242c40146bebaee1c77d81aaa7e9f24",
+      "keysSha256": "8659487be35d9a79b8bb41eb68db1e96e9a1933792f683b88e0de50cd3841942",
+      "fingerprintSource": "https://mljohnson.org/gpg.htm",
+      "publisherVerificationInstructions": "https://ebible.org/certified/"
+    },
+    "emptyMarkers": [
+      "ACT 8:37",
+      "ACT 15:34",
+      "ACT 24:7",
+      "LUK 17:36",
+      "ROM 16:25"
+    ],
+    "excludedEditorialContent": [
+      "Footnotes and their reference markers",
+      "33 Song of Solomon speaker labels, including 5 mid-verse labels",
+      "Book title blocks represented by reader navigation",
+      "Navigation, copyright layout and noncanonical books"
+    ],
+    "corrections": {
+      "selahBlocks": 74,
+      "descriptiveAndAcrosticHeadings": 138,
+      "psalmBookHeadings": 5
+    }
+  },
+  "rv1909": {
+    "sourceId": "spaRV1909",
+    "edition": "Reina Valera 1909; eBible source files dated 2015-08-10",
+    "retrievedOn": "2026-12-09",
+    "detailUrl": "https://ebible.org/find/details.php?id=spaRV1909",
+    "noticeUrl": "https://ebible.org/spaRV1909/copyright.htm",
+    "publisherPublicDomainNotice": true,
+    "archives": [
+      {
+        "url": "https://ebible.org/Scriptures/spaRV1909_html.zip",
+        "filename": "spaRV1909_html.zip",
+        "bytes": 3292356,
+        "sha256": "4034873e6c7a86d32d8149900c396a9e7099c93a62a161e3a15c27a8aa462cc1"
+      },
+      {
+        "url": "https://ebible.org/Scriptures/spaRV1909_usfx.zip",
+        "filename": "spaRV1909_usfx.zip",
+        "bytes": 2441273,
+        "sha256": "ab70a084471e54c9f6f3ac472ebae549802001ed472443bdf04e0a905e18d069"
+      }
+    ],
+    "normalization": "Decode HTML entities or XML text; remove markup, navigation, footnotes/annotations; collapse whitespace; retain exact words, accents, case, punctuation and source verse labels. USFX Strong-number attributes are not included.",
+    "canonicalFormat": "Sort ASCII book code, chapter integer, verse integer; each UTF-8 line is BOOK<TAB>CHAPTER<TAB>VERSE<TAB>TEXT<LF>, including blank source markers.",
+    "canonicalSha256": "4be4a0ce6ad6e084e458379b5ab365b6fee058c0f6ad97ce25b079b4c3a0c48a",
+    "bookCount": 66,
+    "chapterCount": 1189,
+    "markerCount": 31102,
+    "nonemptyVerseCount": 31084,
+    "emptyMarkers": [
+      "1SA 23:29",
+      "2CH 33:25",
+      "2CO 13:14",
+      "2SA 20:26",
+      "ACT 19:41",
+      "HOS 11:12",
+      "JOB 35:16",
+      "JOB 38:39",
+      "JOB 38:40",
+      "JOB 38:41",
+      "JOB 40:20",
+      "JOB 40:21",
+      "JOB 40:22",
+      "JOB 40:23",
+      "JOB 40:24",
+      "JON 1:17",
+      "NUM 12:16",
+      "NUM 29:40"
+    ],
+    "htmlUsfxTextDifferenceCount": 0,
+    "bundledBefore": {
+      "rows": 31096,
+      "rawDifferentChapterFinalRows": 1189,
+      "renderedDifferentRows": 297,
+      "footerOnlyPseudoVerses": 12,
+      "omittedEmptySourceMarkers": 6
+    },
+    "books": {
+      "1CH": {
+        "markers": 942,
+        "nonemptyVerses": 942,
+        "chapters": 29
+      },
+      "1CO": {
+        "markers": 437,
+        "nonemptyVerses": 437,
+        "chapters": 16
+      },
+      "1JN": {
+        "markers": 105,
+        "nonemptyVerses": 105,
+        "chapters": 5
+      },
+      "1KI": {
+        "markers": 816,
+        "nonemptyVerses": 816,
+        "chapters": 22
+      },
+      "1PE": {
+        "markers": 105,
+        "nonemptyVerses": 105,
+        "chapters": 5
+      },
+      "1SA": {
+        "markers": 810,
+        "nonemptyVerses": 809,
+        "chapters": 31
+      },
+      "1TH": {
+        "markers": 89,
+        "nonemptyVerses": 89,
+        "chapters": 5
+      },
+      "1TI": {
+        "markers": 113,
+        "nonemptyVerses": 113,
+        "chapters": 6
+      },
+      "2CH": {
+        "markers": 822,
+        "nonemptyVerses": 821,
+        "chapters": 36
+      },
+      "2CO": {
+        "markers": 257,
+        "nonemptyVerses": 256,
+        "chapters": 13
+      },
+      "2JN": {
+        "markers": 13,
+        "nonemptyVerses": 13,
+        "chapters": 1
+      },
+      "2KI": {
+        "markers": 719,
+        "nonemptyVerses": 719,
+        "chapters": 25
+      },
+      "2PE": {
+        "markers": 61,
+        "nonemptyVerses": 61,
+        "chapters": 3
+      },
+      "2SA": {
+        "markers": 695,
+        "nonemptyVerses": 694,
+        "chapters": 24
+      },
+      "2TH": {
+        "markers": 47,
+        "nonemptyVerses": 47,
+        "chapters": 3
+      },
+      "2TI": {
+        "markers": 83,
+        "nonemptyVerses": 83,
+        "chapters": 4
+      },
+      "3JN": {
+        "markers": 14,
+        "nonemptyVerses": 14,
+        "chapters": 1
+      },
+      "ACT": {
+        "markers": 1007,
+        "nonemptyVerses": 1006,
+        "chapters": 28
+      },
+      "AMO": {
+        "markers": 146,
+        "nonemptyVerses": 146,
+        "chapters": 9
+      },
+      "COL": {
+        "markers": 95,
+        "nonemptyVerses": 95,
+        "chapters": 4
+      },
+      "DAN": {
+        "markers": 357,
+        "nonemptyVerses": 357,
+        "chapters": 12
+      },
+      "DEU": {
+        "markers": 959,
+        "nonemptyVerses": 959,
+        "chapters": 34
+      },
+      "ECC": {
+        "markers": 222,
+        "nonemptyVerses": 222,
+        "chapters": 12
+      },
+      "EPH": {
+        "markers": 155,
+        "nonemptyVerses": 155,
+        "chapters": 6
+      },
+      "EST": {
+        "markers": 167,
+        "nonemptyVerses": 167,
+        "chapters": 10
+      },
+      "EXO": {
+        "markers": 1213,
+        "nonemptyVerses": 1213,
+        "chapters": 40
+      },
+      "EZK": {
+        "markers": 1273,
+        "nonemptyVerses": 1273,
+        "chapters": 48
+      },
+      "EZR": {
+        "markers": 280,
+        "nonemptyVerses": 280,
+        "chapters": 10
+      },
+      "GAL": {
+        "markers": 149,
+        "nonemptyVerses": 149,
+        "chapters": 6
+      },
+      "GEN": {
+        "markers": 1533,
+        "nonemptyVerses": 1533,
+        "chapters": 50
+      },
+      "HAB": {
+        "markers": 56,
+        "nonemptyVerses": 56,
+        "chapters": 3
+      },
+      "HAG": {
+        "markers": 38,
+        "nonemptyVerses": 38,
+        "chapters": 2
+      },
+      "HEB": {
+        "markers": 303,
+        "nonemptyVerses": 303,
+        "chapters": 13
+      },
+      "HOS": {
+        "markers": 197,
+        "nonemptyVerses": 196,
+        "chapters": 14
+      },
+      "ISA": {
+        "markers": 1292,
+        "nonemptyVerses": 1292,
+        "chapters": 66
+      },
+      "JAS": {
+        "markers": 108,
+        "nonemptyVerses": 108,
+        "chapters": 5
+      },
+      "JDG": {
+        "markers": 618,
+        "nonemptyVerses": 618,
+        "chapters": 21
+      },
+      "JER": {
+        "markers": 1364,
+        "nonemptyVerses": 1364,
+        "chapters": 52
+      },
+      "JHN": {
+        "markers": 879,
+        "nonemptyVerses": 879,
+        "chapters": 21
+      },
+      "JOB": {
+        "markers": 1070,
+        "nonemptyVerses": 1061,
+        "chapters": 42
+      },
+      "JOL": {
+        "markers": 73,
+        "nonemptyVerses": 73,
+        "chapters": 3
+      },
+      "JON": {
+        "markers": 48,
+        "nonemptyVerses": 47,
+        "chapters": 4
+      },
+      "JOS": {
+        "markers": 658,
+        "nonemptyVerses": 658,
+        "chapters": 24
+      },
+      "JUD": {
+        "markers": 25,
+        "nonemptyVerses": 25,
+        "chapters": 1
+      },
+      "LAM": {
+        "markers": 154,
+        "nonemptyVerses": 154,
+        "chapters": 5
+      },
+      "LEV": {
+        "markers": 859,
+        "nonemptyVerses": 859,
+        "chapters": 27
+      },
+      "LUK": {
+        "markers": 1151,
+        "nonemptyVerses": 1151,
+        "chapters": 24
+      },
+      "MAL": {
+        "markers": 55,
+        "nonemptyVerses": 55,
+        "chapters": 4
+      },
+      "MAT": {
+        "markers": 1071,
+        "nonemptyVerses": 1071,
+        "chapters": 28
+      },
+      "MIC": {
+        "markers": 105,
+        "nonemptyVerses": 105,
+        "chapters": 7
+      },
+      "MRK": {
+        "markers": 678,
+        "nonemptyVerses": 678,
+        "chapters": 16
+      },
+      "NAM": {
+        "markers": 47,
+        "nonemptyVerses": 47,
+        "chapters": 3
+      },
+      "NEH": {
+        "markers": 406,
+        "nonemptyVerses": 406,
+        "chapters": 13
+      },
+      "NUM": {
+        "markers": 1288,
+        "nonemptyVerses": 1286,
+        "chapters": 36
+      },
+      "OBA": {
+        "markers": 21,
+        "nonemptyVerses": 21,
+        "chapters": 1
+      },
+      "PHM": {
+        "markers": 25,
+        "nonemptyVerses": 25,
+        "chapters": 1
+      },
+      "PHP": {
+        "markers": 104,
+        "nonemptyVerses": 104,
+        "chapters": 4
+      },
+      "PRO": {
+        "markers": 915,
+        "nonemptyVerses": 915,
+        "chapters": 31
+      },
+      "PSA": {
+        "markers": 2461,
+        "nonemptyVerses": 2461,
+        "chapters": 150
+      },
+      "REV": {
+        "markers": 404,
+        "nonemptyVerses": 404,
+        "chapters": 22
+      },
+      "ROM": {
+        "markers": 433,
+        "nonemptyVerses": 433,
+        "chapters": 16
+      },
+      "RUT": {
+        "markers": 85,
+        "nonemptyVerses": 85,
+        "chapters": 4
+      },
+      "SNG": {
+        "markers": 117,
+        "nonemptyVerses": 117,
+        "chapters": 8
+      },
+      "TIT": {
+        "markers": 46,
+        "nonemptyVerses": 46,
+        "chapters": 3
+      },
+      "ZEC": {
+        "markers": 211,
+        "nonemptyVerses": 211,
+        "chapters": 14
+      },
+      "ZEP": {
+        "markers": 53,
+        "nonemptyVerses": 53,
+        "chapters": 3
+      }
+    }
+  }
+}

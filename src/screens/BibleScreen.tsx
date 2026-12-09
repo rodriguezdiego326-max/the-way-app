@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { Fragment, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, ChevronDown, X, Copy, Share, Bookmark, Highlighter, StickyNote, Send, Search, Library, Tag, Trash2, Type, Check, AlertCircle, ArrowLeft, RotateCw, Plus, Sparkles, Pencil, XCircle, Zap, Link2, MoreHorizontal, Info } from 'lucide-react';
 
 import { vibrate } from '@/lib/utils';
@@ -34,8 +34,11 @@ import {
   getPrevChapter,
 } from '@/lib/bibleEngine';
 import ScriptureVerseText from '@/components/ScriptureVerseText';
+import ScriptureHeadings from '@/components/ScriptureHeadings';
+import type { BibleHeading } from '@/lib/bibleTypes';
 import SymbolPicker from '@/components/SymbolPicker';
 import { tokenizeVerse, getSelectedText, rangesOverlap } from '@/lib/scriptureTokenizer';
+import { alignScriptureMark } from '@/lib/scriptureMarkAlignment';
 import { getCrossReferences, parseReference, CROSS_REF_ATTRIBUTION } from '@/lib/crossRefEngine';
 import { useLanguage } from '@/lib/i18n';
 
@@ -80,6 +83,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
   const [book, setBook] = useState('John');
   const [chapter, setChapter] = useState(1);
   const [verses, setVerses] = useState<BibleVerse[]>([]);
+  const [headings, setHeadings] = useState<BibleHeading[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<VerseSelection | null>(null);
@@ -141,10 +145,40 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
   const [passageEmphasis, setPassageEmphasis] = useState<{ verseStart: number; verseEnd: number } | null>(null);
   const initialReferenceProcessed = useRef(false);
 
+  // Keep saved records intact. Painting and overlap checks use ranges resolved
+  // against the current source text, so an edition correction cannot move a
+  // saved word mark onto different words or into another translation.
+  const { alignedHighlights, alignedKeywordMarks, unplacedWordMarks } = useMemo(() => {
+    const textByVerse = new Map(verses.map((verse) => [verse.verse, verse.text]));
+    const resolvedHighlights: BibleHighlight[] = [];
+    const resolvedKeywordMarks: BibleKeywordMark[] = [];
+    const unresolved: { key: string; verse: number; selectedText: string | null }[] = [];
+    for (const highlight of highlights) {
+      if (highlight.book !== book || highlight.chapter !== chapter) continue;
+      const result = alignScriptureMark(highlight, textByVerse.get(highlight.verse_start), translation);
+      if (result.mark) resolvedHighlights.push(result.mark);
+      if (result.status === 'unresolved') {
+        unresolved.push({ key: `highlight-${highlight.id}`, verse: highlight.verse_start,
+          selectedText: highlight.selected_text });
+      }
+    }
+    for (const mark of keywordMarks) {
+      if (mark.book !== book || mark.chapter !== chapter) continue;
+      const result = alignScriptureMark(mark, textByVerse.get(mark.verse), translation);
+      if (result.mark) resolvedKeywordMarks.push(result.mark);
+      if (result.status === 'unresolved') {
+        unresolved.push({ key: `mark-${mark.id}`, verse: mark.verse, selectedText: mark.selected_text });
+      }
+    }
+    return { alignedHighlights: resolvedHighlights, alignedKeywordMarks: resolvedKeywordMarks,
+      unplacedWordMarks: unresolved };
+  }, [highlights, keywordMarks, verses, translation, book, chapter]);
+
   // Load chapter — uses request guard to prevent stale data overwrites
   const loadChapter = useCallback(async (b: string, c: number) => {
     const reqId = ++loadRequestId.current;
     setLoading(true);
+    setHeadings([]);
     setError(null);
     setSelection(null);
     setShowActions(false);
@@ -178,6 +212,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
       const data = await fetchChapter(b, c, translation);
       if (reqId !== loadRequestId.current) return;
       setVerses(data.verses);
+      setHeadings(data.headings ?? []);
       setBook(b);
       setChapter(c);
       saveReadingLocation(b, c, translation);
@@ -196,6 +231,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
       if (reqId !== loadRequestId.current) return;
       setError(err instanceof Error ? err.message : 'Could not load this chapter.');
       setVerses([]);
+      setHeadings([]);
     }
     if (reqId === loadRequestId.current) setLoading(false);
   }, [translation]);
@@ -268,11 +304,11 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
   }
 
   function getWholeVerseHighlight(v: number): BibleHighlight | null {
-    return highlights.find((h) => v >= h.verse_start && v <= h.verse_end && h.token_start === null && h.token_end === null) || null;
+    return alignedHighlights.find((h) => v >= h.verse_start && v <= h.verse_end && h.token_start === null && h.token_end === null) || null;
   }
 
   function getTokenHighlightsForVerse(v: number): BibleHighlight[] {
-    return highlights.filter((h) => h.verse_start === v && h.token_start !== null && h.token_end !== null);
+    return alignedHighlights.filter((h) => h.verse_start === v && h.token_start !== null && h.token_end !== null);
   }
 
   function getNoteCountForVerse(v: number): number {
@@ -280,7 +316,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
   }
 
   function getKeywordMarkForVerse(v: number): BibleKeywordMark | null {
-    return keywordMarks.find((km) => km.verse === v) || null;
+    return alignedKeywordMarks.find((km) => km.verse === v) || null;
   }
 
   const activeKey = keywords.find((k) => k.id === activeKeyId) || null;
@@ -297,7 +333,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
     const startOff = tokens[sTok].startOffset;
     const endOff = tokens[eTok].endOffset;
 
-    const existingWordMarks = keywordMarks.filter(
+    const existingWordMarks = alignedKeywordMarks.filter(
       (km) => km.verse === verseNum && km.token_start !== null && km.token_end !== null,
     );
     const hasOverlap = existingWordMarks.some((km) =>
@@ -360,7 +396,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
       const startTok = Math.min(highlightWordSel, endTokRaw);
       const endTok = Math.max(highlightWordSel, endTokRaw);
       const selText = getSelectedText(tokens, startTok, endTok);
-      const overlapping = highlights.find(
+      const overlapping = alignedHighlights.find(
         (h) => h.verse_start === selection.verseStart && h.token_start !== null && h.token_end !== null &&
           rangesOverlap(startTok, endTok, h.token_start!, h.token_end!),
       );
@@ -382,7 +418,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
         return;
       }
     } else {
-      const existing = highlights.find(
+      const existing = alignedHighlights.find(
         (h) => h.verse_start === selection.verseStart && h.verse_end === selection.verseEnd && h.token_start === null,
       );
       if (existing) {
@@ -732,6 +768,22 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
               <h2 className="font-serif text-2xl text-gold-300 mb-5 tracking-tight">
                 {getBookDisplayName(book, translation)} {chapter}
               </h2>
+              {unplacedWordMarks.length > 0 && (
+                <div className="mb-5 rounded-lg border border-ink-600/40 bg-ink-800/30 p-3 text-xs text-ivory-400">
+                  <p>{t('Some saved word markings could not be placed on this text. Your saved markings are unchanged.')}</p>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-gold-300">{t('Review saved word markings')}</summary>
+                    <ul className="mt-2 space-y-2">
+                      {unplacedWordMarks.map((mark) => (
+                        <li key={mark.key}>
+                          <span className="text-ivory-500">{getBookDisplayName(book, translation)} {chapter}:{mark.verse} · {translation}</span>
+                          <p className="font-serif text-ivory-200" translate="no">{mark.selectedText || t('Saved word marking')}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+              )}
               <div className="space-y-1">
                 {verses.map((v) => {
                   const selected = isVerseSelected(v.verse);
@@ -742,8 +794,9 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
                   const tokenHls = getTokenHighlightsForVerse(v.verse);
 
                   return (
+                    <Fragment key={v.verse}>
+                    <ScriptureHeadings headings={headings} beforeVerse={v.verse} textSizeClass={textSizeClass} />
                     <div
-                      key={v.verse}
                       ref={(el) => {
                         if (el) verseRefs.current.set(v.verse, el);
                         else verseRefs.current.delete(v.verse);
@@ -785,7 +838,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
                         verseNumber={v.verse}
                         text={v.text}
                         textSizeClass={textSizeClass}
-                        marks={keywordMarks.filter((km) => km.verse === v.verse)}
+                        marks={alignedKeywordMarks.filter((km) => km.verse === v.verse)}
                         keywords={keywords}
                         markingMode={chapterMarkingMode || (markingMode && markingVerse === v.verse)}
                         highlightWordMode={showHighlightPicker && highlightMode === 'word' && selection !== null && selection.verseStart === v.verse}
@@ -929,6 +982,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
                         }}
                       />
                     </div>
+                    </Fragment>
                   );
                 })}
               </div>
@@ -1084,7 +1138,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
                       </div>
                     )}
                     {((highlightMode === 'word' && highlightWordPhase === 'ready') || highlightMode === 'verse') && (() => {
-                      const existingVerseHl = highlights.find(h => h.verse_start === selection!.verseStart && h.verse_end === selection!.verseEnd && h.token_start === null);
+                      const existingVerseHl = alignedHighlights.find(h => h.verse_start === selection!.verseStart && h.verse_end === selection!.verseEnd && h.token_start === null);
                       const existing = existingVerseHl;
                       return (
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1388,7 +1442,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
                               const startOff = tokens[startTok].startOffset;
                               const endOff = tokens[endTok].endOffset;
 
-                              const existingWordMarks = keywordMarks.filter(
+                              const existingWordMarks = alignedKeywordMarks.filter(
                                 (km) => km.verse === markingVerse && km.token_start !== null && km.token_end !== null,
                               );
                               const hasOverlap = existingWordMarks.some((km) =>
@@ -1452,7 +1506,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
                       <div className="flex items-center gap-2 mt-2 px-3 py-2 rounded-lg bg-error/10 border border-error/30">
                         <AlertCircle size={14} className="text-error shrink-0" />
                         <p className="text-error text-xs">
-                          {keywordMarks.some((km) => km.verse === markingVerse && km.token_start !== null && km.token_end !== null)
+                          {alignedKeywordMarks.some((km) => km.verse === markingVerse && km.token_start !== null && km.token_end !== null)
                             ? 'This text already contains a Scripture marking. Remove the existing mark before applying another.'
                             : 'Unable to save Scripture marking. Try Again.'}
                         </p>
@@ -1938,7 +1992,7 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
                   <div className="flex items-center gap-2 mt-2 px-2 py-1.5 rounded-lg bg-error/10 border border-error/30">
                     <AlertCircle size={12} className="text-error shrink-0" />
                     <p className="text-error text-[11px]">
-                      {keywordMarks.some((km) => km.token_start !== null && km.token_end !== null)
+                      {alignedKeywordMarks.some((km) => km.token_start !== null && km.token_end !== null)
                         ? 'This text already has a mark. Remove it first.'
                         : 'Unable to save. Try again.'}
                     </p>
@@ -2344,7 +2398,11 @@ export default function BibleScreen({ onStartWalk, onAskScripture, initialRefere
               </div>
             ))}
             <p className="text-ivory-600 text-[10px] mt-2 leading-relaxed">
-              SOLAPATH uses the World English Bible (public domain). Additional translations may be added when properly licensed.
+              {t('Offline texts: World English Bible (June 14, 2017 edition) and Reina-Valera 1909, supplied by eBible.org as public-domain texts.')}
+            </p>
+            <p className="text-ivory-500 text-xs mt-2 flex gap-4">
+              <a href="https://ebible.org/eng-web/copyright.htm" target="_blank" rel="noopener noreferrer" className="underline">{t('About WEB')}</a>
+              <a href="https://ebible.org/spaRV1909/copyright.htm" target="_blank" rel="noopener noreferrer" className="underline">{t('About RV1909')}</a>
             </p>
           </div>
         </div>

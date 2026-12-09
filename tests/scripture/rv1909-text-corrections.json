@@ -1,0 +1,25 @@
+{
+  "publisherNonemptyVerseCount": 31084,
+  "bundledVerseCount": 31084,
+  "sourceMissingCount": 0,
+  "sourceExtraCount": 0,
+  "sourceTextDifferenceCount": 0,
+  "changedBookFiles": 66,
+  "correctedVerseTextRows": 1177,
+  "removedFooterOnlyRows": [
+    "1SA 23:29",
+    "2CH 33:25",
+    "2CO 13:14",
+    "2SA 20:26",
+    "ACT 19:41",
+    "HOS 11:12",
+    "JOB 35:16",
+    "JOB 38:41",
+    "JOB 40:24",
+    "JON 1:17",
+    "NUM 12:16",
+    "NUM 29:40"
+  ],
+  "addedRows": [],
+  "canonicalNonemptySha256": "05350db134d47f789aabaaad537113769507dc9c78185babdfdc964cb841379f"
+}

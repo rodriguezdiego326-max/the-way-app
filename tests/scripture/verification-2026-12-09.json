@@ -1,0 +1,67 @@
+{
+  "ok": true,
+  "archives": [
+    {
+      "id": "web-html",
+      "bytes": 5361760,
+      "sha256": "24ce9f01a789b583c1c9e857c179f860e5a059087344f987237f84dac109e4c9"
+    },
+    {
+      "id": "rv-html",
+      "bytes": 3292356,
+      "sha256": "4034873e6c7a86d32d8149900c396a9e7099c93a62a161e3a15c27a8aa462cc1"
+    },
+    {
+      "id": "rv-usfx",
+      "bytes": 2441273,
+      "sha256": "ab70a084471e54c9f6f3ac472ebae549802001ed472443bdf04e0a905e18d069"
+    }
+  ],
+  "webPublisherFileHashesVerified": 1505,
+  "WEB": {
+    "books": 66,
+    "chapters": 1189,
+    "verses": 31098,
+    "emptySourceMarkers": [
+      "ACT 8:37",
+      "ACT 15:34",
+      "ACT 24:7",
+      "LUK 17:36",
+      "ROM 16:25"
+    ],
+    "canonicalSha256": "90172ab02990633ccfd9cda4ad8a4a9f05ac17195cd204b7e5c097cb550d052a",
+    "textDifferences": 0,
+    "selahTextBlocks": 74,
+    "positionedHeadings": 143,
+    "headingsSha256": "8c5bc2a795c32597932013cbf562c3060c17b252898f5451c52fdf022e6f58e1",
+    "omittedEditorialSpeakerLabels": 33
+  },
+  "RV1909": {
+    "books": 66,
+    "chapters": 1189,
+    "verses": 31084,
+    "emptySourceMarkers": [
+      "1SA 23:29",
+      "2CH 33:25",
+      "2CO 13:14",
+      "2SA 20:26",
+      "ACT 19:41",
+      "HOS 11:12",
+      "JOB 35:16",
+      "JOB 38:39",
+      "JOB 38:40",
+      "JOB 38:41",
+      "JOB 40:20",
+      "JOB 40:21",
+      "JOB 40:22",
+      "JOB 40:23",
+      "JOB 40:24",
+      "JON 1:17",
+      "NUM 12:16",
+      "NUM 29:40"
+    ],
+    "canonicalSha256": "05350db134d47f789aabaaad537113769507dc9c78185babdfdc964cb841379f",
+    "textDifferences": 0,
+    "publisherHtmlUsfxTextDifferences": 0
+  }
+}

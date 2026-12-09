@@ -1,0 +1,12 @@
+[GNUPG:] NEWSIG
+gpg: Signature made Wed Jun 14 00:15:35 2017 CDT
+gpg:                using DSA key 5F62009D93505F26
+[GNUPG:] KEY_CONSIDERED 54D714D76956DA6673DC1EEA5F62009D93505F26 0
+[GNUPG:] SIG_ID 3bsSHm/LY3NLSW6cKYF09Kzlv6Y 2017-06-14 1497417335
+[GNUPG:] GOODSIG 5F62009D93505F26 World English Bible editors <editors@eBible.org>
+gpg: Good signature from "World English Bible editors <editors@eBible.org>" [unknown]
+[GNUPG:] VALIDSIG 54D714D76956DA6673DC1EEA5F62009D93505F26 2017-06-14 1497417335 0 4 0 17 2 01 54D714D76956DA6673DC1EEA5F62009D93505F26
+[GNUPG:] TRUST_UNDEFINED 0 pgp
+gpg: WARNING: This key is not certified with a trusted signature!
+gpg:          There is no indication that the signature belongs to the owner.
+Primary key fingerprint: 54D7 14D7 6956 DA66 73DC  1EEA 5F62 009D 9350 5F26

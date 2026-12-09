@@ -17,6 +17,7 @@ import os
 import re
 import sys
 import glob
+from html.parser import HTMLParser
 
 # eBible.org book abbreviation -> SOLAPATH canonical book ID
 BOOK_MAP = {
@@ -58,29 +59,114 @@ ID_TO_SPANISH = {
 }
 
 
+class ChapterParser(HTMLParser):
+    """Read verse text inside eBible's main element, ending before its footer.
+
+    Verse-number spans are labels, not Scripture. Inline formatting is removed
+    without changing its text; paragraph/poetry boundaries become whitespace.
+    Empty source markers remain absent from the output, without renumbering any
+    verse. In this edition those markers contain no text to import.
+    """
+
+    VOID_TAGS = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+                 'link', 'meta', 'param', 'source', 'track', 'wbr'}
+    BLOCK_TAGS = {'div', 'p', 'br'}
+    FOOTER_CLASSES = {'tnav', 'footnote', 'copyright'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.verses = []
+        self.empty_markers = []
+        self.markers = []
+        self.stack = []
+        self.main_depth = None
+        self.label_depth = None
+        self.ignored_depth = None
+        self.number = None
+        self.parts = []
+        self.done = False
+
+    def finish_verse(self):
+        if self.number is not None:
+            text = re.sub(r'\s+', ' ', ''.join(self.parts)).strip()
+            if text:
+                self.verses.append({'verse': self.number, 'text': text})
+            else:
+                self.empty_markers.append(self.number)
+        self.number = None
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if self.done:
+            return
+        attrs = dict(attrs)
+        classes = set((attrs.get('class') or '').split())
+        if self.markers and classes & self.FOOTER_CLASSES:
+            self.finish_verse()
+            self.done = True
+            return
+        if tag not in self.VOID_TAGS:
+            self.stack.append(tag)
+        if tag == 'div' and 'main' in classes and self.main_depth is None:
+            self.main_depth = len(self.stack)
+        if tag in {'script', 'style'} and self.ignored_depth is None:
+            self.ignored_depth = len(self.stack)
+        if self.main_depth is None or self.ignored_depth is not None:
+            return
+        if tag == 'span' and 'verse' in classes:
+            marker = re.fullmatch(r'V([1-9]\d*)', attrs.get('id') or '')
+            if marker is None:
+                raise ValueError('Invalid verse marker')
+            number = int(marker.group(1))
+            if self.markers and number <= self.markers[-1]:
+                raise ValueError('Duplicate or out-of-order verse marker')
+            self.finish_verse()
+            self.number = number
+            self.markers.append(number)
+            self.label_depth = len(self.stack)
+        elif tag in self.BLOCK_TAGS and self.number is not None:
+            self.parts.append(' ')
+
+    def handle_endtag(self, tag):
+        if self.done or tag in self.VOID_TAGS:
+            return
+        if tag not in self.stack:
+            return
+        index = len(self.stack) - 1 - self.stack[::-1].index(tag)
+        if self.label_depth is not None and self.label_depth >= index + 1:
+            self.label_depth = None
+        if self.ignored_depth is not None and self.ignored_depth >= index + 1:
+            self.ignored_depth = None
+        if self.main_depth is not None and self.main_depth >= index + 1:
+            self.finish_verse()
+            self.main_depth = None
+            self.done = True
+        elif tag in self.BLOCK_TAGS and self.number is not None:
+            self.parts.append(' ')
+        del self.stack[index:]
+
+    def handle_data(self, data):
+        if (not self.done and self.main_depth is not None
+                and self.number is not None and self.label_depth is None
+                and self.ignored_depth is None):
+            self.parts.append(data)
+
+    def close(self):
+        super().close()
+        if self.label_depth is not None:
+            raise ValueError('Unclosed verse-number label')
+        self.finish_verse()
+        if not self.markers:
+            raise ValueError('No verse markers found inside the main element')
+
+
 def parse_htm_file(filepath):
-    """Parse an eBible.org HTM file and extract verses."""
+    """Extract Scripture; never treat navigation or copyright as verse text."""
     with open(filepath, 'r', encoding='utf-8-sig') as f:
-        content = f.read()
-
-    verses = []
-    pattern = r'<span class="verse" id="V(\d+)">\d+&#160;</span>(.*?)(?=<span class="verse" id="V\d+">|$)'
-    matches = re.findall(pattern, content, re.DOTALL)
-
-    for verse_num, verse_text in matches:
-        text = verse_text.strip()
-        text = re.sub(r'<[^>]+>', '', text)
-        text = text.replace('&#160;', ' ').replace('&amp;', '&')
-        text = text.replace('&lt;', '<').replace('&gt;', '>')
-        text = text.replace('&ldquo;', '\u201c').replace('&rdquo;', '\u201d')
-        text = text.replace('&lsquo;', '\u2018').replace('&rsquo;', '\u2019')
-        text = text.replace('&nbsp;', ' ').replace('&mdash;', '\u2014')
-        text = text.replace('&ndash;', '\u2013')
-        text = re.sub(r'\s+', ' ', text).strip()
-        if text:
-            verses.append({'verse': int(verse_num), 'text': text})
-
-    return verses
+        parser = ChapterParser()
+        parser.feed(f.read())
+        parser.close()
+    return parser.verses
 
 
 def main():
@@ -93,7 +179,7 @@ def main():
 
     os.makedirs(output_dir, exist_ok=True)
 
-    htm_files = glob.glob(os.path.join(input_dir, '*.htm'))
+    htm_files = sorted(glob.glob(os.path.join(input_dir, '*.htm')))
     book_chapters = {}
 
     for filepath in htm_files:
@@ -120,7 +206,13 @@ def main():
             book_chapters[book_id] = {}
 
         verses = parse_htm_file(filepath)
+        if chapter_num in book_chapters[book_id]:
+            raise ValueError(f'Duplicate chapter: {book_id} {chapter_num}')
         book_chapters[book_id][chapter_num] = verses
+
+    missing = set(BOOK_MAP.values()) - set(book_chapters)
+    if missing:
+        raise ValueError(f'Missing source books: {sorted(missing)}')
 
     # Write output files
     file_count = 0

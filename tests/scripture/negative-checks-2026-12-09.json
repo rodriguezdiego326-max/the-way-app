@@ -1,0 +1,22 @@
+[
+  {
+    "mutation": "missing Selah",
+    "rejected": true,
+    "reason": "WEB bundle/source: 0 missing, 0 extra, 1 text differences; first references: PSA 3:2"
+  },
+  {
+    "mutation": "misplaced heading",
+    "rejected": true,
+    "reason": "WEB: positioned source headings differ"
+  },
+  {
+    "mutation": "RV footer contamination",
+    "rejected": true,
+    "reason": "RV1909 bundle/source: 0 missing, 0 extra, 1 text differences; first references: 1CH 1:54"
+  },
+  {
+    "mutation": "source archive hash",
+    "rejected": true,
+    "reason": "web-html: source archive SHA-256 mismatch"
+  }
+]

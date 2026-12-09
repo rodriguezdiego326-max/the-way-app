@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-09",
+  "baselineCommit": "5098dc49fb198c676bf51958e4d148f6b2ef736a",
+  "nodeVersion": "v24.22.3",
+  "lockfileSha256": "d5c207306d6090566f14b5b32f845c12865d898c0f2b1969fad53fe03d07db68",
+  "checks": {
+    "subscriptionPolicyAndIntegration": {
+      "passed": 157,
+      "failed": 0
+    },
+    "existingAppAndNotificationRegression": {
+      "passed": 105,
+      "failed": 0
+    },
+    "scriptureAndLockedCustomerClient": {
+      "passed": 28,
+      "failed": 0
+    },
+    "pythonConverterTests": {
+      "passed": 19,
+      "failed": 0
+    },
+    "pythonBuildAllocatorTests": {
+      "passed": 6,
+      "failed": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": 8
+    },
+    "typecheck": "passed",
+    "languageContract": "passed",
+    "productionWebBuild": "passed",
+    "originalEditionComparison": "passed",
+    "sourceAndEmittedAndCopiedIOSAssetInventory": "passed",
+    "signedNativeBuild": "not_run",
+    "physicalDeviceOnNewCandidate": "not_run"
+  },
+  "productionDependencyAudit": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "remainingDevelopmentDependencyFinding": "tar 7.5.24; see DEPENDENCY-AUDIT.md",
+  "releaseState": "locked_internal_candidate_only"
+}

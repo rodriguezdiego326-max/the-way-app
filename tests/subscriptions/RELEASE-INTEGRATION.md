@@ -1,13 +1,25 @@
-# SOLAPATH subscription release integration — candidate, NOT activated
-## Required baseline and safety
-- Base: verified purchase-binding candidate bf61be0 (127 offline tests).
-- Live sandbox TEST-only receiver and receipt store remain separate. Do not replace them.
-- No production payments or feature enforcement activated. Do not merge or deploy this branch as a release until all gates below pass.
-- No Apple API credentials in source. Hosted runtime reads protected server environment only.
-## Build the hosted candidate
-Run `node scripts/assemble-subscription-release-host.mjs <explicit temporary directory>`.
-Typecheck the three entrypoints (index.ts, notifications.ts, worker.ts) with Deno. Deployments, if subsequently validated, require independent function configs: authenticated purchase status/claim, Apple JWS-authenticated webhook, and secret-authenticated worker. Do not use the worker secret in a browser or app. Both the server flag SOLAPATH_PRODUCTION_BILLING_ENABLED and database purchase_binding_config.enabled must remain false until release approval and end-to-end verification. Grace config separately defaults disabled.
-## Database assembly order (candidate only, not migrations)
+# SOLAPATH subscription release integration — candidate, not activated
+
+Updated 2026-12-09. Current evidence and remaining gates are in [RELEASE-GATES.md](RELEASE-GATES.md). The confirmed baseline at 5098dc49fb198c676bf51958e4d148f6b2ef736a does not certify later edits, a signed app, hosted staging, or genuine Apple transactions.
+
+## Configuration boundaries
+
+The existing sandbox TEST-only receiver and receipt store remain separate. Do not replace them with these production-adapter candidates. Production payments, premium enforcement, worker scheduling, grace, and commercial content cutover remain disabled. Both native production and internal checkout compile flags remain false in the locked candidate. Assembly/tests do not perform live migration, production URL registration, or public distribution.
+
+Credentials belong in protected server configuration, never source, app manifests, output logs, or the browser. Purchase/status, notification, and worker entrypoints require distinct authenticated-user, Apple-signed-webhook, and worker-secret handling. The worker secret is not an app credential.
+
+## Assemble and validate the host package
+
+Run node scripts/assemble-subscription-release-host.mjs with an explicit temporary output directory and typecheck index.ts, notifications.ts, and worker.ts with Deno. Assembly writes an offline package and does not deploy it. Validate the exact emitted adapters, protected configuration, and gateway behavior in separately identified nonproduction staging before release deployment.
+
+The adapters share a fail-closed release gate. Future production activation requires independently reviewed SOLAPATH_BILLING_RELEASE_APPROVED=true, SOLAPATH_PRODUCTION_BILLING_ENABLED=true, an exact canonical hosted origin match in SOLAPATH_BILLING_EXPECTED_PROJECT_URL, and database billing_release_enabled() returning true. Leave environment flags and database gate false while release gates remain open. Missing/mismatched/unavailable configuration denies access; never set approval merely to bypass a test.
+
+## Assemble the database candidate
+
+Run node scripts/assemble-subscription-release-db.mjs with an absolute temporary output directory outside the repository. It produces candidate.sql, a separate emergency-disable.sql, and a SHA-256 manifest. These are candidates, not tracked migrations or instructions to apply to a live database.
+
+The main assembly has this exact order:
+
 1. entitlement-storage.sql
 2. notification-inbox.sql
 3. reconciliation-commit.sql
@@ -17,21 +29,30 @@ Typecheck the three entrypoints (index.ts, notifications.ts, worker.ts) with Den
 7. purchase-ownership-binding.sql
 8. authenticated-subscription-api.sql
 9. release-host/session.sql
-10. release-host/family-memberships.sql (not family-seats.sql fixture)
+10. release-host/family-memberships.sql (actual membership integration)
 11. release-host/notification-worker-controls.sql
 12. release-host/production-worker-rpc.sql
 13. release-host/usage-family-api.sql
 14. release-host/feature-adult-review.sql
-Use the existing integration test to verify combined schema. Generate tracked migrations using the actual deployment tooling, test in an isolated Supabase environment, check grants, RLS, service-only RPCs, live auth session revocation, and rollback procedure before production changes. Do not apply this candidate SQL blindly to the live project.
-## Integration gates still required
-- Apple DTS case 24014448 / Feedback FB25797217: independent StoreKit sample reproduces SKInternalErrorDomain:14 and unexpected userCancelled. Sandbox requestTestNotification 4040007 despite saved URL; do not infer shared root cause.
-- Genuine Apple test notification delivery and matching private receipt.
-- Hosted production adapter validation in an isolated environment, secure credential configuration, migration tracking, API quota/capacity and bounded scheduler verification, handling reviewed/quarantined jobs and retention/cleanup.
-- Actual feature-specific resource authorization and quota enforcement in server routes, preserve free Bible/prayer/privacy rights and complimentary/owner/church scopes. Existing app access must not be changed while billing disabled.
-- Family seat integration uses actual membership IDs; adult eligibility cannot be inferred from OWNER/ADULT role or client metadata. Candidate attestation workflow and authenticated invite/accept/revoke UI/API exist; real session and household lifecycle tests, independent eligibility verification procedure, and review coverage remain required. Second adult Personal Plus matches MembershipScreen advertised benefits; family-specific access is household-scoped.
-- Native customer checkout, restoration, transaction update/finish flow and localized membership UI must be wired and validated with a gated internal build. Existing native bridge is sandbox-only. Finish only after durable server acknowledgement of exact presented verified transaction. Never enable production purchase to bypass StoreKit diagnosis.
-- Confirm trial eligibility, current prices, refunds, cancellation, upgrades/downgrades, expiration, renewal, billing retry/grace and cross-account restoration with real sandbox transactions, then commercial licensing audit, privacy disclosures and App Review materials.
-- Public release blocked until all of the above are verified; no public subscription charge or production endpoint registration.
 
-## Hosted release configuration (candidate)
-The purchase/status, notification and worker adapters share a fail-closed deployment gate. Production activation requires independently reviewed SOLAPATH_BILLING_RELEASE_APPROVED=true, SOLAPATH_PRODUCTION_BILLING_ENABLED=true, an exact matching canonical hosted Supabase project origin in SOLAPATH_BILLING_EXPECTED_PROJECT_URL, and database billing_release_enabled() returning true. Leave approval and billing flags false until release authorization; missing, mismatched or unavailable configuration must deny. Do not use a customer-supplied project URL, place credentials in manifests, or set the approval variable just to bypass a test. This guard does not replace separate staging, real Apple evidence, backup restoration or operational monitoring. Emergency disable must also clear the approval flag.
+The fixture family-seats.sql is not a substitute for the actual membership module. **release-host/direct-library-rights.sql is separate from this 14-module assembly.** The isolated workflow applies that rights candidate and direct-library-rights-checks.sql in a separate rolled-back transaction after recovery checks. Its default-OFF configuration and empty clearance register do not authorize content or deploy restrictions. Hosted inclusion requires an explicit migration/configuration and rights review.
+
+The isolated workflow uses a disposable local Supabase destination, replayed project migrations, transactional candidate tests, synthetic ledger backup/restore, and cleanup. Passing results establish local behavior only. Before deployment, generate tracked migrations with actual tooling and validate hosted replay, RLS/grants, service-only RPCs, real session revocation, household/resource permissions, account deletion/cascades, quota concurrency, retention decisions, queue limits, monitoring, and recovery.
+
+## Client and Scripture integration
+
+The active reader loads bundled WEB/RV1909 through local providers. These sources are emitted into dist/bible and packaged into the native app; they are not supplied by the external Bible proxy discussed in older notes. Preserve unavailable-translation rejection and provider identity checks. See [SCRIPTURE-PROVENANCE.md](SCRIPTURE-PROVENANCE.md) for exact editions, full comparison evidence, normalization, headings, and rights qualifications.
+
+The current candidate changes client behavior, Scripture assets, and dependencies. Complete final source/output checks, then create a new locked signed internal build and validate packaged assets and device behavior. The previous installation's owner-reported 10/10 passes do not validate this package. The [dependency audit](DEPENDENCY-AUDIT.md) records Vite/CLI changes and the unresolved development-only tar finding.
+
+## Hosted and Apple gates still required
+
+- Final paid scope/caps, independent Family eligibility/reviewer coverage, purpose-specific retention, and content-route clearance remain decisions requiring evidence; implementation does not approve them.
+- Real hosted Auth/session and household tests must exercise resource permissions, complimentary/owner scopes, revocation, deletion retry/partial failure, and preserved free Bible/prayer/privacy/existing-data access.
+- DTS 24014448 / FB25797217 tracks StoreKit error 14 and unexpected cancellation. Sandbox notification error 4040007 is separately recorded. Do not infer a shared root cause or treat an acknowledgment as resolution.
+- Real sandbox purchase, notification receipt, trial/monthly/annual lifecycle, same-account restore/cross-account denial, renewal/grace/expiry/refund/revocation, and acknowledgement-before-finish require genuine evidence. Keep locked native flags false; a later sandbox checkout candidate must be separately controlled.
+- Public submission and production activation remain blocked until source, hosted, Apple, rights, privacy, signed-build, device, and operational gates pass.
+
+## Recovery scope
+
+Emergency disable must clear server approval/billing flags, disable premium enforcement, stop scheduling, and run reviewed release-host/emergency-disable.sql through a trusted operator. It preserves ledger observations and does not cancel/refund Apple subscriptions or drop schema. It does not modify the separate Library rights configuration. Rehearse recovery in staging with synthetic records and verify legitimate access restoration before reactivation; local simulation alone is insufficient.

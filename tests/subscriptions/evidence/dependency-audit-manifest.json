@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "date": "2026-12-09",
+  "status": "candidate_advisory_assessment_not_release_approval",
+  "baselineCommit": "5098dc49fb198c676bf51958e4d148f6b2ef736a",
+  "command": "npm audit --package-lock-only --ignore-scripts --json",
+  "candidatePackageSha256": "422ee443803a3d9c741168c6496e9f6af993e2c626d68b612ed4d0d87225826b",
+  "candidateLockSha256": "d5c207306d6090566f14b5b32f845c12865d898c0f2b1969fad53fe03d07db68",
+  "productionFindings": [],
+  "productionAssessment": "All vulnerable nodes in the complete candidate audit are dev:true in the selected lockfile; no affected production nodes.",
+  "remainingPackages": [
+    "tar"
+  ],
+  "evidence": [
+    {
+      "file": "dependency-audit-baseline.json",
+      "sha256": "1411366d620aaf2ba4f0ba6a35f38af04e59533123f9a794691a7784004860bd",
+      "summary": {
+        "info": 0,
+        "low": 2,
+        "moderate": 9,
+        "high": 14,
+        "critical": 1,
+        "total": 26
+      }
+    },
+    {
+      "file": "dependency-audit-candidate.json",
+      "sha256": "d07ed3cda08e09e38eabb156668d59ea78e4c08e1760af9af90eb3da299321ff",
+      "summary": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 1,
+        "critical": 0,
+        "total": 1
+      }
+    }
+  ]
+}

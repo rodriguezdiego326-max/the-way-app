@@ -4,6 +4,8 @@ on:
     branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage, codex/ios-subscription-notification-policy, codex/ios-subscription-notification-inbox, codex/ios-subscription-reconciliation, codex/ios-subscription-feature-access, codex/ios-subscription-family-seats, codex/ios-subscription-apple-api, codex/ios-build269-sandbox-checkout-diagnostics, codex/ios-build270-storekit-duration, codex/ios-build271-internal-checkout, codex/ios-build272-storekit-scene, codex/ios-subscription-sandbox-notifications, codex/ios-subscription-hosted-sandbox-notifications, codex/ios-subscription-refresh-planning, codex/ios-subscription-refresh-queue, codex/ios-subscription-refresh-worker, codex/ios-subscription-grace-policy, codex/ios-subscription-grace-ledger, codex/ios-subscription-purchase-binding, codex/ios-subscription-release-integration]
     paths:
       - 'tests/subscriptions/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'supabase/functions/the-way-intelligence/**'
       - 'src/lib/appleSubscriptions.ts'
       - 'src/components/AppleSubscriptionTesting.tsx'

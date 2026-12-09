@@ -1,5 +1,5 @@
 import type { BibleProvider } from './bibleProvider';
-import type { BibleChapter, BibleTranslation, BibleVerse } from './bibleTypes';
+import type { BibleChapter, BibleHeading, BibleTranslation, BibleVerse } from './bibleTypes';
 import { fetchJsonAsset } from './jsonAsset';
 
 const FILE_MAP: Record<string, string> = {
@@ -32,7 +32,7 @@ const FILE_MAP: Record<string, string> = {
 interface WEBBookData {
   translation: string;
   book: string;
-  chapters: { chapter: number; verses: BibleVerse[] }[];
+  chapters: { chapter: number; verses: BibleVerse[]; headings?: BibleHeading[] }[];
 }
 
 const bookCache = new Map<string, WEBBookData>();
@@ -56,7 +56,7 @@ export const localWEBProvider: BibleProvider = {
     const data = await loadBook(book);
     const ch = data.chapters.find((c) => c.chapter === chapter);
     if (!ch) throw new Error(`Chapter ${chapter} not found in ${book}`);
-    return { book, chapter, translation, verses: ch.verses };
+    return { book, chapter, translation, verses: ch.verses, headings: ch.headings ?? [] };
   },
 
   async getVerses(translation: BibleTranslation, book: string, chapter: number, verseStart: number, verseEnd: number): Promise<BibleVerse[]> {

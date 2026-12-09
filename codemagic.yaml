@@ -289,7 +289,7 @@ workflows:
         VITE_ENCODER_GATEWAY_URL: "https://encoder-gateway-staging.up.railway.app"
         VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: "rtmps://encoder.solapath.app:46286/live"
         EXPECTED_MARKETING_VERSION: "0.3.1"
-      node: latest
+      node: "22"
       xcode: latest
       ios_signing:
         distribution_type: app_store
@@ -328,6 +328,14 @@ workflows:
           npm run test:apple-sandbox
           npm run test:membership
           node --test scripts/test-customer-apple-release.mjs
+      - name: Scripture source and reader regression
+        script: |
+          set -eu
+          python3 scripts/test-rv1909-conversion.py
+          python3 scripts/test-web-conversion.py
+          python3 scripts/verify-scripture-editions.py
+          node --test scripts/test-bible-provider-identity.mjs scripts/test-scripture-status.mjs scripts/test-scripture-headings.mjs scripts/test-scripture-mark-alignment.mjs
+          node scripts/verify-scripture-assets.mjs
       - name: Encoder transport regression
         script: |
           node --test scripts/test-custom-encoder-key-ui.mjs scripts/test-encoder-gateway-native-transport.mjs
@@ -335,9 +343,14 @@ workflows:
       - name: Build web application
         script: |
           npm run build:web
+      - name: Verify emitted Scripture assets
+        script: |
+          node scripts/verify-scripture-assets.mjs dist/bible
       - name: Sync Capacitor iOS
         script: |
+          set -eu
           npx cap sync ios
+          node scripts/verify-scripture-assets.mjs ios/App/App/public/bible
       - name: Verify Xcode project
         script: |
           xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -list
@@ -376,6 +389,7 @@ workflows:
           test "$SIGNED_BUILD" = "$EXPECTED_BUILD_NUMBER"
           test "$SIGNED_VERSION" = "$EXPECTED_MARKETING_VERSION"
           test "$SIGNED_BUNDLE" = "$BUNDLE_ID"
+          node scripts/verify-scripture-assets.mjs "$APP/public/bible"
           DIAGNOSTIC=$(/usr/libexec/PlistBuddy -c 'Print :SolapathInternalCheckoutDiagnostic' "$APP/Info.plist" 2>/dev/null || true)
           PRODUCTION=$(/usr/libexec/PlistBuddy -c 'Print :SolapathProductionCheckout' "$APP/Info.plist" 2>/dev/null || true)
           test "$DIAGNOSTIC" != true

@@ -5,7 +5,13 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'scripts/sql/build220-*.sql'
+      - 'scripts/**'
+      - 'src/**'
+      - 'tests/subscriptions/**'
+      - 'tests/scripture/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'codemagic.yaml'
       - '.github/workflows/ios-build220-validation.yml'
   workflow_dispatch:
 permissions:
@@ -47,17 +53,23 @@ jobs:
       - run: node --test scripts/test-encoder-gateway-native-transport.mjs
       - run: npm run test:apple-sandbox
       - run: npm run test:membership
-      - run: node --test scripts/test-bible-provider-identity.mjs scripts/test-scripture-status.mjs
+      - run: node --test scripts/test-bible-provider-identity.mjs scripts/test-scripture-status.mjs scripts/test-scripture-headings.mjs scripts/test-scripture-mark-alignment.mjs
       - name: Verify customer release client
-        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        if: github.ref_name == 'codex/ios-subscription-release-integration' || github.head_ref == 'codex/ios-subscription-release-integration'
         run: node --test scripts/test-customer-apple-release.mjs
       - run: npm run test:church-stream
       - run: node scripts/test-encoder-gateway-csp.mjs
+      - name: Verify original Scripture editions and conversion regressions
+        if: github.ref_name == 'codex/ios-subscription-release-integration' || github.head_ref == 'codex/ios-subscription-release-integration'
+        run: |
+          python3 scripts/test-rv1909-conversion.py
+          python3 scripts/test-web-conversion.py
+          python3 scripts/verify-scripture-editions.py
       - name: Check pinned Scripture source assets
-        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        if: github.ref_name == 'codex/ios-subscription-release-integration' || github.head_ref == 'codex/ios-subscription-release-integration'
         run: node scripts/verify-scripture-assets.mjs
       - run: npm run build:web
       - name: Check emitted Scripture assets
-        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        if: github.ref_name == 'codex/ios-subscription-release-integration' || github.head_ref == 'codex/ios-subscription-release-integration'
         run: node scripts/verify-scripture-assets.mjs dist/bible
       - run: node scripts/test-encoder-gateway-csp.mjs dist/index.html

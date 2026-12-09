@@ -1,51 +1,60 @@
-# Subscription launch gates — Dec 8, 2026
-**Do not publish or enable production billing until every gate is verified.**
-The locked internal-only TestFlight workflow is prepared; it must not enable either checkout marker. Public purchase, notification, worker, premium enforcement, and commercial content settings remain OFF. No live migration, feature restrictions, payment, or production URL configuration has been performed as part of this checklist.
+# SOLAPATH subscription release gates — 2026-12-09
 
-## 1–3: Feature access, usage and family
-- Actual Ask service now calls the server-side quota guard before AI provider work when premium enforcement is enabled. Basic requests have provisional limits (Free 5/day; Plus/Family and complimentary 50/day; Owner 200/day); detected safety support bypasses the billing guard, not existing safety or rate limits. Counts are per UTC day, per account; attempts consume quota. Confirm costs and product policy before activation.
-- Other premium paths need independent resource-level access mapping and integration tests; existing client-only permission checks are not sufficient.
-- Family seat UI/API is prepared with verified actor identity, invitation acceptance and revocation, and membership incarnation validation. Adult attestation must be independently established; do not infer age from family role. Do not collect identity documents in this feature. Family entitlement does not replace actual family role or resource permissions.
+**Status: locked internal candidate. Public subscription release remains blocked.**
 
-## 4–5: Isolated deployment and security
-- Validate combined schema against disposable local Supabase via subscription-release-isolated-db.yml. It uses a local-only connection, a transaction, RLS and privilege assertions, and rollback. Candidate SQL remains outside migrations until tracked migration generation and staging validation.
-- Use the complete assembly order in RELEASE-INTEGRATION.md, appending release-host/usage-family-api.sql.
-- Before deployment: approve privacy and retention rules for billing IDs, deleted users, usage counters and review queues; protect service credentials; apply separate server and database release gates; test gateway and auth behavior, production/sandbox isolation, retry rate limits, backup and rollback, quota concurrency and real family resource access. No live schedule or production key transfer yet.
-- No production receiver URL in App Store Connect until real notification and purchase validation.
+Work on codex/ios-subscription-release-integration prepares and validates the candidate. It does not activate production billing, premium enforcement, commercial content restrictions, a worker schedule, or an Apple production receiver URL. Both native checkout compile flags remain false. Preserve existing customer access while these gates remain open.
 
-## 6–7: Internal release and real Apple tests
-- Codemagic workflow: SOLAPATH — Locked Subscription Release Candidate (Internal Only); branch codex/ios-subscription-release-integration. Only run after latest app, backend and local database validation. Confirm both compile markers false, signed production/diagnostic plist keys not true, internal-only export and unique build number. Do not distribute externally.
-- Verify on physical iPhone: English/Spanish membership preview, no checkout enabled, restore disabled, free Bible/prayer/data rights, family and church privacy, no new permissions or billing regressions. After Apple DTS resolution, use a separate explicitly sandbox-only checkout candidate; confirm cancellation/pending, trial, new purchase, exact durable acknowledgement and finish, restart recovery, restore same account and reject cross-account, renewal, grace, expiry, refund, revocation and both plan intervals.
-- Apple DTS 24014448 / FB25797217: StoreKit 14 and unexpected cancellation reproduced; 4040007 for requestTestNotification despite configured sandbox URL. Genuine receipt and genuine purchase remain unverified. Do not enable production purchase to work around either.
+## Evidence and its scope
 
-## 8: Commercial content and review preparation
-Read-only review of project metadata:
-- Translation registry: KJV marked public domain and commercial permitted (verify regional/edition rights); ESV and NASB marked copyrighted, commercial use and offline storage not permitted.
-- Library: 38 entries marked verified public domain; 5 verified entries have copyright pending review and no license type; 1 additional unverified entry pending. Metadata is not proof of actual rights.
-- Live Bible-fetch function defaults to WEB through an external Bible API. Verify the complete translation routing, provider contract, actual text/edition, attribution, local cache/selected text, jurisdiction and all AI inputs. No assumption that metadata flags prove authorization.
-- Crossway's published policy excludes commercial and AI use under standard API terms. A mobile API application invitation is not permission for commercial or AI use. Written rights clearance or exclusion is required. See https://api.esv.org/ and https://www.crossway.org/permissions/.
-- Lockman publishes distinct quotation and limited dynamic AI-response permissions; full-text storage/distribution and commercial reader rights require specific review. See https://www.lockman.org/permission-to-quote-copyright-trademark-information/.
-- Candidate commercial RAG gate only permits verified metadata classified as public domain, and bypasses old retrieval cache. It does NOT prove rights or cover all user-provided text, sermon recordings, other retrieval routes, model output or reader flows. Audit all of these before activation. Do not advertise unlicensed translations.
-- App Review: first auto-renewable subscription submission requires a new app version and subscription group/items. Prepare localized subscription information and screenshots, demo and expired-subscription reviewer account, privacy/terms, verified pricing, renewal and trial disclosures. See https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase and https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/. Do not submit until verified.
+| Evidence | Verified scope | Limitation |
+|---|---|---|
+| Owner's latest locked installation: 10/10 physical-device checks PASS | Owner-reported behavior; see [device validation](LATEST-LOCKED-DEVICE-VALIDATION.md) | Exact signed build number and source commit are not independently confirmed. Results do not cover later changes. |
+| Source 5098dc49fb198c676bf51958e4d148f6b2ef736a: [app/security run 48313418362](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48313418362) and [entitlement run 48313418361](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48313418361) succeeded | Baseline app checks, Scripture provider/status tests, source/emitted inventory, web build, and isolated security/policy checks | Not a signed native build, hosted staging, or real Apple evidence. |
+| [Isolated database run 48310264308](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) succeeded | Combined candidate SQL, synthetic recovery, and separate direct Library rights checks | Disposable local database; no live deployment or rights approval. |
+| Current integration after that baseline | Scripture corrections and build/dependency safeguards prepared; [dependency audit](DEPENDENCY-AUDIT.md) records the selected lockfile | Final checks must identify the resulting commit and successful run URLs. Earlier passes do not validate later edits. |
 
-## 9: Public launch
-Blocked until all technical, commercial rights, Apple and device gates pass. Keep existing customer access unchanged. No new paid infrastructure purchased. Android and encoder work remain paused.
+**A new locked internal build is required after final integration validation**, because the reader, bundled Scripture, and build dependencies have changed. Do not reuse the owner's earlier 10/10 result for that new build or assign it an assumed build number.
 
-## Dec 9 closure update after Build 278
-- Build 278: all seven owner-reported physical device checks PASS; see BUILD-278-VALIDATION.md. No new device build required for SQL-only candidate updates.
-- New restrictive INSERT policies for family child profiles and walks require existing household membership and, once independently enabled, current Family purchaser or household-scoped seat. No change to SELECT/UPDATE/DELETE policies. Other premium features that use local content or shared services still need precise mapping before launch; do not blanket-paywall existing data.
-- Voluntary adult review: request/withdraw own membership, review status, MFA-protected App Owner queue and independent verification assertion, expiration, revocation and audit. No self approval or document upload. The technical workflow is not itself a source of verified age. A documented independent age assurance procedure and reviewer coverage (including a second independent reviewer if the App Owner is the subject) are still needed.
-- Commercial Bible policy: explicit provider edition and territory clearance, empty allowlist defaults deny. It is isolated and not deployed to the live bible-fetch proxy. Provider bible-api.com currently documents limits of 15 requests per 30 seconds per IP and no availability guarantees; confirm capacity and upstream rights before paid launch. Five pending-rights scripture sources and one unverified edition remain outstanding.
-- Add release-host/feature-adult-review.sql after release-host/usage-family-api.sql in the isolated deployment assembly. New private functions, RLS, existing household policy intersections, and authenticated role checks are exercised in combined regression.
-- Emergency-disable script is separate from installation. Disable SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED first, stop the worker scheduler, block new checkout by turning off SOLAPATH_PRODUCTION_BILLING_ENABLED, then execute release-host/emergency-disable.sql using a trusted database operator. This preserves all observations and does not cancel or refund Apple subscriptions. Communicate service interruptions; restore access for legitimate paying users through a verified recovery procedure. Never run schema-drop as routine rollback.
-- App Store submission draft: APP-STORE-SUBMISSION-DRAFT.md. Not submitted. No real credentials or payment information in repo.
-- Final current branch validation required. CI runner port collision and CLI release lookup rate limit are infrastructure failures, not evidence that new SQL passed on a complete Supabase stack. Keep the prior validated release as baseline until rerun passes.
+## 1. Exact paid scope and resource authorization
 
-## Dec 9 locked device validation and feature scope checkpoint
-- Latest locked internal candidate: owner reports 10/10 physical-device checks PASS. See LATEST-LOCKED-DEVICE-VALIDATION.md. Exact signed build number and commit are not independently confirmed. Application/security CI for prepared source c56d894 passed; updated isolated SQL privacy/recovery and entitlement fixture runs passed. Do not conflate these with hosted production validation.
-- The server-side AI quota gate covers both Ask and Today reflection generation because reflectionEngine.generateReflectionResponse calls intelligenceService.fetchIntelligenceResponse (including its follow-up request); both reach the-way-intelligence. Deep-study requests are separately denied for Free when enforcement is enabled. Client-selected depth is a product mode, not a reliable classifier of every advanced theological question. Provisional quota costs and user-facing limits remain to be approved.
-- Today local walk recommendations (walkEngine) and saved walk_reflections should not be blanket paywalled. The recommendation operation returning local-development content is separate from provider-backed Ask. Preserve manual reflection and existing data. Do not count a client route as proof of enforcement.
-- REACH's They Asked Me response uses local template content plus libraryEngine.retrieveSources. Library retrieval accesses library_sources/source_chunks directly via Supabase; it does not traverse the server Ask quota or commercial source gate. Gospel conversation and apologetics practice also use local material. Keep basic prayer, evangelism resources and existing personal notes accessible. Recommendation for a smaller initial paid scope: do not advertise standalone premium REACH or local personalized recommendations until there is a distinct server-protected paid capability; obtain product-owner approval before changing plan promises. No premium gate added to those routes in this checkpoint.
-- Commercial Ask retrieval now requires explicit source clearance beyond verified public-domain metadata; default list is empty and old retrieval cache is bypassed. Direct libraryEngine and reader routes are still separate licensing blockers. Do not assume metadata constitutes a license or enable commercial mode to bypass a rights review.
-- Latest matching Apple DTS messages in the primary account remain automated acknowledgments. Do not resubmit duplicate diagnostics absent new evidence or a support request. No further locked physical build solely to await Apple.
-- Next release gates: approved exact paid scope, direct library/reader rights clearance, hosted staging and actual Auth lifecycle (not synthetic fixtures), retention approval, independent adult eligibility review process, genuine Apple sandbox lifecycle and notification receipt, final review materials. No public submission or production activation.
+The candidate server quota covers Ask and Today reflection generation through the-way-intelligence. Limits remain provisional: Free 5 attempts/day, Plus/Family and complimentary 50, Owner 200, per account and UTC day. Safety support bypasses the billing guard only; existing safety and rate controls still apply. Deep-study mode is denied to Free when enforcement is enabled; client-selected depth does not classify every advanced question.
+
+Approve actual paid benefits, costs, caps, and downgrade behavior before activation. Today local walk recommendations, manual/saved reflections, REACH templates, basic prayer/evangelism resources, Bible reading, saved notes, export, deletion, and church permissions must not acquire a blanket billing restriction. REACH's direct Library retrieval is separate from server Ask. Do not advertise a standalone paid REACH or local recommendation capability without a distinct, tested protected operation and an approved plan promise.
+
+Required hosted-session evidence includes free/plus/family/complimentary/owner behavior, revoked/deleted accounts, concurrent quota reservation, UTC rollover, outage handling, direct API bypass denial, and preservation of existing data.
+
+## 2. Family sharing and independent eligibility
+
+Candidate seat APIs bind to actual household membership, invitation acceptance, revocation, and membership incarnation. Restrictive policies for new child profiles and walks intersect with existing household permissions; they do not replace resource authorization or remove existing-record access.
+
+The voluntary eligibility review UI/API is a technical workflow, not independent age assurance. Keep attestations empty until the evidence procedure, privacy treatment, and independent reviewer coverage are established. Do not infer eligibility from an OWNER/ADULT label or self-declaration. An App Owner applying for eligibility still needs a different authorized reviewer. No identity-document upload is introduced.
+
+Verify hosted household/session lifecycles, unrelated household denial, leave/rejoin, expired eligibility, refund/expiry, MFA failure, self-approval denial, withdrawal, and preserved existing data before advertising the additional adult allocation.
+
+## 3. Scripture and other content rights
+
+The active Bible reader uses bundled **WEB and RV1909**, copied from src/data/bible into built assets and loaded by local providers. It does not depend on an external bible-fetch proxy for those translations. Unavailable translations must remain unavailable; no ESV, NASB, NBLA, KJV, or RVR60 rights or active reader support are established by this milestone.
+
+The corrected RV1909 inventory contains 66 books, 1,189 chapters, and 31,084 verses. Source identities, comparison results, formatting/heading decisions, hashes, and edition qualifications belong in [Scripture provenance](SCRIPTURE-PROVENANCE.md). Complete and review that evidence before signoff; matching a repository inventory is not source-edition verification or a commercial license.
+
+Server Ask's candidate commercial gate requires explicit source clearance and bypasses the old retrieval cache. Direct libraryEngine reads use a separate restrictive-policy candidate in release-host/direct-library-rights.sql; its default is OFF and its checks passed in an isolated transaction. That module remains separate from the main SQL assembly. Neither tests nor public-domain metadata approve actual sources. Keep commercial allowlists empty until clearance covers exact content, edition, territory, distribution/cache, attribution, AI use, and expiry where applicable.
+
+User-provided text, sermon recordings, model output, other retrieval routes, and copied passages still require their own rights assessment. A Crossway invitation to apply and a submitted Lockman request are not completed grants. Check the existing request evidence and publishers' current [Crossway](https://www.crossway.org/permissions/) and [Lockman](https://www.lockman.org/permission-to-quote-copyright-trademark-information/) terms before deciding supported scope.
+
+## 4. Hosted staging, privacy, recovery, and dependencies
+
+Use [release integration](RELEASE-INTEGRATION.md) for the 14-module candidate order and separate Library policy. Candidate SQL remains outside tracked live migrations. Hosted staging must verify actual Auth/gateway behavior, session revocation, grants/RLS, service-only RPCs, production/sandbox isolation, bounded workers, retries, monitoring, backup restoration, and complete account deletion including retry/partial failure.
+
+Approve purpose-specific retention, deletion/export behavior, and backup disposal for billing identifiers, deleted accounts, usage counters, eligibility review and queues before enabling collection or scheduling disposal. The [retention draft](BILLING-PRIVACY-RETENTION-DRAFT.md) remains a draft.
+
+The selected lockfile reduces npm's audit from 26 findings to one development-only tar finding, with no production dependency findings. [Dependency evidence](DEPENDENCY-AUDIT.md) records the exact hashes and unresolved upstream constraint. This is not a zero-finding security signoff. Functional validation and the next signed native build remain required.
+
+## 5. Apple evidence, signed build, and submission
+
+Apple DTS **24014448** / Feedback **FB25797217** tracks reproduced StoreKit error 14 and unexpected cancellation. Sandbox requestTestNotification error 4040007 is separately recorded; a shared cause is not established. Automated acknowledgments do not resolve either failure. No genuine purchase or matching signed notification receipt has been verified in this release record.
+
+After final integration checks, use **SOLAPATH — Locked Subscription Release Candidate (Internal Only)** on the release branch. Require both native compile flags false, signed production/diagnostic plist markers not true, internal-only export, a unique build number, and validated Scripture in the actual packaged candidate. Capture signed source/build identity and repeat relevant device checks.
+
+After Apple resolution, genuine sandbox lifecycle testing requires a separately controlled sandbox candidate: purchase, cancellation/pending, trial eligibility, both intervals, durable acknowledgement before finish, recovery, same-account restore and cross-account denial, renewal, grace, expiry, refund and revocation. Never activate production purchase to bypass diagnosis.
+
+Complete the [App Store draft](APP-STORE-SUBMISSION-DRAFT.md) with verified benefits, StoreKit pricing/disclosures, localized screenshots, protected reviewer credentials, privacy/terms, and supported territories only after these gates pass. No public submission, production activation, or external distribution has been performed. Android and encoder development remain outside this milestone.

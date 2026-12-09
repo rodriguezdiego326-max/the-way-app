@@ -177,11 +177,17 @@ export interface BibleVerse {
   text: string;
 }
 
+export interface BibleHeading {
+  beforeVerse: number;
+  text: string;
+}
+
 export interface BibleChapter {
   book: string;
   chapter: number;
   translation: BibleTranslation;
   verses: BibleVerse[];
+  headings?: BibleHeading[];
 }
 
 export interface BibleNote {
