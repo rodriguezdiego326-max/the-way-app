@@ -33,129 +33,11 @@ jobs:
           import pathlib, re
           p = pathlib.Path('supabase/config.toml')
           s = p.read_text()
-          s,n = re.subn(r'(?m)^project_id\s*=.*
-      - name: Apply all candidate modules in one local transaction; validate and roll back
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Fixed local destination; no linked project or production credentials.
-          db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
-          files=(
-            entitlement-storage.sql notification-inbox.sql reconciliation-commit.sql
-            entitlement-refresh-planning.sql entitlement-refresh-queue.sql billing-grace-ledger.sql
-            purchase-ownership-binding.sql authenticated-subscription-api.sql release-host/session.sql
-            release-host/family-memberships.sql release-host/notification-worker-controls.sql
-            release-host/production-worker-rpc.sql release-host/usage-family-api.sql release-host/feature-adult-review.sql
-          )
-          {
-            echo 'BEGIN;'
-            for f in "${files[@]}"; do printf '\\i tests/subscriptions/%s\n' "$f"; done
-            cat <<'SQL'
-          do $$
-          begin
-            if billing_candidate.release_enabled() then raise exception 'billing enabled'; end if;
-            if exists(select 1 from billing_candidate.grace_config where enabled) then raise exception 'grace enabled'; end if;
-            if exists(select 1 from billing_candidate.feature_enforcement_config where enabled) then raise exception 'feature enforcement enabled'; end if;
-            if (select count(*) from pg_policies where schemaname='public' and policyname in ('billing_family_new_child','billing_family_new_walk') and permissive='RESTRICTIVE' and cmd='INSERT')<>2 then raise exception 'family gate missing'; end if;
-            if exists(select 1 from billing_candidate.observations) then raise exception 'unexpected initial observations'; end if;
-            if exists(select 1 from billing_candidate.family_adult_eligibility) then raise exception 'unexpected adult attestations'; end if;
-            if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='billing_candidate' and c.relkind='r' and not c.relrowsecurity) then raise exception 'missing RLS'; end if;
-            if has_schema_privilege('anon','billing_candidate','USAGE') or has_schema_privilege('authenticated','billing_candidate','USAGE') then raise exception 'private schema accessible'; end if;
-            if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'billing\_%' escape '\' and (p.prosecdef or has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or not has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'unsafe public billing bridge'; end if;
-            if has_table_privilege('service_role','billing_candidate.daily_usage','SELECT,INSERT,UPDATE,DELETE') then raise exception 'direct service table access'; end if;
-          end $$;
-          set local role service_role;
-          select public.billing_release_enabled() as billing_enabled;
-          select public.billing_enqueue_refresh() as refresh_count;
-          select public.billing_reserve_ask(null,false,false,false) as quota_state;
-          reset role;
-          ROLLBACK;
-          SQL
-          } | psql "$db" -X -v ON_ERROR_STOP=1
-, 'project_id = "solapath-subscription-db"', s, count=1)
+          s,n = re.subn(r'(?m)^project_id\s*=.*$', 'project_id = "solapath-subscription-db"', s, count=1)
           assert n == 1
-          s,n = re.subn(r'(?m)^major_version\s*=\s*\d+\s*
-      - name: Apply all candidate modules in one local transaction; validate and roll back
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Fixed local destination; no linked project or production credentials.
-          db='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
-          files=(
-            entitlement-storage.sql notification-inbox.sql reconciliation-commit.sql
-            entitlement-refresh-planning.sql entitlement-refresh-queue.sql billing-grace-ledger.sql
-            purchase-ownership-binding.sql authenticated-subscription-api.sql release-host/session.sql
-            release-host/family-memberships.sql release-host/notification-worker-controls.sql
-            release-host/production-worker-rpc.sql release-host/usage-family-api.sql release-host/feature-adult-review.sql
-          )
-          {
-            echo 'BEGIN;'
-            for f in "${files[@]}"; do printf '\\i tests/subscriptions/%s\n' "$f"; done
-            cat <<'SQL'
-          do $$
-          begin
-            if billing_candidate.release_enabled() then raise exception 'billing enabled'; end if;
-            if exists(select 1 from billing_candidate.grace_config where enabled) then raise exception 'grace enabled'; end if;
-            if exists(select 1 from billing_candidate.feature_enforcement_config where enabled) then raise exception 'feature enforcement enabled'; end if;
-            if (select count(*) from pg_policies where schemaname='public' and policyname in ('billing_family_new_child','billing_family_new_walk') and permissive='RESTRICTIVE' and cmd='INSERT')<>2 then raise exception 'family gate missing'; end if;
-            if exists(select 1 from billing_candidate.observations) then raise exception 'unexpected initial observations'; end if;
-            if exists(select 1 from billing_candidate.family_adult_eligibility) then raise exception 'unexpected adult attestations'; end if;
-            if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='billing_candidate' and c.relkind='r' and not c.relrowsecurity) then raise exception 'missing RLS'; end if;
-            if has_schema_privilege('anon','billing_candidate','USAGE') or has_schema_privilege('authenticated','billing_candidate','USAGE') then raise exception 'private schema accessible'; end if;
-            if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'billing\_%' escape '\' and (p.prosecdef or has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or not has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'unsafe public billing bridge'; end if;
-            if has_table_privilege('service_role','billing_candidate.daily_usage','SELECT,INSERT,UPDATE,DELETE') then raise exception 'direct service table access'; end if;
-          end $$;
-          set local role service_role;
-          select public.billing_release_enabled() as billing_enabled;
-          select public.billing_enqueue_refresh() as refresh_count;
-          select public.billing_reserve_ask(null,false,false,false) as quota_state;
-          reset role;
-          ROLLBACK;
-          SQL
-          } | psql "$db" -X -v ON_ERROR_STOP=1
-, 'major_version = 17', s, count=1)
+          s,n = re.subn(r'(?m)^major_version\s*=\s*\d+\s*$', 'major_version = 17', s, count=1)
           assert n == 1
-          # Reserve a separate range for the disposable stack, not the repo's default ports.
-          s = re.sub(r'(?m)^(\s*(?:port|shadow_port|inspector_port|smtp_port|pop3_port)\s*=\s*)(543[23]\d)(\s*(?:#.*)?)
-      - name: Apply all candidate modules in one local transaction; validate and roll back
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Fixed local destination; no linked project or production credentials.
-          db='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
-          files=(
-            entitlement-storage.sql notification-inbox.sql reconciliation-commit.sql
-            entitlement-refresh-planning.sql entitlement-refresh-queue.sql billing-grace-ledger.sql
-            purchase-ownership-binding.sql authenticated-subscription-api.sql release-host/session.sql
-            release-host/family-memberships.sql release-host/notification-worker-controls.sql
-            release-host/production-worker-rpc.sql release-host/usage-family-api.sql release-host/feature-adult-review.sql
-          )
-          {
-            echo 'BEGIN;'
-            for f in "${files[@]}"; do printf '\\i tests/subscriptions/%s\n' "$f"; done
-            cat <<'SQL'
-          do $$
-          begin
-            if billing_candidate.release_enabled() then raise exception 'billing enabled'; end if;
-            if exists(select 1 from billing_candidate.grace_config where enabled) then raise exception 'grace enabled'; end if;
-            if exists(select 1 from billing_candidate.feature_enforcement_config where enabled) then raise exception 'feature enforcement enabled'; end if;
-            if (select count(*) from pg_policies where schemaname='public' and policyname in ('billing_family_new_child','billing_family_new_walk') and permissive='RESTRICTIVE' and cmd='INSERT')<>2 then raise exception 'family gate missing'; end if;
-            if exists(select 1 from billing_candidate.observations) then raise exception 'unexpected initial observations'; end if;
-            if exists(select 1 from billing_candidate.family_adult_eligibility) then raise exception 'unexpected adult attestations'; end if;
-            if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='billing_candidate' and c.relkind='r' and not c.relrowsecurity) then raise exception 'missing RLS'; end if;
-            if has_schema_privilege('anon','billing_candidate','USAGE') or has_schema_privilege('authenticated','billing_candidate','USAGE') then raise exception 'private schema accessible'; end if;
-            if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'billing\_%' escape '\' and (p.prosecdef or has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or not has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'unsafe public billing bridge'; end if;
-            if has_table_privilege('service_role','billing_candidate.daily_usage','SELECT,INSERT,UPDATE,DELETE') then raise exception 'direct service table access'; end if;
-          end $$;
-          set local role service_role;
-          select public.billing_release_enabled() as billing_enabled;
-          select public.billing_enqueue_refresh() as refresh_count;
-          select public.billing_reserve_ask(null,false,false,false) as quota_state;
-          reset role;
-          ROLLBACK;
-          SQL
-          } | psql "$db" -X -v ON_ERROR_STOP=1
-, lambda m: m[1]+str(int(m[2])+1000)+m[3], s)
+          s = re.sub(r'(?m)^(\s*(?:port|shadow_port|inspector_port|smtp_port|pop3_port)\s*=\s*)(543[23]\d)(\s*(?:#.*)?)$', lambda m: m[1]+str(int(m[2])+1000)+m[3], s)
           assert re.search(r'(?m)^port\s*=\s*55322\b', s)
           p.write_text(s)
           PY
@@ -168,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           # Fixed local destination; no linked project or production credentials.
-          db='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
           files=(
             entitlement-storage.sql notification-inbox.sql reconciliation-commit.sql
             entitlement-refresh-planning.sql entitlement-refresh-queue.sql billing-grace-ledger.sql
