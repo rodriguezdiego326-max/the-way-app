@@ -26,6 +26,12 @@ Deno.serve(makeAuthenticatedSubscriptionHandler({
  },
  enabled:async()=>Deno.env.get('SOLAPATH_PRODUCTION_BILLING_ENABLED')==='true'&&await rpc('billing_release_enabled')===true,
  apple:()=>createAppleServerAdapter({environment:'Production',appAppleId:6803636196,issuerId:Deno.env.get('SOLAPATH_IAP_ISSUER_ID')??'',keyId:Deno.env.get('SOLAPATH_IAP_KEY_ID')??'',privateKey:Deno.env.get('SOLAPATH_IAP_PRIVATE_KEY')??''}),
+ family:async (account,action)=>{
+  if(action.action==='family_list')return await rpc('billing_list_family_seats',{p_actor:account});
+  if(action.action==='family_invite')return await rpc('billing_invite_family_seat',{p_actor:account,p_family:action.familyId,p_recipient:action.recipientId});
+  if(action.action==='family_accept')return await rpc('billing_accept_family_seat',{p_actor:account,p_invitation:action.invitationId});
+  return await rpc('billing_revoke_family_seat',{p_actor:account,p_invitation:action.invitationId});
+ },
  resolve:async account=>{
   const data=await rpc('billing_resolve_purchaser',{p_account:account});
   return data==='free'||data==='personal_plus'||data==='family'?data:null;
