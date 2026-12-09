@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { authorizeAskRequest } from "./subscriptionGate.ts";
+import { authorizeAskRequest, requireActiveBillingSession } from "./subscriptionGate.ts";
 
 // ============================================================
 // THE WAY Intelligence — Phase 7 Production Edge Function
@@ -2881,6 +2881,15 @@ Deno.serve(async (req: Request) => {
       advanced: request.theological_depth === "deep_study",
       account: verifiedUserId,
       preview: async () => {
+        // Auth has independently verified the bearer above. Confirm the
+        // associated session still exists before reserving a paid AI quota.
+        await requireActiveBillingSession(callerToken, verifiedUserId, async args => {
+          const r = await fetch(`${supabaseUrl}/rest/v1/rpc/billing_check_active_session`, {
+            method: "POST", headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" }, body: JSON.stringify(args)
+          });
+          if (!r.ok) throw Error("billing_session_unavailable");
+          return await r.json();
+        });
         const r = await fetch(`${supabaseUrl}/rest/v1/rpc/get_my_membership_preview_status`, {
           method: "POST", headers: { "apikey": supabaseAnonKey, "Authorization": `Bearer ${callerToken}`, "Content-Type": "application/json" }, body: "{}"
         });
