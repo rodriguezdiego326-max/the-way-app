@@ -60,6 +60,13 @@ test('real family membership alone does not prove adult eligibility; accepted se
  assert.equal((await rpc('select billing_candidate.accept_family_seat($1,$2) ok',[owner,invitation]))[0].ok,false);
  assert.equal((await rpc('select billing_candidate.accept_family_seat($1,$2) ok',[recipient,invitation]))[0].ok,true);
  assert.equal(await shared(),family);
+ await db.query('update auth.users set deleted_at=clock_timestamp() where id=$1',[recipient]);
+ assert.equal(await shared(),null);
+ await db.query('update auth.users set deleted_at=null where id=$1',[recipient]);
+ await db.query("update auth.users set banned_until=clock_timestamp()+interval '1 day' where id=$1",[owner]);
+ assert.equal(await shared(),null);
+ await db.query('update auth.users set banned_until=null where id=$1',[owner]);
+ assert.equal(await shared(),family);
  await db.exec('update billing_candidate.purchase_binding_config set enabled=false');assert.equal(await shared(),null);
  await db.exec('update billing_candidate.purchase_binding_config set enabled=true');assert.equal(await shared(),family);
  await db.query('delete from public.family_account_memberships where id=$1',[m2]);assert.equal(await shared(),null);
@@ -191,4 +198,17 @@ test('emergency disable is non-destructive and idempotent',async()=>{
  assert.equal((await db.query('select enabled from billing_candidate.feature_enforcement_config')).rows[0].enabled,false);
  assert.equal((await db.query('select enabled from billing_candidate.grace_config')).rows[0].enabled,false);
  assert.equal((await db.query('select count(*)::int n from billing_candidate.observations')).rows[0].n,before);
+});
+
+test('profile deletion erases associated seat records but does not reassign purchase history',async()=>{
+ const person=id(801),seat=id(802);
+ await db.query('insert into auth.users(id) values($1)',[person]);
+ await db.query('insert into public.profiles(id) values($1)',[person]);
+ await db.query("insert into billing_candidate.family_seats(invitation_id,family_id,purchaser_id,recipient_id,purchaser_membership_id,recipient_membership_id,state) values($1,$2,$3,$4,$5,$6,'pending')",[seat,family,owner,person,m1,id(803)]);
+ const before=(await db.query('select count(*)::int n from billing_candidate.observations')).rows[0].n;
+ await db.query('delete from public.profiles where id=$1',[person]);
+ assert.equal((await db.query('select count(*)::int n from billing_candidate.family_seats where invitation_id=$1',[seat])).rows[0].n,0);
+ await db.query('delete from auth.users where id=$1',[person]);
+ assert.equal((await db.query('select count(*)::int n from billing_candidate.observations')).rows[0].n,before);
+ assert.equal(await check(person,session),false);
 });
