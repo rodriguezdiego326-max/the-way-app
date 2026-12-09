@@ -43,3 +43,13 @@ test('Apple service failure stops reconciliation before refresh batch',async()=>
  const f=worker({owner:id,statusError:true});
  assert.equal((await run(f.deps)).status,'retry');assert.deepEqual(f.calls,['claim','apple','retry']);
 });
+
+const {releaseEnabled}=await load('release-host/deployment-gate');
+const project='https://abcdefghijklmnopqrst.supabase.co';
+const env={billingEnabled:'true',releaseApproved:'true',projectUrl:project,expectedProjectUrl:project};
+test('hosted billing requires explicit approval, exact project and database switch',async()=>{
+ assert.equal(await releaseEnabled(env,async()=>true),true);
+ for(const row of [{...env,billingEnabled:undefined},{...env,releaseApproved:undefined},{...env,releaseApproved:'TRUE'},{...env,expectedProjectUrl:undefined},{...env,expectedProjectUrl:'https://bcdefghijklmnopqrstu.supabase.co'},{...env,projectUrl:'http://abcdefghijklmnopqrst.supabase.co'},{...env,projectUrl:project+'/rest/v1'},{...env,projectUrl:project+'?x=1'},{...env,projectUrl:'https://abcdefghijklmnopqrst.supabase.co.evil.test'}])assert.equal(await releaseEnabled(row,async()=>assert.fail('must not query mismatched target')),false);
+ for(const result of [false,null,'true',{}])assert.equal(await releaseEnabled(env,async()=>result),false);
+ assert.equal(await releaseEnabled(env,async()=>{throw Error('database unavailable')}),false);
+});
