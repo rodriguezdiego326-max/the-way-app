@@ -7,7 +7,9 @@ import type {createAppleServerAdapter} from './apple-server-adapter';
 import type {Observation} from './reconciliation-worker';
 type Apple=ReturnType<typeof createAppleServerAdapter>;
 type Plan='free'|'personal_plus'|'family';
+type FamilyAction={action:'family_list'}|{action:'family_invite';familyId:string;recipientId:string}|{action:'family_accept'|'family_revoke';invitationId:string};
 type Deps={
+ family?:(account:string,action:FamilyAction)=>Promise<unknown>;
  enabled:()=>Promise<boolean>;
  authenticate:(bearer:string)=>Promise<string|null>;
  apple:()=>Apple;
@@ -45,6 +47,18 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
     const plan=await deps.resolve(account);
     if(!['free','personal_plus','family'].includes(plan??''))return json({status:'unavailable'},503);
     return json({status:'available',checkoutEnabled:true,plan});
+   }catch{return json({status:'unavailable'},503)}
+  }
+  if(typeof b.action==='string'&&b.action.startsWith('family_')){
+   const action=b.action;
+   const valid=(action==='family_list'&&Object.keys(b).length===1)||
+     (action==='family_invite'&&Object.keys(b).length===3&&uuid(b.familyId)&&uuid(b.recipientId))||
+     (['family_accept','family_revoke'].includes(action)&&Object.keys(b).length===2&&uuid(b.invitationId));
+   if(!valid)return json({status:'invalid_request'},400);
+   try{
+    if(!deps.family||(!await deps.enabled()&&action!=='family_revoke'))return json({status:'disabled'},403);
+    const result=await deps.family(account,b as FamilyAction);
+    return json({status:'ok',result});
    }catch{return json({status:'unavailable'},503)}
   }
   if(b.action!=='claim'||Object.keys(b).length!==2||!jws(b.signedTransaction))return json({status:'invalid_request'},400);
