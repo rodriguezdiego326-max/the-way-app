@@ -247,3 +247,26 @@ workflows:
         script: |
           set +x
           node scripts/probe-apple-sandbox-api.mjs
+  solapath-apple-sandbox-notification-test:
+    name: SOLAPATH — Sandbox Notification Delivery Check
+    instance_type: mac_mini_m2
+    max_build_duration: 15
+    environment:
+      node: "22"
+      groups:
+        - solapath_apple_iap_probe
+      vars:
+        SOLAPATH_SANDBOX_TEST_APPROVED: "true"
+    scripts:
+      - name: Verify branch and install locked dependencies
+        script: |
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-subscription-hosted-sandbox-notifications"
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY npm ci --ignore-scripts
+      - name: Verify notification request regression
+        script: |
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY node --test scripts/test-apple-sandbox-notification-delivery.test.mjs
+      - name: Request one sandbox TEST notification and check Apple delivery status
+        script: |
+          set +x
+          node scripts/test-apple-sandbox-notification-delivery.mjs
