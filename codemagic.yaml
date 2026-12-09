@@ -270,3 +270,135 @@ workflows:
         script: |
           set +x
           node scripts/test-apple-sandbox-notification-delivery.mjs
+
+  solapath-ios-locked-subscription-release:
+    name: SOLAPATH — Locked Subscription Release Candidate (Internal Only)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_client
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        BUNDLE_ID: com.rfgforge.solapath
+        MIN_IOS_BUILD_NUMBER: "272"
+        VITE_ENCODER_GATEWAY_ENABLED: "true"
+        VITE_ENCODER_GATEWAY_URL: "https://encoder-gateway-staging.up.railway.app"
+        VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: "rtmps://encoder.solapath.app:46286/live"
+        EXPECTED_MARKETING_VERSION: "0.3.1"
+      node: latest
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath
+    cache:
+      cache_paths:
+        - $HOME/.npm
+    scripts:
+      - name: Assert release branch and disabled production checkout
+        script: |
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-subscription-release-integration"
+          grep -F 'private let productionCheckoutCompiled = false' plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift
+          grep -F 'private let internalCheckoutCompiled = false' plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift
+      - name: Allocate unused iOS build number
+        script: |
+          set -eu
+          python3 scripts/allocate-ios-build.py
+      - name: Install dependencies
+        script: |
+          npm ci
+      - name: Lint
+        script: |
+          npm run lint
+      - name: Typecheck
+        script: |
+          npm run typecheck
+      - name: Language contract
+        script: |
+          npm run test:language
+      - name: Email preview and unsubscribe page contract
+        script: |
+          node --test scripts/test-email-announcement-preview.mjs
+      - name: Subscription sandbox regression
+        script: |
+          npm run test:apple-sandbox
+          npm run test:membership
+          node --test scripts/test-customer-apple-release.mjs
+      - name: Encoder transport regression
+        script: |
+          node --test scripts/test-custom-encoder-key-ui.mjs scripts/test-encoder-gateway-native-transport.mjs
+          node scripts/test-encoder-gateway-csp.mjs
+      - name: Build web application
+        script: |
+          npm run build:web
+      - name: Sync Capacitor iOS
+        script: |
+          npx cap sync ios
+      - name: Verify Xcode project
+        script: |
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -list
+      - name: Assert Release version and build number
+        script: |
+          RELEASE_SETTINGS=$(xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release -showBuildSettings)
+          RELEASE_BUILD=$(echo "$RELEASE_SETTINGS" | awk -F' = ' '$1 ~ /^ *CURRENT_PROJECT_VERSION$/ {print $2; exit}')
+          RELEASE_MARKETING=$(echo "$RELEASE_SETTINGS" | awk -F' = ' '$1 ~ /^ *MARKETING_VERSION$/ {print $2; exit}')
+          if [ "$RELEASE_MARKETING" != "$EXPECTED_MARKETING_VERSION" ]; then
+            echo "Release MARKETING_VERSION is '$RELEASE_MARKETING', expected '$EXPECTED_MARKETING_VERSION'"
+            exit 1
+          fi
+          if [ "$RELEASE_BUILD" != "$EXPECTED_BUILD_NUMBER" ]; then
+            echo "Release CURRENT_PROJECT_VERSION is '$RELEASE_BUILD', expected '$EXPECTED_BUILD_NUMBER'"
+            exit 1
+          fi
+      - name: Apply provisioning profiles
+        script: |
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: Build signed IPA
+        script: |
+          cd "$CM_BUILD_DIR/ios/App"
+          xcode-project build-ipa \
+            --project "App.xcodeproj" \
+            --scheme "App"
+      - name: Assert signed build identity, freshness and push entitlement
+        script: |
+          set -eu
+          IPA=$(ls ios/App/build/ios/ipa/*.ipa | head -n 1)
+          EXTRACT_DIR=$(mktemp -d)
+          unzip -q "$IPA" -d "$EXTRACT_DIR"
+          APP=$(ls -d "$EXTRACT_DIR"/Payload/*.app | head -n 1)
+          SIGNED_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          SIGNED_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          SIGNED_BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          test "$SIGNED_BUILD" = "$EXPECTED_BUILD_NUMBER"
+          test "$SIGNED_VERSION" = "$EXPECTED_MARKETING_VERSION"
+          test "$SIGNED_BUNDLE" = "$BUNDLE_ID"
+          DIAGNOSTIC=$(/usr/libexec/PlistBuddy -c 'Print :SolapathInternalCheckoutDiagnostic' "$APP/Info.plist" 2>/dev/null || true)
+          PRODUCTION=$(/usr/libexec/PlistBuddy -c 'Print :SolapathProductionCheckout' "$APP/Info.plist" 2>/dev/null || true)
+          test "$DIAGNOSTIC" != true
+          test "$PRODUCTION" != true
+          test "$(/usr/libexec/PlistBuddy -c 'Print :testFlightInternalTestingOnly' "$HOME/export_options.plist")" = true
+          echo "Internal-only export and disabled checkout markers verified."
+          LATEST=$(app-store-connect get-latest-build-number "$SOLAPATH_APPLE_ID" --platform IOS --all-versions --no-color)
+          case "$LATEST" in ""|*[!0-9]*) echo "Invalid Apple build-number response"; exit 1;; esac
+          if [ "$SIGNED_BUILD" -le "$LATEST" ]; then
+            echo "A newer Apple build appeared during compilation; stop before uploading and start a fresh build."
+            exit 1
+          fi
+          echo "Verified signed iOS version $SIGNED_VERSION ($SIGNED_BUILD)"
+          APS_ENV=$(codesign -d --entitlements :- "$APP" 2>/dev/null | plutil -extract aps-environment raw -o - -)
+          if [ "$APS_ENV" != "production" ]; then
+            echo "Signed build aps-environment is '$APS_ENV', expected 'production'"
+            exit 1
+          fi
+    artifacts:
+      - ios/App/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
