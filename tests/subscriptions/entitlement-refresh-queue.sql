@@ -25,7 +25,8 @@ begin
  ), due as (
   select o.original_transaction_id,
    case when o.eligible and o.apple_status=1 then least(o.observed_at+interval '5 minutes',o.expires_at)
-        when o.apple_status in (3,4) then o.observed_at+interval '15 minutes'
+        when o.apple_status=4 then o.observed_at+interval '5 minutes'
+        when o.apple_status=3 then o.observed_at+interval '15 minutes'
         else o.observed_at+interval '24 hours' end as due_at
   from latest o where o.observed_at<=statement_timestamp()
   and not exists(select 1 from billing_candidate.refresh_jobs j where j.original_transaction_id=o.original_transaction_id)
