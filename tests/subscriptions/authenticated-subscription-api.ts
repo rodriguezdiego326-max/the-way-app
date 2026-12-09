@@ -1,0 +1,70 @@
+/** Authenticated subscription API candidate. No live deployment or activation.
+ * Authentication must validate the bearer token AND the current server session.
+ * The request never supplies a user ID, plan, status or authorization claims.
+ */
+import {bindVerifiedPurchase} from './purchase-ownership-binding';
+import type {createAppleServerAdapter} from './apple-server-adapter';
+import type {Observation} from './reconciliation-worker';
+type Apple=ReturnType<typeof createAppleServerAdapter>;
+type Plan='free'|'personal_plus'|'family';
+type Deps={
+ enabled:()=>Promise<boolean>;
+ authenticate:(bearer:string)=>Promise<string|null>;
+ apple:()=>Apple;
+ write:(o:Observation)=>Promise<'stored'|'already_stored'|'ownership_conflict'|'rejected'|'stale'|'snapshot_conflict'>;
+ resolve:(account:string)=>Promise<Plan|null>;
+ now?:()=>number;
+};
+const headers={'Cache-Control':'no-store','Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
+const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+const jws=(x:unknown):x is string=>typeof x==='string'&&x.length<=65536&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(x);
+const limit=67584;
+export function makeAuthenticatedSubscriptionHandler(deps:Deps){
+ return async(req:Request):Promise<Response>=>{
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
+  if(req.method!=='POST')return json({status:'method_not_allowed'},405);
+  const token=req.headers.get('authorization')?.match(/^Bearer ([^\s]{1,8192})$/i)?.[1];
+  if(!token)return json({status:'unauthorized'},401);
+  let account:string|null;
+  try{account=await deps.authenticate(token)}catch{return json({status:'unavailable'},503)}
+  if(!uuid(account))return json({status:'unauthorized'},401);
+  if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return json({status:'invalid_content_type'},415);
+  const length=req.headers.get('content-length');
+  if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))return json({status:'too_large'},413);
+  if(!req.body)return json({status:'invalid_request'},400);
+  const reader=req.body.getReader();const decoder=new TextDecoder('utf-8',{fatal:true});let raw='',size=0,body:unknown;
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){void reader.cancel().catch(()=>{});return json({status:'too_large'},413)}raw+=decoder.decode(value,{stream:true});}body=JSON.parse(raw+decoder.decode());}
+  catch{return json({status:'invalid_request'},400)}finally{reader.releaseLock()}
+  if(!body||typeof body!=='object'||Array.isArray(body))return json({status:'invalid_request'},400);
+  const b=body as Record<string,unknown>;
+  if(b.action==='status'&&Object.keys(b).length===1){
+   try{
+    const enabled=await deps.enabled();
+    if(!enabled)return json({status:'disabled',checkoutEnabled:false});
+    const plan=await deps.resolve(account);
+    if(!['free','personal_plus','family'].includes(plan??''))return json({status:'unavailable'},503);
+    return json({status:'available',checkoutEnabled:true,plan});
+   }catch{return json({status:'unavailable'},503)}
+  }
+  if(b.action!=='claim'||Object.keys(b).length!==2||!jws(b.signedTransaction))return json({status:'invalid_request'},400);
+  try{
+   if(!await deps.enabled())return json({status:'disabled'},403);
+   const apple=deps.apple();let proofId:unknown;
+   // Capture the exact presented transaction ID ONLY from verified Apple proof.
+   // Never acknowledge a client-supplied identifier or finish a different transaction.
+   const outcome=await bindVerifiedPurchase(account,b.signedTransaction,{
+    ...apple,verifyAndDecodeTransaction:async value=>{
+     const verified=await apple.verifyAndDecodeTransaction(value);
+     if(value===b.signedTransaction&&proofId===undefined)proofId=verified.transactionId;
+     return verified;
+    }
+   },deps.write,{enabled:true,now:deps.now});
+   if(outcome==='bound'||outcome==='already_bound'){
+    if(typeof proofId!=='string'||!/^\d{1,30}$/.test(proofId))return json({status:'unavailable'},503);
+    return json({status:outcome,transactionId:proofId,environment:'Production'});
+   }
+   return json({status:outcome},outcome==='retry'?503:outcome==='ownership_conflict'?409:403);
+  }catch{return json({status:'unavailable'},503)}
+ };
+}
