@@ -8,6 +8,7 @@ on:
       - 'src/components/AppleSubscriptionTesting.tsx'
       - 'plugins/apple-subscriptions/**'
       - 'codemagic.yaml'
+      - 'scripts/test-apple-sandbox-notification-delivery*.mjs'
       - '.github/workflows/subscription-entitlement-policy.yml'
   workflow_dispatch:
 permissions:
@@ -34,3 +35,6 @@ jobs:
       - name: Typecheck hosted Deno webhook without secrets or deployment
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications'
         run: deno check tests/subscriptions/hosted-sandbox/index.ts
+      - name: Verify notification delivery probe offline
+        if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications'
+        run: node --test scripts/test-apple-sandbox-notification-delivery.test.mjs
