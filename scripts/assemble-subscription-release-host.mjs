@@ -15,4 +15,4 @@ for(const name of paths){
  writeFileSync(resolve(dest,name+'.ts'),source);
 }
 writeFileSync(resolve(dest,'appleRoot.ts'),readFileSync(resolve(root,'supabase/functions/apple-subscription-sandbox/appleRoot.ts'),'utf8'));
-for(const name of ['index.ts','runtime.ts','notifications.ts','worker.ts'])writeFileSync(resolve(dest,name),readFileSync(resolve(root,'tests/subscriptions/release-host',name),'utf8'));
+for(const name of ['index.ts','runtime.ts','notifications.ts','worker.ts','deployment-gate.ts'])writeFileSync(resolve(dest,name),readFileSync(resolve(root,'tests/subscriptions/release-host',name),'utf8'));
