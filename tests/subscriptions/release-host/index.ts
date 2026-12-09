@@ -1,3 +1,4 @@
+import {releaseEnabled} from './deployment-gate.ts';
 // Candidate hosted adapter. Generate the Deno module bundle from the tested sources.
 import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
 import {Buffer} from 'node:buffer';
@@ -24,7 +25,7 @@ Deno.serve(makeAuthenticatedSubscriptionHandler({
   if(!uuid(sid))return null;
   return await rpc('billing_check_active_session',{p_account:data.user.id,p_session:sid})===true?data.user.id:null;
  },
- enabled:async()=>Deno.env.get('SOLAPATH_PRODUCTION_BILLING_ENABLED')==='true'&&await rpc('billing_release_enabled')===true,
+ enabled:()=>releaseEnabled({billingEnabled:Deno.env.get('SOLAPATH_PRODUCTION_BILLING_ENABLED'),releaseApproved:Deno.env.get('SOLAPATH_BILLING_RELEASE_APPROVED'),projectUrl:url,expectedProjectUrl:Deno.env.get('SOLAPATH_BILLING_EXPECTED_PROJECT_URL')},()=>rpc('billing_release_enabled')),
  apple:()=>createAppleServerAdapter({environment:'Production',appAppleId:6803636196,issuerId:Deno.env.get('SOLAPATH_IAP_ISSUER_ID')??'',keyId:Deno.env.get('SOLAPATH_IAP_KEY_ID')??'',privateKey:Deno.env.get('SOLAPATH_IAP_PRIVATE_KEY')??''}),
  family:async (account,action)=>{
   if(action.action==='family_list')return await rpc('billing_list_family_seats',{p_actor:account});
