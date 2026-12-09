@@ -20,17 +20,17 @@ revoke all on billing_candidate.usage_limits,billing_candidate.daily_usage from 
 -- No client can set its plan, date, usage counter or quota.
 create function billing_candidate.reserve_ask(p_account uuid,p_owner boolean,p_complimentary boolean,p_advanced boolean)
 returns text language plpgsql security definer set search_path='' as $$
-declare plan text; cap integer; today date:=(clock_timestamp() at time zone 'UTC')::date; n integer;
+declare v_plan text; cap integer; today date:=(clock_timestamp() at time zone 'UTC')::date; n integer;
 begin
  if not billing_candidate.release_enabled() then return 'disabled'; end if;
  if p_account is null or p_owner is null or p_complimentary is null or p_advanced is null
  or not exists(select 1 from auth.users u where u.id=p_account and u.deleted_at is null and (u.banned_until is null or u.banned_until<=statement_timestamp())) then return 'unavailable'; end if;
- plan:=billing_candidate.resolve_purchaser(p_account);
- if p_owner then plan:='owner';
- elsif p_complimentary then plan:='complimentary';
- elsif plan='free' and billing_candidate.resolve_shared_family(p_account) is not null then plan:='personal_plus'; end if;
- if p_advanced and plan='free' then return 'upgrade_required'; end if;
- select l.daily_ask into cap from billing_candidate.usage_limits l where l.plan=plan;
+ v_plan:=billing_candidate.resolve_purchaser(p_account);
+ if p_owner then v_plan:='owner';
+ elsif p_complimentary then v_plan:='complimentary';
+ elsif v_plan='free' and billing_candidate.resolve_shared_family(p_account) is not null then v_plan:='personal_plus'; end if;
+ if p_advanced and v_plan='free' then return 'upgrade_required'; end if;
+ select l.daily_ask into cap from billing_candidate.usage_limits l where l.plan=v_plan;
  if cap is null then return 'unavailable'; end if;
  insert into billing_candidate.daily_usage as d(account_id,day_utc,feature,used)
  values(p_account,today,'ask',1)
