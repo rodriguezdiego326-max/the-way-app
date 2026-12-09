@@ -1,6 +1,6 @@
 # Apple diagnostic status — December 9, 2026
 
-**DTS case 24014448 and StoreKit Feedback FB25797217 remain unresolved. The StoreKit supplement and a separate App Store Server Notifications report are prepared, not submitted, pending authenticated Feedback Assistant review.** The owner's reply to Linda has already been sent. No duplicate reply is needed.
+**DTS case 24014448 and StoreKit Feedback FB25797217 remain unresolved. Authenticated Feedback Assistant review is complete. The StoreKit supplement and a separate App Store Server Notifications report are prepared, not submitted, pending explicit filing authorization and attachment completion.** The owner's reply to Linda has already been sent. No duplicate reply is needed.
 
 This record supersedes earlier December 9 statements that the case had only automated acknowledgments. It records evidence preservation and escalation preparation, not successful purchase, notification delivery, or a release decision. The [preservation manifest](evidence/apple-diagnostic-preservation-2026-12-09.json) contains the sanitized machine-readable record.
 
@@ -14,14 +14,29 @@ The private mailbox was checked; only event metadata is recorded here. All times
 | 21:21:33 | Owner's reply sent | Existing reply is confirmed; this milestone did not send it. |
 | 21:22:16 | Automated acknowledgment received | Receipt acknowledgment, not a technical resolution. |
 
-FB25797217 remains the open StoreKit issue in the release record. Its current authenticated comments, attachment inventory, and submission state still require review before adding the prepared supplement. Opening Feedback Assistant in this session reached Apple's sign-in page, so authenticated review is awaiting sign-in. No new Feedback Assistant report ID or submission receipt has been recorded for the notification issue.
+## Authenticated Feedback Assistant review
+
+The authenticated review reached FB25797217 and confirmed its Resolution field is **Open**. The visible record contains the following historical observations; these are reported device observations, not newly reproduced tests:
+
+| Record date | Visible evidence |
+|---|---|
+| November 30 | Original report: build 197, iOS 27.3 (24C5049f). |
+| November 30 | Second iPhone: iOS 27.0.1 with a different Media & Purchases account. |
+| December 1 | Follow-up referencing build 198. |
+| December 8 | Follow-up referencing build 272. |
+
+Only two older attachments, Image_01.png and Image_02.png, were visible. The standalone ZIP and six later diagnostic screenshots sent through DTS were not present in that visible attachment inventory. Their presence in email must not be represented as successful attachment to Feedback Assistant.
+
+The available notification-report search returned **No Results Found**. A separate Apple-hosted draft was then saved under Developer Tools & Resources / App Store Server Notifications / Incorrect/Unexpected Behavior, with Sandbox and V2 specified. Its exact occurrence-date field remains blank because the historical request time is unknown. This saved draft is not a submitted report; no new Feedback Assistant report ID or submission receipt has been recorded.
+
+Both submission texts are prepared. File selection failed on both forms, so **no new attachments were uploaded**. Automatic approval review rejected final Submit because it interpreted the existing request as preparation-only and required explicit filing permission. Authorization for both submissions and the diagnostic attachments has been requested and is pending. Complete attachment handling and obtain that authorization before submitting either item; do not infer permission or a successful upload from the saved draft.
 
 ## Keep the two reports focused
 
 | Report | Observed failure | Next prepared action |
 |---|---|---|
-| Existing FB25797217, referenced by DTS 24014448 | StoreKit error 14 during AppTransaction work and unexpected purchase cancellation | Review the authenticated record, then supplement it with the preserved standalone native sample and accurately scoped later observations. |
-| Separate App Store Server Notifications report | Sandbox requestTestNotification returns HTTP 404 / Apple error 4040007 / sanitized reason notification_url_not_found | Review existing reports to avoid a duplicate, then file the prepared server-notification report and cross-reference the StoreKit report without asserting a common cause. |
+| Existing FB25797217, referenced by DTS 24014448 | StoreKit error 14 during AppTransaction work and unexpected purchase cancellation | Authenticated review complete; obtain explicit filing authorization and finish attachment handling before submitting the prepared supplement. |
+| Separate App Store Server Notifications report | Sandbox requestTestNotification returns HTTP 404 / Apple error 4040007 / sanitized reason notification_url_not_found | Existing-report search returned no results and a separate draft is saved; obtain explicit filing authorization and finish attachment handling before submission. Cross-reference StoreKit without asserting a common cause. |
 
 Apple's [DTS notification-reporting guidance, thread 774053](https://developer.apple.com/forums/thread/774053) asks for app identity, occurrence time, notification body, affected transactions when applicable, notification version, and environment. It directs this issue to Developer Tools & Resources, App Store Server Notifications, and Incorrect/Unexpected Behavior. Apple's [Feedback Assistant guide](https://developer.apple.com/feedback-assistant/) calls for one issue per report. The separate report is therefore the prepared reporting approach; it is not evidence that Apple has accepted a second report or linked the failures.
 
@@ -60,4 +75,4 @@ The diagnostic wrapper is ready for a future explicitly authorized run on the ac
 
 The release application's AppleSubscriptionsPlugin.swift was inspected: internalCheckoutCompiled = false and productionCheckoutCompiled = false. This documentation and escalation preparation makes no architecture or payment changes. Production billing, premium enforcement, scheduling, and public distribution remain governed by the existing [release gates](RELEASE-GATES.md).
 
-The original archive and private screenshots, correspondence bodies, addresses, account identifiers, private URLs, credentials, and raw receipts remain outside Git. This status file and manifest retain only the minimum public-safe provenance and evidence limits. Authenticated Feedback Assistant review and any later submission must be recorded separately; preparation is not submission.
+The original archive and private screenshots, correspondence bodies, addresses, account identifiers, private draft URLs and identifiers, credentials, and raw receipts remain outside Git. This status file and manifest retain only the minimum public-safe provenance and evidence limits. Authenticated review is complete; attachment completion, explicit filing authorization, and any later submission must be recorded separately. Preparation and draft saving are not submission.

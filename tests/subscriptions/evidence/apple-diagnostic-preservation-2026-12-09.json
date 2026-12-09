@@ -6,19 +6,50 @@
   "storekit_feedback": {
     "id": "FB25797217",
     "release_record_state": "open_unresolved",
-    "authenticated_record_review": "awaiting_apple_sign_in",
-    "supplement_state": "prepared_not_submitted"
+    "authenticated_record_review": "review_complete",
+    "observed_resolution": "Open",
+    "supplement_state": "prepared_not_submitted",
+    "visible_history": [
+      {"record_date": "2026-11-30", "app_build": 197, "ios_version": "27.3", "ios_build": "24C5049f", "observation": "original_report"},
+      {"record_date": "2026-11-30", "ios_version": "27.0.1", "observation": "second_iPhone_with_different_Media_and_Purchases_account"},
+      {"record_date": "2026-12-01", "app_build": 198, "observation": "follow_up"},
+      {"record_date": "2026-12-08", "app_build": 272, "observation": "follow_up"}
+    ],
+    "visible_existing_attachments": ["Image_01.png", "Image_02.png"],
+    "standalone_zip_visible_in_existing_attachments": false,
+    "six_later_diagnostic_screenshots_visible_in_existing_attachments": false,
+    "new_attachment_upload_state": "file_selection_failed_no_upload"
   },
   "notification_feedback": {
     "reporting_approach": "separate_report_cross_referencing_existing_storekit_issue",
     "state": "prepared_not_submitted",
     "feedback_id": null,
-    "authenticated_existing_report_review": "awaiting_apple_sign_in",
+    "authenticated_existing_report_review": "review_complete",
+    "available_report_search_result": "No Results Found",
+    "apple_hosted_draft_saved": true,
+    "draft_topic": "Developer Tools & Resources",
+    "draft_area": "App Store Server Notifications",
+    "draft_feedback_type": "Incorrect/Unexpected Behavior",
+    "draft_environment": "Sandbox",
+    "draft_notification_version": "V2",
+    "draft_exact_occurrence_date": null,
+    "draft_occurrence_date_blank_reason": "exact_historical_request_time_unknown",
+    "new_attachment_upload_state": "file_selection_failed_no_upload",
     "shared_root_cause_established": false,
     "guidance": [
       "https://developer.apple.com/forums/thread/774053",
       "https://developer.apple.com/feedback-assistant/"
     ]
+  },
+  "submission_gate": {
+    "state": "authorization_pending",
+    "automatic_approval_review": "final_submit_rejected",
+    "review_reason": "Existing request interpreted as preparation-only; explicit filing permission required",
+    "explicit_authorization_requested_for": ["StoreKit supplement submission", "Separate notification report submission", "Diagnostic attachments"],
+    "attachment_completion": "pending",
+    "new_attachments_uploaded": 0,
+    "storekit_supplement_submitted": false,
+    "notification_report_submitted": false
   },
   "confirmed_correspondence": [
     {
