@@ -48,7 +48,7 @@ jobs:
           supabase --version > "$package/validation/supabase-version.txt"
           test "$(cat "$package/validation/supabase-version.txt")" = '2.84.2'
           supabase --help > "$package/validation/supabase-help.txt"
-          rg -q -- '--network-id' "$package/validation/supabase-help.txt"
+          grep -Fq -- '--network-id' "$package/validation/supabase-help.txt"
           supabase start --help > "$package/validation/supabase-start-help.txt"
           supabase migration new --help > "$package/validation/supabase-migration-new-help.txt"
           node scripts/assemble-subscription-staging-bootstrap.mjs "$package/bootstrap"
