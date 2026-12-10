@@ -13,6 +13,8 @@ on:
       - 'codemagic.yaml'
       - 'scripts/test-apple-sandbox-notification-delivery*.mjs'
       - 'scripts/assemble-subscription-release-host.mjs'
+      - 'scripts/assemble-subscription-staging-host*.mjs'
+      - 'scripts/verify-subscription-staging-auth*.mjs'
       - '.github/workflows/subscription-entitlement-policy.yml'
   workflow_dispatch:
 permissions:
@@ -35,7 +37,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
         with:
-          deno-version: v2.x
+          deno-version: v2.9.9
       - name: Typecheck hosted Deno webhook without secrets or deployment
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
         run: deno check tests/subscriptions/hosted-sandbox/index.ts
@@ -47,3 +49,35 @@ jobs:
         run: |
           node scripts/assemble-subscription-release-host.mjs "$RUNNER_TEMP/subscription-release-host"
           deno check "$RUNNER_TEMP/subscription-release-host/index.ts" "$RUNNER_TEMP/subscription-release-host/notifications.ts" "$RUNNER_TEMP/subscription-release-host/worker.ts"
+      - name: Verify and typecheck the locked staging API package
+        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        run: |
+          node --test scripts/assemble-subscription-staging-host.test.mjs
+          node scripts/assemble-subscription-staging-host.mjs "$RUNNER_TEMP/subscription-staging-host"
+          deno check --config "$RUNNER_TEMP/subscription-staging-host/deno.json" --lock "$RUNNER_TEMP/subscription-staging-host/deno.lock" "$RUNNER_TEMP/subscription-staging-host/index.ts"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, zipfile
+          folder = pathlib.Path(os.environ['RUNNER_TEMP']) / 'subscription-staging-host'
+          manifest = json.loads((folder / 'manifest.json').read_text())
+          files = [item['path'] for item in manifest['files']] + ['manifest.json', 'deno.lock']
+          receipt = {
+              'status': 'typechecked_not_deployed',
+              'source_commit': os.environ['GITHUB_SHA'],
+              'deno_version': subprocess.check_output(['deno', '--version'], text=True).splitlines(),
+              'files': [{
+                  'path': name, 'bytes': (folder / name).stat().st_size,
+                  'sha256': hashlib.sha256((folder / name).read_bytes()).hexdigest()
+              } for name in files],
+          }
+          (folder / 'typecheck-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
+          with zipfile.ZipFile(folder / 'locked-staging-api-package.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
+              for name in files + ['typecheck-receipt.json']:
+                  archive.write(folder / name, name)
+          PY
+      - name: Preserve typechecked staging API source and dependency lock
+        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        uses: actions/upload-artifact@v4
+        with:
+          name: locked-staging-api-package
+          path: ${{ runner.temp }}/subscription-staging-host/locked-staging-api-package.zip
+          if-no-files-found: error
