@@ -13,7 +13,7 @@ export const PRIVATE_DIRECTORY = 'solapath-staging-auth-private';
 export const EVIDENCE_DIRECTORY = 'solapath-staging-auth-evidence';
 const ROOT = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
 const HARNESS = join(ROOT, 'scripts/verify-subscription-staging-auth.mjs');
-const HARNESS_SHA256 = '4ba0c92dc9c54a00c802acdc975ee61c2d5ac4c1c63d619e87377414eecc8043';
+const HARNESS_SHA256 = 'e1ae2542bf076319ee9a6a35d00419d0a3617f0d45ece9b8a0ef286f7016b28b';
 const REPOSITORY = 'rodriguezdiego326-max/the-way-app';
 const RELEASE_REF = 'refs/heads/codex/ios-subscription-release-integration';
 export const PHASE_CASES = {
@@ -84,6 +84,29 @@ function writeReport(folder, name, data) {
     { flag: 'w', mode: 0o600 });
 }
 
+// The child may stop before it can produce all six MFA assertions. Only a
+// single, bounded, exact blocked envelope may supply a fixed diagnostic.
+const MFA_FAILURES = [
+  'saved_phase_state_required', 'saved_state_identity_mismatch', 'mfa_phase_order',
+  'saved_session_restore_failed', 'fresh_aal1_session_required', 'totp_enroll_failed',
+  'totp_enrollment_response_limit', 'totp_enrollment_checkpoint_failed', 'invalid_totp_secret',
+  'totp_challenge_failed', 'real_totp_verification_failed', 'real_aal2_session_required',
+  'disabled_gate_control_failed', 'invalid_session', 'session_project_or_identity_mismatch',
+  'unexpired_session_required_repeat_prepare_phase',
+];
+function failureCode(child, phase) {
+  const fallback = 'harness_did_not_return_a_valid_sanitized_report';
+  if (phase !== 'mfa' || child.status !== 1 || child.error || child.signal || child.stdout !== '' ||
+    typeof child.stderr !== 'string' || child.stderr.length > 512) return fallback;
+  try {
+    const data = JSON.parse(child.stderr);
+    if (data?.status === 'blocked' && data.realAuthQualificationPass === false &&
+      Object.keys(data).length === 3)
+      return MFA_FAILURES.find((fixed) => data.code === fixed) ?? fallback;
+  } catch { /* No child text or parser details may reach evidence. */ }
+  return fallback;
+}
+
 // This validates the pinned harness's exact ordinary-account output vocabulary.
 // Reconstructing fields also discards any unexpected extra response content.
 export function sanitizePhaseReport(raw, phase) {
@@ -107,9 +130,12 @@ export function sanitizePhaseReport(raw, phase) {
   });
   const passed = results.filter((item) => item.pass).length;
   ensure(report.passed === passed);
+  if (phase === 'mfa') ensure(typeof report.enrollmentExceededDefaultLimit === 'boolean');
   return { projectRef: PROJECT_REF, functionSlug: FUNCTION_SLUG, phase, accountKind: 'ordinary',
     scope: 'genuine_auth_and_disabled_candidate_only', fullStageAQualified: false,
-    appleLifecycleQualified: false, fullAppDeletionQualified: false, passed, total: names.length, results };
+    appleLifecycleQualified: false, fullAppDeletionQualified: false,
+    ...(phase === 'mfa' ? { enrollmentExceededDefaultLimit: report.enrollmentExceededDefaultLimit } : {}),
+    passed, total: names.length, results };
 }
 
 export function assertManualContext(env, currentCommit) {
@@ -190,7 +216,7 @@ export function runManualQualification({
         finishedAtUtc: now().toISOString(), reportValidated: Boolean(report) };
       writeReport(evidenceFolder, phase + '.json', {
         sourceCommit: env.GITHUB_SHA, ...summary.phases[index],
-        ...(report ? { report } : { code: 'harness_did_not_return_a_valid_sanitized_report' }),
+        ...(report ? { report } : { code: failureCode(child, phase) }),
       });
       if (!pass) { summary.status = 'failed'; break; }
       if (phase === 'signout') summary.currentSessionSignoutVerified = true;

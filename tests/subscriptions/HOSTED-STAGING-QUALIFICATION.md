@@ -1,6 +1,6 @@
 # SOLAPATH hosted staging qualification packet
 
-**Status: bounded database qualification, 14 anonymous REST denials, and the contained Build 220 security replacement have passed. Staging API version 2 closes the observed startup failure and passed all six anonymous API checks. The [first real baseline](evidence/STAGING-AUTH-RUN-48497165971/receipt.json) passed 22/23. A malformed token was rejected with HTTP 401, but its format was not recognized by the harness. MFA and sign-out did not run. All 37 full hosted scenarios remain unqualified. Release and native checkout controls remain OFF.**
+**Status: bounded database qualification, 14 anonymous REST denials, and the contained Build 220 security replacement have passed. Staging API version 2 closes the observed startup failure and passed all six anonymous API checks. [Ordinary Auth baseline 23/23 PASS](evidence/STAGING-AUTH-RUN-48499168009/receipt.json). MFA stopped between enrollment and challenge; sign-out was not run. All 37 full hosted scenarios remain unqualified. Release and native checkout controls remain OFF.**
 
 This is the next qualification packet after the owner reported Build 281 installed and checks 5A/5B/5C PASS. Those results close the focused offline-recovery milestone; they do not validate hosted billing, Auth lifecycles, or Apple purchases. The controlling records remain [RELEASE-GATES.md](RELEASE-GATES.md), [RELEASE-INTEGRATION.md](RELEASE-INTEGRATION.md), and [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md).
 
@@ -15,7 +15,9 @@ Hosted structural SQL and the rolled-back household/RLS fixture passed. The [ori
 | Matrix area | Evidence already obtained | Still unqualified |
 | --- | --- | --- |
 | A-01 / A-02: adapter entry boundary | Staging API v2, gateway JWT verification enabled, 12 returned files matched; six anonymous API checks PASS with recorded layer classifications. Handler 401 and GET 405 responses confirm startup; OPTIONS returned 204. The receipt leaves no-credential and malformed-bearer rejection layers classified as transport or preflight. | The authenticated disabled-status control passed in the first real baseline. Genuine expired-token behavior remains untested. Anonymous checks do not complete A-01 or A-02; version 1's startup failure remains preserved. |
-| A-07 / A-15: database boundaries | Hosted structural grants/private-schema checks; actual anonymous table/RPC/schema denials | Ordinary authenticated and service-client HTTP paths; every operation in those broad rows. |
+| A-03 / A-14: session and role | Password sign-in, refreshed untrusted metadata claiming APP_OWNER, unchanged null server role, and ordinary AAL1 denial of the owner review list. | AAL2, local sign-out with retained credentials, ban, deletion, wrong account and actual owner boundaries remain open. |
+| A-04 / A-05 / A-06 / A-13: input and Family | Selected input errors including an extra accountId on status; disabled list/invite/accept; absent invitation revoke returned false; self-review returned null. | Real seats, cross-account access, actual household changes, eligibility requests, withdrawal and remaining input cases. |
+| A-07 / A-15: database boundaries | Hosted structural grants/private-schema checks; actual anonymous table/RPC/schema denials | Two ordinary service RPC calls were denied with 403/42501. Other authenticated and service-client paths remain open. |
 | A-08: disabled bridges | Read-only SQL checks for release false, purchaser null, missing/fabricated session false, and grace disabled | Full hosted reserve/enqueue/claim/notification behavior and authenticated disabled-bridge execution. |
 | A-12: household authorization | Real create/invite/accept/leave helpers and household RLS exercised through a rolled-back SQL fixture; cross-household and App Owner bypass denials | Real Auth users, valid bearer sessions, and ordinary-client HTTP/UI calls. SQL role claims and four temporary Auth foreign-key rows are not sign-in or MFA evidence. |
 | A-22 / A-24: recovery and health | Contained local three-table ledger restore with matching fingerprints and disabled-state checks; final hosted empty-fixture/control inventory | Hosted provider recovery, full project/Auth/storage scope, and the complete before/after hosted recovery procedure. |
@@ -23,7 +25,7 @@ Hosted structural SQL and the rolled-back household/RLS fixture passed. The [ori
 
 No full A-01–A-24, B-01–B-11, or C-01–C-02 row is marked PASS by this subset. Record further work as NOT RUN or BLOCKED by its actual prerequisites; do not combine independent partial checks into an inferred broad pass.
 
-The advisor scan reported no critical finding. Its nine SECURITY DEFINER warnings were [reviewed as intentional privileged RPC boundaries](evidence/STAGING-PRIVILEGED-RPC-REVIEW-2026-12-09.md), with no concrete authorization blocker found for this bounded database scope; real bearer/session behavior remains unqualified. The findings remain recorded, together with five RLS performance warnings and informational findings for 15 unindexed foreign keys, 17 RLS tables without policies, two unused indexes, and one fixed Auth connection-count setting. This is not a zero-finding or full-application security certification.
+The advisor scan reported no critical finding. Its nine SECURITY DEFINER warnings were [reviewed as intentional privileged RPC boundaries](evidence/STAGING-PRIVILEGED-RPC-REVIEW-2026-12-09.md), with no concrete authorization blocker found for this bounded database scope; the full bearer/session lifecycle remains unqualified. The findings remain recorded, together with five RLS performance warnings and informational findings for 15 unindexed foreign keys, 17 RLS tables without policies, two unused indexes, and one fixed Auth connection-count setting. This is not a zero-finding or full-application security certification.
 
 ## 1. Recommended execution boundary
 
@@ -107,14 +109,14 @@ controls OFF. Temporary runner files were removed. The subsequent [diagnostic ru
 reports `strong_synthetic_password_required`: the saved password field failed
 its string/20–256-character guard. No sign-in or password-match attempt occurred.
 The fresh 07:23:20 UTC read also found zero profiles/households/memberships.
-The user subsequently completed the protected correction. [Run 48497165971](evidence/STAGING-AUTH-RUN-48497165971/receipt.json) confirmed a real password session and disabled checkout. It left one session and no factors on the replacement account. The original and replacement disposable users and the encrypted secret require final cleanup. No password, account identifier, session or MFA secret is recorded here.
+The user subsequently completed the protected correction. [Run 48497165971](evidence/STAGING-AUTH-RUN-48497165971/receipt.json) confirmed a real password session and disabled checkout. It left one session and no factors on the replacement account. The [pre-MFA reset](evidence/STAGING-AUTH-RUN-48498969727/receipt.json) then returned HTTP 204 with independently verified zero sessions/factors. [Run 48499168009](evidence/STAGING-AUTH-RUN-48499168009/receipt.json) passed all 23 baseline checks but left one AAL1 session and one unverified factor. The previous reset is ineligible. Clean up both disposable users and prepare a fresh confirmed user before retrying. Remove the encrypted secret at the end of testing. No password, account identifier, session or MFA secret is recorded here.
 
 The [December 10 preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json),
 completed at `2026-12-10T06:44:02.662Z`, remains the timestamped observation of
 seven security-email toggles OFF, no Auth Hooks, TOTP enabled, and SMS disabled.
 Its zero-user/absent-secret state is historical. Use the
 [protected Auth runbook](STAGING-AUTH-RUNBOOK.md); the narrow configuration-only
-retry exception does not cover a partially authenticated fixture. The runbook separately documents recovery of this specific interrupted pre-MFA session.
+retry exception does not cover a partially authenticated fixture. The runbook records the earlier pre-MFA recovery, which cannot be repeated after factor enrollment.
 
 | Alias | Purpose and state |
 | --- | --- |
@@ -270,7 +272,7 @@ Prepare a **separate staging diagnostic entrypoint**, leaving all production ent
 
 This narrow adapter is smaller and safer to review than pretending the entire purchase stack is already Sandbox-ready. It also does not unlock Stage B/C by itself. Successful Sandbox claims require a reviewed environment contract across verification, policy, types, responses, ownership keys, ledger/queue/grace storage, and worker RPCs, with genuine Sandbox rows isolated from Production state. Successful synthetic policy lifecycles require an explicit isolated fixture/state design without changing production approval semantics. Those changes and any separately controlled checkout build need their own implementation review and test evidence.
 
-**Current milestone:** version 2 has closed the observed staging API startup failure; the current deployed source comparison and six anonymous checks pass. The [Auth runbook](STAGING-AUTH-RUNBOOK.md) records the real baseline and recovery procedure. The contained legacy SQL conversion and nine privileged RPC source reviews remain complete within their stated scope. Keep positive claim, enabled Family/quota, and genuine Apple lifecycle rows blocked. The separate positive-Apple diagnostic design above remains a proposal; the disabled staging API does not implement that capability.
+**Current milestone:** version 2 has closed the observed staging API startup failure; the current deployed source comparison and six anonymous checks pass. See the [Auth runbook](STAGING-AUTH-RUNBOOK.md) for the successful baseline and the remaining MFA and sign-out checks. The contained legacy SQL conversion and nine privileged RPC source reviews remain complete within their stated scope. Keep positive claim, enabled Family/quota, and genuine Apple lifecycle rows blocked. The separate positive-Apple diagnostic design above remains a proposal; the disabled staging API does not implement that capability.
 
 ## 7. Evidence, stop conditions, cleanup, and exit
 

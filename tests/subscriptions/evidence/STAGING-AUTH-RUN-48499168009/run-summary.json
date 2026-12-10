@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "sourceCommit": "3ce01d7d1667a19dee40e6f35752778d028e897e",
+  "workflowCommit": "3ce01d7d1667a19dee40e6f35752778d028e897e",
+  "runId": "48499168009",
+  "runAttempt": "1",
+  "startedAtUtc": "2026-12-10T07:51:05.295Z",
+  "finishedAtUtc": "2026-12-10T07:51:10.351Z",
+  "status": "failed",
+  "scope": "ordinary_baseline_mfa_signout_only",
+  "phases": [
+    {
+      "phase": "baseline",
+      "status": "passed",
+      "startedAtUtc": "2026-12-10T07:51:05.301Z",
+      "finishedAtUtc": "2026-12-10T07:51:09.839Z",
+      "reportValidated": true
+    },
+    {
+      "phase": "mfa",
+      "status": "failed",
+      "startedAtUtc": "2026-12-10T07:51:09.840Z",
+      "finishedAtUtc": "2026-12-10T07:51:10.350Z",
+      "reportValidated": false
+    },
+    {
+      "phase": "signout",
+      "status": "not_run"
+    }
+  ],
+  "authPhaseAttempted": true,
+  "mfaPhaseAttempted": true,
+  "currentSessionSignoutVerified": false,
+  "privateFilesRemoved": true,
+  "requiresDashboardUserCleanup": true,
+  "dashboardUserDeletionVerified": false,
+  "fullStageAQualified": false,
+  "appleLifecycleQualified": false,
+  "fullAppDeletionQualified": false,
+  "deployedHostDigestVerifiedByWorkflow": false,
+  "preflightObservedAtUtc": "2026-12-10T06:44:02.662Z"
+}

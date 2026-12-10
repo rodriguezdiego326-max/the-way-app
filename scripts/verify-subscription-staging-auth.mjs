@@ -20,6 +20,7 @@ export const INVALID_JWT_FORMAT_CODE = 'UNAUTHORIZED_INVALID_JWT_FORMAT';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_RESPONSE = 65536;
+const MAX_TOTP_ENROLLMENT_RESPONSE = 512 * 1024;
 const require = createRequire(import.meta.url);
 const RPCS = new Set(['billing_release_enabled', 'billing_check_active_session',
   'get_app_admin_role', 'get_my_family_adult_review', 'list_pending_family_adult_reviews']);
@@ -169,11 +170,15 @@ export function validateRequest(input, init = {}) {
   }
   return url;
 }
-export function guardedFetch(fetchImpl = fetch) {
+export function guardedFetch(fetchImpl = fetch, { onTotpEnrollment } = {}) {
   return async (input, init = {}) => {
     const url = validateRequest(input, init);
     const response = await fetchImpl(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(15000) });
     ensure(response.status < 300 || response.status >= 400, 'redirect_blocked');
+    // Only this validated TOTP POST returns an inline SVG. Errors, challenge,
+    // verify, and every other route keep the normal response bound.
+    const enrollment = url.pathname === '/auth/v1/factors' && init.method?.toUpperCase() === 'POST' && response.ok;
+    const limit = enrollment ? MAX_TOTP_ENROLLMENT_RESPONSE : MAX_RESPONSE;
     const reader = response.body?.getReader();
     const chunks = [];
     let size = 0;
@@ -181,16 +186,23 @@ export function guardedFetch(fetchImpl = fetch) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_RESPONSE) { await reader.cancel(); throw new QualificationError('response_limit'); }
+      if (size > limit) {
+        try { await reader.cancel(); } catch { /* Preserve only the fixed size-limit diagnostic. */ }
+        throw new QualificationError(enrollment ? 'totp_enrollment_response_limit' : 'response_limit');
+      }
       chunks.push(value);
     }
+    if (enrollment) onTotpEnrollment?.(size > MAX_RESPONSE);
     return new Response([204, 205, 304].includes(response.status) ? null : Buffer.concat(chunks),
       { status: response.status, statusText: response.statusText, headers: response.headers });
   };
 }
 
-export function totp(secret, now = Date.now()) {
+function validateTotpSecret(secret) {
   ensure(typeof secret === 'string' && /^[A-Z2-7]+=*$/i.test(secret), 'invalid_totp_secret');
+}
+export function totp(secret, now = Date.now()) {
+  validateTotpSecret(secret);
   let value = 0, bits = 0;
   const bytes = [];
   for (const char of secret.replace(/=+$/, '').toUpperCase()) {
@@ -238,15 +250,23 @@ export async function runPhase(config, phase, alias, statePath, { fetchImpl = fe
     'invalid_phase_or_account');
   ensure(require('@supabase/supabase-js/package.json').version === '2.57.4', 'pinned_sdk_version_required');
   const account = config.accounts[alias];
-  const fetcher = guardedFetch(fetchImpl);
+  let enrollmentExceededDefaultLimit;
+  let enrollmentLimitFailed = false;
+  const fetcher = guardedFetch(fetchImpl, {
+    onTotpEnrollment: (exceeded) => { enrollmentExceededDefaultLimit = exceeded; },
+  });
   const results = [];
   // auth-js logs thrown transport errors even with debug:false. Return a fixed,
   // non-retryable error response to that SDK boundary so no exception containing
   // request credentials/server data can reach its console logger.
   const sdkFetch = async (...args) => {
     try { return await fetcher(...args); }
-    catch { return Response.json({ code: 'qualification_transport_failed', message: 'qualification transport failed' },
-      { status: 400, headers: { 'x-supabase-api-version': '2024-01-01' } }); }
+    catch (error) {
+      if (error instanceof QualificationError && error.message === 'totp_enrollment_response_limit')
+        enrollmentLimitFailed = true;
+      return Response.json({ code: 'qualification_transport_failed', message: 'qualification transport failed' },
+        { status: 400, headers: { 'x-supabase-api-version': '2024-01-01' } });
+    }
   };
   const client = () => createClient(ORIGIN, config.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, debug: false },
@@ -387,14 +407,19 @@ export async function runPhase(config, phase, alias, statePath, { fetchImpl = fe
     ensure(tokenClaims(priorAal1, now()).aal === 'aal1', 'fresh_aal1_session_required');
     if (!state.factor) {
       const enrolled = await c.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Staging qualification only' });
+      ensure(!enrollmentLimitFailed, 'totp_enrollment_response_limit');
       ensure(!enrolled.error && enrolled.data?.totp?.secret && UUID.test(enrolled.data.id), 'totp_enroll_failed');
-      state.factor = { id: enrolled.data.id, secret: enrolled.data.totp.secret };
+      state.factor = { id: enrolled.data.id, secret: enrolled.data.totp.secret, enrollmentExceededDefaultLimit };
       state.stage = 'mfa_in_progress';
-      await save();
+      try { await save(); } catch { throw new QualificationError('totp_enrollment_checkpoint_failed'); }
     }
+    validateTotpSecret(state.factor.secret);
+    const challenge = await c.auth.mfa.challenge({ factorId: state.factor.id });
+    ensure(!challenge.error && typeof challenge.data?.id === 'string' && UUID.test(challenge.data.id),
+      'totp_challenge_failed');
     const remaining = 30000 - now() % 30000;
     if (remaining < 4000) await delay(remaining + 100);
-    const verified = await c.auth.mfa.challengeAndVerify({ factorId: state.factor.id,
+    const verified = await c.auth.mfa.verify({ factorId: state.factor.id, challengeId: challenge.data.id,
       code: totp(state.factor.secret, now()) });
     ensure(!verified.error && verified.data?.access_token, 'real_totp_verification_failed');
     const claims = tokenClaims(verified.data.access_token, now());
@@ -458,6 +483,8 @@ export async function runPhase(config, phase, alias, statePath, { fetchImpl = fe
   return { projectRef: PROJECT_REF, functionSlug: FUNCTION_SLUG, phase, accountKind: alias,
     scope: 'genuine_auth_and_disabled_candidate_only', fullStageAQualified: false,
     appleLifecycleQualified: false, fullAppDeletionQualified: false,
+    ...(phase === 'mfa' && typeof state.factor?.enrollmentExceededDefaultLimit === 'boolean' ?
+      { enrollmentExceededDefaultLimit: state.factor.enrollmentExceededDefaultLimit } : {}),
     passed: results.filter((r) => r.pass).length, total: results.length, results };
 }
 

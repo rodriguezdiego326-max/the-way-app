@@ -26,6 +26,7 @@ function configuration() {
 function report(phase) {
   return { projectRef: 'ovtkhdsvbkvqjbkujrqw', functionSlug: 'subscription-staging-api',
     phase, accountKind: 'ordinary', scope: 'genuine_auth_and_disabled_candidate_only',
+    ...(phase === 'mfa' ? { enrollmentExceededDefaultLimit: false } : {}),
     fullStageAQualified: false, appleLifecycleQualified: false, fullAppDeletionQualified: false,
     passed: PHASE_CASES[phase].length, total: PHASE_CASES[phase].length,
     results: PHASE_CASES[phase].map((name) => ({ name, pass: true, httpStatus: 200,
@@ -149,6 +150,33 @@ test('failed MFA stops before signout and honestly retains Dashboard cleanup obl
   assert.equal(summary.currentSessionSignoutVerified, false);
   assert.equal(summary.requiresDashboardUserCleanup, true);
   ensureNoSensitiveEvidence(folder);
+});
+test('MFA evidence accepts a boolean size indicator only; other phases drop it', () => {
+  const clean = (phase, value) => sanitizePhaseReport(
+    JSON.stringify({ ...report(phase), enrollmentExceededDefaultLimit: value }), phase);
+  assert.equal(clean('mfa', true).enrollmentExceededDefaultLimit, true);
+  assert.equal(clean('mfa', false).enrollmentExceededDefaultLimit, false);
+  assert.equal(Object.hasOwn(clean('baseline', true), 'enrollmentExceededDefaultLimit'), false);
+  for (const value of [TOKEN, 100000, undefined, null]) assert.throws(() => clean('mfa', value));
+});
+test('incomplete MFA can retain one fixed diagnostic only; malformed or sensitive text is discarded', (t) => {
+  const label = 'totp_enrollment_response_limit';
+  const blocked = { status: 'blocked', code: label, realAuthQualificationPass: false };
+  const valid = { status: 1, stdout: '', stderr: JSON.stringify(blocked) + '\n' };
+  for (const changes of [null, { status: null }, { signal: 'SIGTERM' }, { error: new Error(TOKEN) },
+    { stdout: TOKEN }, { stderr: valid.stderr + PASSWORD }, { stderr: valid.stderr + ' '.repeat(512) },
+    ...[{ code: TOKEN }, { raw: PASSWORD }, { realAuthQualificationPass: true }, { status: 'passed' }]
+      .map((mod) => ({ stderr: JSON.stringify({ ...blocked, ...mod }) }))]) {
+    const folder = temporary(t);
+    const summary = run(context(folder), (_, args) => args.at(-2) === 'baseline'
+      ? { status: 0, stdout: JSON.stringify(report('baseline')) } : { ...valid, ...changes });
+    const saved = JSON.parse(readFileSync(join(folder, EVIDENCE_DIRECTORY, 'mfa.json'), 'utf8'));
+    assert.equal(summary.status, 'failed');
+    assert.equal(summary.phases[2].status, 'not_run');
+    assert.equal(saved.reportValidated, false);
+    assert.equal(saved.code, changes ? 'harness_did_not_return_a_valid_sanitized_report' : label);
+    ensureNoSensitiveEvidence(folder);
+  }
 });
 test('raw child output, process errors and timeouts never reach artifacts or imply a pass', (t) => {
   for (const failure of [

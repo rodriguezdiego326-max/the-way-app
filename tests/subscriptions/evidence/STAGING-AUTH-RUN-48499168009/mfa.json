@@ -1,0 +1,9 @@
+{
+  "sourceCommit": "3ce01d7d1667a19dee40e6f35752778d028e897e",
+  "phase": "mfa",
+  "status": "failed",
+  "startedAtUtc": "2026-12-10T07:51:09.840Z",
+  "finishedAtUtc": "2026-12-10T07:51:10.350Z",
+  "reportValidated": false,
+  "code": "harness_did_not_return_a_valid_sanitized_report"
+}

@@ -8,6 +8,35 @@ Live qualification requires separately captured results from the actual project.
 
 ## December 10, 2026 checkpoint
 
+**Latest: ordinary baseline 23/23 PASS. MFA incomplete; sign-out NOT RUN.**
+The [isolated session cleanup](evidence/STAGING-AUTH-RUN-48498969727/receipt.json)
+returned HTTP 204, followed by an independent read showing zero sessions and
+zero factors. The synthetic metadata from the prior attempt remained.
+[Run 48499168009](evidence/STAGING-AUTH-RUN-48499168009/receipt.json) then
+confirmed all 23 baseline checks, including HTTP 401 with the specific platform
+format code. The app and isolated security jobs passed. The Auth job failed:
+enrollment returned HTTP 200, but no challenge or verification request was
+observed. One AAL1 session and one unverified TOTP factor remained. Private
+runner state was removed, so the enrollment cannot be resumed.
+
+**Do not run the pre-MFA reset after this failure.** Clean up the two disposable
+users through the staging Dashboard, verify zero sessions and factors, then
+create one new confirmed ordinary user. If reusing the replacement's synthetic
+address with the existing protected input, verify the account has a new identity
+and no stale metadata, sessions, factors, household or administrator association.
+Only the user enters credentials in protected forms. Remove the last disposable
+user and the repository secret at the end of qualification.
+
+An offline reproduction found that an inline enrollment QR response over 64 KiB
+can interrupt the original runner after account enrollment. The hosted logs
+provided no response length. The revised runner permits up to 512 KiB only for
+a successful validated TOTP enrollment and keeps 64 KiB for all other responses.
+The MFA report records a boolean `enrollmentExceededDefaultLimit`, never a size
+or QR payload. An incomplete MFA phase may emit a fixed failure code instead of
+a generic error. No live result for this revision is claimed here.
+
+### Earlier attempts
+
 **The first genuine ordinary baseline passed 22 of 23 checks and failed overall.**
 The staging API version 2 passed the six earlier live startup and anonymous
 checks. Its 12 returned source files match the reviewed 14-file CI package.
@@ -149,7 +178,7 @@ The preparation does not authorize running an arbitrary future revision.
    and dispatch manually.
 5. Review the separate Auth job and its sanitized artifact. A complete ordinary
    pass requires 23 baseline, 6 MFA, and 4 sign-out assertions in one run.
-   At the end of qualification, delete both disposable users through the staging
+   At the end of qualification, delete remaining disposable users through the staging
    Dashboard. Verify removal of native sessions, factors, and any matching
    synthetic profiles. Remove the encrypted repository secret through GitHub.
 
@@ -209,6 +238,9 @@ Correct protected input through the supported secret-entry UI; never weaken a
 validation rule to make an invalid configuration run.
 
 ### Session reset before MFA
+
+**Historical procedure, already completed in run 48498969727.** The later MFA
+attempt makes this procedure inapplicable to the current fixture.
 
 Use this recovery only for the confirmed replacement ordinary account from
 [run 48497165971](evidence/STAGING-AUTH-RUN-48497165971/receipt.json). The

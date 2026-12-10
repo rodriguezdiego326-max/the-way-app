@@ -112,6 +112,26 @@ test('transport never follows redirects and caps response bytes', async () => {
   const huge = guardedFetch(async () => new Response('x'.repeat(65537)));
   await assert.rejects(huge(ORIGIN + '/auth/v1/user'), /response_limit/);
 });
+test('only successful TOTP enrollment admits streamed responses over 64 KiB, capped at 512 KiB', async () => {
+  const factors = ORIGIN + '/auth/v1/factors';
+  const enroll = { method: 'POST', body: JSON.stringify({ factor_type: 'totp' }) };
+  const flags = [];
+  const streaming = (size, status = 200) => guardedFetch(async () => new Response(new ReadableStream({
+    start(controller) {
+      for (let left = size; left > 0; left -= 8192) controller.enqueue(new Uint8Array(Math.min(left, 8192)));
+      controller.close();
+    },
+  }), { status, headers: { 'content-length': '1' } }), { onTotpEnrollment: (flag) => flags.push(flag) });
+  for (const size of [65536, 65537, 512 * 1024]) {
+    const response = await streaming(size)(factors, enroll);
+    assert.equal((await response.arrayBuffer()).byteLength, size);
+  }
+  await assert.rejects(streaming(512 * 1024 + 1)(factors, enroll), /totp_enrollment_response_limit/);
+  await assert.rejects(streaming(65537, 400)(factors, enroll), /response_limit/);
+  for (const action of ['challenge', 'verify'])
+    await assert.rejects(streaming(65537)(factors + '/' + FACTOR + '/' + action, { method: 'POST' }), /response_limit/);
+  assert.deepEqual(flags, [false, true, true]);
+});
 test('TOTP matches independent RFC6238 SHA1 vectors, using six digits', () => {
   assert.equal(totp(SECRET, 59000), '287082');
   assert.equal(totp(SECRET, 1111111111000), '050471');
@@ -225,6 +245,8 @@ test('offline phase model exercises native SDK, resume states and aggregate-only
     if (phase === 'check-delete') platform.controls.deleted = true;
     const report = await runPhase(config(), phase, 'ordinary', path, options);
     assert.equal(report.passed, report.total, 'offline model failed ' + phase);
+    if (phase === 'mfa') assert.equal(report.enrollmentExceededDefaultLimit, false);
+    else assert.equal('enrollmentExceededDefaultLimit' in report, false);
     if (phase === 'baseline') {
       assert.equal(report.results.find((item) => item.name === 'invalid_bearer').layer, 'platform_auth_preflight');
       assert.equal(report.results.find((item) => item.name === 'missing_bearer').layer, 'handler');
@@ -237,6 +259,79 @@ test('offline phase model exercises native SDK, resume states and aggregate-only
   const state = JSON.parse(await readFile(path, 'utf8'));
   assert.equal(state.stage, 'delete_checked');
   assert.equal(platform.controls.requests > 0, true);
+});
+test('large inline QR reaches native challenge and verification, reporting only a size flag', async (t) => {
+  const path = join(await privateDir(t), 'state.json');
+  const platform = mockPlatform();
+  const qr = '<svg><title>private-qr-canary</title>' + '<rect width="1" height="1" x="1" y="1"/>'.repeat(1800) + '</svg>';
+  const enrollment = { id: FACTOR, type: 'totp', totp: { secret: SECRET, qr_code: qr, uri: 'otpauth://totp/private-uri-canary' } };
+  const challengeId = '71000000-0000-4000-8000-000000000004';
+  const calls = [];
+  let currentTime = NOW;
+  let verifiedBody;
+  const fetchImpl = async (url, init) => {
+    if (url.pathname.startsWith('/auth/v1/factors')) calls.push(url.pathname.split('/').at(-1));
+    if (url.pathname === '/auth/v1/factors') return Response.json(enrollment);
+    if (url.pathname.endsWith('/challenge')) {
+      currentTime += 30000;
+      return Response.json({ id: challengeId });
+    }
+    if (url.pathname.endsWith('/verify')) verifiedBody = JSON.parse(init.body);
+    return platform.fetchImpl(url, init);
+  };
+  const options = { fetchImpl, now: () => currentTime };
+  await runPhase(config(), 'baseline', 'ordinary', path, options);
+  const report = await runPhase(config(), 'mfa', 'ordinary', path, options);
+  assert.deepEqual(calls, ['factors', 'challenge', 'verify']);
+  assert.deepEqual(verifiedBody, { code: totp(SECRET, NOW + 30000), challenge_id: challengeId });
+  assert.equal(report.passed, 6);
+  assert.equal(report.enrollmentExceededDefaultLimit, true);
+  const text = JSON.stringify(report);
+  for (const canary of ['private-qr-canary', 'private-uri-canary', SECRET, FACTOR, challengeId,
+    String(Buffer.byteLength(JSON.stringify(enrollment))), password, refreshToken, email])
+    assert.equal(text.includes(canary), false);
+  const privateState = await readFile(path, 'utf8');
+  assert.equal(privateState.includes('private-qr-canary'), false);
+  assert.equal(privateState.includes('private-uri-canary'), false);
+});
+test('MFA failures expose fixed step codes and never log QR or SDK error canaries', async (t) => {
+  const dir = await privateDir(t);
+  const platform = mockPlatform();
+  const basePath = join(dir, 'base.json');
+  await runPhase(config(), 'baseline', 'ordinary', basePath, { fetchImpl: platform.fetchImpl, now: () => NOW });
+  const baseline = await readPrivateJson(basePath);
+  const previous = console.error;
+  const printed = [];
+  console.error = (...args) => printed.push(args);
+  try {
+    for (const [stage, diagnostic] of [
+      ['large', 'totp_enrollment_response_limit'], ['enroll', 'totp_enroll_failed'],
+      ['secret', 'invalid_totp_secret'], ['challenge', 'totp_challenge_failed'],
+      ['bad-id', 'totp_challenge_failed'], ['verify', 'real_totp_verification_failed'],
+    ]) {
+      const path = join(dir, stage + '.json');
+      await writePrivateJson(path, baseline);
+      const steps = [];
+      const fetchImpl = async (url, init) => {
+        if (url.pathname.startsWith('/auth/v1/factors')) {
+          const step = url.pathname.split('/').at(-1);
+          steps.push(step);
+          if (step === 'factors' && stage === 'large') return Response.json({ id: FACTOR,
+            totp: { secret: SECRET, qr_code: '<svg>' + password.repeat(14000) + '</svg>' } });
+          if (step === 'factors' && stage === 'secret') return Response.json({ id: FACTOR, totp: { secret: password } });
+          if (step === 'challenge' && stage === 'bad-id') return Response.json({ id: password });
+          if (step === stage || (step === 'factors' && stage === 'enroll'))
+            return Response.json({ code: 'private-unknown', message: password + refreshToken + email }, { status: 400 });
+        }
+        return platform.fetchImpl(url, init);
+      };
+      await assert.rejects(runPhase(config(), 'mfa', 'ordinary', path, { fetchImpl, now: () => NOW }),
+        (error) => error.message === diagnostic);
+      assert.deepEqual(steps, stage === 'verify' ? ['factors', 'challenge', 'verify'] :
+        ['challenge', 'bad-id'].includes(stage) ? ['factors', 'challenge'] : ['factors']);
+    }
+    assert.deepEqual(printed, []);
+  } finally { console.error = previous; }
 });
 test('platform format rejection cannot prove missing-bearer denial or real signout', async (t) => {
   const dir = await privateDir(t);
