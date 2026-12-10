@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "f425e1686956f0bbb5c2419f79d05b688c3cb02e",
+  "staging": {
+    "project": {
+      "id": "ovtkhdsvbkvqjbkujrqw",
+      "name": "solapath-subscription-staging",
+      "status": "ACTIVE_HEALTHY",
+      "region": "ca-central-1",
+      "postgres": "17.12.0.002",
+      "functions": [
+        {
+          "slug": "subscription-staging-api",
+          "version": 2,
+          "verify_jwt": true,
+          "ezbr_sha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91"
+        }
+      ]
+    },
+    "testedDatabaseSources": "ba0613fa1f107f63e360b1eca29a3091d5c2f4ff",
+    "installation": "20261210052628_subscription_staging_qualification",
+    "sqlSha256": {
+      "tests/subscriptions/release-host/operations-health.sql": "2ce8010794f0f4f99f4d90ada3ec3ab1023087031e60369d69cf41cab05380a4",
+      "tests/subscriptions/release-host/emergency-disable.sql": "da6cd609039ee2a51a03141a2c08ed1d25e06d7cf1ab39a4ee90006924652d80",
+      "tests/subscriptions/staging-hosted-verification.sql": "cf8d0964671ccf0d2de357a6fe58cbc38a647a4c0ecd636f1f243424e416dc4b"
+    },
+    "scope": "Disabled and empty staging database. The only deployed function was the locked API v2. No worker or scheduler was present.",
+    "structuralVerificationBefore": "PASS: structural ACL/RLS inventory and read-only OFF behavior; no Auth or lifecycle qualification",
+    "structuralVerificationAfter": "PASS: structural ACL/RLS inventory and read-only OFF behavior; no Auth or lifecycle qualification",
+    "wiringCheck": {
+      "t": "2026-12-10 15:47:30.900656+00",
+      "jobs": null,
+      "suspect_functions": 0,
+      "user_triggers": 0
+    },
+    "disabledServiceBridges": {
+      "row": "A-08",
+      "status": "PASS",
+      "method": "Executed seven public RPCs under SET LOCAL ROLE service_role in read-only transactions with a synthetic UUID, a synthetic notification and no Auth session. Returned values are database results.",
+      "before": {
+        "start_time": "2026-12-10 15:47:49.405551+00",
+        "end_time": "2026-12-10 15:47:49.412772+00",
+        "result": {
+          "reserve": "disabled",
+          "enqueued": 0,
+          "purchaser": null,
+          "read_only": "on",
+          "operator_role": "service_role",
+          "refresh_claims": 0,
+          "release_enabled": false,
+          "notification_claims": 0,
+          "notification_result": "unknown"
+        }
+      },
+      "after": {
+        "start_time": "2026-12-10 15:48:25.63397+00",
+        "end_time": "2026-12-10 15:48:25.640664+00",
+        "result": {
+          "reserve": "disabled",
+          "enqueued": 0,
+          "purchaser": null,
+          "read_only": "on",
+          "operator_role": "service_role",
+          "refresh_claims": 0,
+          "release_enabled": false,
+          "notification_claims": 0,
+          "notification_result": "unknown"
+        }
+      }
+    },
+    "emergencyDisable": {
+      "row": "A-23",
+      "status": "PASS",
+      "method": "Two separately committed calls to the unchanged recovery body. Added timeouts and pre/post checks inside each transaction for the expected migration, one OFF singleton per control, no schedule, no non-internal control triggers or rules, absent Library tables and empty test state.",
+      "first": {
+        "checked_at": "2026-12-10 15:48:13.944108+00",
+        "purchase_binding_config": false,
+        "grace_config": false,
+        "feature_enforcement_config": false
+      },
+      "second": {
+        "checked_at": "2026-12-10 15:48:18.488349+00",
+        "purchase_binding_config": false,
+        "grace_config": false,
+        "feature_enforcement_config": false
+      }
+    },
+    "operationsHealth": {
+      "row": "A-24",
+      "status": "PASS",
+      "scope": "Empty staging during the OFF-to-OFF recovery exercise. No provider backup restoration.",
+      "method": "The tracked operations-health SELECT ran with supplemental aggregate counts and control checks. All fields in the common snapshot matched at every observation. A final standalone execution also matched.",
+      "observedAtUtc": {
+        "beforeBridges": "2026-12-10 15:47:31.504592+00",
+        "beforeFirstDisable": "2026-12-10 15:48:13.461145+00",
+        "afterFirstDisable": "2026-12-10 15:48:14.385645+00",
+        "beforeSecondDisable": "2026-12-10 15:48:17.779425+00",
+        "afterSecondDisable": "2026-12-10 15:48:18.859752+00",
+        "afterFinalBridges": "2026-12-10 15:48:32.498634+00"
+      },
+      "identicalAtAllSixChecks": {
+        "health": {
+          "refresh_ready": 0,
+          "refresh_review": 0,
+          "billing_enabled": false,
+          "notification_ready": 0,
+          "stale_active_lineages": 0,
+          "refresh_expired_leases": 0,
+          "notification_quarantine": 0,
+          "notification_expired_leases": 0
+        },
+        "counts": {
+          "users": 0,
+          "lineages": 0,
+          "profiles": 0,
+          "sessions": 0,
+          "app_admins": 0,
+          "daily_usage": 0,
+          "mfa_factors": 0,
+          "family_seats": 0,
+          "family_walks": 0,
+          "observations": 0,
+          "refresh_jobs": 0,
+          "manual_review": 0,
+          "family_members": 0,
+          "grace_evidence": 0,
+          "family_profiles": 0,
+          "adult_review_audit": 0,
+          "family_invitations": 0,
+          "notification_inbox": 0,
+          "transaction_owners": 0,
+          "notification_review": 0,
+          "adult_review_requests": 0,
+          "family_adult_eligibility": 0,
+          "family_account_memberships": 0
+        },
+        "guards": {
+          "grace_config": [
+            false
+          ],
+          "rewriteRules": 0,
+          "migrationMatch": true,
+          "updateTriggers": 0,
+          "libraryInstalled": false,
+          "deleteDataRpcPresent": false,
+          "activeSchedulerPossible": false,
+          "purchase_binding_config": [
+            false
+          ],
+          "feature_enforcement_config": [
+            false
+          ]
+        }
+      },
+      "standalone": {
+        "refresh_ready": 0,
+        "refresh_review": 0,
+        "billing_enabled": false,
+        "notification_ready": 0,
+        "stale_active_lineages": 0,
+        "refresh_expired_leases": 0,
+        "notification_quarantine": 0,
+        "notification_expired_leases": 0
+      }
+    },
+    "deletionPrerequisites": {
+      "checked_at": "2026-12-10 16:00:19.022211+00",
+      "required": 59,
+      "installed": 3,
+      "missing_relations": [
+        "account_deletion_audit",
+        "accountability_relationships",
+        "ai_usage_log",
+        "ask_conversations",
+        "ask_messages",
+        "beta_feedback",
+        "bible_bookmarks",
+        "bible_chapter_notes",
+        "bible_highlights",
+        "bible_keyword_marks",
+        "bible_keywords",
+        "bible_notes",
+        "bible_reading_history",
+        "catechism_progress",
+        "church_admin_claims",
+        "church_memberships",
+        "church_profiles",
+        "circle_check_ins",
+        "circle_invitations",
+        "circle_members",
+        "conversation_practice",
+        "current_studies",
+        "daily_checkins",
+        "encouragements",
+        "group_discussions",
+        "growth_areas",
+        "legacy_designated_persons",
+        "legacy_events",
+        "legacy_letters",
+        "legacy_life_seasons",
+        "legacy_milestones",
+        "legacy_scripture_refs",
+        "legacy_testimony",
+        "legacy_year_reviews",
+        "life_areas",
+        "life_stages",
+        "memories",
+        "notification_preferences",
+        "prayer_acknowledgements",
+        "prayer_sessions",
+        "prayer_updates",
+        "prayers",
+        "prodigal_journey",
+        "prodigal_updates",
+        "rate_limit_buckets",
+        "reach_conversations",
+        "reach_people",
+        "reach_prayer_updates",
+        "sermon_notes",
+        "sermons",
+        "shared_prayers",
+        "shared_reflections",
+        "shared_scripture_studies",
+        "theological_concern_reports",
+        "walk_reflections",
+        "walks"
+      ],
+      "data_rpc_installed": false,
+      "edgeFunctionInstalled": false,
+      "source": "supabase/migrations/20261115193033_build148_shared_family_accounts.sql",
+      "fullPath": "NOT_RUN"
+    }
+  },
+  "local": {
+    "date": "2026-12-10",
+    "runtime": "Node 24.22.3",
+    "tests": {
+      "subscriptions": 179,
+      "relatedRegression": 158,
+      "failed": 0,
+      "skipped": 0,
+      "subsetOfSubscriptions": {
+        "handler": 8,
+        "client": 8,
+        "familySqlFragment": 5,
+        "ledgerRestore": 1
+      }
+    },
+    "app": {
+      "typecheck": "PASS",
+      "languageContract": "PASS",
+      "webBuild": "PASS",
+      "lintErrors": 0,
+      "lintWarnings": 7
+    },
+    "encryptedLedgerRecovery": {
+      "row": "A-22",
+      "scopeLimit": "Local three-table recovery only. The two in-memory databases used the reviewed SQL and synthetic Auth prerequisites. No hosted data, real identities or signed Apple transactions.",
+      "backup": "AES-256-GCM with random IV, schema hashes as authenticated data and a nonextractable one-use key. All values were process-local. Both databases closed. No key, dump or plaintext rows saved.",
+      "scope": "synthetic_pglite_only",
+      "identity": {
+        "bootstrap": "7204e87872adddbcc9e8b1db508f9e5dc2689ba04ff456703f215b3fffc50f3a",
+        "candidate": "d550644492cf86bfadc2c8235c1c9eaeb19b0d1143ed433bf6c46ac30e72465c"
+      },
+      "before": {
+        "lineages": {
+          "count": 2,
+          "sha256": "5e44bdc6a841e096967fa6363c53e42414bbaf85da996394c73a5240809653c3"
+        },
+        "transaction_owners": {
+          "count": 2,
+          "sha256": "0260c7370041dc64457129a8b547ca741acbba630f00bb3aa0bad4310d5e4da2"
+        },
+        "observations": {
+          "count": 3,
+          "sha256": "f0f3232fcaa25ba63a4613df3133de940ca6750c3719e2ca47979136a4a8ae49"
+        }
+      },
+      "after": {
+        "lineages": {
+          "count": 2,
+          "sha256": "5e44bdc6a841e096967fa6363c53e42414bbaf85da996394c73a5240809653c3"
+        },
+        "transaction_owners": {
+          "count": 2,
+          "sha256": "0260c7370041dc64457129a8b547ca741acbba630f00bb3aa0bad4310d5e4da2"
+        },
+        "observations": {
+          "count": 3,
+          "sha256": "f0f3232fcaa25ba63a4613df3133de940ca6750c3719e2ca47979136a4a8ae49"
+        }
+      },
+      "health": {
+        "refresh_ready": 0,
+        "refresh_review": 0,
+        "billing_enabled": false,
+        "notification_ready": 0,
+        "stale_active_lineages": 0,
+        "refresh_expired_leases": 0,
+        "notification_quarantine": 0,
+        "notification_expired_leases": 0
+      },
+      "tamperRejected": true,
+      "reassignmentRejected": true,
+      "revokedPlan": "free",
+      "closedBoth": true,
+      "restoreAndVerificationMs": 1889
+    },
+    "deletion": {
+      "rows": [
+        "A-18",
+        "A-19",
+        "A-20",
+        "A-21"
+      ],
+      "scope": "Offline only. Real React components and Edge Function code with simulated adapters. The tracked Family branch and profile deletion ran in a local PostgreSQL fixture with Auth shims.",
+      "deviceVerified": false,
+      "fullDataRpcExercised": false
+    }
+  },
+  "outcome": {
+    "stagingRowsPassed": [
+      "A-08",
+      "A-23",
+      "A-24"
+    ],
+    "fullHostedQualification": false,
+    "providerRestoreVerified": false,
+    "appleLifecycleVerified": false,
+    "productionChanged": false,
+    "nativeBuildIssued": false,
+    "checkoutEnabled": false
+  },
+  "ci": [
+    {
+      "id": 48586720346,
+      "name": "SOLAPATH subscription entitlement policy",
+      "head_sha": "f425e1686956f0bbb5c2419f79d05b688c3cb02e",
+      "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48586720346",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "status": "completed",
+      "jobs": [
+        {
+          "name": "entitlement-policy",
+          "id": 149295137613,
+          "status": "completed",
+          "conclusion": "success",
+          "completed_at": "2026-12-10T15:58:57Z",
+          "steps": [
+            {
+              "number": 7,
+              "name": "Verify account deletion and encrypted recovery with synthetic fixtures",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 48586720413,
+      "name": "iOS Build 220 candidate validation",
+      "head_sha": "f425e1686956f0bbb5c2419f79d05b688c3cb02e",
+      "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48586720413",
+      "conclusion": "success",
+      "run_attempt": 1,
+      "status": "completed",
+      "jobs": [
+        {
+          "name": "isolated-security",
+          "id": 149295144235,
+          "status": "completed",
+          "conclusion": "success",
+          "completed_at": "2026-12-10T15:59:22Z",
+          "steps": []
+        },
+        {
+          "name": "app-validation",
+          "id": 149295144966,
+          "status": "completed",
+          "conclusion": "success",
+          "completed_at": "2026-12-10T15:59:33Z",
+          "steps": []
+        },
+        {
+          "name": "manual-staging-auth",
+          "id": 149295179719,
+          "status": "completed",
+          "conclusion": "skipped",
+          "completed_at": "2026-12-10T15:58:01Z",
+          "steps": []
+        },
+        {
+          "name": "manual-staging-auth-session-reset",
+          "id": 149295191352,
+          "status": "completed",
+          "conclusion": "skipped",
+          "completed_at": "2026-12-10T15:58:01Z",
+          "steps": []
+        }
+      ]
+    }
+  ]
+}

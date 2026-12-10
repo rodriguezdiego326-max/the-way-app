@@ -96,7 +96,8 @@ recorded layer. The live application and its authorization checks are unchanged.
 **MFA and sign-out did not run in that first attempt.** The runner removed its private files. The
 post-run aggregate inspection found one session and zero factors. The
 [pre-MFA reset procedure](#session-reset-before-mfa) below applies only to this
-interrupted ordinary account. All 37 full hosted scenarios remain unqualified.
+interrupted ordinary account. It has since been removed. See the
+[deletion and recovery evidence](evidence/DELETION-AND-RECOVERY-2026-12-10.md) for later staging checks.
 
 ## Supported route and scope
 
