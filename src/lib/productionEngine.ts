@@ -228,17 +228,11 @@ export async function exportUserData(profileId: string): Promise<Record<string, 
 // ACCOUNT DELETION
 // ============================================================
 
-export type DeleteAccountFailureStep = 'data' | 'auth' | 'unknown';
+export type DeleteAccountFailureStep = 'session' | 'data' | 'auth' | 'unknown';
 
 export type DeleteAccountResult =
   | { ok: true }
-  | { ok: false; step: DeleteAccountFailureStep; message: string };
-
-const DELETE_ACCOUNT_MESSAGES: Record<DeleteAccountFailureStep, string> = {
-  data: 'We could not delete your account. Your SOLAPATH data has not been deleted. Please try again.',
-  auth: 'Your SOLAPATH data was removed, but we could not finish deleting your account. Please try Delete My Account again to complete the process.',
-  unknown: 'We could not confirm that account deletion finished. Please try again. If the problem continues, contact support.',
-};
+  | { ok: false; step: DeleteAccountFailureStep };
 
 async function readDeleteFailureStep(error: unknown): Promise<DeleteAccountFailureStep> {
   const response = (error as { context?: Response } | null)?.context;
@@ -262,21 +256,68 @@ async function currentAppVersion(): Promise<string> {
   }
 }
 
-// The server derives the account from the verified session; no user ID is sent.
-export async function deleteAccount(profileId: string): Promise<DeleteAccountResult> {
-  const appVersion = await currentAppVersion();
-  const { data, error } = await supabase.functions.invoke('delete-account', {
-    body: { appVersion },
-  });
+// The confirmation belongs to the account shown on screen. Never let a later
+// session supply a different user's bearer. Only the server selects the target.
+export async function deleteAccount(expectedUserId: string): Promise<DeleteAccountResult> {
+  const sessionFailure = { ok: false, step: 'session' } as const;
+  try {
+    const appVersion = await currentAppVersion();
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error || !expectedUserId || !session?.access_token || session.user.id !== expectedUserId) return sessionFailure;
+    const token = session.access_token;
+    const identity = await supabase.auth.getUser(token);
+    if (identity.error || identity.data.user?.id !== expectedUserId) return sessionFailure;
+    const current = await supabase.auth.getSession();
+    if (current.error || current.data.session?.user.id !== expectedUserId ||
+        current.data.session.access_token !== token) return sessionFailure;
 
-  if (error || !data || data.ok !== true) {
-    const step = error ? await readDeleteFailureStep(error) : 'unknown';
-    console.error('[productionEngine] deleteAccount failed', step);
-    return { ok: false, step, message: DELETE_ACCOUNT_MESSAGES[step] };
+    const reply = await supabase.functions.invoke('delete-account', {
+      body: { appVersion },
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (reply.error || reply.data?.ok !== true) {
+      return { ok: false, step: reply.error ? await readDeleteFailureStep(reply.error) : 'unknown' };
+    }
+    clearAllUserDrafts(expectedUserId);
+    return { ok: true };
+  } catch {
+    // A dropped response cannot prove whether either server step committed.
+    return { ok: false, step: 'unknown' };
   }
+}
 
-  clearAllUserDrafts(profileId);
-  return { ok: true };
+function removeDeletedAccountCache(userId: string, sameAccount: boolean): void {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key === `solapath.transcriptionConsent.${userId}` ||
+          (key.startsWith('solapath.sermonInsightsConsent.') && key.endsWith(`.${userId}`))) {
+        localStorage.removeItem(key);
+      }
+    }
+    if (!sameAccount) return;
+    for (const key of ['solapath_active_ask_conv', 'solapath_ask_return_conv', 'solapath_pending_invite']) {
+      localStorage.removeItem(key);
+    }
+  } catch { /* Unavailable browser storage must not block secure sign-out. */ }
+}
+
+// A local sign-out retry must never resubmit a confirmed server deletion.
+// Leave other accounts' drafts and preferences on a shared device alone.
+export async function finishDeletedSession(userId: string): Promise<'exited' | 'changed' | 'retry'> {
+  try {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error) return 'retry';
+    removeDeletedAccountCache(userId, session?.user.id === userId);
+    if (!session) return 'exited';
+    if (session.user.id !== userId) return 'changed';
+    const result = await supabase.auth.signOut({ scope: 'local' });
+    if (result.error) return 'retry';
+    const latest = await supabase.auth.getSession();
+    if (latest.error || latest.data.session?.user.id === userId) return 'retry';
+    return latest.data.session ? 'changed' : 'exited';
+  } catch {
+    return 'retry';
+  }
 }
 
 // ============================================================

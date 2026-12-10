@@ -14,6 +14,8 @@ const dir=fs.mkdtempSync('scripts/.reminder-ui-');
 await build({ stdin:{contents:`export { default as Card } from './src/components/OnboardingReminderCard.tsx'; export { default as Onboarding } from './src/components/Onboarding.tsx'; export { default as Discovery } from './src/components/JourneyDiscoveryCard.tsx';`,resolveDir:process.cwd()},
  bundle:true,platform:'node',format:'esm',outfile:path.join(dir,'ui.mjs'),external:['react','react/jsx-runtime','lucide-react'],jsx:'automatic',
  plugins:[{name:'onboarding-context',setup(build){
+   build.onResolve({filter:/^@\/screens\/AccountDeletionScreen$/},args=>({path:args.path,namespace:'deletion'}));
+   build.onLoad({filter:/.*/,namespace:'deletion'},()=>({contents:'export default function Unused(){throw Error("unexpected account deletion")}'}));
    build.onResolve({filter:/^@\/lib\/(i18n|utils)$/},args=>({path:args.path,namespace:'mock'}));
    build.onResolve({filter:/^@\/lib\/onboardingSetup$/},()=>({path:path.resolve('src/lib/onboardingSetup.ts')}));
    build.onLoad({filter:/.*/,namespace:'mock'},args=>({contents:args.path.endsWith('i18n')?`export function useLanguage(){return {language:globalThis.__reminderLanguage||'en',setLanguage:()=>{}}}`:'export function vibrate(){}',loader:'js'}));

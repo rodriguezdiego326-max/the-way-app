@@ -312,6 +312,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
       }
     } else {
       clearSignInLanguage();
+      setProfile(null);
       setAppState('onboarding');
     }
     } catch {
@@ -328,8 +329,13 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
 
   useEffect(() => {
     let active = true;
+    let receivedEvent = false;
+    let currentUserId: string | null = null;
+    const invalidateProfileWork = () => { authGenerationRef.current++; };
     supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (!active) return;
+      // A later Auth event takes precedence over a delayed startup read.
+      if (!active || receivedEvent) return;
+      currentUserId = s?.user.id ?? null;
       setSession(s as typeof session);
       setAuthLoading(false);
     }).catch(() => {
@@ -338,29 +344,39 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
       if (active) setAuthLoading(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
-      if (event === 'SIGNED_OUT' || !s) {
+      if (!active) return;
+      receivedEvent = true;
+      const signedOut = event === 'SIGNED_OUT' || !s;
+      const nextUserId = signedOut ? null : s.user.id;
+      // A direct switch also invalidates the old profile and any open confirmation.
+      if (signedOut || (currentUserId && currentUserId !== nextUserId)) {
         if (event === 'SIGNED_OUT') clearSignInLanguage();
         setProfileLanguageError(false);
         setProfileLoadError(false);
         setSetupLanguage(null);
         cancelOnboardingReminderWork();
-        authGenerationRef.current++;
-        setSession(null);
+        invalidateProfileWork();
         setAppState('app');
         setProfile(null);
         setProfileLoading(false);
-        setAuthLoading(false);
         setOverlay({ type: 'none' });
         setActiveTab('today');
+        setOnboardingError(null);
+        setAskContext(null);
+        setActiveAskConversationId(null);
+        setSermonAskRecordingId(null);
+        setActiveChurchId(null);
+        setAskKeyboardOpen(false);
         setInviteRoute(loadInviteRoute());
         setPendingPushActivityId(null);
-        return;
       }
-      setSession(s as typeof session);
+      currentUserId = nextUserId;
+      setSession(signedOut ? null : s);
+      setAuthLoading(false);
     });
     return () => {
       active = false;
-      authGenerationRef.current++;
+      invalidateProfileWork();
       sub.subscription.unsubscribe();
     };
   }, []);
@@ -622,7 +638,9 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   }
 
   if (appState === 'onboarding') {
-    return <Onboarding key={signedInUserId} existingProfile={profile} onLanguageChoice={setSetupLanguage} reminders={reminders} onComplete={handleOnboardingComplete} saving={onboardingSaving} error={onboardingError} />;
+    return <Onboarding key={signedInUserId} account={session.user} onSignOut={handleSignOut}
+      existingProfile={profile} onLanguageChoice={setSetupLanguage} reminders={reminders}
+      onComplete={handleOnboardingComplete} saving={onboardingSaving} error={onboardingError} />;
   }
 
   // Optional introductory film; never intercept a completed profile at launch.

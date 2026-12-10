@@ -82,7 +82,9 @@ test('both purchase actions remain unavailable until billing release status is e
 
 test('account deletion subscription disclosure remains bilingual and optional',async()=>{
  const {readFileSync}=await import('node:fs');
- const source=readFileSync('src/screens/PrivacyCenterScreen.tsx','utf8');
+ const privacy=readFileSync('src/screens/PrivacyCenterScreen.tsx','utf8');
+ assert.match(privacy,/section === 'delete'[\s\S]*?<AccountDeletionScreen [^>]*userId=\{profile.id\}/);
+ const source=readFileSync('src/screens/AccountDeletionScreen.tsx','utf8');
  assert.match(source,/Deleting your SOLAPATH account does not cancel an Apple subscription/);
  assert.match(source,/Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple/);
  assert.match(source,/https:\/\/apps\.apple\.com\/account\/subscriptions/);

@@ -6,8 +6,11 @@ import { vibrate } from '@/lib/utils';
 import type { Profile, TheologicalDepth } from '@/lib/types';
 import { useLanguage, type AppLanguage } from '@/lib/i18n';
 import { initialSetup } from '@/lib/onboardingSetup';
+import AccountDeletionScreen from '@/screens/AccountDeletionScreen';
 
 interface OnboardingProps {
+ account?:{id:string;email?:string}|null;
+ onSignOut?:()=>void;
  reminders:ReminderCardModel;
  onComplete:(data:OnboardingData)=>void;
  saving?:boolean;
@@ -31,8 +34,9 @@ const seasons=[['Growing','Creciendo'],['Dry','Sequedad espiritual'],['Busy','Oc
 const familiarity=[['New to the Bible','Nuevo/a en la Biblia'],['Some familiarity','Algo de familiaridad'],['Comfortable','Familiarizado/a'],['Experienced','Con experiencia'],['Studied deeply','Estudio profundo']] as const;
 const depths=[['simple','Simple','Sencillo'],['study','Study','Estudio'],['deep_study','Deep study','Estudio profundo']] as const;
 const times=[5,7,10,15,20];
-export default function Onboarding({onComplete,saving,error,reminders,existingProfile=null,onLanguageChoice}:OnboardingProps){
+export default function Onboarding({account,onSignOut,onComplete,saving,error,reminders,existingProfile=null,onLanguageChoice}:OnboardingProps){
  const {language}=useLanguage();
+ const [deletionFor,setDeletionFor]=useState<string|null>(null);
  const [step,setStep]=useState(0);
  const [data,setData]=useState(()=>initialSetup(language,existingProfile));
  const [personalize,setPersonalize]=useState(false);
@@ -53,6 +57,10 @@ export default function Onboarding({onComplete,saving,error,reminders,existingPr
    {options.map(([v,sp])=><option key={v} value={v}>{es?sp:v}</option>)}
   </select></label>;
  }
+ if(account && deletionFor===account.id) {
+  return <AccountDeletionScreen key={account.id} userId={account.id} accountEmail={account.email}
+    language={data.app_language} onBack={()=>setDeletionFor(null)} />;
+ }
  return <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
   <header className="px-6 pt-12 pb-3 safe-top shrink-0 space-y-2">
    <p className="ui-label">{tr('Your setup','Tu configuración')} · {step+1}/3</p>
@@ -65,6 +73,15 @@ export default function Onboarding({onComplete,saving,error,reminders,existingPr
     <h2 className="font-serif text-xl text-ivory-100">{tr('Choose your language','Elige tu idioma')}</h2>
     <div className="grid grid-cols-2 gap-3">{(['en','es'] as const).map(v=><button type="button" key={v} aria-pressed={data.app_language===v} disabled={saving} className={pickClass(data.app_language===v)} onClick={()=>{onLanguageChoice?.(v);update({app_language:v,preferred_translation:v===data.app_language?data.preferred_translation:v==='es'?'RV1909':'WEB'});}}>{v==='en'?'English':'Español'}</button>)}</div>
     <p className="text-ivory-500 text-sm">{tr('You can change language and Bible preferences later.','Puedes cambiar el idioma y las preferencias bíblicas después.')}</p>
+    {account && <details className="border-t border-ink-700/60 text-sm text-ivory-300">
+     <summary className="cursor-pointer py-4">{tr('Account options','Opciones de cuenta')}</summary>
+     <div className="space-y-3">
+      {account.email && <p className="break-all">{account.email}</p>}
+      <p className="text-ivory-400">{tr('If account deletion was interrupted, you can finish it here without setting up a profile.','Si se interrumpió la eliminación de tu cuenta, puedes completarla aquí sin configurar un perfil.')}</p>
+      {onSignOut && <button type="button" disabled={saving} onClick={onSignOut} className="btn-secondary w-full">{tr('Sign out','Cerrar sesión')}</button>}
+      <button type="button" disabled={saving} onClick={()=>setDeletionFor(account.id)} className="btn-secondary w-full text-error border-error/30">{tr('Delete My Account','Eliminar mi cuenta')}</button>
+     </div>
+    </details>}
    </>}
    {step===1&&<>
     <h1 className="font-serif text-3xl text-ivory-50">{tr('Your discipleship journey','Tu camino de discipulado')}</h1>
