@@ -125,6 +125,69 @@ workflows:
         submit_to_testflight: false
         submit_to_app_store: false
 
+  # Manual only. The staging group must contain only the separate Apple app
+  # record ID (SOLAPATH_STAGING_APPLE_ID) and SOLAPATH_STAGING_PUBLISHABLE_KEY.
+  # Requires its own App Store distribution profile. No upload or publication.
+  solapath-ios-staging-recovery:
+    name: SOLAPATH — Staging recovery (internal IPA only)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_staging_ios_client
+      vars:
+        BUNDLE_ID: com.rfgforge.solapath.staging
+        SOLAPATH_STAGING_PROJECT: ovtkhdsvbkvqjbkujrqw
+        EXPECTED_MARKETING_VERSION: "0.3.1"
+      node: "22"
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath.staging
+    scripts:
+      - name: Check the integration branch and isolated staging guards
+        script: |
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-subscription-release-integration"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test "$BUNDLE_ID" = "com.rfgforge.solapath.staging"
+          npm ci --ignore-scripts --no-audit --no-fund
+          python3 scripts/test-staging-ios.py
+          node --test scripts/test-staging-ios.mjs
+      - name: Check source, languages, locked membership and recovery
+        script: |
+          set -eu
+          npm run lint
+          npm run typecheck
+          npm run test:language
+          npm run test:apple-sandbox
+          npm run test:membership
+          node --test scripts/test-customer-apple-release.mjs tests/subscriptions/delete-account-edge.test.mjs tests/subscriptions/deletion-recovery-ui.test.mjs
+          node scripts/verify-scripture-assets.mjs
+      - name: Validate the pinned staging public key and prepare the isolated native target
+        script: |
+          set -eu
+          set +x
+          node scripts/build-staging-ios.mjs --build
+          node scripts/verify-scripture-assets.mjs dist/bible
+          node_modules/.bin/cap sync ios
+          node scripts/verify-scripture-assets.mjs ios/App/App/public/bible
+          python3 scripts/verify-staging-ios.py --prepare
+      - name: Require internal-only local export for the staging identity
+        script: |
+          set -eu
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true, "destination": "export"}'
+          python3 scripts/verify-staging-ios.py --check-export
+      - name: Build locally and retain only the verified signed staging artifact
+        script: |
+          set -eu
+          (cd ios/App && xcode-project build-ipa --project App.xcodeproj --scheme App)
+          python3 scripts/verify-staging-ios.py --verify
+    artifacts:
+      - verified-staging-ios/SOLAPATH-Staging.ipa
+
   solapath-android-verify:
     name: SOLAPATH — Android Signed Bundle
     instance_type: mac_mini_m2
