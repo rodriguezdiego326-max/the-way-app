@@ -7,6 +7,11 @@ const base='https://ovtkhdsvbkvqjbkujrqw.supabase.co';
 const config={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const aliases=['keeper','adult','sole','leaver','owner','rollback','interrupted'];
 const assert=(ok:unknown)=>{if(!ok) throw Error('fixture assertion');};
+// In-memory ASCII password for a single confirmed synthetic identity.
+// Use one fresh UUID so the string stays inside the provider's 72-byte limit.
+function fixturePassword() {
+  return crypto.randomUUID()+'Aa1!';
+}
 const empty=`select not exists(select from auth.users) and not exists(select from auth.sessions)
   and not exists(select from auth.identities) and not exists(select from auth.refresh_tokens where not revoked)
   and not exists(select from public.profiles) and not exists(select from private.app_admins)
@@ -71,6 +76,7 @@ export async function exercise(sql:postgres.Sql,sha:string) {
   async function stale(alias:string,session:Session) {
     await invoke(alias,session,401);
     const get=await ordinary().auth.getUser(session.access_token);
+    statuses[stage+'_'+alias+'_user']=get.error?.status??0;
     assert(!get.data.user && [401,403,404].includes(get.error?.status??0));
     const result=await ordinary().auth.refreshSession({refresh_token:session.refresh_token});
     statuses[stage+'_'+alias+'_refresh']=result.error?.status??0;
@@ -94,9 +100,10 @@ export async function exercise(sql:postgres.Sql,sha:string) {
     for(const alias of aliases){
       stage='create_'+alias;
       const email='probe-'+alias+'-'+crypto.randomUUID().slice(0,12)+'@example.invalid';
-      credential[alias]={email,password:crypto.randomUUID()+'A1!'+crypto.randomUUID()};
+      credential[alias]={email,password:fixturePassword()};
       const result=await admin.auth.admin.createUser({...credential[alias],email_confirm:true,
         app_metadata:{solapath_fixture:'deletion-v1',solapath_run:marker}});
+      if(result.error) statuses[stage]=result.error.status??0;
       assert(!result.error && result.data.user?.id && result.data.user.email===email);
       actors[alias]=result.data.user!.id;
       stage='login_'+alias;
