@@ -28,8 +28,9 @@ inspection the new disposable account and its verified MFA factor remained.
 [Staging cleanup](evidence/STAGING-AUTH-CLEANUP-48501068830.json) removed the test user and verified factor.
 The independent read at 14:59 UTC found zero users, identities, factors,
 challenges, sessions and unrevoked refresh tokens. All three database controls
-remained off. The test secret was still listed in GitHub Actions. Its removal
-awaits GitHub identity verification.
+remained off. After access verification, GitHub Actions no longer listed the
+staging secret. The other four repository secret names matched the original
+list. No secret values were read.
 
 ### Previous enrollment interruption
 

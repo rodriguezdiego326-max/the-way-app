@@ -50,8 +50,13 @@
   },
   "repositorySecret": {
     "name": "SOLAPATH_STAGING_AUTH_CONFIG",
-    "status": "pending_github_access_verification",
-    "listedAtLastCheck": true,
+    "status": "removal_verified",
+    "verifiedAbsentByUtc": "2026-12-10T15:37:14Z",
+    "method": "Compared repository secret names in GitHub Actions before removal and after access verification.",
+    "listedAtLastCheck": false,
+    "repositorySecretCountBefore": 5,
+    "repositorySecretCountAfter": 4,
+    "otherSecretNamesMatch": true,
     "valueRead": false
   },
   "outcome": {
@@ -59,7 +64,7 @@
     "verifiedNoStagingAuthUsers": true,
     "verifiedZeroSessionsAndFactors": true,
     "verifiedNoUnrevokedRefreshTokens": true,
-    "repositorySecretRemovalVerified": false,
+    "repositorySecretRemovalVerified": true,
     "fullAppDeletionQualified": false,
     "fullStageAQualified": false,
     "appleLifecycleQualified": false
