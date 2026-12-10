@@ -168,6 +168,22 @@ export function inspectWeb(root, key) {
   return hash.digest('hex');
 }
 
+export function inspectApp(app, key) {
+  requireSafe(app?.endsWith('.app'), 'Expected extracted staging app');
+  const config = JSON.parse(readFileSync(join(app, 'capacitor.config.json'), 'utf8'));
+  requireSafe(config.appId === 'com.rfgforge.solapath.staging' && config.appName === 'SOLAPATH Staging' &&
+    !config.server?.url && !config.server?.allowNavigation && !config.plugins?.CapacitorHttp?.enabled,
+  'Unsafe native configuration');
+  for (const path of files(app)) {
+    if (!path.startsWith('public/')) checkBytes(readFileSync(join(app, path)), key);
+  }
+  const digest = inspectWeb('dist', key);
+  for (const root of ['ios/App/App/public', join(app, 'public')]) {
+    requireSafe(inspectWeb(root, key) === digest, 'Staging assets changed during packaging');
+  }
+  return digest;
+}
+
 async function main() {
   const key = configuration(process.env);
   const [mode, app] = process.argv.slice(2);
@@ -175,17 +191,8 @@ async function main() {
     await checkKey(key, fetch);
     await buildWeb(key);
   } else {
-    requireSafe(mode === '--verify' && app?.endsWith('.app'), 'Expected extracted staging app');
-    const config = JSON.parse(readFileSync(join(app, 'capacitor.config.json'), 'utf8'));
-    requireSafe(config.appId === process.env.BUNDLE_ID && !config.server?.url &&
-      !config.server?.allowNavigation && !config.plugins?.CapacitorHttp?.enabled, 'Unsafe native configuration');
-    for (const path of files(app)) {
-      if (!path.startsWith('public/')) checkBytes(readFileSync(join(app, path)), key);
-    }
-    const digest = inspectWeb('dist', key);
-    for (const root of ['ios/App/App/public', join(app, 'public')]) {
-      requireSafe(inspectWeb(root, key) === digest, 'Staging assets changed during packaging');
-    }
+    requireSafe(mode === '--verify', 'Unknown staging command');
+    inspectApp(app, key);
   }
   console.log('Staging client web SHA-256', inspectWeb('dist', key));
 }
