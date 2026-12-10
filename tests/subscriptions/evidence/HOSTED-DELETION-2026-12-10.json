@@ -1,0 +1,696 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-12-10",
+  "scope": "Isolated hosted Stage A with billing disabled. No production, Apple purchase or signed-device evidence.",
+  "passedScenarios": [
+    "A-08",
+    "A-18",
+    "A-19",
+    "A-20",
+    "A-21",
+    "A-23",
+    "A-24"
+  ],
+  "total": 37,
+  "open": 30,
+  "initialAttempt": {
+    "id": 48595896252,
+    "head_sha": "bc98717d94eac25e35743bc72ea8678022ace0ae",
+    "created_at": "2026-12-10T16:41:31Z",
+    "updated_at": "2026-12-10T16:41:42Z",
+    "run_attempt": 1,
+    "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48595896252",
+    "conclusion": "failure",
+    "reason": "The provider rejected an overlong generated password before the first user was created. No residual fixtures.",
+    "cleanup": true
+  },
+  "execution": {
+    "id": 48596274946,
+    "head_sha": "0ee8f5acad927589926389b2139a2ea7f80fd8df",
+    "created_at": "2026-12-10T16:43:20Z",
+    "updated_at": "2026-12-10T16:43:40Z",
+    "run_attempt": 1,
+    "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48596274946",
+    "conclusion": "success"
+  },
+  "preflight": {
+    "project": {
+      "id": "ovtkhdsvbkvqjbkujrqw",
+      "name": "solapath-subscription-staging",
+      "status": "ACTIVE_HEALTHY",
+      "region": "ca-central-1",
+      "postgres": "17.12.0.002",
+      "functions": [
+        {
+          "slug": "delete-account",
+          "version": 1,
+          "verify_jwt": true,
+          "ezbr_sha256": "bf04f2cf86995561a9d8e1dec47945caf7e05cf0d1dce2406023908f8f1433c7",
+          "status": "ACTIVE"
+        },
+        {
+          "slug": "staging-deletion-rehearsal",
+          "version": 2,
+          "verify_jwt": false,
+          "ezbr_sha256": "5a54276998d879be81c3cf6eaeb9d42efa07fc4969d9508b253763d9a19e73b7",
+          "status": "ACTIVE"
+        },
+        {
+          "slug": "subscription-staging-api",
+          "version": 2,
+          "verify_jwt": true,
+          "ezbr_sha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91",
+          "status": "ACTIVE"
+        }
+      ]
+    },
+    "securityEmailsOff": 7,
+    "authHooks": 0,
+    "delivery": "Confirmed synthetic users only, no sign-up email, SMS or password recovery",
+    "counts": {
+      "auth_users": 0,
+      "sessions": 0,
+      "identities": 0,
+      "factors": 0,
+      "challenges": 0,
+      "active_refresh": 0,
+      "deletion_audits": 0,
+      "triggers": 0
+    },
+    "snapshot": {
+      "observedAtUtc": "2026-12-10 16:43:12.336728+00",
+      "health": {
+        "refresh_ready": 0,
+        "refresh_review": 0,
+        "billing_enabled": false,
+        "notification_ready": 0,
+        "stale_active_lineages": 0,
+        "refresh_expired_leases": 0,
+        "notification_quarantine": 0,
+        "notification_expired_leases": 0
+      },
+      "counts": {
+        "users": 0,
+        "lineages": 0,
+        "profiles": 0,
+        "sessions": 0,
+        "app_admins": 0,
+        "daily_usage": 0,
+        "mfa_factors": 0,
+        "family_seats": 0,
+        "family_walks": 0,
+        "observations": 0,
+        "refresh_jobs": 0,
+        "manual_review": 0,
+        "family_members": 0,
+        "grace_evidence": 0,
+        "family_profiles": 0,
+        "adult_review_audit": 0,
+        "family_invitations": 0,
+        "notification_inbox": 0,
+        "transaction_owners": 0,
+        "notification_review": 0,
+        "adult_review_requests": 0,
+        "family_adult_eligibility": 0,
+        "family_account_memberships": 0
+      },
+      "guards": {
+        "grace_config": [
+          false
+        ],
+        "rewriteRules": 0,
+        "migrationMatch": true,
+        "updateTriggers": 0,
+        "libraryInstalled": false,
+        "deleteDataRpcPresent": true,
+        "activeSchedulerPossible": false,
+        "purchase_binding_config": [
+          false
+        ],
+        "feature_enforcement_config": [
+          false
+        ]
+      }
+    }
+  },
+  "deployment": {
+    "files": [
+      {
+        "slug": "delete-account",
+        "file": "index.ts",
+        "sha256": "d1710b052b938ef45efbf606a22dd660168dfbb0f66c29420ad12f69347e0931"
+      },
+      {
+        "slug": "delete-account",
+        "file": "verify-active.ts",
+        "sha256": "7e6aeda0573d3480ca2fceff2677281596e5d4e55f5d82448c2f79c98b1b36fe"
+      },
+      {
+        "slug": "staging-deletion-rehearsal",
+        "file": "index.ts",
+        "sha256": "ed0888916d982f65710da510c6e48065880ba207a6c9f94bc1365f099eaec086"
+      },
+      {
+        "slug": "staging-deletion-rehearsal",
+        "file": "exercise.ts",
+        "sha256": "260f02fcc11f23339f33e4a5597bf0b26bdeaf5465d042160152dcf73c448bbd"
+      },
+      {
+        "slug": "staging-deletion-rehearsal",
+        "file": "households.ts",
+        "sha256": "9100b05fd60059033d638e2877a91fc8382e53a3b133d769176e47ff9d9fa5a2"
+      }
+    ],
+    "matchProvider": true,
+    "authentication": "The temporary launcher required GitHub OIDC and single-use database permission for the exact revision. The deletion endpoint required a Supabase user JWT, admin-set marker and active session.",
+    "permissions": [
+      {
+        "revision": "bc98717d94eac25e35743bc72ea8678022ace0ae",
+        "prepared_at": "2026-12-10 16:41:28.248583+00",
+        "claimed_at": "2026-12-10 16:41:39.404406+00",
+        "expires_at": "2026-12-10 16:53:28.248583+00",
+        "released": true
+      },
+      {
+        "revision": "0ee8f5acad927589926389b2139a2ea7f80fd8df",
+        "prepared_at": "2026-12-10 16:43:16.199784+00",
+        "claimed_at": "2026-12-10 16:43:25.520264+00",
+        "expires_at": "2026-12-10 16:55:16.199784+00",
+        "released": true
+      }
+    ]
+  },
+  "evidence": {
+    "ok": true,
+    "cleanup": true,
+    "passed": [
+      "seven_confirmed_password_sessions",
+      "families_pending_seats_reviews_and_ledger",
+      "signed_out_session_denied_with_other_session_active",
+      "late_data_failure_preserved_profile_prayer_and_session",
+      "rollback_removed_and_revoked",
+      "auth_failure_after_committed_profile_removal",
+      "interrupted_removed_and_revoked",
+      "fresh_client_retry_and_both_sessions_denied",
+      "leaver_removed_and_revoked",
+      "leaver_household_verified",
+      "owner_removed_and_revoked",
+      "owner_household_verified",
+      "sole_removed_and_revoked",
+      "sole_household_verified",
+      "survivor_session_valid_six_audits",
+      "keeper_removed_and_revoked",
+      "adult_removed_and_revoked",
+      "eight_synthetic_audit_events_for_seven_users"
+    ],
+    "statuses": {
+      "revoke_one_session_owner": 401,
+      "transaction_fault_rollback": 500,
+      "delete_rollback_rollback": 200,
+      "post_delete_rollback_rollback": 401,
+      "post_delete_rollback_rollback_user": 403,
+      "post_delete_rollback_rollback_refresh": 400,
+      "auth_fault_interrupted": 500,
+      "delete_interrupted_interrupted": 200,
+      "post_delete_interrupted_interrupted": 401,
+      "post_delete_interrupted_interrupted_user": 403,
+      "post_delete_interrupted_interrupted_refresh": 400,
+      "previous_session_interrupted": 401,
+      "previous_session_interrupted_user": 403,
+      "previous_session_interrupted_refresh": 400,
+      "delete_leaver_leaver": 200,
+      "post_delete_leaver_leaver": 401,
+      "post_delete_leaver_leaver_user": 403,
+      "post_delete_leaver_leaver_refresh": 400,
+      "delete_owner_owner": 200,
+      "post_delete_owner_owner": 401,
+      "post_delete_owner_owner_user": 403,
+      "post_delete_owner_owner_refresh": 400,
+      "delete_sole_sole": 200,
+      "post_delete_sole_sole": 401,
+      "post_delete_sole_sole_user": 403,
+      "post_delete_sole_sole_refresh": 400,
+      "delete_keeper_keeper": 200,
+      "post_delete_keeper_keeper": 401,
+      "post_delete_keeper_keeper_user": 403,
+      "post_delete_keeper_keeper_refresh": 400,
+      "delete_adult_adult": 200,
+      "post_delete_adult_adult": 401,
+      "post_delete_adult_adult_user": 403,
+      "post_delete_adult_adult_refresh": 400
+    },
+    "requests": [
+      {
+        "elapsed_ms": "326",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:30.708000000",
+        "request_id": "01a260d6-a8ce-7462-a9b5-906019e44c13",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "revoke_one_session_owner"
+      },
+      {
+        "elapsed_ms": "531",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:31.390000000",
+        "request_id": "01a260d6-aaab-79cc-b8d3-a6a618195a12",
+        "route": "/functions/v1/delete-account",
+        "status": 500,
+        "action": "transaction_fault_rollback"
+      },
+      {
+        "elapsed_ms": "429",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:31.970000000",
+        "request_id": "01a260d6-ad55-7498-a57c-c602312284ee",
+        "route": "/functions/v1/delete-account",
+        "status": 200,
+        "action": "delete_rollback_rollback"
+      },
+      {
+        "elapsed_ms": "170",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:32.224000000",
+        "request_id": "01a260d6-af56-762e-9b48-cdf594125988",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "post_delete_rollback_rollback"
+      },
+      {
+        "elapsed_ms": "360",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:32.797000000",
+        "request_id": "01a260d6-b0d5-726f-918c-8657e76e0d00",
+        "route": "/functions/v1/delete-account",
+        "status": 500,
+        "action": "auth_fault_interrupted"
+      },
+      {
+        "elapsed_ms": "483",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:33.642000000",
+        "request_id": "01a260d6-b3a7-7156-97fc-95b95630c615",
+        "route": "/functions/v1/delete-account",
+        "status": 200,
+        "action": "delete_interrupted_interrupted"
+      },
+      {
+        "elapsed_ms": "121",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:33.856000000",
+        "request_id": "01a260d6-b5e7-783c-845e-d2f1b08f4eb0",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "post_delete_interrupted_interrupted"
+      },
+      {
+        "elapsed_ms": "115",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:34.102000000",
+        "request_id": "01a260d6-b6e3-7c91-a8fd-fa058eb3cbfe",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "previous_session_interrupted"
+      },
+      {
+        "elapsed_ms": "436",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:34.762000000",
+        "request_id": "01a260d6-b836-7d69-825e-1af3bb8b25ea",
+        "route": "/functions/v1/delete-account",
+        "status": 200,
+        "action": "delete_leaver_leaver"
+      },
+      {
+        "elapsed_ms": "63",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:34.907000000",
+        "request_id": "01a260d6-ba3c-7ffc-86c6-f6ff7385071b",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "post_delete_leaver_leaver"
+      },
+      {
+        "elapsed_ms": "484",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:35.731000000",
+        "request_id": "01a260d6-bbcf-756f-b519-28710c392578",
+        "route": "/functions/v1/delete-account",
+        "status": 200,
+        "action": "delete_owner_owner"
+      },
+      {
+        "elapsed_ms": "107",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:35.916000000",
+        "request_id": "01a260d6-be01-796e-9c64-124d14bf3e34",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "post_delete_owner_owner"
+      },
+      {
+        "elapsed_ms": "304",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:36.587000000",
+        "request_id": "01a260d6-bfdb-735e-abc6-f078f8c84290",
+        "route": "/functions/v1/delete-account",
+        "status": 200,
+        "action": "delete_sole_sole"
+      },
+      {
+        "elapsed_ms": "68",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:36.736000000",
+        "request_id": "01a260d6-c15c-7c64-a5e5-02e5239d7936",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "post_delete_sole_sole"
+      },
+      {
+        "elapsed_ms": "407",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:37.685000000",
+        "request_id": "01a260d6-c3be-7563-adab-8c803c1b82e1",
+        "route": "/functions/v1/delete-account",
+        "status": 200,
+        "action": "delete_keeper_keeper"
+      },
+      {
+        "elapsed_ms": "47",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:37.829000000",
+        "request_id": "01a260d6-c5b6-79ac-a2ff-4673988eec72",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "post_delete_keeper_keeper"
+      },
+      {
+        "elapsed_ms": "359",
+        "execution_id": "2629cc39-7caa-4a92-9fe7-858be1b61d1b",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:38.444000000",
+        "request_id": "01a260d6-c6e5-75ca-a07b-e6015be0e0ae",
+        "route": "/functions/v1/delete-account",
+        "status": 200,
+        "action": "delete_adult_adult"
+      },
+      {
+        "elapsed_ms": "57",
+        "execution_id": "2b1c357b-e54b-414a-8e31-a6a3b458ffc6",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:38.583000000",
+        "request_id": "01a260d6-c89e-7ffc-8bc2-e9a02729d4dd",
+        "route": "/functions/v1/delete-account",
+        "status": 401,
+        "action": "post_delete_adult_adult"
+      },
+      {
+        "elapsed_ms": "14074",
+        "execution_id": "86fa894e-65ed-4f62-9729-469299026efa",
+        "method": "POST",
+        "observed_utc": "2026-12-10 16:43:39.029000000",
+        "request_id": "01a260d6-939b-7512-8442-ab21d2e831b2",
+        "route": "/functions/v1/staging-deletion-rehearsal",
+        "status": 200,
+        "action": "operator"
+      }
+    ],
+    "sessionClass": "Confirmed ordinary email/password, no administrative role",
+    "households": {
+      "order": [
+        "seed",
+        "leaver",
+        "owner",
+        "sole"
+      ],
+      "households": [
+        3,
+        3,
+        3,
+        2
+      ],
+      "memberships": [
+        5,
+        4,
+        3,
+        2
+      ],
+      "pendingSeats": [
+        2,
+        1,
+        0,
+        0
+      ],
+      "pendingReviews": [
+        5,
+        4,
+        3,
+        2
+      ],
+      "survivorFingerprintsMatched": true,
+      "inactiveLineageStayedWithOriginalOwner": true
+    },
+    "fingerprints": "Compared in memory. No plaintext application rows, account identifiers or credentials retained in this receipt."
+  },
+  "final": {
+    "post": {
+      "snapshot": {
+        "observedAtUtc": "2026-12-10 16:45:23.827232+00",
+        "health": {
+          "refresh_ready": 0,
+          "refresh_review": 0,
+          "billing_enabled": false,
+          "notification_ready": 0,
+          "stale_active_lineages": 0,
+          "refresh_expired_leases": 0,
+          "notification_quarantine": 0,
+          "notification_expired_leases": 0
+        },
+        "counts": {
+          "users": 0,
+          "lineages": 0,
+          "profiles": 0,
+          "sessions": 0,
+          "app_admins": 0,
+          "daily_usage": 0,
+          "mfa_factors": 0,
+          "family_seats": 0,
+          "family_walks": 0,
+          "observations": 0,
+          "refresh_jobs": 0,
+          "manual_review": 0,
+          "family_members": 0,
+          "grace_evidence": 0,
+          "family_profiles": 0,
+          "adult_review_audit": 0,
+          "family_invitations": 0,
+          "notification_inbox": 0,
+          "transaction_owners": 0,
+          "notification_review": 0,
+          "adult_review_requests": 0,
+          "family_adult_eligibility": 0,
+          "family_account_memberships": 0
+        },
+        "guards": {
+          "grace_config": [
+            false
+          ],
+          "rewriteRules": 0,
+          "migrationMatch": true,
+          "updateTriggers": 0,
+          "libraryInstalled": false,
+          "deleteDataRpcPresent": true,
+          "activeSchedulerPossible": false,
+          "purchase_binding_config": [
+            false
+          ],
+          "feature_enforcement_config": [
+            false
+          ]
+        }
+      },
+      "extension": {
+        "tables": 59,
+        "rls": 59,
+        "policies": 0,
+        "triggers": 0,
+        "grants": 0,
+        "seq_grants": 0,
+        "attribution_set_null_fks": 2,
+        "nullable_fields": 2,
+        "executors": {
+          "anon": false,
+          "service_role": true,
+          "authenticated": false
+        },
+        "definer": true,
+        "body_hash": "7abc0c51ff0db45b51b67096927672a7706fe33486e1de8a689fd9c97712e2ab",
+        "fixture_rows": 0,
+        "migration": {
+          "sha": "cc07501a4f241100ad4b5a1afe8634faf4177f496ff63b2c63a29b87f02db12e",
+          "name": "subscription_deletion_dependencies",
+          "version": "20261210161822"
+        }
+      },
+      "acl": "PASS: structural ACL/RLS inventory and read-only OFF behavior; no Auth or lifecycle qualification",
+      "advisors": {
+        "security": {
+          "INFO rls_enabled_no_policy": 76,
+          "WARN authenticated_security_definer_function_executable": 9
+        },
+        "performance": {
+          "INFO unindexed_foreign_keys": 15,
+          "WARN auth_rls_initplan": 5,
+          "INFO unused_index": 22,
+          "INFO auth_db_connections_absolute": 1
+        }
+      }
+    },
+    "priv": [
+      {
+        "retired": true,
+        "fixture_fk": 0
+      }
+    ],
+    "acct": [
+      {
+        "auth_users": 0,
+        "sessions": 0,
+        "identities": 0,
+        "factors": 0,
+        "challenges": 0,
+        "active_refresh": 0,
+        "deletion_audits": 0,
+        "triggers": 0
+      }
+    ],
+    "history": [
+      {
+        "version": "20261210164036",
+        "name": "prepare_deletion_rehearsal",
+        "hash": "04ed3f88c8e290f69173710fbc3c7230f7f112a86682b1c299fe795db32fc6de"
+      },
+      {
+        "version": "20261210164457",
+        "name": "retire_deletion_rehearsal",
+        "hash": "b77f243a84bfddec36edfbac06c213f296e189f35adb09f4d909d94221ccad4e"
+      }
+    ],
+    "functions": [
+      {
+        "slug": "delete-account",
+        "version": 1,
+        "verify_jwt": true,
+        "ezbr_sha256": "bf04f2cf86995561a9d8e1dec47945caf7e05cf0d1dce2406023908f8f1433c7",
+        "status": "ACTIVE"
+      },
+      {
+        "slug": "staging-deletion-rehearsal",
+        "version": 3,
+        "verify_jwt": true,
+        "ezbr_sha256": "8f1038cbeed02ecaad289183abb40941626e9e242735728c55d3bba7d2242137",
+        "status": "ACTIVE"
+      },
+      {
+        "slug": "subscription-staging-api",
+        "version": 2,
+        "verify_jwt": true,
+        "ezbr_sha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91",
+        "status": "ACTIVE"
+      }
+    ],
+    "workflowPermissionRemovedIn": "02848a9ee72919a6a919b6e3a1ece6ee89c65efe"
+  },
+  "signedBuild": {
+    "lastConfirmed": 281,
+    "minimumForStaging": 282,
+    "assigned": false,
+    "workflow": "solapath-ios-staging-recovery",
+    "candidateBundle": "com.rfgforge.solapath.staging",
+    "checkout": false,
+    "appleSigningVerified": false,
+    "uploaded": false,
+    "deviceVerified": false
+  },
+  "verification": {
+    "nativeDatabase": [
+      {
+        "name": "isolated-release",
+        "run": 48595204468,
+        "job": 149325792342,
+        "state": "success"
+      }
+    ],
+    "iosSourceGuardCommit": "e9e2e1293722e2a29a2d742447c7f6fad345fc4a",
+    "runChecks": [
+      {
+        "name": "entitlement-policy",
+        "run": 48596275926,
+        "job": 149329681242,
+        "state": "success"
+      },
+      {
+        "name": "isolated-security",
+        "run": 48596274781,
+        "job": 149329678692,
+        "state": "success"
+      },
+      {
+        "name": "app-validation",
+        "run": 48596274781,
+        "job": 149329678690,
+        "state": "success"
+      },
+      {
+        "name": "fixed-rehearsal",
+        "run": 48596274946,
+        "job": 149329678562,
+        "state": "success"
+      }
+    ],
+    "finalChecks": [
+      {
+        "name": "isolated-security",
+        "run": 48597071953,
+        "job": 149332558229,
+        "state": "success"
+      },
+      {
+        "name": "entitlement-policy",
+        "run": 48597071938,
+        "job": 149332557642,
+        "state": "success"
+      },
+      {
+        "name": "app-validation",
+        "run": 48597071953,
+        "job": 149332557296,
+        "state": "success"
+      }
+    ],
+    "local": {
+      "node": 373,
+      "python": 6,
+      "failed": 0,
+      "typecheck": true,
+      "lintErrors": 0,
+      "lintWarnings": 7
+    }
+  }
+}
