@@ -20,6 +20,8 @@ on:
       - 'scripts/test-apple-sandbox-notification-delivery*.mjs'
       - 'scripts/assemble-subscription-release-host.mjs'
       - 'scripts/assemble-deletion-extension.mjs'
+      - 'scripts/verify-deletion-recovery-bundle.mjs'
+      - 'scripts/test-offline-deletion-browser.mjs'
       - 'scripts/assemble-subscription-staging-host*.mjs'
       - 'scripts/verify-subscription-staging-auth*.mjs'
       - 'scripts/test-subscription-staging-auth*.mjs'
@@ -56,6 +58,16 @@ jobs:
           tests/subscriptions/deletion-live-translation-blocker.test.mjs
           tests/subscriptions/deletion-handler-db.test.mjs
           tests/subscriptions/ledger-recovery.test.mjs
+      - name: Exercise bilingual deletion recovery on the offline simulator web payload
+        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROMIUM_BIN="$(command -v google-chrome)"
+          test -x "$CHROMIUM_BIN"
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts --no-save playwright-core@1.56.1
+          node scripts/verify-deletion-recovery-bundle.mjs --build "$RUNNER_TEMP/browser-recovery"
+          NODE_PATH="$RUNNER_TEMP/browser-tools/node_modules" node scripts/test-offline-deletion-browser.mjs "$RUNNER_TEMP/browser-recovery"
       - uses: denoland/setup-deno@v2
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
         with:
