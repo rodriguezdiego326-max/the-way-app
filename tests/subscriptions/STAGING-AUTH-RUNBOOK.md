@@ -31,6 +31,17 @@ through supported controls as well; editing only GitHub does not change the
 account's password. New credential entry requires user control. Keep the
 observed preflight timestamp unchanged unless a new settings inspection occurs.
 
+The user subsequently confirmed the actual test-account password is below the
+required minimum. The observed Dashboard provides email recovery but no direct
+password-edit control. A [replacement-account handoff](evidence/STAGING-AUTH-CREDENTIAL-CORRECTION-2026-12-10.json)
+now has the supported Create new user form prepared with Auto confirm checked,
+and the GitHub template updated to that replacement's synthetic email. Neither
+form has been submitted. The user must enter the same new 20–256-character
+password in both forms. The prior fixture remains untouched pending cleanup;
+expect two disposable Auth users after creation but run only the replacement
+ordinary account. Verify zero sessions/factors/admins and the three controls OFF
+before dispatch. Final cleanup must cover both disposable users and the secret.
+
 ## Supported route and scope
 
 Create disposable, confirmed users through **Authentication → Users → Add user →
