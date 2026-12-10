@@ -6,7 +6,9 @@
 
 [Codemagic Apple record check](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1addcddbc5e115447843d8) was requested on [a99c4f1](https://github.com/rodriguezdiego326-max/the-way-app/commit/a99c4f1b9fa795ab0eeea6e066f056f96ebe9add). The manual `solapath-ios-staging-inventory` job restricts each lookup to `com.rfgforge.solapath.staging`. API failures, ambiguous matches and invalid output stop the check.
 
-At 17:20 UTC on December 10, Codemagic showed the lookup waiting for a machine. The registration and app record remain unverified until the job returns a result or Apple Developer and App Store Connect are checked directly.
+The [Apple Developer identifiers list](https://developer.apple.com/account/resources/identifiers/list) and [App Store Connect Apps](https://appstoreconnect.apple.com/apps) were checked directly on December 10 while the Codemagic lookup remained queued. The team listed two existing App IDs, `com.rfgforge.theway` and `com.rfgforge.solapath`. App Store Connect showed one SOLAPATH app with iOS 0.3.0 ready for distribution. There was no separate staging registration or app record at this check.
+
+The [Apple Developer profiles list](https://developer.apple.com/account/resources/profiles/list) contained two iOS App Store profiles. Both expire August 20, 2027. The [distribution certificate](https://developer.apple.com/account/resources/certificates/list) showed the same expiry as the one in Codemagic. An expiry match alone does not verify the signing key. The explicit identifier `com.rfgforge.solapath.staging` reached Apple's confirmation screen under **SOLAPATH Staging** with all optional capabilities left off. This inspection stopped before registration.
 
 Codemagic listed the SOLAPATH Distribution certificate with an August 20, 2027 expiry. The saved profiles and the live Apple profile picker each listed two profiles for `com.rfgforge.solapath`. Neither matched staging. The [app settings](https://codemagic.io/app/6a873baf8b77c8db0eea5054/settings) showed the ordinary client group and no `solapath_staging_ios_client` group. No key values were collected and no signing assets were changed.
 
