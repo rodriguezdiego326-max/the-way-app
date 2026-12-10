@@ -17,6 +17,11 @@ info = {"CFBundleIdentifier": bundle, "CFBundleDisplayName": "SOLAPATH Staging",
 
 
 class Guards(unittest.TestCase):
+    def test_staging_number_follows_last_internal_build(self):
+        self.assertEqual(native.staging_number(0, "1"), 282)
+        self.assertEqual(native.staging_number(300, "25"), 301)
+        self.assertEqual(native.staging_number(280, "391"), 391)
+
     def test_native_lock_and_retarget(self):
         native.check_plugin()
         source = native.PROJECT.read_text()

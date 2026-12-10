@@ -66,8 +66,13 @@ def retarget(source, number):
     return allocator.replace_project_version(source.replace(old, "PRODUCT_BUNDLE_IDENTIFIER = " + BUNDLE + ";"), number)
 
 
+def staging_number(last, counter):
+    # Keep staging test instructions distinct from previously installed Build 281.
+    return allocator.choose_number("282", max(1, last), counter)
+
+
 def prepare():
-    number = allocator.choose_number("272", max(1, latest()), os.environ["PROJECT_BUILD_NUMBER"])
+    number = staging_number(latest(), os.environ["PROJECT_BUILD_NUMBER"])
     config_path = NATIVE / "App/capacitor.config.json"
     config = json.loads(config_path.read_text())
     require(config["appId"] == BUNDLE.removesuffix(".staging")
