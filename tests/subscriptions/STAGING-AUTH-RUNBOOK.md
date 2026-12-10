@@ -19,9 +19,12 @@ enrollment returned HTTP 200, but no challenge or verification request was
 observed. One AAL1 session and one unverified TOTP factor remained. Private
 runner state was removed, so the enrollment cannot be resumed.
 
-**Do not run the pre-MFA reset after this failure.** Clean up the two disposable
-users through the staging Dashboard, verify zero sessions and factors, then
-create one new confirmed ordinary user. If reusing the replacement's synthetic
+The [Dashboard cleanup](evidence/STAGING-AUTH-CLEANUP-48499168009.json) removed both
+disposable users. The independent read at 07:58 UTC confirmed zero Auth users,
+sessions and MFA factors, with no identity rows or active refresh tokens for
+either old account. The three database controls remained off.
+
+Create one new confirmed ordinary user. If reusing the replacement's synthetic
 address with the existing protected input, verify the account has a new identity
 and no stale metadata, sessions, factors, household or administrator association.
 Only the user enters credentials in protected forms. Remove the last disposable
