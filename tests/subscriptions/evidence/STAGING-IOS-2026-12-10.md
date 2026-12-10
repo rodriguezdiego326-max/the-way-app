@@ -1,6 +1,6 @@
 # SOLAPATH staging iPhone readiness
 
-**December 10, 2026. Internal TestFlight distribution passed.** Apple shows **SOLAPATH Staging 0.3.1 (284)** as **Testing**. The owner received the invitation. Installation and physical iPhone recovery are still open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
+**December 10, 2026. Internal TestFlight distribution passed.** Apple shows **SOLAPATH Staging 0.3.1 (284)** as **Testing**. The owner received the invitation and reported “284 installed”. Physical iPhone recovery is still open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
 
 ## Internal TestFlight build 284
 
@@ -36,7 +36,7 @@ The [client checks](../../../scripts/build-staging-ios.mjs) verified rejection o
 
 The [native verifier](../../../scripts/verify-staging-ios.py) checked the signature, Apple team, profile, certificate and validity dates. It matched the signed version and bundle to the staging configuration, checked for shared Keychain access, production callback schemes and push entitlements, and verified that both checkout paths stayed locked. The signed build number came from the builder. The earlier simulator's 282 was a test value.
 
-This result covers the exported package. Installation, Keychain persistence, live recovery and account isolation on a physical iPhone remain unverified.
+These results cover the exported Build 283 package. The later installation report applies to Build 284. Keychain persistence, live recovery and account isolation on a physical iPhone remain unverified.
 
 ## Live signing inventory
 
@@ -62,7 +62,9 @@ The [original offline target](https://github.com/rodriguezdiego326-max/the-way-a
 
 ## Physical iPhone checks still open
 
-Accept the owner's Apple invitation on the iPhone and install **SOLAPATH Staging 0.3.1 (284)** from TestFlight. Confirm the setup screen opens and the original SOLAPATH installation is still present. Leave the original session intact. Use only the dedicated staging test accounts once the operator has prepared them. Never run the deletion check with a personal account.
+**Installation confirmed by the owner.** Before the device tests, the December 10 staging check at 21:03:30 UTC found zero Auth users, identities, sessions, unrevoked refresh tokens, profiles, prayers and account deletion audit entries. The four billing switches were off. The deployed staging deletion handler and session check matched the reviewed files exactly. The earlier temporary hold was absent and the retired launcher still returned a static 410 in its deployed code.
+
+Open **SOLAPATH Staging 0.3.1 (284)** from its TestFlight entry and confirm the original SOLAPATH installation is still present. The welcome screen can show the ordinary SOLAPATH name. Leave the original session intact. Use only the dedicated staging test accounts once the operator has prepared them. Never run the deletion check with a personal account.
 
 1. Start with isolated, empty staging and disabled billing and delivery. Prepare separate confirmed `@example.invalid` test accounts for English and Spanish with server-assigned `solapath_fixture=deletion-v1`, incomplete setup and matching profile languages. The staging client blocks profile writes. The [earlier operator](HOSTED-DELETION-2026-12-10.md) and its temporary holds were retired.
 2. For each account, sign in and open **Account options** or **Opciones de cuenta**. Confirm that the other language's word leaves deletion disabled and that canceling sends no request.
