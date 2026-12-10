@@ -4,6 +4,8 @@ on:
     branches: [codex/ios-subscription-release-integration]
     paths:
       - 'scripts/assemble-subscription-release-db.mjs'
+      - 'scripts/assemble-deletion-extension.mjs'
+      - 'tests/subscriptions/deletion-extension-source.json'
       - 'scripts/assemble-subscription-staging-bootstrap*.mjs'
       - 'scripts/test-subscription-staging-bootstrap*.mjs'
       - 'scripts/subscription-staging-db-relay*.mjs'
@@ -378,6 +380,23 @@ jobs:
           node scripts/test-subscription-staging-bootstrap.mjs network "$SOLAPATH_TEST_NETWORK" solapath-subscription-db after-tests "$package/validation/network-after-tests.json"
           # Direct Library remains a separate blocked scope: its real source/
           # chunk schema and RLS are intentionally absent from this bootstrap.
+
+      - name: Verify deletion migration and roll back synthetic households in contained Postgres
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
+          work="$RUNNER_TEMP/deletion-migration-packaging"
+          mkdir "$work"
+          (cd "$work" && supabase init && supabase migration new subscription_deletion_dependencies)
+          migration=("$work"/supabase/migrations/*_subscription_deletion_dependencies.sql)
+          test "${#migration[@]}" -eq 1
+          node scripts/assemble-deletion-extension.mjs "${migration[0]}"
+          sha256sum "${migration[0]}" tests/subscriptions/staging-deletion-rollback.sql
+          psql "$db" -Xq --single-transaction -v ON_ERROR_STOP=1 -f "${migration[0]}"
+          psql "$db" -Xq -v ON_ERROR_STOP=1 -f tests/subscriptions/staging-deletion-rollback.sql
+          node scripts/test-subscription-staging-bootstrap.mjs network "$SOLAPATH_TEST_NETWORK" solapath-subscription-db after-tests "$RUNNER_TEMP/deletion-network.json"
 
       - name: Stop disposable local stack and remove its contained network
         if: always()

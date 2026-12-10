@@ -18,8 +18,8 @@ export interface ChurchLiveTranslationSettings {
   source_language: ChurchLiveLanguage;
   target_language: ChurchLiveLanguage;
   provider_status: ChurchLiveProviderStatus;
-  created_by_profile_id: string;
-  updated_by_profile_id: string;
+  created_by_profile_id: string | null;
+  updated_by_profile_id: string | null;
   created_at: string;
   updated_at: string;
 }

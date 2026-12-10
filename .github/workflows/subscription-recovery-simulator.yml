@@ -1,0 +1,105 @@
+name: SOLAPATH offline deletion recovery simulator
+on:
+  push:
+    branches: [codex/ios-subscription-release-integration]
+    paths:
+      - '.github/workflows/subscription-recovery-simulator.yml'
+      - 'scripts/verify-deletion-recovery-bundle.mjs'
+permissions:
+  contents: read
+
+jobs:
+  recovery-simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      SIM_BUNDLE: invalid.solapath.recovery
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Check checkout locks and install dependencies from the lockfile
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          plugin=plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift
+          grep -F 'private let productionCheckoutCompiled = false' "$plugin"
+          grep -F 'private let internalCheckoutCompiled = false' "$plugin"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test recovery, rollback and retry with synthetic fixtures
+        run: |
+          set -euo pipefail
+          node --test --test-concurrency=2 \
+            tests/subscriptions/delete-account-edge.test.mjs \
+            tests/subscriptions/deletion-recovery-ui.test.mjs \
+            tests/subscriptions/deletion-family-cascade.test.mjs \
+            tests/subscriptions/ledger-recovery.test.mjs
+          npm run test:membership
+          npm run test:language
+      - name: Build the offline web client and replace stale native assets
+        run: |
+          set -euo pipefail
+          node scripts/verify-deletion-recovery-bundle.mjs --build
+          node_modules/.bin/cap sync ios
+          config=ios/App/App/capacitor.config.json
+          jq -e --arg id "$SIM_BUNDLE" '.appId = $id | select(.server.url == null)' "$config" > "$RUNNER_TEMP/simulator.json"
+          cp "$RUNNER_TEMP/simulator.json" "$config"
+          node scripts/verify-deletion-recovery-bundle.mjs --verify dist ios/App/App/public
+      - name: Compile an unsigned Release app for an available iPhone simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          choices = [(tuple(map(int, runtime.split(".iOS-")[1].split("-"))), device["name"], device["udid"])
+                     for runtime, devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime
+                     for device in devices if device["name"].startswith("iPhone") and device["isAvailable"]]
+          if not choices:
+              sys.exit("No available iPhone simulator")
+          version, model, udid = max(choices)
+          print(model, "iOS", ".".join(map(str, version)), file=sys.stderr)
+          print(udid)')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          echo "APP=$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator/App.app" >> "$GITHUB_ENV"
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            PRODUCT_BUNDLE_IDENTIFIER="$SIM_BUNDLE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS= CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= build
+      - name: Verify packaged checkout locks, recovery copies and executable digest
+        run: |
+          set -euo pipefail
+          plist="$APP/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$SIM_BUNDLE"
+          test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$plist")" = iPhoneSimulator
+          test ! -e "$APP/embedded.mobileprovision"
+          for flag in SolapathInternalCheckoutDiagnostic SolapathProductionCheckout; do
+            if value=$(plutil -extract "$flag" raw "$plist" 2>/dev/null); then
+              test "$value" = false
+            fi
+          done
+          node scripts/verify-deletion-recovery-bundle.mjs --verify dist ios/App/App/public "$APP/public" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/verify-scripture-assets.mjs "$APP/public/bible"
+          test -x "$APP/App"
+          digest=$(shasum -a 256 "$APP/App" | awk '{ print $1 }')
+          echo "Unsigned simulator build compiled from $GITHUB_SHA. Executable SHA-256 $digest" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install and smoke-test the exact app on the simulator
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" "$APP"
+          installed=$(xcrun simctl get_app_container "$DEVICE" "$SIM_BUNDLE" app)
+          cmp "$APP/App" "$installed/App"
+          node scripts/verify-deletion-recovery-bundle.mjs --verify dist "$installed/public"
+          launch=$(xcrun simctl launch "$DEVICE" "$SIM_BUNDLE")
+          echo "$launch"
+          pid=${launch##* }
+          [[ "$pid" =~ ^[1-9][0-9]*$ ]]
+          sleep 8
+          kill -0 "$pid"
+          xcrun simctl terminate "$DEVICE" "$SIM_BUNDLE"
+          echo "Simulator installation and eight-second launch passed. Bilingual interaction tests used React fixtures. Device and hosted Auth verification remain open." | tee -a "$GITHUB_STEP_SUMMARY"

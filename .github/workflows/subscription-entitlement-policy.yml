@@ -19,6 +19,7 @@ on:
       - 'codemagic.yaml'
       - 'scripts/test-apple-sandbox-notification-delivery*.mjs'
       - 'scripts/assemble-subscription-release-host.mjs'
+      - 'scripts/assemble-deletion-extension.mjs'
       - 'scripts/assemble-subscription-staging-host*.mjs'
       - 'scripts/verify-subscription-staging-auth*.mjs'
       - 'scripts/test-subscription-staging-auth*.mjs'
@@ -50,6 +51,10 @@ jobs:
           tests/subscriptions/delete-account-edge.test.mjs
           tests/subscriptions/deletion-recovery-ui.test.mjs
           tests/subscriptions/deletion-family-cascade.test.mjs
+          tests/subscriptions/deletion-extension.test.mjs
+          tests/subscriptions/full-deletion-rpc.test.mjs
+          tests/subscriptions/deletion-live-translation-blocker.test.mjs
+          tests/subscriptions/deletion-handler-db.test.mjs
           tests/subscriptions/ledger-recovery.test.mjs
       - uses: denoland/setup-deno@v2
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
