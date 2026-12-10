@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 1,
+  "status": "pass_for_startup_and_anonymous_boundary_only",
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "sourceCommit": "da7e93f8084199e36d91d8825720e94b2e89c579",
+  "runtimeChange": "Staging environment reads use an immutable adapter with the exact staging origin and four literal false flags. No Deno.env.set remains in the staged runtime.",
+  "deployment": {
+    "version": 2,
+    "id": "b910902f-7f38-4809-8905-d25b8c499dc1",
+    "verifyJwt": true,
+    "status": "ACTIVE",
+    "providerUpdatedAtUtc": "2026-12-10T06:34:41.627000+00:00",
+    "ezbrSha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91",
+    "alreadyDeployedBeforeThisVerification": true,
+    "redeployedDuringThisVerification": false,
+    "returnedFilesExact": [
+      {
+        "path": "index.ts",
+        "bytes": 373,
+        "sha256": "e179708b5ffe0a25f16708dd816e508f74ed7bb9d456d1084e1c63d9a6a35cc1",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "staging-lock.ts",
+        "bytes": 1260,
+        "sha256": "e3c1024f0892c0cc9d6e7f12261e7aee5dbcf75413e0f49d8ab850c429f98946",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/index.ts",
+        "bytes": 3582,
+        "sha256": "186349c5f9f17c5d0fd8ce871240cf9d3ff4225ec4fc22d932f0edcaebd11871",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/deployment-gate.ts",
+        "bytes": 1044,
+        "sha256": "584e14be87448c660ba3e9730127e0fe7b4ba715da21d64beebc5b79b5e6d52b",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/authenticated-subscription-api.ts",
+        "bytes": 5557,
+        "sha256": "0a4458111125b66d5bfb746fd3bdadaf2d890a878620791ced9dd30b957c356b",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/purchase-ownership-binding.ts",
+        "bytes": 2928,
+        "sha256": "08970f6f2b9892853bad11add8fbf5f898a842a7fadfe35e962715bcc8393105",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/entitlement-policy.ts",
+        "bytes": 3950,
+        "sha256": "abb9309f0bd08b7e45fb1014f25e83e525eadd333c9d9d47b9b85409c933701d",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/reconciliation-worker.ts",
+        "bytes": 6421,
+        "sha256": "ac82651ec9c415b75650734d9240214caaff64a145cb879d3d3b1eaa226b032a",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/billing-grace-policy.ts",
+        "bytes": 3425,
+        "sha256": "bfd32c19169d2047a11936037e33523825d90647a5b83d82528d71a4e5a7eba9",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/apple-server-adapter.ts",
+        "bytes": 4009,
+        "sha256": "603067990f8b835c0a4622b3e1cd768ae458246e4839c787b59ad8aca1c67859",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "candidate/appleRoot.ts",
+        "bytes": 916,
+        "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a",
+        "matchesReviewedAssembly": true
+      },
+      {
+        "path": "deno.json",
+        "bytes": 141,
+        "sha256": "0cf68ad4d6094dd2da40bd511914e102119127cd04b25c55fbc866bd6bc8e425",
+        "matchesReviewedAssembly": true
+      }
+    ],
+    "inputOnlyNotReturned": [
+      "candidate/notification-policy.ts",
+      "deno.lock"
+    ],
+    "unreturnedFilesIndependentlyAttestedByProviderReadback": false
+  },
+  "frozenTypecheck": {
+    "result": "pass",
+    "runId": 48488246732,
+    "jobId": 148952417549,
+    "runUrl": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48488246732",
+    "artifactId": 16374300341,
+    "artifactSha256": "4648850dc1e012b9f78bdd1de196abd4bbbae3adae19aa83162bae65b2917214",
+    "innerPackageSha256": "9efb6007a358f8faa54e1eee07073e83e6f57d010a9b93b87aa14ec20545c4cc",
+    "manifestSha256": "0f7368d6fadd7fbb3e2d5c41a07910e80b25d447af8e438c131663f5e0a731a5",
+    "manifestExact": true,
+    "runtimeFilesMatched": 14,
+    "dependencyLockSha256": "41e12316d7ab856da9598848b6545c8d43b7ceb925c69d7ceda8c97546236fd3",
+    "runtimePackage": [
+      {
+        "path": "candidate/authenticated-subscription-api.ts",
+        "bytes": 5557,
+        "sha256": "0a4458111125b66d5bfb746fd3bdadaf2d890a878620791ced9dd30b957c356b"
+      },
+      {
+        "path": "candidate/purchase-ownership-binding.ts",
+        "bytes": 2928,
+        "sha256": "08970f6f2b9892853bad11add8fbf5f898a842a7fadfe35e962715bcc8393105"
+      },
+      {
+        "path": "candidate/reconciliation-worker.ts",
+        "bytes": 6421,
+        "sha256": "ac82651ec9c415b75650734d9240214caaff64a145cb879d3d3b1eaa226b032a"
+      },
+      {
+        "path": "candidate/entitlement-policy.ts",
+        "bytes": 3950,
+        "sha256": "abb9309f0bd08b7e45fb1014f25e83e525eadd333c9d9d47b9b85409c933701d"
+      },
+      {
+        "path": "candidate/billing-grace-policy.ts",
+        "bytes": 3425,
+        "sha256": "bfd32c19169d2047a11936037e33523825d90647a5b83d82528d71a4e5a7eba9"
+      },
+      {
+        "path": "candidate/apple-server-adapter.ts",
+        "bytes": 4009,
+        "sha256": "603067990f8b835c0a4622b3e1cd768ae458246e4839c787b59ad8aca1c67859"
+      },
+      {
+        "path": "candidate/notification-policy.ts",
+        "bytes": 6122,
+        "sha256": "fda679a8e676d13637c25826dc405abc7f8232598484c16df1622fefcdd691a5"
+      },
+      {
+        "path": "candidate/appleRoot.ts",
+        "bytes": 916,
+        "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a"
+      },
+      {
+        "path": "candidate/index.ts",
+        "bytes": 3582,
+        "sha256": "186349c5f9f17c5d0fd8ce871240cf9d3ff4225ec4fc22d932f0edcaebd11871"
+      },
+      {
+        "path": "candidate/deployment-gate.ts",
+        "bytes": 1044,
+        "sha256": "584e14be87448c660ba3e9730127e0fe7b4ba715da21d64beebc5b79b5e6d52b"
+      },
+      {
+        "path": "index.ts",
+        "bytes": 373,
+        "sha256": "e179708b5ffe0a25f16708dd816e508f74ed7bb9d456d1084e1c63d9a6a35cc1"
+      },
+      {
+        "path": "staging-lock.ts",
+        "bytes": 1260,
+        "sha256": "e3c1024f0892c0cc9d6e7f12261e7aee5dbcf75413e0f49d8ab850c429f98946"
+      },
+      {
+        "path": "deno.lock",
+        "bytes": 12020,
+        "sha256": "41e12316d7ab856da9598848b6545c8d43b7ceb925c69d7ceda8c97546236fd3"
+      },
+      {
+        "path": "deno.json",
+        "bytes": 141,
+        "sha256": "0cf68ad4d6094dd2da40bd511914e102119127cd04b25c55fbc866bd6bc8e425"
+      }
+    ],
+    "typecheckReceipt": {
+      "status": "typechecked_not_deployed",
+      "source_commit": "da7e93f8084199e36d91d8825720e94b2e89c579",
+      "deno_version": [
+        "deno 2.9.9 (stable, release, x86_64-unknown-linux-gnu)",
+        "v8 15.8.62.23-rusty",
+        "typescript 6.0.3"
+      ],
+      "files": [
+        {
+          "path": "candidate/authenticated-subscription-api.ts",
+          "bytes": 5557,
+          "sha256": "0a4458111125b66d5bfb746fd3bdadaf2d890a878620791ced9dd30b957c356b"
+        },
+        {
+          "path": "candidate/purchase-ownership-binding.ts",
+          "bytes": 2928,
+          "sha256": "08970f6f2b9892853bad11add8fbf5f898a842a7fadfe35e962715bcc8393105"
+        },
+        {
+          "path": "candidate/reconciliation-worker.ts",
+          "bytes": 6421,
+          "sha256": "ac82651ec9c415b75650734d9240214caaff64a145cb879d3d3b1eaa226b032a"
+        },
+        {
+          "path": "candidate/entitlement-policy.ts",
+          "bytes": 3950,
+          "sha256": "abb9309f0bd08b7e45fb1014f25e83e525eadd333c9d9d47b9b85409c933701d"
+        },
+        {
+          "path": "candidate/billing-grace-policy.ts",
+          "bytes": 3425,
+          "sha256": "bfd32c19169d2047a11936037e33523825d90647a5b83d82528d71a4e5a7eba9"
+        },
+        {
+          "path": "candidate/apple-server-adapter.ts",
+          "bytes": 4009,
+          "sha256": "603067990f8b835c0a4622b3e1cd768ae458246e4839c787b59ad8aca1c67859"
+        },
+        {
+          "path": "candidate/notification-policy.ts",
+          "bytes": 6122,
+          "sha256": "fda679a8e676d13637c25826dc405abc7f8232598484c16df1622fefcdd691a5"
+        },
+        {
+          "path": "candidate/appleRoot.ts",
+          "bytes": 916,
+          "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a"
+        },
+        {
+          "path": "candidate/index.ts",
+          "bytes": 3582,
+          "sha256": "186349c5f9f17c5d0fd8ce871240cf9d3ff4225ec4fc22d932f0edcaebd11871"
+        },
+        {
+          "path": "candidate/deployment-gate.ts",
+          "bytes": 1044,
+          "sha256": "584e14be87448c660ba3e9730127e0fe7b4ba715da21d64beebc5b79b5e6d52b"
+        },
+        {
+          "path": "index.ts",
+          "bytes": 373,
+          "sha256": "e179708b5ffe0a25f16708dd816e508f74ed7bb9d456d1084e1c63d9a6a35cc1"
+        },
+        {
+          "path": "staging-lock.ts",
+          "bytes": 1260,
+          "sha256": "e3c1024f0892c0cc9d6e7f12261e7aee5dbcf75413e0f49d8ab850c429f98946"
+        },
+        {
+          "path": "deno.lock",
+          "bytes": 12020,
+          "sha256": "41e12316d7ab856da9598848b6545c8d43b7ceb925c69d7ceda8c97546236fd3"
+        },
+        {
+          "path": "deno.json",
+          "bytes": 141,
+          "sha256": "0cf68ad4d6094dd2da40bd511914e102119127cd04b25c55fbc866bd6bc8e425"
+        },
+        {
+          "path": "manifest.json",
+          "bytes": 6423,
+          "sha256": "0f7368d6fadd7fbb3e2d5c41a07910e80b25d447af8e438c131663f5e0a731a5"
+        }
+      ]
+    }
+  },
+  "containedAppAndSecurityCi": {
+    "runId": 48488246424,
+    "runUrl": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48488246424",
+    "result": "success",
+    "sourceCommit": "da7e93f8084199e36d91d8825720e94b2e89c579"
+  },
+  "anonymousHttp": {
+    "schemaVersion": 1,
+    "projectRef": "ovtkhdsvbkvqjbkujrqw",
+    "functionSlug": "subscription-staging-api",
+    "checkedAtUtc": "2026-12-10T06:41:47.171Z",
+    "scope": "anonymous_adapter_denial_and_startup_only",
+    "realAuthSessionQualified": false,
+    "authenticatedDisabledStatusQualified": false,
+    "fullStageAQualified": false,
+    "passed": 6,
+    "total": 6,
+    "results": [
+      {
+        "name": "no_credentials_rejected",
+        "pass": true,
+        "httpStatus": 401,
+        "layer": "transport_or_preflight",
+        "handlerStatus": null
+      },
+      {
+        "name": "publishable_key_is_not_user_auth",
+        "pass": true,
+        "httpStatus": 401,
+        "layer": "handler",
+        "handlerStatus": "unauthorized"
+      },
+      {
+        "name": "malformed_bearer_rejected",
+        "pass": true,
+        "httpStatus": 401,
+        "layer": "transport_or_preflight",
+        "handlerStatus": null
+      },
+      {
+        "name": "signed_anonymous_key_is_not_user_auth",
+        "pass": true,
+        "httpStatus": 401,
+        "layer": "handler",
+        "handlerStatus": "unauthorized"
+      },
+      {
+        "name": "reachable_handler_rejects_get",
+        "pass": true,
+        "httpStatus": 405,
+        "layer": "handler",
+        "handlerStatus": "method_not_allowed"
+      },
+      {
+        "name": "preflight_has_no_payload",
+        "pass": true,
+        "httpStatus": 204,
+        "layer": "transport_or_preflight",
+        "handlerStatus": null
+      }
+    ]
+  },
+  "finalReadOnlyInventory": {
+    "profiles": 0,
+    "appAdmins": 0,
+    "authUsers": 0,
+    "households": 0,
+    "authSessions": 0,
+    "checkedAtUtc": "2026-12-10T06:45:04.937187+00:00",
+    "graceEnabled": false,
+    "authMfaFactors": 0,
+    "applicationTables": 23,
+    "purchaseBindingEnabled": false,
+    "applicationTablesWithRls": 23,
+    "featureEnforcementEnabled": false
+  },
+  "independentSourceReview": {
+    "result": "no_deployment_blocking_defect_identified",
+    "checks": [
+      "read_only_environment_adapter",
+      "staging_origin_guard_before_clients",
+      "four_flags_literal_false",
+      "candidate_direct_import_guard",
+      "lazy_apple_factory_unreachable_when_disabled",
+      "worker_and_notification_entrypoints_excluded"
+    ],
+    "scope": "source review, not genuine Auth or Apple qualification"
+  },
+  "scopeLimits": {
+    "realAuthSessionQualified": false,
+    "authenticatedDisabledStatusQualified": false,
+    "mfaQualified": false,
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false,
+    "fullScenarioRowsPromotedToPass": 0,
+    "fullAppDeletionQualified": false,
+    "fullHostedRecoveryQualified": false,
+    "familyRevokeException": "An authenticated family_revoke may still reach its authorization-checking RPC. The billing-locked adapter is not described as universally read-only."
+  },
+  "verificationActions": {
+    "newAuthAccountsCreated": 0,
+    "authSessionsCreated": 0,
+    "privateServerKeysRetrieved": false,
+    "appleCallsIssued": 0,
+    "notificationOrWorkerEntrypointsDeployed": false,
+    "productionProjectAccessed": false,
+    "secretValuesInReceipt": false
+  },
+  "historicalEvidencePreserved": [
+    "STAGING-API-V1-DEPLOYMENT-2026-12-10.json",
+    "STAGING-API-STARTUP-FAILURE-2026-12-10.json",
+    "STAGING-API-ANONYMOUS-ATTEMPT1-2026-12-10.json"
+  ],
+  "nextMilestone": "Create a disposable confirmed ordinary staging user and protected configuration through the prepared manual credential route, then qualify baseline, MFA and retained-session sign-out. Genuine Auth remains NOT RUN.",
+  "existingDeploymentReceipt": "STAGING-API-V2-DEPLOYMENT-2026-12-10.json",
+  "priorMilestoneReport": "STAGING-API-AND-LEGACY-QUALIFICATION-2026-12-10.md",
+  "priorCheckpointCommit": "fa9ecca814e73fbda226092ff6b2234bcdcf12ca"
+}

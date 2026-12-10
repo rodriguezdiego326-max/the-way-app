@@ -6,6 +6,19 @@ the installed, pinned `@supabase/supabase-js@2.57.4` client. Its offline guard
 tests use explicit mock responses and provide **no hosted Auth/MFA PASS**.
 Live qualification requires separately captured results from the actual project.
 
+**Current readiness — December 10, 2026:** the existing staging API version 2
+has passed the six bounded live startup/anonymous checks. Its 12 returned source
+files match the reviewed 14-file, frozen-lock CI package; the two files omitted
+by provider readback remain explicitly identified in the
+[version 2 qualification receipt](evidence/STAGING-API-V2-QUALIFICATION-2026-12-10.json).
+The [fresh Auth preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json)
+records the observed non-delivering settings, zero users/sessions/factors, and
+the absent protected repository secret. The disposable-user and new-secret
+forms have been prepared, but no password has been entered or submitted.
+Genuine Auth, MFA, and retained-session sign-out remain **NOT RUN** pending the
+manual credential handoff below. Do not dispatch the Auth job before that
+protected configuration is complete.
+
 ## Supported route and scope
 
 Create disposable, confirmed users through **Authentication → Users → Add user →

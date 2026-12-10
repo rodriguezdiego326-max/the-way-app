@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "checkedAtUtc": "2026-12-10T06:44:02.662Z",
+  "method": "Read-only authenticated Dashboard UI inspection; no settings changed.",
+  "observed": {
+    "securityNotificationsOff": true,
+    "securityNotificationToggleCount": 7,
+    "authHooksAbsent": true,
+    "totpEnabled": true,
+    "smsMfaDisabled": true,
+    "aal1MfaCompletionLimitEnabled": true
+  },
+  "pages": [
+    "https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/templates",
+    "https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/mfa",
+    "https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/hooks",
+    "https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/users"
+  ],
+  "protectedConfiguration": {
+    "repository": "rodriguezdiego326-max/the-way-app",
+    "secretName": "SOLAPATH_STAGING_AUTH_CONFIG",
+    "secretPresentAtInspection": false,
+    "valuesRead": false,
+    "configurationWrittenOrSubmitted": false
+  },
+  "preparedUi": {
+    "stagingCreateUserFormOpen": true,
+    "syntheticEmailPrepared": true,
+    "passwordEntered": false,
+    "autoConfirmUserChecked": true,
+    "formStatesConfirmationEmailWillNotBeSent": true,
+    "repositoryNewSecretFormOpen": true,
+    "secretNamePrepared": true
+  },
+  "fixtureInventory": {
+    "profiles": 0,
+    "appAdmins": 0,
+    "authUsers": 0,
+    "households": 0,
+    "authSessions": 0,
+    "checkedAtUtc": "2026-12-10T06:45:04.937187+00:00",
+    "graceEnabled": false,
+    "authMfaFactors": 0,
+    "applicationTables": 23,
+    "purchaseBindingEnabled": false,
+    "applicationTablesWithRls": 23,
+    "featureEnforcementEnabled": false
+  },
+  "liveAuthQualification": "NOT RUN",
+  "accountsCreated": 0,
+  "sessionsCreated": 0,
+  "mfaFactorsCreated": 0,
+  "settingsChanged": false,
+  "emailsOrSmsIssued": false,
+  "privateCredentialsInEvidence": false,
+  "remainingPrerequisite": "The browser credential policy requires user control for new-password entry, confirmation and submission. No available protected-input capability transfers a new account password into the harness. The user must create the disposable confirmed user and save the matching configuration in the prepared GitHub encrypted-secret field.",
+  "preflightFreshness": "The harness requires these observed settings to be less than 24 hours old at execution. Reinspect settings if that window expires; never advance the observation timestamp without a fresh read."
+}
