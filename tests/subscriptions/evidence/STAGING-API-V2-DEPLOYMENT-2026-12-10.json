@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "da7e93f8084199e36d91d8825720e94b2e89c579",
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "deployedAtUtc": "2026-12-10T06:34:41.627Z",
+  "status": "startup_and_anonymous_boundary_passed_only",
+  "frozenTypecheck": {
+    "runId": 48488246732,
+    "jobId": 148952417549,
+    "artifactId": 16374300341,
+    "outerBytes": 25119,
+    "outerSha256": "4648850dc1e012b9f78bdd1de196abd4bbbae3adae19aa83162bae65b2917214",
+    "innerBytes": 26061,
+    "innerSha256": "9efb6007a358f8faa54e1eee07073e83e6f57d010a9b93b87aa14ec20545c4cc",
+    "verifiedFiles": 15,
+    "sourceCommit": "da7e93f8084199e36d91d8825720e94b2e89c579",
+    "manifestSha256": "0f7368d6fadd7fbb3e2d5c41a07910e80b25d447af8e438c131663f5e0a731a5",
+    "dependencyLockSha256": "41e12316d7ab856da9598848b6545c8d43b7ceb925c69d7ceda8c97546236fd3",
+    "result": "pass"
+  },
+  "deployment": {
+    "version": 2,
+    "id": "b910902f-7f38-4809-8905-d25b8c499dc1",
+    "slug": "subscription-staging-api",
+    "verifyJwt": true,
+    "status": "ACTIVE",
+    "ezbrSha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91",
+    "returnedFilesExact": 12,
+    "inputOnlyNotReturned": [
+      "candidate/notification-policy.ts",
+      "deno.lock"
+    ]
+  },
+  "stagingEntrypointTransform": {
+    "source": "tests/subscriptions/release-host/index.ts",
+    "output": "candidate/index.ts",
+    "kind": "asserted_readonly_staging_environment_adapter",
+    "environmentReadReplacements": 9,
+    "projectCheck": "before service-client initialization, including direct candidate import",
+    "sourceSha256": "a57871cc535eb312070e80489fc5cc4573b2ea6cd2aa95bc16dab8d7d0f791ae",
+    "outputSha256": "186349c5f9f17c5d0fd8ce871240cf9d3ff4225ec4fc22d932f0edcaebd11871",
+    "releaseCandidateSourceModified": false
+  },
+  "releaseControlConfiguration": "Immutable read-only adapter returns four literal false values and pins actual/expected staging URLs; persistent project secrets are not changed.",
+  "sourceReleaseEntrypointUnchanged": true,
+  "originalDeploymentGateUnchanged": true,
+  "anonymousProbe": {
+    "passed": 6,
+    "total": 6,
+    "record": "STAGING-API-ANONYMOUS-2026-12-10.json"
+  },
+  "ciRegression": {
+    "runId": 48488246424,
+    "securityJob": {
+      "id": 148952416984,
+      "result": "success"
+    },
+    "appJob": {
+      "id": 148952417504,
+      "result": "success"
+    },
+    "manualAuthJob": {
+      "id": 148952419757,
+      "result": "skipped"
+    },
+    "focusedOfflineTests": 30
+  },
+  "realAuthSessionQualified": false,
+  "authenticatedDisabledStatusQualified": false,
+  "fullStageAQualified": false,
+  "serviceKeyRetrieved": false,
+  "notificationOrWorkerEntrypointsDeployed": false,
+  "appleCalls": 0,
+  "productionChanged": false,
+  "firstAttemptPreserved": "STAGING-API-V1-DEPLOYMENT-2026-12-10.json"
+}

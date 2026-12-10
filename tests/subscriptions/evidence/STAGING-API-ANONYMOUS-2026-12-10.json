@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "checkedAtUtc": "2026-12-10T06:35:10.040Z",
+  "scope": "anonymous_adapter_denial_and_startup_only",
+  "realAuthSessionQualified": false,
+  "authenticatedDisabledStatusQualified": false,
+  "fullStageAQualified": false,
+  "passed": 6,
+  "total": 6,
+  "results": [
+    {
+      "name": "no_credentials_rejected",
+      "pass": true,
+      "httpStatus": 401,
+      "layer": "transport_or_preflight",
+      "handlerStatus": null
+    },
+    {
+      "name": "publishable_key_is_not_user_auth",
+      "pass": true,
+      "httpStatus": 401,
+      "layer": "handler",
+      "handlerStatus": "unauthorized"
+    },
+    {
+      "name": "malformed_bearer_rejected",
+      "pass": true,
+      "httpStatus": 401,
+      "layer": "transport_or_preflight",
+      "handlerStatus": null
+    },
+    {
+      "name": "signed_anonymous_key_is_not_user_auth",
+      "pass": true,
+      "httpStatus": 401,
+      "layer": "handler",
+      "handlerStatus": "unauthorized"
+    },
+    {
+      "name": "reachable_handler_rejects_get",
+      "pass": true,
+      "httpStatus": 405,
+      "layer": "handler",
+      "handlerStatus": "method_not_allowed"
+    },
+    {
+      "name": "preflight_has_no_payload",
+      "pass": true,
+      "httpStatus": 204,
+      "layer": "transport_or_preflight",
+      "handlerStatus": null
+    }
+  ],
+  "deployedVersion": 2,
+  "sourceCommit": "da7e93f8084199e36d91d8825720e94b2e89c579",
+  "runtimeBundleSha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91",
+  "previousAttempt": "STAGING-API-ANONYMOUS-ATTEMPT1-2026-12-10.json"
+}

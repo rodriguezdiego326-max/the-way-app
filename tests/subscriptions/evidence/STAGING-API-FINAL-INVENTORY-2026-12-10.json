@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "sourceCommit": "da7e93f8084199e36d91d8825720e94b2e89c579",
+  "database": {
+    "checked_at_utc": "2026-12-10 06:36:12.822965+00",
+    "auth_users": 0,
+    "auth_sessions": 0,
+    "auth_mfa_factors": 0,
+    "profiles": 0,
+    "app_admins": 0,
+    "billing_enabled": false,
+    "feature_enforcement_enabled": false,
+    "grace_enabled": false,
+    "application_tables": 23,
+    "application_tables_with_rls": 23
+  },
+  "edgeFunctions": [
+    {
+      "version": 2,
+      "id": "b910902f-7f38-4809-8905-d25b8c499dc1",
+      "slug": "subscription-staging-api",
+      "verifyJwt": true,
+      "status": "ACTIVE",
+      "ezbrSha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91",
+      "returnedFilesExact": 12,
+      "inputOnlyNotReturned": [
+        "candidate/notification-policy.ts",
+        "deno.lock"
+      ]
+    }
+  ],
+  "realAuthQualificationStarted": false,
+  "temporaryAnonymousKeyFileRemoved": true,
+  "temporaryPrivateDirectoryRemoved": true,
+  "productionChanged": false,
+  "fullHostedScenariosQualified": 0,
+  "fullHostedScenariosTotal": 37,
+  "fixtureScope": "Counts cover Auth users/sessions/factors, profiles and administrators. No genuine account was created; remaining application fixtures retain their earlier bounded inventory."
+}
