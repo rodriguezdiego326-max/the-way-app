@@ -1,0 +1,501 @@
+{
+  "record_date_central": "2026-12-09",
+  "assembled_at_utc": "2026-12-10T03:54:30.095579+00:00",
+  "source_commit": "8c0b1ce86f39f3e6b9df9f28ff7f1c3d65168fc4",
+  "source_tree": "e4980c6ee831255a58c4c7397b319b015591b79f",
+  "output_root": "/workspace/scratch/568817f6acf3/solapath-staging-2026-12-09",
+  "tool_versions": {
+    "node": "v24.22.3",
+    "python": "Python 3.12.16",
+    "git": "git version 2.56.1",
+    "deno": null
+  },
+  "source_files": [
+    {
+      "path": "scripts/assemble-subscription-release-host.mjs",
+      "bytes": 1573,
+      "sha256": "e8a93692fc2ed15c636bece96596dc88ae8dbe3206a3ab062b4d19729c0c7f83",
+      "git_blob_sha1": "ab0a966323281976df89f47f026f249492ced2e3"
+    },
+    {
+      "path": "scripts/assemble-subscription-release-db.mjs",
+      "bytes": 2605,
+      "sha256": "c20f722ccc0f5d058981eae7bf4c0240a5fab37e505d9bd139a1cfc20c7fdeb7",
+      "git_blob_sha1": "bf653c8d81494070b970cc6bd59c60d7386902d9"
+    },
+    {
+      "path": "tests/subscriptions/authenticated-subscription-api.ts",
+      "bytes": 5548,
+      "sha256": "a85f28986bfb24ddecfc8417ce5a4d52de643bef040f3c423223ee6daa192db6",
+      "git_blob_sha1": "72b8df27e4cccbabe9e204dd0174fb7fa2ada5a5"
+    },
+    {
+      "path": "tests/subscriptions/purchase-ownership-binding.ts",
+      "bytes": 2919,
+      "sha256": "1a920fe843a79a7b2263f4ffc68d01ce63bd9bafc324789554fa53c70f2d1656",
+      "git_blob_sha1": "e86a12cbd40eeaf71f0459728d3440bf0a0f0941"
+    },
+    {
+      "path": "tests/subscriptions/reconciliation-worker.ts",
+      "bytes": 6415,
+      "sha256": "49e81c8e510a86c79bfae8f07783d4ac298389a2d4601269f24e6f7fbc444381",
+      "git_blob_sha1": "0c62808d71ed21ab69fe0ef08344a8bcda57eacf"
+    },
+    {
+      "path": "tests/subscriptions/entitlement-policy.ts",
+      "bytes": 3950,
+      "sha256": "abb9309f0bd08b7e45fb1014f25e83e525eadd333c9d9d47b9b85409c933701d",
+      "git_blob_sha1": "2e8678008cce0f2098f1ed23f80746bf423bfe99"
+    },
+    {
+      "path": "tests/subscriptions/billing-grace-policy.ts",
+      "bytes": 3422,
+      "sha256": "847034addaf8dc0f5e641bba5123c480d0ce8c65acfcb0107da73f1f06fc090d",
+      "git_blob_sha1": "099235828083af54d89eabc2c15ae9c1ee4e1a3c"
+    },
+    {
+      "path": "tests/subscriptions/apple-server-adapter.ts",
+      "bytes": 4010,
+      "sha256": "7ec69229ab45acacc7f8a4127addbee3e7f0ffc19095c5b1fab82a33b1797e28",
+      "git_blob_sha1": "a088053dc27212186adc098217833a64b1292da7"
+    },
+    {
+      "path": "tests/subscriptions/notification-policy.ts",
+      "bytes": 6122,
+      "sha256": "fda679a8e676d13637c25826dc405abc7f8232598484c16df1622fefcdd691a5",
+      "git_blob_sha1": "c390c71ebe4b394ffdb0d5301b46f67f88d315b1"
+    },
+    {
+      "path": "tests/subscriptions/production-notification-http.ts",
+      "bytes": 1872,
+      "sha256": "7938a3d73d3256bc0f500dc6af0c58b830bdba68fb700ebfe4e9edca23958c59",
+      "git_blob_sha1": "022c88494cb50d0977d9ae1045aa27fd24ae83d2"
+    },
+    {
+      "path": "tests/subscriptions/entitlement-refresh-worker.ts",
+      "bytes": 2719,
+      "sha256": "fc1494e0527f1351b3c2d5a81a2a1921a7ae054c2a4fe9ba671008326896ce4e",
+      "git_blob_sha1": "f425d7392f72e3d0b35f12a5aa5792a0d9f3d8de"
+    },
+    {
+      "path": "tests/subscriptions/production-reconciliation-coordinator.ts",
+      "bytes": 2388,
+      "sha256": "51927c000ce2940484ecca5e9edea84d20c79f42c623e90ab129ae68c98627d0",
+      "git_blob_sha1": "0485d13047992a942020ce14e1a70902a1126637"
+    },
+    {
+      "path": "tests/subscriptions/release-host/index.ts",
+      "bytes": 3370,
+      "sha256": "a57871cc535eb312070e80489fc5cc4573b2ea6cd2aa95bc16dab8d7d0f791ae",
+      "git_blob_sha1": "ab87ddba7902fdba30f04ddb620bd6eedeb01aba"
+    },
+    {
+      "path": "tests/subscriptions/release-host/runtime.ts",
+      "bytes": 1227,
+      "sha256": "ff7a00558187a36a69c01929f4099d1e92894cc2661911e11395dba4064a2665",
+      "git_blob_sha1": "b1c4b87c370581c62471f48bd13ebc4b5fd5406b"
+    },
+    {
+      "path": "tests/subscriptions/release-host/notifications.ts",
+      "bytes": 625,
+      "sha256": "c6bbd1f89e46d502e4a6b7232a98b145a05e18bd674924950d17b71bfc4b7fa4",
+      "git_blob_sha1": "ba17d4acde9ae320cea5653abcc078d1f432ca83"
+    },
+    {
+      "path": "tests/subscriptions/release-host/worker.ts",
+      "bytes": 3283,
+      "sha256": "c1bb6831aeaa2e16019e80ba2981b423bd624c96559af1a4e38e7f13e67b7197",
+      "git_blob_sha1": "f78742969a812e50c8e34ddae42c8c5f88db2ba9"
+    },
+    {
+      "path": "tests/subscriptions/release-host/deployment-gate.ts",
+      "bytes": 1044,
+      "sha256": "584e14be87448c660ba3e9730127e0fe7b4ba715da21d64beebc5b79b5e6d52b",
+      "git_blob_sha1": "329eca1cbc4392a3ad6f49b55ba29e7b7deafff6"
+    },
+    {
+      "path": "supabase/functions/apple-subscription-sandbox/appleRoot.ts",
+      "bytes": 916,
+      "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a",
+      "git_blob_sha1": "ff2ba1a980d3a5c0b0d2ba8dfd867dbff6da56eb"
+    },
+    {
+      "path": "tests/subscriptions/entitlement-storage.sql",
+      "bytes": 7081,
+      "sha256": "97083a039a12cde053c2e20129ed62286b889a4ca08cb1f87e02b0b3c969af88",
+      "git_blob_sha1": "afd6d0f6ef6f44222ea686b428d6ddb1b7375c13"
+    },
+    {
+      "path": "tests/subscriptions/notification-inbox.sql",
+      "bytes": 6782,
+      "sha256": "bef6af60a92f28c1a92afa136017d78c965a0d1c84161de138d734ac52eccf91",
+      "git_blob_sha1": "46515c49a4ce4c98d4f7459b90bb34e4818f3508"
+    },
+    {
+      "path": "tests/subscriptions/reconciliation-commit.sql",
+      "bytes": 2149,
+      "sha256": "5360b3459ed650469d17df2e07d1684c90a1b8024ef8e3dab07b9bbbd0543f99",
+      "git_blob_sha1": "588d097cffe0788c442e0bcefd315cb05322e578"
+    },
+    {
+      "path": "tests/subscriptions/entitlement-refresh-planning.sql",
+      "bytes": 3218,
+      "sha256": "5977dbb94fe0051c7e572493d1ab2d2bf4573b3b5abcfc8e8c4e02b0427ac917",
+      "git_blob_sha1": "228a303a0552dd0e4b1788c3a221df60770b3906"
+    },
+    {
+      "path": "tests/subscriptions/entitlement-refresh-queue.sql",
+      "bytes": 7015,
+      "sha256": "e30200055df0f65f5b9c424cdb6661c7f7ccbbcf767faf3aa3d94af0c1912b89",
+      "git_blob_sha1": "df03149a43bc209477fc7aebc128e2ed23659bd2"
+    },
+    {
+      "path": "tests/subscriptions/billing-grace-ledger.sql",
+      "bytes": 9584,
+      "sha256": "63cb9abdad90bd93cfaaa58ad73eaf841afbe9ae0302c814629899c2a7c2242a",
+      "git_blob_sha1": "7f0250a75848d79c548382ab4db192cf41723b5a"
+    },
+    {
+      "path": "tests/subscriptions/purchase-ownership-binding.sql",
+      "bytes": 1906,
+      "sha256": "b8ddfd2e97f8e689613f2a4193311adf35c8b7787d4b9a77830ec1ab377902bd",
+      "git_blob_sha1": "56c547d5732d15f86202b76a33170af7f67553e9"
+    },
+    {
+      "path": "tests/subscriptions/authenticated-subscription-api.sql",
+      "bytes": 1910,
+      "sha256": "93424c1e0259427743c84359d8155eb86778c6385fcaf7797567542f6fde4f8d",
+      "git_blob_sha1": "f56f6cf36e4e6c2dce3351c669c61e6440c2db58"
+    },
+    {
+      "path": "tests/subscriptions/release-host/session.sql",
+      "bytes": 1251,
+      "sha256": "bdd43b13da4ffd905289ee2d7cc538d6092f683d1e75a56f348e23293603494b",
+      "git_blob_sha1": "104329044e761dea1a0183667542e65964d667dc"
+    },
+    {
+      "path": "tests/subscriptions/release-host/family-memberships.sql",
+      "bytes": 7584,
+      "sha256": "9d42cfc98ae8483ac1a3b2c67a690a7ac87630c7b5a81f56b11b255bede8b1f3",
+      "git_blob_sha1": "87570328278dc55ab3409867cf52426a704207bf"
+    },
+    {
+      "path": "tests/subscriptions/release-host/notification-worker-controls.sql",
+      "bytes": 4025,
+      "sha256": "f8accdb2c389fbf15f63a865f615d17838a3f5eac95eca0d951ffa56d1264ee4",
+      "git_blob_sha1": "f7604fd8ad2adf5587f73cfc74c2e9c60c2963ad"
+    },
+    {
+      "path": "tests/subscriptions/release-host/production-worker-rpc.sql",
+      "bytes": 6180,
+      "sha256": "7560cdb3d6a1ca61f9bfce1b1e3e3e791037c24eab22a4f6f9c30c68d489f4f6",
+      "git_blob_sha1": "ab4f8673270026a871a5cc0da0151704e594e637"
+    },
+    {
+      "path": "tests/subscriptions/release-host/usage-family-api.sql",
+      "bytes": 5669,
+      "sha256": "fdfa218ea4e37f1a23c4b38ae5f50f2109a660607ceb9cdef29b8609a15f69b1",
+      "git_blob_sha1": "4a27008d96f1e574b9d91d046cc6d9adc70289da"
+    },
+    {
+      "path": "tests/subscriptions/release-host/feature-adult-review.sql",
+      "bytes": 13052,
+      "sha256": "8b42a0c25c2fd32808efdf312caecec82aa9ebac8a1e8944f9a3a93f5534b8fe",
+      "git_blob_sha1": "94ea092a72638ee37007dfce81d4874196cfd2de"
+    },
+    {
+      "path": "tests/subscriptions/release-host/emergency-disable.sql",
+      "bytes": 770,
+      "sha256": "da6cd609039ee2a51a03141a2c08ed1d25e06d7cf1ab39a4ee90006924652d80",
+      "git_blob_sha1": "ef8def1822dbd57086c21a88469c1a46065afcf6"
+    },
+    {
+      "path": "tests/subscriptions/release-host/direct-library-rights.sql",
+      "bytes": 3639,
+      "sha256": "7ffe1b0b54d001d756e530dc0c08457e503c76cea23ec4bc9c4ca051b0253a0b",
+      "git_blob_sha1": "31189efeb7e8f915c833c55f515e60e0bb0396b6"
+    },
+    {
+      "path": "tests/subscriptions/direct-library-rights-checks.sql",
+      "bytes": 4609,
+      "sha256": "db29437442e9d71f06249fa960c6480af5cccecae1990390f5b13db4cc46953e",
+      "git_blob_sha1": "444e9882dfc61ef1962b35adb817156ea00483eb"
+    },
+    {
+      "path": "package.json",
+      "bytes": 3109,
+      "sha256": "422ee443803a3d9c741168c6496e9f6af993e2c626d68b612ed4d0d87225826b",
+      "git_blob_sha1": "77ab2c8e4edd11589afc550d83815c6e981f3972"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 236611,
+      "sha256": "d5c207306d6090566f14b5b32f845c12865d898c0f2b1969fad53fe03d07db68",
+      "git_blob_sha1": "b205e8f04e8c8ba198f971533b7540001e008bc9"
+    }
+  ],
+  "commands": [
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "/workspace/scratch/568817f6acf3/solapath/scripts/assemble-subscription-release-host.mjs",
+        "/workspace/scratch/568817f6acf3/solapath-staging-2026-12-09/host"
+      ],
+      "cwd": "/workspace/scratch/568817f6acf3/solapath",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "/workspace/scratch/568817f6acf3/solapath/scripts/assemble-subscription-release-db.mjs",
+        "/workspace/scratch/568817f6acf3/solapath-staging-2026-12-09/db"
+      ],
+      "cwd": "/workspace/scratch/568817f6acf3/solapath",
+      "exit_code": 0,
+      "stdout": "Assembled 14 offline candidate modules; SHA-256 d550644492cf86bfadc2c8235c1c9eaeb19b0d1143ed433bf6c46ac30e72465c\n",
+      "stderr": ""
+    }
+  ],
+  "verification": {
+    "working_inputs_match_pinned_git_source": true,
+    "database_module_order_count": 14,
+    "database_module_hashes_match": true,
+    "assembled_sql_matches_pinned_source_modules": true,
+    "generated_database_manifest_output_hashes_match": true,
+    "recovery_file_matches_pinned_source": true,
+    "host_wrapper_and_public_root_copies_match": true,
+    "generated_relative_imports_resolve": true,
+    "host_file_count": 16,
+    "separate_library_in_main_assembly": false,
+    "all_16_host_module_bytes_match_pinned_source_transformations": true
+  },
+  "generated_external_imports": [
+    "node:buffer",
+    "node:crypto",
+    "npm:@apple/app-store-server-library@3.1.0",
+    "npm:@supabase/supabase-js@2.57.4"
+  ],
+  "host_typecheck": {
+    "status": "passed_in_exact_source_github_ci",
+    "entrypoints": [
+      "host/index.ts",
+      "host/notifications.ts",
+      "host/worker.ts"
+    ],
+    "discovery": "command -v deno and bounded existing runtime/binary searches found no executable; no installation attempted",
+    "cli_help": "not_run_no_executable",
+    "local_status": "not_run_local_deno_unavailable",
+    "remote_check": {
+      "verified_at_utc": "2026-12-10T03:59:16.233017+00:00",
+      "repository": "rodriguezdiego326-max/the-way-app",
+      "commit_sha": "8c0b1ce86f39f3e6b9df9f28ff7f1c3d65168fc4",
+      "branch": "codex/ios-subscription-release-integration",
+      "event": "push",
+      "workflow_file": ".github/workflows/subscription-entitlement-policy.yml",
+      "workflow_name": "SOLAPATH subscription entitlement policy",
+      "run_id": 48459024440,
+      "run_number": 103,
+      "run_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48459024440",
+      "run_conclusion": "success",
+      "job_id": 148854370933,
+      "job_name": "entitlement-policy",
+      "job_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48459024440/job/148854370933",
+      "job_conclusion": "success",
+      "step_number": 10,
+      "step_name": "Assemble and typecheck authenticated release host",
+      "step_conclusion": "success",
+      "deno_version": "2.9.9",
+      "deno_version_evidence": "setup-deno log installed stable version 2.9.9 and cached /opt/hostedtoolcache/deno/2.9.9/x64",
+      "workflow_deno_selector": "v2.x",
+      "node_version": "v22.23.5",
+      "npm_version": "10.9.9",
+      "commands": [
+        "node scripts/assemble-subscription-release-host.mjs \"$RUNNER_TEMP/subscription-release-host\"",
+        "deno check \"$RUNNER_TEMP/subscription-release-host/index.ts\" \"$RUNNER_TEMP/subscription-release-host/notifications.ts\" \"$RUNNER_TEMP/subscription-release-host/worker.ts\""
+      ],
+      "checkout_confirmed_in_log": true,
+      "entrypoint_check_lines": [
+        "2026-12-10T02:46:02.7421054Z Check ../../_temp/subscription-release-host/index.ts",
+        "2026-12-10T02:46:02.7422256Z Check ../../_temp/subscription-release-host/notifications.ts",
+        "2026-12-10T02:46:02.7423352Z Check ../../_temp/subscription-release-host/worker.ts"
+      ],
+      "provenance": {
+        "method": "same exact Git commit, same deterministic checked-in assembler, local output independently compared to all 16 expected generated module byte sequences",
+        "source_assembler_sha256": "e8a93692fc2ed15c636bece96596dc88ae8dbe3206a3ab062b4d19729c0c7f83",
+        "local_host_manifest_sha256": "818a5b83f4ee6dbbedddaaa44081e051de922ea520cb29416963eff5607b1895",
+        "local_all_16_modules_match_exact_source_transformations": true,
+        "remote_artifact_sha256_published": false,
+        "limitation": "No remote output digest was published; remote/local byte identity is supported by deterministic assembly from the same verified source, not an independently downloaded CI artifact hash."
+      },
+      "new_ci_run_triggered": false,
+      "hosted_execution_proven": false
+    }
+  },
+  "execution_boundaries": {
+    "sql_executed": false,
+    "host_entrypoints_executed": false,
+    "hosted_requests_made": false,
+    "environment_flags_changed": false,
+    "repository_files_changed": false,
+    "app_rebuilt": false
+  },
+  "artifacts": [
+    {
+      "path": "host/apple-server-adapter.ts",
+      "bytes": 4009,
+      "sha256": "603067990f8b835c0a4622b3e1cd768ae458246e4839c787b59ad8aca1c67859"
+    },
+    {
+      "path": "host/appleRoot.ts",
+      "bytes": 916,
+      "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a"
+    },
+    {
+      "path": "host/authenticated-subscription-api.ts",
+      "bytes": 5557,
+      "sha256": "0a4458111125b66d5bfb746fd3bdadaf2d890a878620791ced9dd30b957c356b"
+    },
+    {
+      "path": "host/billing-grace-policy.ts",
+      "bytes": 3425,
+      "sha256": "bfd32c19169d2047a11936037e33523825d90647a5b83d82528d71a4e5a7eba9"
+    },
+    {
+      "path": "host/deployment-gate.ts",
+      "bytes": 1044,
+      "sha256": "584e14be87448c660ba3e9730127e0fe7b4ba715da21d64beebc5b79b5e6d52b"
+    },
+    {
+      "path": "host/entitlement-policy.ts",
+      "bytes": 3950,
+      "sha256": "abb9309f0bd08b7e45fb1014f25e83e525eadd333c9d9d47b9b85409c933701d"
+    },
+    {
+      "path": "host/entitlement-refresh-worker.ts",
+      "bytes": 2725,
+      "sha256": "f3d66c81059252449f356caf7c3f78d31bee6112cb863f76fe68f92a333e0fa9"
+    },
+    {
+      "path": "host/index.ts",
+      "bytes": 3370,
+      "sha256": "a57871cc535eb312070e80489fc5cc4573b2ea6cd2aa95bc16dab8d7d0f791ae"
+    },
+    {
+      "path": "host/manifest.json",
+      "bytes": 2742,
+      "sha256": "818a5b83f4ee6dbbedddaaa44081e051de922ea520cb29416963eff5607b1895"
+    },
+    {
+      "path": "host/notification-policy.ts",
+      "bytes": 6122,
+      "sha256": "fda679a8e676d13637c25826dc405abc7f8232598484c16df1622fefcdd691a5"
+    },
+    {
+      "path": "host/notifications.ts",
+      "bytes": 625,
+      "sha256": "c6bbd1f89e46d502e4a6b7232a98b145a05e18bd674924950d17b71bfc4b7fa4"
+    },
+    {
+      "path": "host/production-notification-http.ts",
+      "bytes": 1875,
+      "sha256": "b82d74ebc72a801288c0fefbbc2ba726af8e7d2f1f56cdcb4a5060413364f7ac"
+    },
+    {
+      "path": "host/production-reconciliation-coordinator.ts",
+      "bytes": 2397,
+      "sha256": "4fc65bc6d9826bb206878b15b386eb31505973b1ece2a0255653c052a1c07ccd"
+    },
+    {
+      "path": "host/purchase-ownership-binding.ts",
+      "bytes": 2928,
+      "sha256": "08970f6f2b9892853bad11add8fbf5f898a842a7fadfe35e962715bcc8393105"
+    },
+    {
+      "path": "host/reconciliation-worker.ts",
+      "bytes": 6421,
+      "sha256": "ac82651ec9c415b75650734d9240214caaff64a145cb879d3d3b1eaa226b032a"
+    },
+    {
+      "path": "host/runtime.ts",
+      "bytes": 1227,
+      "sha256": "ff7a00558187a36a69c01929f4099d1e92894cc2661911e11395dba4064a2665"
+    },
+    {
+      "path": "host/worker.ts",
+      "bytes": 3283,
+      "sha256": "c1bb6831aeaa2e16019e80ba2981b423bd624c96559af1a4e38e7f13e67b7197"
+    },
+    {
+      "path": "db/candidate.sql",
+      "bytes": 78871,
+      "sha256": "d550644492cf86bfadc2c8235c1c9eaeb19b0d1143ed433bf6c46ac30e72465c"
+    },
+    {
+      "path": "db/emergency-disable.sql",
+      "bytes": 770,
+      "sha256": "da6cd609039ee2a51a03141a2c08ed1d25e06d7cf1ab39a4ee90006924652d80"
+    },
+    {
+      "path": "db/manifest.json",
+      "bytes": 2692,
+      "sha256": "2378fd2fec2377cbd4fb98c376c7efbbdc65e9b9815cab5ab18b4a95bc41bbad"
+    },
+    {
+      "path": "db/separate-library/direct-library-rights-checks.sql",
+      "bytes": 4609,
+      "sha256": "db29437442e9d71f06249fa960c6480af5cccecae1990390f5b13db4cc46953e"
+    },
+    {
+      "path": "db/separate-library/direct-library-rights.sql",
+      "bytes": 3639,
+      "sha256": "7ffe1b0b54d001d756e530dc0c08457e503c76cea23ec4bc9c4ca051b0253a0b"
+    },
+    {
+      "path": "db/separate-library/manifest.json",
+      "bytes": 720,
+      "sha256": "e0f47b972efbd1a0c3f68b45b55cea0e608bea05a6273eccbae346c4b333c075"
+    },
+    {
+      "path": "dependencies/package.json",
+      "bytes": 3109,
+      "sha256": "422ee443803a3d9c741168c6496e9f6af993e2c626d68b612ed4d0d87225826b"
+    },
+    {
+      "path": "dependencies/package-lock.json",
+      "bytes": 236611,
+      "sha256": "d5c207306d6090566f14b5b32f845c12865d898c0f2b1969fad53fe03d07db68"
+    }
+  ],
+  "host_manifest": "host/manifest.json",
+  "host_manifest_sha256": "818a5b83f4ee6dbbedddaaa44081e051de922ea520cb29416963eff5607b1895",
+  "discovery_results": [
+    {
+      "command": "command -v node",
+      "exit_code": 0,
+      "result": "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node"
+    },
+    {
+      "command": "node --version",
+      "exit_code": 0,
+      "result": "v24.22.3"
+    },
+    {
+      "command": "command -v deno",
+      "exit_code": 1,
+      "result": "no executable on PATH"
+    },
+    {
+      "command": "bounded rg filename searches and standard runtime-location checks",
+      "exit_code": 0,
+      "result": "no existing Deno executable found; --help and check were not run"
+    }
+  ],
+  "dependency_identity_note": "Exact-source npm manifest and lockfile are included. This does not claim an independently captured Deno dependency lock or CI-emitted artifact digest.",
+  "execution_boundaries_scope": "Assembly operations only. Later qualification documentation and this review package are persisted separately; no runtime source or hosted state was changed.",
+  "local_bootstrap_validation": {
+    "status": "NOT_RUN",
+    "reason": "Docker is unavailable locally; existing full-replay CI lacks outbound integration isolation and was not retriggered."
+  }
+}
