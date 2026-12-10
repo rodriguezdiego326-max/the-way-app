@@ -125,6 +125,44 @@ workflows:
         submit_to_testflight: false
         submit_to_app_store: false
 
+  # Standalone read-only check. No app dependencies, signing files, or uploads.
+  solapath-ios-staging-inventory:
+    name: SOLAPATH — Staging Apple record check (read only)
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    scripts:
+      - name: Check exact Apple registrations without creating or signing an app
+        script: |
+          set +x
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-subscription-release-integration"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          python3 -I - <<'PY'
+          import json, subprocess, sys
+          target = "com.rfgforge.solapath.staging"
+          for resource, field in [("bundle-ids", "identifier"), ("apps", "bundleId")]:
+              command = ["app-store-connect", resource, "list", "--bundle-id-identifier", target,
+                         "--strict-match-identifier", "--json", "--no-color"]
+              result = subprocess.run(command, capture_output=True, timeout=90)
+              if result.returncode:
+                  sys.exit(resource + " lookup failed. Registration status unknown.")
+              try:
+                  rows = json.loads(result.stdout)
+                  if isinstance(rows, dict):
+                      rows = rows["data"]
+                  valid = isinstance(rows, list) and len(rows) <= 1 and all(
+                      row["attributes"][field] == target and isinstance(row["id"], str) and row["id"]
+                      for row in rows)
+              except (ValueError, TypeError, KeyError):
+                  valid = False
+              if not valid:
+                  sys.exit(resource + " response invalid. Registration status unknown.")
+              print(target, resource, "MATCH" if rows else "NO_VISIBLE_RECORD", flush=True)
+          PY
+
   # Manual only. The staging group must contain only the separate Apple app
   # record ID (SOLAPATH_STAGING_APPLE_ID) and SOLAPATH_STAGING_PUBLISHABLE_KEY.
   # Requires its own App Store distribution profile. No upload or publication.
