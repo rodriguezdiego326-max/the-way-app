@@ -10,6 +10,7 @@ import {execFileSync} from 'node:child_process';
 import {lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {stripVTControlCharacters} from 'node:util';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -22,6 +23,48 @@ const writeJson = (path, value) => {
 const identifier = value => typeof value==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(value);
 const offFlags=['SOLAPATH_BILLING_RELEASE_APPROVED','SOLAPATH_PRODUCTION_BILLING_ENABLED','SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED','SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED'];
 const recordedOffFlags=()=>Object.fromEntries(offFlags.map(name=>{assert.equal(process.env[name],'false','qualification_release_controls_must_be_explicitly_false');return [name,false];}));
+
+// Failure-only diagnostics. Never copy raw startup logs, environment, or inspect
+// output into CI evidence. Drop sensitive lines before selecting useful errors.
+export function formatStartupFailure(log) {
+  const categories=[
+    ['docker',/error response from daemon|failed to (?:create|start|remove|pull).*?(?:container|image|network)|pull access denied|manifest unknown|no matching manifest|port is already allocated|address already in use/i],
+    ['network',/no such host|network is unreachable|network .*?not found|connection refused|connection reset|connection timed out|i\/o timeout|context deadline exceeded|TLS handshake|x509:|dial tcp|lookup .*?(?:failed|timeout)/i],
+    ['health',/unhealthy|health[ -]?check.*?(?:fail|error|timeout)|failed to (?:connect|initialize|initialise).*?(?:database|service)/i],
+    ['configuration',/invalid (?:config|configuration)|failed to (?:parse|load|read).*?config|unknown (?:flag|option)|unsupported.*?(?:version|option|config)|permission denied/i],
+    ['startup',/^(?:error|fatal|panic):|failed to start|failed to migrate|failed to initialize/i],
+  ];
+  const result=[];
+  for(const raw of String(log).split(/\r?\n/)) {
+    const line=stripVTControlCharacters(raw).normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'').trim();
+    if(/credential|token|secret|password|private[\s_-]*key|authorization|bearer|api[\s_-]*key|service[\s_-]*role/i.test(line))continue;
+    if(/^[\[{]|["']?(?:Env|Config|NetworkSettings|Mounts)["']?\s*:|^(?:export|declare)\b|^[A-Z_][A-Z0-9_]*=/i.test(line))continue;
+    const category=categories.find(([,pattern])=>pattern.test(line))?.[0];
+    if(!category)continue;
+    let safe=line.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s<>"']+/gi,uri=>{
+      try {
+        const parsed=new URL(uri);
+        return `${parsed.protocol}//${parsed.username||parsed.password?'[redacted-userinfo]@':''}${parsed.host}${parsed.pathname}${parsed.search?'?[redacted-query]':''}${parsed.hash?'#[redacted-fragment]':''}`;
+      }catch{return '[redacted-uri]';}
+    });
+    safe=safe.replace(/\b[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/g,'[redacted-jwt]')
+      .replace(/\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+\b/g,'[redacted-key]')
+      .replace(/[A-Za-z0-9_+\/=-]{24,}/g,'[redacted-value]');
+    const selected=`[${category}] ${safe}`.slice(0,300);
+    if(!result.includes(selected))result.push(selected);
+    if(result.length===12)break;
+  }
+  return result;
+}
+
+function startupFailure(path) {
+  const info=lstatSync(path);
+  assert(info.isFile() && !info.isSymbolicLink() && info.size<=8*1024*1024,'startup_diagnostics_log_unavailable_or_too_large');
+  const selected=formatStartupFailure(readFileSync(path,'utf8'));
+  process.stdout.write('Startup failure diagnostics (filtered; no raw log retained):\n');
+  for(const line of selected)process.stdout.write(line+'\n');
+  if(!selected.length)process.stdout.write('No permitted startup error category found; raw log withheld.\n');
+}
 
 // Reading kernel route tables sends no DNS, HTTP, or other network packet.
 export function assertNoDefaultRoutes(ipv4, ipv6) {
@@ -140,9 +183,10 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   try {
     const [command,...args]=process.argv.slice(2);
     if(command==='network' && args.length===4)checkNetwork(...args);
+    else if(command==='startup-failure' && args.length===1)startupFailure(...args);
     else if(command==='record-step' && args.length===2)recordStep(...args);
     else if(command==='finalize' && args.length===1)finalize(...args);
-    else throw Error('usage: network <name> <project> <phase> <evidence.json> | record-step <artifact-root> <name> | finalize <artifact-root>');
+    else throw Error('usage: network <name> <project> <phase> <evidence.json> | startup-failure <private-log> | record-step <artifact-root> <name> | finalize <artifact-root>');
   } catch(error) {
     process.stderr.write(`Qualification stopped: ${error instanceof assert.AssertionError ? error.message.split('\n')[0] : error.message}\n`);
     process.exitCode=1;

@@ -147,6 +147,7 @@ jobs:
             --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
             > "$work/start.log" 2>&1; then
             echo 'Contained local Supabase startup failed; no application SQL applied.'
+            node "$repo/scripts/test-subscription-staging-bootstrap.mjs" startup-failure "$work/start.log" || echo 'Filtered startup diagnostics unavailable; raw log withheld.'
             docker ps --all --filter label=com.supabase.cli.project=solapath-subscription-db --format '{{.Names}} {{.Status}}'
             exit 1
           fi
