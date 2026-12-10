@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "status": "blocked_protected_password_format",
+  "scope": "manual_ordinary_baseline_mfa_signout_attempt",
+  "workflow": {
+    "runId": 48495028395,
+    "runAttempt": 1,
+    "runNumber": 144,
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48495028395",
+    "sourceCommit": "5b07e47fe23a0a4fa7afeeaef67501fc5b7a4cde",
+    "branch": "codex/ios-subscription-release-integration",
+    "event": "workflow_dispatch",
+    "createdAtUtc": "2026-12-10T07:22:06Z",
+    "updatedAtUtc": "2026-12-10T07:23:26Z",
+    "conclusion": "failure"
+  },
+  "jobs": [
+    {
+      "id": 148975089070,
+      "name": "app-validation",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148975089756,
+      "name": "isolated-security",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148975089929,
+      "name": "manual-staging-auth",
+      "status": "completed",
+      "conclusion": "failure"
+    }
+  ],
+  "artifact": {
+    "id": 16375194127,
+    "name": "staging-auth-sanitized-48495028395-1",
+    "sha256": "6abc1a73597f326bb174e32c4a4f0fbe3b7b361af7d56c36d26cbe04a03d18aa",
+    "sizeInBytes": 935,
+    "expiresAtUtc": "2026-12-17T07:22:21Z",
+    "downloadDigestVerified": true
+  },
+  "diagnosticCode": "strong_synthetic_password_required",
+  "diagnosticMeaning": "At least one configured account password failed the string type or 20–256 length requirement. The fixed diagnostic does not reveal its value, exact length, which alternative failed, or whether it matches the account password.",
+  "sourceChange": {
+    "purpose": "Expose fixed allowlisted configuration failures without raw exception text or secret data.",
+    "focusedOfflineTestsPassed": 42,
+    "focusedOfflineTestsFailed": 0,
+    "independentReviewPassed": true,
+    "harnessSha256": "fc7a156128fc11fc3c1347a5d42f0c252a0ec17a00856333c01f9b5d9917d21d",
+    "harnessChanged": false,
+    "workflowChanged": false,
+    "validationGuardsWeakened": false
+  },
+  "postRunInventory": {
+    "profiles": 0,
+    "appAdmins": 0,
+    "households": 0,
+    "checkedAtUtc": "2026-12-10T07:23:20.662539+00:00",
+    "graceEnabled": false,
+    "totalSessions": 0,
+    "totalAuthUsers": 1,
+    "totalMfaFactors": 0,
+    "householdMemberships": 0,
+    "purchaseBindingEnabled": false,
+    "featureEnforcementEnabled": false
+  },
+  "outcome": {
+    "plannedAssertions": 33,
+    "assertionsExecuted": 0,
+    "authPhaseAttempted": false,
+    "mfaPhaseAttempted": false,
+    "currentSessionSignoutVerified": false,
+    "passwordMatchAttempted": false,
+    "privateFilesRemoved": true,
+    "requiresDashboardUserCleanup": true,
+    "dashboardUserDeletionVerified": false,
+    "repositorySecretRemovalVerified": false,
+    "secretValueRead": false
+  },
+  "nextAction": "User enters the exact disposable-account password as a JSON string of 20–256 characters through the prepared GitHub secret-edit form. If that account's actual password is outside the guard, correct the account through supported protected controls too. Keep the fixture for this correction; final account and secret cleanup remain required.",
+  "limitations": {
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false,
+    "fullAppDeletionQualified": false,
+    "fullHostedScenariosQualified": 0,
+    "fullHostedScenarioCount": 37
+  }
+}

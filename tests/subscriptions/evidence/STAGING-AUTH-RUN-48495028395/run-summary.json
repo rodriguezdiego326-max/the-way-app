@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "sourceCommit": "5b07e47fe23a0a4fa7afeeaef67501fc5b7a4cde",
+  "workflowCommit": "5b07e47fe23a0a4fa7afeeaef67501fc5b7a4cde",
+  "runId": "48495028395",
+  "runAttempt": "1",
+  "startedAtUtc": "2026-12-10T07:22:21.079Z",
+  "finishedAtUtc": "2026-12-10T07:22:21.085Z",
+  "status": "blocked",
+  "scope": "ordinary_baseline_mfa_signout_only",
+  "phases": [
+    {
+      "phase": "baseline",
+      "status": "not_run"
+    },
+    {
+      "phase": "mfa",
+      "status": "not_run"
+    },
+    {
+      "phase": "signout",
+      "status": "not_run"
+    }
+  ],
+  "authPhaseAttempted": false,
+  "mfaPhaseAttempted": false,
+  "currentSessionSignoutVerified": false,
+  "privateFilesRemoved": true,
+  "requiresDashboardUserCleanup": true,
+  "dashboardUserDeletionVerified": false,
+  "fullStageAQualified": false,
+  "appleLifecycleQualified": false,
+  "fullAppDeletionQualified": false,
+  "deployedHostDigestVerifiedByWorkflow": false,
+  "code": "strong_synthetic_password_required"
+}

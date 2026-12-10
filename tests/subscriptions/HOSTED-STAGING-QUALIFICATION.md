@@ -1,6 +1,6 @@
 # SOLAPATH hosted staging qualification packet
 
-**Status: bounded database qualification, 14 anonymous REST denials, and the contained Build 220 security replacement have passed. Staging API version 2 closes the observed startup failure and passed all six anonymous API checks. The disposable user and encrypted repository secret are configured, but manual Auth run 48494210958 stopped at configuration validation before sign-in. Genuine Auth/session/MFA execution remains NOT RUN. All 37 full hosted scenarios remain unqualified. Release and native checkout controls remain OFF.**
+**Status: bounded database qualification, 14 anonymous REST denials, and the contained Build 220 security replacement have passed. Staging API version 2 closes the observed startup failure and passed all six anonymous API checks. The disposable user and encrypted repository secret exist. Diagnostic run 48495028395 is blocked by `strong_synthetic_password_required` before sign-in. Genuine Auth/session/MFA execution remains NOT RUN. All 37 full hosted scenarios remain unqualified. Release and native checkout controls remain OFF.**
 
 This is the next qualification packet after the owner reported Build 281 installed and checks 5A/5B/5C PASS. Those results close the focused offline-recovery milestone; they do not validate hosted billing, Auth lifecycles, or Apple purchases. The controlling records remain [RELEASE-GATES.md](RELEASE-GATES.md), [RELEASE-INTEGRATION.md](RELEASE-INTEGRATION.md), and [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md).
 
@@ -103,9 +103,12 @@ encrypted repository secret. The [manual attempt](evidence/STAGING-AUTH-RUN-4849
 stopped at configuration parsing/validation before an Auth child; all three
 phases and all 33 planned assertions remain **NOT RUN**. The fresh aggregate read
 at 07:17:46 UTC found one user, zero sessions/factors/admins, and all three database
-controls OFF. Temporary runner files were removed. The remote user and encrypted
-secret remain for a safe configuration diagnostic, with final cleanup still
-required. No password, account identifier, session or MFA secret is recorded here.
+controls OFF. Temporary runner files were removed. The subsequent [diagnostic run](evidence/STAGING-AUTH-RUN-48495028395/receipt.json)
+reports `strong_synthetic_password_required`: the saved password field failed
+its string/20–256-character guard. No sign-in or password-match attempt occurred.
+The fresh 07:23:20 UTC read also found zero profiles/households/memberships.
+The remote user and encrypted secret remain for protected correction; final
+cleanup is still required. No password, account identifier, session or MFA secret is recorded here.
 
 The [December 10 preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json),
 completed at `2026-12-10T06:44:02.662Z`, remains the timestamped observation of
@@ -268,7 +271,7 @@ Prepare a **separate staging diagnostic entrypoint**, leaving all production ent
 
 This narrow adapter is smaller and safer to review than pretending the entire purchase stack is already Sandbox-ready. It also does not unlock Stage B/C by itself. Successful Sandbox claims require a reviewed environment contract across verification, policy, types, responses, ownership keys, ledger/queue/grace storage, and worker RPCs, with genuine Sandbox rows isolated from Production state. Successful synthetic policy lifecycles require an explicit isolated fixture/state design without changing production approval semantics. Those changes and any separately controlled checkout build need their own implementation review and test evidence.
 
-**Current milestone:** version 2 has closed the observed staging API startup failure; the current deployed source comparison and six anonymous checks pass. Continue the [protected Auth runbook](STAGING-AUTH-RUNBOOK.md) after browser handoff supplies the new disposable account and encrypted GitHub configuration. Ordinary sign-in, TOTP, and sign-out remain **NOT RUN**. The contained legacy SQL conversion and nine privileged RPC source reviews remain complete within their stated scope. Keep positive claim, enabled Family/quota, and genuine Apple lifecycle rows blocked. The separate positive-Apple diagnostic design above remains a proposal; the disabled staging API does not implement that capability.
+**Current milestone:** version 2 has closed the observed staging API startup failure; the current deployed source comparison and six anonymous checks pass. The disposable user and encrypted GitHub configuration exist. Diagnostic run 48495028395 requires protected correction of the configured password's string/20–256-character guard; follow the [Auth runbook](STAGING-AUTH-RUNBOOK.md) and keep the account and secret values identical. Ordinary sign-in, TOTP, and sign-out remain **NOT RUN**. The contained legacy SQL conversion and nine privileged RPC source reviews remain complete within their stated scope. Keep positive claim, enabled Family/quota, and genuine Apple lifecycle rows blocked. The separate positive-Apple diagnostic design above remains a proposal; the disabled staging API does not implement that capability.
 
 ## 7. Evidence, stop conditions, cleanup, and exit
 

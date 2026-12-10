@@ -18,9 +18,18 @@ repository secret; its value was not read. [Manual run 48494210958](evidence/STA
 stopped during configuration parsing/validation, before any Auth child started.
 All three phases remain **NOT RUN**. Temporary runner files were removed;
 fresh aggregate inspection still found one user, zero sessions, zero factors,
-and the three database controls OFF. A fixed, allowlisted configuration error
-code now identifies the required correction without revealing
-secret values or raw exception messages.
+and the three database controls OFF. The subsequent
+[diagnostic run 48495028395](evidence/STAGING-AUTH-RUN-48495028395/receipt.json)
+reports `strong_synthetic_password_required`. This fixed code means the
+password field is not a string of 20–256 characters; it does not disclose its
+value or exact length, or establish a password mismatch. No Auth child ran.
+
+Correct the encrypted JSON through GitHub's supported secret-edit form. Use the
+exact password of the disposable Supabase account as a string of 20–256
+characters. If that account's actual password is shorter, correct the account
+through supported controls as well; editing only GitHub does not change the
+account's password. New credential entry requires user control. Keep the
+observed preflight timestamp unchanged unless a new settings inspection occurs.
 
 ## Supported route and scope
 
