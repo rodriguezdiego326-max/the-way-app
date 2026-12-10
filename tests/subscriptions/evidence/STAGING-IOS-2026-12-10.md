@@ -1,6 +1,23 @@
 # SOLAPATH staging iPhone readiness
 
-**December 10, 2026. Signed staging export passed.** Codemagic retained **SOLAPATH Staging 0.3.1 (283)**. No staging build went to TestFlight. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
+**December 10, 2026. Internal TestFlight distribution passed.** Apple shows **SOLAPATH Staging 0.3.1 (284)** as **Testing**. The owner received the invitation. Installation and physical iPhone recovery are still open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
+
+## Internal TestFlight build 284
+
+[Apple build details](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6845691284/testflight/ios/a3b46c8c-23a6-40c4-8b1c-207bb0d6441e) · [Owner group](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6845691284/testflight/groups/2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7) · [Codemagic receipt](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1b049ddbc5e115447855e9)
+
+| Check | Verified result |
+| --- | --- |
+| Build and destination | Version 0.3.1 (284), bundle `com.rfgforge.solapath.staging`, Apple ID `6845691284`. Apple marked the upload **Complete** and the build **Internal**. |
+| Verified source | [`089f584bbc4b21770a1c7afd80a5a04d4e68aef1`](https://github.com/rodriguezdiego326-max/the-way-app/commit/089f584bbc4b21770a1c7afd80a5a04d4e68aef1). Application code matched Build 283. The only intervening changes were release documentation and a temporary upload workflow. |
+| Signed IPA | `SOLAPATH-Staging.ipa`, 18,351,323 bytes. SHA-256 `490005be272a5135fe895a613d773847119f72f1984364abfa0c9780cd8c10b3` |
+| Web payload | SHA-256 `71dce75dadf9c6c703ed5b3afb21eb9df52fe0374a01a30c04890f4ab4e28937` matched Build 283 and the signed app. All 134 Scripture assets passed again. |
+| Apple delivery | The uploader logged a missing local resume file, then reported a successful full transfer. Delivery ID `a3b46c8c-23a6-40c4-8b1c-207bb0d6441e` matches the processed Apple build. |
+| Access | The internal group **SOLAPATH Staging - Owner** has one tester and one build. Automatic distribution is off. Apple showed **Invited** for the account holder. The invitation arrived at 20:51:39 UTC. No external testers or public release. |
+
+The [app and isolated security checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48634383605) and [entitlement policy checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48634383169) passed at the upload revision. Both manual live Auth jobs were skipped. Offline browser tests passed again in English and Spanish.
+
+The manual job required the reviewed source tree, build number 284, the exact staging Apple record, an empty Apple build list and a matching web payload. The signed package passed the same profile, certificate, isolation and checkout checks as Build 283. The [cleanup commit](https://github.com/rodriguezdiego326-max/the-way-app/commit/779c51a47e024aba3a66ee512d6644b694c61fca) removed the temporary job and restored the full repository tree to its pre-upload state. The ordinary staging export remains local to Codemagic. No test users, holds or account deletions were created for this upload.
 
 ## Signed staging build 283
 
@@ -28,7 +45,7 @@ The initial Apple inventory showed only the existing identifiers and the product
 | Resource | Verified result |
 | --- | --- |
 | [Apple Developer identifier](https://developer.apple.com/account/resources/identifiers/list) | **SOLAPATH Staging** uses the explicit ID `com.rfgforge.solapath.staging`. No optional capabilities were selected. |
-| [App Store Connect record](https://appstoreconnect.apple.com/apps/6845691284/distribution/info) | Apple ID `6845691284`, SKU `SOLAPATH-STAGING-IOS`, iOS only, English (U.S.), limited access. The default 1.0 draft remains in Prepare for Submission. No submission or upload was made. |
+| [App Store Connect record](https://appstoreconnect.apple.com/apps/6845691284/distribution/info) | Apple ID `6845691284`, SKU `SOLAPATH-STAGING-IOS`, iOS only, English (U.S.), limited access. The default 1.0 draft remains in Prepare for Submission. No upload occurred during registration. The later internal TestFlight upload is recorded above. |
 | [Apple distribution profile](https://developer.apple.com/account/resources/profiles/list) | **SOLAPATH Staging App Store** is an App Store profile for the explicit staging ID and expires August 20, 2027. It uses the existing distribution certificate. |
 | [Codemagic signing identities](https://codemagic.io/teams/6a873b6283f29eaf6ae84119) | Imported only `SOLAPATH_Staging_App_Store`. Codemagic identified **SOLAPATH Distribution** as the matching certificate. Both production profiles remained in place. |
 | [Codemagic client configuration](https://codemagic.io/app/6a873baf8b77c8db0eea5054/settings) | Verified both masked entries in `solapath_staging_ios_client`. They contain the numeric `SOLAPATH_STAGING_APPLE_ID` and the existing `SOLAPATH_STAGING_PUBLISHABLE_KEY` from the staging project. No new key was created. |
@@ -45,7 +62,7 @@ The [original offline target](https://github.com/rodriguezdiego326-max/the-way-a
 
 ## Physical iPhone checks still open
 
-The export workflow does not upload to TestFlight. Arrange internal distribution separately for the staging Apple ID. Before testing, verify the build number and **SOLAPATH Staging** label alongside the original app. Stop if the app or account identity differs. Leave the original installation and session intact.
+Accept the owner's Apple invitation on the iPhone and install **SOLAPATH Staging 0.3.1 (284)** from TestFlight. Confirm the setup screen opens and the original SOLAPATH installation is still present. Leave the original session intact. Use only the dedicated staging test accounts once the operator has prepared them. Never run the deletion check with a personal account.
 
 1. Start with isolated, empty staging and disabled billing and delivery. Prepare separate confirmed `@example.invalid` test accounts for English and Spanish with server-assigned `solapath_fixture=deletion-v1`, incomplete setup and matching profile languages. The staging client blocks profile writes. The [earlier operator](HOSTED-DELETION-2026-12-10.md) and its temporary holds were retired.
 2. For each account, sign in and open **Account options** or **Opciones de cuenta**. Confirm that the other language's word leaves deletion disabled and that canceling sends no request.
