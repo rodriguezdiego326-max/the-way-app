@@ -6,6 +6,7 @@ on:
       - 'scripts/assemble-subscription-release-db.mjs'
       - 'scripts/assemble-subscription-staging-bootstrap*.mjs'
       - 'scripts/test-subscription-staging-bootstrap*.mjs'
+      - 'scripts/subscription-staging-db-relay*.mjs'
       - 'scripts/verify-subscription-staging-anonymous.mjs'
       - 'tests/subscriptions/**/*.sql'
       - 'tests/subscriptions/staging-bootstrap-source.json'
@@ -46,6 +47,7 @@ jobs:
           package="$RUNNER_TEMP/subscription-staging-qualification"
           mkdir -p "$package/validation" "$package/migrations" "$package/checks"
           supabase --version > "$package/validation/supabase-version.txt"
+          docker version --format '{{.Server.Version}}' > "$package/validation/docker-server-version-before-start.txt"
           test "$(cat "$package/validation/supabase-version.txt")" = '2.84.2'
           supabase --help > "$package/validation/supabase-help.txt"
           grep -Fq -- '--network-id' "$package/validation/supabase-help.txt"
@@ -79,7 +81,9 @@ jobs:
           assert bootstrap_manifest['assembled']['sha256'] == hashlib.sha256(bootstrap).hexdigest()
           assert bootstrap_manifest['assembled']['bytes'] == len(bootstrap)
           assert bootstrap_manifest['sourceLock']['sha256'] == hashlib.sha256((root/'bootstrap/source-lock.json').read_bytes()).hexdigest()
-          combined = b'-- Isolated staging bootstrap and candidate. No production activation.\nBEGIN;\n' + bootstrap + b'\n' + candidate + b'\nCOMMIT;\n'
+          body = bootstrap + b'\n' + candidate
+          combined = b'-- Isolated staging bootstrap and candidate. No production activation.\nBEGIN;\n' + body + b'\nCOMMIT;\n'
+          (root/'hosted-migration-body.sql').write_bytes(body)
           target = root/'migrations'/migrations[0].name
           target.write_bytes(combined)
           digest = lambda value: hashlib.sha256(value).hexdigest()
@@ -92,6 +96,9 @@ jobs:
               'bytes': len(combined), 'sha256': digest(combined),
               'prerequisite_sha256': digest(bootstrap), 'candidate_sha256': digest(candidate),
               'one_transaction': True, 'local_application': 'direct_psql_no_migration_ledger_claim',
+              'hosted_body': {'file': 'hosted-migration-body.sql', 'bytes': len(body), 'sha256': digest(body),
+                              'application': 'provider_managed_transaction_no_embedded_begin_commit',
+                              'relationship': 'exact_body_between_local_BEGIN_and_COMMIT'},
               'hosted_applied_migration_id': None,
           }, indent=2)+'\n')
           PY
@@ -120,7 +127,7 @@ jobs:
           assert re.search(r'(?m)^port\s*=\s*55322\b', s)
           # Only services needed for local Auth/database boundaries. No functions,
           # analytics, Docker-socket log collector, storage, or external mail.
-          for section in ['db.seed','db.pooler','realtime','studio','storage','edge_runtime','analytics']:
+          for section in ['api','db.seed','db.pooler','realtime','studio','storage','edge_runtime','analytics']:
               pattern = r'(?ms)^\['+re.escape(section)+r'\]\s*\n.*?(?=^\[|\Z)'
               def disabled(match):
                   body, count = re.subn(r'(?m)^enabled\s*=.*$', 'enabled = false', match[0], count=1)
@@ -130,6 +137,7 @@ jobs:
               assert count == 1, section
           config = tomllib.loads(s)
           assert config['db']['seed']['enabled'] is False
+          assert config['api']['enabled'] is False and config['auth']['enabled'] is True
           p.write_text(s)
           migrations = pathlib.Path('supabase/migrations')
           assert not migrations.exists() or not list(migrations.glob('*.sql')), 'startup migration directory must be empty'
@@ -142,15 +150,22 @@ jobs:
             --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 \
             --label solapath.qualification=subscription-staging-bootstrap "$network" > "$work/network.id"
           node "$repo/scripts/test-subscription-staging-bootstrap.mjs" network "$network" solapath-subscription-db before-start "$package/validation/network-before-start.json"
+          # Internal bridges do not install published-port mappings. This relay
+          # binds loopback only AFTER the exact DB is Running, with no extra bridge.
+          node "$repo/scripts/subscription-staging-db-relay.mjs" start "$network" "$work/relay-start" > "$work/relay-start.log" 2>&1 &
+          node "$repo/scripts/subscription-staging-db-relay.mjs" wait-armed "$work/relay-start"
+          # SQL-only fixture: native Auth schema/health remain; no local HTTP claim.
           # Startup/status can print local credentials; retain neither in artifacts.
           if ! supabase --network-id "$network" start \
-            --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
+            --exclude kong,postgrest,realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
             > "$work/start.log" 2>&1; then
             echo 'Contained local Supabase startup failed; no application SQL applied.'
             node "$repo/scripts/test-subscription-staging-bootstrap.mjs" startup-failure "$work/start.log" || echo 'Filtered startup diagnostics unavailable; raw log withheld.'
+            node "$repo/scripts/test-subscription-staging-bootstrap.mjs" startup-failure "$work/relay-start.log" || echo 'Filtered relay diagnostics unavailable; raw log withheld.'
             docker ps --all --filter label=com.supabase.cli.project=solapath-subscription-db --format '{{.Names}} {{.Status}}'
             exit 1
           fi
+          node "$repo/scripts/subscription-staging-db-relay.mjs" evidence "$work/relay-start" "$package/validation/relay-start-ready.json"
           # Kernel route-table inspection sends no packet to any outside target.
           node "$repo/scripts/test-subscription-staging-bootstrap.mjs" network "$network" solapath-subscription-db before-sql "$package/validation/network-before-sql.json"
       - name: Apply all candidate modules in one local transaction; validate and roll back
@@ -316,10 +331,20 @@ jobs:
           # EMPTY; this never replays the repository migration history.
           node scripts/test-subscription-staging-bootstrap.mjs network "$SOLAPATH_TEST_NETWORK" solapath-subscription-db before-reset "$package/validation/network-before-reset.json"
           test -z "$(find "$work/supabase/migrations" -maxdepth 1 -name '*.sql' -print 2>/dev/null)"
-          (
+          # PG17 reset removes and recreates the DB. Stop/rearm explicitly; the
+          # second watcher refuses the old container and pins the new identity.
+          node "$PWD/scripts/subscription-staging-db-relay.mjs" stop "$work/relay-start" "$package/validation/relay-before-reset-stopped.json"
+          node "$PWD/scripts/subscription-staging-db-relay.mjs" start "$SOLAPATH_TEST_NETWORK" "$work/relay-reset" "$work/relay-start" > "$work/relay-reset.log" 2>&1 &
+          node "$PWD/scripts/subscription-staging-db-relay.mjs" wait-armed "$work/relay-reset"
+          if ! (
             cd "$work"
             supabase --network-id "$SOLAPATH_TEST_NETWORK" db reset --local --no-seed > "$work/reset.log" 2>&1
-          )
+          ); then
+            node scripts/test-subscription-staging-bootstrap.mjs startup-failure "$work/reset.log" || echo 'Filtered reset diagnostics unavailable; raw log withheld.'
+            node scripts/test-subscription-staging-bootstrap.mjs startup-failure "$work/relay-reset.log" || echo 'Filtered relay diagnostics unavailable; raw log withheld.'
+            exit 1
+          fi
+          node "$PWD/scripts/subscription-staging-db-relay.mjs" evidence "$work/relay-reset" "$package/validation/relay-reset-ready.json"
           node scripts/test-subscription-staging-bootstrap.mjs network "$SOLAPATH_TEST_NETWORK" solapath-subscription-db after-reset "$package/validation/network-after-reset.json"
           psql "$db" -X -v ON_ERROR_STOP=1 -f "${migrations[0]}"
           test "$(psql "$db" -XqAt -v ON_ERROR_STOP=1 -c 'select count(*) from billing_candidate.observations')" = 0
@@ -358,18 +383,28 @@ jobs:
         if: always()
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          repo="$PWD"
           work="$RUNNER_TEMP/solapath-subscription-db"
-          if [ -f "$work/supabase/config.toml" ]; then
-            cd "$work"
-            supabase --network-id "${SOLAPATH_TEST_NETWORK:?}" stop --no-backup > "$work/stop.log" 2>&1
+          package="$RUNNER_TEMP/subscription-staging-qualification"
+          result=0
+          # Both phases are attempted even after a failed CLI/relay startup.
+          # Only a verified owned PID is signaled; no listener may remain.
+          for phase in reset start; do
+            if [ -f "$work/relay-$phase/state.json" ]; then
+              node "$repo/scripts/subscription-staging-db-relay.mjs" stop "$work/relay-$phase" "$package/validation/relay-$phase-stopped.json" || result=1
+            fi
+          done
+          if [ -f "$work/supabase/config.toml" ] && [ -n "${SOLAPATH_TEST_NETWORK:-}" ]; then
+            (cd "$work" && supabase --network-id "$SOLAPATH_TEST_NETWORK" stop --no-backup > "$work/stop.log" 2>&1) || result=1
           fi
           if [ -n "${SOLAPATH_TEST_NETWORK:-}" ]; then
-            test -z "$(docker ps --all --quiet --filter label=com.supabase.cli.project=solapath-subscription-db)"
+            test -z "$(docker ps --all --quiet --filter label=com.supabase.cli.project=solapath-subscription-db)" || result=1
             if docker network inspect "$SOLAPATH_TEST_NETWORK" > /dev/null 2>&1; then
-              docker network rm "$SOLAPATH_TEST_NETWORK" > /dev/null
+              docker network rm "$SOLAPATH_TEST_NETWORK" > /dev/null || result=1
             fi
           fi
+          exit "$result"
       - name: Record sanitized qualification evidence only after all checks and cleanup
         if: success()
         run: |

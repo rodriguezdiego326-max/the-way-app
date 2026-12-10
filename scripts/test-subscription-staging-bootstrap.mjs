@@ -11,6 +11,7 @@ import {lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'no
 import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {stripVTControlCharacters} from 'node:util';
+import {sqlStatements} from './assemble-subscription-staging-bootstrap.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -144,6 +145,13 @@ function recordStep(root, name) {
   writeJson(join(resolve(root),'validation',name+'.json'),{format:1,status:'passed',step:name,scope:'contained_local_synthetic_database_only',hosted_execution:false,real_auth_session_evidence:false,recorded_at_utc:new Date().toISOString()});
 }
 
+export function assertProviderMigrationBody(body) {
+  const statements=sqlStatements(body.toString());
+  assert(statements.length>0,'hosted_migration_body_empty');
+  assert(!statements.some(({text})=>/^(?:begin|start|commit|end|rollback|abort|savepoint|release|prepare)\b|^set\s+(?:local\s+)?transaction\b|^set\s+session\s+characteristics\s+as\s+transaction\b/i.test(text)),'hosted_migration_transaction_command_forbidden');
+  return statements.length;
+}
+
 function finalize(root) {
   root=resolve(root);
   for(const name of ['before-start','before-sql','before-reset','after-reset','after-tests']) {
@@ -152,6 +160,24 @@ function finalize(root) {
   for(const name of ['candidate-rollback','rls-default-off','ledger-recovery','cleanup']) {
     assert.equal(JSON.parse(readFileSync(join(root,'validation',name+'.json'),'utf8')).status,'passed');
   }
+  const relayReady=['start','reset'].map(phase=>{
+    const evidence=JSON.parse(readFileSync(join(root,'validation',`relay-${phase}-ready.json`),'utf8'));
+    assert(evidence.status==='passed' && evidence.exclusive_internal_network===true && evidence.listen_host==='127.0.0.1' && evidence.listen_port===55322 && evidence.target_port===5432 && evidence.forwarded_connections>0 && evidence.reset_rearm===(phase==='reset'),'relay_readiness_evidence_missing');
+    return evidence;
+  });
+  assert(relayReady[0].container_id_sha256!==relayReady[1].container_id_sha256 && relayReady[0].network_id_sha256===relayReady[1].network_id_sha256 && relayReady[0].image_id===relayReady[1].image_id,'relay_reset_identity_not_proven');
+  for(const phase of ['before-reset','start','reset']) {
+    const evidence=JSON.parse(readFileSync(join(root,'validation',`relay-${phase}-stopped.json`),'utf8'));
+    assert(evidence.status==='passed' && evidence.listener_gone===true && evidence.owned_process_stopped===true,'relay_cleanup_evidence_missing');
+  }
+  const hostedBody=readFileSync(join(root,'hosted-migration-body.sql'));
+  assertProviderMigrationBody(hostedBody);
+  const expectedBody=Buffer.concat([readFileSync(join(root,'bootstrap/prerequisite.sql')),Buffer.from('\n'),readFileSync(join(root,'candidate/candidate.sql'))]);
+  assert(hostedBody.equals(expectedBody),'hosted_migration_body_changed');
+  const generated=JSON.parse(readFileSync(join(root,'generated-migration.json'),'utf8'));
+  assert(generated.hosted_body?.sha256===sha256(hostedBody) && generated.hosted_body.bytes===hostedBody.length,'hosted_migration_manifest_mismatch');
+  const localMigration=readFileSync(join(root,'migrations',generated.generated_filename));
+  assert(localMigration.equals(Buffer.concat([Buffer.from('-- Isolated staging bootstrap and candidate. No production activation.\nBEGIN;\n'),hostedBody,Buffer.from('\nCOMMIT;\n')])),'local_and_hosted_migration_body_mismatch');
   const files=[];
   function visit(path) {
     for(const entry of readdirSync(path,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))) {
@@ -173,7 +199,7 @@ function finalize(root) {
     checked_at_utc:new Date().toISOString(),github_run_id:process.env.GITHUB_RUN_ID??null,github_run_attempt:process.env.GITHUB_RUN_ATTEMPT??null,
     tools:{node:process.version,supabase:run('supabase',['--version']),docker_server:run('docker',['version','--format','{{.Server.Version}}']),psql:run('psql',['--version'])},
     release_controls:recordedOffFlags(),
-    boundaries:{hosted_execution:false,production_flags_enabled:false,real_auth_session_evidence:false,apple_requests:false,full_repository_migration_replay:false,direct_library_included:false,local_emergency_switch_test:'synthetic_transaction_rolled_back'},
+    boundaries:{hosted_execution:false,production_flags_enabled:false,real_auth_session_evidence:false,local_http_auth_evidence:false,database_transport:'fixed_loopback_to_internal_container',apple_requests:false,full_repository_migration_replay:false,direct_library_included:false,local_emergency_switch_test:'synthetic_transaction_rolled_back'},
     local_application:'direct_psql_transactions_no_migration_ledger_claim',hosted_migration_ledger_id:null,artifacts:files
   });
   process.stdout.write(`Qualification evidence: ${files.length} artifact hashes recorded; hosted execution remains unproven.\n`);

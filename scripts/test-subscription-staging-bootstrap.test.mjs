@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assertContainedNetwork,assertNoDefaultRoutes,formatStartupFailure} from './test-subscription-staging-bootstrap.mjs';
+import {assertContainedNetwork,assertNoDefaultRoutes,formatStartupFailure,assertProviderMigrationBody} from './test-subscription-staging-bootstrap.mjs';
+import {assertDbRelayTarget} from './subscription-staging-db-relay.mjs';
 
 const project='solapath-subscription-db',networkName='solapath-staging-internal';
 const ipv4='Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\neth0\t000013AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n';
@@ -95,4 +96,48 @@ test('startup diagnostic output is bounded and unrelated raw log lines stay excl
   assert.equal(result.length,12);
   assert(result.every(line=>line.length<=300));
   assert.deepEqual(formatStartupFailure('Starting containers\nordinary local output\nrandom opaque account data'),[]);
+});
+
+function relayFixture() {
+  const value=fixture(),container=value.containers[0];
+  container.Id='a'.repeat(64);container.Image='sha256:'+'b'.repeat(64);
+  container.NetworkSettings.Networks[networkName].IPAddress='172.19.0.2';
+  container.NetworkSettings.Ports={'5432/tcp':null};
+  value.network.Containers={[container.Id]:{Name:`supabase_db_${project}`,IPv4Address:'172.19.0.2/16'}};
+  value.network.IPAM={Config:[{Subnet:'172.19.0.0/16',Gateway:'172.19.0.1'}]};
+  return {network:value.network,container,route:{ipv4,ipv6},networkName};
+}
+test('relay accepts only the fixed named running DB at its actual internal IPv4 endpoint',()=>{
+  const value=relayFixture(),checked=assertDbRelayTarget(value);
+  assert.equal(checked.ipv4,'172.19.0.2');
+  assert.equal(checked.container_id,value.container.Id);
+  assert.equal(checked.route_tables_sha256,assertNoDefaultRoutes(ipv4,ipv6).route_tables_sha256);
+});
+for(const [name,mutate,pattern] of [
+  ['different database name',v=>v.container.Name='/another-db',/relay_database_name/],
+  ['nonrunning target',v=>v.container.State.Running=false,/container_not_running/],
+  ['second target network',v=>v.container.NetworkSettings.Networks.bridge={NetworkID:'outside'},/additional_network/],
+  ['non-IP destination',v=>v.container.NetworkSettings.Networks[networkName].IPAddress='example.invalid',/relay_target_not_private/],
+  ['external target IP',v=>v.container.NetworkSettings.Networks[networkName].IPAddress='8.8.8.8',/relay_target_not_private/],
+  ['mismatched endpoint',v=>v.network.Containers[v.container.Id].IPv4Address='172.19.0.3/16',/relay_endpoint_address/],
+  ['target outside subnet',v=>v.network.IPAM.Config[0].Subnet='192.168.1.0/24',/relay_target_outside/],
+  ['effective published mapping',v=>v.container.NetworkSettings.Ports['5432/tcp']=[{HostIp:'127.0.0.1',HostPort:'55322'}],/relay_unexpected_published/],
+])test(`relay refuses ${name}`,()=>{const value=relayFixture();mutate(value);assert.throws(()=>assertDbRelayTarget(value),pattern);});
+test('relay rejects any pinned identity or IP change on a new connection',()=>{
+  const value=relayFixture(),pinned=assertDbRelayTarget(value);
+  for(const field of ['network_id','container_id','image_id','ipv4'])assert.throws(()=>assertDbRelayTarget({...value,pinned:{...pinned,[field]:'changed'}}),/relay_target_identity_changed/);
+});
+test('reset rearm rejects the old container and permits only a new identity on the same network and image',()=>{
+  const value=relayFixture(),previous=assertDbRelayTarget(value);
+  assert.throws(()=>assertDbRelayTarget({...value,previous}),/relay_reset_old_container/);
+  value.container.Id='c'.repeat(64);
+  value.network.Containers={[value.container.Id]:{Name:`supabase_db_${project}`,IPv4Address:'172.19.0.2/16'}};
+  assert.equal(assertDbRelayTarget({...value,previous}).container_id,value.container.Id);
+  for(const field of ['network_id','image_id'])assert.throws(()=>assertDbRelayTarget({...value,previous:{...previous,[field]:'changed'}}),/relay_reset_network_or_image_changed/);
+});
+
+test('provider migration body rejects transaction control without rejecting PL/pgSQL bodies',()=>{
+  const body="DO $$ BEGIN PERFORM 1; END; $$;\nCREATE FUNCTION example() RETURNS void LANGUAGE plpgsql AS $body$ BEGIN RETURN; END; $body$;";
+  assert.equal(assertProviderMigrationBody(body),2);
+  for(const command of ['BEGIN;','COMMIT;','END;','ROLLBACK;','START TRANSACTION;','SAVEPOINT sample;','RELEASE SAVEPOINT sample;','PREPARE TRANSACTION \'sample\';','SET TRANSACTION READ WRITE;'])assert.throws(()=>assertProviderMigrationBody('-- outer control forbidden\n'+command+'\n'+body),/transaction_command_forbidden/);
 });
