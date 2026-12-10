@@ -1,6 +1,7 @@
 // Standalone local check. Requires playwright-core and Chromium on the test host.
 // Use the verified simulator web payload, never a URL or an existing browser profile.
 import {execFileSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve, sep} from 'node:path';
 import assert from 'node:assert/strict';
@@ -22,6 +23,12 @@ async function check(es) {
       if (url.origin!==origin || r.method()!=='GET' || !path.startsWith(root+sep)) {
         errors.push('unexpected browser request');
         return route.abort();
+      }
+      // Match an ordinary file server for a missing auxiliary asset, including
+      // the historical /vite.svg favicon. Never fall through to a network load.
+      if (!existsSync(path)) {
+        if (!['/vite.svg','/favicon.ico'].includes(url.pathname)) errors.push('missing local asset '+url.pathname);
+        return route.fulfill({status:404,body:''});
       }
       await route.fulfill({path});
     });
