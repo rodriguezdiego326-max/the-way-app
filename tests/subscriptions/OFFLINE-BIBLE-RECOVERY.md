@@ -1,8 +1,8 @@
-# Offline Bible recovery — Build 281 signed and uploaded
+# Offline Bible recovery — Build 281 available in TestFlight
 
 Updated December 9, 2026, Central time.
 
-**Build 281 is signed and successfully uploaded to Apple from the published repair source. Both exact-source GitHub workflows passed. Apple receipt and Processing status are confirmed; testing availability, installation, and physical-device retest remain pending.** Build 280 retains its reported **1–4 PASS / 5 FAIL** result in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md); its installed source mapping remains unverified.
+**Build 281 is signed, uploaded, and available for internal testing from the published repair source. Both exact-source GitHub workflows passed. Apple shows Testing in the SOLAPATH Internal group; installation and physical-device retest remain pending.** Build 280 retains its reported **1–4 PASS / 5 FAIL** result in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md); its installed source mapping remains unverified.
 
 ## Cause
 
@@ -36,7 +36,7 @@ The Codemagic Scripture/reader stage completed with **11 tests passed, 0 failed*
 
 Publishing reported **UPLOAD SUCCEEDED** and no archive-upload errors. The upload was **18,350,683 bytes**, with delivery UUID **8ded4078-9fa0-40d9-b7af-2b934c77b5f9**. The completion log time is **December 9, 2026, 19:55:59 Central** (December 10, 01:55:59 UTC).
 
-Authenticated App Store Connect TestFlight now lists **version 0.3.1, Build 281, Processing**. The row's delivery UUID matches the upload, and its displayed creation time is **December 9, 2026, 7:55 PM Central**, to the minute. Apple receipt and active processing are therefore confirmed. Testing availability, installation, and device results remain pending.
+Authenticated App Store Connect TestFlight initially listed **version 0.3.1, Build 281, Processing**. The row's delivery UUID matched the upload, with creation time **December 9, 2026, 7:55 PM Central**, to the minute. A subsequent refreshed [TestFlight build list](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6803636196/testflight/ios) shows **Build 281 Internal, Testing**, assigned to **SOLAPATH Internal**, with two invites. Apple processing and internal testing availability are confirmed. Installation and device results remain pending; the invite count does not establish either.
 
 ## Completed local verification
 
@@ -58,7 +58,7 @@ GitHub app validation and the locked Codemagic workflow include the 11 offline-r
 
 ## Remaining verification: Build 281 and focused check 5 retest
 
-After Apple processing completes and internal testing is available, install **0.3.1 (281)** and record the actual installation. Signing, upload, and source checks are complete; they do not replace the physical-device retest.
+Install **0.3.1 (281)** from TestFlight and record the actual installation. Signing, upload, Apple processing, internal testing availability, and source checks are complete; they do not replace the physical-device retest.
 
 On the installed Build 281, repeat the failed and unestablished portions of **check 5**:
 
