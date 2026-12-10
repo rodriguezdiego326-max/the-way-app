@@ -1,6 +1,25 @@
 # SOLAPATH staging iPhone readiness
 
-**December 10, 2026.** The staging app has its own Apple ID and a matching provisioning profile in Codemagic. Build 281 remains the latest confirmed signed internal app. No staging build number was reserved. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production, checkout and distribution were unchanged.
+**December 10, 2026. Signed staging export passed.** Codemagic retained **SOLAPATH Staging 0.3.1 (283)**. No staging build went to TestFlight. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
+
+## Signed staging build 283
+
+The [manual Codemagic run](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1af487dbc5e11544784e5c) finished in 2m 29s. Its [workflow](../../../codemagic.yaml) exports an internal-only IPA and collects the verified file. It has no Apple upload step.
+
+| Item | Verified result |
+| --- | --- |
+| Source | [`cda9ec85cc31edacf2d3d4874c0b9b85a1498744`](https://github.com/rodriguezdiego326-max/the-way-app/commit/cda9ec85cc31edacf2d3d4874c0b9b85a1498744) on `codex/ios-subscription-release-integration` |
+| Workflow | `solapath-ios-staging-recovery` on a macOS M2 builder |
+| Signed identity | `com.rfgforge.solapath.staging`, **0.3.1 (283)**, iPhoneOS |
+| Artifact | `SOLAPATH-Staging.ipa` (17.50 MB) |
+| Signed IPA SHA-256 | `88e1117637e4fe677a3eb248da4a0d1957c60d5649d23bc2e2e4c0e02d7e8c75` |
+| Web payload SHA-256 | `71dce75dadf9c6c703ed5b3afb21eb9df52fe0374a01a30c04890f4ab4e28937` |
+
+The [client checks](../../../scripts/build-staging-ios.mjs) verified rejection of an invalid key and acceptance of the staging publishable key at the pinned Auth endpoint. The web payload matched across the build directory, native sync and signed app. All 134 reviewed Scripture assets passed in the exported package.
+
+The [native verifier](../../../scripts/verify-staging-ios.py) checked the signature, Apple team, profile, certificate and validity dates. It matched the signed version and bundle to the staging configuration, checked for shared Keychain access, production callback schemes and push entitlements, and verified that both checkout paths stayed locked. The signed build number came from the builder. The earlier simulator's 282 was a test value.
+
+This result covers the exported package. Installation, Keychain persistence, live recovery and account isolation on a physical iPhone remain unverified.
 
 ## Live signing inventory
 
@@ -12,22 +31,24 @@ The initial Apple inventory showed only the existing identifiers and the product
 | [App Store Connect record](https://appstoreconnect.apple.com/apps/6845691284/distribution/info) | Apple ID `6845691284`, SKU `SOLAPATH-STAGING-IOS`, iOS only, English (U.S.), limited access. The default 1.0 draft remains in Prepare for Submission. No submission or upload was made. |
 | [Apple distribution profile](https://developer.apple.com/account/resources/profiles/list) | **SOLAPATH Staging App Store** is an App Store profile for the explicit staging ID and expires August 20, 2027. It uses the existing distribution certificate. |
 | [Codemagic signing identities](https://codemagic.io/teams/6a873b6283f29eaf6ae84119) | Imported only `SOLAPATH_Staging_App_Store`. Codemagic identified **SOLAPATH Distribution** as the matching certificate. Both production profiles remained in place. |
-| [Codemagic client configuration](https://codemagic.io/app/6a873baf8b77c8db0eea5054/settings) | Saved the numeric `SOLAPATH_STAGING_APPLE_ID` in the separate `solapath_staging_ios_client` group. The staging project was healthy and had one enabled modern publishable key. |
+| [Codemagic client configuration](https://codemagic.io/app/6a873baf8b77c8db0eea5054/settings) | Verified both masked entries in `solapath_staging_ios_client`. They contain the numeric `SOLAPATH_STAGING_APPLE_ID` and the existing `SOLAPATH_STAGING_PUBLISHABLE_KEY` from the staging project. No new key was created. |
 
-The [Codemagic Apple record check](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1addcddbc5e115447843d8) ran on [a99c4f1](https://github.com/rodriguezdiego326-max/the-way-app/commit/a99c4f1b9fa795ab0eeea6e066f056f96ebe9add). Both the bundle identifier and app record returned `MATCH` for the exact staging ID. This was a metadata lookup. A signed export must still verify the actual IPA, entitlements, provisioning profile and signing certificate.
+The [Codemagic Apple record check](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1addcddbc5e115447843d8) ran on [a99c4f1](https://github.com/rodriguezdiego326-max/the-way-app/commit/a99c4f1b9fa795ab0eeea6e066f056f96ebe9add). Both the bundle identifier and app record returned `MATCH` for the exact staging ID. The later Build 283 run verified the signed package itself.
 
 ## What passed before signing
 
-- [Staging checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48600942133) passed 11 native verifier tests, six staging client checks and 52 deletion and recovery tests. The [signing verifier](../../../scripts/verify-staging-ios.py) requires an exact app match and an explicitly empty Apple build list before treating a record as new. The temporary staging app loses both production callback schemes. The verifier compares the export team and profile selection to the signed app, checks profile dates and confirms that the Apple signing certificate belongs to the profile and is in date. These controls were tested with fixtures. No staging IPA was signed.
+- [Staging checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48600942133) passed 11 native verifier tests, six staging client checks and 52 deletion and recovery tests. The [signing verifier](../../../scripts/verify-staging-ios.py) requires an exact app match and an explicitly empty Apple build list before treating a record as new. The temporary staging app loses both production callback schemes. The verifier compares the export team and profile selection to the signed app, checks profile dates and confirms that the Apple signing certificate belongs to the profile and is in date. That earlier run exercised the controls with fixtures before the signed export.
 - The [browser test](../../../scripts/test-staging-ios-browser.mjs) ran locally and in GitHub Actions in English and Spanish. It started with no signed-in session, rejected an unmarked user, verified a marked user, rejected the other language's confirmation word and confirmed cancellation made zero deletion calls. A simulated Auth failure removed the profile and left a session. A fresh browser page recovered that session. Only a new confirmation retried the deletion. The local session and owner draft cleared after an HTTP 403 logout response, while the ordinary storage key and a different user's draft remained intact. All requests ended in local handlers. Browser payload SHA-256 was `bc95fef9d33f7fd1513d911a9bf8e2822917bee4f3e3716836d57a7a4b442955`.
 - The [staging simulator job](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48600936360/job/149346829207) compiled, installed and launched the unsigned Release target on an iPhone SE (3rd generation), iOS 26.2, with Xcode 16.4. The test used the exact staging identifier, an inert key, a second local-only network policy and synthetic version 0.3.1 (282). It checked the staging display name, absence of URL registrations, checkout locks, executable, plist and all 134 Scripture assets. The app process remained alive for eight seconds. The native test did not exercise login, iPhone Keychain or a hosted session. The executable SHA-256 was `22d94437421eb3c31859ead91b5bcdaecfad8c3f4ff1df5d731dbee3c5819a0a`. The web payload SHA-256 matched across build, sync, package and installation at `19a61480f1c85bbcf741b9ea02e9262f7bcdaed5de2836ca4f2aae54b4686cd4`.
 
 The [original offline target](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48600936360/job/149346829411) also passed its install and launch regression. The [app and security checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48601415786) and [policy and recovery checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48601415733) passed again on the revision adding the registration lookup. Lint reported seven existing warnings and no errors.
 
-## Before internal testing
+## Physical iPhone checks still open
 
-1. Keep the existing production app, profiles and sessions intact. The staging project must keep its separate identity, storage prefix and restricted network policy.
-2. Add the existing client-side `SOLAPATH_STAGING_PUBLISHABLE_KEY` only to the dedicated staging group. The numeric ID must resolve to the exact staging bundle. The key must pass the pinned staging Auth check. Keep server credentials out of the group and app.
-3. Use the manual `solapath-ios-staging-recovery` export. Record the verified commit, build and IPA digest. This job has no upload step. Keep internal distribution separate from production.
-4. Before an iPhone test, prepare fresh disposable staging fixtures with the server-assigned `deletion-v1` marker, a reserved test email domain and incomplete setup. Match each profile's language to its sign-in choice. The staging client deliberately blocks profile writes. The prior temporary test users and fault injection were retired. A controlled interruption test requires a fresh staging-only failure condition and verified cleanup.
-5. On the iPhone, check the **SOLAPATH Staging** label alongside SOLAPATH. Use only the disposable account in the staging app. Confirm cancellation, interrupted deletion, force-close and relaunch, a fresh typed confirmation, successful sign-out and session clearance after reopening. Repeat in Spanish. Verify production links and the original session are unaffected. Record no passwords or tokens.
+The export workflow does not upload to TestFlight. Arrange internal distribution separately for the staging Apple ID. Before testing, verify the build number and **SOLAPATH Staging** label alongside the original app. Stop if the app or account identity differs. Leave the original installation and session intact.
+
+1. Start with isolated, empty staging and disabled billing and delivery. Prepare separate confirmed `@example.invalid` test accounts for English and Spanish with server-assigned `solapath_fixture=deletion-v1`, incomplete setup and matching profile languages. The staging client blocks profile writes. The [earlier operator](HOSTED-DELETION-2026-12-10.md) and its temporary holds were retired.
+2. For each account, sign in and open **Account options** or **Opciones de cuenta**. Confirm that the other language's word leaves deletion disabled and that canceling sends no request.
+3. Have the staging operator block only that test identity's Auth deletion. Enter `DELETE` in English or `ELIMINAR` in Spanish. Verify the profile removal message and a cleared field. Confirm one interrupted request, the missing profile and the retained Auth session before releasing the hold.
+4. Force-close and reopen. The same account must reach setup without creating a profile or sending another deletion request. Return to account options and confirm again from a blank field. Check for successful sign-out, no restored session after reopening and no effect on the original app or links.
+5. Reconcile both attempts for each account. The [native client](../../../src/lib/productionEngine.ts) sends the app version and build. The [automated exercise](../staging-deletion/exercise.ts) used a unique run marker instead. Track only the exact new test audit IDs in the isolated window, never select rows for cleanup by app version alone. Verify fixture, session and hold cleanup even on interruption. Record no passwords or tokens.
