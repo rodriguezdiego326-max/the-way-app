@@ -59,6 +59,10 @@ async function check(es) {
         if(url.origin!=='https://recovery.invalid' || request.headers.get('authorization')!=='Bearer '+token)
           return Response.json({error:'denied'},{status:403});
         if(request.method==='GET' && path==='/rest/v1/profiles') return Response.json([]);
+        // Startup also checks advisory activity and walk badges. The isolated
+        // client has no grants on those resources. Recovery must still work.
+        if(request.method==='GET' && ['/rest/v1/activity_notifications','/rest/v1/walks'].includes(path))
+          return Response.json({code:'42501',message:'access denied'},{status:403});
         if(request.method==='GET' && path==='/auth/v1/user') return Response.json(user);
         if(request.method==='POST' && path==='/functions/v1/delete-account') {
           if(!sessionStorage.failed) {
@@ -111,7 +115,8 @@ async function check(es) {
       assert.ok(count('/rest/v1/profiles')>=2);
       assert.equal(await page.evaluate(()=>localStorage.getItem('solapath_auth_sb-recovery-auth-token')),null);
       for(const [method,path] of events) {
-        assert.ok(['GET /rest/v1/profiles','GET /auth/v1/user','POST /functions/v1/delete-account','POST /auth/v1/logout'].includes(method+' '+path));
+        assert.ok(['GET /rest/v1/profiles','GET /rest/v1/activity_notifications','GET /rest/v1/walks',
+          'GET /auth/v1/user','POST /functions/v1/delete-account','POST /auth/v1/logout'].includes(method+' '+path));
       }
       assert.deepEqual(errors,[]);
       console.log(es?'Spanish':'English','mobile web cancellation, interrupted deletion, relaunch, explicit retry and sign-out passed');
