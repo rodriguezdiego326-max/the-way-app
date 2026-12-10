@@ -1,0 +1,50 @@
+{
+  "sourceCommit": "ce87063f20b9dd848898dd9e4218d5136a5aac70",
+  "phase": "signout",
+  "status": "passed",
+  "startedAtUtc": "2026-12-10T08:04:05.541Z",
+  "finishedAtUtc": "2026-12-10T08:04:06.921Z",
+  "reportValidated": true,
+  "report": {
+    "projectRef": "ovtkhdsvbkvqjbkujrqw",
+    "functionSlug": "subscription-staging-api",
+    "phase": "signout",
+    "accountKind": "ordinary",
+    "scope": "genuine_auth_and_disabled_candidate_only",
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false,
+    "fullAppDeletionQualified": false,
+    "passed": 4,
+    "total": 4,
+    "results": [
+      {
+        "name": "before_signout_disabled_status",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "handler",
+        "responseCode": "disabled"
+      },
+      {
+        "name": "signed_out_bearer_api_denied",
+        "pass": true,
+        "httpStatus": 401,
+        "layer": "handler",
+        "responseCode": "unauthorized"
+      },
+      {
+        "name": "signed_out_active_session_rpc_denied",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "postgrest",
+        "responseCode": "42501"
+      },
+      {
+        "name": "signed_out_refresh_denied",
+        "pass": true,
+        "httpStatus": 400,
+        "layer": "auth",
+        "responseCode": "refresh_token_not_found"
+      }
+    ]
+  }
+}

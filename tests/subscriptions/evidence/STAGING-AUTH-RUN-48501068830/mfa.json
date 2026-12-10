@@ -1,0 +1,65 @@
+{
+  "sourceCommit": "ce87063f20b9dd848898dd9e4218d5136a5aac70",
+  "phase": "mfa",
+  "status": "passed",
+  "startedAtUtc": "2026-12-10T08:04:03.224Z",
+  "finishedAtUtc": "2026-12-10T08:04:05.540Z",
+  "reportValidated": true,
+  "report": {
+    "projectRef": "ovtkhdsvbkvqjbkujrqw",
+    "functionSlug": "subscription-staging-api",
+    "phase": "mfa",
+    "accountKind": "ordinary",
+    "scope": "genuine_auth_and_disabled_candidate_only",
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false,
+    "fullAppDeletionQualified": false,
+    "enrollmentExceededDefaultLimit": true,
+    "passed": 6,
+    "total": 6,
+    "results": [
+      {
+        "name": "real_totp_aal2_session",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "auth",
+        "responseCode": null
+      },
+      {
+        "name": "aal2_disabled_status",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "handler",
+        "responseCode": "disabled"
+      },
+      {
+        "name": "server_owned_role_aal2",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "auth_or_transport",
+        "responseCode": null
+      },
+      {
+        "name": "owner_review_boundary_aal2",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "postgrest",
+        "responseCode": "42501"
+      },
+      {
+        "name": "server_owned_role_aal1",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "auth_or_transport",
+        "responseCode": null
+      },
+      {
+        "name": "owner_review_boundary_aal1",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "postgrest",
+        "responseCode": "42501"
+      }
+    ]
+  }
+}

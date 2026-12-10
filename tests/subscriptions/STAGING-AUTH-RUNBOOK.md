@@ -8,7 +8,27 @@ Live qualification requires separately captured results from the actual project.
 
 ## December 10, 2026 checkpoint
 
-**Latest: ordinary baseline 23/23 PASS. MFA incomplete; sign-out NOT RUN.**
+**All 33 ordinary staging authentication checks passed in a single run.**
+[Run 48501068830](evidence/STAGING-AUTH-RUN-48501068830/receipt.json) tested a new confirmed identity on the same synthetic
+address. The preflight found no earlier sign-in, prior identity, role markers,
+sessions, factors, households or admin assignments. The three database controls
+were off. The app and isolated security jobs also passed.
+
+| Phase | Result | Evidence |
+| --- | --- | --- |
+| [Baseline](evidence/STAGING-AUTH-RUN-48501068830/baseline.json) | 23/23 | Sign-in succeeded. Checkout remained disabled. Untrusted role metadata granted no owner access. |
+| [MFA](evidence/STAGING-AUTH-RUN-48501068830/mfa.json) | 6/6 | Real TOTP verification produced AAL2. Both AAL2 and retained AAL1 failed to access the owner review list as expected. |
+| [Sign-out](evidence/STAGING-AUTH-RUN-48501068830/signout.json) | 4/4 | After a positive control and local logout the API returned 401, the active-session check returned 403 and Auth rejected refresh with 400. |
+
+Supabase logged successful enrollment, challenge and verification, followed by
+HTTP 204 on logout. Independent reads found one verified challenge, zero sessions
+and zero unrevoked refresh tokens. Private runner files were removed. At that
+inspection the new disposable account and its verified MFA factor remained.
+Remove that account and the encrypted test secret after qualification and
+record the result separately.
+
+### Previous enrollment interruption
+
 The [isolated session cleanup](evidence/STAGING-AUTH-RUN-48498969727/receipt.json)
 returned HTTP 204, followed by an independent read showing zero sessions and
 zero factors. The synthetic metadata from the prior attempt remained.
@@ -24,19 +44,15 @@ disposable users. The independent read at 07:58 UTC confirmed zero Auth users,
 sessions and MFA factors, with no identity rows or active refresh tokens for
 either old account. The three database controls remained off.
 
-Create one new confirmed ordinary user. If reusing the replacement's synthetic
-address with the existing protected input, verify the account has a new identity
-and no stale metadata, sessions, factors, household or administrator association.
-Only the user enters credentials in protected forms. Remove the last disposable
-user and the repository secret at the end of qualification.
-
 An offline reproduction found that an inline enrollment QR response over 64 KiB
 can interrupt the original runner after account enrollment. The hosted logs
 provided no response length. The revised runner permits up to 512 KiB only for
 a successful validated TOTP enrollment and keeps 64 KiB for all other responses.
 The MFA report records a boolean `enrollmentExceededDefaultLimit`, never a size
 or QR payload. An incomplete MFA phase may emit a fixed failure code instead of
-a generic error. No live result for this revision is claimed here.
+a generic error. The successful retry reported `enrollmentExceededDefaultLimit: true`.
+This confirms the new response exceeded the earlier bound. The previous failed
+response size remains unknown.
 
 ### Earlier attempts
 
@@ -72,7 +88,7 @@ recognizes that exact code with HTTP 401 only for `invalid_bearer` and reports
 `platform_auth_preflight`. This preserves the original failed run and its
 recorded layer. The live application and its authorization checks are unchanged.
 
-**MFA and sign-out did not run.** The runner removed its private files. The
+**MFA and sign-out did not run in that first attempt.** The runner removed its private files. The
 post-run aggregate inspection found one session and zero factors. The
 [pre-MFA reset procedure](#session-reset-before-mfa) below applies only to this
 interrupted ordinary account. All 37 full hosted scenarios remain unqualified.
@@ -291,8 +307,8 @@ fixture. Preserve the first run as evidence of the original change.
    only `run_staging_auth=true`. Start at baseline with fresh private state.
    Keep all prior results intact. A global reset contributes no qualification
    assertions and cannot satisfy the local sign-out, retained bearer, or refresh
-   checks. Complete final Dashboard cleanup of both disposable accounts and
-   remove the encrypted repository secret even if all 33 assertions pass.
+   checks. Complete Dashboard cleanup of remaining test accounts and remove the
+   encrypted repository secret even if all 33 assertions pass.
 
 ## Private inputs
 

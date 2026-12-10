@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "workflow": {
+    "runId": 48501068830,
+    "runAttempt": 1,
+    "runNumber": 148,
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48501068830",
+    "sourceCommit": "ce87063f20b9dd848898dd9e4218d5136a5aac70",
+    "branch": "codex/ios-subscription-release-integration",
+    "event": "workflow_dispatch",
+    "createdAtUtc": "2026-12-10T08:03:37Z",
+    "updatedAtUtc": "2026-12-10T08:04:54Z",
+    "conclusion": "success"
+  },
+  "jobs": [
+    {
+      "id": 148995238617,
+      "name": "isolated-security",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148995239109,
+      "name": "app-validation",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148995239223,
+      "name": "manual-staging-auth",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148995240297,
+      "name": "manual-staging-auth-session-reset",
+      "status": "completed",
+      "conclusion": "skipped"
+    }
+  ],
+  "artifact": {
+    "id": 16379742684,
+    "name": "staging-auth-sanitized-48501068830-1",
+    "sha256": "cb32512712bea0d9fc995888e1dc8ef3444251b88ca648c85b5ff8a29febca23",
+    "sizeInBytes": 3262,
+    "expiresAtUtc": "2026-12-17T08:04:07Z",
+    "downloadDigestVerified": true
+  },
+  "status": "passed",
+  "scope": "ordinary_baseline_mfa_signout_only",
+  "priorCleanupRecord": "STAGING-AUTH-CLEANUP-48499168009.json",
+  "preRunInventory": {
+    "lineages": 0,
+    "profiles": 0,
+    "appAdmins": 0,
+    "households": 0,
+    "daily_usage": 0,
+    "checkedAtUtc": "2026-12-10T08:02:49.052056+00:00",
+    "family_seats": 0,
+    "family_walks": 0,
+    "graceEnabled": false,
+    "observations": 0,
+    "refresh_jobs": 0,
+    "totalSessions": 0,
+    "family_members": 0,
+    "grace_evidence": 0,
+    "totalAuthUsers": 1,
+    "totalMfaFactors": 0,
+    "adult_review_audit": 0,
+    "family_invitations": 0,
+    "notification_inbox": 0,
+    "transaction_owners": 0,
+    "notification_review": 0,
+    "replacementSessions": 0,
+    "householdMemberships": 0,
+    "adult_review_requests": 0,
+    "replacementMfaFactors": 0,
+    "bannedReplacementUsers": 0,
+    "purchaseBindingEnabled": false,
+    "originalDisposableUsers": 0,
+    "family_adult_eligibility": 0,
+    "matchingReplacementUsers": 1,
+    "confirmedReplacementUsers": 1,
+    "featureEnforcementEnabled": false,
+    "interruptedFixtureMarkers": 0
+  },
+  "preRunIdentityChecks": {
+    "checkedAtUtc": "2026-12-10T08:02:50.534445+00:00",
+    "priorIdentityCount": 0,
+    "confirmedNewOrdinaryUsers": 1
+  },
+  "deployedFunctionsBeforeDispatch": [
+    {
+      "slug": "subscription-staging-api",
+      "version": 2,
+      "status": "ACTIVE",
+      "verify_jwt": true,
+      "ezbr_sha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91"
+    }
+  ],
+  "postRunInventory": {
+    "lineages": 0,
+    "profiles": 0,
+    "appAdmins": 0,
+    "households": 0,
+    "daily_usage": 0,
+    "checkedAtUtc": "2026-12-10T08:04:26.290195+00:00",
+    "family_seats": 0,
+    "family_walks": 0,
+    "graceEnabled": false,
+    "observations": 0,
+    "refresh_jobs": 0,
+    "totalSessions": 0,
+    "family_members": 0,
+    "grace_evidence": 0,
+    "totalAuthUsers": 1,
+    "totalMfaFactors": 1,
+    "adult_review_audit": 0,
+    "family_invitations": 0,
+    "notification_inbox": 0,
+    "transaction_owners": 0,
+    "notification_review": 0,
+    "replacementSessions": 0,
+    "householdMemberships": 0,
+    "adult_review_requests": 0,
+    "replacementMfaFactors": 1,
+    "bannedReplacementUsers": 0,
+    "purchaseBindingEnabled": false,
+    "originalDisposableUsers": 0,
+    "family_adult_eligibility": 0,
+    "matchingReplacementUsers": 1,
+    "confirmedReplacementUsers": 1,
+    "featureEnforcementEnabled": false,
+    "interruptedFixtureMarkers": 1
+  },
+  "independentMfaRead": {
+    "aal1": 0,
+    "aal2": 0,
+    "challenges": 1,
+    "verifiedTotp": 1,
+    "observedAtUtc": "2026-12-10T08:04:25.790623+00:00",
+    "unverifiedTotp": 0,
+    "verifiedChallenges": 1
+  },
+  "independentSessionRead": {
+    "checkedAtUtc": "2026-12-10T08:04:57.801449+00:00",
+    "totalAuthSessions": 0,
+    "newDisposableUsersOnly": 1,
+    "unrevokedRefreshTokens": 0
+  },
+  "independentAuthRequestCounts": {
+    "iso_timestamp_start": "2026-12-10T08:03:55Z",
+    "iso_timestamp_end": "2026-12-10T08:04:08Z",
+    "requests": [
+      {
+        "httpStatus": "200",
+        "n": 1,
+        "step": "challenge"
+      },
+      {
+        "httpStatus": "200",
+        "n": 1,
+        "step": "enroll"
+      },
+      {
+        "httpStatus": "204",
+        "n": 1,
+        "step": "logout"
+      },
+      {
+        "httpStatus": "200",
+        "n": 1,
+        "step": "verify"
+      }
+    ]
+  },
+  "outcome": {
+    "baselinePassed": 23,
+    "mfaPassed": 6,
+    "signoutPassed": 4,
+    "assertionsPassed": 33,
+    "assertionsPlanned": 33,
+    "phaseReportsValidated": true,
+    "realTotpAal2Confirmed": true,
+    "enrollmentExceededDefaultLimit": true,
+    "retainedBearerDeniedByHandler": true,
+    "sessionCheckDeniedAfterSignout": true,
+    "refreshTokenDenied": true,
+    "currentSessionSignoutVerified": true,
+    "privateFilesRemoved": true,
+    "testUserDeletionVerifiedAtRunEnd": false,
+    "repositorySecretRemovalVerifiedAtRunEnd": false
+  },
+  "interpretation": "The fresh enrollment exceeded 64 KiB and completed under the enrollment-only 512 KiB bound. The size of the earlier failed enrollment remains unknown. This run exercised an ordinary account at AAL1 and AAL2. Owner review was denied at both levels. The current session could no longer use the tested API, the active-session check or refresh after sign-out. The test account and verified factor remained at the post-run inspection.",
+  "limitations": {
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false,
+    "fullAppDeletionQualified": false,
+    "paidCheckoutQualified": false,
+    "fullHostedScenariosQualified": 0,
+    "fullHostedScenarioCount": 37
+  }
+}
