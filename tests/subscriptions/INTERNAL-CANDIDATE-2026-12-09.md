@@ -1,6 +1,6 @@
 # December 9 internal candidate: development closure
 
-The remaining offline Scripture development and source verification are complete for the candidate on `codex/ios-subscription-release-integration`. Production billing and both native checkout flags remain disabled. This is an internal candidate record, not a public-release decision.
+The Scripture text corrections and source verification recorded below are complete for the candidate on `codex/ios-subscription-release-integration`. Build 280 subsequently exposed an offline cold-start failure at the profile gate; device acceptance remains open. Production billing and both native checkout flags remain disabled. This is an internal candidate record, not a public-release decision.
 
 ## Changes ready for the next signed build
 
@@ -37,7 +37,7 @@ Use Codemagic workflow **SOLAPATH — Locked Subscription Release Candidate (Int
 
 The workflow now pins Node 22, runs converter/original-edition/reader tests, checks assets before and after the web build, stops on native sync failure, and checks copied and signed-IPA assets. Both native checkout compile flags must remain false and signed activation markers must not be true. Internal-only export and unique build-number checks remain required.
 
-This workspace has verified web compilation and Capacitor asset copying. It has **not** independently inspected a matching signed Xcode/IPA build. The owner subsequently reports **Build 280 installed**; its focused checks and source-identity limits are recorded in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md). The owner's prior 10/10 device passes remain valid evidence for the previous installation only.
+This workspace has verified web compilation and Capacitor asset copying. It has **not** independently inspected a matching signed Xcode/IPA build. The owner subsequently reports **Build 280 installed**, with checks **1–4 PASS and 5 FAIL**. Its Airplane Mode cold start stops at “Could not load your profile” before the Bible can open. The online portion of check 5 and conditional older-mark/unresolved-notice checks are not separately established. Repair verification and physical-device retest remain pending; no fix is marked verified. Full evidence and source-identity limits are recorded in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md). The owner's prior 10/10 device passes remain valid evidence for the previous installation only.
 
 ## Focused physical-device checks for the new candidate
 

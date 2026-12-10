@@ -3,7 +3,7 @@ Date: December 9, 2026, Central time.
 
 ## Current installation: Build 280
 
-The owner now reports **Build 280 installed**. Its focused device checks are pending in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md). The results below describe the previous installation and do not transfer to Build 280. The installed source commit and signed build evidence remain unverified.
+The owner reports **Build 280 installed**, with focused checks **1–4 PASS and 5 FAIL** in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md). The supplied Airplane Mode screenshot shows “Could not load your profile” and an unconfirmed profile status; the offline cold start is blocked before the Bible can open. The online portion of check 5 and the conditional older-mark/unresolved-notice branches of check 3 are not separately established. Build 280 has not passed the focused device gate. The [offline Bible repair](OFFLINE-BIBLE-RECOVERY.md) is prepared and locally validated; its signed build and physical-device retest remain pending. Both checkout locks remain in place. The results below describe the previous installation and do not transfer to Build 280. The installed source commit and signed build evidence remain unverified.
 
 ## Previous installation
 

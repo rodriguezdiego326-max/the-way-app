@@ -335,6 +335,8 @@ workflows:
           python3 scripts/test-web-conversion.py
           python3 scripts/verify-scripture-editions.py
           node --test scripts/test-bible-provider-identity.mjs scripts/test-scripture-status.mjs scripts/test-scripture-headings.mjs scripts/test-scripture-mark-alignment.mjs
+          node --test scripts/test-offline-bible.mjs
+          node scripts/test-auth-entry-recovery.mjs
           node scripts/verify-scripture-assets.mjs
       - name: Encoder transport regression
         script: |

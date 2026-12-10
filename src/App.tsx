@@ -23,6 +23,7 @@ import ReachScreen from '@/screens/ReachScreen';
 import LibrarySearchScreen from '@/screens/LibrarySearchScreen';
 import { isDevOverlayType } from '@/lib/devOverlayTypes';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import OfflineReadingBoundary from '@/components/OfflineReadingBoundary';
 import WelcomeScreen from '@/components/WelcomeScreen';
 import BrandMark from '@/components/BrandMark';
 import type { BibleTranslation } from '@/lib/bibleTypes';
@@ -195,7 +196,7 @@ export type Overlay =
   | { type: 'phase11_tests' }
   | { type: 'mobile_build_guide' };
 
-function AppContent() {
+function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) {
   const { language, setLanguage } = useLanguage();
   const [appState, setAppState] = useState<AppState>('splash');
   const [activeTab, setActiveTab] = useState<Tab>('today');
@@ -326,9 +327,15 @@ function AppContent() {
   }, [appState, profile, profileLoading, profileLoadError, profileLanguageError, session, loadProfile]);
 
   useEffect(() => {
+    let active = true;
     supabase.auth.getSession().then(({ data: { session: s } }) => {
+      if (!active) return;
       setSession(s as typeof session);
       setAuthLoading(false);
+    }).catch(() => {
+      // Keep the public offline reader reachable if stored-session recovery fails.
+      // This does not sign out, synthesize a profile, or complete onboarding.
+      if (active) setAuthLoading(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'SIGNED_OUT' || !s) {
@@ -352,6 +359,7 @@ function AppContent() {
       setSession(s as typeof session);
     });
     return () => {
+      active = false;
       authGenerationRef.current++;
       sub.subscription.unsubscribe();
     };
@@ -581,13 +589,16 @@ function AppContent() {
           </div>
           <h1 className="font-serif text-3xl text-ivory-50 tracking-tight mb-2">SOLAPATH</h1>
           <p className="text-ivory-500 text-sm">Loading...</p>
+          <button type="button" className="btn-secondary mt-6" onClick={onReadOfflineBible}>
+            {language === 'es' ? 'Leer la Biblia sin conexión' : 'Read Bible offline'}
+          </button>
         </div>
       </ErrorBoundary>
     );
   }
 
   if (!session) {
-    return <WelcomeScreen onAuthed={loadProfile} />;
+    return <WelcomeScreen onAuthed={loadProfile} onReadOfflineBible={onReadOfflineBible} />;
   }
 
   if (profileLoadError && !profile) {
@@ -595,6 +606,7 @@ function AppContent() {
       <h1 className="font-serif text-2xl text-ivory-50">{language === 'es' ? 'No se pudo cargar tu perfil' : 'Could not load your profile'}</h1>
       <p role="alert" className="text-ivory-400 text-sm text-center">{language === 'es' ? 'No se ha confirmado el estado de tu perfil. Verifica tu conexión e inténtalo de nuevo.' : 'Your profile status could not be confirmed. Check your connection and try again.'}</p>
       <button type="button" className="btn-primary w-full" disabled={profileLoading} onClick={() => void loadProfile()}>{language === 'es' ? 'Reintentar' : 'Try again'}</button>
+      <button type="button" className="btn-secondary w-full" onClick={onReadOfflineBible}>{language === 'es' ? 'Leer la Biblia sin conexión' : 'Read Bible offline'}</button>
       <button type="button" className="btn-secondary w-full" onClick={() => void handleSignOut()}>{language === 'es' ? 'Cerrar sesión' : 'Sign out'}</button>
     </div>;
   }
@@ -604,6 +616,7 @@ function AppContent() {
       <h1 className="font-serif text-2xl text-ivory-50">{language === 'es' ? 'No se pudo guardar el idioma' : 'Could not save your language'}</h1>
       <p role="alert" className="text-ivory-400 text-sm text-center">{language === 'es' ? 'Tu cuenta está segura. Intenta guardar de nuevo el idioma seleccionado antes de continuar.' : 'Your account is secure. Retry saving your selected language before continuing.'}</p>
       <button type="button" className="btn-primary w-full" onClick={() => { setProfileLanguageError(false); void loadProfile(); }}>{language === 'es' ? 'Reintentar' : 'Try again'}</button>
+      <button type="button" className="btn-secondary w-full" onClick={onReadOfflineBible}>{language === 'es' ? 'Leer la Biblia sin conexión' : 'Read Bible offline'}</button>
       <button type="button" className="btn-secondary w-full" onClick={() => void handleSignOut()}>{language === 'es' ? 'Cerrar sesión' : 'Sign out'}</button>
     </div>;
   }
@@ -1272,7 +1285,7 @@ function AppContent() {
 export default function App() {
   return (
     <LanguageProvider>
-      <AppContent />
+      <OfflineReadingBoundary renderApp={(onReadOfflineBible) => <AppContent onReadOfflineBible={onReadOfflineBible} />} />
     </LanguageProvider>
   );
 }

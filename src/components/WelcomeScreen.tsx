@@ -7,6 +7,7 @@ import { selectWelcomeLanguage } from '@/lib/signInLanguage';
 
 interface WelcomeScreenProps {
   onAuthed: () => void;
+  onReadOfflineBible?: () => void;
 }
 
 function PrivacyPolicyLink() {
@@ -25,7 +26,7 @@ function PrivacyPolicyLink() {
 
 type AuthMode = 'signin' | 'signup';
 
-export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
+export default function WelcomeScreen({ onAuthed, onReadOfflineBible }: WelcomeScreenProps) {
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const { language, setLanguage } = useLanguage();
   function chooseLanguage(next: AppLanguage) {
@@ -83,6 +84,9 @@ export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
               <p className="text-ivory-500 text-sm">{language === 'es' ? 'Escritura para el camino por delante.' : 'Scripture for the road ahead.'}</p>
             </div>
             <AuthForm initialMode={authMode} onAuthed={onAuthed} />
+            {onReadOfflineBible && <button type="button" className="btn-secondary w-full mt-4" onClick={onReadOfflineBible}>
+              {language === 'es' ? 'Leer la Biblia sin conexión' : 'Read Bible offline'}
+            </button>}
             <PrivacyPolicyLink />
           </div>
         </div>
@@ -129,6 +133,9 @@ export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
             >
               {language === 'es' ? 'Ya tengo una cuenta' : 'I Already Have an Account'}
             </button>
+            {onReadOfflineBible && <button type="button" className="btn-secondary w-full" onClick={onReadOfflineBible}>
+              {language === 'es' ? 'Leer la Biblia sin conexión' : 'Read Bible offline'}
+            </button>}
           </div>
           <PrivacyPolicyLink />
         </div>
