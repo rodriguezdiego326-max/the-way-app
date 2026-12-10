@@ -6,14 +6,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { validateConfig, PROJECT_REF, FUNCTION_SLUG } from './verify-subscription-staging-auth.mjs';
+import { validateConfig, PROJECT_REF, FUNCTION_SLUG, INVALID_JWT_FORMAT_CODE } from './verify-subscription-staging-auth.mjs';
 
 export const PHASE_ORDER = ['baseline', 'mfa', 'signout'];
 export const PRIVATE_DIRECTORY = 'solapath-staging-auth-private';
 export const EVIDENCE_DIRECTORY = 'solapath-staging-auth-evidence';
 const ROOT = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
 const HARNESS = join(ROOT, 'scripts/verify-subscription-staging-auth.mjs');
-const HARNESS_SHA256 = 'fc7a156128fc11fc3c1347a5d42f0c252a0ec17a00856333c01f9b5d9917d21d';
+const HARNESS_SHA256 = '4ba0c92dc9c54a00c802acdc975ee61c2d5ac4c1c63d619e87377414eecc8043';
 const REPOSITORY = 'rodriguezdiego326-max/the-way-app';
 const RELEASE_REF = 'refs/heads/codex/ios-subscription-release-integration';
 export const PHASE_CASES = {
@@ -99,7 +99,9 @@ export function sanitizePhaseReport(raw, phase) {
   const results = report.results.map((item, index) => {
     ensure(item && item.name === names[index] && typeof item.pass === 'boolean' &&
       (item.httpStatus === null || (Number.isInteger(item.httpStatus) && item.httpStatus >= 100 && item.httpStatus <= 599)) &&
-      LAYERS.has(item.layer) && CODES.has(item.responseCode));
+      ((LAYERS.has(item.layer) && CODES.has(item.responseCode)) ||
+        (item.name === 'invalid_bearer' && item.httpStatus === 401 &&
+          item.layer === 'platform_auth_preflight' && item.responseCode === INVALID_JWT_FORMAT_CODE)));
     return { name: names[index], pass: item.pass, httpStatus: item.httpStatus,
       layer: item.layer, responseCode: item.responseCode };
   });

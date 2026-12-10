@@ -6,41 +6,44 @@ the installed, pinned `@supabase/supabase-js@2.57.4` client. Its offline guard
 tests use explicit mock responses and provide **no hosted Auth/MFA PASS**.
 Live qualification requires separately captured results from the actual project.
 
-**Current readiness — December 10, 2026:** the existing staging API version 2
-has passed the six bounded live startup/anonymous checks. Its 12 returned source
-files match the reviewed 14-file, frozen-lock CI package; the two files omitted
-by provider readback remain explicitly identified in the
+## December 10, 2026 checkpoint
+
+**The first genuine ordinary baseline passed 22 of 23 checks and failed overall.**
+The staging API version 2 passed the six earlier live startup and anonymous
+checks. Its 12 returned source files match the reviewed 14-file CI package.
+The two files omitted by provider readback remain identified in the
 [version 2 qualification receipt](evidence/STAGING-API-V2-QUALIFICATION-2026-12-10.json).
 The [Auth preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json)
-records the earlier non-delivering settings and empty fixture. The user has
-since created one confirmed ordinary disposable account and saved the encrypted
-repository secret; its value was not read. [Manual run 48494210958](evidence/STAGING-AUTH-RUN-48494210958/receipt.json)
-stopped during configuration parsing/validation, before any Auth child started.
-All three phases remain **NOT RUN**. Temporary runner files were removed;
-fresh aggregate inspection still found one user, zero sessions, zero factors,
-and the three database controls OFF. The subsequent
+records the original settings inspection and empty fixture.
+
+[Manual run 48494210958](evidence/STAGING-AUTH-RUN-48494210958/receipt.json)
+stopped during configuration preparation, before any Auth child started.
+Temporary runner files were removed. The aggregate inspection found one user,
+zero sessions, zero factors, and the three database controls OFF. The subsequent
 [diagnostic run 48495028395](evidence/STAGING-AUTH-RUN-48495028395/receipt.json)
-reports `strong_synthetic_password_required`. This fixed code means the
-password field is not a string of 20–256 characters; it does not disclose its
-value or exact length, or establish a password mismatch. No Auth child ran.
+reported `strong_synthetic_password_required` before all three phases. The user
+confirmed the original account's password was below the minimum. Following the
+[replacement-account handoff](evidence/STAGING-AUTH-CREDENTIAL-CORRECTION-2026-12-10.json),
+the user created the confirmed replacement and updated GitHub's encrypted
+configuration. Both disposable accounts require final cleanup.
 
-Correct the encrypted JSON through GitHub's supported secret-edit form. Use the
-exact password of the disposable Supabase account as a string of 20–256
-characters. If that account's actual password is shorter, correct the account
-through supported controls as well; editing only GitHub does not change the
-account's password. New credential entry requires user control. Keep the
-observed preflight timestamp unchanged unless a new settings inspection occurs.
+[Run 48497165971](evidence/STAGING-AUTH-RUN-48497165971/receipt.json), source
+`e136838e0735d6f9c526f0a840438b601bdbb73f`, completed the ordinary baseline.
+Real password sign-in at AAL1, disabled checkout, the ordinary role and review
+boundaries before and after the metadata update, Family denials, absent-row
+revocation, and both direct privileged RPC denials passed. Only `invalid_bearer`
+failed. The malformed token received HTTP 401, recorded as `auth_or_transport`
+with no recognized code. The earlier anonymous probe checked only its HTTP
+status. A separate reproduction with the same dummy token identified the
+platform's `UNAUTHORIZED_INVALID_JWT_FORMAT` response. The updated harness
+recognizes that exact code with HTTP 401 only for `invalid_bearer` and reports
+`platform_auth_preflight`. This preserves the original failed run and its
+recorded layer. The live application and its authorization checks are unchanged.
 
-The user subsequently confirmed the actual test-account password is below the
-required minimum. The observed Dashboard provides email recovery but no direct
-password-edit control. A [replacement-account handoff](evidence/STAGING-AUTH-CREDENTIAL-CORRECTION-2026-12-10.json)
-now has the supported Create new user form prepared with Auto confirm checked,
-and the GitHub template updated to that replacement's synthetic email. Neither
-form has been submitted. The user must enter the same new 20–256-character
-password in both forms. The prior fixture remains untouched pending cleanup;
-expect two disposable Auth users after creation but run only the replacement
-ordinary account. Verify zero sessions/factors/admins and the three controls OFF
-before dispatch. Final cleanup must cover both disposable users and the secret.
+**MFA and sign-out did not run.** The runner removed its private files. The
+post-run aggregate inspection found one session and zero factors. The
+[pre-MFA reset procedure](#session-reset-before-mfa) below applies only to this
+interrupted ordinary account. All 37 full hosted scenarios remain unqualified.
 
 ## Supported route and scope
 
@@ -78,9 +81,10 @@ zero-matching-row update for that request.
    can otherwise send when a verification method is added/removed. A newly
    created project alone is not proof that notifications/hooks remain off.
    The preparation observations are recorded in
-   [STAGING-AUTH-PREFLIGHT-2026-12-09.json](evidence/STAGING-AUTH-PREFLIGHT-2026-12-09.json).
-3. Create one ordinary synthetic user with a random password of at least
-   20 characters. Use an address matching
+   [the December 9 preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-09.json)
+   and [the December 10 inspection](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json).
+3. Create one ordinary synthetic user with a random password of 20–256
+   characters. Use an address matching
    `solapath-qualification-<random-lowercase-suffix>@example.invalid`.
    An optional separate `owner` user requires a real profile and an active
    `private.app_admins` APP_OWNER row inserted by the trusted operator. The
@@ -113,12 +117,12 @@ needed to run the offline guard tests.
 The existing `ios-build220-validation.yml` workflow is registered on the
 repository's default branch. Its release-branch version adds a separate Auth job
 behind `workflow_dispatch`, the exact repository/release ref, and the explicit
-`run_staging_auth=true` input. That input defaults to false. Push and pull-request
-events cannot enter the Auth job. Existing app/security jobs retain their normal
-behavior and may also run during a manual dispatch.
+`run_staging_auth=true` input. The separate session reset uses
+`reset_staging_auth_sessions=true`. Both inputs default to false. Select only
+one per manual dispatch. Push and pull-request events cannot enter either
+protected job. Existing app/security jobs may also run during a manual dispatch.
 
-This is a **prepared route**, not evidence that credentials were configured or
-that genuine Auth passed. Before dispatch, verify the deployed locked staging API
+Before dispatch, verify the deployed locked staging API
 is healthy and record its package digest/version separately. The workflow does
 not deploy or independently attest to that deployment. Review the exact source
 SHA to be run; the selected release branch must still point to it. Checkout uses
@@ -141,11 +145,13 @@ The preparation does not authorize running an arbitrary future revision.
    and secret through the same protected UI if it has become stale.
 4. Open the registered **iOS Build 220 candidate validation** workflow, choose
    `codex/ios-subscription-release-integration`, verify its reviewed source SHA,
-   explicitly enable `run_staging_auth`, and dispatch manually.
-5. Review the separate Auth job and its sanitized artifact. Afterward, delete the
-   disposable Auth user through the staging Dashboard and verify removal of its
-   native sessions/factors and any matching synthetic profile. Remove the
-   repository secret when the qualification attempt is finished.
+   enable only `run_staging_auth`, leave `reset_staging_auth_sessions` false,
+   and dispatch manually.
+5. Review the separate Auth job and its sanitized artifact. A complete ordinary
+   pass requires 23 baseline, 6 MFA, and 4 sign-out assertions in one run.
+   At the end of qualification, delete both disposable users through the staging
+   Dashboard. Verify removal of native sessions, factors, and any matching
+   synthetic profiles. Remove the encrypted repository secret through GitHub.
 
 [GitHub documents repository-secret entry](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
 under Settings → Secrets and variables → Actions. Its
@@ -186,15 +192,14 @@ an active session. Every report retains
 `dashboardUserDeletionVerified:false`; a verified current-session sign-out
 does not change those fields.
 
-The CI state is deliberately not retained, so an interrupted CI run cannot resume
-the local ban/delete sequence. If a run reached an Auth child, clean up the old
-fixture and prepare a new one before another attempt. A configuration-only block
-may reuse the untouched disposable fixture only when the sanitized report shows
-`authPhaseAttempted:false` and a fresh aggregate inspection confirms no sessions
-or MFA factors. This exception does not apply to a partial Auth run. If the
-runner stops before a cleanup receipt is produced,
-local cleanup is unverified; do not infer it from a phase PASS. A repository
-secret persists until the user removes it through GitHub's supported controls.
+CI discards private state, so an interrupted CI run cannot resume the local
+ban/delete sequence. A configuration-only block may reuse an untouched fixture
+when the sanitized report shows `authPhaseAttempted:false` and a fresh aggregate
+inspection confirms zero sessions and factors. The interrupted baseline described
+below has a separate recovery procedure. For other failed Auth attempts, clean
+up the old fixture and prepare a new one. If the runner stops before producing
+a cleanup receipt, local cleanup remains unverified. A repository secret persists
+until removed through GitHub's supported controls.
 
 Configuration diagnostics use fixed, allowlisted codes for missing/invalid JSON,
 target/schema/preflight/account validation, and the password-strength guard.
@@ -202,6 +207,57 @@ Unknown failures use a generic code. No diagnostic includes a supplied value,
 password length, account identifier, JSON parser message, or raw exception.
 Correct protected input through the supported secret-entry UI; never weaken a
 validation rule to make an invalid configuration run.
+
+### Session reset before MFA
+
+Use this recovery only for the confirmed replacement ordinary account from
+[run 48497165971](evidence/STAGING-AUTH-RUN-48497165971/receipt.json). The
+baseline wrote untrusted metadata claiming `APP_OWNER`, a Family plan, and adult
+eligibility. The server still reported no administrator role and denied owner
+review. Global sign-out leaves those metadata values in place. A later baseline
+on this account therefore repeats the metadata update against an already altered
+fixture. Preserve the first run as evidence of the original change.
+
+1. Check the failed baseline's sanitized report and cleanup receipt. It must
+   show a complete validated baseline with only the malformed-bearer assertion
+   failed, `mfaPhaseAttempted:false`, and both later phases `not_run`. Verify the
+   protected configuration still targets the same replacement account. Confirm
+   the staging project, disabled controls and current Auth preflight. Keep the
+   observed `checkedAt` unchanged unless the settings are inspected again.
+2. Independently inspect staging before reset. Confirm only the two expected
+   disposable users, one session belonging to the replacement, zero MFA factors,
+   no profiles, app admins, households or memberships, and all three database
+   controls OFF. If MFA was attempted, a factor exists, or the interrupted
+   account cannot be identified confidently, stop this recovery path. Use
+   Dashboard cleanup and a fresh disposable account for the next full run.
+3. In **iOS Build 220 candidate validation**, select the reviewed release branch
+   and SHA. Use a separate `workflow_dispatch` with only
+   `reset_staging_auth_sessions=true`. Leave `run_staging_auth=false`. The
+   `manual-staging-auth-session-reset` job signs in with the same ordinary
+   account. It verifies the AAL1 subject and email with Auth, checks the three
+   metadata markers, confirms there are no factors including unverified ones,
+   and requires both the administrator role and self-review RPCs to return null.
+   It then requests `signOut({ scope: 'global' })` for that account's sessions.
+   The job keeps credentials and state in memory and uses the user's own
+   session. It performs no metadata updates or direct Auth table writes.
+4. Review `run-summary.json` and `cleanup.json` in
+   `staging-auth-session-reset-sanitized-<run_id>-<run_attempt>`. Require
+   `accepted_pending_independent_inventory`, `globalSignoutAccepted:true` and
+   an actual HTTP 2xx `globalSignoutHttpStatus` from the native logout request.
+   The client can suppress some logout errors. The receipt deliberately retains
+   `sessionRemovalVerified:false`. Independently inspect staging even if the
+   reset is blocked, since the reset sign-in can create another session.
+   Verify **zero sessions and zero factors** with the same two users, no
+   profiles, admins, households or memberships, and all three controls OFF.
+   Record the observed time and aggregate counts. If
+   either check fails or cannot be verified, clean up the fixture through the
+   Dashboard and start with a new disposable user.
+5. After both checks pass, dispatch the reviewed qualification separately with
+   only `run_staging_auth=true`. Start at baseline with fresh private state.
+   Keep all prior results intact. A global reset contributes no qualification
+   assertions and cannot satisfy the local sign-out, retained bearer, or refresh
+   checks. Complete final Dashboard cleanup of both disposable accounts and
+   remove the encrypted repository secret even if all 33 assertions pass.
 
 ## Private inputs
 
@@ -306,15 +362,17 @@ not identify whether Auth getUser or the database session bridge rejected first.
   An expired bearer blocks the phase; it cannot count as a revoked/banned/deleted
   session PASS. A fresh prepare phase is required before repeating a Dashboard
   action. The configured AAL1-to-MFA time limit also applies; perform MFA promptly.
-- If sign-out succeeded but a later check failed transiently, rerun `signout`
+- In a local run with retained private state, if sign-out succeeded but a later
+  check failed transiently, rerun `signout`
   while the saved bearer is still unexpired. The saved post-logout checkpoint
   skips restoring an active session and repeats only the rejection checks.
 - A failed initial baseline may leave a real session and synthetic metadata;
   a failed MFA phase may leave an enrolled factor. Neither is a qualification
-  PASS. The state file preserves the fixture identity/factor for cleanup. Do not
-  force a stage marker or forge a token to continue. Resolve the failure, remove
-  the affected synthetic user using the Dashboard, and restart with a new user
-  and state file if the initial phase cannot complete.
+  PASS. A locally retained state file preserves the fixture identity and factor
+  for cleanup. Do not force a stage marker or forge a token to continue. Except
+  for the [documented pre-MFA interruption](#session-reset-before-mfa), resolve
+  the failure, remove the affected synthetic user using the Dashboard, and
+  restart with a new user and state file if the initial phase cannot complete.
 - Ban/deletion phases retain their pending marker after an unsuccessful check.
   Verify the intended Dashboard action and rerun while the bearer is unexpired.
   If the prepare phase itself fails its positive disabled-status control, its
@@ -342,7 +400,9 @@ are therefore part of the acceptance criteria. [TOTP enrollment](https://supabas
 is initially unverified; verification promotes the current session to AAL2 and
 logs out other sessions.
 
-These phases provide partial A-01/A-02/A-03/A-04/A-05/A-06/A-07/A-14 evidence.
+The baseline provides partial A-01/A-02/A-04/A-05/A-06/A-07/A-13/A-14 evidence.
+The A-13 check covers only an empty self-review read. MFA adds the ordinary
+AAL2 role boundary to A-14. Verified sign-out adds the current-session case to A-03.
 They do not qualify genuine expired-token handling, cross-account session pairing,
 outage injection, paid lifecycle, real Family consent/revocation,
 adult attestation, notifications/workers, full app deletion/export, recovery,

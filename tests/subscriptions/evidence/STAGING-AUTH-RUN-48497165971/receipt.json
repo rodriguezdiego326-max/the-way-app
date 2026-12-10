@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "workflow": {
+    "runId": 48497165971,
+    "runAttempt": 1,
+    "runNumber": 145,
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48497165971",
+    "sourceCommit": "e136838e0735d6f9c526f0a840438b601bdbb73f",
+    "branch": "codex/ios-subscription-release-integration",
+    "event": "workflow_dispatch",
+    "createdAtUtc": "2026-12-10T07:37:01Z",
+    "updatedAtUtc": "2026-12-10T07:38:35Z",
+    "conclusion": "failure"
+  },
+  "jobs": [
+    {
+      "id": 148982202707,
+      "name": "isolated-security",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148982203018,
+      "name": "app-validation",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148982203374,
+      "name": "manual-staging-auth",
+      "status": "completed",
+      "conclusion": "failure"
+    }
+  ],
+  "artifact": {
+    "id": 16376369315,
+    "name": "staging-auth-sanitized-48497165971-1",
+    "sha256": "1706185bdd51b16e47ee9cdf82f775b862665dbc1d6600eba58d02ca29b505db",
+    "sizeInBytes": 1928,
+    "expiresAtUtc": "2026-12-17T07:37:20Z",
+    "downloadDigestVerified": true
+  },
+  "status": "baseline_failed_invalid_bearer_response_not_recognized",
+  "scope": "manual_ordinary_baseline_mfa_signout_attempt",
+  "preRunInventory": {
+    "profiles": 0,
+    "appAdmins": 0,
+    "households": 0,
+    "checkedAtUtc": "2026-12-10T07:35:47.545105+00:00",
+    "graceEnabled": false,
+    "totalSessions": 0,
+    "totalAuthUsers": 2,
+    "totalMfaFactors": 0,
+    "householdMemberships": 0,
+    "bannedReplacementUsers": 0,
+    "purchaseBindingEnabled": false,
+    "matchingReplacementUsers": 1,
+    "confirmedReplacementUsers": 1,
+    "featureEnforcementEnabled": false
+  },
+  "postRunInventory": {
+    "profiles": 0,
+    "appAdmins": 0,
+    "households": 0,
+    "checkedAtUtc": "2026-12-10T07:39:40.950183+00:00",
+    "graceEnabled": false,
+    "totalSessions": 1,
+    "totalAuthUsers": 2,
+    "totalMfaFactors": 0,
+    "replacementSessions": 1,
+    "householdMemberships": 0,
+    "purchaseBindingEnabled": false,
+    "featureEnforcementEnabled": false
+  },
+  "outcome": {
+    "plannedAssertions": 33,
+    "assertionsExecuted": 23,
+    "passed": 22,
+    "failed": 1,
+    "failedCase": "invalid_bearer",
+    "failedHttpStatus": 401,
+    "originalResponseCode": null,
+    "authPhaseAttempted": true,
+    "realPasswordSignInVerified": true,
+    "mfaPhaseAttempted": false,
+    "currentSessionSignoutVerified": false,
+    "privateFilesRemoved": true,
+    "requiresDashboardUserCleanup": true,
+    "dashboardUserDeletionVerified": false,
+    "repositorySecretRemovalVerified": false,
+    "secretValueRead": false
+  },
+  "independentReproduction": {
+    "checkedAtUtc": "2026-12-10T07:40:02.379Z",
+    "requestKind": "fixed_invalid_bearer_only",
+    "realCredentialUsed": false,
+    "httpStatus": 401,
+    "contentType": "application/json",
+    "bodySha256": "f0179cb588994d69ccbe4cad42f6950e1be6686ad5675888b892fefa14c3f3fe",
+    "responseCode": "UNAUTHORIZED_INVALID_JWT_FORMAT",
+    "interpretation": "A separate malformed bearer received the platform format denial. The original sanitized result does not contain the raw body; its failure is preserved."
+  },
+  "remediation": "Accept this exact code with HTTP 401 only for invalid_bearer. Do not use that outcome for retained credentials. Recover the single pre-MFA session separately before another attempt. The synthetic metadata was already set; it never granted administrator access.",
+  "limitations": {
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false,
+    "fullAppDeletionQualified": false,
+    "fullHostedScenariosQualified": 0,
+    "fullHostedScenarioCount": 37
+  }
+}

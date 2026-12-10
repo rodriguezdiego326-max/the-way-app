@@ -90,6 +90,20 @@ test('report sanitizer strips extra data and rejects foreign identities, phases 
   }
   assert.throws(() => sanitizePhaseReport(JSON.stringify(report('mfa')), 'baseline'));
 });
+test('the platform JWT-format pair only applies to the malformed token at HTTP 401', () => {
+  const expected = { httpStatus: 401, layer: 'platform_auth_preflight', responseCode: 'UNAUTHORIZED_INVALID_JWT_FORMAT' };
+  const sanitize = (phase, name, overrides = {}) => {
+    const raw = report(phase);
+    Object.assign(raw.results.find((item) => item.name === name), expected, overrides);
+    return sanitizePhaseReport(JSON.stringify(raw), phase);
+  };
+  assert.deepEqual(sanitize('baseline', 'invalid_bearer').results.find((item) => item.name === 'invalid_bearer'),
+    { name: 'invalid_bearer', pass: true, ...expected });
+  for (const change of [{ httpStatus: 200 }, { httpStatus: 403 }, { layer: 'handler' }, { responseCode: null }])
+    assert.throws(() => sanitize('baseline', 'invalid_bearer', change));
+  assert.throws(() => sanitize('baseline', 'missing_bearer'));
+  assert.throws(() => sanitize('signout', 'signed_out_bearer_api_denied'));
+});
 test('successful offline phase model runs only ordinary baseline/MFA/signout and removes private state', (t) => {
   const folder = temporary(t);
   const env = context(folder);

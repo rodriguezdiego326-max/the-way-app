@@ -16,6 +16,7 @@ export const PROJECT_REF = 'ovtkhdsvbkvqjbkujrqw';
 export const ORIGIN = 'https://' + PROJECT_REF + '.supabase.co';
 export const FUNCTION_SLUG = 'subscription-staging-api';
 export const PHASES = ['baseline', 'mfa', 'signout', 'prepare-ban', 'check-ban', 'prepare-delete', 'check-delete'];
+export const INVALID_JWT_FORMAT_CODE = 'UNAUTHORIZED_INVALID_JWT_FORMAT';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_RESPONSE = 65536;
@@ -211,15 +212,23 @@ export function checkResponse(response, expected) {
       response.body.status === 'disabled' && response.body.checkoutEnabled === false)) &&
     (expected.resultFalse !== true || (response.body?.status === 'ok' && response.body.result === false));
 }
+// A platform format rejection is valid only for the deliberately malformed
+// bearer case. Retained genuine sessions still require the handler's denial.
+export function invalidBearerDenied(response) {
+  return response.httpStatus === 401 && (response.body?.status === 'unauthorized' ||
+    response.body?.code === 401 || response.body?.code === INVALID_JWT_FORMAT_CODE);
+}
 export function resultFor(name, response, pass) {
   const body = response?.body;
+  const platformPreflight = name === 'invalid_bearer' && response?.httpStatus === 401 &&
+    body?.code === INVALID_JWT_FORMAT_CODE;
   const handlerStatuses = ['disabled', 'unauthorized', 'invalid_request', 'too_large',
     'invalid_content_type', 'method_not_allowed', 'ok', 'unavailable', 'available'];
   return { name, pass: Boolean(pass), httpStatus: response?.httpStatus ?? null,
-    layer: handlerStatuses.includes(body?.status) ? 'handler' :
+    layer: platformPreflight ? 'platform_auth_preflight' : handlerStatuses.includes(body?.status) ? 'handler' :
       typeof body?.code === 'string' && /^(42501|PGRST[0-9]{3})$/.test(body.code) ? 'postgrest' :
       body?.code === 401 ? 'gateway' : 'auth_or_transport',
-    responseCode: handlerStatuses.includes(body?.status) ? body.status :
+    responseCode: platformPreflight ? INVALID_JWT_FORMAT_CODE : handlerStatuses.includes(body?.status) ? body.status :
       typeof body?.code === 'string' && /^(42501|PGRST[0-9]{3})$/.test(body.code) ? body.code : null };
 }
 
@@ -347,9 +356,9 @@ export async function runPhase(config, phase, alias, statePath, { fetchImpl = fe
     record('preflight_options', await api(state.accessToken, null, { method: 'OPTIONS' }), { httpStatus: 204 });
     record('unsupported_method', await api(state.accessToken, null, { method: 'GET' }),
       { httpStatus: 405, status: 'method_not_allowed' });
-    for (const [name, token] of [['missing_bearer', null], ['invalid_bearer', 'not-a-user-jwt']])
-      record(name, await api(token, { action: 'status' }), (r) => r.httpStatus === 401 &&
-        (r.body?.status === 'unauthorized' || r.body?.code === 401));
+    record('missing_bearer', await api(null, { action: 'status' }), (r) => r.httpStatus === 401 &&
+      (r.body?.status === 'unauthorized' || r.body?.code === 401));
+    record('invalid_bearer', await api('not-a-user-jwt', { action: 'status' }), invalidBearerDenied);
     record('content_type_rejected', await api(state.accessToken, { action: 'status' }, { contentType: 'text/plain' }),
       { httpStatus: 415, status: 'invalid_content_type' });
     record('malformed_json_rejected', await api(state.accessToken, null, { raw: '{' }),

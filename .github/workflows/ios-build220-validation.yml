@@ -21,6 +21,11 @@ on:
         type: boolean
         required: false
         default: false
+      reset_staging_auth_sessions:
+        description: 'Only sign out the interrupted ordinary pre-MFA test account globally; do not run Auth qualification'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -29,7 +34,8 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/codex/ios-subscription-release-integration' &&
       github.repository == 'rodriguezdiego326-max/the-way-app' &&
-      inputs.run_staging_auth == true
+      inputs.run_staging_auth == true &&
+      inputs.reset_staging_auth_sessions != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -95,6 +101,53 @@ jobs:
         with:
           name: staging-auth-sanitized-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/solapath-staging-auth-evidence/*.json
+          if-no-files-found: error
+          retention-days: 7
+  manual-staging-auth-session-reset:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/codex/ios-subscription-release-integration' &&
+      github.repository == 'rodriguezdiego326-max/the-way-app' &&
+      inputs.reset_staging_auth_sessions == true &&
+      inputs.run_staging_auth == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: solapath-staging-auth-ovtkhdsvbkvqjbkujrqw
+      cancel-in-progress: false
+    steps:
+      - name: Check out the exact reviewed dispatch commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install pinned client dependencies before exposing the test secret
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify reset and transport boundaries offline
+        run: node --test scripts/test-subscription-staging-auth.mjs scripts/test-reset-subscription-staging-auth-sessions-ci.mjs
+      - name: Only request global sign-out for the interrupted disposable account
+        env:
+          SOLAPATH_RESET_STAGING_AUTH_SESSIONS: ${{ inputs.reset_staging_auth_sessions }}
+          SOLAPATH_RUN_STAGING_AUTH: ${{ inputs.run_staging_auth }}
+          SOLAPATH_AUTH_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          SOLAPATH_STAGING_AUTH_CONFIG_JSON: ${{ secrets.SOLAPATH_STAGING_AUTH_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          node scripts/reset-subscription-staging-auth-sessions-ci.mjs
+      - name: Preserve only sanitized sign-out request and cleanup receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: staging-auth-session-reset-sanitized-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/solapath-staging-auth-session-reset-evidence/run-summary.json
+            ${{ runner.temp }}/solapath-staging-auth-session-reset-evidence/cleanup.json
           if-no-files-found: error
           retention-days: 7
   isolated-security:

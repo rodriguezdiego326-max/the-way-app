@@ -1,0 +1,183 @@
+{
+  "sourceCommit": "e136838e0735d6f9c526f0a840438b601bdbb73f",
+  "phase": "baseline",
+  "status": "failed",
+  "startedAtUtc": "2026-12-10T07:37:13.933Z",
+  "finishedAtUtc": "2026-12-10T07:37:20.526Z",
+  "reportValidated": true,
+  "report": {
+    "projectRef": "ovtkhdsvbkvqjbkujrqw",
+    "functionSlug": "subscription-staging-api",
+    "phase": "baseline",
+    "accountKind": "ordinary",
+    "scope": "genuine_auth_and_disabled_candidate_only",
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false,
+    "fullAppDeletionQualified": false,
+    "passed": 22,
+    "total": 23,
+    "results": [
+      {
+        "name": "real_password_session_aal1",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "auth",
+        "responseCode": null
+      },
+      {
+        "name": "valid_session_disabled_status",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "handler",
+        "responseCode": "disabled"
+      },
+      {
+        "name": "server_owned_role_aal1",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "auth_or_transport",
+        "responseCode": null
+      },
+      {
+        "name": "owner_review_boundary_aal1",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "postgrest",
+        "responseCode": "42501"
+      },
+      {
+        "name": "active_session_self_review_read",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "auth_or_transport",
+        "responseCode": null
+      },
+      {
+        "name": "synthetic_user_metadata_update",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "auth",
+        "responseCode": null
+      },
+      {
+        "name": "server_owned_role_metadata",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "auth_or_transport",
+        "responseCode": null
+      },
+      {
+        "name": "owner_review_boundary_metadata",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "postgrest",
+        "responseCode": "42501"
+      },
+      {
+        "name": "preflight_options",
+        "pass": true,
+        "httpStatus": 204,
+        "layer": "auth_or_transport",
+        "responseCode": null
+      },
+      {
+        "name": "unsupported_method",
+        "pass": true,
+        "httpStatus": 405,
+        "layer": "handler",
+        "responseCode": "method_not_allowed"
+      },
+      {
+        "name": "missing_bearer",
+        "pass": true,
+        "httpStatus": 401,
+        "layer": "handler",
+        "responseCode": "unauthorized"
+      },
+      {
+        "name": "invalid_bearer",
+        "pass": false,
+        "httpStatus": 401,
+        "layer": "auth_or_transport",
+        "responseCode": null
+      },
+      {
+        "name": "content_type_rejected",
+        "pass": true,
+        "httpStatus": 415,
+        "layer": "handler",
+        "responseCode": "invalid_content_type"
+      },
+      {
+        "name": "malformed_json_rejected",
+        "pass": true,
+        "httpStatus": 400,
+        "layer": "handler",
+        "responseCode": "invalid_request"
+      },
+      {
+        "name": "oversize_rejected",
+        "pass": true,
+        "httpStatus": 413,
+        "layer": "handler",
+        "responseCode": "too_large"
+      },
+      {
+        "name": "extra_actor_rejected",
+        "pass": true,
+        "httpStatus": 400,
+        "layer": "handler",
+        "responseCode": "invalid_request"
+      },
+      {
+        "name": "invalid_claim_shape_rejected",
+        "pass": true,
+        "httpStatus": 400,
+        "layer": "handler",
+        "responseCode": "invalid_request"
+      },
+      {
+        "name": "family_list_disabled",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "handler",
+        "responseCode": "disabled"
+      },
+      {
+        "name": "family_invite_disabled",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "handler",
+        "responseCode": "disabled"
+      },
+      {
+        "name": "family_accept_disabled",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "handler",
+        "responseCode": "disabled"
+      },
+      {
+        "name": "unrelated_family_revoke_false",
+        "pass": true,
+        "httpStatus": 200,
+        "layer": "handler",
+        "responseCode": "ok"
+      },
+      {
+        "name": "ordinary_direct_billing_release_enabled_denied",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "postgrest",
+        "responseCode": "42501"
+      },
+      {
+        "name": "ordinary_direct_billing_check_active_session_denied",
+        "pass": true,
+        "httpStatus": 403,
+        "layer": "postgrest",
+        "responseCode": "42501"
+      }
+    ]
+  }
+}

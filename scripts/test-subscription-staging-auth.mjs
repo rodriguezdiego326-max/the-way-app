@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { PROJECT_REF, ORIGIN, FUNCTION_SLUG, validateConfig, tokenClaims,
   readPrivateJson, writePrivateJson, validateRequest, guardedFetch, totp,
-  checkResponse, resultFor, runPhase } from './verify-subscription-staging-auth.mjs';
+  checkResponse, invalidBearerDenied, resultFor, runPhase } from './verify-subscription-staging-auth.mjs';
 
 const SUBJECT = '71000000-0000-4000-8000-000000000001';
 const SESSION = '71000000-0000-4000-8000-000000000002';
@@ -129,6 +129,28 @@ test('disabled/denial assertions cannot pass for empty 200s or unrelated 401s', 
   assert.equal(checkResponse({ httpStatus: 200, body: { status: 'ok', result: true } },
     { httpStatus: 200, resultFalse: true }), false);
 });
+test('malformed bearer permits only known 401 denials and exposes no platform message', () => {
+  const code = 'UNAUTHORIZED_INVALID_JWT_FORMAT';
+  const response = { httpStatus: 401, body: { code, message: 'Invalid JWT' } };
+  assert.equal(invalidBearerDenied(response), true);
+  for (const body of [{ status: 'unauthorized' }, { code: 401 }])
+    assert.equal(invalidBearerDenied({ httpStatus: 401, body }), true);
+  for (const body of [null, {}, { code: '401' }, { code: 'UNAUTHORIZED_INVALID_JWT' },
+    { code: code + '_OTHER' }, { code: password }, { message: 'Invalid JWT' }])
+    assert.equal(invalidBearerDenied({ httpStatus: 401, body }), false);
+  for (const httpStatus of [200, 403, 503])
+    assert.equal(invalidBearerDenied({ ...response, httpStatus }), false);
+  const withCanaries = { httpStatus: 401, body: { code, message: password, token: refreshToken, email } };
+  assert.deepEqual(resultFor('invalid_bearer', withCanaries, true), {
+    name: 'invalid_bearer', pass: true, httpStatus: 401, layer: 'platform_auth_preflight', responseCode: code,
+  });
+  for (const name of ['missing_bearer', 'signed_out_bearer_api_denied', 'banned_bearer_api_denied',
+    'deleted_bearer_api_denied']) {
+    assert.equal(resultFor(name, response, false).responseCode, null);
+    assert.equal(resultFor(name, response, false).layer, 'auth_or_transport');
+  }
+  assert.equal(checkResponse(response, { httpStatus: 401, status: 'unauthorized' }), false);
+});
 test('aggregate reports strip response data, tokens, identifiers and arbitrary messages', () => {
   const data = { status: 'unauthorized', access_token: jwt(), refresh_token: refreshToken,
     email, message: password, id: SUBJECT };
@@ -178,7 +200,9 @@ function mockPlatform() {
     assert.equal(path, '/functions/v1/' + FUNCTION_SLUG);
     if (init.method === 'OPTIONS') return new Response(null, { status: 204 });
     if (init.method === 'GET') return json({ status: 'method_not_allowed' }, 405);
-    if (!headers.get('Authorization') || headers.get('Authorization').endsWith('not-a-user-jwt') ||
+    if (headers.get('Authorization') === 'Bearer not-a-user-jwt')
+      return json({ code: 'UNAUTHORIZED_INVALID_JWT_FORMAT', message: 'Invalid JWT' }, 401);
+    if (!headers.get('Authorization') ||
       controls.revoked || controls.banned || controls.deleted) return json({ status: 'unauthorized' }, 401);
     if (headers.get('Content-Type') === 'text/plain') return json({ status: 'invalid_content_type' }, 415);
     if (init.body.length > 67584) return json({ status: 'too_large' }, 413);
@@ -201,6 +225,10 @@ test('offline phase model exercises native SDK, resume states and aggregate-only
     if (phase === 'check-delete') platform.controls.deleted = true;
     const report = await runPhase(config(), phase, 'ordinary', path, options);
     assert.equal(report.passed, report.total, 'offline model failed ' + phase);
+    if (phase === 'baseline') {
+      assert.equal(report.results.find((item) => item.name === 'invalid_bearer').layer, 'platform_auth_preflight');
+      assert.equal(report.results.find((item) => item.name === 'missing_bearer').layer, 'handler');
+    }
     assert.equal(report.fullStageAQualified, false);
     const output = JSON.stringify(report);
     for (const sensitive of [password, email, key, SUBJECT, SESSION, FACTOR, SECRET, refreshToken, jwt()])
@@ -209,6 +237,24 @@ test('offline phase model exercises native SDK, resume states and aggregate-only
   const state = JSON.parse(await readFile(path, 'utf8'));
   assert.equal(state.stage, 'delete_checked');
   assert.equal(platform.controls.requests > 0, true);
+});
+test('platform format rejection cannot prove missing-bearer denial or real signout', async (t) => {
+  const dir = await privateDir(t);
+  for (const phase of ['baseline', 'signout']) {
+    const path = join(dir, phase + '.json');
+    const platform = mockPlatform();
+    if (phase === 'signout')
+      await runPhase(config(), 'baseline', 'ordinary', path, { fetchImpl: platform.fetchImpl, now: () => NOW });
+    const fetchImpl = async (url, init) => {
+      if (url.pathname === '/functions/v1/' + FUNCTION_SLUG &&
+        (!new Headers(init.headers).has('Authorization') || platform.controls.revoked))
+        return Response.json({ code: 'UNAUTHORIZED_INVALID_JWT_FORMAT', message: 'Invalid JWT' }, { status: 401 });
+      return platform.fetchImpl(url, init);
+    };
+    const report = await runPhase(config(), phase, 'ordinary', path, { fetchImpl, now: () => NOW });
+    assert.deepEqual(report.results.filter((item) => !item.pass).map((item) => item.name),
+      [phase === 'baseline' ? 'missing_bearer' : 'signed_out_bearer_api_denied']);
+  }
 });
 test('expired retained bearer blocks before any revocation test request', async (t) => {
   const path = join(await privateDir(t), 'state.json');
