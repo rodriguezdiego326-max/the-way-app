@@ -57,6 +57,8 @@ jobs:
           tests/subscriptions/full-deletion-rpc.test.mjs
           tests/subscriptions/deletion-live-translation-blocker.test.mjs
           tests/subscriptions/deletion-handler-db.test.mjs
+          tests/subscriptions/deletion-session-guard.test.mjs
+          tests/subscriptions/staging-deletion/*.test.mjs
           tests/subscriptions/ledger-recovery.test.mjs
       - name: Exercise bilingual deletion recovery on the offline simulator web payload
         if: github.ref_name == 'codex/ios-subscription-release-integration'
@@ -72,6 +74,13 @@ jobs:
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
         with:
           deno-version: v2.9.9
+      - name: Assemble and typecheck the isolated deletion endpoints without deployment
+        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        run: |
+          set -euo pipefail
+          node tests/subscriptions/staging-deletion/build.mjs "$RUNNER_TEMP/rehearsal"
+          cd "$RUNNER_TEMP/rehearsal"
+          deno check --no-lock delete-account/index.ts staging-deletion-rehearsal/index.ts
       - name: Typecheck hosted Deno webhook without secrets or deployment
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
         run: deno check tests/subscriptions/hosted-sandbox/index.ts

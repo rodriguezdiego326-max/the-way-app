@@ -396,6 +396,16 @@ jobs:
           sha256sum "${migration[0]}" tests/subscriptions/staging-deletion-rollback.sql
           psql "$db" -Xq --single-transaction -v ON_ERROR_STOP=1 -f "${migration[0]}"
           psql "$db" -Xq -v ON_ERROR_STOP=1 -f tests/subscriptions/staging-deletion-rollback.sql
+          for action in prepare retire; do
+            sleep 1
+            (cd "$work" && supabase migration new "${action}_deletion_rehearsal")
+            generated=("$work"/supabase/migrations/*_${action}_deletion_rehearsal.sql)
+            test "${#generated[@]}" -eq 1
+            test -z "$(cat "${generated[0]}")"
+            cp "tests/subscriptions/staging-deletion/$action.sql" "${generated[0]}"
+            sha256sum "${generated[0]}"
+            psql "$db" -Xq --single-transaction -v ON_ERROR_STOP=1 -f "${generated[0]}"
+          done
           node scripts/test-subscription-staging-bootstrap.mjs network "$SOLAPATH_TEST_NETWORK" solapath-subscription-db after-tests "$RUNNER_TEMP/deletion-network.json"
 
       - name: Stop disposable local stack and remove its contained network
