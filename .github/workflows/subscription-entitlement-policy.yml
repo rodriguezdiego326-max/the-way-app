@@ -23,6 +23,7 @@ on:
       - 'scripts/verify-deletion-recovery-bundle.mjs'
       - 'scripts/test-offline-deletion-browser.mjs'
       - 'scripts/*-staging-ios.*'
+      - 'scripts/test-staging-ios-browser.mjs'
       - 'scripts/assemble-subscription-staging-host*.mjs'
       - 'scripts/verify-subscription-staging-auth*.mjs'
       - 'scripts/test-subscription-staging-auth*.mjs'
@@ -77,6 +78,13 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts --no-save playwright-core@1.56.1
           node scripts/verify-deletion-recovery-bundle.mjs --build "$RUNNER_TEMP/browser-recovery"
           NODE_PATH="$RUNNER_TEMP/browser-tools/node_modules" node scripts/test-offline-deletion-browser.mjs "$RUNNER_TEMP/browser-recovery"
+      - name: Test English and Spanish sign-in and recovery in the network-isolated staging client
+        if: github.ref_name == 'codex/ios-subscription-release-integration'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROMIUM_BIN="$(command -v google-chrome)"
+          NODE_PATH="$RUNNER_TEMP/browser-tools/node_modules" node scripts/test-staging-ios-browser.mjs
       - uses: denoland/setup-deno@v2
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
         with:
