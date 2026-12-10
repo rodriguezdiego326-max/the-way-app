@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "projectName": "solapath-subscription-staging",
+  "source": "Read-only signed-in Supabase Dashboard observations",
+  "observedWithinUtc": ["2026-12-10T05:49:58Z", "2026-12-10T05:53:32Z"],
+  "clientTimezone": "America/Chicago",
+  "clientDate": "2026-12-09",
+  "urls": {
+    "users": "https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/users",
+    "emailNotifications": "https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/templates",
+    "authHooks": "https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/hooks",
+    "mfa": "https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/mfa"
+  },
+  "observations": {
+    "createUserFormAvailable": true,
+    "autoConfirmChecked": true,
+    "createUserFormSaysNoConfirmationEmail": true,
+    "securityEmailNotifications": {
+      "passwordChanged": false,
+      "emailAddressChanged": false,
+      "phoneNumberChanged": false,
+      "signInMethodLinked": false,
+      "signInMethodRemoved": false,
+      "mfaMethodAdded": false,
+      "mfaMethodRemoved": false
+    },
+    "configuredAuthHooks": 0,
+    "totpEnabled": true,
+    "smsMfaEnabled": false,
+    "maximumMfaFactorsPerUser": 10,
+    "aal1FactorVerificationLimitEnabled": true,
+    "aal1FactorVerificationLimitMinutes": 15
+  },
+  "mutationsPerformed": 0,
+  "accountsCreated": 0,
+  "scope": "Configuration prerequisites only. No real sign-in, MFA verification, session lifecycle or email delivery test was performed by these observations.",
+  "limitations": [
+    "This is a point-in-time dashboard observation, not a persistent guarantee.",
+    "The dashboard user-count estimate was inconsistent with its empty user table; database counts, not the estimate, remain authoritative.",
+    "No secrets or credentials were read or entered."
+  ]
+}

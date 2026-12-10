@@ -55,6 +55,9 @@ test('candidate entrypoint and gate are byte-identical, with only one public sta
   assert.equal(manifest.verifyJwt, true);
   assert.equal(manifest.projectRef, 'ovtkhdsvbkvqjbkujrqw');
   assert.equal(manifest.entrypoint, 'index.ts');
+  assert.equal(manifest.dependencyLock.frozen, true);
+  assert.equal(manifest.dependencyLock.sha256, hash(files.get('deno.lock')));
+  assert.deepEqual(JSON.parse(files.get('deno.json')).lock, {path: './deno.lock', frozen: true});
   const entry = files.get('index.ts').toString();
   assert.ok(entry.indexOf('lockStagingEnvironment(Deno.env)') < entry.indexOf("await import('./candidate/index.ts')"));
   for (const file of manifest.files) {

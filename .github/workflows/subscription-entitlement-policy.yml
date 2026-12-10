@@ -15,6 +15,7 @@ on:
       - 'scripts/assemble-subscription-release-host.mjs'
       - 'scripts/assemble-subscription-staging-host*.mjs'
       - 'scripts/verify-subscription-staging-auth*.mjs'
+      - 'scripts/test-subscription-staging-auth.mjs'
       - '.github/workflows/subscription-entitlement-policy.yml'
   workflow_dispatch:
 permissions:
@@ -52,14 +53,14 @@ jobs:
       - name: Verify and typecheck the locked staging API package
         if: github.ref_name == 'codex/ios-subscription-release-integration'
         run: |
-          node --test scripts/assemble-subscription-staging-host.test.mjs
+          node --test scripts/assemble-subscription-staging-host.test.mjs scripts/test-subscription-staging-auth.mjs
           node scripts/assemble-subscription-staging-host.mjs "$RUNNER_TEMP/subscription-staging-host"
-          deno check --config "$RUNNER_TEMP/subscription-staging-host/deno.json" --lock "$RUNNER_TEMP/subscription-staging-host/deno.lock" "$RUNNER_TEMP/subscription-staging-host/index.ts"
+          deno check --frozen-lockfile --config "$RUNNER_TEMP/subscription-staging-host/deno.json" "$RUNNER_TEMP/subscription-staging-host/index.ts"
           python3 - <<'PY'
           import hashlib, json, os, pathlib, subprocess, zipfile
           folder = pathlib.Path(os.environ['RUNNER_TEMP']) / 'subscription-staging-host'
           manifest = json.loads((folder / 'manifest.json').read_text())
-          files = [item['path'] for item in manifest['files']] + ['manifest.json', 'deno.lock']
+          files = [item['path'] for item in manifest['files']] + ['manifest.json']
           receipt = {
               'status': 'typechecked_not_deployed',
               'source_commit': os.environ['GITHUB_SHA'],

@@ -1,0 +1,753 @@
+{
+  "schemaVersion": 1,
+  "purpose": "legacy_build220_security_fixture",
+  "sourceRevision": {
+    "commit": "7b84e568d9598c9e57e480c933d1e5d8366f584e"
+  },
+  "base": {
+    "sourceLockSha256": "63dd3e1d9afe811e969329e80b850ad5477ee83b4bb94f66af01c3334fc66f98",
+    "prerequisiteSha256": "7204e87872adddbcc9e8b1db508f9e5dc2689ba04ff456703f215b3fffc50f3a"
+  },
+  "scope": {
+    "included": [
+      "Unchanged qualified seven-table Auth/profile/family/admin foundation.",
+      "Ten additional real source tables: six public sermon/FK parents and four private Build220 targets.",
+      "Original hardening patch and original assertions copied byte-for-byte.",
+      "Actual owner_portal_access body and delete_my_sermon body/ACL; supplemental owner_required and rolled-back sermon RPC execution."
+    ],
+    "excluded": [
+      "No full migration replay, backfill, user trigger, scheduler, Vault, outbound call, seed/admin data, candidate14, or hosted deployment.",
+      "Church FK parents use historical source DDL sufficient for their referenced keys; no full current church schema/CRUD/lifecycle parity.",
+      "Only the source-derived own membership SELECT path is installed; membership write column restrictions are preserved, with no write policies.",
+      "No church-sharing claim: runtime sermon fixtures have church_id=NULL. Cross-user preservation is tested only through delete_my_sermon, not arbitrary direct-table DELETE.",
+      "No real Auth login/session/MFA evidence; two temporary Auth rows satisfy foreign keys and all SQL claims/fixtures roll back."
+    ],
+    "selectionNotes": [
+      "Nested ALTER statements are complete byte-pinned DDL inside the pinned Phase13 DO; its UPDATE/backfill/first-user selection and unrelated table operations are never executed.",
+      "Format templates are byte-pinned inside their original DO and rendered only for explicit newly added tables; no global privilege loop is replayed.",
+      "Native default ACL inheritance may include privileges beyond the selected additive CRUD grants; no complete public-table ACL certification is implied.",
+      "owner_portal_access has no separate repository GRANT/REVOKE stanza: preserve native/default source ACL behavior and additionally require authenticated EXECUTE plus the actual owner_required guard error.",
+      "The pre-patch fixture intentionally retains four private RLS-OFF tables and the original sermon search_path so original checks must reject it before applying the unchanged patch."
+    ]
+  },
+  "sources": [
+    {
+      "id": "church_core",
+      "path": "supabase/migrations/20260819230824_phase8_together_church_schema.sql",
+      "bytes": 30726,
+      "sha256": "01727e1df1473d9087f83c535a5a717905daa1b5ee4ec7ed06c4ed6669e4ca82"
+    },
+    {
+      "id": "isolation",
+      "path": "supabase/migrations/20260824175753_phase13_rls_user_isolation.sql.sql",
+      "bytes": 34288,
+      "sha256": "64bf6878ab895d01d7d2c26292d62e163dce66109a3f7aa35b08369c70757cf3"
+    },
+    {
+      "id": "owner_default",
+      "path": "supabase/migrations/20260825141253_phase15_set_user_id_defaults_all_tables.sql.sql",
+      "bytes": 1600,
+      "sha256": "f0db0318ca13075969f0f4ece32befdf755225f16724ed95cf0b81d6bad2e349"
+    },
+    {
+      "id": "claims_parent",
+      "path": "supabase/migrations/20261104065814_church_studies_publishing_and_admin_claims.sql",
+      "bytes": 13642,
+      "sha256": "98e57a813d822ac2b5eedc08ae5f6799fa9604ecd9d5c510a23820d6097aa61b"
+    },
+    {
+      "id": "sermon_rpc",
+      "path": "supabase/migrations/20261106213314_build126_delete_my_sermon.sql",
+      "bytes": 2469,
+      "sha256": "b7e9120899a58f05d4f19b1cd1155f0f2ae10a83f6ff31056fe8308ed169afc1"
+    },
+    {
+      "id": "admin_audit",
+      "path": "supabase/migrations/20261116074613_build155_app_owner_church_access_admin.sql",
+      "bytes": 10380,
+      "sha256": "82059b82395ebaa73eaf7ae9f3a101270434ef7bcefb4e336e16f5744d128740"
+    },
+    {
+      "id": "study_audit",
+      "path": "supabase/migrations/20261116081923_build156_admin_delete_church_studies.sql",
+      "bytes": 4177,
+      "sha256": "f353c233100b3c0310e95505cb22519d299b0897eab2106ff49d24014acdf1ab"
+    },
+    {
+      "id": "group_invites",
+      "path": "supabase/migrations/20261116182934_build159_pastor_studies_private_groups_bilingual_guide.sql",
+      "bytes": 13182,
+      "sha256": "7307063c979817c7b07db2214f20a98a75024e5b63950d57cc04dc140d9dea9b"
+    },
+    {
+      "id": "provider_config",
+      "path": "supabase/migrations/20261118224500_church_live_translation_foundation.sql",
+      "bytes": 5276,
+      "sha256": "301a23e6b54d8dc43ada437e7b59df8395f59b2ff030a4a6307456c2ca46330d"
+    },
+    {
+      "id": "membership_current",
+      "path": "supabase/migrations/20261128052211_church_member_invitations.sql",
+      "bytes": 20543,
+      "sha256": "1416f4b2eeb265217e6c31a23d3bb222f75cace8bc558fe4634c36e3a4d7c21a"
+    },
+    {
+      "id": "owner_current",
+      "path": "supabase/migrations/20261204051947_harden_owner_overrides_and_record_associations.sql",
+      "bytes": 3282,
+      "sha256": "8cbf30d79820664548dc28411534e86ad609d41e14c2c67d6c9c8cdc234067c1"
+    }
+  ],
+  "selections": [
+    {
+      "id": "church_profiles_table",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 15938,
+      "endByte": 16124,
+      "sha256": "689f2da83e560d2f9222980a55c80691e16a1b3b8be4c9da77d0b753f5e64f1a",
+      "identity": "CREATE TABLE IF NOT EXISTS church_profiles ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, city text, website text, created_at timestamptz DEFAULT now() );"
+    },
+    {
+      "id": "church_profiles_rls",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 16126,
+      "endByte": 16180,
+      "sha256": "9a451cba7336c24e7401a1f678e55cfd9615df085db0117b28b10df6f43aec64",
+      "identity": "ALTER TABLE church_profiles ENABLE ROW LEVEL SECURITY;"
+    },
+    {
+      "id": "church_memberships_table",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 17100,
+      "endByte": 17462,
+      "sha256": "bc78d7b7b14491e21e559e38116260c4796f82523ac91eb5e2e9b30512052d47",
+      "identity": "CREATE TABLE IF NOT EXISTS church_memberships ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), profile_id uuid NOT NULL, church_id uuid NOT NULL REFERENCES church_profiles(id) ON D"
+    },
+    {
+      "id": "church_memberships_rls",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 17464,
+      "endByte": 17521,
+      "sha256": "dcea3c0b295627a1a06467101bfc516b1c9d5f7ac9d9cce266f0dbd2c36a311c",
+      "identity": "ALTER TABLE church_memberships ENABLE ROW LEVEL SECURITY;"
+    },
+    {
+      "id": "church_groups_table",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 24748,
+      "endByte": 25045,
+      "sha256": "c2a3c74f8a08b1a0b0b97b37eac57ec945f062f396d3d8fa48851bee7e22932f",
+      "identity": "CREATE TABLE IF NOT EXISTS church_groups ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), church_id uuid NOT NULL REFERENCES church_profiles(id) ON DELETE CASCADE, name text NOT NU"
+    },
+    {
+      "id": "church_groups_rls",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 25047,
+      "endByte": 25099,
+      "sha256": "d895840eefe41d36066c24740e64b9fd7bbb83a7348922651deeb733c5a86a1d",
+      "identity": "ALTER TABLE church_groups ENABLE ROW LEVEL SECURITY;"
+    },
+    {
+      "id": "sermons_table",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 18422,
+      "endByte": 18716,
+      "sha256": "3bf4c03f6a8430f6b3f847f1bc5b5aab179d8ecacb4dcb206b26897072aca245",
+      "identity": "CREATE TABLE IF NOT EXISTS sermons ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), church_id uuid REFERENCES church_profiles(id) ON DELETE SET NULL, date timestamptz NOT NULL, spe"
+    },
+    {
+      "id": "sermons_rls",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 18718,
+      "endByte": 18764,
+      "sha256": "52e8974f8cecf3a57d327159333623910310aa969122025f87a9761c6615e4a1",
+      "identity": "ALTER TABLE sermons ENABLE ROW LEVEL SECURITY;"
+    },
+    {
+      "id": "sermon_notes_table",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 19550,
+      "endByte": 19895,
+      "sha256": "29dcabeafdbdbc1cccba9f82a7eb30f3baa61f175441e4dd4e842e89f1b56b68",
+      "identity": "CREATE TABLE IF NOT EXISTS sermon_notes ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), profile_id uuid NOT NULL, sermon_id uuid REFERENCES sermons(id) ON DELETE CASCADE, notes te"
+    },
+    {
+      "id": "sermon_notes_rls",
+      "kind": "statement",
+      "source": "church_core",
+      "startByte": 19897,
+      "endByte": 19948,
+      "sha256": "2485c923e374245f1f46d8edc56b969e99fa496b98cf56ef83acb06397c73e4b",
+      "identity": "ALTER TABLE sermon_notes ENABLE ROW LEVEL SECURITY;"
+    },
+    {
+      "id": "church_admin_claims_table",
+      "kind": "statement",
+      "source": "claims_parent",
+      "startByte": 3464,
+      "endByte": 4168,
+      "sha256": "34c9d29f26de9ceb69cda47d8b51a7eceb04505c76ed88f25c810eb781c24009",
+      "identity": "CREATE TABLE IF NOT EXISTS public.church_admin_claims ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), profile_id uuid NOT NULL DEFAULT auth.uid() REFERENCES public.profiles(id) ON"
+    },
+    {
+      "id": "church_admin_claims_pending_unique",
+      "kind": "statement",
+      "source": "claims_parent",
+      "startByte": 4170,
+      "endByte": 4317,
+      "sha256": "38830b2611974d24058fd7039ba293d4ed16454c9c30d6edce7cf82ca5aaf149",
+      "identity": "CREATE UNIQUE INDEX IF NOT EXISTS church_admin_claims_one_pending ON public.church_admin_claims (profile_id, church_id) WHERE status = 'pending';"
+    },
+    {
+      "id": "church_admin_claims_church_index",
+      "kind": "statement",
+      "source": "claims_parent",
+      "startByte": 4318,
+      "endByte": 4418,
+      "sha256": "eb733f1f993da2a47f0b2c5ac8b2b63054308e5c6bb44f32d5ceca6d209fa247",
+      "identity": "CREATE INDEX IF NOT EXISTS idx_church_admin_claims_church ON public.church_admin_claims (church_id);"
+    },
+    {
+      "id": "church_admin_claims_rls",
+      "kind": "statement",
+      "source": "claims_parent",
+      "startByte": 6365,
+      "endByte": 6430,
+      "sha256": "a41500cf480e047f08c22b646cc07b52ccab652ab0cb6a2abc2debf304855d12",
+      "identity": "ALTER TABLE public.church_admin_claims ENABLE ROW LEVEL SECURITY;"
+    },
+    {
+      "id": "church_admin_claims_revoke",
+      "kind": "statement",
+      "source": "claims_parent",
+      "startByte": 6432,
+      "endByte": 6498,
+      "sha256": "a04732c49b36b70c86b4f902163e53a230e942c1bfaf9bfcfd3c0efb5eed5895",
+      "identity": "REVOKE ALL ON public.church_admin_claims FROM anon, authenticated;"
+    },
+    {
+      "id": "sermons_owner_column",
+      "kind": "nested_ddl",
+      "source": "isolation",
+      "startByte": 9195,
+      "endByte": 9239,
+      "sha256": "12745fcf179f04f8959a08101ac13729066dcc7696409ae0b215153f3299043e",
+      "parent": {
+        "startByte": 692,
+        "endByte": 12417,
+        "sha256": "948b09acc13bb3a1482f9d7aeb7051d6d0f532b4c46f930b479d76aae581f640"
+      },
+      "identity": "ALTER TABLE sermons ADD COLUMN user_id uuid;"
+    },
+    {
+      "id": "sermons_owner_required",
+      "kind": "nested_ddl",
+      "source": "isolation",
+      "startByte": 9394,
+      "endByte": 9448,
+      "sha256": "2c29b3645efb3c41efc47520821292c0059dc4cb6184aa7a0ad2bad954feb192",
+      "parent": {
+        "startByte": 692,
+        "endByte": 12417,
+        "sha256": "948b09acc13bb3a1482f9d7aeb7051d6d0f532b4c46f930b479d76aae581f640"
+      },
+      "identity": "ALTER TABLE sermons ALTER COLUMN user_id SET NOT NULL;"
+    },
+    {
+      "id": "sermons_owner_auth_fk",
+      "kind": "nested_ddl",
+      "source": "isolation",
+      "startByte": 9449,
+      "endByte": 9571,
+      "sha256": "7d6a2d5eea25ed21f196a3afb37b83f86e232f1e930c9929d1dd81901205085e",
+      "parent": {
+        "startByte": 692,
+        "endByte": 12417,
+        "sha256": "948b09acc13bb3a1482f9d7aeb7051d6d0f532b4c46f930b479d76aae581f640"
+      },
+      "identity": "ALTER TABLE sermons ADD CONSTRAINT sermons_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;"
+    },
+    {
+      "id": "sermons_owner_default",
+      "kind": "statement",
+      "source": "owner_default",
+      "startByte": 1005,
+      "endByte": 1069,
+      "sha256": "c4ceeccfa994051b9a1fdacdc131efa162b50690113280089fd60beb9c0f2629",
+      "identity": "ALTER TABLE sermons ALTER COLUMN user_id SET DEFAULT auth.uid();"
+    },
+    {
+      "id": "sermons_select_policy",
+      "kind": "statement",
+      "source": "isolation",
+      "startByte": 28553,
+      "endByte": 28770,
+      "sha256": "d18fc02577ffb9da7411a242db371886c08ba314c6aa2a08795bc24c3c6ed6b3",
+      "identity": "CREATE POLICY \"select_sermons\" ON sermons FOR SELECT TO authenticated USING (auth.uid() = user_id OR EXISTS (SELECT 1 FROM church_memberships cm WHERE cm.church_id = sermons.church"
+    },
+    {
+      "id": "sermons_insert_policy",
+      "kind": "statement",
+      "source": "isolation",
+      "startByte": 28771,
+      "endByte": 28875,
+      "sha256": "aa2e31a84dacb83cc4b443906bfa277d6ba182149c770c7d7c16778f3fea4835",
+      "identity": "CREATE POLICY \"insert_sermons\" ON sermons FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);"
+    },
+    {
+      "id": "sermons_update_policy",
+      "kind": "statement",
+      "source": "isolation",
+      "startByte": 28876,
+      "endByte": 29009,
+      "sha256": "9eac65008453c7a544d759f55f560b5500caef68bcfead32ba223ae85fba8667",
+      "identity": "CREATE POLICY \"update_sermons\" ON sermons FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);"
+    },
+    {
+      "id": "sermons_delete_policy",
+      "kind": "statement",
+      "source": "isolation",
+      "startByte": 29010,
+      "endByte": 29109,
+      "sha256": "1ad3ef3e54875787301041afd58ef046696ab8644b35976fb67648bad91e3064",
+      "identity": "CREATE POLICY \"delete_sermons\" ON sermons FOR DELETE TO authenticated USING (auth.uid() = user_id);"
+    },
+    {
+      "id": "sermon_notes_own_policy_0",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 14486,
+      "endByte": 14581,
+      "sha256": "f8c343213ca7fcc22af1e2f99b2560c1d692bbf1200df2a7ed6245449d74b351",
+      "parent": {
+        "startByte": 14230,
+        "endByte": 15027,
+        "sha256": "c851ecead2b950d98a98176ea4b88bab6ec468987fcb3ba5620f55bae404729b"
+      },
+      "identity": "CREATE POLICY \"select_own_%s\" ON %I FOR SELECT TO authenticated USING (auth.uid() = profile_id)",
+      "table": "sermon_notes"
+    },
+    {
+      "id": "sermon_notes_own_policy_1",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 14611,
+      "endByte": 14711,
+      "sha256": "7d21450f860190d9c6bca372ea21fc1d84a4401d92a9bb4d5c89ebd3dfdcf066",
+      "parent": {
+        "startByte": 14230,
+        "endByte": 15027,
+        "sha256": "c851ecead2b950d98a98176ea4b88bab6ec468987fcb3ba5620f55bae404729b"
+      },
+      "identity": "CREATE POLICY \"insert_own_%s\" ON %I FOR INSERT TO authenticated WITH CHECK (auth.uid() = profile_id)",
+      "table": "sermon_notes"
+    },
+    {
+      "id": "sermon_notes_own_policy_2",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 14741,
+      "endByte": 14873,
+      "sha256": "4a720b978fc4a26b291f0b0d2c3b1ee1db382c0663fbfea0ac80a355e099293d",
+      "parent": {
+        "startByte": 14230,
+        "endByte": 15027,
+        "sha256": "c851ecead2b950d98a98176ea4b88bab6ec468987fcb3ba5620f55bae404729b"
+      },
+      "identity": "CREATE POLICY \"update_own_%s\" ON %I FOR UPDATE TO authenticated USING (auth.uid() = profile_id) WITH CHECK (auth.uid() = profile_id)",
+      "table": "sermon_notes"
+    },
+    {
+      "id": "sermon_notes_own_policy_3",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 14903,
+      "endByte": 14998,
+      "sha256": "87f47fe67e79f7ceb4e25c6be18f2ced965a63b0af72af78a97ccdad5c9d7698",
+      "parent": {
+        "startByte": 14230,
+        "endByte": 15027,
+        "sha256": "c851ecead2b950d98a98176ea4b88bab6ec468987fcb3ba5620f55bae404729b"
+      },
+      "identity": "CREATE POLICY \"delete_own_%s\" ON %I FOR DELETE TO authenticated USING (auth.uid() = profile_id)",
+      "table": "sermon_notes"
+    },
+    {
+      "id": "membership_own_read_policy",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 14486,
+      "endByte": 14581,
+      "sha256": "f8c343213ca7fcc22af1e2f99b2560c1d692bbf1200df2a7ed6245449d74b351",
+      "parent": {
+        "startByte": 14230,
+        "endByte": 15027,
+        "sha256": "c851ecead2b950d98a98176ea4b88bab6ec468987fcb3ba5620f55bae404729b"
+      },
+      "identity": "CREATE POLICY \"select_own_%s\" ON %I FOR SELECT TO authenticated USING (auth.uid() = profile_id)",
+      "table": "church_memberships"
+    },
+    {
+      "id": "revoke_anon_church_profiles",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 31857,
+      "endByte": 31883,
+      "sha256": "d28309145c6bbf784f19bd9d10650d3eb2566b4263f7e338158e428b6e2bc02d",
+      "parent": {
+        "startByte": 31684,
+        "endByte": 31909,
+        "sha256": "5c0e0f80b3de5d081b0596e02f68190dcfde9d94be798e2e83d1e1a6d3e0e83f"
+      },
+      "identity": "REVOKE ALL ON %I FROM anon",
+      "table": "church_profiles"
+    },
+    {
+      "id": "revoke_anon_church_memberships",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 31857,
+      "endByte": 31883,
+      "sha256": "d28309145c6bbf784f19bd9d10650d3eb2566b4263f7e338158e428b6e2bc02d",
+      "parent": {
+        "startByte": 31684,
+        "endByte": 31909,
+        "sha256": "5c0e0f80b3de5d081b0596e02f68190dcfde9d94be798e2e83d1e1a6d3e0e83f"
+      },
+      "identity": "REVOKE ALL ON %I FROM anon",
+      "table": "church_memberships"
+    },
+    {
+      "id": "revoke_anon_church_groups",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 31857,
+      "endByte": 31883,
+      "sha256": "d28309145c6bbf784f19bd9d10650d3eb2566b4263f7e338158e428b6e2bc02d",
+      "parent": {
+        "startByte": 31684,
+        "endByte": 31909,
+        "sha256": "5c0e0f80b3de5d081b0596e02f68190dcfde9d94be798e2e83d1e1a6d3e0e83f"
+      },
+      "identity": "REVOKE ALL ON %I FROM anon",
+      "table": "church_groups"
+    },
+    {
+      "id": "revoke_anon_sermons",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 31857,
+      "endByte": 31883,
+      "sha256": "d28309145c6bbf784f19bd9d10650d3eb2566b4263f7e338158e428b6e2bc02d",
+      "parent": {
+        "startByte": 31684,
+        "endByte": 31909,
+        "sha256": "5c0e0f80b3de5d081b0596e02f68190dcfde9d94be798e2e83d1e1a6d3e0e83f"
+      },
+      "identity": "REVOKE ALL ON %I FROM anon",
+      "table": "sermons"
+    },
+    {
+      "id": "revoke_anon_sermon_notes",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 31857,
+      "endByte": 31883,
+      "sha256": "d28309145c6bbf784f19bd9d10650d3eb2566b4263f7e338158e428b6e2bc02d",
+      "parent": {
+        "startByte": 31684,
+        "endByte": 31909,
+        "sha256": "5c0e0f80b3de5d081b0596e02f68190dcfde9d94be798e2e83d1e1a6d3e0e83f"
+      },
+      "identity": "REVOKE ALL ON %I FROM anon",
+      "table": "sermon_notes"
+    },
+    {
+      "id": "grant_auth_church_memberships",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 32146,
+      "endByte": 32205,
+      "sha256": "9d75da148aadb0efe549d34582ec92cce8243f60dd96b48fcc329efa4a306c93",
+      "parent": {
+        "startByte": 31910,
+        "endByte": 32231,
+        "sha256": "e58296b75066929d782c11a3d91b17bac7b38518b682a4f5bd66c2a91a57bbc2"
+      },
+      "identity": "GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO authenticated",
+      "table": "church_memberships"
+    },
+    {
+      "id": "grant_auth_sermons",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 32146,
+      "endByte": 32205,
+      "sha256": "9d75da148aadb0efe549d34582ec92cce8243f60dd96b48fcc329efa4a306c93",
+      "parent": {
+        "startByte": 31910,
+        "endByte": 32231,
+        "sha256": "e58296b75066929d782c11a3d91b17bac7b38518b682a4f5bd66c2a91a57bbc2"
+      },
+      "identity": "GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO authenticated",
+      "table": "sermons"
+    },
+    {
+      "id": "grant_auth_sermon_notes",
+      "kind": "format_template",
+      "source": "isolation",
+      "startByte": 32146,
+      "endByte": 32205,
+      "sha256": "9d75da148aadb0efe549d34582ec92cce8243f60dd96b48fcc329efa4a306c93",
+      "parent": {
+        "startByte": 31910,
+        "endByte": 32231,
+        "sha256": "e58296b75066929d782c11a3d91b17bac7b38518b682a4f5bd66c2a91a57bbc2"
+      },
+      "identity": "GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO authenticated",
+      "table": "sermon_notes"
+    },
+    {
+      "id": "membership_write_revoke",
+      "kind": "statement",
+      "source": "membership_current",
+      "startByte": 502,
+      "endByte": 578,
+      "sha256": "95bb5808722201f7885364b27b356db939e180b186717401196d998b8266ef13",
+      "identity": "REVOKE INSERT, UPDATE ON public.church_memberships FROM authenticated, anon;"
+    },
+    {
+      "id": "membership_column_grants",
+      "kind": "statement",
+      "source": "membership_current",
+      "startByte": 579,
+      "endByte": 697,
+      "sha256": "a95dd81ef68f50bcc8c95a324b874c7df32c98940beef719072fde0863892ac4",
+      "identity": "GRANT INSERT(profile_id,church_id,personal_role), UPDATE(personal_role) ON public.church_memberships TO authenticated;"
+    },
+    {
+      "id": "church_admin_audit_table",
+      "kind": "statement",
+      "source": "admin_audit",
+      "startByte": 915,
+      "endByte": 1656,
+      "sha256": "9770d7a835b810116b42b308125d013b4af89e393aaa342cc0f91521d9b2c2e7",
+      "identity": "CREATE TABLE IF NOT EXISTS private.church_admin_audit_log ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), actor_profile_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL, "
+    },
+    {
+      "id": "church_admin_audit_created_index",
+      "kind": "statement",
+      "source": "admin_audit",
+      "startByte": 1658,
+      "endByte": 1777,
+      "sha256": "c2f0baa51f9dfb875f2773e4769ee1c6fa37b689a910ada7ed2cbf39cae23da2",
+      "identity": "CREATE INDEX IF NOT EXISTS idx_church_admin_audit_log_created_at ON private.church_admin_audit_log (created_at DESC);"
+    },
+    {
+      "id": "church_admin_audit_revoke",
+      "kind": "statement",
+      "source": "admin_audit",
+      "startByte": 1779,
+      "endByte": 1863,
+      "sha256": "705290b7f182877cc011e53ba2ae01a7e373a8ad91d5b47dd105e22bb942df9d",
+      "identity": "REVOKE ALL ON TABLE private.church_admin_audit_log FROM PUBLIC, anon, authenticated;"
+    },
+    {
+      "id": "church_admin_audit_verified_role_old_drop",
+      "kind": "statement",
+      "source": "membership_current",
+      "startByte": 1290,
+      "endByte": 1392,
+      "sha256": "df739c6ea6d347ff29d2bc076fb689b0643c5ea2f6a2ff9e99234bca80374a13",
+      "identity": "ALTER TABLE private.church_admin_audit_log DROP CONSTRAINT church_admin_audit_log_verified_role_check;"
+    },
+    {
+      "id": "church_admin_audit_verified_role_current",
+      "kind": "statement",
+      "source": "membership_current",
+      "startByte": 1393,
+      "endByte": 1597,
+      "sha256": "e583e133c016d53cc87939b955cdcb56cdfb0a37fb4958c7f9c092ff75e0d8c4",
+      "identity": "ALTER TABLE private.church_admin_audit_log ADD CONSTRAINT church_admin_audit_log_verified_role_check CHECK (verified_role IS NULL OR verified_role IN ('PASTOR','CHURCH_ADMIN','ELDE"
+    },
+    {
+      "id": "study_audit_table",
+      "kind": "statement",
+      "source": "study_audit",
+      "startByte": 458,
+      "endByte": 939,
+      "sha256": "9cc15a8f07aefdb500d51ff379f1262202d9c4900e6fdf1ad159d20661c8c4d1",
+      "identity": "CREATE TABLE IF NOT EXISTS private.church_study_delete_audit ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), actor_profile_id uuid REFERENCES public.profiles(id) ON DELETE SET NUL"
+    },
+    {
+      "id": "study_audit_revoke",
+      "kind": "statement",
+      "source": "study_audit",
+      "startByte": 941,
+      "endByte": 1028,
+      "sha256": "3c90d63d587e99395b4fd4b1a88e0ba92632468346486de118ca13d7e1da73bf",
+      "identity": "REVOKE ALL ON TABLE private.church_study_delete_audit FROM PUBLIC, anon, authenticated;"
+    },
+    {
+      "id": "study_audit_actor_index",
+      "kind": "statement",
+      "source": "study_audit",
+      "startByte": 1030,
+      "endByte": 1151,
+      "sha256": "e091b092e21a5eb7eb4f495dde7a055f591bebe07d21fb29c4cbfc30c3d24e25",
+      "identity": "CREATE INDEX IF NOT EXISTS idx_church_study_delete_audit_actor ON private.church_study_delete_audit (actor_profile_id);"
+    },
+    {
+      "id": "study_audit_church_index",
+      "kind": "statement",
+      "source": "study_audit",
+      "startByte": 1152,
+      "endByte": 1267,
+      "sha256": "23a4e92b2c865402d5b1a80a3f7f4c915b7c5d3bbbfb20bd72146ee777eeee81",
+      "identity": "CREATE INDEX IF NOT EXISTS idx_church_study_delete_audit_church ON private.church_study_delete_audit (church_id);"
+    },
+    {
+      "id": "study_audit_deleted_index",
+      "kind": "statement",
+      "source": "study_audit",
+      "startByte": 1268,
+      "endByte": 1393,
+      "sha256": "2e1349cda1d8b9180252436bf272ec7182d44add7c2ca2a9f470b2970e041b51",
+      "identity": "CREATE INDEX IF NOT EXISTS idx_church_study_delete_audit_deleted_at ON private.church_study_delete_audit (deleted_at DESC);"
+    },
+    {
+      "id": "group_invites_table",
+      "kind": "statement",
+      "source": "group_invites",
+      "startByte": 2884,
+      "endByte": 3137,
+      "sha256": "b8f5c453e289a98d326e37afe2acebd3772b8903719f266483b97659d9050be1",
+      "identity": "CREATE TABLE IF NOT EXISTS private.church_group_invites ( group_id uuid PRIMARY KEY REFERENCES public.church_groups(id) ON DELETE CASCADE, invite_code text NOT NULL UNIQUE, created"
+    },
+    {
+      "id": "group_invites_revoke",
+      "kind": "statement",
+      "source": "group_invites",
+      "startByte": 3139,
+      "endByte": 3223,
+      "sha256": "f684955b5116bde69bd03cc262bcb916b50b0fee6d8214305e8be74748d24735",
+      "identity": "REVOKE ALL ON TABLE private.church_group_invites FROM PUBLIC, anon, authenticated;"
+    },
+    {
+      "id": "provider_table",
+      "kind": "statement",
+      "source": "provider_config",
+      "startByte": 2745,
+      "endByte": 3188,
+      "sha256": "2fd85fa5893a3a4a1be83180f4edb66f4d42fb8de968f36d524a449dc5f6182b",
+      "identity": "create table if not exists private.church_live_provider_config ( church_id uuid primary key references public.church_profiles(id) on delete cascade, provider text not null default "
+    },
+    {
+      "id": "provider_revoke",
+      "kind": "statement",
+      "source": "provider_config",
+      "startByte": 3190,
+      "endByte": 3279,
+      "sha256": "aa69963b7a2dee278cb4b11e98337ebb04353f134873f8882884a9dd35352b55",
+      "identity": "revoke all on table private.church_live_provider_config from public, anon, authenticated;"
+    },
+    {
+      "id": "provider_service_schema_usage",
+      "kind": "statement",
+      "source": "provider_config",
+      "startByte": 3281,
+      "endByte": 3327,
+      "sha256": "4c493df353b70caa24af2a92a2b22b2a3a777add3df2701d62f2d64c816d1ed2",
+      "identity": "grant usage on schema private to service_role;"
+    },
+    {
+      "id": "provider_service_table_grant",
+      "kind": "statement",
+      "source": "provider_config",
+      "startByte": 3328,
+      "endByte": 3418,
+      "sha256": "4bcfb43649a657ad5a1f29b0594c23fe0753dd29197834a7777b83e31abe0adc",
+      "identity": "grant select, insert, update on table private.church_live_provider_config to service_role;"
+    },
+    {
+      "id": "delete_sermon_function",
+      "kind": "statement",
+      "source": "sermon_rpc",
+      "startByte": 1289,
+      "endByte": 2317,
+      "sha256": "27c3e05a67963715e5f7f980c654cdaf3f10f594ae60f65ff109fbddeace57b6",
+      "identity": "CREATE OR REPLACE FUNCTION public.delete_my_sermon(p_sermon_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ DECLARE v_uid uuid := auth.uid()"
+    },
+    {
+      "id": "delete_sermon_revoke",
+      "kind": "statement",
+      "source": "sermon_rpc",
+      "startByte": 2319,
+      "endByte": 2394,
+      "sha256": "2071af69a2f0df0bcce70da2c7d2b5171c250d46143f1576b76529afb9fb5768",
+      "identity": "REVOKE EXECUTE ON FUNCTION public.delete_my_sermon(uuid) FROM PUBLIC, anon;"
+    },
+    {
+      "id": "delete_sermon_grant",
+      "kind": "statement",
+      "source": "sermon_rpc",
+      "startByte": 2395,
+      "endByte": 2468,
+      "sha256": "9e5c07d2eb4089ecaeca61d7ab1176af5d6f7344ed3220e296b3a35c40f91c4c",
+      "identity": "GRANT EXECUTE ON FUNCTION public.delete_my_sermon(uuid) TO authenticated;"
+    },
+    {
+      "id": "owner_portal_access",
+      "kind": "statement",
+      "source": "owner_current",
+      "startByte": 879,
+      "endByte": 1378,
+      "sha256": "1b43b88eb1cc91cc0638531e4391333cfd0e5acedcbc5289758683b80041166d",
+      "identity": "create or replace function public.owner_portal_access() returns jsonb language plpgsql stable security definer set search_path='' as $$ begin if auth.uid() is null or public.get_ap"
+    },
+    {
+      "id": "sermon_notes_insert_current",
+      "kind": "statement",
+      "source": "owner_current",
+      "startByte": 2827,
+      "endByte": 3034,
+      "sha256": "f86c5663c22db45ac46bae3d4f087a707cbb7a1d068e39e3c19c6deea3ed87fc",
+      "identity": "alter policy insert_own_sermon_notes on public.sermon_notes with check (profile_id=(select auth.uid()) and (sermon_id is null or exists( select 1 from public.sermons s where s.id=s"
+    },
+    {
+      "id": "sermon_notes_update_current",
+      "kind": "statement",
+      "source": "owner_current",
+      "startByte": 3035,
+      "endByte": 3281,
+      "sha256": "85254cebb2f5db07062516a5d04fb55901f8bbb80f8c8b09ef8a9ced6457d087",
+      "identity": "alter policy update_own_sermon_notes on public.sermon_notes using (profile_id=(select auth.uid())) with check (profile_id=(select auth.uid()) and (sermon_id is null or exists( sele"
+    }
+  ],
+  "originals": {
+    "patch": {
+      "path": "scripts/sql/build220-security-hardening.sql",
+      "bytes": 494,
+      "sha256": "e6bcd92849961cde704f5cbd89eb95d782678bb28304025ad4c924d5d6270bac"
+    },
+    "checks": {
+      "path": "scripts/sql/build220-security-checks.sql",
+      "bytes": 2122,
+      "sha256": "72a1b57c7ec5ea61cdc373a0ecc2b2a7606ae865a1cde476981740659cf5d202"
+    },
+    "runtime": {
+      "path": "tests/security/build220-runtime-rollback.sql",
+      "bytes": 6805,
+      "sha256": "07bab22e2568811b0efafd80d08a24fbf0b64c807758271ee7a3266bebe5c2c2"
+    }
+  }
+}

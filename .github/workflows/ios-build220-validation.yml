@@ -8,6 +8,7 @@ on:
       - 'scripts/**'
       - 'src/**'
       - 'tests/subscriptions/**'
+      - 'tests/security/**'
       - 'tests/scripture/**'
       - 'package.json'
       - 'package-lock.json'
@@ -19,25 +20,42 @@ permissions:
 jobs:
   isolated-security:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 25
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "true"
+      SOLAPATH_BILLING_RELEASE_APPROVED: "false"
+      SOLAPATH_PRODUCTION_BILLING_ENABLED: "false"
+      SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED: "false"
+      SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED: "false"
     steps:
-      - name: HELD — legacy full-history SQL replay is prohibited
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+      - name: Verify source closure and containment guards offline
+        run: |
+          node --test scripts/assemble-subscription-staging-bootstrap.test.mjs scripts/test-subscription-staging-bootstrap.test.mjs scripts/assemble-build220-security-fixture.test.mjs
+          bash -n scripts/run-build220-contained-security.sh
+      - name: Assemble exact legacy prerequisites and unchanged security assertions
+        run: node scripts/assemble-build220-security-fixture.mjs "$RUNNER_TEMP/build220-security-qualification"
+      - name: Qualify original security assertions inside the contained native fixture
         shell: bash
         run: |
-          echo '::error title=Legacy SQL qualification HELD::Full repository migration replay is prohibited. No Supabase startup, migration replay, or legacy SQL validation was executed.'
-          cat >> "$GITHUB_STEP_SUMMARY" <<'HELD'
-          ## Legacy SQL qualification: HELD
-
-          This job deliberately fails before any database service or SQL executes.
-          The former full-history replay is blocked by the current containment boundary.
-
-          Current minimal staging qualification runs in
-          `subscription-release-isolated-db.yml` with its reviewed prerequisite
-          bootstrap, candidate, internal network, and release controls OFF.
-          That result does not qualify this separate legacy security suite.
-          App validation remains a separate job with its own result.
-          HELD
-          exit 1
+          # Never start Supabase from the repository or replay its migration tree.
+          bash scripts/run-build220-contained-security.sh "$RUNNER_TEMP/build220-security-qualification" "$RUNNER_TEMP/build220-security-work"
+      - name: Retain qualified legacy security evidence after successful cleanup
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-build220-security-qualification
+          path: ${{ runner.temp }}/build220-security-qualification/
+          if-no-files-found: error
+          retention-days: 14
   app-validation:
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -47,10 +47,13 @@ export function buildStagingHost() {
   for (const name of ['index.ts', 'deployment-gate.ts']) {
     add('tests/subscriptions/release-host/' + name, 'candidate/' + name);
   }
-  for (const name of ['index.ts', 'staging-lock.ts']) {
+  for (const name of ['index.ts', 'staging-lock.ts', 'deno.lock']) {
     add('tests/subscriptions/staging-host/' + name, name);
   }
-  files.set('deno.json', Buffer.from(JSON.stringify({compilerOptions: {strict: true}, nodeModulesDir: 'auto'}, null, 2) + '\n'));
+  files.set('deno.json', Buffer.from(JSON.stringify({
+    compilerOptions: {strict: true}, nodeModulesDir: 'auto',
+    lock: {path: './deno.lock', frozen: true},
+  }, null, 2) + '\n'));
   // Every relative dependency must be bundled. Ignore remote and built-in imports.
   for (const [path, content] of files) {
     if (!path.endsWith('.ts')) continue;
@@ -70,6 +73,7 @@ export function buildStagingHost() {
     releaseControls: 'four explicit process-local false values; immutable staging entrypoint',
     deployment: 'not performed by assembler',
     dependencies: {'@supabase/supabase-js': '2.57.4', '@apple/app-store-server-library': '3.1.0'},
+    dependencyLock: {path: 'deno.lock', sha256: digest(files.get('deno.lock')), frozen: true},
     sources,
     files: [...files].map(([path, bytes]) => ({path, bytes: bytes.length, sha256: digest(bytes)})),
   };

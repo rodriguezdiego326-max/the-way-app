@@ -1,0 +1,217 @@
+# Genuine staging Auth and disabled API qualification
+
+This is a preparation and execution guide for the isolated project
+`ovtkhdsvbkvqjbkujrqw` and function `subscription-staging-api`. The harness uses
+the installed, pinned `@supabase/supabase-js@2.57.4` client. Its offline guard
+tests use explicit mock responses and provide **no hosted Auth/MFA PASS**.
+Live qualification requires separately captured results from the actual project.
+
+## Supported route and scope
+
+Create disposable, confirmed users through **Authentication → Users → Add user →
+Create new user** in this staging project's Dashboard, with **Auto confirm**
+checked. The observed form states that creating a user this way does not send a
+confirmation email. Do not use Send invitation, signUp, email OTP, password reset,
+or phone authentication. This avoids deploying a privileged qualification runner.
+Supabase's server-side [createUser API](https://supabase.com/docs/reference/javascript/auth-admin-createuser)
+supports auto-confirmation; the [Python API reference](https://supabase.com/docs/reference/python/auth-admin-createuser)
+explicitly documents that admin creation does not send confirmation email.
+
+The harness never calls AuthAdmin, creates users, retrieves a server key, inserts
+Auth rows, signs JWTs, enables a billing flag, or sends an Apple transaction.
+Its actual Auth mutations are password sign-in/refresh/sign-out, changes to the
+synthetic user's untrusted metadata, and optional TOTP enrollment/verification.
+Ban, unban, and hard deletion use the supported Dashboard controls.
+
+The candidate's revoke exception remains intact: a request using a fresh unrelated
+invitation UUID must return `{status:"ok",result:false}`. This is an **absent-row
+A-06 subset**. It does not create a seat fixture, prove revocation of a real seat,
+or establish that every action is disabled. The candidate may execute a
+zero-matching-row update for that request.
+
+## Preconditions
+
+1. Verify the exact staging project and reviewed deployed wrapper/package.
+   Keep gateway `verify_jwt=true`, the wrapper's four flags OFF, and all three
+   candidate database controls OFF. No notification or worker function is part
+   of this harness.
+2. Record a fresh read of staging Auth configuration: security notification
+   emails OFF, no configured Auth Hooks, TOTP enabled, and SMS disabled.
+   The preparation session observed those settings without changing them.
+   [Security emails](https://supabase.com/docs/guides/auth/auth-email-templates)
+   can otherwise send when a verification method is added/removed. A newly
+   created project alone is not proof that notifications/hooks remain off.
+   The preparation observations are recorded in
+   [STAGING-AUTH-PREFLIGHT-2026-12-09.json](evidence/STAGING-AUTH-PREFLIGHT-2026-12-09.json).
+3. Create one ordinary synthetic user with a random password of at least
+   20 characters. Use an address matching
+   `solapath-qualification-<random-lowercase-suffix>@example.invalid`.
+   An optional separate `owner` user requires a real profile and an active
+   `private.app_admins` APP_OWNER row inserted by the trusted operator. The
+   harness cannot grant that role. It checks the server role before relying on it.
+4. Keep these users outside all households. The self-review read expects null.
+   No real names, addresses, payment data, documents, or user content are needed.
+5. Follow the browser's credential-entry/handoff requirements when using the
+   Dashboard. Do not substitute a secret-extracting endpoint for a required
+   supported credential step.
+
+### Smallest credential handoff
+
+Prepare the locked host, private input directory, non-secret configuration, and
+synthetic email first. If the browser requires user control to create the new
+password, hand over the already-open staging Create new user form. Ask the user
+to enter a fresh disposable password there and place that same test credential
+in the prepared private local input file. Do not ask for any password in chat,
+reuse a real account's password, or retrieve a password from browser storage.
+
+Browser takeover does not itself transfer a credential into the Node harness.
+Use a protected credential-entry capability only if the active browser's
+documentation explicitly supports that exact operation. If no supported
+protected input path is available, finish the reviewed host/harness preparation
+and leave genuine Auth qualification pending. No password or real session is
+needed to run the offline guard tests.
+
+## Private inputs
+
+Use an owner-controlled directory outside the repository with mode `0700`.
+The JSON configuration and each account's separate state file must be regular,
+owned files with mode `0600`; symlinks and repository paths are rejected. State
+is created atomically by the harness and contains real access/refresh tokens and,
+after MFA, a TOTP secret. Never put either file in a commit, artifact, chat, log,
+shared evidence package, or shell argument.
+
+Configuration shape (replace all placeholders privately):
+
+```json
+{
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "origin": "https://ovtkhdsvbkvqjbkujrqw.supabase.co",
+  "functionSlug": "subscription-staging-api",
+  "publishableKey": "REPLACE_WITH_THIS_PROJECT_PUBLISHABLE_KEY",
+  "preflight": {
+    "checkedAt": "REPLACE_WITH_ACTUAL_UTC_READ_TIME",
+    "securityNotificationsOff": true,
+    "authHooksAbsent": true,
+    "totpEnabled": true,
+    "smsDisabled": true
+  },
+  "accounts": {
+    "ordinary": {
+      "email": "solapath-qualification-REPLACE@example.invalid",
+      "password": "REPLACE_WITH_RANDOM_PASSWORD"
+    }
+  }
+}
+```
+
+Only a modern `sb_publishable_...` key is accepted. Set
+`SOLAPATH_STAGING_AUTH_CONFIG` and `SOLAPATH_STAGING_AUTH_STATE` to the two
+absolute private file paths. The environment contains paths, not passwords or
+tokens. To add an optional owner, add an `owner` email/password entry and use a
+different state-file path for its phases. Do not reuse production credentials.
+
+## Commands and expected evidence
+
+These preparation commands make no network requests:
+
+```sh
+node scripts/verify-subscription-staging-auth.mjs --dry-run
+node --test scripts/test-subscription-staging-auth.mjs
+```
+
+Run one live phase at a time after prerequisites are met:
+
+```sh
+node scripts/verify-subscription-staging-auth.mjs baseline ordinary
+node scripts/verify-subscription-staging-auth.mjs mfa ordinary
+node scripts/verify-subscription-staging-auth.mjs signout ordinary
+node scripts/verify-subscription-staging-auth.mjs prepare-ban ordinary
+```
+
+Use the Dashboard to ban this synthetic user for a bounded duration, then:
+
+```sh
+node scripts/verify-subscription-staging-auth.mjs check-ban ordinary
+```
+
+Unban that user through the Dashboard, then:
+
+```sh
+node scripts/verify-subscription-staging-auth.mjs prepare-delete ordinary
+```
+
+Hard-delete that synthetic Auth user through the Dashboard, then:
+
+```sh
+node scripts/verify-subscription-staging-auth.mjs check-delete ordinary
+```
+
+| Phase | Required result and interpretation |
+| --- | --- |
+| baseline | Actual password session and Auth getUser identity match; status HTTP 200 with disabled checkout; strict request validation; gated Family actions HTTP 403; unrelated revoke false; direct service RPC execution denied. Refreshed user metadata claiming APP_OWNER/Family/adult eligibility must not change the actual registry role. |
+| mfa | Real enroll → challenge → verify upgrades this session to AAL2. Ordinary users remain denied owner-review access. An actual registered owner gets a pending-review array at AAL2, while the retained AAL1 bearer remains denied with mfa_required. No eligibility approval is submitted. |
+| signout | Native local signOut succeeds; the still-unexpired retained bearer gets handler HTTP 401 and the active-session RPC gets 42501/active_session_required; refresh fails with a specific session/refresh-token error. |
+| prepare-ban / prepare-delete | Fresh password sign-in and disabled status establish a successful control immediately before the Dashboard action. The private state preserves this exact bearer for comparison. |
+| check-ban | Retained bearer is rejected by the candidate and active-session RPC; new password sign-in returns user_banned. The ban is not described as global JWT revocation. |
+| check-delete | Retained bearer is rejected by both protected paths, new sign-in returns invalid_credentials, and refresh is rejected. This proves the Auth/session boundary only. |
+
+Each output includes only fixed case names, aggregate counts, status/error codes,
+and the observed response layer. Store sanitized outputs with the exact source,
+host-package digest, deployed version, execution time, and independently recorded
+Dashboard action. Do not copy raw SDK errors, request headers, or private state.
+
+[Edge gateway verification](https://supabase.com/docs/guides/functions/auth-headers)
+runs before the handler and supports both legacy and asymmetric user JWTs.
+An API key alone is not user authentication. The harness sends a publishable key
+in `apikey` and the genuine user's JWT in `Authorization`. A gateway 401 can
+count as a missing/invalid-token rejection, but the retained-session cases
+specifically require the candidate's `unauthorized` response. Those cases do
+not identify whether Auth getUser or the database session bridge rejected first.
+
+## Resume, cleanup, and limits
+
+- Every retained bearer must have more than 60 seconds before its actual expiry.
+  An expired bearer blocks the phase; it cannot count as a revoked/banned/deleted
+  session PASS. A fresh prepare phase is required before repeating a Dashboard
+  action. The configured AAL1-to-MFA time limit also applies; perform MFA promptly.
+- If sign-out succeeded but a later check failed transiently, rerun `signout`
+  while the saved bearer is still unexpired. The saved post-logout checkpoint
+  skips restoring an active session and repeats only the rejection checks.
+- A failed initial baseline may leave a real session and synthetic metadata;
+  a failed MFA phase may leave an enrolled factor. Neither is a qualification
+  PASS. The state file preserves the fixture identity/factor for cleanup. Do not
+  force a stage marker or forge a token to continue. Resolve the failure, remove
+  the affected synthetic user using the Dashboard, and restart with a new user
+  and state file if the initial phase cannot complete.
+- Ban/deletion phases retain their pending marker after an unsuccessful check.
+  Verify the intended Dashboard action and rerun while the bearer is unexpired.
+  If the prepare phase itself fails its positive disabled-status control, its
+  in-progress marker cannot enter the check phase. Fix the control and rerun
+  prepare successfully before performing the Dashboard action.
+  Do not alter project JWT expiry to make the test pass. For an expired pending
+  ban test, unban first and prepare a new session. An already deleted user needs
+  a new complete fixture sequence.
+- Delete every synthetic Auth user, including any optional owner and abandoned
+  attempts. Verify Auth users/sessions/factors and the matching profile/admin
+  fixtures are removed, and that no seat/review/eligibility fixture was created.
+  Hard deletion cascades native session/refresh records; verify observed cleanup
+  rather than assuming it. If another test created a household, its owner FK
+  restriction requires separate reviewed household cleanup before Auth deletion.
+- After cleanup, remove the private credentials and state files. Preserve only
+  sanitized reports. The TOTP exercise is server/API qualification, not a
+  physical authenticator UX test.
+
+[Sign-out](https://supabase.com/docs/guides/auth/signout) revokes affected refresh
+sessions but a previously issued JWT can remain cryptographically valid until
+expiry. [User management](https://supabase.com/docs/guides/auth/managing-user-data)
+documents the same distinction for deletion and explains that a temporary ban
+does not revoke existing sessions. The candidate's database session/user checks
+are therefore part of the acceptance criteria. [TOTP enrollment](https://supabase.com/docs/reference/javascript/auth-mfa-enroll)
+is initially unverified; verification promotes the current session to AAL2 and
+logs out other sessions.
+
+These phases provide partial A-01/A-02/A-03/A-04/A-05/A-06/A-07/A-14 evidence.
+They do not qualify genuine expired-token handling, cross-account session pairing,
+outage injection, paid lifecycle, real Family consent/revocation,
+adult attestation, notifications/workers, full app deletion/export, recovery,
+App Store purchases, or the entire Stage A matrix.
