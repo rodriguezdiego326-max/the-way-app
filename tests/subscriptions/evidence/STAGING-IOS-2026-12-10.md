@@ -1,16 +1,20 @@
 # SOLAPATH staging iPhone readiness
 
-**December 10, 2026.** Build 281 remains the latest confirmed signed internal app. No staging build number was reserved. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). All of the following tests used synthetic inputs or read-only lookups. No production session, checkout, Apple purchase or upload was required.
+**December 10, 2026.** The staging app has its own Apple ID and a matching provisioning profile in Codemagic. Build 281 remains the latest confirmed signed internal app. No staging build number was reserved. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production, checkout and distribution were unchanged.
 
 ## Live signing inventory
 
-[Codemagic Apple record check](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1addcddbc5e115447843d8) was requested on [a99c4f1](https://github.com/rodriguezdiego326-max/the-way-app/commit/a99c4f1b9fa795ab0eeea6e066f056f96ebe9add). The manual `solapath-ios-staging-inventory` job restricts each lookup to `com.rfgforge.solapath.staging`. API failures, ambiguous matches and invalid output stop the check.
+The initial Apple inventory showed only the existing identifiers and the production app. After owner approval, the following staging resources were created and verified.
 
-The [Apple Developer identifiers list](https://developer.apple.com/account/resources/identifiers/list) and [App Store Connect Apps](https://appstoreconnect.apple.com/apps) were checked directly on December 10 while the Codemagic lookup remained queued. The team listed two existing App IDs, `com.rfgforge.theway` and `com.rfgforge.solapath`. App Store Connect showed one SOLAPATH app with iOS 0.3.0 ready for distribution. There was no separate staging registration or app record at this check.
+| Resource | Verified result |
+| --- | --- |
+| [Apple Developer identifier](https://developer.apple.com/account/resources/identifiers/list) | **SOLAPATH Staging** uses the explicit ID `com.rfgforge.solapath.staging`. No optional capabilities were selected. |
+| [App Store Connect record](https://appstoreconnect.apple.com/apps/6845691284/distribution/info) | Apple ID `6845691284`, SKU `SOLAPATH-STAGING-IOS`, iOS only, English (U.S.), limited access. The default 1.0 draft remains in Prepare for Submission. No submission or upload was made. |
+| [Apple distribution profile](https://developer.apple.com/account/resources/profiles/list) | **SOLAPATH Staging App Store** is an App Store profile for the explicit staging ID and expires August 20, 2027. It uses the existing distribution certificate. |
+| [Codemagic signing identities](https://codemagic.io/teams/6a873b6283f29eaf6ae84119) | Imported only `SOLAPATH_Staging_App_Store`. Codemagic identified **SOLAPATH Distribution** as the matching certificate. Both production profiles remained in place. |
+| [Codemagic client configuration](https://codemagic.io/app/6a873baf8b77c8db0eea5054/settings) | Saved the numeric `SOLAPATH_STAGING_APPLE_ID` in the separate `solapath_staging_ios_client` group. The staging project was healthy and had one enabled modern publishable key. |
 
-The [Apple Developer profiles list](https://developer.apple.com/account/resources/profiles/list) contained two iOS App Store profiles. Both expire August 20, 2027. The [distribution certificate](https://developer.apple.com/account/resources/certificates/list) showed the same expiry as the one in Codemagic. An expiry match alone does not verify the signing key. The explicit identifier `com.rfgforge.solapath.staging` reached Apple's confirmation screen under **SOLAPATH Staging** with all optional capabilities left off. This inspection stopped before registration.
-
-Codemagic listed the SOLAPATH Distribution certificate with an August 20, 2027 expiry. The saved profiles and the live Apple profile picker each listed two profiles for `com.rfgforge.solapath`. Neither matched staging. The [app settings](https://codemagic.io/app/6a873baf8b77c8db0eea5054/settings) showed the ordinary client group and no `solapath_staging_ios_client` group. No key values were collected and no signing assets were changed.
+The [Codemagic Apple record check](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1addcddbc5e115447843d8) ran on [a99c4f1](https://github.com/rodriguezdiego326-max/the-way-app/commit/a99c4f1b9fa795ab0eeea6e066f056f96ebe9add). Both the bundle identifier and app record returned `MATCH` for the exact staging ID. This was a metadata lookup. A signed export must still verify the actual IPA, entitlements, provisioning profile and signing certificate.
 
 ## What passed before signing
 
@@ -22,8 +26,8 @@ The [original offline target](https://github.com/rodriguezdiego326-max/the-way-a
 
 ## Before internal testing
 
-1. Confirm the explicit staging identifier, separate App Store Connect app record and a matching App Store profile. Confirm the certificate association before signing. Keep the existing production app, profiles and sessions intact.
-2. Supply only `SOLAPATH_STAGING_APPLE_ID` and `SOLAPATH_STAGING_PUBLISHABLE_KEY` to the dedicated staging group. The numeric ID must resolve to the exact staging bundle. The key must pass the pinned staging Auth check.
+1. Keep the existing production app, profiles and sessions intact. The staging project must keep its separate identity, storage prefix and restricted network policy.
+2. Add the existing client-side `SOLAPATH_STAGING_PUBLISHABLE_KEY` only to the dedicated staging group. The numeric ID must resolve to the exact staging bundle. The key must pass the pinned staging Auth check. Keep server credentials out of the group and app.
 3. Use the manual `solapath-ios-staging-recovery` export. Record the verified commit, build and IPA digest. This job has no upload step. Keep internal distribution separate from production.
 4. Before an iPhone test, prepare fresh disposable staging fixtures with the server-assigned `deletion-v1` marker, a reserved test email domain and incomplete setup. Match each profile's language to its sign-in choice. The staging client deliberately blocks profile writes. The prior temporary test users and fault injection were retired. A controlled interruption test requires a fresh staging-only failure condition and verified cleanup.
 5. On the iPhone, check the **SOLAPATH Staging** label alongside SOLAPATH. Use only the disposable account in the staging app. Confirm cancellation, interrupted deletion, force-close and relaunch, a fresh typed confirmation, successful sign-out and session clearance after reopening. Repeat in Spanish. Verify production links and the original session are unaffected. Record no passwords or tokens.

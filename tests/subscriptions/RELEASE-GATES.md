@@ -82,7 +82,7 @@ Apple DTS **24014448** / Feedback **FB25797217** tracks reproduced StoreKit erro
 
 Build 281 completed **SOLAPATH — Locked Subscription Release Candidate (Internal Only)** with the verified source/build identity and package safeguards above. The owner-reported 5A/5B/5C passes close the targeted offline-recovery retest. Both native compile flags and signed checkout markers remain disabled. Hosted qualification and genuine Apple lifecycle evidence remain separate release gates.
 
-The [staging iPhone report](evidence/STAGING-IOS-2026-12-10.md) records the separate target's unsigned simulator launch and bilingual offline sign-in and recovery checks. A signed staging installation still needs a matching profile and a physical-device test. The simulator number 282 is a test value only.
+The [staging iPhone report](evidence/STAGING-IOS-2026-12-10.md) records the separate target's unsigned simulator launch and bilingual offline sign-in and recovery checks. Apple registration and provisioning are complete. Codemagic confirmed both Apple records and the certificate match. The signed staging export and physical iPhone test remain open. The simulator number 282 is a test value only.
 
 After Apple resolution, genuine sandbox lifecycle testing requires a separately controlled sandbox candidate: purchase, cancellation/pending, trial eligibility, both intervals, durable acknowledgement before finish, recovery, same-account restore and cross-account denial, renewal, grace, expiry, refund and revocation. Never activate production purchase to bypass diagnosis.
 
