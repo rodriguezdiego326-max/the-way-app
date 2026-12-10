@@ -88,5 +88,8 @@ test('signup, phone, nonfixture emails, OTP, mail, gateway, other writes and oth
   for (const path of [origin+'/rest/v1/profiles',origin+'/functions/v1/other','https://other.invalid/functions/v1/delete-account']) {
     await assert.rejects(send(path,post({})),/request_denied/);
   }
+  for (const table of ['activity_notifications','walks','push_preferences']) {
+    await assert.rejects(send(origin+'/rest/v1/'+table), /request_denied/);
+  }
   assert.equal(calls,0);
 });

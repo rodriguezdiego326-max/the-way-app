@@ -33,6 +33,16 @@ async function check(browser, root, language) {
   });
   const events = [];
   const errors = [];
+  // A blocked socket constructor must not unmount the app. Simulate a
+  // synchronous denial on every fresh document, including session recovery.
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'WebSocket', {value: class extends WebSocket {
+      constructor() {
+        throw new DOMException('Realtime unavailable in staging', 'SecurityError');
+      }
+    }});
+  });
+  let stallNextProfile = false;
   const attempts = () => events.filter(event => event === 'delete').length;
   // Intercept below the SDK and compiled fetch guard. Every browser request
   // terminates locally, even if an unexpected host or route is introduced.
@@ -55,11 +65,14 @@ async function check(browser, root, language) {
     assert.equal(headers.authorization, 'Bearer ' + token);
     if (path === 'GET /rest/v1/profiles') {
       assert.equal(url.searchParams.get('id'), 'eq.' + user.id);
+      if (stallNextProfile) {
+        stallNextProfile = false;
+        events.push('stalled profile');
+        // Leave this one request pending so the app must abort it and offer retry.
+        return;
+      }
       events.push(attempts() ? 'missing profile' : 'profile');
       return json(attempts() ? [] : [{id: user.id, app_language: language, onboarding_completed: false}]);
-    }
-    if (['GET /rest/v1/activity_notifications', 'GET /rest/v1/walks'].includes(path)) {
-      return json({code: '42501', message: 'access denied'}, 403);
     }
     if (path === 'GET /auth/v1/user') {
       events.push('verify');
@@ -146,6 +159,18 @@ async function check(browser, root, language) {
     await storage(false);
     await email.fill(user.email);
     await submit.click();
+    await page.getByText(es ? 'Opciones de cuenta' : 'Account options', {exact: true}).waitFor();
+    await storage(true);
+    assert.deepEqual(events, ['unmarked', 'login', 'profile']);
+    // A device upgrading from 284 can already have a persisted session.
+    // Exercise that path before any deletion, including explicit retry.
+    await page.close();
+    stallNextProfile = true;
+    await launch();
+    await page.getByRole('heading', {name: es ? 'No se pudo cargar tu perfil' : 'Could not load your profile',
+      exact: true}).waitFor({timeout: 40000});
+    assert.deepEqual(events, ['unmarked', 'login', 'profile', 'stalled profile']);
+    await button(es ? 'Reintentar' : 'Try again').click();
     const first = await openDeletion();
     await storage(true);
     await first.fill(es ? 'DELETE' : 'ELIMINAR');
@@ -172,10 +197,10 @@ async function check(browser, root, language) {
     await Promise.all([page.waitForEvent('domcontentloaded'), button(action).click()]);
     await button(signin).waitFor();
     await storage(false, true);
-    assert.deepEqual(events, ['unmarked', 'login', 'profile', 'verify', 'delete',
+    assert.deepEqual(events, ['unmarked', 'login', 'profile', 'stalled profile', 'profile', 'verify', 'delete',
       'missing profile', 'verify', 'delete', 'logout']);
     assert.deepEqual(errors, []);
-    console.log(language, 'staging web sign-in, fixture rejection, cancellation, relaunch, retry and isolation passed');
+    console.log(language, 'blocked sockets, sign-in, session restore, profile timeout and retry, fixture rejection, cancellation, relaunch, deletion retry and isolation passed');
   } catch (error) {
     console.error({language, events, errors});
     throw error;

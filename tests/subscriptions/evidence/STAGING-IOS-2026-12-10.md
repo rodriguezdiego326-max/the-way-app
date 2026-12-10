@@ -2,6 +2,16 @@
 
 **December 10, 2026. Internal TestFlight distribution passed.** Apple shows **SOLAPATH Staging 0.3.1 (284)** as **Testing**. The owner received the invitation and reported “284 installed”. Physical iPhone recovery is still open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
 
+## Build 284 device failure and staging correction
+
+**English Test 1 stopped before account options.** The owner saw an empty screen after signing in and supplied a screenshot. On December 10 at 21:22 UTC, staging Auth accepted the disposable account (HTTP 200). The iPhone then requested a daily walk (403) and activity counts (404). Later requests showed activity counts alone. No profile read reached the gateway in this sequence. One confirmed test user, its incomplete English profile and one session remained. There were no deletion events. No deletion hold was armed.
+
+In an offline copy of the 284 client, the two HTTP errors alone still allowed setup. Making the optional Realtime socket constructor throw synchronously instead reproduced the empty screen, request order and missing profile read in both languages. Reopening with stored sign-in attempted activity alone and failed before setup again. This is a local reproduction. The phone did not provide a JavaScript stack trace.
+
+The staging recovery target now omits activity subscriptions, push startup and premature Today rendering. Its only allowed REST read is the profile. The existing Auth and account deletion safeguards remain in place. A 15-second profile deadline leads to an explicit retry, with no deletion or automatic retry. No database permissions were expanded.
+
+With socket creation blocked, the corrected offline client passed fresh sign-in, stored-session restoration, a deliberately stalled profile, manual retry, cancellation, interrupted deletion, relaunch, reconfirmation and local sign-out in English and Spanish. The offline test payload SHA-256 was `6d00526eb719282b262e929433f62d0c78b0ddf66aa96b1ff3d47385fb694ec9`. Physical device retesting remains open.
+
 ## Internal TestFlight build 284
 
 [Apple build details](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6845691284/testflight/ios/a3b46c8c-23a6-40c4-8b1c-207bb0d6441e) · [Owner group](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6845691284/testflight/groups/2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7) · [Codemagic receipt](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1b049ddbc5e115447855e9)

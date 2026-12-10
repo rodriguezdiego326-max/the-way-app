@@ -24,6 +24,7 @@ export interface PushRuntimeHandlers {
 }
 
 export function isPushSupported(): boolean {
+  if (import.meta.env?.MODE === 'staging-recovery') return false;
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 }
 

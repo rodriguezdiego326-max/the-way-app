@@ -52,8 +52,7 @@ export function restrictedFetch(target, send) {
     const synthetic = /^[a-z0-9._+-]+@example\.invalid$/i;
     if (url.origin === target && !url.username && !url.password) {
       if (get) {
-        allow = ['/auth/v1/user', '/rest/v1/profiles', '/rest/v1/activity_notifications',
-          '/rest/v1/walks'].includes(url.pathname);
+        allow = ['/auth/v1/user', '/rest/v1/profiles'].includes(url.pathname);
       } else if (req.method === 'POST') {
         allow = ['/auth/v1/logout', '/functions/v1/delete-account'].includes(url.pathname);
         if (url.pathname === '/auth/v1/token') {
@@ -86,7 +85,7 @@ export async function buildWeb(key, outDir = 'dist') {
     VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: '', VITE_SOLAPATH_INVITE_BASE_URL: 'https://links.invalid',
   };
   await build({
-    envDir: false, envPrefix: 'SOLAPATH_UNUSED_', build: {outDir, sourcemap: false},
+    mode: 'staging-recovery', envDir: false, envPrefix: 'SOLAPATH_UNUSED_', build: {outDir, sourcemap: false},
     define: Object.fromEntries(Object.entries(settings).map(([k, v]) => ['import.meta.env.' + k, JSON.stringify(v)])),
     plugins: [{
       name: 'isolated-staging-ios',

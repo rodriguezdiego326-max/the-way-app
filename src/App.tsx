@@ -113,6 +113,31 @@ import BetaFeedbackScreen from '@/screens/BetaFeedbackScreen';
 
 type AppState = 'splash' | 'onboarding' | 'app';
 
+// Only the isolated TestFlight target uses this mode. Its network policy
+// intentionally excludes Realtime, notification feeds and the daily walk.
+const stagingRecovery = import.meta.env?.MODE === 'staging-recovery';
+
+async function readEntryProfile(userId: string) {
+  const query = supabase.from('profiles').select('*').eq('id', userId);
+  if (!stagingRecovery) return query.maybeSingle();
+
+  // Include session lookup in the deadline. A transport timeout alone cannot
+  // catch a stall that happens before fetch. Late replies must not route the app.
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('staging_profile_timeout'));
+        controller.abort();
+      }, 15000);
+    });
+    return await Promise.race([query.abortSignal(controller.signal).maybeSingle(), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export type Overlay =
   | { type: 'none' }
   | { type: 'bible-mode'; walk: Walk; mode: 'physical' | 'in-app' }
@@ -212,7 +237,9 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     return () => window.removeEventListener(OPEN_SERMON_RECORDER_EVENT, openRecorder);
   }, []);
   const [session, setSession] = useState<{ user: { id: string; email?: string } | null } | null>(null);
-  const { counts: activityCounts, refresh: refreshActivity } = useActivityUnread(session?.user?.id ?? null);
+  const { counts: activityCounts, refresh: refreshActivity } = useActivityUnread(
+    stagingRecovery ? null : session?.user?.id ?? null,
+  );
   const [authLoading, setAuthLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileLanguageError, setProfileLanguageError] = useState(false);
@@ -255,11 +282,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     setProfileLoadError(false);
     const userId = session.user.id;
     try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
+    const { data, error } = await readEntryProfile(userId);
 
     if (gen !== authGenerationRef.current) return;
 
@@ -596,7 +619,10 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     return <SplashScreen onComplete={() => setAppState('app')} />;
   }
 
-  if (authLoading || (appState === 'app' && profileLoading && !profile)) {
+  // The first render with a restored session precedes the profile effect.
+  // Keep Today unmounted until staging has determined the correct route.
+  const awaitingStagingProfile = stagingRecovery && session && !profileLoadError && !profileLanguageError;
+  if (authLoading || (appState === 'app' && !profile && (profileLoading || awaitingStagingProfile))) {
     return (
       <ErrorBoundary>
         <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col items-center justify-center px-6">
