@@ -1,6 +1,6 @@
 # SOLAPATH staging iPhone readiness
 
-**December 10, 2026. Build 285 restored the English session and loaded setup on iPhone.** The owner confirmed installation of 284 and reported an empty screen after signing in. Apple processed 285 and the same one-person group has access. The owner confirmed installation of 285 and supplied a screenshot of English setup. The interrupted deletion and Spanish device checks remain open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
+**December 10, 2026. Build 285 passed English startup, cancellation and the first interrupted deletion on iPhone.** The owner confirmed installation of 284 and reported an empty screen after signing in. Apple processed 285 and the same one-person group has access. The owner confirmed installation of 285 and supplied screenshots of English setup and the interrupted deletion. Recovery after relaunch, final deletion, account isolation and the Spanish device checks remain open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
 
 ## Build 285 on the owner’s iPhone
 
@@ -10,7 +10,11 @@
 
 **English Test 1 passed on the iPhone.** The owner opened **Account options** on step 1 and confirmed that `ELIMINAR` left the English deletion button disabled. Canceling and reopening the confirmation cleared the field. Staging recorded zero deletion requests from 21:20 UTC through the 22:36 UTC check and zero deletion audit entries. The disposable English profile and its original session remained intact.
 
-At 22:36:34 UTC, the operator verified that a temporary restriction covered only the English test sign-in. It left the profile eligible for removal. The private table held one matching row, with row security on and no API grants. The first confirmed deletion, recovery after reopening, final deletion and cleanup still need separate verification.
+At 22:36:34 UTC, the operator verified that a temporary restriction covered only the English test sign-in. It left the profile eligible for removal. The private table held one matching row, with row security on and no API grants.
+
+**English Test 2 passed on the iPhone.** The owner’s screenshot shows the expected profile removal message, an empty confirmation field and a disabled final button. Staging recorded one iPhone POST to `delete-account` at 22:38:03 UTC. The data removal call returned 204. The temporary foreign key blocked removal of the matching Auth user, which produced the expected 500 response. One new audit entry for `0.3.1 (285)` matched the attempt. The profile was gone and the original sign-in remained active.
+
+At 22:41:47 UTC, the operator verified that the temporary table and its restriction were gone. The same session and identity remained, with zero profiles, one audit entry and no second deletion request. Keep the field empty until recovery after a full relaunch has been checked.
 
 ## Internal TestFlight build 285
 
