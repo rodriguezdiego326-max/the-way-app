@@ -52,3 +52,7 @@ The CI checkout, local source inputs, and checked-in assembler all identify the 
 The exact-source npm `package.json` and `package-lock.json` are included under `dependencies/` and inventoried in `package-evidence.json`. Their SHA-256 digests are respectively `422ee443803a3d9c741168c6496e9f6af993e2c626d68b612ed4d0d87225826b` and `d5c207306d6090566f14b5b32f845c12865d898c0f2b1969fad53fe03d07db68`. This is not an independently captured Deno lockfile.
 
 Docker is also unavailable in the local preparation environment. The existing isolated database workflow replays the complete migration history, which contains live-target schedules and triggers, without an explicit egress guard. It was not retriggered. Its historical pass does not prove outbound integration isolation; the safe prerequisite bootstrap and disposable dry-run remain unfinished. Project creation must not automatically deploy these candidates or replay historical migrations.
+
+## Subsequent environment setup
+
+After the assembly phase above, Supabase completed creation of the separate `solapath-subscription-staging` project, reference `ovtkhdsvbkvqjbkujrqw`. A subsequent metadata read reported ACTIVE_HEALTHY; application-table, Edge Function, and migration inventories were empty. [Environment evidence](STAGING-ENVIRONMENT-2026-12-09.json) records that separate action, the $10/month quote plus possible usage, and the still-unqualified bootstrap. No SQL, deployment, or hosted scenario followed. These metadata reads do not extend the artifact typecheck/assembly evidence into hosted qualification.

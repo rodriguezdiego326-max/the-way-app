@@ -2,6 +2,8 @@
 
 **Status: static preparation only; hosted SQL execution remains BLOCKED.**
 
+**Environment follow-up:** the separate empty project was created after this static review. [Its metadata record](STAGING-ENVIRONMENT-2026-12-09.json) establishes the target identity and empty inspected application inventory; it does not qualify the bootstrap assessed here.
+
 Prepared for the December 9, 2026 staging decision. Source checkout HEAD: `8c0b1ce86f39f3e6b9df9f28ff7f1c3d65168fc4`. This assessment reads repository source only. No SQL, migration, network request, deployment, secret access, or live database inspection was performed. Docker is unavailable in this workspace, so no fresh local bootstrap validation was possible.
 
 ## Decision

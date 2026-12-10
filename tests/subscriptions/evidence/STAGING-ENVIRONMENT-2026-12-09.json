@@ -1,0 +1,72 @@
+{
+  "record_date_central": "2026-12-09",
+  "recorded_at_utc": "2026-12-10 04:17:48 UTC",
+  "status": "EMPTY_STAGING_PROJECT_CREATED_HOSTED_SCENARIOS_NOT_RUN",
+  "project": {
+    "id": "ovtkhdsvbkvqjbkujrqw",
+    "ref": "ovtkhdsvbkvqjbkujrqw",
+    "name": "solapath-subscription-staging",
+    "organization_id": "ysgzspnedawcbcedznvq",
+    "organization_name": "SOLAPATH",
+    "region": "ca-central-1",
+    "status": "ACTIVE_HEALTHY",
+    "created_at": "2026-12-10T04:03:51.962697Z",
+    "database": {
+      "host": "db.ovtkhdsvbkvqjbkujrqw.supabase.co",
+      "version": "17.12.0.002",
+      "postgres_engine": "17",
+      "release_channel": "ga"
+    },
+    "canonical_origin": "https://ovtkhdsvbkvqjbkujrqw.supabase.co"
+  },
+  "inventory": {
+    "method": "Read-only Supabase metadata tools",
+    "schemas_requested": [
+      "public",
+      "billing_candidate",
+      "private"
+    ],
+    "tables": [],
+    "edge_functions": [],
+    "migrations": [],
+    "limitation": "This is application-schema/function/migration inventory, not a row-level Auth or storage census."
+  },
+  "creation_flow": {
+    "tool": "create_project",
+    "confirm_cost_id_supplied": false,
+    "separate_confirm_cost_call_made": false,
+    "result": "Provider creation flow returned the new project; a separate get_project confirmed ACTIVE_HEALTHY.",
+    "chat_cost_approval_receipt": "No separate explicit chat receipt asserted."
+  },
+  "quoted_cost": {
+    "type": "project",
+    "amount": 10,
+    "recurrence": "monthly",
+    "currency_context": "USD",
+    "source": "get_cost in the observed SOLAPATH organization",
+    "limitation": "Quote is not a hard spending cap; usage may add charges. No second paid restore project is included."
+  },
+  "unselected_branch_quote": {
+    "type": "branch",
+    "amount": 0.01344,
+    "recurrence": "hourly"
+  },
+  "execution": {
+    "application_sql_applied": false,
+    "migrations_applied": false,
+    "edge_functions_deployed": false,
+    "hosted_scenarios_run": 0,
+    "synthetic_accounts_created": false,
+    "credentials_retrieved": false,
+    "production_state_changed": false,
+    "application_protected_configuration": "Not configured in the empty target; explicit OFF values and target binding required before deployment."
+  },
+  "excluded_live_project": "tmdozaxdvammarxsxjai",
+  "next_gate": "Complete reviewed real-schema/policy/lifecycle prerequisite closure and contained disposable dry-run before hosted writes. Historical full-replay workflow remains on execution hold for outbound containment.",
+  "artifacts_source_commit": "8c0b1ce86f39f3e6b9df9f28ff7f1c3d65168fc4",
+  "official_references": [
+    "https://supabase.com/docs/guides/deployment/branching",
+    "https://supabase.com/docs/guides/deployment/managing-environments",
+    "https://supabase.com/docs/guides/platform/manage-your-usage/compute"
+  ]
+}
