@@ -1,6 +1,22 @@
 # SOLAPATH staging iPhone readiness
 
-**December 10, 2026. Internal TestFlight distribution passed.** Apple shows **SOLAPATH Staging 0.3.1 (284)** as **Testing**. The owner received the invitation and reported “284 installed”. Physical iPhone recovery is still open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
+**December 10, 2026. Build 285 is in internal TestFlight testing.** The owner confirmed installation of 284 and reported an empty screen after signing in. Apple processed 285 and the same one-person group has access. Installation and recovery testing of 285 on a physical iPhone are still open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
+
+## Internal TestFlight build 285
+
+[Apple build details](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6845691284/testflight/ios/bf2b1fb9-bd36-4fe0-8dd3-0a2ebbd8c666) · [Owner group](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6845691284/testflight/groups/2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7) · [Codemagic receipt](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1b1a68dbc5e11544785ff3)
+
+| Check | Verified result |
+| --- | --- |
+| Destination | SOLAPATH Staging 0.3.1 (285), `com.rfgforge.solapath.staging`, Apple ID `6845691284`. Apple showed Complete, then Ready to Test, then Testing. |
+| Access | The existing internal SOLAPATH Staging - Owner group had one tester and manual build distribution. The build went from zero groups to that one internal group. No new testers or public submission. |
+| Source | [Staging correction](https://github.com/rodriguezdiego326-max/the-way-app/commit/488c76f6224777773622788c81bcf20f8458b1fb) and [pinned upload](https://github.com/rodriguezdiego326-max/the-way-app/commit/8201b2d9db5952fff68ba47ed3f357d7baf0f7d7). The temporary workflow required the expected source, counter, staging Apple ID and sole prior Apple build 284. |
+| Signed package | SOLAPATH-Staging.ipa, 18,351,227 bytes. SHA-256 `e75cf1f9750087469c543e8939d5ad2aeb3d8efbb42d42ca5a779030a737207d`. |
+| Web payload | SHA-256 `70da58f7be2c8d46ecb32ee240467d14dc2bb9f18b527be4da2223f455aa7757` matched after native sync and in the signed app. All 134 reviewed Scripture assets passed. |
+| Apple receipt | The uploader logged a missing resume file, then confirmed the full transfer. Delivery UUID `bf2b1fb9-bd36-4fe0-8dd3-0a2ebbd8c666` matches Apple's processed record. |
+| Cleanup | [Removal of the upload workflow](https://github.com/rodriguezdiego326-max/the-way-app/commit/591ef1cbfda997307cf96c52897296c8e67be1ab) restored the exact corrective tree. The regular staging workflow remains export-only. |
+
+The [app and security checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48652123700) and [entitlement and bilingual recovery checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48652123722) passed at the upload revision. The manual hosted Auth reset and exercise remained skipped. Both [offline simulator jobs](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48652073578) passed installation and launch at the corrective revision. In a separate offline upgrade test using the two verified browser payloads, the persisted 284 test session reached setup directly in 285 in English and Spanish. That simulation used browser storage. Native Keychain recovery remains unverified.
 
 ## Build 284 device failure and staging correction
 
@@ -72,11 +88,11 @@ The [original offline target](https://github.com/rodriguezdiego326-max/the-way-a
 
 ## Physical iPhone checks still open
 
-**Installation confirmed by the owner.** Before the device tests, the December 10 staging check at 21:03:30 UTC found zero Auth users, identities, sessions, unrevoked refresh tokens, profiles, prayers and account deletion audit entries. The four billing switches were off. The deployed staging deletion handler and session check matched the reviewed files exactly. The earlier temporary hold was absent and the retired launcher still returned a static 410 in its deployed code.
+**Build 284 installation confirmed by the owner.** Before the device tests, the December 10 staging check at 21:03:30 UTC found zero Auth users, identities, sessions, unrevoked refresh tokens, profiles, prayers and account deletion audit entries. The four billing switches were off. The deployed staging deletion handler and session check matched the reviewed files exactly. The earlier temporary hold was absent and the retired launcher still returned a static 410 in its deployed code.
 
-Open **SOLAPATH Staging 0.3.1 (284)** from its TestFlight entry and confirm the original SOLAPATH installation is still present. The welcome screen can show the ordinary SOLAPATH name. Leave the original session intact. Use only the dedicated staging test accounts once the operator has prepared them. Never run the deletion check with a personal account.
+Update **SOLAPATH Staging to 0.3.1 (285)** from TestFlight without uninstalling 284. Check whether the existing disposable English session reaches setup and confirm the original SOLAPATH installation is still present. The welcome screen can show the ordinary SOLAPATH name. Leave the original session intact. Use only the dedicated staging test accounts once the operator has prepared them. Never run the deletion check with a personal account.
 
-1. Start with isolated, empty staging and disabled billing and delivery. Prepare separate confirmed `@example.invalid` test accounts for English and Spanish with server-assigned `solapath_fixture=deletion-v1`, incomplete setup and matching profile languages. The staging client blocks profile writes. The [earlier operator](HOSTED-DELETION-2026-12-10.md) and its temporary holds were retired.
+1. The first English fixture remains available for the update check. Keep billing and delivery disabled. Verify it is the sole fixture and reconcile cleanup before the Spanish test. Use separate confirmed `@example.invalid` test accounts for English and Spanish with server-assigned `solapath_fixture=deletion-v1`, incomplete setup and matching profile languages. The staging client blocks profile writes. The [earlier operator](HOSTED-DELETION-2026-12-10.md) and its temporary holds were retired.
 2. For each account, sign in and open **Account options** or **Opciones de cuenta**. Confirm that the other language's word leaves deletion disabled and that canceling sends no request.
 3. Have the staging operator block only that test identity's Auth deletion. Enter `DELETE` in English or `ELIMINAR` in Spanish. Verify the profile removal message and a cleared field. Confirm one interrupted request, the missing profile and the retained Auth session before releasing the hold.
 4. Force-close and reopen. The same account must reach setup without creating a profile or sending another deletion request. Return to account options and confirm again from a blank field. Check for successful sign-out, no restored session after reopening and no effect on the original app or links.
