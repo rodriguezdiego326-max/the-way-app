@@ -53,6 +53,8 @@ The source-edition comparisons are complete. [Codemagic run 6b1a05b93bf0ed576020
 
 ## Hosted staging qualification — current checkpoint
 
+The [staging iPhone readiness report](evidence/STAGING-IOS-2026-12-10.md) records the Apple signing inventory and the English and Spanish recovery results. The separate unsigned staging app passed installation and launch in the iOS simulator. The matching staging distribution profile, signed device build and physical iPhone recovery test remain open.
+
 **December 10, 2026: bounded database qualification, the contained legacy security conversion, and staging API version 2's anonymous boundary are complete. [Run 48501068830](evidence/STAGING-AUTH-RUN-48501068830/receipt.json) passed all 33 ordinary authentication checks, including MFA and current-session sign-out. The disabled staging drill passed A-08, A-23 and A-24. The [authenticated deletion evidence](evidence/HOSTED-DELETION-2026-12-10.md) adds A-18 through A-21. Seven of 37 hosted scenarios have passed and 30 remain open.** The [original API/security milestone](evidence/STAGING-API-AND-LEGACY-QUALIFICATION-2026-12-10.md), [database evidence report](evidence/STAGING-BOOTSTRAP-QUALIFICATION-2026-12-09.md), [native legacy receipt](evidence/BUILD220-CONTAINED-CI-2026-12-10.json), [version 2 API receipt](evidence/STAGING-API-V2-QUALIFICATION-2026-12-10.json), and [scenario packet](HOSTED-STAGING-QUALIFICATION.md) distinguish passed subsets from real Auth, lifecycle, and recovery requirements.
 
 | Evidence | Recorded result |
