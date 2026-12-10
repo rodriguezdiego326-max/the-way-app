@@ -1,0 +1,7 @@
+{
+  "checkedAtUtc": "2026-12-10T07:16:37.465Z",
+  "privateFilesRemoved": true,
+  "requiresDashboardUserCleanup": true,
+  "dashboardUserDeletionVerified": false,
+  "note": "Removing runner files does not delete the synthetic Auth user or its MFA factor."
+}

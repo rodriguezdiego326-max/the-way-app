@@ -11,8 +11,10 @@ const SOURCE = 'a'.repeat(40);
 const WORKFLOW = 'b'.repeat(40);
 const NOW = new Date();
 const PASSWORD = 'private-ci-password-canary-never-printed';
+const SHORT_PASSWORD = 'short-ci-canary';
 const TOKEN = 'private-ci-session-canary-never-uploaded';
 const EMAIL = 'solapath-qualification-ci-offline-test@example.invalid';
+const OWNER_EMAIL = 'solapath-qualification-second-owner@example.invalid';
 const KEY = 'sb_publishable_ci_offline_only_canary';
 function configuration() {
   return { projectRef: 'ovtkhdsvbkvqjbkujrqw', origin: 'https://ovtkhdsvbkvqjbkujrqw.supabase.co',
@@ -44,12 +46,16 @@ function temporary(t) {
 function run(env, spawn) {
   return runManualQualification({ env, spawn, currentCommit: () => SOURCE, now: () => NOW });
 }
+function ensureNoSensitiveText(value) {
+  for (const secret of [PASSWORD, SHORT_PASSWORD, TOKEN, EMAIL, OWNER_EMAIL, KEY])
+    assert.equal(value.includes(secret), false);
+}
 function ensureNoSensitiveEvidence(folder) {
   const evidence = join(folder, EVIDENCE_DIRECTORY);
   for (const name of readdirSync(evidence)) {
     assert.match(name, /^(?:baseline|mfa|signout|run-summary)\.json$/);
     const value = readFileSync(join(evidence, name), 'utf8');
-    for (const secret of [PASSWORD, TOKEN, EMAIL, KEY]) assert.equal(value.includes(secret), false);
+    ensureNoSensitiveText(value);
     assert.equal(statSync(join(evidence, name)).mode & 0o777, 0o600);
   }
   assert.equal(readdirSync(folder).includes(PRIVATE_DIRECTORY), false);
@@ -141,31 +147,80 @@ test('raw child output, process errors and timeouts never reach artifacts or imp
     assert.equal(summary.currentSessionSignoutVerified, false);
     ensureNoSensitiveEvidence(folder);
   }
-  const folder = temporary(t);
-  const summary = run(context(folder), () => { throw new Error(PASSWORD + TOKEN); });
-  assert.equal(summary.status, 'blocked');
-  assert.equal(summary.privateFilesRemoved, true);
-  ensureNoSensitiveEvidence(folder);
+  for (const message of [PASSWORD + TOKEN, 'strong_synthetic_password_required']) {
+    const folder = temporary(t);
+    const summary = run(context(folder), () => { throw new Error(message); });
+    assert.equal(summary.status, 'blocked');
+    assert.equal(summary.code, 'manual_staging_auth_precondition_failed');
+    assert.equal(summary.privateFilesRemoved, true);
+    ensureNoSensitiveText(JSON.stringify(summary));
+    ensureNoSensitiveEvidence(folder);
+  }
 });
-test('missing/stale/unverified input and extra owner credentials fail before any Auth child', (t) => {
-  for (const change of [
-    (env) => { delete env.SOLAPATH_STAGING_AUTH_CONFIG_JSON; },
-    (env, value) => { value.preflight.checkedAt = new Date(NOW.getTime() - 86400001).toISOString(); },
-    (env, value) => { value.preflight.securityNotificationsOff = false; },
-    (env, value) => { value.accounts.owner = { email: 'solapath-qualification-second-owner@example.invalid', password: PASSWORD }; },
-  ]) {
-    const folder = temporary(t); const env = context(folder); const value = configuration();
-    change(env, value);
-    if (env.SOLAPATH_STAGING_AUTH_CONFIG_JSON) env.SOLAPATH_STAGING_AUTH_CONFIG_JSON = JSON.stringify(value);
+function changedConfiguration(change) {
+  const value = configuration();
+  change(value);
+  return JSON.stringify(value);
+}
+for (const [label, code, serialized] of [
+  ['missing secret', 'staging_auth_secret_missing', undefined],
+  ['empty secret', 'staging_auth_secret_missing', ''],
+  ['non-string secret', 'staging_auth_secret_invalid_type', { private: PASSWORD }],
+  ['oversized secret', 'staging_auth_secret_too_large', PASSWORD + TOKEN + EMAIL + KEY + 'x'.repeat(32769)],
+  ['malformed JSON with private canaries', 'staging_auth_configuration_invalid_json',
+    JSON.stringify({ password: PASSWORD, token: TOKEN, email: EMAIL, key: KEY }).slice(0, -1)],
+  ['invalid root fields', 'invalid_configuration',
+    changedConfiguration((value) => { value[TOKEN] = PASSWORD; })],
+  ['wrong staging target', 'staging_target_mismatch',
+    changedConfiguration((value) => { value.projectRef = TOKEN; })],
+  ['invalid publishable key', 'publishable_key_required',
+    changedConfiguration((value) => { value.publishableKey = TOKEN; })],
+  ['invalid preflight fields', 'invalid_preflight',
+    changedConfiguration((value) => { value.preflight[TOKEN] = PASSWORD; })],
+  ['stale preflight', 'fresh_no_outbound_preflight_required',
+    changedConfiguration((value) => { value.preflight.checkedAt = new Date(NOW.getTime() - 86400001).toISOString(); })],
+  ['unverified preflight', 'fresh_no_outbound_preflight_required',
+    changedConfiguration((value) => { value.preflight.securityNotificationsOff = false; })],
+  ['invalid accounts', 'invalid_accounts',
+    changedConfiguration((value) => { value.accounts = { [TOKEN]: value.accounts.ordinary }; })],
+  ['invalid account fields', 'invalid_account',
+    changedConfiguration((value) => { value.accounts.ordinary[TOKEN] = PASSWORD; })],
+  ['invalid synthetic email', 'synthetic_email_required',
+    changedConfiguration((value) => { value.accounts.ordinary.email = TOKEN; })],
+  ['short password', 'strong_synthetic_password_required',
+    changedConfiguration((value) => { value.accounts.ordinary.password = SHORT_PASSWORD; })],
+  ['long password', 'strong_synthetic_password_required',
+    changedConfiguration((value) => { value.accounts.ordinary.password = PASSWORD.repeat(8); })],
+  ['duplicate account identity', 'distinct_accounts_required',
+    changedConfiguration((value) => { value.accounts.owner = { ...value.accounts.ordinary }; })],
+  ['extra owner credentials', 'ordinary_account_only_required',
+    changedConfiguration((value) => { value.accounts.owner = { email: OWNER_EMAIL, password: PASSWORD }; })],
+  ['owner-only credentials', 'ordinary_account_only_required',
+    changedConfiguration((value) => { value.accounts = { owner: value.accounts.ordinary }; })],
+  ['unknown validation exception', 'manual_staging_auth_configuration_failed',
+    changedConfiguration((value) => { value.preflight.checkedAt = { toString: PASSWORD, valueOf: TOKEN }; })],
+]) {
+  test('configuration failure exposes only its fixed code: ' + label, (t) => {
+    const folder = temporary(t);
+    const env = context(folder);
+    env.SOLAPATH_STAGING_AUTH_CONFIG_JSON = serialized;
     let attempts = 0;
     const summary = run(env, () => { attempts += 1; });
     assert.equal(attempts, 0);
     assert.equal(summary.authPhaseAttempted, false);
+    assert.equal(summary.mfaPhaseAttempted, false);
+    assert.deepEqual(summary.phases, PHASE_ORDER.map((phase) => ({ phase, status: 'not_run' })));
     assert.equal(summary.status, 'blocked');
+    assert.equal(summary.code, code);
+    assert.equal(summary.preflightObservedAtUtc, undefined);
     assert.equal(summary.privateFilesRemoved, true);
+    assert.equal(env.SOLAPATH_STAGING_AUTH_CONFIG_JSON, undefined);
+    assert.deepEqual(readdirSync(join(folder, EVIDENCE_DIRECTORY)), ['run-summary.json']);
+    assert.deepEqual(JSON.parse(readFileSync(join(folder, EVIDENCE_DIRECTORY, 'run-summary.json'), 'utf8')), summary);
+    ensureNoSensitiveText(JSON.stringify(summary));
     ensureNoSensitiveEvidence(folder);
-  }
-});
+  });
+}
 test('nonmanual event never materializes the encrypted configuration', (t) => {
   const folder = temporary(t); const env = context(folder);
   env.GITHUB_EVENT_NAME = 'push';

@@ -1,6 +1,6 @@
 # SOLAPATH hosted staging qualification packet
 
-**Status: bounded database qualification, 14 anonymous REST denials, and the contained Build 220 security replacement have passed. Staging API version 2 closes the observed startup failure and passed all six anonymous API checks. Genuine Auth/session/MFA execution is NOT RUN, pending protected disposable credentials. All 37 full hosted scenarios remain unqualified. Release and native checkout controls remain OFF.**
+**Status: bounded database qualification, 14 anonymous REST denials, and the contained Build 220 security replacement have passed. Staging API version 2 closes the observed startup failure and passed all six anonymous API checks. The disposable user and encrypted repository secret are configured, but manual Auth run 48494210958 stopped at configuration validation before sign-in. Genuine Auth/session/MFA execution remains NOT RUN. All 37 full hosted scenarios remain unqualified. Release and native checkout controls remain OFF.**
 
 This is the next qualification packet after the owner reported Build 281 installed and checks 5A/5B/5C PASS. Those results close the focused offline-recovery milestone; they do not validate hosted billing, Auth lifecycles, or Apple purchases. The controlling records remain [RELEASE-GATES.md](RELEASE-GATES.md), [RELEASE-INTEGRATION.md](RELEASE-INTEGRATION.md), and [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md).
 
@@ -98,7 +98,21 @@ The 14 candidate modules themselves contain no net/cron/Vault/HTTP wiring. Their
 
 ## 3. Synthetic account and data manifest
 
-The fresh database inventory still has zero Auth users, sessions, and factors. The [December 10 Auth preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json), completed at `2026-12-10T06:44:02.662Z`, observed all seven security-email toggles OFF, no Auth Hooks, TOTP enabled, and SMS disabled. The required GitHub secret `SOLAPATH_STAGING_AUTH_CONFIG` was absent. The staging Create user and GitHub New secret forms are prepared, but no credential was entered and no account was created. New-password entry requires the supported browser handoff; genuine Auth/session/MFA execution remains **NOT RUN**. For later real-session scenarios, use the [protected Auth runbook](STAGING-AUTH-RUNBOOK.md) and supported administrative creation without external mail. Do not create accounts with real user addresses. Store UUIDs, MFA details, session references, and credentials outside this document.
+The user has created one confirmed ordinary synthetic account and saved the
+encrypted repository secret. The [manual attempt](evidence/STAGING-AUTH-RUN-48494210958/receipt.json)
+stopped at configuration parsing/validation before an Auth child; all three
+phases and all 33 planned assertions remain **NOT RUN**. The fresh aggregate read
+at 07:17:46 UTC found one user, zero sessions/factors/admins, and all three database
+controls OFF. Temporary runner files were removed. The remote user and encrypted
+secret remain for a safe configuration diagnostic, with final cleanup still
+required. No password, account identifier, session or MFA secret is recorded here.
+
+The [December 10 preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json),
+completed at `2026-12-10T06:44:02.662Z`, remains the timestamped observation of
+seven security-email toggles OFF, no Auth Hooks, TOTP enabled, and SMS disabled.
+Its zero-user/absent-secret state is historical. Use the
+[protected Auth runbook](STAGING-AUTH-RUNBOOK.md); the narrow configuration-only
+retry exception does not permit reusing a partially authenticated fixture.
 
 | Alias | Purpose and state |
 | --- | --- |

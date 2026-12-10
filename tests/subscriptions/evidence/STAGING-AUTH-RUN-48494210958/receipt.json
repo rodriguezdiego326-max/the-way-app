@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "status": "blocked_before_authentication",
+  "scope": "manual_ordinary_baseline_mfa_signout_attempt",
+  "workflow": {
+    "runId": 48494210958,
+    "runAttempt": 1,
+    "runNumber": 143,
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48494210958",
+    "sourceCommit": "04b54a092a996cf46b4ab5d4940a3c726f1a1c87",
+    "branch": "codex/ios-subscription-release-integration",
+    "event": "workflow_dispatch",
+    "createdAtUtc": "2026-12-10T07:16:16Z",
+    "updatedAtUtc": "2026-12-10T07:17:36Z",
+    "conclusion": "failure"
+  },
+  "jobs": [
+    {
+      "id": 148972326632,
+      "name": "isolated-security",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148972327285,
+      "name": "app-validation",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 148972327314,
+      "name": "manual-staging-auth",
+      "status": "completed",
+      "conclusion": "failure"
+    }
+  ],
+  "artifact": {
+    "id": 16376132274,
+    "name": "staging-auth-sanitized-48494210958-1",
+    "sha256": "3c0c1ec7642bbdcbe476f5bd11dba9c29f23a8abc783ddcbb89bae4b25b8f252",
+    "sizeInBytes": 913,
+    "expiresAtUtc": "2026-12-17T07:16:37Z"
+  },
+  "protectedInputs": {
+    "userReportedCreated": true,
+    "userReportedSecretSaved": true,
+    "secretPresenceVerifiedInSettings": true,
+    "secretValueRead": false
+  },
+  "before": {
+    "preflight": {
+      "appAdmins": 0,
+      "households": 0,
+      "checkedAtUtc": "2026-12-10T07:12:59.162758+00:00",
+      "graceEnabled": false,
+      "totalSessions": 0,
+      "totalAuthUsers": 1,
+      "totalMfaFactors": 0,
+      "matchingSyntheticUsers": 1,
+      "purchaseBindingEnabled": false,
+      "confirmedSyntheticUsers": 1,
+      "featureEnforcementEnabled": false,
+      "currentlyBannedSyntheticUsers": 0
+    }
+  },
+  "after": {
+    "inventory": {
+      "appAdmins": 0,
+      "checkedAtUtc": "2026-12-10T07:17:46.945924+00:00",
+      "graceEnabled": false,
+      "totalSessions": 0,
+      "totalAuthUsers": 1,
+      "totalMfaFactors": 0,
+      "purchaseBindingEnabled": false,
+      "featureEnforcementEnabled": false
+    }
+  },
+  "outcome": {
+    "authPhaseAttempted": false,
+    "mfaPhaseAttempted": false,
+    "currentSessionSignoutVerified": false,
+    "privateFilesRemoved": true,
+    "requiresDashboardUserCleanup": true,
+    "dashboardUserDeletionVerified": false,
+    "repositorySecretRemovalVerified": false
+  },
+  "diagnosis": "Configuration parsing or validation stopped before preflightObservedAtUtc and before any Auth child. This original runner suppressed the exact failure reason; a safe allowlisted diagnostic is required. No password mismatch or hosted authentication failure has been established.",
+  "limitations": {
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false,
+    "fullAppDeletionQualified": false,
+    "fullHostedScenariosQualified": 0,
+    "fullHostedScenarioCount": 37
+  }
+}

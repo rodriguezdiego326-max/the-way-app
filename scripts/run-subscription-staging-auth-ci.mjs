@@ -38,8 +38,42 @@ const CODES = new Set([null, 'disabled', 'unauthorized', 'invalid_request', 'too
   'mfa_verification_failed', 'mfa_challenge_expired', 'mfa_totp_enroll_not_enabled',
   'mfa_totp_verify_not_enabled', 'mfa_factor_not_found', 'over_request_rate_limit',
   'qualification_transport_failed', 'unexpected_auth_error']);
+// Only these fixed validation labels may leave the configuration boundary.
+// Never emit JSON parser messages, supplied values, lengths, or identifiers.
+const CONFIGURATION_CODES = [
+  'invalid_configuration', 'staging_target_mismatch', 'publishable_key_required',
+  'invalid_preflight', 'fresh_no_outbound_preflight_required', 'invalid_accounts',
+  'invalid_account', 'synthetic_email_required', 'strong_synthetic_password_required',
+  'distinct_accounts_required',
+];
+class ConfigurationError extends Error {
+  constructor(code) {
+    super('manual_staging_auth_configuration_failed');
+    this.code = code;
+  }
+}
 function ensure(condition) {
   if (!condition) throw new Error('manual_staging_auth_precondition_failed');
+}
+function parseConfiguration(serialized, now) {
+  if (serialized === undefined || serialized === '')
+    throw new ConfigurationError('staging_auth_secret_missing');
+  if (typeof serialized !== 'string')
+    throw new ConfigurationError('staging_auth_secret_invalid_type');
+  if (serialized.length > 32768)
+    throw new ConfigurationError('staging_auth_secret_too_large');
+  let configuration;
+  try { configuration = JSON.parse(serialized); }
+  catch { throw new ConfigurationError('staging_auth_configuration_invalid_json'); }
+  try { validateConfig(configuration, now); }
+  catch (error) {
+    // Return the matching constant, never the caught exception's text.
+    const code = CONFIGURATION_CODES.find((allowed) => error instanceof Error && error.message === allowed);
+    throw new ConfigurationError(code ?? 'manual_staging_auth_configuration_failed');
+  }
+  if (Object.keys(configuration.accounts).length !== 1 || !configuration.accounts.ordinary)
+    throw new ConfigurationError('ordinary_account_only_required');
+  return configuration;
 }
 function isWithin(path, parent) {
   const part = relative(parent, path);
@@ -126,10 +160,7 @@ export function runManualQualification({
     };
     const serialized = env.SOLAPATH_STAGING_AUTH_CONFIG_JSON;
     delete env.SOLAPATH_STAGING_AUTH_CONFIG_JSON;
-    ensure(typeof serialized === 'string' && serialized.length > 0 && serialized.length <= 32768);
-    configuration = JSON.parse(serialized);
-    validateConfig(configuration, now().getTime());
-    ensure(Object.keys(configuration.accounts).length === 1 && configuration.accounts.ordinary);
+    configuration = parseConfiguration(serialized, now().getTime());
     // Record the supplied instant in canonical form, never a newer timestamp.
     // The operator's booleans are validated, not silently supplied or changed.
     summary.preflightObservedAtUtc = new Date(configuration.preflight.checkedAt).toISOString();
@@ -163,8 +194,11 @@ export function runManualQualification({
       if (phase === 'signout') summary.currentSessionSignoutVerified = true;
     }
     if (summary.phases.every((phase) => phase.status === 'passed')) summary.status = 'passed';
-  } catch {
-    if (summary) summary.status = 'blocked';
+  } catch (error) {
+    if (summary) {
+      summary.status = 'blocked';
+      summary.code = error instanceof ConfigurationError ? error.code : 'manual_staging_auth_precondition_failed';
+    }
     // Never log the exception, secret, parsed configuration, or child buffers.
   } finally {
     delete env.SOLAPATH_STAGING_AUTH_CONFIG_JSON;
@@ -195,6 +229,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ensure(process.argv.length === 2);
       const summary = runManualQualification();
       console.log(JSON.stringify({ status: summary.status,
+        ...(summary.code ? { code: summary.code } : {}),
         requiresDashboardUserCleanup: true, dashboardUserDeletionVerified: false }));
       if (summary.status !== 'passed') process.exitCode = 1;
     }

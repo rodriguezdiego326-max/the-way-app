@@ -11,13 +11,16 @@ has passed the six bounded live startup/anonymous checks. Its 12 returned source
 files match the reviewed 14-file, frozen-lock CI package; the two files omitted
 by provider readback remain explicitly identified in the
 [version 2 qualification receipt](evidence/STAGING-API-V2-QUALIFICATION-2026-12-10.json).
-The [fresh Auth preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json)
-records the observed non-delivering settings, zero users/sessions/factors, and
-the absent protected repository secret. The disposable-user and new-secret
-forms have been prepared, but no password has been entered or submitted.
-Genuine Auth, MFA, and retained-session sign-out remain **NOT RUN** pending the
-manual credential handoff below. Do not dispatch the Auth job before that
-protected configuration is complete.
+The [Auth preflight](evidence/STAGING-AUTH-PREFLIGHT-2026-12-10.json)
+records the earlier non-delivering settings and empty fixture. The user has
+since created one confirmed ordinary disposable account and saved the encrypted
+repository secret; its value was not read. [Manual run 48494210958](evidence/STAGING-AUTH-RUN-48494210958/receipt.json)
+stopped during configuration parsing/validation, before any Auth child started.
+All three phases remain **NOT RUN**. Temporary runner files were removed;
+fresh aggregate inspection still found one user, zero sessions, zero factors,
+and the three database controls OFF. A fixed, allowlisted configuration error
+code now identifies the required correction without revealing
+secret values or raw exception messages.
 
 ## Supported route and scope
 
@@ -164,10 +167,21 @@ an active session. Every report retains
 does not change those fields.
 
 The CI state is deliberately not retained, so an interrupted CI run cannot resume
-the local ban/delete sequence. Clean up the old fixture and prepare a new one
-before another attempt. If the runner stops before a cleanup receipt is produced,
+the local ban/delete sequence. If a run reached an Auth child, clean up the old
+fixture and prepare a new one before another attempt. A configuration-only block
+may reuse the untouched disposable fixture only when the sanitized report shows
+`authPhaseAttempted:false` and a fresh aggregate inspection confirms no sessions
+or MFA factors. This exception does not apply to a partial Auth run. If the
+runner stops before a cleanup receipt is produced,
 local cleanup is unverified; do not infer it from a phase PASS. A repository
 secret persists until the user removes it through GitHub's supported controls.
+
+Configuration diagnostics use fixed, allowlisted codes for missing/invalid JSON,
+target/schema/preflight/account validation, and the password-strength guard.
+Unknown failures use a generic code. No diagnostic includes a supplied value,
+password length, account identifier, JSON parser message, or raw exception.
+Correct protected input through the supported secret-entry UI; never weaken a
+validation rule to make an invalid configuration run.
 
 ## Private inputs
 
