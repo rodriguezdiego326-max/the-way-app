@@ -19,21 +19,25 @@ permissions:
 jobs:
   isolated-security:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v3
-        with:
-          version: 2.84.2
-      - name: Start disposable local Supabase
-        run: supabase start
-      - name: Replay local migrations
-        run: supabase db reset --local --no-seed
-      - name: Apply candidate and assert security
+      - name: HELD — legacy full-history SQL replay is prohibited
+        shell: bash
         run: |
-          set -euo pipefail
-          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f scripts/sql/build220-security-hardening.sql
-          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f scripts/sql/build220-security-checks.sql
+          echo '::error title=Legacy SQL qualification HELD::Full repository migration replay is prohibited. No Supabase startup, migration replay, or legacy SQL validation was executed.'
+          cat >> "$GITHUB_STEP_SUMMARY" <<'HELD'
+          ## Legacy SQL qualification: HELD
+
+          This job deliberately fails before any database service or SQL executes.
+          The former full-history replay is blocked by the current containment boundary.
+
+          Current minimal staging qualification runs in
+          `subscription-release-isolated-db.yml` with its reviewed prerequisite
+          bootstrap, candidate, internal network, and release controls OFF.
+          That result does not qualify this separate legacy security suite.
+          App validation remains a separate job with its own result.
+          HELD
+          exit 1
   app-validation:
     runs-on: ubuntu-latest
     timeout-minutes: 25
