@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "file": "SOLAPATH_Staging_Database_Qualification_2026-12-09.zip",
+  "bytes": 155914,
+  "sha256": "c457f3bba2e628d9ff341c78e24b4050f2b7a79e9f054ea0270024e65f99de24",
+  "outer_entries": 13,
+  "manifest_verified": true,
+  "included_documents_match_final_workspace": true,
+  "original_native_ci_artifact_preserved": true,
+  "native_ci_run": 48477523396,
+  "native_ci_artifact": 16369047922,
+  "qualified_source": "e1ff87b8bf0c098def50e047714aec10c2a4b87e",
+  "legacy_hold_source": "366fd26f7832f5ccf0d8a0321553d8ea07f2e013",
+  "hosted_project": "ovtkhdsvbkvqjbkujrqw",
+  "hosted_migration_version": "20261210052628",
+  "scope": "bounded_staging_database_qualification",
+  "full_hosted_scenarios_qualified": 0,
+  "full_hosted_scenarios_total": 37,
+  "note": "This receipt is outside the ZIP to avoid a self-referential package digest."
+}

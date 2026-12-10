@@ -1,0 +1,95 @@
+{
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "scope": "anonymous_read_only_postgrest_denials_only",
+  "realAuthSessionQualified": false,
+  "passed": 14,
+  "total": 14,
+  "results": [
+    {
+      "name": "anonymous_profiles_read",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_family_profiles_read",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_family_members_read",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_family_walks_read",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_family_account_memberships_read",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_family_invitations_read",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_billing_release_enabled_denied",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_billing_check_active_session_denied",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_billing_resolve_purchaser_denied",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_billing_list_family_seats_denied",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_get_app_admin_role_denied",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_get_my_family_adult_review_denied",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_list_pending_family_adult_reviews_denied",
+      "httpStatus": 401,
+      "errorCode": "42501",
+      "pass": true
+    },
+    {
+      "name": "anonymous_private_ledger_schema_denied",
+      "httpStatus": 406,
+      "errorCode": "PGRST106",
+      "pass": true
+    }
+  ],
+  "completed_at_utc": "2026-12-10T05:28:43.924775+00:00",
+  "process_exit_code": 0
+}

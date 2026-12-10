@@ -1,0 +1,94 @@
+{
+  "format": 1,
+  "stage": "before_hosted_bootstrap",
+  "observed_at_utc": "2026-12-10 05:04:27 UTC",
+  "project": {
+    "id": "ovtkhdsvbkvqjbkujrqw",
+    "ref": "ovtkhdsvbkvqjbkujrqw",
+    "organization_id": "ysgzspnedawcbcedznvq",
+    "organization_slug": "ysgzspnedawcbcedznvq",
+    "name": "solapath-subscription-staging",
+    "region": "ca-central-1",
+    "status": "ACTIVE_HEALTHY",
+    "database": {
+      "host": "db.ovtkhdsvbkvqjbkujrqw.supabase.co",
+      "version": "17.12.0.002",
+      "postgres_engine": "17",
+      "release_channel": "ga"
+    },
+    "created_at": "2026-12-10T04:03:51.962697Z"
+  },
+  "tables": {
+    "tables": []
+  },
+  "migrations": {
+    "migrations": []
+  },
+  "edge_functions": {
+    "functions": []
+  },
+  "issues": {
+    "issues": [
+      {
+        "id": "auth_db_connections_absolute",
+        "title": "Auth DB Connection Strategy is not Percentage",
+        "description": "Using a percentage based allocation connection strategy for Auth can help to improve the server's performance when increasing instance size.",
+        "severity": "info",
+        "category": "performance",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/deployment/going-into-prod",
+        "affected_count": 1,
+        "affected": [
+          {
+            "id": "auth_db_connections_absolute",
+            "resource": {
+              "type": "auth",
+              "name": "Auth",
+              "schema": null
+            },
+            "detail": "Your project's Auth server is configured to use at most 10 connections. Increasing the instance size without manually adjusting this number will not improve the performance of the Auth server. Switch to a percentage based connection allocation strategy instead.",
+            "severity": "info"
+          }
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "type": "security",
+        "status": "complete"
+      },
+      {
+        "type": "performance",
+        "status": "complete"
+      },
+      {
+        "type": "health",
+        "status": "complete"
+      }
+    ]
+  },
+  "actions": {
+    "application_ddl_applied": false,
+    "persistent_synthetic_auth_accounts_created": false,
+    "edge_functions_deployed": false,
+    "service_role_key_retrieved": false,
+    "publishable_key_retrieved_for_later_anonymous_checks": true
+  },
+  "native_sql_preflight": {
+    "server_version_num": "170012",
+    "auth_users_present": true,
+    "auth_sessions_present": true,
+    "auth_uid_present": true,
+    "auth_jwt_present": true,
+    "crypto_bytes_present": true,
+    "required_roles_present": true,
+    "application_private_schemas_absent": true,
+    "public_relation_count": 0,
+    "auth_user_count": 0,
+    "auth_session_count": 0
+  },
+  "sql_fail_fast_check": {
+    "observed": "Earlier read-only select1/0 followed by sentinel query returned isError:true, error22012; no sentinel returned.",
+    "note": "Original tool result was inspected before the orchestration runtime reset; this line is an observation record, not a retained raw response."
+  }
+}

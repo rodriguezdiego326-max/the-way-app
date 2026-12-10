@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "project_ref": "ovtkhdsvbkvqjbkujrqw",
+  "qualified_source": "e1ff87b8bf0c098def50e047714aec10c2a4b87e",
+  "qualified_run": 48477523396,
+  "submitted_body_sha256": "8c0696c1337d50ef5d8be837dfd6dda56d7d0a7928e19b02d15194a6b7767eda",
+  "submitted_body_bytes": 122933,
+  "local_generated_version": "20261210051111",
+  "migration_name": "subscription_staging_qualification",
+  "started_at_utc": "2026-12-10 05:26:18 UTC",
+  "completed_at_utc": "2026-12-10 05:26:29 UTC",
+  "apply_result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"success\":true}"
+      }
+    ],
+    "structuredContent": null,
+    "isError": false
+  },
+  "history": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"migrations\":[{\"version\":\"20261210052628\",\"name\":\"subscription_staging_qualification\"}]}"
+      }
+    ],
+    "structuredContent": null,
+    "isError": false
+  },
+  "interrupted_request": {
+    "outcome": "no_application_tables_or_migration_record_on_recheck",
+    "retry_explicitly_requested_by_user": true
+  }
+}

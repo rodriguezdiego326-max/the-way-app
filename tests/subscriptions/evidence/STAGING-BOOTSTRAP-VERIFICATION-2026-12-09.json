@@ -1,0 +1,638 @@
+{
+  "format": 1,
+  "project_ref": "ovtkhdsvbkvqjbkujrqw",
+  "verified_at_utc": "2026-12-10 05:31:03 UTC",
+  "migration_history": {
+    "version": "20261210052628",
+    "name": "subscription_staging_qualification",
+    "statement_array_length": 1,
+    "joined_bytes": 122933,
+    "joined_sha256": "8c0696c1337d50ef5d8be837dfd6dda56d7d0a7928e19b02d15194a6b7767eda",
+    "first_statement_bytes": 122933,
+    "first_statement_sha256": "8c0696c1337d50ef5d8be837dfd6dda56d7d0a7928e19b02d15194a6b7767eda"
+  },
+  "structural_result": "PASS: structural ACL/RLS inventory and read-only OFF behavior; no Auth or lifecycle qualification",
+  "policy_result": "PASS: synthetic database household/RLS/OFF checks; all fixtures rolled back; no real Auth/MFA qualification",
+  "final_state": {
+    "billing_enabled": false,
+    "feature_enforcement_enabled": false,
+    "grace_enabled": false,
+    "auth_users": 0,
+    "auth_sessions": 0,
+    "profiles": 0,
+    "households": 0,
+    "household_memberships": 0,
+    "invitations": 0,
+    "child_records": 0,
+    "family_walks": 0,
+    "administrator_records": 0,
+    "lineages": 0,
+    "observations": 0,
+    "transaction_owners": 0,
+    "adult_eligibility": 0,
+    "family_seats": 0,
+    "daily_usage": 0,
+    "review_requests": 0,
+    "review_audit": 0,
+    "application_tables": 23,
+    "rls_application_tables": 23,
+    "user_defined_triggers": 0,
+    "application_outbound_wiring": 0
+  },
+  "edge_functions": [],
+  "key_cleanup": {
+    "temporary_publishable_key_file_removed": true,
+    "temporary_key_directory_removed": true,
+    "cleaned_at_utc": "2026-12-10T05:31:03.534746+00:00"
+  },
+  "advisors": {
+    "issues": [
+      {
+        "id": "auth_rls_initplan",
+        "title": "Auth RLS Initialization Plan",
+        "description": "Detects if calls to `current_setting()` and `auth.<function>()` in RLS policies are being unnecessarily re-evaluated for each row",
+        "severity": "warning",
+        "category": "performance",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/database/database-linter?lint=0003_auth_rls_initplan",
+        "affected_count": 5,
+        "affected": [
+          {
+            "id": "auth_rls_init_plan_public_family_account_memberships_family_memberships_select_household",
+            "resource": {
+              "type": "table",
+              "name": "family_account_memberships",
+              "schema": "public"
+            },
+            "detail": "Table `public.family_account_memberships` has a row level security policy `family_memberships_select_household` that re-evaluates current_setting() or auth.<function>() for each row. This produces suboptimal query performance at scale. Resolve the issue by replacing `auth.<function>()` with `(select auth.<function>())`. See [docs](https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select) for more info.",
+            "severity": "warning"
+          },
+          {
+            "id": "auth_rls_init_plan_public_profiles_delete_own_profile",
+            "resource": {
+              "type": "table",
+              "name": "profiles",
+              "schema": "public"
+            },
+            "detail": "Table `public.profiles` has a row level security policy `delete_own_profile` that re-evaluates current_setting() or auth.<function>() for each row. This produces suboptimal query performance at scale. Resolve the issue by replacing `auth.<function>()` with `(select auth.<function>())`. See [docs](https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select) for more info.",
+            "severity": "warning"
+          },
+          {
+            "id": "auth_rls_init_plan_public_profiles_insert_own_profile",
+            "resource": {
+              "type": "table",
+              "name": "profiles",
+              "schema": "public"
+            },
+            "detail": "Table `public.profiles` has a row level security policy `insert_own_profile` that re-evaluates current_setting() or auth.<function>() for each row. This produces suboptimal query performance at scale. Resolve the issue by replacing `auth.<function>()` with `(select auth.<function>())`. See [docs](https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select) for more info.",
+            "severity": "warning"
+          },
+          {
+            "id": "auth_rls_init_plan_public_profiles_select_own_profile",
+            "resource": {
+              "type": "table",
+              "name": "profiles",
+              "schema": "public"
+            },
+            "detail": "Table `public.profiles` has a row level security policy `select_own_profile` that re-evaluates current_setting() or auth.<function>() for each row. This produces suboptimal query performance at scale. Resolve the issue by replacing `auth.<function>()` with `(select auth.<function>())`. See [docs](https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select) for more info.",
+            "severity": "warning"
+          },
+          {
+            "id": "auth_rls_init_plan_public_profiles_update_own_profile",
+            "resource": {
+              "type": "table",
+              "name": "profiles",
+              "schema": "public"
+            },
+            "detail": "Table `public.profiles` has a row level security policy `update_own_profile` that re-evaluates current_setting() or auth.<function>() for each row. This produces suboptimal query performance at scale. Resolve the issue by replacing `auth.<function>()` with `(select auth.<function>())`. See [docs](https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select) for more info.",
+            "severity": "warning"
+          }
+        ]
+      },
+      {
+        "id": "authenticated_security_definer_function_executable",
+        "title": "Signed-In Users Can Execute SECURITY DEFINER Function",
+        "description": "Detects `SECURITY DEFINER` functions that are callable by signed-in users. Revoke `EXECUTE`, switch the function to `SECURITY INVOKER`, or move it out of your exposed API schema if signed-in users should not call it.",
+        "severity": "warning",
+        "category": "security",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable",
+        "affected_count": 9,
+        "affected": [
+          {
+            "id": "authenticated_security_definer_function_executable_public_accept_family_invitation_p_code text",
+            "resource": {
+              "type": "function",
+              "name": "accept_family_invitation(p_code text)",
+              "schema": "public"
+            },
+            "detail": "Function `public.accept_family_invitation(p_code text)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/accept_family_invitation`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_create_family_invitation_p_family_profile_id uuid, p_expires_in_hours integer",
+            "resource": {
+              "type": "function",
+              "name": "create_family_invitation(p_family_profile_id uuid, p_expires_in_hours integer)",
+              "schema": "public"
+            },
+            "detail": "Function `public.create_family_invitation(p_family_profile_id uuid, p_expires_in_hours integer)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/create_family_invitation`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_create_family_profile_p_family_name text",
+            "resource": {
+              "type": "function",
+              "name": "create_family_profile(p_family_name text)",
+              "schema": "public"
+            },
+            "detail": "Function `public.create_family_profile(p_family_name text)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/create_family_profile`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_get_app_admin_role_",
+            "resource": {
+              "type": "function",
+              "name": "get_app_admin_role()",
+              "schema": "public"
+            },
+            "detail": "Function `public.get_app_admin_role()` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/get_app_admin_role`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_get_family_account_summaries_p_family_profile_id uuid",
+            "resource": {
+              "type": "function",
+              "name": "get_family_account_summaries(p_family_profile_id uuid)",
+              "schema": "public"
+            },
+            "detail": "Function `public.get_family_account_summaries(p_family_profile_id uuid)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/get_family_account_summaries`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_leave_family_p_family_profile_id uuid",
+            "resource": {
+              "type": "function",
+              "name": "leave_family(p_family_profile_id uuid)",
+              "schema": "public"
+            },
+            "detail": "Function `public.leave_family(p_family_profile_id uuid)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/leave_family`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_preview_family_invitation_p_code text",
+            "resource": {
+              "type": "function",
+              "name": "preview_family_invitation(p_code text)",
+              "schema": "public"
+            },
+            "detail": "Function `public.preview_family_invitation(p_code text)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/preview_family_invitation`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_remove_family_adult_p_family_profile_id uuid, p_target_profile_id uuid",
+            "resource": {
+              "type": "function",
+              "name": "remove_family_adult(p_family_profile_id uuid, p_target_profile_id uuid)",
+              "schema": "public"
+            },
+            "detail": "Function `public.remove_family_adult(p_family_profile_id uuid, p_target_profile_id uuid)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/remove_family_adult`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_revoke_family_invitation_p_invitation_id uuid",
+            "resource": {
+              "type": "function",
+              "name": "revoke_family_invitation(p_invitation_id uuid)",
+              "schema": "public"
+            },
+            "detail": "Function `public.revoke_family_invitation(p_invitation_id uuid)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/revoke_family_invitation`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          }
+        ]
+      },
+      {
+        "id": "auth_db_connections_absolute",
+        "title": "Auth DB Connection Strategy is not Percentage",
+        "description": "Using a percentage based allocation connection strategy for Auth can help to improve the server's performance when increasing instance size.",
+        "severity": "info",
+        "category": "performance",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/deployment/going-into-prod",
+        "affected_count": 1,
+        "affected": [
+          {
+            "id": "auth_db_connections_absolute",
+            "resource": {
+              "type": "auth",
+              "name": "Auth",
+              "schema": null
+            },
+            "detail": "Your project's Auth server is configured to use at most 10 connections. Increasing the instance size without manually adjusting this number will not improve the performance of the Auth server. Switch to a percentage based connection allocation strategy instead.",
+            "severity": "info"
+          }
+        ]
+      },
+      {
+        "id": "rls_enabled_no_policy",
+        "title": "RLS Enabled No Policy",
+        "description": "Detects cases where row level security (RLS) has been enabled on a table but no RLS policies have been created.",
+        "severity": "info",
+        "category": "security",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy",
+        "affected_count": 17,
+        "affected": [
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_adult_review_audit",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_audit",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_audit` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_adult_review_requests",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_requests",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_requests` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_daily_usage",
+            "resource": {
+              "type": "table",
+              "name": "daily_usage",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.daily_usage` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_family_adult_eligibility",
+            "resource": {
+              "type": "table",
+              "name": "family_adult_eligibility",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.family_adult_eligibility` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_family_seats",
+            "resource": {
+              "type": "table",
+              "name": "family_seats",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.family_seats` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_feature_enforcement_config",
+            "resource": {
+              "type": "table",
+              "name": "feature_enforcement_config",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.feature_enforcement_config` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_grace_config",
+            "resource": {
+              "type": "table",
+              "name": "grace_config",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.grace_config` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_grace_evidence",
+            "resource": {
+              "type": "table",
+              "name": "grace_evidence",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.grace_evidence` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_lineages",
+            "resource": {
+              "type": "table",
+              "name": "lineages",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.lineages` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_notification_inbox",
+            "resource": {
+              "type": "table",
+              "name": "notification_inbox",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.notification_inbox` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_notification_review",
+            "resource": {
+              "type": "table",
+              "name": "notification_review",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.notification_review` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_observations",
+            "resource": {
+              "type": "table",
+              "name": "observations",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.observations` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_purchase_binding_config",
+            "resource": {
+              "type": "table",
+              "name": "purchase_binding_config",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.purchase_binding_config` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_refresh_jobs",
+            "resource": {
+              "type": "table",
+              "name": "refresh_jobs",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.refresh_jobs` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_transaction_owners",
+            "resource": {
+              "type": "table",
+              "name": "transaction_owners",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.transaction_owners` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_usage_limits",
+            "resource": {
+              "type": "table",
+              "name": "usage_limits",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.usage_limits` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_private_app_admins",
+            "resource": {
+              "type": "table",
+              "name": "app_admins",
+              "schema": "private"
+            },
+            "detail": "Table `private.app_admins` has RLS enabled, but no policies exist",
+            "severity": "info"
+          }
+        ]
+      },
+      {
+        "id": "unindexed_foreign_keys",
+        "title": "Unindexed foreign keys",
+        "description": "Identifies foreign key constraints without a covering index, which can impact database performance.",
+        "severity": "info",
+        "category": "performance",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/database/database-linter?lint=0001_unindexed_foreign_keys",
+        "affected_count": 15,
+        "affected": [
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_adult_review_audit_adult_review_audit_account_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_audit",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_audit` has a foreign key `adult_review_audit_account_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_adult_review_audit_adult_review_audit_membership_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_audit",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_audit` has a foreign key `adult_review_audit_membership_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_adult_review_audit_adult_review_audit_reviewer_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_audit",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_audit` has a foreign key `adult_review_audit_reviewer_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_adult_review_requests_adult_review_requests_account_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_requests",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_requests` has a foreign key `adult_review_requests_account_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_adult_review_requests_adult_review_requests_reviewer_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_requests",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_requests` has a foreign key `adult_review_requests_reviewer_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_family_adult_eligibility_family_adult_eligibility_account_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "family_adult_eligibility",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.family_adult_eligibility` has a foreign key `family_adult_eligibility_account_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_notification_review_notification_review_environment_notification_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "notification_review",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.notification_review` has a foreign key `notification_review_environment_notification_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_observations_observations_original_transaction_id_account_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "observations",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.observations` has a foreign key `observations_original_transaction_id_account_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_observations_observations_transaction_id_original_transaction_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "observations",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.observations` has a foreign key `observations_transaction_id_original_transaction_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_billing_candidate_transaction_owners_transaction_owners_original_transaction_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "transaction_owners",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.transaction_owners` has a foreign key `transaction_owners_original_transaction_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_public_family_account_memberships_family_account_memberships_invited_by_profile_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "family_account_memberships",
+              "schema": "public"
+            },
+            "detail": "Table `public.family_account_memberships` has a foreign key `family_account_memberships_invited_by_profile_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_public_family_invitations_family_invitations_accepted_by_profile_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "family_invitations",
+              "schema": "public"
+            },
+            "detail": "Table `public.family_invitations` has a foreign key `family_invitations_accepted_by_profile_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_public_family_invitations_family_invitations_created_by_profile_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "family_invitations",
+              "schema": "public"
+            },
+            "detail": "Table `public.family_invitations` has a foreign key `family_invitations_created_by_profile_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_public_family_members_family_members_family_profile_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "family_members",
+              "schema": "public"
+            },
+            "detail": "Table `public.family_members` has a foreign key `family_members_family_profile_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          },
+          {
+            "id": "unindexed_foreign_keys_public_family_walks_family_walks_family_profile_id_fkey",
+            "resource": {
+              "type": "table",
+              "name": "family_walks",
+              "schema": "public"
+            },
+            "detail": "Table `public.family_walks` has a foreign key `family_walks_family_profile_id_fkey` without a covering index. This can lead to suboptimal query performance.",
+            "severity": "info"
+          }
+        ]
+      },
+      {
+        "id": "unused_index",
+        "title": "Unused Index",
+        "description": "Detects if an index has never been used and may be a candidate for removal.",
+        "severity": "info",
+        "category": "performance",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index",
+        "affected_count": 2,
+        "affected": [
+          {
+            "id": "unused_index_billing_candidate_notification_inbox_notification_inbox_work_idx",
+            "resource": {
+              "type": "table",
+              "name": "notification_inbox",
+              "schema": "billing_candidate"
+            },
+            "detail": "Index `notification_inbox_work_idx` on table `billing_candidate.notification_inbox` has not been used",
+            "severity": "info"
+          },
+          {
+            "id": "unused_index_public_family_invitations_idx_family_invitations_family",
+            "resource": {
+              "type": "table",
+              "name": "family_invitations",
+              "schema": "public"
+            },
+            "detail": "Index `idx_family_invitations_family` on table `public.family_invitations` has not been used",
+            "severity": "info"
+          }
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "type": "security",
+        "status": "complete"
+      },
+      {
+        "type": "performance",
+        "status": "complete"
+      },
+      {
+        "type": "health",
+        "status": "complete"
+      }
+    ]
+  },
+  "boundaries": {
+    "real_auth_session_qualified": false,
+    "mfa_qualified": false,
+    "edge_adapter_deployed": false,
+    "full_account_deletion_qualified": false,
+    "hosted_backup_recovery_qualified": false,
+    "direct_library_included": false,
+    "genuine_apple_lifecycle_qualified": false,
+    "production_activation": false
+  }
+}
