@@ -24,8 +24,12 @@ Supabase logged successful enrollment, challenge and verification, followed by
 HTTP 204 on logout. Independent reads found one verified challenge, zero sessions
 and zero unrevoked refresh tokens. Private runner files were removed. At that
 inspection the new disposable account and its verified MFA factor remained.
-Remove that account and the encrypted test secret after qualification and
-record the result separately.
+
+[Staging cleanup](evidence/STAGING-AUTH-CLEANUP-48501068830.json) removed the test user and verified factor.
+The independent read at 14:59 UTC found zero users, identities, factors,
+challenges, sessions and unrevoked refresh tokens. All three database controls
+remained off. The test secret was still listed in GitHub Actions. Its removal
+awaits GitHub identity verification.
 
 ### Previous enrollment interruption
 
@@ -73,7 +77,7 @@ reported `strong_synthetic_password_required` before all three phases. The user
 confirmed the original account's password was below the minimum. Following the
 [replacement-account handoff](evidence/STAGING-AUTH-CREDENTIAL-CORRECTION-2026-12-10.json),
 the user created the confirmed replacement and updated GitHub's encrypted
-configuration. Both disposable accounts require final cleanup.
+configuration. Both accounts were removed in the 07:58 UTC cleanup.
 
 [Run 48497165971](evidence/STAGING-AUTH-RUN-48497165971/receipt.json), source
 `e136838e0735d6f9c526f0a840438b601bdbb73f`, completed the ordinary baseline.
@@ -258,8 +262,8 @@ validation rule to make an invalid configuration run.
 
 ### Session reset before MFA
 
-**Historical procedure, already completed in run 48498969727.** The later MFA
-attempt makes this procedure inapplicable to the current fixture.
+**Historical procedure, already completed in run 48498969727.** The subsequent
+MFA attempt ruled out another pre-MFA reset. The test user was later deleted.
 
 Use this recovery only for the confirmed replacement ordinary account from
 [run 48497165971](evidence/STAGING-AUTH-RUN-48497165971/receipt.json). The
