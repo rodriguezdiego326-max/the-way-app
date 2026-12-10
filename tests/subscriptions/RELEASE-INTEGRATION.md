@@ -1,6 +1,6 @@
 # SOLAPATH subscription release integration — candidate, not activated
 
-Updated 2026-12-09. Current evidence and remaining gates are in [RELEASE-GATES.md](RELEASE-GATES.md). The confirmed baseline at 5098dc49fb198c676bf51958e4d148f6b2ef736a does not certify later edits, a signed app, hosted staging, or genuine Apple transactions.
+Updated 2026-12-09. Current evidence and remaining gates are in [RELEASE-GATES.md](RELEASE-GATES.md). Source 9f02905aa6150486e2f3b1a9fa34a1abca7763d6 passed [app/security run 48451338138](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48451338138) and [subscription policy run 48451338198](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48451338198), and produced signed internal 0.3.1 (281). The owner confirms installation and focused checks 5A/5B/5C PASS; see [Build 281 validation](BUILD-281-VALIDATION.md). This does not certify hosted staging or genuine Apple transactions.
 
 ## Configuration boundaries
 
@@ -43,15 +43,43 @@ The isolated workflow uses a disposable local Supabase destination, replayed pro
 
 The active reader loads bundled WEB/RV1909 through local providers. These sources are emitted into dist/bible and packaged into the native app; they are not supplied by the external Bible proxy discussed in older notes. Preserve unavailable-translation rejection and provider identity checks. See [SCRIPTURE-PROVENANCE.md](SCRIPTURE-PROVENANCE.md) for exact editions, full comparison evidence, normalization, headings, and rights qualifications.
 
-The current candidate changes client behavior, Scripture assets, and dependencies. Complete final source/output checks, then create a new locked signed internal build and validate packaged assets and device behavior. The previous installation's owner-reported 10/10 passes do not validate this package. The [dependency audit](DEPENDENCY-AUDIT.md) records Vite/CLI changes and the unresolved development-only tar finding.
+The source-edition comparisons are complete. [Codemagic run 6b1a05b93bf0ed57602021e7](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1a05b93bf0ed57602021e7) verified signed 0.3.1 (281), all 134 packaged Scripture assets, internal-only export, disabled checkout markers, and push entitlement. Apple internal testing availability is confirmed, and the owner reports the offline-recovery checks 5A/5B/5C PASS. Build 280's checks 1–4 PASS and 5 FAIL remain historical; conditional older-mark/review-notice checks remain unconfirmed. These records do not require another build. The [dependency audit](DEPENDENCY-AUDIT.md) retains the unresolved development-only tar finding.
+
+## Next milestone: hosted-staging qualification preparation
+
+Prepare a concrete execution packet for a separately identified nonproduction destination before applying any candidate or changing an environment. Use the [hosted validation plan](RELEASE-CLOSURE-RUNBOOK.md#4-validate-hosted-staging-and-recovery), the existing assembly order above, and these implemented scenarios as the starting references:
+
+| Preparation area | Existing references | Evidence the packet must specify |
+|---|---|---|
+| Auth, gateway, protected operations, and session revocation | [Authenticated API checks](authenticated-subscription-api.test.mjs), [release-host integration checks](release-host-integration.test.mjs) | Synthetic account roles, real-session setup, actor binding, disabled-gate results, revoked/deleted-account denial, and expected request/response evidence |
+| Family, resource boundaries, and quota behavior | [Family-seat checks](family-seats.test.mjs), [feature-access checks](release-feature-access.test.mjs), [release-host integration checks](release-host-integration.test.mjs) | Unrelated-household denial, invite/leave/rejoin/revoke paths, independent MFA review and self-approval denial, concurrent quota/UTC rollover, and preserved free/existing-data access |
+| Rights, deletion, and recovery | [Separate Library checks](direct-library-rights-checks.sql), [retention draft](BILLING-PRIVACY-RETENTION-DRAFT.md), [recovery plan](RELEASE-CLOSURE-RUNBOOK.md#4-validate-hosted-staging-and-recovery) | Explicit separate Library inclusion, clearance prerequisites, synthetic deletion partial-failure/retry, backup/restore evidence, bounded workers, and cleanup |
+
+The packet should identify the intended destination and operator, pin offline host/database artifacts and their manifest digests to an exact source commit, map each scenario to an expected result, and list unresolved decisions. Existing base prices and plan scope are owner-approved in the [launch specification](../../docs/subscription-launch.md); unresolved usage allowances and implemented benefit coverage still need reconciliation. Keep all activation flags OFF, the Library module separate, and synthetic accounts distinct from real users. Preparing this packet does not apply SQL, deploy functions, alter project settings, send messages, or enable payment collection.
+
+### Connected environment inventory — December 9, 2026
+
+Read-only Supabase project/branch metadata discovery returned one project within the connected account's visibility:
+
+| Metadata | Observed value |
+|---|---|
+| Project display name | bolt-native-database-70050774 |
+| Project reference | tmdozaxdvammarxsxjai |
+| Status and region | ACTIVE_HEALTHY; ca-central-1 |
+| Development branches | None returned |
+| Explicit production/staging designation | Not present in the returned metadata |
+
+The project reference matches URLs in the tracked SOLAPATH [onboarding integration](../../docs/onboarding-reminder-consent-integration.md) and [payment tracking design](../../docs/subscription-payment-tracking-backend-design.md). That association and healthy status do not establish a separate, isolated test environment. **No clearly separate nonproduction target is verified within this connector's visibility.** This does not establish whether another environment exists outside that visibility.
+
+The next prerequisite for executing the hosted scenarios is to identify or prepare a separate nonproduction destination and document its isolation. This inventory inspected no customer records or keys and made no schema, configuration, branch, project, or spending changes. No destructive lifecycle or recovery test should be directed at the existing associated project merely because it is the only visible destination.
 
 ## Hosted and Apple gates still required
 
-- Final paid scope/caps, independent Family eligibility/reviewer coverage, purpose-specific retention, and content-route clearance remain decisions requiring evidence; implementation does not approve them.
+- Reconcile owner-approved plan promises with implemented paid operations and unresolved usage caps. Independent Family eligibility/reviewer coverage, purpose-specific retention, and content-route clearance remain decisions requiring evidence; implementation does not approve them.
 - Real hosted Auth/session and household tests must exercise resource permissions, complimentary/owner scopes, revocation, deletion retry/partial failure, and preserved free Bible/prayer/privacy/existing-data access.
-- DTS 24014448 / FB25797217 tracks StoreKit error 14 and unexpected cancellation. The [Apple diagnostic status](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md) confirms Linda's Dec 9 response at 21:13 UTC, the owner's sent reply at 21:21:33 UTC, and acknowledgment at 21:22:16 UTC. The explicitly authorized StoreKit supplement and separate App Store Server Notifications report FB25926088 are submitted and verified; diagnostic attachment uploads remain incomplete. A verified follow-up corrects the inherited notification occurrence value; the exact failed request time remains unknown. Sandbox notification error 4040007 remains separate; no shared root cause or resolution is established. The original standalone sample is preserved unchanged. This escalation makes no architecture or payment changes.
+- DTS 24014448 / FB25797217 tracks StoreKit error 14 and unexpected cancellation. The [last inspected Apple record](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md) confirms the StoreKit supplement and separate notification report FB25926088, including the occurrence-value correction. A newer owner report says a report was submitted and email sent; current attachment details and any additional receipts have not been independently reconciled. Do not duplicate filing based on the older inventory. The exact failed request time remains unknown, and no shared root cause or technical resolution is established. The original standalone sample remains preserved.
 - Real sandbox purchase, notification receipt, trial/monthly/annual lifecycle, same-account restore/cross-account denial, renewal/grace/expiry/refund/revocation, and acknowledgement-before-finish require genuine evidence. Keep locked native flags false; a later sandbox checkout candidate must be separately controlled.
-- Public submission and production activation remain blocked until source, hosted, Apple, rights, privacy, signed-build, device, and operational gates pass.
+- Source, signed-package, and focused offline-recovery evidence is now recorded for Build 281. Public submission and production activation remain blocked by the outstanding hosted, genuine Apple lifecycle, rights, privacy, product-coverage, and operational gates.
 
 ## Recovery scope
 

@@ -1,8 +1,8 @@
-# Offline Bible recovery — Build 281 available in TestFlight
+# Offline Bible recovery — accepted on Build 281
 
 Updated December 9, 2026, Central time.
 
-**Build 281 is signed, uploaded, and available for internal testing from the published repair source. Both exact-source GitHub workflows passed. Apple shows Testing in the SOLAPATH Internal group; installation and physical-device retest remain pending.** Build 280 retains its reported **1–4 PASS / 5 FAIL** result in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md); its installed source mapping remains unverified.
+**The owner confirms Build 281 installed and 5A, 5B, and 5C PASS. The offline-startup regression is closed on this replacement.** The signed build, upload, TestFlight availability, and exact-source GitHub workflows were independently verified before the owner-reported device result. See [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md). Build 280 retains its historical **1–4 PASS / 5 FAIL** result in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md); its installed source mapping remains unverified.
 
 ## Cause
 
@@ -36,7 +36,7 @@ The Codemagic Scripture/reader stage completed with **11 tests passed, 0 failed*
 
 Publishing reported **UPLOAD SUCCEEDED** and no archive-upload errors. The upload was **18,350,683 bytes**, with delivery UUID **8ded4078-9fa0-40d9-b7af-2b934c77b5f9**. The completion log time is **December 9, 2026, 19:55:59 Central** (December 10, 01:55:59 UTC).
 
-Authenticated App Store Connect TestFlight initially listed **version 0.3.1, Build 281, Processing**. The row's delivery UUID matched the upload, with creation time **December 9, 2026, 7:55 PM Central**, to the minute. A subsequent refreshed [TestFlight build list](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6803636196/testflight/ios) shows **Build 281 Internal, Testing**, assigned to **SOLAPATH Internal**, with two invites. Apple processing and internal testing availability are confirmed. Installation and device results remain pending; the invite count does not establish either.
+Authenticated App Store Connect TestFlight initially listed **version 0.3.1, Build 281, Processing**. The row's delivery UUID matched the upload, with creation time **December 9, 2026, 7:55 PM Central**, to the minute. A subsequent refreshed [TestFlight build list](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6803636196/testflight/ios) shows **Build 281 Internal, Testing**, assigned to **SOLAPATH Internal**, with two invites. Apple processing and internal testing availability were independently confirmed. The owner subsequently confirmed installation and all three focused retest passes; the invite count itself is not installation evidence.
 
 ## Completed local verification
 
@@ -52,18 +52,18 @@ Authenticated App Store Connect TestFlight initially listed **version 0.3.1, Bui
 | Capacitor iOS synchronization | PASS |
 | Copied ios/App/App/public/bible inventory, translation identities, and pinned hashes | All 134 assets PASS |
 
-These local results cover source, web output, and unsigned iOS asset synchronization. The completed Codemagic run above separately verifies the signed artifact and upload. Installation and physical-device results remain pending.
+These local results cover source, web output, and unsigned iOS asset synchronization. The completed Codemagic run above separately verifies the signed artifact and upload. Installation and focused physical-device behavior are established by the owner's subsequent report below.
 
 GitHub app validation and the locked Codemagic workflow include the 11 offline-reader checks and existing auth-entry recovery contract. Both recorded runs completed those steps successfully.
 
-## Remaining verification: Build 281 and focused check 5 retest
+## Completed verification: Build 281 and focused check 5 retest
 
-Install **0.3.1 (281)** from TestFlight and record the actual installation. Signing, upload, Apple processing, internal testing availability, and source checks are complete; they do not replace the physical-device retest.
+On December 9, 2026, Central time, the owner reported **“Test 5 pass”** and explicitly confirmed **“281 installed — 5A pass, 5B pass, 5C pass.”**
 
-On the installed Build 281, repeat the failed and unestablished portions of **check 5**:
+| Issued retest | Result |
+|---|---|
+| 5A: Airplane Mode, Wi-Fi off, full close/relaunch, offline Bible accessible directly or through Read Bible offline without a blocking profile lookup | PASS — owner-reported; entry route not separately specified |
+| 5B: Read WEB and RV1909, change books/chapters/text size, close/reopen while offline | PASS — owner-reported |
+| 5C: Reconnect, Return to SOLAPATH, existing account and notes/bookmarks available, Family/My Church/Ask/Prayer open, checkout protected | PASS — owner-reported |
 
-1. Enable Airplane Mode, ensure networking is unavailable, fully close the app, and relaunch. Reach the public offline Bible without requiring profile verification; if the platform reports connectivity incorrectly, use **Read Bible offline** from the entry screen.
-2. Read WEB and RV1909, switch books and chapters, use previous/next, change text size, and confirm the corrected passages and headings display. Close and relaunch again while offline and confirm reading remains accessible.
-3. Restore networking. Confirm the reader stays open until **Return to SOLAPATH** is selected. Return explicitly and verify the existing account loads through its normal checks. Complete check 5's previously unestablished online observations: existing notes/bookmarks and access to Family, My Church, Ask, and Prayer. Confirm purchase and restore remain disabled.
-
-Record actual results and the installed identity. Preserve Build 280's earlier failure as historical evidence; only a reported retest can establish Build 281's device result. The conditional older-mark/review-notice branches from check 3 remain unconfirmed and are not promoted to passes by this focused retest. The other [release gates](RELEASE-GATES.md), including unresolved Apple lifecycle evidence, remain open.
+**Accept the focused recovery milestone on installed Build 281.** No further build or repeat is required solely to record the result. Preserve Build 280's original failure as historical evidence. Tests 1–4 were not freshly reported on Build 281, and the conditional older-mark/review-notice branches from check 3 remain unconfirmed. No genuine purchase, restore transaction, or signed Apple notification is established. Other [release gates](RELEASE-GATES.md) remain open.

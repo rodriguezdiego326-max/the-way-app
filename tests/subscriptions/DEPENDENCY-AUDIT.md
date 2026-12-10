@@ -1,6 +1,6 @@
 # Dependency audit — 2026-12-09
 
-Status: candidate dependency remediation, pending final integration and signed-build validation. This record does not approve public release or establish that any flagged package was exploited in the installed app.
+Status: the selected dependency files were included in the validated and signed Build 281; the owner reports its focused offline/reconnection retest PASS in [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md). Their SHA-256 values still match this audit record. The development-only tar finding remains open. This update does not rerun the advisory audit, approve a release exception, or establish that any flagged package was exploited in the installed app.
 
 ## Evidence and result
 
@@ -30,7 +30,7 @@ Notable resolved versions are ws 8.23.1, cross-spawn 7.1.2, plugin-react 4.7.0, 
 
 Vite 6 accepts Node 22, and plugin-react 4.7.0 explicitly accepts Vite ^6.0.0. Vite 6.4.4 was evaluated and rejected after its release-specific query-bypass advisory appeared in the fresh audit; 6.4.6 clears it. Existing SOLAPATH Vite configs do not customize resolve.conditions, use SSR, or configure Sass. The [Vite migration guide](https://v6.vite.dev/guide/migration) still requires attention to CommonJS and HTML behavior: validate the actual build, asset copying, relative paths and crossorigin stripping instead of assuming package resolution proves compatibility.
 
-CLI 8.6.3 retains the existing native major and requires Node 22. No platform migration is part of this dependency change. [Capacitor's runtime update guidance](https://next.capacitorjs.com/docs/v8/basics/workflow) calls for aligned Core/iOS/Android versions; the existing patch-level runtime difference was not expanded. Final lint/typecheck, app/subscription tests, source/dist verification, native synchronization, signed build and physical-device checks must validate this candidate. Previous device results apply to the previous installation.
+CLI 8.6.3 retains the existing native major and requires Node 22. No platform migration is part of this dependency change. [Capacitor's runtime update guidance](https://next.capacitorjs.com/docs/v8/basics/workflow) calls for aligned Core/iOS/Android versions; the existing patch-level runtime difference was not expanded. Lint/typecheck, app/subscription checks, source/dist verification, native synchronization, signed build, and packaged-asset validation completed for Build 281; the owner then reported focused checks 5A–5C PASS. [Build evidence](BUILD-281-VALIDATION.md) defines that scope. Earlier tests remain attached to their own installations; the focused retest is not a full new-build device suite.
 
 ## Remaining development-tool finding
 

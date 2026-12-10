@@ -2,6 +2,8 @@
 
 Status: locked internal candidate. This runbook records required evidence; it does not authorize live migration, payment activation, external distribution, or expenditure. [RELEASE-GATES.md](RELEASE-GATES.md) is the current gate register.
 
+**Current checkpoint:** source 9f02905aa6150486e2f3b1a9fa34a1abca7763d6 passed its app/security and subscription workflows, produced signed internal 0.3.1 (281), and passed packaged-asset checks. Apple made it available in TestFlight; the owner confirms installation and 5A/5B/5C PASS. See [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md). The offline recovery milestone is closed. The build procedure below applies to future source changes; it is not a request to repeat the completed Build 281 workflow. Earlier Build 280 checks and conditional cases retain their recorded scope.
+
 ## 1. Close source integration
 
 Record the final commit, dependency lock hash, Scripture inventory/provenance, and successful validation run URLs. Source 5098dc49fb198c676bf51958e4d148f6b2ef736a passed [app/security validation](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48313418362) and [entitlement policy](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48313418361); later changes need their own results.
@@ -10,9 +12,9 @@ Validate lint/typecheck, language and membership/customer-release behavior, conv
 
 Record the [dependency audit](DEPENDENCY-AUDIT.md) accurately: zero production findings in the selected lockfile and one unresolved development-only tar finding. Complete functional regression after the Vite/CLI changes. No unsupported override or zero-finding claim is appropriate.
 
-## 2. Produce one new locked internal candidate
+## 2. Signed internal candidate — Build 281 completed
 
-Client, bundled content, and dependency changes require a new signed build. The owner's prior 10/10 device passes apply to the previous installed locked candidate, whose exact source/build identity is not independently established in [LATEST-LOCKED-DEVICE-VALIDATION.md](LATEST-LOCKED-DEVICE-VALIDATION.md).
+The client, bundled content, and dependency changes were incorporated in signed Build 281 and the focused offline recovery retest passed. Future changes to those inputs require new build evidence. The owner's earlier 10/10 device passes apply only to the earlier installed candidate; Build 280 tests 1–4 and Build 281 tests 5A–5C remain separate in [LATEST-LOCKED-DEVICE-VALIDATION.md](LATEST-LOCKED-DEVICE-VALIDATION.md).
 
 Use the locked Codemagic workflow on codex/ios-subscription-release-integration after source validation succeeds. Verify both native checkout compile flags false, signed checkout markers not true, internal-only export, unique build number, expected marketing/bundle identity, and push entitlement. Require source, web-output, synchronized native, and IPA Scripture checks where configured; retain actual successful logs. A workflow definition is not evidence of execution.
 
@@ -32,7 +34,7 @@ For an authorized emergency drill, disable SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED,
 
 ## 5. Obtain genuine Apple lifecycle evidence
 
-Track DTS 24014448 / FB25797217 and separate App Store Server Notifications report FB25926088 using the [December 9 diagnostic status](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md). Linda's response at 21:13 UTC, the owner's sent reply at 21:21:33 UTC, and acknowledgment at 21:22:16 UTC are confirmed; do not send a duplicate reply. Authenticated review and the explicitly authorized report submissions are complete and verified. Finish the already authorized diagnostic attachment uploads and verify their presence; file-selection attempts timed out and no new attachments are present. Do not duplicate either filing. The verified notification follow-up identifies the inherited occurrence value as form-preparation time; the actual failed request time remains unknown. Preserve the original standalone ZIP unchanged and use a dated external addendum for later compile/device observations. Keep the two failure diagnoses separate and mark missing historical request evidence explicitly.
+Track DTS 24014448 / FB25797217 and the previously verified notification report FB25926088 using the [December 9 diagnostic status](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md). That document records the last directly inspected receipts and earlier file-selection failures. The owner subsequently reported that a report was submitted and an email sent after further Apple correspondence; that newer report's identifier and attachment receipt have not been independently reconciled in this checkpoint. Verify the current receipts before considering any further upload or filing, and do not send a duplicate reply or report. The verified notification follow-up identifies the inherited occurrence value as form-preparation time; the actual failed request time remains unknown. Preserve the original standalone ZIP unchanged and use a dated external addendum for later compile/device observations. Keep the two failure diagnoses separate and mark missing historical request evidence explicitly.
 
 Correspondence, unsigned compilation, and synthetic transactions do not prove StoreKit recovery. Once resolved, use a separately controlled sandbox candidate to verify signed notification receipt and real purchase, pending/cancel, trial eligibility, monthly/annual products, durable acknowledgement before finish, restart recovery, same-account restore/cross-account rejection, renewal, expiry, grace, refund, and revocation. Keep private receipts, credentials, and signed diagnostic material out of the repository. Both native checkout compile flags remain false; this escalation preparation makes no architecture or payment changes.
 

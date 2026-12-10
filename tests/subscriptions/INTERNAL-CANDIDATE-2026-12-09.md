@@ -1,8 +1,8 @@
-# December 9 internal candidate: development closure
+# December 9 internal candidate: Build 281 offline-recovery closure
 
-The Scripture text corrections and source verification recorded below are complete for the candidate on `codex/ios-subscription-release-integration`. Build 280 subsequently exposed an offline cold-start failure at the profile gate; device acceptance remains open. Production billing and both native checkout flags remain disabled. This is an internal candidate record, not a public-release decision.
+The Scripture text corrections and source verification recorded below are complete for the candidate on `codex/ios-subscription-release-integration`. Build 280 exposed an offline cold-start failure at the profile gate. The repair was signed and distributed as **0.3.1 (281)**, and the owner now confirms **281 installed — 5A PASS, 5B PASS, 5C PASS**. This closes the focused offline-recovery milestone. Production billing and both native checkout flags remain disabled; public release gates remain open.
 
-## Changes ready for the next signed build
+## Source changes included in Build 281
 
 - RV1909: structurally remove publisher footers; all 31,084 nonempty verses match independently parsed publisher USFX and HTML.
 - WEB: restore 74 omitted poetic expressions and 143 positioned headings from the signed June 14, 2017 source; all 31,098 nonempty verses and all headings match independently parsed source content. Existing verse numbers remain unchanged.
@@ -11,7 +11,7 @@ The Scripture text corrections and source verification recorded below are comple
 - Pin original source evidence and verify source, web output, synchronized iOS resources, and extracted signed-IPA Bible assets.
 - Update supported dependency versions. The production dependency audit reports zero findings; one unresolved development-only tar finding remains documented.
 
-## Local verification
+## Earlier local source verification
 
 The [machine-readable record](evidence/development-closure-2026-12-09.json) records:
 
@@ -29,28 +29,34 @@ The [machine-readable record](evidence/development-closure-2026-12-09.json) reco
 | Production dependency audit | 0 findings |
 | Full dependency audit | 1 unresolved development-only finding |
 
-The remote checks attached to the final pushed commit are additional evidence. Consult the [app validation workflow](https://github.com/rodriguezdiego326-max/the-way-app/actions/workflows/ios-build220-validation.yml) and [subscription workflow](https://github.com/rodriguezdiego326-max/the-way-app/actions/workflows/subscription-entitlement-policy.yml) for that exact commit. Older run successes do not validate later changes.
+These are the original development-closure results. The later offline-reader repair, its local checks, and exact-source remote verification are recorded in [OFFLINE-BIBLE-RECOVERY.md](OFFLINE-BIBLE-RECOVERY.md); the totals above are not a new test run or a device result.
 
-## Next executable step: one locked signed iPhone candidate
+## Signed candidate and focused device evidence
 
-Use Codemagic workflow **SOLAPATH — Locked Subscription Release Candidate (Internal Only)** on `codex/ios-subscription-release-integration`, after the pushed commit's checks succeed. The allocator chooses the next unused build number; do not reuse or invent one in this record. Record the actual source commit, IPA build number and signing/build logs.
+Build 281's source is **9f02905aa6150486e2f3b1a9fa34a1abca7763d6**. [App/isolated-security run 48451338138](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48451338138) and [subscription policy run 48451338198](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48451338198) both succeeded on that exact commit.
 
-The workflow now pins Node 22, runs converter/original-edition/reader tests, checks assets before and after the web build, stops on native sync failure, and checks copied and signed-IPA assets. Both native checkout compile flags must remain false and signed activation markers must not be true. Internal-only export and unique build-number checks remain required.
+[Codemagic run 6b1a05b93bf0ed57602021e7](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1a05b93bf0ed57602021e7) finished successfully using **SOLAPATH — Locked Subscription Release Candidate (Internal Only)**. Its logs verify signed **0.3.1 (281)**, all **134 packaged Scripture assets**, internal-only export, disabled checkout markers, and push entitlement. Upload and Apple internal testing availability were confirmed. This records the signed-identity/package checks; no full IPA archive checksum is claimed.
 
-This workspace has verified web compilation and Capacitor asset copying. It has **not** independently inspected a matching signed Xcode/IPA build. The owner subsequently reports **Build 280 installed**, with checks **1–4 PASS and 5 FAIL**. Its Airplane Mode cold start stops at “Could not load your profile” before the Bible can open. The online portion of check 5 and conditional older-mark/unresolved-notice checks are not separately established. Repair verification and physical-device retest remain pending; no fix is marked verified. Full evidence and source-identity limits are recorded in [BUILD-280-VALIDATION.md](BUILD-280-VALIDATION.md). The owner's prior 10/10 device passes remain valid evidence for the previous installation only.
+The owner-reported results remain separated by installation:
 
-## Focused physical-device checks for the new candidate
+| Installation and check | Recorded result | Scope |
+|---|---|---|
+| Build 280 checks 1–4 | PASS, owner-reported | Launch/checkout protection, WEB text/headings, online word markings, and RV1909 cleanup |
+| Build 280 check 5 | FAIL | Airplane Mode cold start blocked at the profile gate; preserve [the failure record](BUILD-280-VALIDATION.md) |
+| Build 281 check 5A | PASS, owner-reported | Offline cold start reaches the public reader |
+| Build 281 check 5B | PASS, owner-reported | Both translations, book/chapter navigation, text size, and offline relaunch |
+| Build 281 check 5C | PASS, owner-reported | Explicit online return, the specified existing-account observations, and checkout locks |
 
-1. Start and restart the installed app; confirm existing account access, English/Spanish membership copy and disabled checkout/restoration.
-2. In WEB, read Psalm 3, Psalm 9:16, Psalm 119 around verses 1/9, and Habakkuk 3:3/9. Confirm source headings and restored text, including expressions inside verses.
-3. Verify an existing word highlight/keyword mark after a restored expression, create another mark, reopen the chapter and switch translations. Correctly placed marks stay on their words; unresolved records remain available in the review notice and Spanish marks are not painted over English words.
-4. In RV1909, inspect chapter endings in 1 Chronicles 1 and a multiword Gospel title; confirm no navigation or Public Domain text. Check 1 Samuel 23: no fabricated text is introduced for the empty publisher marker.
-5. Toggle WEB/RV1909 and check offline reading after relaunch, notes/bookmarks, text size and chapter navigation. Repeat the relevant Family/Church/Prayer regressions from the prior locked build.
+See [Build 281 validation](BUILD-281-VALIDATION.md) for the focused acceptance record. Conditional affected older-mark/unresolved-notice branches remain unconfirmed. Do not transfer Build 280's checks 1–4 or the prior installation's 10/10 result into a full Build 281 pass.
+
+## Next milestone: hosted-staging qualification preparation
+
+Prepare the [hosted-staging execution packet](RELEASE-INTEGRATION.md#next-milestone-hosted-staging-qualification-preparation): exact-source host/database artifact digests, intended nonproduction destination and operator, synthetic account/scenario matrix, expected Auth/household/quota/deletion/recovery results, and unresolved decision prerequisites. Existing integration/API/Family/rights checks and the [hosted recovery plan](RELEASE-CLOSURE-RUNBOOK.md#4-validate-hosted-staging-and-recovery) provide the scenario references. Keep the separate direct Library policy explicit and all activation controls OFF. This preparation requires no new app build or live SQL/environment change.
 
 ## External release gates remain
 
-Genuine Apple sandbox transactions/notifications, hosted staging with real Auth and household lifecycle tests, final paid scope, retention/privacy decisions, independent Family eligibility procedure, other resource/route rights, and signed-build/device evidence remain open. The earlier December 9 inbox check found only automated acknowledgments; that observation is superseded by Linda's DTS response at 21:13 UTC, the owner's sent reply at 21:21:33 UTC, and acknowledgment at 21:22:16 UTC. This correspondence does not resolve either Apple failure. The [Apple diagnostic status](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md) records the preserved sample and prepared, not submitted, Feedback Assistant work. The [release gates](RELEASE-GATES.md), [closure runbook](RELEASE-CLOSURE-RUNBOOK.md), [Scripture provenance](SCRIPTURE-PROVENANCE.md), and [dependency audit](DEPENDENCY-AUDIT.md) define the remaining boundaries. This development milestone performed no paid launch, live restriction, production migration, scheduling, public submission, or external email; the owner's separately confirmed DTS reply is recorded above.
+Genuine Apple sandbox transactions/notifications, hosted Auth and household lifecycle validation, implemented coverage of the owner-approved plan promises and unresolved usage caps, retention/privacy decisions, independent Family eligibility procedure, and other resource/route rights remain open. Completed WEB/RV1909 source-edition comparisons do not approve unrelated commercial content. The [release gates](RELEASE-GATES.md), [closure runbook](RELEASE-CLOSURE-RUNBOOK.md), [Scripture provenance](SCRIPTURE-PROVENANCE.md), and [dependency audit](DEPENDENCY-AUDIT.md) define those boundaries. Build 281's focused success does not activate payments, apply production migrations, schedule workers, or authorize public submission.
 
-## Filing status addendum — December 9, 2026
+## Apple filing evidence and newer owner report
 
-This addendum supersedes the earlier prepared/not-submitted status above. With explicit user authorization, notification report **FB25926088** was filed, the **FB25797217** supplement was posted, and the notification occurrence-time correction was posted and verified. The exact historical API failure time remains unknown. Only diagnostic attachment uploads remain pending for this filing work; both reports remain Open and other release gates remain unchanged. Both native checkout compile flags remain false. See the [current Apple diagnostic status](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md) for submission receipts and evidence limits.
+The [last directly inspected Apple receipts](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md) confirm notification report **FB25926088**, the **FB25797217** supplement, and the notification occurrence-time correction. A newer owner report says a report was submitted and email sent. No new report identifier or current attachment inventory is inferred, and the older upload status is not treated as current. Do not request duplicate filing based on that older record. The exact historical API failure time and genuine lifecycle evidence remain unresolved in the inspected record. Both native checkout compile flags remain false.
