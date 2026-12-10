@@ -1,0 +1,489 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-10",
+  "appAndDatabaseCommit": "7225ccc9cc72a672de753a296f4941e188b750ed",
+  "sourceCount": 32,
+  "stageA": {
+    "qualified": [
+      "A-08",
+      "A-23",
+      "A-24"
+    ],
+    "total": 37,
+    "stillOpen": 34,
+    "partial": [
+      "A-18",
+      "A-19",
+      "A-20",
+      "A-21"
+    ],
+    "productionAccess": false,
+    "checkoutEnabled": false
+  },
+  "staging": {
+    "project": {
+      "id": "ovtkhdsvbkvqjbkujrqw",
+      "name": "solapath-subscription-staging",
+      "status": "ACTIVE_HEALTHY",
+      "region": "ca-central-1",
+      "postgres": "17.12.0.002",
+      "functions": [
+        {
+          "slug": "subscription-staging-api",
+          "version": 2,
+          "verify_jwt": true,
+          "ezbr_sha256": "1ee277b9f8339dc61cb326f5a8d3ce492479ee1a249ea6803332b7a4137fea91"
+        }
+      ]
+    },
+    "migration": {
+      "generatedBy": "Supabase CLI 2.84.2",
+      "cliVersionId": "20261210161649",
+      "providerVersionId": "20261210161822",
+      "bytes": 56266,
+      "sha256": "cc07501a4f241100ad4b5a1afe8634faf4177f496ff63b2c63a29b87f02db12e",
+      "sourceRpcStatementSha256": "8c195c50437f38143fdbc0fdd9afb08e44b778ea92259a837e9c78d1fdc3fb42",
+      "sourceRpcBodySha256": "7abc0c51ff0db45b51b67096927672a7706fe33486e1de8a689fd9c97712e2ab",
+      "missingDirectTablesAdded": 56,
+      "additionalTables": [
+        "circles",
+        "church_groups",
+        "church_live_translation_settings"
+      ],
+      "newTables": [
+        "account_deletion_audit",
+        "accountability_relationships",
+        "ai_usage_log",
+        "ask_conversations",
+        "ask_messages",
+        "beta_feedback",
+        "bible_bookmarks",
+        "bible_chapter_notes",
+        "bible_highlights",
+        "bible_keyword_marks",
+        "bible_keywords",
+        "bible_notes",
+        "bible_reading_history",
+        "catechism_progress",
+        "church_admin_claims",
+        "church_groups",
+        "church_live_translation_settings",
+        "church_memberships",
+        "church_profiles",
+        "circle_check_ins",
+        "circle_invitations",
+        "circle_members",
+        "circles",
+        "conversation_practice",
+        "current_studies",
+        "daily_checkins",
+        "encouragements",
+        "group_discussions",
+        "growth_areas",
+        "legacy_designated_persons",
+        "legacy_events",
+        "legacy_letters",
+        "legacy_life_seasons",
+        "legacy_milestones",
+        "legacy_scripture_refs",
+        "legacy_testimony",
+        "legacy_year_reviews",
+        "life_areas",
+        "life_stages",
+        "memories",
+        "notification_preferences",
+        "prayer_acknowledgements",
+        "prayer_sessions",
+        "prayer_updates",
+        "prayers",
+        "prodigal_journey",
+        "prodigal_updates",
+        "rate_limit_buckets",
+        "reach_conversations",
+        "reach_people",
+        "reach_prayer_updates",
+        "sermon_notes",
+        "sermons",
+        "shared_prayers",
+        "shared_reflections",
+        "shared_scripture_studies",
+        "theological_concern_reports",
+        "walk_reflections",
+        "walks"
+      ]
+    },
+    "exercise": {
+      "script": "tests/subscriptions/staging-deletion-rollback.sql",
+      "sha256": "9b1202f25d70ffeef5183c4dcf7d198eae5ad76820e700e8cb5c6f882398874c",
+      "authMode": "SQL role simulation, no credentials or sessions",
+      "syntheticAuthRows": 5,
+      "households": 3,
+      "rolledBack": true,
+      "remaining": {
+        "scope": "database-only deletion rehearsal",
+        "auth_rows": 0,
+        "profiles": 0,
+        "audits": 0,
+        "translation_settings": 0,
+        "households": 0,
+        "seats": 0
+      },
+      "accountDeletionEndpointDeployed": false
+    },
+    "before": {
+      "observedAtUtc": "2026-12-10 16:17:47.308657+00",
+      "health": {
+        "refresh_ready": 0,
+        "refresh_review": 0,
+        "billing_enabled": false,
+        "notification_ready": 0,
+        "stale_active_lineages": 0,
+        "refresh_expired_leases": 0,
+        "notification_quarantine": 0,
+        "notification_expired_leases": 0
+      },
+      "counts": {
+        "users": 0,
+        "lineages": 0,
+        "profiles": 0,
+        "sessions": 0,
+        "app_admins": 0,
+        "daily_usage": 0,
+        "mfa_factors": 0,
+        "family_seats": 0,
+        "family_walks": 0,
+        "observations": 0,
+        "refresh_jobs": 0,
+        "manual_review": 0,
+        "family_members": 0,
+        "grace_evidence": 0,
+        "family_profiles": 0,
+        "adult_review_audit": 0,
+        "family_invitations": 0,
+        "notification_inbox": 0,
+        "transaction_owners": 0,
+        "notification_review": 0,
+        "adult_review_requests": 0,
+        "family_adult_eligibility": 0,
+        "family_account_memberships": 0
+      },
+      "guards": {
+        "grace_config": [
+          false
+        ],
+        "rewriteRules": 0,
+        "migrationMatch": true,
+        "updateTriggers": 0,
+        "libraryInstalled": false,
+        "deleteDataRpcPresent": false,
+        "activeSchedulerPossible": false,
+        "purchase_binding_config": [
+          false
+        ],
+        "feature_enforcement_config": [
+          false
+        ]
+      }
+    },
+    "advisorsBefore": {
+      "security": {
+        "INFO rls_enabled_no_policy": 17,
+        "WARN authenticated_security_definer_function_executable": 9
+      },
+      "performance": {
+        "INFO unindexed_foreign_keys": 15,
+        "WARN auth_rls_initplan": 5,
+        "INFO unused_index": 2,
+        "INFO auth_db_connections_absolute": 1
+      }
+    },
+    "after": {
+      "snapshot": {
+        "observedAtUtc": "2026-12-10 16:19:14.531575+00",
+        "health": {
+          "refresh_ready": 0,
+          "refresh_review": 0,
+          "billing_enabled": false,
+          "notification_ready": 0,
+          "stale_active_lineages": 0,
+          "refresh_expired_leases": 0,
+          "notification_quarantine": 0,
+          "notification_expired_leases": 0
+        },
+        "counts": {
+          "users": 0,
+          "lineages": 0,
+          "profiles": 0,
+          "sessions": 0,
+          "app_admins": 0,
+          "daily_usage": 0,
+          "mfa_factors": 0,
+          "family_seats": 0,
+          "family_walks": 0,
+          "observations": 0,
+          "refresh_jobs": 0,
+          "manual_review": 0,
+          "family_members": 0,
+          "grace_evidence": 0,
+          "family_profiles": 0,
+          "adult_review_audit": 0,
+          "family_invitations": 0,
+          "notification_inbox": 0,
+          "transaction_owners": 0,
+          "notification_review": 0,
+          "adult_review_requests": 0,
+          "family_adult_eligibility": 0,
+          "family_account_memberships": 0
+        },
+        "guards": {
+          "grace_config": [
+            false
+          ],
+          "rewriteRules": 0,
+          "migrationMatch": true,
+          "updateTriggers": 0,
+          "libraryInstalled": false,
+          "deleteDataRpcPresent": true,
+          "activeSchedulerPossible": false,
+          "purchase_binding_config": [
+            false
+          ],
+          "feature_enforcement_config": [
+            false
+          ]
+        }
+      },
+      "extension": {
+        "tables": 59,
+        "rls": 59,
+        "policies": 0,
+        "triggers": 0,
+        "grants": 0,
+        "seq_grants": 0,
+        "attribution_set_null_fks": 2,
+        "nullable_fields": 2,
+        "executors": {
+          "anon": false,
+          "service_role": true,
+          "authenticated": false
+        },
+        "definer": true,
+        "body_hash": "7abc0c51ff0db45b51b67096927672a7706fe33486e1de8a689fd9c97712e2ab",
+        "fixture_rows": 0,
+        "migration": {
+          "sha": "cc07501a4f241100ad4b5a1afe8634faf4177f496ff63b2c63a29b87f02db12e",
+          "name": "subscription_deletion_dependencies",
+          "version": "20261210161822"
+        }
+      },
+      "acl": "PASS: structural ACL/RLS inventory and read-only OFF behavior; no Auth or lifecycle qualification",
+      "advisors": {
+        "security": {
+          "INFO rls_enabled_no_policy": 76,
+          "WARN authenticated_security_definer_function_executable": 9
+        },
+        "performance": {
+          "INFO unindexed_foreign_keys": 15,
+          "WARN auth_rls_initplan": 5,
+          "INFO unused_index": 25,
+          "INFO auth_db_connections_absolute": 1
+        }
+      }
+    },
+    "schemaInventory": [
+      {
+        "schema_name": "billing_candidate",
+        "total": 16,
+        "rls": 16,
+        "application_triggers": 0
+      },
+      {
+        "schema_name": "private",
+        "total": 1,
+        "rls": 1,
+        "application_triggers": 0
+      },
+      {
+        "schema_name": "public",
+        "total": 65,
+        "rls": 65,
+        "application_triggers": 0
+      }
+    ]
+  },
+  "local": {
+    "node": "24.22.3",
+    "tests": {
+      "subscriptionsAndTooling": 315,
+      "churchAndTranslation": 65,
+      "authMembershipAppleAndSetup": 62,
+      "total": 442,
+      "failures": 0,
+      "skipped": 0,
+      "newDatabaseTestsWithinSuite": {
+        "packageGuards": 3,
+        "handlerIntegration": 3,
+        "directRpc": 2,
+        "translationRegression": 8
+      }
+    },
+    "app": {
+      "typecheck": "PASS",
+      "language": "PASS",
+      "webBuild": "PASS",
+      "reviewedScriptureAssets": 134,
+      "lintErrors": 0,
+      "lintWarnings": 7,
+      "offlineWebSha256": "19c5bccd4c3dceac2f1585e070417b567bb7d0bef3f75712c194fb9989da4ddb"
+    }
+  },
+  "limits": [
+    "No real Auth deletion or session revocation in hosted staging",
+    "Activity triggers, all shared references and storage cleanup remain open",
+    "No signed TestFlight build or physical-device validation",
+    "No Apple transaction or provider recovery exercise"
+  ],
+  "simulator": {
+    "runner": "macos-15",
+    "toolchain": "Xcode 16.4",
+    "model": "iPhone SE (3rd generation)",
+    "iOS": "26.2",
+    "bundle": "invalid.solapath.recovery",
+    "signing": "unsigned simulator only",
+    "build": "Release",
+    "sha256": "22d94437421eb3c31859ead91b5bcdaecfad8c3f4ff1df5d731dbee3c5819a0a",
+    "webSha256": "19c5bccd4c3dceac2f1585e070417b567bb7d0bef3f75712c194fb9989da4ddb",
+    "install": "PASS",
+    "launch8s": "PASS",
+    "languagesVerifiedInBundle": [
+      "en",
+      "es"
+    ],
+    "hostedBackend": false,
+    "distribution": false,
+    "interactionVia": "separate offline mobile browser using the identical web payload"
+  },
+  "ci": [
+    {
+      "id": 48590445544,
+      "name": "SOLAPATH isolated subscription release database",
+      "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48590445544",
+      "conclusion": "success",
+      "head_sha": "7225ccc9cc72a672de753a296f4941e188b750ed",
+      "run_attempt": 1,
+      "jobs": [
+        {
+          "id": 149308555136,
+          "name": "isolated-release",
+          "conclusion": "success",
+          "completed_at": "2026-12-10T16:17:05Z"
+        }
+      ]
+    },
+    {
+      "id": 48590445848,
+      "name": "SOLAPATH offline deletion recovery simulator",
+      "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48590445848",
+      "conclusion": "success",
+      "head_sha": "7225ccc9cc72a672de753a296f4941e188b750ed",
+      "run_attempt": 1,
+      "jobs": [
+        {
+          "id": 149308555340,
+          "name": "recovery-simulator",
+          "conclusion": "success",
+          "completed_at": "2026-12-10T16:25:49Z"
+        }
+      ]
+    },
+    {
+      "id": 48590445564,
+      "name": "SOLAPATH subscription entitlement policy",
+      "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48590445564",
+      "conclusion": "success",
+      "head_sha": "7225ccc9cc72a672de753a296f4941e188b750ed",
+      "run_attempt": 1,
+      "jobs": [
+        {
+          "id": 149308555888,
+          "name": "entitlement-policy",
+          "conclusion": "success",
+          "completed_at": "2026-12-10T16:16:31Z"
+        }
+      ]
+    },
+    {
+      "id": 48590445885,
+      "name": "iOS Build 220 candidate validation",
+      "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48590445885",
+      "conclusion": "success",
+      "head_sha": "7225ccc9cc72a672de753a296f4941e188b750ed",
+      "run_attempt": 1,
+      "jobs": [
+        {
+          "id": 149308555865,
+          "name": "isolated-security",
+          "conclusion": "success",
+          "completed_at": "2026-12-10T16:16:44Z"
+        },
+        {
+          "id": 149308557029,
+          "name": "app-validation",
+          "conclusion": "success",
+          "completed_at": "2026-12-10T16:16:53Z"
+        },
+        {
+          "id": 149308559055,
+          "name": "manual-staging-auth-session-reset",
+          "conclusion": "skipped",
+          "completed_at": "2026-12-10T16:15:33Z"
+        },
+        {
+          "id": 149308680685,
+          "name": "manual-staging-auth",
+          "conclusion": "skipped",
+          "completed_at": "2026-12-10T16:15:33Z"
+        }
+      ]
+    },
+    {
+      "id": 48592521212,
+      "name": "SOLAPATH subscription entitlement policy",
+      "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48592521212",
+      "conclusion": "success",
+      "head_sha": "64f7294d4c8d0013b94cdcc134c243795e5dbc95",
+      "run_attempt": 1
+    },
+    {
+      "id": 48592521217,
+      "name": "iOS Build 220 candidate validation",
+      "html_url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48592521217",
+      "conclusion": "success",
+      "head_sha": "64f7294d4c8d0013b94cdcc134c243795e5dbc95",
+      "run_attempt": 1
+    }
+  ],
+  "browser": {
+    "sourceCommit": "64f7294d4c8d0013b94cdcc134c243795e5dbc95",
+    "webSha256": "19c5bccd4c3dceac2f1585e070417b567bb7d0bef3f75712c194fb9989da4ddb",
+    "viewport": [
+      390,
+      844
+    ],
+    "service": "synthetic HTTP adapter",
+    "results": {
+      "en": "PASS",
+      "es": "PASS"
+    },
+    "priorHarnessFailures": [
+      {
+        "run": 48591718957,
+        "issue": "Missing favicon file was treated as a server error"
+      },
+      {
+        "run": 48592093527,
+        "issue": "Unexpected GET reads for activity notifications and walks on startup"
+      }
+    ]
+  }
+}

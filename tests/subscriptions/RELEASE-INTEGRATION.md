@@ -58,6 +58,7 @@ The source-edition comparisons are complete. [Codemagic run 6b1a05b93bf0ed576020
 | Evidence | Recorded result |
 |---|---|
 | Native execution and artifact | Source `e1ff87b8bf0c098def50e047714aec10c2a4b87e`; [run 48477523396](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48477523396) PASS; artifact `16369047922`; downloaded ZIP SHA-256 `902ef71c6a2e17980a21bcada81812ebc144711bde08163a5f004516acde366e`. |
+| Deletion rehearsal | [Staging migration and rollback results](evidence/DELETION-DATABASE-2026-12-10.md) cover the data function and three Family cases. A-18 through A-21 still require a real authenticated lifecycle. |
 | Hosted migration | `subscription_staging_qualification`, server version `20261210052628`; 122,933-byte body SHA-256 `8c0696c1337d50ef5d8be837dfd6dda56d7d0a7928e19b02d15194a6b7767eda` matches the stored migration exactly. |
 | Database behavior | Structural ACL/RLS and read-only disabled behavior PASS; real household helper/RPC and RLS fixture PASS inside a rolled-back SQL transaction. Synthetic SQL role claims are not real Auth sessions or MFA evidence. |
 | Actual hosted REST boundary | [14/14 anonymous denials PASS](evidence/STAGING-ANONYMOUS-HTTP-2026-12-09.json): 13 HTTP 401 / 42501; private schema HTTP 406 / PGRST106. No authenticated client or Edge Function path was exercised. |
