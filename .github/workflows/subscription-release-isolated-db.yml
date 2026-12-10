@@ -4,7 +4,11 @@ on:
     branches: [codex/ios-subscription-release-integration]
     paths:
       - 'scripts/assemble-subscription-release-db.mjs'
+      - 'scripts/assemble-subscription-staging-bootstrap*.mjs'
+      - 'scripts/test-subscription-staging-bootstrap*.mjs'
+      - 'scripts/verify-subscription-staging-anonymous.mjs'
       - 'tests/subscriptions/**/*.sql'
+      - 'tests/subscriptions/staging-bootstrap-source.json'
       - 'tests/subscriptions/release-host/**'
       - '.github/workflows/subscription-release-isolated-db.yml'
   workflow_dispatch:
@@ -14,6 +18,12 @@ jobs:
   isolated-release:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "true"
+      SOLAPATH_BILLING_RELEASE_APPROVED: "false"
+      SOLAPATH_PRODUCTION_BILLING_ENABLED: "false"
+      SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED: "false"
+      SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,17 +34,82 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 2.84.2
-      - name: Start and replay disposable local Supabase
+      - name: Verify source locks and fail-closed guards without network side effects
+        run: |
+          node --test scripts/assemble-subscription-staging-bootstrap.test.mjs scripts/test-subscription-staging-bootstrap.test.mjs
+          node scripts/verify-subscription-staging-anonymous.mjs --self-test
+      - name: Prepare exact bootstrap, candidate, and CLI-generated migration artifacts
+        shell: bash
         run: |
           set -euo pipefail
+          umask 077
+          package="$RUNNER_TEMP/subscription-staging-qualification"
+          mkdir -p "$package/validation" "$package/migrations" "$package/checks"
+          supabase --version > "$package/validation/supabase-version.txt"
+          test "$(cat "$package/validation/supabase-version.txt")" = '2.84.2'
+          supabase --help > "$package/validation/supabase-help.txt"
+          rg -q -- '--network-id' "$package/validation/supabase-help.txt"
+          supabase start --help > "$package/validation/supabase-start-help.txt"
+          supabase migration new --help > "$package/validation/supabase-migration-new-help.txt"
+          node scripts/assemble-subscription-staging-bootstrap.mjs "$package/bootstrap"
+          node scripts/assemble-subscription-staging-bootstrap.mjs "$RUNNER_TEMP/subscription-bootstrap-repro"
+          cmp "$package/bootstrap/prerequisite.sql" "$RUNNER_TEMP/subscription-bootstrap-repro/prerequisite.sql"
+          cmp "$package/bootstrap/manifest.json" "$RUNNER_TEMP/subscription-bootstrap-repro/manifest.json"
+          cp tests/subscriptions/staging-bootstrap-source.json "$package/bootstrap/source-lock.json"
+          cp tests/subscriptions/staging-hosted-verification.sql tests/subscriptions/staging-rls-rollback.sql "$package/checks/"
+          node scripts/assemble-subscription-release-db.mjs "$package/candidate"
+          node scripts/assemble-subscription-release-db.mjs "$RUNNER_TEMP/subscription-db-repro"
+          for f in candidate.sql emergency-disable.sql manifest.json; do
+            cmp "$package/candidate/$f" "$RUNNER_TEMP/subscription-db-repro/$f"
+          done
+          # Generate deployment identity with the supported CLI in a DIFFERENT
+          # workspace. No application SQL is present in the stack at startup.
+          mkdir "$RUNNER_TEMP/subscription-migration-packaging"
+          cd "$RUNNER_TEMP/subscription-migration-packaging"
+          supabase init
+          supabase migration new subscription_staging_qualification
+          PACKAGE_ROOT="$package" python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path(os.environ['PACKAGE_ROOT'])
+          migrations = list(pathlib.Path('supabase/migrations').glob('*_subscription_staging_qualification.sql'))
+          assert len(migrations) == 1
+          bootstrap = (root/'bootstrap/prerequisite.sql').read_bytes()
+          candidate = (root/'candidate/candidate.sql').read_bytes()
+          bootstrap_manifest = json.loads((root/'bootstrap/manifest.json').read_text())
+          assert bootstrap_manifest['assembled']['sha256'] == hashlib.sha256(bootstrap).hexdigest()
+          assert bootstrap_manifest['assembled']['bytes'] == len(bootstrap)
+          assert bootstrap_manifest['sourceLock']['sha256'] == hashlib.sha256((root/'bootstrap/source-lock.json').read_bytes()).hexdigest()
+          combined = b'-- Isolated staging bootstrap and candidate. No production activation.\nBEGIN;\n' + bootstrap + b'\n' + candidate + b'\nCOMMIT;\n'
+          target = root/'migrations'/migrations[0].name
+          target.write_bytes(combined)
+          digest = lambda value: hashlib.sha256(value).hexdigest()
+          manifest = json.loads((root/'candidate/manifest.json').read_text())
+          for item in [manifest['assembled'], manifest['recovery']]:
+              assert digest((root/'candidate'/item['file']).read_bytes()) == item['sha256']
+          (root/'generated-migration.json').write_text(json.dumps({
+              'format': 1, 'generated_with': 'supabase 2.84.2 migration new subscription_staging_qualification',
+              'generated_filename': target.name, 'generated_version': target.name.split('_')[0],
+              'bytes': len(combined), 'sha256': digest(combined),
+              'prerequisite_sha256': digest(bootstrap), 'candidate_sha256': digest(candidate),
+              'one_transaction': True, 'local_application': 'direct_psql_no_migration_ledger_claim',
+              'hosted_applied_migration_id': None,
+          }, indent=2)+'\n')
+          PY
+      - name: Create containment before clean local Supabase startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
           repo="$PWD"
+          package="$RUNNER_TEMP/subscription-staging-qualification"
           work="$RUNNER_TEMP/solapath-subscription-db"
-          mkdir -p "$work"
+          network="solapath-subscription-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          printf 'SOLAPATH_TEST_NETWORK=%s\n' "$network" >> "$GITHUB_ENV"
+          mkdir "$work"
           cd "$work"
-          supabase --version
           supabase init
           python3 - <<'PY'
-          import pathlib, re
+          import pathlib, re, tomllib
           p = pathlib.Path('supabase/config.toml')
           s = p.read_text()
           s,n = re.subn(r'(?m)^project_id\s*=.*$', 'project_id = "solapath-subscription-db"', s, count=1)
@@ -43,31 +118,51 @@ jobs:
           assert n == 1
           s = re.sub(r'(?m)^(\s*(?:port|shadow_port|inspector_port|smtp_port|pop3_port)\s*=\s*)(543[23]\d)(\s*(?:#.*)?)$', lambda m: m[1]+str(int(m[2])+1000)+m[3], s)
           assert re.search(r'(?m)^port\s*=\s*55322\b', s)
+          # Only services needed for local Auth/database boundaries. No functions,
+          # analytics, Docker-socket log collector, storage, or external mail.
+          for section in ['db.seed','db.pooler','realtime','studio','storage','edge_runtime','analytics']:
+              pattern = r'(?ms)^\['+re.escape(section)+r'\]\s*\n.*?(?=^\[|\Z)'
+              def disabled(match):
+                  body, count = re.subn(r'(?m)^enabled\s*=.*$', 'enabled = false', match[0], count=1)
+                  assert count == 1, section
+                  return body
+              s, count = re.subn(pattern, disabled, s, count=1)
+              assert count == 1, section
+          config = tomllib.loads(s)
+          assert config['db']['seed']['enabled'] is False
           p.write_text(s)
+          migrations = pathlib.Path('supabase/migrations')
+          assert not migrations.exists() or not list(migrations.glob('*.sql')), 'startup migration directory must be empty'
+          migrations.mkdir(exist_ok=True)
+          assert not pathlib.Path('supabase/roles.sql').exists(), 'custom roles must not be copied into startup'
           PY
-          cp -R "$repo/supabase/migrations" supabase/
-          if [ -f "$repo/supabase/roles.sql" ]; then cp "$repo/supabase/roles.sql" supabase/; fi
-          supabase start
-          supabase db reset --local --no-seed
+          # Docker internal bridge exists BEFORE any service/schema initialization.
+          # CLI 2.84.2 --network-id also binds transient initialization containers.
+          docker network create --driver bridge --internal \
+            --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 \
+            --label solapath.qualification=subscription-staging-bootstrap "$network" > "$work/network.id"
+          node "$repo/scripts/test-subscription-staging-bootstrap.mjs" network "$network" solapath-subscription-db before-start "$package/validation/network-before-start.json"
+          # Startup/status can print local credentials; retain neither in artifacts.
+          if ! supabase --network-id "$network" start \
+            --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
+            > "$work/start.log" 2>&1; then
+            echo 'Contained local Supabase startup failed; no application SQL applied.'
+            docker ps --all --filter label=com.supabase.cli.project=solapath-subscription-db --format '{{.Names}} {{.Status}}'
+            exit 1
+          fi
+          # Kernel route-table inspection sends no packet to any outside target.
+          node "$repo/scripts/test-subscription-staging-bootstrap.mjs" network "$network" solapath-subscription-db before-sql "$package/validation/network-before-sql.json"
       - name: Apply all candidate modules in one local transaction; validate and roll back
         shell: bash
         run: |
           set -euo pipefail
           # Fixed local destination; no linked project or production credentials.
           db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
-          package="$RUNNER_TEMP/subscription-db-candidate"
-          node scripts/assemble-subscription-release-db.mjs "$package"
-          node scripts/assemble-subscription-release-db.mjs "$RUNNER_TEMP/subscription-db-repro"
-          for f in candidate.sql emergency-disable.sql manifest.json; do
-            cmp "$package/$f" "$RUNNER_TEMP/subscription-db-repro/$f"
-          done
-          (
-            cd "$package"
-            node --input-type=module -e 'import {readFileSync} from "node:fs"; import {createHash} from "node:crypto"; const m=JSON.parse(readFileSync("manifest.json","utf8")); for(const x of [m.assembled,m.recovery]){if(createHash("sha256").update(readFileSync(x.file)).digest("hex")!==x.sha256)throw Error("digest mismatch");}'
-          )
+          package="$RUNNER_TEMP/subscription-staging-qualification"
           {
             echo 'BEGIN;'
-            cat "$package/candidate.sql"
+            cat "$package/bootstrap/prerequisite.sql"
+            cat "$package/candidate/candidate.sql"
             cat <<'SQL'
           do $$
           begin
@@ -158,6 +253,10 @@ jobs:
           end $$;
           reset role;
           select set_config('request.jwt.claims','{}',true);
+          -- SYNTHETIC LOCAL EXERCISE ONLY: temporarily enable database fixture
+          -- switches inside this transaction, then disable and roll everything
+          -- back. No production environment flag or host adapter is activated.
+          -- This is separate from the hosted Stage A all-controls-OFF protocol.
           -- Exercise emergency-disable statements in this disposable transaction.
           -- The original script's BEGIN/COMMIT are stripped by the shell so
           -- even this local simulation is rolled back with the test fixtures.
@@ -166,7 +265,7 @@ jobs:
           update billing_candidate.grace_config set enabled=true where singleton;
           create temp table emergency_observation_snapshot as select * from billing_candidate.observations;
           SQL
-            sed -E '/^[[:space:]]*(begin;|commit;)[[:space:]]*$/Id' "$package/emergency-disable.sql"
+            sed -E '/^[[:space:]]*(begin;|commit;)[[:space:]]*$/Id' "$package/candidate/emergency-disable.sql"
             cat <<'SQL'
           do $$
           begin
@@ -176,20 +275,26 @@ jobs:
           ROLLBACK;
           SQL
           } | psql "$db" -X -v ON_ERROR_STOP=1
+          test "$(psql "$db" -XqAt -v ON_ERROR_STOP=1 -c "select to_regnamespace('billing_candidate') is null and to_regclass('public.profiles') is null;")" = t
+          node scripts/test-subscription-staging-bootstrap.mjs record-step "$package" candidate-rollback
 
-      - name: Restore synthetic subscription ledger after clean local replay
+      - name: Restore synthetic ledger after contained empty-stack reset
         shell: bash
         run: |
           set -euo pipefail
           db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
           work="$RUNNER_TEMP/solapath-subscription-db"
-          package="$RUNNER_TEMP/subscription-db-candidate"
+          package="$RUNNER_TEMP/subscription-staging-qualification"
           container='supabase_db_solapath-subscription-db'
           dump="$(mktemp "$RUNNER_TEMP/solapath-ledger.XXXXXX")"
           trap 'rm -f "$dump"' EXIT
           # This database is initialized in this workflow; no live data or credentials.
           test "$(psql "$db" -XqAt -v ON_ERROR_STOP=1 -c "select to_regnamespace('billing_candidate') is null")" = t
-          { echo 'BEGIN;'; cat "$package/candidate.sql"; echo 'COMMIT;'; } | psql "$db" -X -v ON_ERROR_STOP=1
+          migrations=("$package"/migrations/*_subscription_staging_qualification.sql)
+          test "${#migrations[@]}" = 1
+          # Apply the exact single-transaction deployment artifact locally.
+          # Direct psql does not create a hosted/local migration-ledger receipt.
+          psql "$db" -X -v ON_ERROR_STOP=1 -f "${migrations[0]}"
           psql "$db" -X -v ON_ERROR_STOP=1 <<'SQL'
           do $$
           declare t timestamptz:=statement_timestamp();
@@ -206,9 +311,16 @@ jobs:
           docker exec "$container" pg_dump -U postgres -d postgres --data-only --format=custom \
             --table=billing_candidate.lineages --table=billing_candidate.transaction_owners --table=billing_candidate.observations > "$dump"
           test -s "$dump"
-          # Reset only the local stack and install exactly the same candidate.
-          (cd "$work"; supabase db reset --local --no-seed)
-          { echo 'BEGIN;'; cat "$package/candidate.sql"; echo 'COMMIT;'; } | psql "$db" -X -v ON_ERROR_STOP=1
+          # Reset only the contained local stack. Its migration directory is
+          # EMPTY; this never replays the repository migration history.
+          node scripts/test-subscription-staging-bootstrap.mjs network "$SOLAPATH_TEST_NETWORK" solapath-subscription-db before-reset "$package/validation/network-before-reset.json"
+          test -z "$(find "$work/supabase/migrations" -maxdepth 1 -name '*.sql' -print 2>/dev/null)"
+          (
+            cd "$work"
+            supabase --network-id "$SOLAPATH_TEST_NETWORK" db reset --local --no-seed > "$work/reset.log" 2>&1
+          )
+          node scripts/test-subscription-staging-bootstrap.mjs network "$SOLAPATH_TEST_NETWORK" solapath-subscription-db after-reset "$package/validation/network-after-reset.json"
+          psql "$db" -X -v ON_ERROR_STOP=1 -f "${migrations[0]}"
           test "$(psql "$db" -XqAt -v ON_ERROR_STOP=1 -c 'select count(*) from billing_candidate.observations')" = 0
           docker exec -i "$container" pg_restore -U postgres -d postgres --data-only --single-transaction --exit-on-error < "$dump"
           test "$(fingerprint)" = "$before"
@@ -224,34 +336,50 @@ jobs:
           health="$(psql "$db" -XqAt -v ON_ERROR_STOP=1 -f tests/subscriptions/release-host/operations-health.sql)"
           printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const h=JSON.parse(s);if(h.billing_enabled!==false||Object.entries(h).some(([k,v])=>k!=="billing_enabled"&&v!==0))throw Error("unexpected recovery health");})'
           echo 'Synthetic ledger backup and restore fingerprint matched; billing remains disabled.'
+          node scripts/test-subscription-staging-bootstrap.mjs record-step "$package" ledger-recovery
 
-      - name: Validate separate direct Library commercial read candidate
+      - name: Validate real household RLS and read-only structure with controls OFF
         shell: bash
         run: |
           set -euo pipefail
           db='postgresql://postgres:postgres@127.0.0.1:55322/postgres'
-          {
-            echo 'BEGIN;'
-            cat tests/subscriptions/release-host/direct-library-rights.sql
-            cat tests/subscriptions/direct-library-rights-checks.sql
-            echo 'ROLLBACK;'
-          } | psql "$db" -X -v ON_ERROR_STOP=1
+          package="$RUNNER_TEMP/subscription-staging-qualification"
+          # Exact scripts supplied with the source-reviewed minimal bootstrap.
+          # Role/session claims in the rollback fixture are synthetic SQL only.
+          psql "$db" -X -v ON_ERROR_STOP=1 -f "$package/checks/staging-hosted-verification.sql"
+          psql "$db" -X -v ON_ERROR_STOP=1 -f "$package/checks/staging-rls-rollback.sql"
+          node scripts/test-subscription-staging-bootstrap.mjs record-step "$package" rls-default-off
+          node scripts/test-subscription-staging-bootstrap.mjs network "$SOLAPATH_TEST_NETWORK" solapath-subscription-db after-tests "$package/validation/network-after-tests.json"
+          # Direct Library remains a separate blocked scope: its real source/
+          # chunk schema and RLS are intentionally absent from this bootstrap.
 
-      - name: Stop disposable local stack
+      - name: Stop disposable local stack and remove its contained network
         if: always()
         shell: bash
         run: |
+          set -euo pipefail
           work="$RUNNER_TEMP/solapath-subscription-db"
           if [ -f "$work/supabase/config.toml" ]; then
             cd "$work"
-            supabase stop --no-backup
+            supabase --network-id "${SOLAPATH_TEST_NETWORK:?}" stop --no-backup > "$work/stop.log" 2>&1
           fi
+          if [ -n "${SOLAPATH_TEST_NETWORK:-}" ]; then
+            test -z "$(docker ps --all --quiet --filter label=com.supabase.cli.project=solapath-subscription-db)"
+            if docker network inspect "$SOLAPATH_TEST_NETWORK" > /dev/null 2>&1; then
+              docker network rm "$SOLAPATH_TEST_NETWORK" > /dev/null
+            fi
+          fi
+      - name: Record sanitized qualification evidence only after all checks and cleanup
+        if: success()
+        run: |
+          node scripts/test-subscription-staging-bootstrap.mjs record-step "$RUNNER_TEMP/subscription-staging-qualification" cleanup
+          node scripts/test-subscription-staging-bootstrap.mjs finalize "$RUNNER_TEMP/subscription-staging-qualification"
 
       - name: Retain tested candidate only after successful validation and cleanup
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: isolated-subscription-db-candidate
-          path: ${{ runner.temp }}/subscription-db-candidate/
+          name: isolated-subscription-staging-qualification
+          path: ${{ runner.temp }}/subscription-staging-qualification/
           if-no-files-found: error
           retention-days: 14

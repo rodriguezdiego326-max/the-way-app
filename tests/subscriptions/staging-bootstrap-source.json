@@ -1,0 +1,1061 @@
+{
+  "schemaVersion": 1,
+  "purpose": "candidate14_real_prerequisite_bootstrap",
+  "sourceRevision": {
+    "commit": "e9ace715e9fb40148acff9a4485afb4c2a3a5801",
+    "tree": "aa9bd1d310b919656b3eae627dd3f99f77f082ac"
+  },
+  "scope": {
+    "included": [
+      "Native Supabase Auth users/sessions/functions/roles are required and never recreated.",
+      "Current profiles columns and own-user RLS; real household tables, member/owner policies and grants.",
+      "Eight existing household create/invite/preview/accept/revoke/remove/leave/summary RPCs, without activity side effects.",
+      "Private app administrator registry, current RLS, role lookup, and existing APP_OWNER plus AAL2 guard.",
+      "Candidate14 prerequisite subset only; candidate.sql is assembled separately and must share the application transaction."
+    ],
+    "excluded": [
+      "No production migration-directory replay, restored data, user/admin seed/backfill, or Auth/session fixtures.",
+      "No user triggers, activity fan-out/scrubbing, welcome outbox, push/email/SMS/webhook dispatch, schedules, Vault keys, or deployed Edge Functions.",
+      "No full delete_account_data or ownership-transfer-on-account-deletion workflow, export, storage, prayer, sermon, church, circle, legacy or Library parity.",
+      "No hosted Auth login/recovery/MFA PASS is implied by assembling or SQL-applying this subset.",
+      "No SMTP delivery or Apple/store-provider call is part of this bootstrap."
+    ],
+    "selectionNotes": [
+      "Every selected statement is copied byte-for-byte from its pinned migration; historical allow-all policies, membership backfill and profile guide backfill are omitted.",
+      "The two original Phase 13 privilege DO blocks are retained exactly. Preflight rejects all existing public relations so their global table iteration applies only to the four preceding allowlisted public tables.",
+      "The original owner helper is created with its original revoke, then replaced by the current AAL2 implementation within the caller transaction to preserve its ACL.",
+      "No data rows are emitted by prerequisites; candidate14 separately owns its required disabled singleton defaults."
+    ]
+  },
+  "expected": {
+    "publicTables": [
+      "profiles",
+      "family_profiles",
+      "family_members",
+      "family_walks",
+      "family_account_memberships",
+      "family_invitations"
+    ],
+    "privateTables": [
+      "app_admins"
+    ],
+    "publicFunctions": [
+      "create_family_profile",
+      "create_family_invitation",
+      "preview_family_invitation",
+      "accept_family_invitation",
+      "revoke_family_invitation",
+      "remove_family_adult",
+      "leave_family",
+      "get_family_account_summaries",
+      "get_app_admin_role"
+    ],
+    "privateFunctions": [
+      "is_family_account_member",
+      "is_family_owner",
+      "is_family_owner_of_invitation",
+      "require_app_owner"
+    ],
+    "profileColumns": [
+      "id",
+      "display_name",
+      "life_stage",
+      "season",
+      "preferred_translation",
+      "theological_depth",
+      "learning_style",
+      "available_time_minutes",
+      "bible_familiarity",
+      "theological_familiarity",
+      "memory_enabled",
+      "onboarding_completed",
+      "created_at",
+      "updated_at",
+      "current_study",
+      "reformed_familiarity",
+      "ai_processing_consent",
+      "ai_processing_consent_at",
+      "ai_processing_consent_version",
+      "app_language",
+      "guide_completed_at"
+    ],
+    "policies": {
+      "profiles": [
+        "select_own_profile",
+        "insert_own_profile",
+        "update_own_profile",
+        "delete_own_profile"
+      ],
+      "family_profiles": [
+        "family_profiles_select_household",
+        "family_profiles_update_owner"
+      ],
+      "family_members": [
+        "household_select_family_members",
+        "household_insert_family_members",
+        "household_update_family_members",
+        "household_delete_family_members"
+      ],
+      "family_walks": [
+        "household_select_family_walks",
+        "household_insert_family_walks",
+        "household_update_family_walks",
+        "household_delete_family_walks"
+      ],
+      "family_account_memberships": [
+        "family_memberships_select_household"
+      ],
+      "family_invitations": [
+        "family_invitations_select_owner"
+      ]
+    }
+  },
+  "sources": [
+    {
+      "id": "profile_core",
+      "path": "supabase/migrations/20260818023517_create_the_way_schema.sql",
+      "bytes": 13877,
+      "sha256": "7e99e50f3a58321eca10b0d9aa756a025fbc774f9cfd6ba0d89f029ddffbd6f1"
+    },
+    {
+      "id": "profile_context",
+      "path": "supabase/migrations/20260818025214_phase2_schema_expansion.sql",
+      "bytes": 19470,
+      "sha256": "cf639b18d7af6ae2b43b84963b48503ada27a48b14767b154f0a14a6325dc2ad"
+    },
+    {
+      "id": "family_core",
+      "path": "supabase/migrations/20260818042340_phase4_family_schema.sql",
+      "bytes": 7227,
+      "sha256": "d7f35750a1b960653cde359c969a7b1c991d2c88341ce5068a92c6c03b619e0f"
+    },
+    {
+      "id": "profile_isolation",
+      "path": "supabase/migrations/20260824175753_phase13_rls_user_isolation.sql.sql",
+      "bytes": 34288,
+      "sha256": "64bf6878ab895d01d7d2c26292d62e163dce66109a3f7aa35b08369c70757cf3"
+    },
+    {
+      "id": "family_owner_default",
+      "path": "supabase/migrations/20261030042647_build100_family_profile_owner_default.sql",
+      "bytes": 1002,
+      "sha256": "f6e19089438ea84376e77e54b7c4b3dd3c38d71df5a77e2b907a54b7dd085396"
+    },
+    {
+      "id": "profile_consent",
+      "path": "supabase/migrations/20261105201401_build118_ai_processing_consent.sql",
+      "bytes": 1026,
+      "sha256": "df67235646938192ca87576856fef0179a5b5d0d45adfeb1c89e887bb133151c"
+    },
+    {
+      "id": "family_membership",
+      "path": "supabase/migrations/20261115193033_build148_shared_family_accounts.sql",
+      "bytes": 35251,
+      "sha256": "ab402060aad1c96262e7c929859c0b68b5de8c55e9db70d1e12d021d58325250"
+    },
+    {
+      "id": "admin_registry",
+      "path": "supabase/migrations/20261116074613_build155_app_owner_church_access_admin.sql",
+      "bytes": 10380,
+      "sha256": "82059b82395ebaa73eaf7ae9f3a101270434ef7bcefb4e336e16f5744d128740"
+    },
+    {
+      "id": "profile_language",
+      "path": "supabase/migrations/20261116182934_build159_pastor_studies_private_groups_bilingual_guide.sql",
+      "bytes": 13182,
+      "sha256": "7307063c979817c7b07db2214f20a98a75024e5b63950d57cc04dc140d9dea9b"
+    },
+    {
+      "id": "owner_guard_origin",
+      "path": "supabase/migrations/20261127222022_translation_measurement_and_grants.sql",
+      "bytes": 12190,
+      "sha256": "14bc8c6b3eab29d163c3a115fd05dfe65c494b7d6ee12857694d5b0c308308ee"
+    },
+    {
+      "id": "owner_guard_current",
+      "path": "supabase/migrations/20261204051947_harden_owner_overrides_and_record_associations.sql",
+      "bytes": 3282,
+      "sha256": "8cbf30d79820664548dc28411534e86ad609d41e14c2c67d6c9c8cdc234067c1"
+    },
+    {
+      "id": "registry_rls_current",
+      "path": "supabase/migrations/20261207055845_ios_build220_security_hardening.sql",
+      "bytes": 412,
+      "sha256": "f067135402ec5b0ee5fe6e701f31c9df0105662528451437f74f0497052de94a"
+    }
+  ],
+  "statements": [
+    {
+      "id": "profiles_table",
+      "source": "profile_core",
+      "identity": "CREATE TABLE IF NOT EXISTS profiles ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), display_name text, life_stage text, season text, preferred_transl",
+      "startByte": 1677,
+      "endByte": 2281,
+      "sha256": "cb4db4482cad15b42b15fc95135a43bb8d32a06386b3680b02a4b3a60b08a249"
+    },
+    {
+      "id": "profiles_rls",
+      "source": "profile_core",
+      "identity": "ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;",
+      "startByte": 2283,
+      "endByte": 2330,
+      "sha256": "891fa9ec5f6b96991efc4d7e92d310e57bf545ec96ca06c10eb02298b36e2803"
+    },
+    {
+      "id": "profile_current_study",
+      "source": "profile_context",
+      "identity": "ALTER TABLE profiles ADD COLUMN IF NOT EXISTS current_study text;",
+      "startByte": 3733,
+      "endByte": 3798,
+      "sha256": "a115a559f9133dee2340ec4051619c9b8c9d5ecfe0fb34a1a33dec9a2abb3f93"
+    },
+    {
+      "id": "profile_reformed_familiarity",
+      "source": "profile_context",
+      "identity": "ALTER TABLE profiles ADD COLUMN IF NOT EXISTS reformed_familiarity text CHECK (reformed_familiarity IN ('new', 'growing', 'experienced', 'advanced'));",
+      "startByte": 3799,
+      "endByte": 3951,
+      "sha256": "dfd86fb00e23586e0b4c5a3adc19cc2b36b823e94d7e94ca99e0a2fec2a74c4c"
+    },
+    {
+      "id": "family_profiles_table",
+      "source": "family_core",
+      "identity": "CREATE TABLE family_profiles ( id UUID PRIMARY KEY DEFAULT gen_random_uuid(), profile_id UUID REFERENCES profiles(id) ON DELETE CASCADE, family_name T",
+      "startByte": 278,
+      "endByte": 581,
+      "sha256": "cd392e7413c66dbfb7f0ad25dcfc2207885b7861924957ec496abb3143bf633f"
+    },
+    {
+      "id": "family_profiles_rls",
+      "source": "family_core",
+      "identity": "ALTER TABLE family_profiles ENABLE ROW LEVEL SECURITY;",
+      "startByte": 583,
+      "endByte": 637,
+      "sha256": "3afe476bb13dd1d5d98b780dc61dfbee5f3bc6cf5ee3d8a7b6133afe60877332"
+    },
+    {
+      "id": "family_members_table",
+      "source": "family_core",
+      "identity": "CREATE TABLE family_members ( id UUID PRIMARY KEY DEFAULT gen_random_uuid(), family_profile_id UUID REFERENCES family_profiles(id) ON DELETE CASCADE, ",
+      "startByte": 1127,
+      "endByte": 1535,
+      "sha256": "ccc5a6d9b5e5b954accb18047a1d3f305fa076c18956fbd4a7c449ae5158c919"
+    },
+    {
+      "id": "family_members_rls",
+      "source": "family_core",
+      "identity": "ALTER TABLE family_members ENABLE ROW LEVEL SECURITY;",
+      "startByte": 1537,
+      "endByte": 1590,
+      "sha256": "6f259172f72e52839ba1eea34aee7959a6908bb69d1a33fb3690122d937b7e2e"
+    },
+    {
+      "id": "family_walks_table",
+      "source": "family_core",
+      "identity": "CREATE TABLE family_walks ( id UUID PRIMARY KEY DEFAULT gen_random_uuid(), family_profile_id UUID REFERENCES family_profiles(id) ON DELETE CASCADE, to",
+      "startByte": 2077,
+      "endByte": 2732,
+      "sha256": "4182dc1545f06e73881ca4813423ba7f24079ad59799d4169c1413c1d1530dc6"
+    },
+    {
+      "id": "family_walks_rls",
+      "source": "family_core",
+      "identity": "ALTER TABLE family_walks ENABLE ROW LEVEL SECURITY;",
+      "startByte": 2734,
+      "endByte": 2785,
+      "sha256": "1b4b602d4d05c71a3aa2093ad8bd19734f2783b44321f54b87967afaeb6dd96c"
+    },
+    {
+      "id": "profiles_auth_foreign_key",
+      "source": "profile_isolation",
+      "identity": "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'profiles_id_auth_users_fkey' AND table_schema =",
+      "startByte": 316,
+      "endByte": 659,
+      "sha256": "c85ecfc1488559c889cccf777ecb2270b63dde2eb0dd84c1248161e0f413036e"
+    },
+    {
+      "id": "profiles_select_policy",
+      "source": "profile_isolation",
+      "identity": "CREATE POLICY \"select_own_profile\" ON profiles FOR SELECT TO authenticated USING (auth.uid() = id);",
+      "startByte": 12756,
+      "endByte": 12855,
+      "sha256": "2896738ebf3694db20effe7e25b777d1e10d2911b74e3eb5c95e1c37f58d7575"
+    },
+    {
+      "id": "profiles_insert_policy",
+      "source": "profile_isolation",
+      "identity": "CREATE POLICY \"insert_own_profile\" ON profiles FOR INSERT TO authenticated WITH CHECK (auth.uid() = id);",
+      "startByte": 12856,
+      "endByte": 12960,
+      "sha256": "4e919468d0ecb216b9eced771d7faf8ab925333dbeebd24195887193df3d3000"
+    },
+    {
+      "id": "profiles_update_policy",
+      "source": "profile_isolation",
+      "identity": "CREATE POLICY \"update_own_profile\" ON profiles FOR UPDATE TO authenticated USING (auth.uid() = id) WITH CHECK (auth.uid() = id);",
+      "startByte": 12961,
+      "endByte": 13089,
+      "sha256": "9dde1e7286ed63a0c739e1f9e925e7838f2352aae70f403b93d3ed612ffd7bb9"
+    },
+    {
+      "id": "profiles_delete_policy",
+      "source": "profile_isolation",
+      "identity": "CREATE POLICY \"delete_own_profile\" ON profiles FOR DELETE TO authenticated USING (auth.uid() = id);",
+      "startByte": 13090,
+      "endByte": 13189,
+      "sha256": "c3788c771b7f0206fc8593ee623ca119d2aa5639d63cfdc5618b502c4886c8d0"
+    },
+    {
+      "id": "public_tables_revoke_anon",
+      "source": "profile_isolation",
+      "identity": "DO $$ DECLARE t text; BEGIN FOR t IN SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' LOOP",
+      "startByte": 31684,
+      "endByte": 31909,
+      "sha256": "5c0e0f80b3de5d081b0596e02f68190dcfde9d94be798e2e83d1e1a6d3e0e83f"
+    },
+    {
+      "id": "public_tables_authenticated_crud",
+      "source": "profile_isolation",
+      "identity": "DO $$ DECLARE t text; BEGIN FOR t IN SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND ",
+      "startByte": 31910,
+      "endByte": 32231,
+      "sha256": "e58296b75066929d782c11a3d91b17bac7b38518b682a4f5bd66c2a91a57bbc2"
+    },
+    {
+      "id": "family_owner_uid_default",
+      "source": "family_owner_default",
+      "identity": "ALTER TABLE family_profiles ALTER COLUMN profile_id SET DEFAULT auth.uid();",
+      "startByte": 827,
+      "endByte": 902,
+      "sha256": "08721296389acb9517a6ea8e4d8fe6c2d8491f731fb2b41ff2c9d414605d845e"
+    },
+    {
+      "id": "family_owner_unique_index",
+      "source": "family_owner_default",
+      "identity": "CREATE UNIQUE INDEX IF NOT EXISTS family_profiles_profile_id_key ON family_profiles (profile_id);",
+      "startByte": 904,
+      "endByte": 1001,
+      "sha256": "32451ae6fa166026ebdbd9b2fe5108350d38e88e5d7d6deb54b89b30a2703d74"
+    },
+    {
+      "id": "profile_consent_columns",
+      "source": "profile_consent",
+      "identity": "ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS ai_processing_consent boolean NOT NULL DEFAULT false, ADD COLUMN IF NOT EXISTS ai_processing_cons",
+      "startByte": 789,
+      "endByte": 1025,
+      "sha256": "e03969ba8b8b7077e511826fe9c6cacec7ff44d598cd848fb25ecf306da2b0c8"
+    },
+    {
+      "id": "family_foundation_001",
+      "source": "family_membership",
+      "identity": "CREATE SCHEMA IF NOT EXISTS private;",
+      "startByte": 2593,
+      "endByte": 2629,
+      "sha256": "2adb585b4ae0df4f90e6fbab0379641e54dc950a3a2c6c7c521e9fa2a203e72c"
+    },
+    {
+      "id": "family_foundation_002",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON SCHEMA private FROM PUBLIC;",
+      "startByte": 2630,
+      "endByte": 2671,
+      "sha256": "676f8ded8efaf45657a0f7beaf640dcbebd9b78a671b1176a9a6da11069958f4"
+    },
+    {
+      "id": "family_foundation_003",
+      "source": "family_membership",
+      "identity": "GRANT USAGE ON SCHEMA private TO authenticated;",
+      "startByte": 2672,
+      "endByte": 2719,
+      "sha256": "190b554fc70266882fa8d81213e2810f82bd164653c55853ca69f280feb6ccc8"
+    },
+    {
+      "id": "family_foundation_004",
+      "source": "family_membership",
+      "identity": "CREATE TABLE IF NOT EXISTS public.family_account_memberships ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), family_profile_id uuid NOT NULL REFERENC",
+      "startByte": 2883,
+      "endByte": 3526,
+      "sha256": "eccf3d0336f2fdb674738c311703fadc1d3bed4664ba3cacccc065da06575746"
+    },
+    {
+      "id": "family_foundation_005",
+      "source": "family_membership",
+      "identity": "CREATE UNIQUE INDEX IF NOT EXISTS family_account_memberships_one_owner ON public.family_account_memberships (family_profile_id) WHERE role = 'OWNER';",
+      "startByte": 3528,
+      "endByte": 3681,
+      "sha256": "5d611c313a65277eb93e04e8e5a02e32e7b92b89bb0f17d12c65d926933646fa"
+    },
+    {
+      "id": "family_foundation_006",
+      "source": "family_membership",
+      "identity": "CREATE INDEX IF NOT EXISTS idx_family_account_memberships_family_joined ON public.family_account_memberships (family_profile_id, joined_at);",
+      "startByte": 3683,
+      "endByte": 3825,
+      "sha256": "c3e79eef31897a45a8ef6320af7f95fc619d40bc460fdd289751e92d3fca71c4"
+    },
+    {
+      "id": "family_foundation_007",
+      "source": "family_membership",
+      "identity": "ALTER TABLE public.family_account_memberships ENABLE ROW LEVEL SECURITY;",
+      "startByte": 3827,
+      "endByte": 3899,
+      "sha256": "5a04a7b621a7432d893f4aadb0abeac079c4fd5aacebc880f2d148456e03f7df"
+    },
+    {
+      "id": "family_foundation_008",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON public.family_account_memberships FROM anon, authenticated;",
+      "startByte": 3900,
+      "endByte": 3973,
+      "sha256": "f2d7c3a72f3ef21943fe277cf767b8410628815f2c88c52119a4cd75c6e0bc54"
+    },
+    {
+      "id": "family_foundation_009",
+      "source": "family_membership",
+      "identity": "GRANT SELECT ON public.family_account_memberships TO authenticated;",
+      "startByte": 3974,
+      "endByte": 4041,
+      "sha256": "ebdf89c826023b6b8a5ca54c01048584cbb734f872be1f93eea7026af5a82d9a"
+    },
+    {
+      "id": "family_foundation_010",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION private.is_family_account_member(p_family_profile_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_",
+      "startByte": 4043,
+      "endByte": 4384,
+      "sha256": "f72edfc08e69c154b5518507087899b1ceeceadec634661dfb4bba6e7f043bdd"
+    },
+    {
+      "id": "family_foundation_011",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION private.is_family_owner(p_family_profile_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''",
+      "startByte": 4386,
+      "endByte": 4745,
+      "sha256": "f6e65863cc481caf2796e1987525725c549511a53059ba55a8b7c031e8ead336"
+    },
+    {
+      "id": "family_foundation_012",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION private.is_family_account_member(uuid) FROM PUBLIC, anon;",
+      "startByte": 4747,
+      "endByte": 4827,
+      "sha256": "e048bbbc02ac73f7ac274f5d25b3f8ae2034094f81aafb78b42c9fc59dd41da9"
+    },
+    {
+      "id": "family_foundation_013",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION private.is_family_owner(uuid) FROM PUBLIC, anon;",
+      "startByte": 4828,
+      "endByte": 4899,
+      "sha256": "2200ddf7bf8b4b6ae8a0de5edcaf6c00868eb0802fd15efdcd5143fd50fabded"
+    },
+    {
+      "id": "family_foundation_014",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION private.is_family_account_member(uuid) TO authenticated;",
+      "startByte": 4900,
+      "endByte": 4982,
+      "sha256": "e3dc20d12e645284c5d889496b7ac05cbcea450f95e58ba46fe0c8ad4b3d15ad"
+    },
+    {
+      "id": "family_foundation_015",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION private.is_family_owner(uuid) TO authenticated;",
+      "startByte": 4983,
+      "endByte": 5056,
+      "sha256": "33858f0794943f7cd31c00d4b07ce6f2044d05311bf118bed3374635a60e057a"
+    },
+    {
+      "id": "family_foundation_016",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"family_memberships_select_household\" ON public.family_account_memberships;",
+      "startByte": 5058,
+      "endByte": 5155,
+      "sha256": "994e4b87fcc2a1a1789fde26bf32726d02c676155ee88a7f41fe612b95c58825"
+    },
+    {
+      "id": "family_foundation_017",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"family_memberships_select_household\" ON public.family_account_memberships FOR SELECT TO authenticated USING (profile_id = auth.uid() OR",
+      "startByte": 5156,
+      "endByte": 5364,
+      "sha256": "36d0f98ac7e7963441563cd711acc2a2eed942ad4e4f1111a7bdb9765ade8443"
+    },
+    {
+      "id": "family_foundation_018",
+      "source": "family_membership",
+      "identity": "CREATE TABLE IF NOT EXISTS public.family_invitations ( id uuid PRIMARY KEY DEFAULT gen_random_uuid(), family_profile_id uuid NOT NULL REFERENCES publi",
+      "startByte": 5795,
+      "endByte": 6379,
+      "sha256": "7cfe1690c3cc922ffabb4a65fc92aed103c8bb4d89c677154b6f040938dbc55b"
+    },
+    {
+      "id": "family_foundation_019",
+      "source": "family_membership",
+      "identity": "CREATE INDEX IF NOT EXISTS idx_family_invitations_family ON public.family_invitations (family_profile_id);",
+      "startByte": 6381,
+      "endByte": 6487,
+      "sha256": "e76d04b78d5fe5ec6fe11d1c59a26cb8ed2ffccc3877bbd7e5e3a86bf0fd08f7"
+    },
+    {
+      "id": "family_foundation_020",
+      "source": "family_membership",
+      "identity": "ALTER TABLE public.family_invitations ENABLE ROW LEVEL SECURITY;",
+      "startByte": 6489,
+      "endByte": 6553,
+      "sha256": "7ef6d215b0b6ca657627c9252d4b23e9cfb3a38796af6b008233361e1e9f7f0a"
+    },
+    {
+      "id": "family_foundation_021",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON public.family_invitations FROM anon, authenticated;",
+      "startByte": 6554,
+      "endByte": 6619,
+      "sha256": "f3efa21c857885470edb8c8d6ad434de02795c545e37d00bcab40f96568ea8cf"
+    },
+    {
+      "id": "family_foundation_022",
+      "source": "family_membership",
+      "identity": "GRANT SELECT ON public.family_invitations TO authenticated;",
+      "startByte": 6620,
+      "endByte": 6679,
+      "sha256": "3e66e446369cc1731e4c7e4f210de06cf0cc1b2b55952d08b045193f8a943504"
+    },
+    {
+      "id": "family_foundation_023",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION private.is_family_owner_of_invitation(p_family_profile_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET se",
+      "startByte": 6681,
+      "endByte": 6910,
+      "sha256": "3a67881bbf7c776315084e2e37b007c66d96af4d2538bd8836592c04b8e7760b"
+    },
+    {
+      "id": "family_foundation_024",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION private.is_family_owner_of_invitation(uuid) FROM PUBLIC, anon;",
+      "startByte": 6912,
+      "endByte": 6997,
+      "sha256": "7f8640f92e59cf1c5906f9af48bb49baa4fe218a41651c74b5a1a89441cf6085"
+    },
+    {
+      "id": "family_foundation_025",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION private.is_family_owner_of_invitation(uuid) TO authenticated;",
+      "startByte": 6998,
+      "endByte": 7085,
+      "sha256": "22a01ebf3f23e21b699569be3a73adc6d152214a54a39220dadf3223ce491ab6"
+    },
+    {
+      "id": "family_foundation_026",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"family_invitations_select_owner\" ON public.family_invitations;",
+      "startByte": 7087,
+      "endByte": 7172,
+      "sha256": "de6531839b8dfbba31418e257b07be67b45cd8510ba5d3518a0a4fdad7479b81"
+    },
+    {
+      "id": "family_foundation_027",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"family_invitations_select_owner\" ON public.family_invitations FOR SELECT TO authenticated USING (private.is_family_owner(family_profile",
+      "startByte": 7173,
+      "endByte": 7333,
+      "sha256": "232a8dfc936e9084b338d2eddad35ba342e524abd486152a1f524fcc6867de46"
+    },
+    {
+      "id": "family_foundation_028",
+      "source": "family_membership",
+      "identity": "ALTER TABLE public.family_profiles DROP CONSTRAINT IF EXISTS family_profiles_profile_id_fkey;",
+      "startByte": 7503,
+      "endByte": 7596,
+      "sha256": "83774808c6c2d74b59fddda9a83efead00660ae9590d5f0159cbae3052408dce"
+    },
+    {
+      "id": "family_foundation_029",
+      "source": "family_membership",
+      "identity": "ALTER TABLE public.family_profiles ADD CONSTRAINT family_profiles_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE RE",
+      "startByte": 7597,
+      "endByte": 7758,
+      "sha256": "42c7cf2bd2619a33f18ede2a7814efaaa331ea52df0bcc8be6faa9bbb0772676"
+    },
+    {
+      "id": "family_foundation_030",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"select_own_family_profiles\" ON public.family_profiles;",
+      "startByte": 7760,
+      "endByte": 7837,
+      "sha256": "c355a11849c3e4ea7435ad5b2d4e90aa3426b784dd1b5727cde1b7e2d3a5103e"
+    },
+    {
+      "id": "family_foundation_031",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"insert_own_family_profiles\" ON public.family_profiles;",
+      "startByte": 7838,
+      "endByte": 7915,
+      "sha256": "612722072b96d3583df4ccaa7d5c5603c678e4a5437bc01304975e85ce709292"
+    },
+    {
+      "id": "family_foundation_032",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"update_own_family_profiles\" ON public.family_profiles;",
+      "startByte": 7916,
+      "endByte": 7993,
+      "sha256": "40e223d023f2f294038345415b7d790292e9882e3513850d1ac6c57425b5f207"
+    },
+    {
+      "id": "family_foundation_033",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"delete_own_family_profiles\" ON public.family_profiles;",
+      "startByte": 7994,
+      "endByte": 8071,
+      "sha256": "b27d95e68b4d0748ecab2fb0f49b05ce4179cee38366a887bf2ad255ecbc573b"
+    },
+    {
+      "id": "family_foundation_034",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON public.family_profiles FROM anon, authenticated;",
+      "startByte": 8073,
+      "endByte": 8135,
+      "sha256": "d6d8c158bd90d2c90cd9c9cf2a731827a0f01523eb0c7046217ed07b9a1d5670"
+    },
+    {
+      "id": "family_foundation_035",
+      "source": "family_membership",
+      "identity": "GRANT SELECT ON public.family_profiles TO authenticated;",
+      "startByte": 8136,
+      "endByte": 8192,
+      "sha256": "78ec6f7f0b8e60f92f6b1eba6d0b16ca3d2a30df9a5637a2041042cc9367a1f3"
+    },
+    {
+      "id": "family_foundation_036",
+      "source": "family_membership",
+      "identity": "GRANT UPDATE (family_name, memory_enabled, current_study) ON public.family_profiles TO authenticated;",
+      "startByte": 8193,
+      "endByte": 8294,
+      "sha256": "58dcebc24d31e6e832a490039888b51f5d3c6fe98c721f194397f55fe7e30c95"
+    },
+    {
+      "id": "family_foundation_037",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"family_profiles_select_household\" ON public.family_profiles FOR SELECT TO authenticated USING (private.is_family_account_member(id));",
+      "startByte": 8296,
+      "endByte": 8448,
+      "sha256": "85cfd5fea463d83637cc38ffc39c8d476fa9f626e8f16e54a383910fbc675f17"
+    },
+    {
+      "id": "family_foundation_038",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"family_profiles_update_owner\" ON public.family_profiles FOR UPDATE TO authenticated USING (private.is_family_owner(id)) WITH CHECK (pri",
+      "startByte": 8450,
+      "endByte": 8632,
+      "sha256": "4af906f6aa9892a7c7cd7c130bd95970ca71a501c27e87088f9b0fd2cbce7254"
+    },
+    {
+      "id": "family_foundation_039",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"select_own_family_members\" ON public.family_members;",
+      "startByte": 8798,
+      "endByte": 8873,
+      "sha256": "edd0af9e9cd77dd70f08c23737d78cd0b38c0407b97a1a19a89578e47a7d3696"
+    },
+    {
+      "id": "family_foundation_040",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"insert_own_family_members\" ON public.family_members;",
+      "startByte": 8874,
+      "endByte": 8949,
+      "sha256": "ee5d613e446bca010c5f0e0fdd38e2d6779dc06e754e70de5b282e5f4fb5d8a1"
+    },
+    {
+      "id": "family_foundation_041",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"update_own_family_members\" ON public.family_members;",
+      "startByte": 8950,
+      "endByte": 9025,
+      "sha256": "07d9d0b8aaced3b4ec9a514eadc7e90fb27e271941d1e37ff0111b88bd48b6e7"
+    },
+    {
+      "id": "family_foundation_042",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"delete_own_family_members\" ON public.family_members;",
+      "startByte": 9026,
+      "endByte": 9101,
+      "sha256": "e0b86e514b7c4f3e7d302bc6aa775ea5a369432361b197ecaabd4809ee24e1a7"
+    },
+    {
+      "id": "family_foundation_043",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"household_select_family_members\" ON public.family_members FOR SELECT TO authenticated USING (private.is_family_account_member(family_pr",
+      "startByte": 9102,
+      "endByte": 9267,
+      "sha256": "7f2251d084fc6f3820b16caff9ca91dfaabf9ed9ea7ecd154735cdad59694b2e"
+    },
+    {
+      "id": "family_foundation_044",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"household_insert_family_members\" ON public.family_members FOR INSERT TO authenticated WITH CHECK (private.is_family_account_member(fami",
+      "startByte": 9268,
+      "endByte": 9438,
+      "sha256": "66883eb9796fb135a97404c9dc569db128aaf52e9bca5dd0fd40bf75c9905ea8"
+    },
+    {
+      "id": "family_foundation_045",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"household_update_family_members\" ON public.family_members FOR UPDATE TO authenticated USING (private.is_family_account_member(family_pr",
+      "startByte": 9439,
+      "endByte": 9671,
+      "sha256": "94d2f1c564171a5afdd81a55a6a5cb54fe4d6961717b92cbf667b4e68a7c400d"
+    },
+    {
+      "id": "family_foundation_046",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"household_delete_family_members\" ON public.family_members FOR DELETE TO authenticated USING (private.is_family_account_member(family_pr",
+      "startByte": 9672,
+      "endByte": 9837,
+      "sha256": "ec15f8ec189e684705b6bd44ece201156318a7ef1a316f19b89d586278b9fdcc"
+    },
+    {
+      "id": "family_foundation_047",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"select_own_family_walks\" ON public.family_walks;",
+      "startByte": 9839,
+      "endByte": 9910,
+      "sha256": "a67ccdf169567384565831bff6f71acb6d537d177e2d85ec86c73f0959397b1a"
+    },
+    {
+      "id": "family_foundation_048",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"insert_own_family_walks\" ON public.family_walks;",
+      "startByte": 9911,
+      "endByte": 9982,
+      "sha256": "8a9d1bd84cf25a4f6c87893af9cb2f401e14c516ea2872e6af4c3b2c49052a12"
+    },
+    {
+      "id": "family_foundation_049",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"update_own_family_walks\" ON public.family_walks;",
+      "startByte": 9983,
+      "endByte": 10054,
+      "sha256": "7a62d44d3c2531ed4b6ddc835040d875f90b581b736d722f6b5a04874640189e"
+    },
+    {
+      "id": "family_foundation_050",
+      "source": "family_membership",
+      "identity": "DROP POLICY IF EXISTS \"delete_own_family_walks\" ON public.family_walks;",
+      "startByte": 10055,
+      "endByte": 10126,
+      "sha256": "ed6070dab31471419c26e546f8f694eb6de5ab7518a133239d5d88b5a8bf7638"
+    },
+    {
+      "id": "family_foundation_051",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"household_select_family_walks\" ON public.family_walks FOR SELECT TO authenticated USING (private.is_family_account_member(family_profil",
+      "startByte": 10127,
+      "endByte": 10288,
+      "sha256": "a01f93a9ba9acae8e292f3283f460c6892dfb335218e93bd41c8a9d15e53a1de"
+    },
+    {
+      "id": "family_foundation_052",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"household_insert_family_walks\" ON public.family_walks FOR INSERT TO authenticated WITH CHECK (private.is_family_account_member(family_p",
+      "startByte": 10289,
+      "endByte": 10455,
+      "sha256": "cc2bb76917781c09dd774f5cd9319e612cae44434cc99a2c1ef8364a7017372a"
+    },
+    {
+      "id": "family_foundation_053",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"household_update_family_walks\" ON public.family_walks FOR UPDATE TO authenticated USING (private.is_family_account_member(family_profil",
+      "startByte": 10456,
+      "endByte": 10684,
+      "sha256": "76f483f86eb58b81e6cebda8617c7f4dfb08dc68b85806cd1f8d6bd1ab397afd"
+    },
+    {
+      "id": "family_foundation_054",
+      "source": "family_membership",
+      "identity": "CREATE POLICY \"household_delete_family_walks\" ON public.family_walks FOR DELETE TO authenticated USING (private.is_family_account_member(family_profil",
+      "startByte": 10685,
+      "endByte": 10846,
+      "sha256": "92d1e608c530a5797a70396b13400ea503df92d7b10c9e7d44f5d6db883f28f6"
+    },
+    {
+      "id": "create_family_profile_function",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION public.create_family_profile(p_family_name text) RETURNS public.family_profiles LANGUAGE plpgsql SECURITY DEFINER SET searc",
+      "startByte": 18376,
+      "endByte": 19580,
+      "sha256": "ae049592818a3833cb86f227fdf1b1ff62d10f28bb0d131eaff26f8cd98acf45"
+    },
+    {
+      "id": "create_family_invitation_function",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION public.create_family_invitation(p_family_profile_id uuid, p_expires_in_hours integer) RETURNS public.family_invitations LAN",
+      "startByte": 19582,
+      "endByte": 20655,
+      "sha256": "b06e27e11bcb352c82b4beee59ccae914ab3bdc55ebc1baec457def820ce3529"
+    },
+    {
+      "id": "preview_family_invitation_function",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION public.preview_family_invitation(p_code text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$ DE",
+      "startByte": 20657,
+      "endByte": 22468,
+      "sha256": "9d1b6a6ba6bd788b9823d7671cc07b8b69b711f6465d65b672e51ede589a9c8e"
+    },
+    {
+      "id": "accept_family_invitation_function",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION public.accept_family_invitation(p_code text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$ DEC",
+      "startByte": 22470,
+      "endByte": 24940,
+      "sha256": "c2660eeef9e9611ded3127bacbab7736bf2b01d19452465346c192384ece7403"
+    },
+    {
+      "id": "revoke_family_invitation_function",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION public.revoke_family_invitation(p_invitation_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' A",
+      "startByte": 24942,
+      "endByte": 25879,
+      "sha256": "bb6feb5db67846f6036370556641cb999a2881cb3205f405e2c8e26d4cf296a4"
+    },
+    {
+      "id": "remove_family_adult_function",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION public.remove_family_adult(p_family_profile_id uuid, p_target_profile_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFIN",
+      "startByte": 25881,
+      "endByte": 26972,
+      "sha256": "ed5a70f8db724b936d40a125f382db9edebb67767286200465cfe9182ed9ab42"
+    },
+    {
+      "id": "leave_family_function",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION public.leave_family(p_family_profile_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$ DEC",
+      "startByte": 26974,
+      "endByte": 27781,
+      "sha256": "9a6fa7c5a897937fc2516c70d02864efe0dc142b91dfa4e8b90b9aac3ef88e84"
+    },
+    {
+      "id": "get_family_account_summaries_function",
+      "source": "family_membership",
+      "identity": "CREATE OR REPLACE FUNCTION public.get_family_account_summaries(p_family_profile_id uuid) RETURNS TABLE (profile_id uuid, display_name text, family_rol",
+      "startByte": 27783,
+      "endByte": 28471,
+      "sha256": "089a9d4b5767a980984572cecf36c4607f7d73b444d95e05540af1b928858bb6"
+    },
+    {
+      "id": "create_family_profile_revoke",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION public.create_family_profile(text) FROM PUBLIC, anon;",
+      "startByte": 28473,
+      "endByte": 28549,
+      "sha256": "9c03980dfbe9a9d2b098dfa310377a9e90a2f1be18e8e723c5228814227a21e6"
+    },
+    {
+      "id": "create_family_invitation_revoke",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION public.create_family_invitation(uuid, integer) FROM PUBLIC, anon;",
+      "startByte": 28550,
+      "endByte": 28638,
+      "sha256": "558bfde5feb2425b89fd9b6b7bc1a6c727114503c5ae6166f1dbc905b1f754a2"
+    },
+    {
+      "id": "preview_family_invitation_revoke",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION public.preview_family_invitation(text) FROM PUBLIC, anon;",
+      "startByte": 28639,
+      "endByte": 28719,
+      "sha256": "4e6999472058ff7d38fa9596bc2c188fb386e3d7daa31d63e092a6f50b3d0887"
+    },
+    {
+      "id": "accept_family_invitation_revoke",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION public.accept_family_invitation(text) FROM PUBLIC, anon;",
+      "startByte": 28720,
+      "endByte": 28799,
+      "sha256": "629c81118c5fee83b167c6948e1cc2d3dab9003dd41e62465495fcfd0a435022"
+    },
+    {
+      "id": "revoke_family_invitation_revoke",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION public.revoke_family_invitation(uuid) FROM PUBLIC, anon;",
+      "startByte": 28800,
+      "endByte": 28879,
+      "sha256": "9ad221399e8a41f9026dd8c47d634eed1c06d09e48a2f4393dbefecd8bc2fb36"
+    },
+    {
+      "id": "remove_family_adult_revoke",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION public.remove_family_adult(uuid, uuid) FROM PUBLIC, anon;",
+      "startByte": 28880,
+      "endByte": 28960,
+      "sha256": "ccdaf6b38d5de20e3d2323745ef0147616d8788edb5c29f9027a302e417f8006"
+    },
+    {
+      "id": "leave_family_revoke",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION public.leave_family(uuid) FROM PUBLIC, anon;",
+      "startByte": 28961,
+      "endByte": 29028,
+      "sha256": "7200898ac8ccca6613ecd2c7df96e86a831f52e2aa44466c2efcc98355554d18"
+    },
+    {
+      "id": "get_family_account_summaries_revoke",
+      "source": "family_membership",
+      "identity": "REVOKE ALL ON FUNCTION public.get_family_account_summaries(uuid) FROM PUBLIC, anon;",
+      "startByte": 29029,
+      "endByte": 29112,
+      "sha256": "4c5f472c6c5204ef9ef268a1c23b3b82151b3c16eb86d62a8e193df88019f921"
+    },
+    {
+      "id": "create_family_profile_grant",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION public.create_family_profile(text) TO authenticated;",
+      "startByte": 29114,
+      "endByte": 29192,
+      "sha256": "4db979e2a7af32ccb7d2a5da9f6830f28c907acdbd2401aa271ac1c73c76d708"
+    },
+    {
+      "id": "create_family_invitation_grant",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION public.create_family_invitation(uuid, integer) TO authenticated;",
+      "startByte": 29193,
+      "endByte": 29283,
+      "sha256": "6e91bd8fb84503e31eb9258d3f513db2bb84030e37dcdf8ff726ab3dda9c1a82"
+    },
+    {
+      "id": "preview_family_invitation_grant",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION public.preview_family_invitation(text) TO authenticated;",
+      "startByte": 29284,
+      "endByte": 29366,
+      "sha256": "a4113a6ecdb4091db090d6b52bfe616707f8a5cb0c8b3e6165914db0d75253b1"
+    },
+    {
+      "id": "accept_family_invitation_grant",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION public.accept_family_invitation(text) TO authenticated;",
+      "startByte": 29367,
+      "endByte": 29448,
+      "sha256": "fea3e75c8af42a8fffb77f517822cfe32f41e008b283fc1cf57b44f5349d4d2f"
+    },
+    {
+      "id": "revoke_family_invitation_grant",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION public.revoke_family_invitation(uuid) TO authenticated;",
+      "startByte": 29449,
+      "endByte": 29530,
+      "sha256": "088bac1ba1956291871b4e8060ad9a5c14440946010dc2ba6284f73fb70763ec"
+    },
+    {
+      "id": "remove_family_adult_grant",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION public.remove_family_adult(uuid, uuid) TO authenticated;",
+      "startByte": 29531,
+      "endByte": 29613,
+      "sha256": "a966545b5b833a6d193b748c1315413ae78a38f95b734967ba02422f9a8b610b"
+    },
+    {
+      "id": "leave_family_grant",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION public.leave_family(uuid) TO authenticated;",
+      "startByte": 29614,
+      "endByte": 29683,
+      "sha256": "936ea0650b8c407a6f21d348a01c8c7607e69c16604b460b4a39a916e4b92f06"
+    },
+    {
+      "id": "get_family_account_summaries_grant",
+      "source": "family_membership",
+      "identity": "GRANT EXECUTE ON FUNCTION public.get_family_account_summaries(uuid) TO authenticated;",
+      "startByte": 29684,
+      "endByte": 29769,
+      "sha256": "8c2e8178ba4fd7481ebf1bd2ab5ee6ce08957ff523be688280f4923303480733"
+    },
+    {
+      "id": "app_admins_table",
+      "source": "admin_registry",
+      "identity": "CREATE TABLE IF NOT EXISTS private.app_admins ( profile_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE, role text NOT NULL CHECK",
+      "startByte": 507,
+      "endByte": 839,
+      "sha256": "183eabfc72f7e6166358bc5b2db25244813491f658cbb49fd312589523f852b2"
+    },
+    {
+      "id": "app_admins_revoke",
+      "source": "admin_registry",
+      "identity": "REVOKE ALL ON TABLE private.app_admins FROM PUBLIC, anon, authenticated;",
+      "startByte": 841,
+      "endByte": 913,
+      "sha256": "f74b741f411d058db9c1e04c7a5f49deeffd6cf124dbc48edd3e63f4197f7de8"
+    },
+    {
+      "id": "get_app_admin_role_function",
+      "source": "admin_registry",
+      "identity": "CREATE OR REPLACE FUNCTION public.get_app_admin_role() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ SELECT aa.role FRO",
+      "startByte": 2297,
+      "endByte": 2549,
+      "sha256": "5681acc444545943a2daacbecc0e741de60126e1de87d9c2ad2d540ee9ac03fb"
+    },
+    {
+      "id": "get_app_admin_role_revoke",
+      "source": "admin_registry",
+      "identity": "REVOKE EXECUTE ON FUNCTION public.get_app_admin_role() FROM PUBLIC, anon;",
+      "startByte": 2551,
+      "endByte": 2624,
+      "sha256": "b131b85d9138b0bbd9c30c43893e82aa4689a38cd6c2b8a983fbb65803ec0451"
+    },
+    {
+      "id": "get_app_admin_role_grant",
+      "source": "admin_registry",
+      "identity": "GRANT EXECUTE ON FUNCTION public.get_app_admin_role() TO authenticated;",
+      "startByte": 2625,
+      "endByte": 2696,
+      "sha256": "bec7081ed90ed5f10d573636dea306b4d84d394e99ee37133366236b2cdfa55f"
+    },
+    {
+      "id": "profile_language_columns",
+      "source": "profile_language",
+      "identity": "ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS app_language text NOT NULL DEFAULT 'en', ADD COLUMN IF NOT EXISTS guide_completed_at timestamptz;",
+      "startByte": 93,
+      "endByte": 247,
+      "sha256": "f4bbeec860c72ce518d507d17c5dc0394291def20433b731b5a8c759eaa3fa54"
+    },
+    {
+      "id": "profile_language_constraint",
+      "source": "profile_language",
+      "identity": "DO $$ BEGIN IF EXISTS ( SELECT 1 FROM pg_constraint WHERE conrelid='public.profiles'::regclass AND conname='profiles_app_language_check' ) THEN ALTER ",
+      "startByte": 249,
+      "endByte": 624,
+      "sha256": "6249d8543750f7dfc178f74f17f524baac4e87a317807748bc47e244cfa58b18"
+    },
+    {
+      "id": "require_app_owner_original",
+      "source": "owner_guard_origin",
+      "identity": "create function private.require_app_owner() returns void language plpgsql security definer set search_path='' as $$ begin if not exists(select 1 from ",
+      "startByte": 5404,
+      "endByte": 5701,
+      "sha256": "5e9289c26f90efd4165ef6c7327ad5e2a5c909eb421a703a08ea20ffdfd5cf50"
+    },
+    {
+      "id": "require_app_owner_revoke",
+      "source": "owner_guard_origin",
+      "identity": "revoke all on function private.require_app_owner() from public,anon,authenticated;",
+      "startByte": 5702,
+      "endByte": 5784,
+      "sha256": "e84a8eddd690d16807d4be4fcd18063d67bc32f22721488c86d8f0826245f566"
+    },
+    {
+      "id": "require_app_owner_current_aal2",
+      "source": "owner_guard_current",
+      "identity": "create or replace function private.require_app_owner() returns void language plpgsql security definer set search_path='' as $$ begin if public.get_app",
+      "startByte": 481,
+      "endByte": 878,
+      "sha256": "65b46eee0cbaf688084c19cdeb92569b9dd5982c82856993e1dc50baa5c5968d"
+    },
+    {
+      "id": "app_admins_rls",
+      "source": "registry_rls_current",
+      "identity": "ALTER TABLE private.app_admins ENABLE ROW LEVEL SECURITY;",
+      "startByte": 68,
+      "endByte": 125,
+      "sha256": "f6b4c7a3c33f74fc2f32d0bd38995a5966cc0b79b46b8725fb9f904d97750d96"
+    }
+  ]
+}
