@@ -15,7 +15,9 @@ on:
       - 'scripts/assemble-subscription-release-host.mjs'
       - 'scripts/assemble-subscription-staging-host*.mjs'
       - 'scripts/verify-subscription-staging-auth*.mjs'
-      - 'scripts/test-subscription-staging-auth.mjs'
+      - 'scripts/test-subscription-staging-auth*.mjs'
+      - 'scripts/run-subscription-staging-auth-ci.mjs'
+      - 'scripts/verify-subscription-staging-api-anonymous.mjs'
       - '.github/workflows/subscription-entitlement-policy.yml'
   workflow_dispatch:
 permissions:
@@ -53,7 +55,8 @@ jobs:
       - name: Verify and typecheck the locked staging API package
         if: github.ref_name == 'codex/ios-subscription-release-integration'
         run: |
-          node --test scripts/assemble-subscription-staging-host.test.mjs scripts/test-subscription-staging-auth.mjs
+          node --test scripts/assemble-subscription-staging-host.test.mjs scripts/test-subscription-staging-auth.mjs scripts/test-subscription-staging-auth-ci.mjs
+          node --check scripts/verify-subscription-staging-api-anonymous.mjs
           node scripts/assemble-subscription-staging-host.mjs "$RUNNER_TEMP/subscription-staging-host"
           deno check --frozen-lockfile --config "$RUNNER_TEMP/subscription-staging-host/deno.json" "$RUNNER_TEMP/subscription-staging-host/index.ts"
           python3 - <<'PY'

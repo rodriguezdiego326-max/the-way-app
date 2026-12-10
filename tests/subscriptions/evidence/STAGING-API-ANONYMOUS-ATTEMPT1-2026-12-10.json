@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "version": 1,
+  "checkedAtUtc": "2026-12-10T06:18:03.878Z",
+  "scope": "anonymous_adapter_denial_and_startup_only",
+  "realAuthSessionQualified": false,
+  "authenticatedDisabledStatusQualified": false,
+  "fullStageAQualified": false,
+  "passed": 2,
+  "total": 6,
+  "results": [
+    {
+      "name": "no_credentials_rejected",
+      "pass": true,
+      "httpStatus": 401
+    },
+    {
+      "name": "publishable_key_is_not_user_auth",
+      "pass": false,
+      "httpStatus": 500
+    },
+    {
+      "name": "malformed_bearer_rejected",
+      "pass": true,
+      "httpStatus": 401
+    },
+    {
+      "name": "signed_anonymous_key_is_not_user_auth",
+      "pass": false,
+      "httpStatus": 500
+    },
+    {
+      "name": "reachable_handler_rejects_get",
+      "pass": false,
+      "httpStatus": 500
+    },
+    {
+      "name": "preflight_has_no_payload",
+      "pass": false,
+      "httpStatus": 500
+    }
+  ]
+}

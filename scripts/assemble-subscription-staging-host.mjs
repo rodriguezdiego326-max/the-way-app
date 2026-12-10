@@ -16,6 +16,23 @@ const candidateNames = [
   'reconciliation-worker', 'entitlement-policy', 'billing-grace-policy',
   'apple-server-adapter', 'notification-policy',
 ];
+const candidateConfiguration = "const url=Deno.env.get('SUPABASE_URL'),anon=Deno.env.get('SUPABASE_ANON_KEY'),service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');";
+const candidateEnvironmentReads = 9;
+
+// Keep the release candidate source unchanged. Only the staged copy delegates
+// its exact, reviewed environment reads to the immutable staging-only adapter.
+export function transformStagingEntrypoint(input) {
+  if (input.split(candidateConfiguration).length !== 2 ||
+      (input.match(/Deno\.env\.get\(/g) ?? []).length !== candidateEnvironmentReads ||
+      input.replaceAll('Deno.env.get(', '').includes('Deno.env') ||
+      /\b(?:createStagingEnvironment|stagingEnvironment)\b/.test(input)) {
+    throw new Error('staging_entrypoint_source_contract_changed');
+  }
+  const configured = input.replace(candidateConfiguration,
+    'const stagingEnvironment=createStagingEnvironment(Deno.env);\n' + candidateConfiguration);
+  return "import {createStagingEnvironment} from '../staging-lock.ts';\n" +
+    configured.replaceAll('Deno.env.get(', 'stagingEnvironment.get(');
+}
 
 function sourceFile(path) {
   const absolute = resolve(root, path);
@@ -45,7 +62,8 @@ export function buildStagingHost() {
   }
   add('supabase/functions/apple-subscription-sandbox/appleRoot.ts', 'candidate/appleRoot.ts');
   for (const name of ['index.ts', 'deployment-gate.ts']) {
-    add('tests/subscriptions/release-host/' + name, 'candidate/' + name);
+    add('tests/subscriptions/release-host/' + name, 'candidate/' + name,
+      name === 'index.ts' ? transformStagingEntrypoint : text => text);
   }
   for (const name of ['index.ts', 'staging-lock.ts', 'deno.lock']) {
     add('tests/subscriptions/staging-host/' + name, name);
@@ -70,7 +88,17 @@ export function buildStagingHost() {
     projectRef: 'ovtkhdsvbkvqjbkujrqw',
     entrypoint: 'index.ts',
     verifyJwt: true,
-    releaseControls: 'four explicit process-local false values; immutable staging entrypoint',
+    releaseControls: 'four literal false values in an immutable read-only staging environment adapter',
+    stagingEntrypointTransform: {
+      source: 'tests/subscriptions/release-host/index.ts',
+      output: 'candidate/index.ts',
+      kind: 'asserted_readonly_staging_environment_adapter',
+      environmentReadReplacements: candidateEnvironmentReads,
+      projectCheck: 'before service-client initialization, including direct candidate import',
+      sourceSha256: sources.find(item => item.output === 'candidate/index.ts').sha256,
+      outputSha256: digest(files.get('candidate/index.ts')),
+      releaseCandidateSourceModified: false,
+    },
     deployment: 'not performed by assembler',
     dependencies: {'@supabase/supabase-js': '2.57.4', '@apple/app-store-server-library': '3.1.0'},
     dependencyLock: {path: 'deno.lock', sha256: digest(files.get('deno.lock')), frozen: true},

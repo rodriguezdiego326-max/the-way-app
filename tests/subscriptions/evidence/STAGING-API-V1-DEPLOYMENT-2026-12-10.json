@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "functionSlug": "subscription-staging-api",
+  "sourceCommit": "c8beb195c38464b12b4196a6eb024705959b9fff",
+  "frozenTypecheck": {
+    "runId": 48485380344,
+    "jobId": 148942830413,
+    "artifactId": 16373110422,
+    "artifactSha256": "bb3cb863e5b27b6f210f06c69a95ff4b1e3e396f8fc8c88bcdf2c643fc32f720",
+    "innerPackageSha256": "d541de6826feee34b27059971efa9307bcbe3a6fbc71bf06f49c87cbbe91bacb",
+    "dependencyLockSha256": "41e12316d7ab856da9598848b6545c8d43b7ceb925c69d7ceda8c97546236fd3",
+    "result": "pass"
+  },
+  "deployment": {
+    "version": 1,
+    "id": "b910902f-7f38-4809-8905-d25b8c499dc1",
+    "slug": "subscription-staging-api",
+    "verifyJwt": true,
+    "ezbrSha256": "c9c637c0f3367bc5b7b4beb92303a54c463c9042d5216b6d7852a877f468212d",
+    "returnedFilesExact": 12,
+    "inputOnlyNotReturned": [
+      "candidate/notification-policy.ts",
+      "deno.lock"
+    ]
+  },
+  "uploadedManifestFiles": 14,
+  "status": "deployed_but_startup_failed",
+  "supersededWhenRepaired": true,
+  "scope": "staging_only_api_entrypoint",
+  "gatewayJwtVerification": true,
+  "authSessionsCreated": 0,
+  "serviceKeyRetrieved": false,
+  "appleCalls": 0,
+  "notificationOrWorkerEntrypointsDeployed": false,
+  "privateConfigInReceipt": false
+}

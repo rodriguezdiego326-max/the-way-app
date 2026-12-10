@@ -1,6 +1,7 @@
-import {lockStagingEnvironment} from './staging-lock.ts';
+import {createStagingEnvironment} from './staging-lock.ts';
 
-// Dynamic import is intentional: no candidate client/server is initialized
-// until the exact staging target and four explicit OFF flags are established.
-lockStagingEnvironment(Deno.env);
+// Check the target before loading the candidate. The assembled candidate also
+// creates its own immutable adapter before client initialization, so importing
+// that entrypoint directly retains the same identity and explicit OFF guards.
+createStagingEnvironment(Deno.env);
 await import('./candidate/index.ts');

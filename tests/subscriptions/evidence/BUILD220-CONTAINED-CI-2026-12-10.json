@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "c8beb195c38464b12b4196a6eb024705959b9fff",
+  "workflowRun": 48485380309,
+  "workflowUrl": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48485380309",
+  "jobs": {
+    "isolated-security": {
+      "id": 148942830799,
+      "result": "success"
+    },
+    "app-validation": {
+      "id": 148942830294,
+      "result": "success"
+    }
+  },
+  "artifact": {
+    "id": 16373060775,
+    "name": "isolated-build220-security-qualification",
+    "bytes": 57305,
+    "sha256": "2b8de12a8caeec80780c08c25604d10a400eb7d0d2fb1ff7f50f2981fa24f5f9"
+  },
+  "offlineChecksPassed": 52,
+  "originalPatchAndChecksUnchanged": true,
+  "nativeReceipt": {
+    "schemaVersion": 1,
+    "status": "passed_contained_native_legacy_security",
+    "source_commit": "c8beb195c38464b12b4196a6eb024705959b9fff",
+    "github_run_id": "48485380309",
+    "checked_at_utc": "2026-12-10T06:12:46.114631+00:00",
+    "original_checks_rejected_unpatched_fixture": true,
+    "original_patch_and_checks_byte_preserved": true,
+    "original_checks_after_patch": "passed",
+    "real_sermon_rpc_and_owner_guard": "passed_sql_fixture_only",
+    "final_application_tables": 17,
+    "all_application_RLS": true,
+    "final_auth_users_sessions_and_application_fixture_counts": 0,
+    "owned_stack_network_relay_cleanup": "passed",
+    "release_controls": {
+      "SOLAPATH_BILLING_RELEASE_APPROVED": false,
+      "SOLAPATH_PRODUCTION_BILLING_ENABLED": false,
+      "SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED": false,
+      "SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED": false
+    },
+    "boundaries": {
+      "hosted_execution": false,
+      "real_auth_session_or_mfa": false,
+      "full_migration_replay": false,
+      "candidate14_included": false,
+      "church_crud_parity": false,
+      "direct_table_delete_qualified": false,
+      "apple_requests": false
+    },
+    "artifacts": [
+      {
+        "path": "checks.sql",
+        "bytes": 2122,
+        "sha256": "72a1b57c7ec5ea61cdc373a0ecc2b2a7606ae865a1cde476981740659cf5d202"
+      },
+      {
+        "path": "foundation-manifest.json",
+        "bytes": 55989,
+        "sha256": "16388b71bb8563228084cd7f40169e98bf8cb9177bc02a7a05b33142afdd04d4"
+      },
+      {
+        "path": "foundation-source-lock.json",
+        "bytes": 45163,
+        "sha256": "63dd3e1d9afe811e969329e80b850ad5477ee83b4bb94f66af01c3334fc66f98"
+      },
+      {
+        "path": "manifest.json",
+        "bytes": 42943,
+        "sha256": "b03c5d56e457457e3eadf026d54031ce01c5e8de46fbd2245ad4211c4dd62a62"
+      },
+      {
+        "path": "patch.sql",
+        "bytes": 494,
+        "sha256": "e6bcd92849961cde704f5cbd89eb95d782678bb28304025ad4c924d5d6270bac"
+      },
+      {
+        "path": "prerequisite.sql",
+        "bytes": 58966,
+        "sha256": "561f5543406ddfe22bc78c03acc156ffe4e96f987c4f7b6c2c79cd7a96fa7a86"
+      },
+      {
+        "path": "runtime-checks.sql",
+        "bytes": 6805,
+        "sha256": "07bab22e2568811b0efafd80d08a24fbf0b64c807758271ee7a3266bebe5c2c2"
+      },
+      {
+        "path": "source-lock.json",
+        "bytes": 31135,
+        "sha256": "f374baa2c45432afeefb619ce9cf0ab0124f9a4fcb68357b00221b79df4f259c"
+      },
+      {
+        "path": "validation/network-after-tests.json",
+        "bytes": 1799,
+        "sha256": "126b1972ea40113a035c1175a10eb5558a2f3b1696813d6f52e97e1018c0a245"
+      },
+      {
+        "path": "validation/network-before-sql.json",
+        "bytes": 1798,
+        "sha256": "a5d9ce1e38fdc6d0ab515f17e0518146915e2990415b975f28c00016cc0fb4d9"
+      },
+      {
+        "path": "validation/network-before-start.json",
+        "bytes": 650,
+        "sha256": "516fb4e21e4ef5fa33849bab25ad583ba7b0bdcf7c959a2f4d2714ad5c0f61e7"
+      },
+      {
+        "path": "validation/relay-ready.json",
+        "bytes": 964,
+        "sha256": "a5103ba9ec260a165344ab1105213b01594376148ee2901811c3e1526e903264"
+      },
+      {
+        "path": "validation/relay-stopped.json",
+        "bytes": 229,
+        "sha256": "82ec33f614d11ebd24c0a6e6e4d802e8b81e50c6627dd85d713e5f713c09e4a0"
+      },
+      {
+        "path": "validation/tools.json",
+        "bytes": 155,
+        "sha256": "7c6d842912a6d8e7d8bdd5ad04a78ccee6c96fc5c319d1c3658f1cf5142d2d94"
+      }
+    ]
+  },
+  "historicalReplayStillUnqualified": true
+}

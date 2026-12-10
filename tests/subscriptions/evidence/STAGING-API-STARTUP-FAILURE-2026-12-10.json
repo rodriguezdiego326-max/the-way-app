@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "observedWindowUtc": {
+    "start": "2026-12-10T06:14:00Z",
+    "end": "2026-12-10T06:19:00Z"
+  },
+  "projectRef": "ovtkhdsvbkvqjbkujrqw",
+  "function": "subscription-staging-api",
+  "deployedSourceCommit": "c8beb195c38464b12b4196a6eb024705959b9fff",
+  "version": 1,
+  "result": "startup_failed",
+  "errorCount": 4,
+  "uniqueErrors": [
+    "event loop error: NotSupported: The operation is not supported\n    at Object.setEnv [as set] (ext:env/env.js:5:9)\n    at lockStagingEnvironment (file:///var/tmp/sb-compile-edge-runtime/source/staging-lock.ts:13:40)\n    at file:///var/tmp/sb-compile-edge-runtime/source/index.ts:4:1"
+  ],
+  "classification": "hosted_runtime_environment_mutation_unsupported",
+  "qualification": "Not qualified. Valid gateway requests reached an entrypoint that failed before registering its handler.",
+  "liveAuthExecuted": false,
+  "productionChanged": false,
+  "remedyPending": "Replace process-local environment mutation with a project-pinned read-only staging configuration adapter."
+}

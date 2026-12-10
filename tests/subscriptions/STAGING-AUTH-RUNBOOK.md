@@ -57,12 +57,13 @@ zero-matching-row update for that request.
 
 ### Smallest credential handoff
 
-Prepare the locked host, private input directory, non-secret configuration, and
+Prepare the locked host, reviewed workflow source, non-secret configuration, and
 synthetic email first. If the browser requires user control to create the new
-password, hand over the already-open staging Create new user form. Ask the user
-to enter a fresh disposable password there and place that same test credential
-in the prepared private local input file. Do not ask for any password in chat,
-reuse a real account's password, or retrieve a password from browser storage.
+password, hand over the already-open staging Create new user form. The user can
+place the complete test configuration directly into GitHub's encrypted
+repository-secret field using the manual route below. No password is needed in
+chat or in a manually shared workspace file. Do not reuse a real account's
+password or retrieve a password from browser storage.
 
 Browser takeover does not itself transfer a credential into the Node harness.
 Use a protected credential-entry capability only if the active browser's
@@ -70,6 +71,90 @@ documentation explicitly supports that exact operation. If no supported
 protected input path is available, finish the reviewed host/harness preparation
 and leave genuine Auth qualification pending. No password or real session is
 needed to run the offline guard tests.
+
+## Manual GitHub Actions protected-input route
+
+The existing `ios-build220-validation.yml` workflow is registered on the
+repository's default branch. Its release-branch version adds a separate Auth job
+behind `workflow_dispatch`, the exact repository/release ref, and the explicit
+`run_staging_auth=true` input. That input defaults to false. Push and pull-request
+events cannot enter the Auth job. Existing app/security jobs retain their normal
+behavior and may also run during a manual dispatch.
+
+This is a **prepared route**, not evidence that credentials were configured or
+that genuine Auth passed. Before dispatch, verify the deployed locked staging API
+is healthy and record its package digest/version separately. The workflow does
+not deploy or independently attest to that deployment. Review the exact source
+SHA to be run; the selected release branch must still point to it. Checkout uses
+the immutable dispatch `github.sha` with persisted checkout credentials disabled.
+The preparation does not authorize running an arbitrary future revision.
+
+1. The user creates one confirmed, ordinary, disposable account in the staging
+   Dashboard with a fresh password. Keep it outside households and administrator
+   registries.
+2. In this repository's [Actions secrets settings](https://github.com/rodriguezdiego326-max/the-way-app/settings/secrets/actions),
+   choose **New repository secret**, name it
+   `SOLAPATH_STAGING_AUTH_CONFIG`, and paste the complete configuration JSON
+   shown below directly into GitHub's Secret field. Include only the
+   `accounts.ordinary` entry, then click **Add secret** before returning browser
+   control. Do not paste the value into chat, a repository
+   file, workflow input, issue, or run log.
+3. The preflight timestamp and four booleans must reflect an actual operator
+   inspection within the preceding 24 hours. The workflow never generates newer
+   evidence or changes those values to pass validation. Refresh the observation
+   and secret through the same protected UI if it has become stale.
+4. Open the registered **iOS Build 220 candidate validation** workflow, choose
+   `codex/ios-subscription-release-integration`, verify its reviewed source SHA,
+   explicitly enable `run_staging_auth`, and dispatch manually.
+5. Review the separate Auth job and its sanitized artifact. Afterward, delete the
+   disposable Auth user through the staging Dashboard and verify removal of its
+   native sessions/factors and any matching synthetic profile. Remove the
+   repository secret when the qualification attempt is finished.
+
+[GitHub documents repository-secret entry](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
+under Settings → Secrets and variables → Actions. Its
+[manual workflow documentation](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+supports selecting a branch of an already registered workflow. No default-branch
+write, automatic Auth trigger, or new workflow registration is required here.
+
+The Auth job uses Node 22 and `npm ci --ignore-scripts` before exposing the
+secret to its sole consumer step. The fixed-purpose CI helper validates the
+manual event/repository/ref/source, rejects an owner entry, creates a `0700`
+directory under `RUNNER_TEMP` outside checkout, and writes `0600` credential
+and state files under `umask 077`. It then runs exactly:
+
+```text
+baseline ordinary
+mfa ordinary
+signout ordinary
+```
+
+Only these phases run in this Auth job. It never calls AuthAdmin, creates users,
+assigns roles, bans/deletes users, supplies Apple proofs, invokes the
+notification/worker endpoints, or changes release flags. It keeps the already
+documented absent-row Family revoke negative in the baseline.
+
+The helper captures child output in memory and reconstructs reports from fixed
+field/name/code allowlists. Raw stdout, stderr, credentials, refresh/access
+tokens, TOTP secrets, emails, and account IDs are not uploaded. The artifact
+contains only sanitized phase JSON, a source/time/run summary, and a cleanup
+receipt, retained for seven days. The report explicitly leaves full Stage A,
+Apple lifecycle, full app deletion, and deployed-host-digest verification false.
+
+Private files are removed in the helper's `finally` block and again in an
+`always()` workflow cleanup step. This is local file cleanup, not account
+cleanup. **Dashboard user deletion is required even after a passing run:** the
+test account and MFA factor remain. A failed or interrupted phase may also leave
+an active session. Every report retains
+`requiresDashboardUserCleanup:true` and
+`dashboardUserDeletionVerified:false`; a verified current-session sign-out
+does not change those fields.
+
+The CI state is deliberately not retained, so an interrupted CI run cannot resume
+the local ban/delete sequence. Clean up the old fixture and prepare a new one
+before another attempt. If the runner stops before a cleanup receipt is produced,
+local cleanup is unverified; do not infer it from a phase PASS. A repository
+secret persists until the user removes it through GitHub's supported controls.
 
 ## Private inputs
 
