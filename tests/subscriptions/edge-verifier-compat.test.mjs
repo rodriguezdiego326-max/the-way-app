@@ -69,6 +69,19 @@ test('full Apple verification succeeds for a valid test chain and invokes both O
   assert.equal(verifier.ocspCalls,2);
  }
 });
+test('the corrected verifier authenticates a signed sandbox transaction and rejects wrong identity',async()=>{
+ const now=Date.now();
+ const sample={environment:'Sandbox',bundleId:bundle,appAccountToken:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',productId:'com.rfgforge.solapath.plus.monthly',type:'Auto-Renewable Subscription',inAppOwnershipType:'PURCHASED',transactionId:'200000123456',originalTransactionId:'200000123450',expiresDate:now+3600000,signedDate:now,purchaseDate:now-1000};
+ const signed=(patch={})=>jwt.sign({...sample,...patch},leaf.key,{algorithm:'ES256',noTimestamp:true,header:{x5c:[leaf.raw,intermediate.raw,root.raw].map(x=>x.toString('base64'))}});
+ for(const Type of [NativeVerifier,EdgeVerifier]){
+  const verifier=make(Type);
+  assert.deepEqual(await verifier.verifyAndDecodeTransaction(signed()),sample);
+  assert.equal(verifier.ocspCalls,2);
+  for(const patch of [{environment:'Production'},{bundleId:'other.app'}])await assert.rejects(make(Type).verifyAndDecodeTransaction(signed(patch)));
+  const parts=signed().split('.'),signature=Buffer.from(parts[2],'base64url');signature[0]^=1;
+  await assert.rejects(make(Type).verifyAndDecodeTransaction(parts[0]+'.'+parts[1]+'.'+signature.toString('base64url')));
+ }
+});
 test('verifier works in an Edge module scope without a global Buffer',async()=>{
  const {code}=await transform(readFileSync(outfile,'utf8'),{format:'cjs',platform:'node',sourcefile:'verifier.mjs'});
  const module={exports:{}};

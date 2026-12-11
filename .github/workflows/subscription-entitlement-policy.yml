@@ -1,9 +1,14 @@
 name: SOLAPATH subscription entitlement policy
 on:
   push:
-    branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage, codex/ios-subscription-notification-policy, codex/ios-subscription-notification-inbox, codex/ios-subscription-reconciliation, codex/ios-subscription-feature-access, codex/ios-subscription-family-seats, codex/ios-subscription-apple-api, codex/ios-build269-sandbox-checkout-diagnostics, codex/ios-build270-storekit-duration, codex/ios-build271-internal-checkout, codex/ios-build272-storekit-scene, codex/ios-subscription-sandbox-notifications, codex/ios-subscription-hosted-sandbox-notifications]
+    branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage, codex/ios-subscription-notification-policy, codex/ios-subscription-notification-inbox, codex/ios-subscription-reconciliation, codex/ios-subscription-feature-access, codex/ios-subscription-family-seats, codex/ios-subscription-apple-api, codex/ios-build269-sandbox-checkout-diagnostics, codex/ios-build270-storekit-duration, codex/ios-build271-internal-checkout, codex/ios-build272-storekit-scene, codex/ios-subscription-sandbox-notifications, codex/ios-subscription-hosted-sandbox-notifications, codex/ios-sandbox-transaction-verifier]
     paths:
       - 'tests/subscriptions/**'
+      - 'supabase/functions/apple-subscription-sandbox/**'
+      - 'scripts/build-apple-edge-verifier.mjs'
+      - 'scripts/sync-apple-sandbox-verifier.mjs'
+      - 'scripts/test-apple-sandbox.mjs'
+      - 'scripts/stage1/**'
       - 'src/lib/appleSubscriptions.ts'
       - 'src/components/AppleSubscriptionTesting.tsx'
       - 'plugins/apple-subscriptions/**'
@@ -27,14 +32,21 @@ jobs:
       - name: Typecheck isolated policy
         run: npx tsc --noEmit --strict --target ES2022 --moduleResolution bundler --module ESNext --types node tests/subscriptions/entitlement-policy.ts tests/subscriptions/notification-policy.ts tests/subscriptions/reconciliation-worker.ts tests/subscriptions/feature-access-policy.ts tests/subscriptions/apple-server-adapter.ts tests/subscriptions/sandbox-test-receiver.ts
       - name: Verify offline entitlement decisions
-        run: node --test tests/subscriptions/*.test.mjs
+        run: node --test tests/subscriptions/*.test.mjs scripts/test-apple-sandbox.mjs
+      - name: Verify sandbox persistence boundary
+        if: github.ref_name == 'codex/ios-sandbox-transaction-verifier'
+        run: |
+          npx tsc -p scripts/stage1/tsconfig.stage1.json
+          node --experimental-strip-types --test scripts/stage1/*.mts
       - uses: denoland/setup-deno@v2
-        if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications'
+        if: contains(fromJSON('["codex/ios-subscription-hosted-sandbox-notifications","codex/ios-sandbox-transaction-verifier"]'), github.ref_name)
         with:
           deno-version: v2.x
       - name: Typecheck hosted Deno webhook without secrets or deployment
-        if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications'
-        run: deno check tests/subscriptions/hosted-sandbox/index.ts
+        if: contains(fromJSON('["codex/ios-subscription-hosted-sandbox-notifications","codex/ios-sandbox-transaction-verifier"]'), github.ref_name)
+        run: |
+          deno check tests/subscriptions/hosted-sandbox/index.ts
+          deno check supabase/functions/apple-subscription-sandbox/index.ts
       - name: Verify notification delivery probe offline
-        if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications'
+        if: contains(fromJSON('["codex/ios-subscription-hosted-sandbox-notifications","codex/ios-sandbox-transaction-verifier"]'), github.ref_name)
         run: node --test scripts/test-apple-sandbox-notification-delivery.test.mjs
