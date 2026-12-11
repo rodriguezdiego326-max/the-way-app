@@ -2,6 +2,19 @@ import {readFileSync} from 'node:fs';
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
+import {buildBootstrap,sqlStatements} from '../../scripts/assemble-subscription-staging-bootstrap.mjs';
+// Auth identities and claims remain synthetic. Load the reviewed V2 authorization
+// statements instead of imitating both owner and MFA failures with one error.
+const foundation = buildBootstrap().sql;
+const ownerSql = [
+  'app_admins_table','app_admins_revoke','get_app_admin_role_function',
+  'get_app_admin_role_revoke','get_app_admin_role_grant','require_app_owner_current_aal2',
+  'require_app_owner_revoke','app_admins_rls',
+].map(label => {
+  const parts = foundation.split(' :: ' + label + '\n');
+  assert.equal(parts.length,2,label);
+  return sqlStatements(parts[1])[0].text;
+}).join('\n');
 const db=new PGlite();
 await db.exec(`create role anon;create role authenticated;create role service_role;
 create schema auth;create schema private;
@@ -13,9 +26,7 @@ create table auth.sessions(id uuid primary key,user_id uuid references auth.user
 create table public.profiles(id uuid primary key references auth.users);
 create table public.family_account_memberships(id uuid primary key,family_profile_id uuid not null,profile_id uuid not null unique references public.profiles,role text not null check(role in ('OWNER','ADULT')),unique(family_profile_id,profile_id));
 create function private.is_family_account_member(p_family uuid) returns boolean language sql stable security definer as $$ select exists(select 1 from public.family_account_memberships m where m.family_profile_id=p_family and m.profile_id=auth.uid()) $$;
-create table private.fixture_app_owners(account_id uuid primary key);
-create function public.get_app_admin_role() returns text language sql stable security definer as $$ select case when exists(select 1 from private.fixture_app_owners where account_id=auth.uid()) then 'APP_OWNER' else null end $$;
-create function private.require_app_owner() returns void language plpgsql security definer as $$ begin if public.get_app_admin_role() is distinct from 'APP_OWNER' or auth.jwt()->>'aal' is distinct from 'aal2' then raise exception 'owner_mfa_required' using errcode='42501'; end if; end; $$;
+${ownerSql}
 create table public.family_members(id uuid primary key,family_profile_id uuid not null);
 create table public.family_walks(id uuid primary key,family_profile_id uuid not null);
 alter table public.family_members enable row level security;
@@ -152,14 +163,35 @@ test('new family content gates preserve legacy and existing data access without 
 test('adult eligibility request requires own active membership; independent MFA review, no self approval, withdrawal',async()=>{
  const reviewer=id(95),reviewSession=id(96),memberSession=id(90),membership=id(7);
  await db.query('insert into auth.users(id) values($1)',[reviewer]);await db.query('insert into public.profiles values($1)',[reviewer]);
- await db.query('insert into private.fixture_app_owners values($1)',[reviewer]);
+ await db.query("insert into private.app_admins(profile_id,role) values($1,'APP_OWNER')",[reviewer]);
  await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[reviewSession,reviewer]);
  const req='select public.request_family_adult_review($1) ok',review='select public.review_family_adult_eligibility($1,$2,$3) ok';
  assert.equal((await asUser(recipient,memberSession,req,[m1]))[0].ok,false);
  assert.equal((await asUser(recipient,memberSession,req,[membership]))[0].ok,true);
- await assert.rejects(asUser(recipient,memberSession,review,[membership,'approved',true]),/owner_mfa_required/);
- await assert.rejects(asUser(reviewer,reviewSession,review,[membership,'approved',true]),/owner_mfa_required/);
- assert.equal((await asUser(reviewer,reviewSession,review,[membership,'approved',false],'aal2'))[0].ok,false);
+ const pending='select membership_id,account_id from public.list_pending_family_adult_reviews()';
+ const denied = async (actor,sid,aal,message) => {
+  for(const [query,args] of [[pending,[]],[review,[membership,'approved',true]]]){
+   await assert.rejects(asUser(actor,sid,query,args,aal),{code:'42501',message});
+  }
+ };
+ await denied(recipient,memberSession,'aal1','app_owner_required');
+ await denied(recipient,memberSession,'aal2','app_owner_required');
+ await denied(reviewer,reviewSession,'aal1','mfa_required');
+ await db.query('update private.app_admins set active=false where profile_id=$1',[reviewer]);
+ await denied(reviewer,reviewSession,'aal2','app_owner_required');
+ await db.query("update private.app_admins set active=true,role='APP_ADMIN' where profile_id=$1",[reviewer]);
+ await denied(reviewer,reviewSession,'aal2','app_owner_required');
+ await db.query("update private.app_admins set role='APP_OWNER' where profile_id=$1",[reviewer]);
+ assert.deepEqual(await asUser(reviewer,reviewSession,pending,[],'aal2'),
+   [{membership_id:membership,account_id:recipient}]);
+ for(const consent of [false,null]){
+  assert.equal((await asUser(reviewer,reviewSession,review,[membership,'approved',consent],'aal2'))[0].ok,false);
+ }
+ const reviewState=async()=> (await db.query(`select
+   (select count(*)::int from billing_candidate.adult_review_audit) as audits,
+   (select count(*)::int from billing_candidate.family_adult_eligibility where membership_id=$1) as grants,
+   (select state from billing_candidate.adult_review_requests where membership_id=$1) as state`,[membership])).rows[0];
+ assert.deepEqual(await reviewState(),{audits:0,grants:0,state:'pending'});
  assert.equal((await asUser(reviewer,reviewSession,review,[membership,'approved',true],'aal2'))[0].ok,true);
  assert.equal((await db.query('select count(*)::int n from billing_candidate.adult_review_audit')).rows[0].n,1);
  const seat=await invite();assert.ok(seat);
@@ -172,9 +204,12 @@ test('adult eligibility request requires own active membership; independent MFA 
  // Reverification must not silently restore a withdrawn invitation.
  await db.query("update billing_candidate.adult_review_requests set requested_at=clock_timestamp()-interval '25 hours' where membership_id=$1",[membership]);
  assert.equal((await asUser(recipient,memberSession,req,[membership]))[0].ok,true);
- await db.query('insert into private.fixture_app_owners values($1)',[recipient]);
+ await db.query("insert into private.app_admins(profile_id,role) values($1,'APP_OWNER')",[recipient]);
+ const beforeSelf=await reviewState();
+ assert.deepEqual(await asUser(recipient,memberSession,pending,[],'aal2'),[]);
  assert.equal((await asUser(recipient,memberSession,review,[membership,'approved',true],'aal2'))[0].ok,false);
- await db.query('delete from private.fixture_app_owners where account_id=$1',[recipient]);
+ assert.deepEqual(await reviewState(),beforeSelf);
+ await db.query('delete from private.app_admins where profile_id=$1',[recipient]);
  assert.equal((await asUser(reviewer,reviewSession,review,[membership,'approved',true],'aal2'))[0].ok,true);
  assert.equal(await shared(),null);
  const fresh=await invite();assert.ok(fresh);assert.notEqual(fresh,seat);
