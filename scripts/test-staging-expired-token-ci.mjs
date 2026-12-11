@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { PROJECT_REF, ORIGIN, FUNCTION, validateConfig, validateAccessToken,
+import { PROJECT_REF, ORIGIN, FUNCTION, STAGING_PUBLISHABLE_KEY, validateConfig, validateAccessToken,
   validateEndpoint, readLimitedJson, pauseUntilExpired, qualify } from './run-staging-expired-token-ci.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -40,6 +40,17 @@ test('strict immutable staging configuration and no outbound privilege / mail fl
   }
   const stale=config();stale.preflight.checkedAt=new Date(NOW-86400001).toISOString();
   assert.throws(()=>validateConfig(JSON.stringify(stale),NOW));
+});
+
+test('public API key is pinned to the isolated staging project rather than copied from secret', () => {
+  assert.match(STAGING_PUBLISHABLE_KEY, /^sb_publishable_[A-Za-z0-9_-]{12,300}$/);
+  for(const mistaken of ['PLACEHOLDER_PUBLISHABLE_KEY', '', null, 'sb_publishable_another_project_value']) {
+    const checked=validateConfig(JSON.stringify(config({publishableKey:mistaken})),NOW);
+    assert.equal(checked.publishableKey,STAGING_PUBLISHABLE_KEY);
+  }
+  for(const forbidden of ['sb_secret_never_use_for_auth_client', 'eyJlegacy_key_value']) {
+    assert.throws(() => validateConfig(JSON.stringify(config({publishableKey:forbidden})), NOW));
+  }
 });
 
 test('offline claim parser does not sign tokens and rejects invalid session, issuer and expiry windows', () => {
