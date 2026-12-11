@@ -7,6 +7,7 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { collectExpiryChecks } from './expired-bearer-evidence.mjs';
 
 export const PROJECT_REF = 'ovtkhdsvbkvqjbkujrqw';
 export const ORIGIN = 'https://' + PROJECT_REF + '.supabase.co';
@@ -21,7 +22,7 @@ const JOB = 'manual-expired-token';
 const MAX_BODY = 16384;
 const MAX_TOKEN_LIFETIME_MS = 90 * 60 * 1000;
 const MIN_TOKEN_LIFETIME_MS = 2 * 60 * 1000;
-const DEADBAND_MS = 4000;
+const DEADBAND_MS = 65000; // Exceeds PostgREST’s 30-second clock tolerance.
 // This short-lived attestation is from a real read-only inspection of THIS
  // isolated staging project's Auth Hooks, seven security email toggles, TOTP
  // and SMS on December 11. It expires within 24 hours and never asserts
@@ -80,12 +81,12 @@ export function validateConfig(raw, nowMs = Date.now()) {
 }
 export function validateAccessToken(token, identity, nowMs = Date.now()) {
   guard(typeof token === 'string' && token.length < 8192 &&
-    token.split('.').length === 3, 'invalid_signed_token');
+    /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token), 'invalid_signed_token');
   let claims;
   try { claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')); }
   catch { throw Object.assign(new Error('invalid'), { fixedCode: 'invalid_signed_token' }); }
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  guard(claims.iss === ORIGIN + '/auth/v1' && claims.role === 'authenticated' &&
+  guard(claims?.iss === ORIGIN + '/auth/v1' && claims.role === 'authenticated' &&
     claims.aal === 'aal1' && uuid.test(claims.sub ?? '') &&
     uuid.test(claims.session_id ?? '') && claims.sub === identity &&
     Number.isInteger(claims.exp), 'wrong_token_identity_or_issuer');
@@ -97,7 +98,7 @@ export function validateAccessToken(token, identity, nowMs = Date.now()) {
 export function validateEndpoint(path, options = {}) {
   guard(ALLOWED_PATHS.has(path) && !path.includes('#') &&
     ['GET','POST'].includes(options.method ?? 'GET'), 'outbound_endpoint_rejected');
-  guard(path !== '/auth/v1/token?grant_type=password' || options.method === 'POST', 'outbound_endpoint_rejected');
+  guard((options.method ?? 'GET') === (path === '/auth/v1/user' ? 'GET' : 'POST'), 'outbound_endpoint_rejected');
   return ORIGIN + path;
 }
 export async function readLimitedJson(response) {
@@ -133,7 +134,7 @@ export async function pauseUntilExpired(expMs, clock, pause) {
     guard(++checks <= 600, 'expiry_wait_bound_exceeded');
     await pause(Math.min(deadline - clock(), 60000));
   }
-  guard(clock() > expMs, 'token_not_actually_expired');
+  guard(clock() >= deadline, 'token_not_actually_expired');
 }
 function assertGithubContext(env, currentCommit) {
   guard(env.GITHUB_EVENT_NAME === 'workflow_dispatch' &&
@@ -148,14 +149,15 @@ export async function qualify({ env = process.env, now = Date.now, pause = sleep
   fetchImpl = fetch, currentCommit = () => execFileSync('git', ['rev-parse','HEAD'],
     { encoding:'utf8', cwd: resolve(fileURLToPath(new URL('..',import.meta.url))) }).trim()
 } = {}) {
-  const report = { schemaVersion:1, projectRef:PROJECT_REF, functionSlug:FUNCTION,
-    scope:'genuine_unmodified_expired_bearer_staging_only', runId:env.GITHUB_RUN_ID ?? null,
-    sourceCommit:env.GITHUB_SHA ?? null, status:'blocked', cases:[],
+  const report = { schemaVersion:2, projectRef:PROJECT_REF, functionSlug:FUNCTION,
+    scope:'genuine_unmodified_expired_bearer_staging_only',
+    runId:typeof env.GITHUB_RUN_ID === 'string' && /^\d{1,20}$/.test(env.GITHUB_RUN_ID) ? env.GITHUB_RUN_ID : null,
+    sourceCommit:typeof env.GITHUB_SHA === 'string' && /^[a-f0-9]{40}$/.test(env.GITHUB_SHA) ? env.GITHUB_SHA : null, status:'blocked', cases:[],
     genuineExpiredBearerQualified:false, fullA03Qualified:false,
     fullA14Qualified:false, fullStageAQualified:false, appleLifecycleQualified:false,
     requiresDashboardUserCleanup:true, dashboardUserDeletionVerified:false };
   const add = (name, pass, httpStatus, layer) => {
-    report.cases.push({ name, pass, httpStatus, layer });
+    report.cases.push({ name, pass, httpStatus:Number.isInteger(httpStatus) ? httpStatus : null, layer });
     guard(pass, name + '_failed');
   };
   let config;
@@ -174,35 +176,34 @@ export async function qualify({ env = process.env, now = Date.now, pause = sleep
       typeof login.body?.user?.id === 'string', 'real_password_signin_required');
     const accessToken = login.body.access_token;
     const claims = validateAccessToken(accessToken, login.body.user.id, now());
-    const authorizedHeaders = { ...apiHeaders, authorization:'Bearer ' + accessToken };
+    const authorizedHeaders = Object.freeze({ ...apiHeaders, authorization:'Bearer ' + accessToken });
     const current = await requestJson('/auth/v1/user', { method:'GET',
       headers:authorizedHeaders }, fetchImpl);
     add('server_verified_real_user_before_expiry',
-      current.status === 200 && current.body?.id === login.body.user.id, current.status, 'auth');
+      now() < claims.expMs && current.status === 200 && current.body?.id === login.body.user.id, current.status, 'auth');
     const baseline = await requestJson('/functions/v1/' + FUNCTION, {
       method:'POST', headers:authorizedHeaders, body:'{"action":"status"}' }, fetchImpl);
     add('disabled_status_before_expiry',
-      baseline.status === 200 && exactKeys(baseline.body,['status','checkoutEnabled']) &&
+      now() < claims.expMs && baseline.status === 200 && exactKeys(baseline.body,['status','checkoutEnabled']) &&
       baseline.body.status === 'disabled' && baseline.body.checkoutEnabled === false,
       baseline.status, 'handler');
     const expiryMs = claims.expMs;
     // No refresh token is used, and the original JWT remains byte-identical.
     config = undefined;
     await pauseUntilExpired(expiryMs, now, pause);
-    const oldAuth = await requestJson('/auth/v1/user', { method:'GET',
-      headers:authorizedHeaders }, fetchImpl);
-    add('auth_rejects_expired_issued_bearer', oldAuth.status === 401,
-      oldAuth.status, 'auth');
-    const oldEdge = await requestJson('/functions/v1/' + FUNCTION, {
-      method:'POST', headers:authorizedHeaders, body:'{"action":"status"}' }, fetchImpl);
-    add('edge_gateway_or_handler_rejects_expired_issued_bearer',
-      oldEdge.status === 401 &&
-      !(oldEdge.body?.status === 'disabled' || oldEdge.body?.checkoutEnabled === true),
-      oldEdge.status, oldEdge.body?.status === 'unauthorized' ? 'handler':'gateway_or_auth');
-    const oldRpc = await requestJson('/rest/v1/rpc/get_my_family_adult_review', {
-      method:'POST', headers:authorizedHeaders, body:'{}' }, fetchImpl);
-    add('postgrest_rejects_expired_issued_bearer', oldRpc.status === 401,
-      oldRpc.status, 'postgrest');
+    const checked = await collectExpiryChecks([
+      { name:'auth_rejects_expired_issued_bearer', layer:'auth', request:() =>
+        requestJson('/auth/v1/user', { method:'GET', headers:authorizedHeaders }, fetchImpl) },
+      { name:'edge_gateway_or_handler_rejects_expired_issued_bearer', layer:'edge', request:() =>
+        requestJson('/functions/v1/' + FUNCTION, { method:'POST', headers:authorizedHeaders, body:'{"action":"status"}' }, fetchImpl) },
+      { name:'postgrest_rejects_expired_issued_bearer', layer:'postgrest', request:() =>
+        requestJson('/rest/v1/rpc/get_my_family_adult_review', { method:'POST', headers:authorizedHeaders, body:'{}' }, fetchImpl) },
+    ], now, expiryMs, DEADBAND_MS);
+    report.cases.push(...checked);
+    report.expiryWaitVerified = checked.every(c => c.reason !== 'clock_not_expired');
+    report.expiryMarginMs = DEADBAND_MS;
+    guard(checked.length === 3 && checked.every(c => c.pass),
+      (checked.find(c => !c.pass)?.name ?? 'expiry_checks') + '_failed');
     report.status = 'passed';
     report.genuineExpiredBearerQualified = true;
   } catch (error) {

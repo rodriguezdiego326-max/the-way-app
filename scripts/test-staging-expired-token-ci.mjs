@@ -1,5 +1,6 @@
 // Offline mocks only: none of the synthetic JWTs or 401s below qualifies hosted Auth.
 import test from 'node:test';
+import './test-expired-bearer-evidence.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -99,6 +100,7 @@ test('expiry guard waits for actual exp without modifying a bearer',async()=>{
   let stagnant=0;
   await assert.rejects(()=>pauseUntilExpired(NOW+120000,()=>NOW,
     async()=>{stagnant += 1;}));
+  assert.equal(stagnant,600);
 });
 
 test('offline simulated run uses only fixed HTTP routes, never refreshes or leaks credentials',async(t)=>{
@@ -114,7 +116,7 @@ test('offline simulated run uses only fixed HTTP routes, never refreshes or leak
       user:{id:ID},access_token:bearer,refresh_token:'mock-private-refresh-token-never-published',
     });
     if(pathname==='/auth/v1/user'){
-      return instant>NOW+1200000?Response.json({code:'bad_jwt'},{status:401}):
+      return instant>NOW+1200000?Response.json({error_code:'bad_jwt',msg:'invalid JWT: unable to parse or verify signature, token has invalid claims: token is expired'},{status:403}):
         Response.json({id:ID});
     }
     if(pathname==='/functions/v1/'+FUNCTION){
@@ -122,7 +124,7 @@ test('offline simulated run uses only fixed HTTP routes, never refreshes or leak
         Response.json({status:'disabled',checkoutEnabled:false});
     }
     if(pathname==='/rest/v1/rpc/get_my_family_adult_review')
-      return Response.json({code:'PGRST301'},{status:401});
+      return Response.json({code:'PGRST301',message:'JWT expired'},{status:401});
     throw Error('unexpected mock route');
   };
   const env={GITHUB_EVENT_NAME:'workflow_dispatch',
@@ -150,4 +152,75 @@ test('offline simulated run uses only fixed HTTP routes, never refreshes or leak
   assert.equal(report.includes(bearer),false);
   assert.equal(report.includes(ID),false);
   assert.equal(JSON.parse(report).status,'passed');
+});
+
+// Exercise the complete runner and the on-disk receipt with one faulty layer at a time.
+for (const [label,index,fault,reason] of [
+  ['generic 403',3,()=>Response.json({msg:'private sentinel'},{status:403}),'unclassified_denial'],
+  ['network failure',3,()=>{ throw Error('private sentinel'); },'request_failed'],
+  ['invalid JSON',3,()=>new Response('private sentinel',{status:403}),'malformed_response'],
+  ['handler denial',4,()=>Response.json({status:'unauthorized'},{status:401}),'unclassified_denial'],
+  ['accepted expired RPC',5,()=>Response.json({data:'private sentinel'}),'unexpected_success'],
+  ['accepted expired Auth',3,()=>Response.json({id:ID}),'unexpected_success'],
+  ['accepted expired Edge',4,()=>Response.json({status:'disabled'}),'unexpected_success'],
+  ['explicit expiry',-1,null,null],
+]) test('runner records all three layers after ' + label, async t => {
+  const folder = mkdtempSync(join(tmpdir(),'a03-offline-'));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const env = {
+    GITHUB_EVENT_NAME:'workflow_dispatch', GITHUB_RUN_ID:'1234', GITHUB_SHA:SHA,
+    GITHUB_REF:'refs/heads/codex/ios-subscription-release-integration',
+    GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app', GITHUB_JOB:'manual-expired-token',
+    SOLAPATH_RUN_EXPIRY:'true', RUNNER_TEMP:folder,
+    SOLAPATH_STAGING_EXPIRY_CONFIG_JSON:JSON.stringify(config()),
+  };
+  const bearer = token(120);
+  const seen = [];
+  let time = NOW;
+  const fetchImpl = async (url,opts) => {
+    const i = seen.length;
+    seen.push({url,opts,time});
+    if (i === index) return fault();
+    return Response.json([
+      {access_token:bearer,user:{id:ID},refresh_token:'private sentinel'},
+      {id:ID}, {status:'disabled',checkoutEnabled:false},
+      {code:'bad_jwt',message:'token is expired'}, {code:'JWT_EXPIRED'},
+      {code:'PGRST303',message:'JWT expired'},
+    ][i],{status:i < 3 ? 200 : 401});
+  };
+  const report = await qualify({env,now:()=>time,pause:async ms=>{time+=ms;},currentCommit:()=>SHA,fetchImpl});
+  assert.equal(seen.length,6);
+  const edge = '/functions/v1/'+FUNCTION;
+  const paths = ['/auth/v1/token?grant_type=password','/auth/v1/user',edge,
+    '/auth/v1/user',edge,'/rest/v1/rpc/get_my_family_adult_review'];
+  for (const [i,{url,opts,time:at}] of seen.entries()) {
+    assert.equal(url,ORIGIN+paths[i]);
+    assert.equal(opts.redirect,'error');
+    assert.equal(opts.method,paths[i] === '/auth/v1/user' ? 'GET' : 'POST');
+    assert.ok(opts.headers.apikey === STAGING_PUBLISHABLE_KEY);
+    assert.ok(opts.headers.authorization === (i ? 'Bearer '+bearer : undefined));
+    if (i) assert.equal(opts.body,paths[i] === edge ? '{"action":"status"}' : i === 5 ? '{}' : undefined);
+    if (i >= 3) assert.equal(at,NOW+120000+65000);
+  }
+  const raw = readFileSync(join(folder,'solapath-staging-expiry-evidence','receipt.json'),'utf8');
+  for (const value of [bearer,ID,SESSION,'private sentinel','synthetic-password','example.invalid',STAGING_PUBLISHABLE_KEY]) {
+    assert.ok(!raw.includes(value));
+  }
+  assert.deepEqual(JSON.parse(raw),report);
+  assert.equal(report.schemaVersion,2);
+  assert.equal(report.status,index < 0 ? 'passed' : 'blocked');
+  assert.equal(report.genuineExpiredBearerQualified,index < 0);
+  assert.equal(report.fullA03Qualified,false);
+  assert.equal(report.cases.length,5);
+  if (index >= 0) assert.equal(report.cases[index-1].reason,reason);
+  assert.deepEqual(report.cases.slice(2).map(c=>c.pass),[3,4,5].map(i=>i !== index));
+});
+
+test('invalid workflow metadata is omitted even on blocked preflight', async () => {
+  const env = {GITHUB_RUN_ID:'private sentinel',GITHUB_SHA:'private sentinel'};
+  let calls = 0;
+  const report = await qualify({env,currentCommit:()=>SHA,fetchImpl:async()=>{calls++;}});
+  assert.equal(calls,0);
+  assert.equal(report.status,'blocked');
+  assert.ok(!JSON.stringify(report).includes('private sentinel'));
 });

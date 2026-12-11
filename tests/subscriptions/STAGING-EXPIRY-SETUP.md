@@ -1,6 +1,8 @@
 # SOLAPATH genuine expired-token qualification — secure operator handoff
 
-**Status: prepared, NOT RUN against live Auth.** Six offline mocked tests passed in [GitHub run 48756153254](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48756153254). A green offline job is not a hosted A-03 PASS.
+**BLOCKED.** [Run 12](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382) recorded two positive controls and an unexplained Auth 403. The previous runner stopped before Edge and RPC. Its [receipt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382/artifacts/16569455475) cannot prove expiry. V2 has offline coverage only.
+
+The isolated branch cannot run the genuine job. Keep dispatch and integration on hold until separately authorized. Integration pushes can launch workflows. First review only the prior disposable staging account `solapath-qualification-expiry-a03-dec11@example.invalid` and temporary secret `SOLAPATH_STAGING_EXPIRY_CONFIG` for manual cleanup. Neither has been verified removed.
 
 ## Fixed staging-only scope
 
@@ -13,7 +15,7 @@
 
 1. Inspect the **exact staging project** before creating anything. Require zero Auth users, identities, sessions, refresh tokens, MFA factors, profiles, App Owner rows and other synthetic fixtures. Security notification emails must be OFF; Auth Hooks absent; TOTP enabled; SMS disabled. Recheck these settings afresh, because an earlier observation is not proof of current state.
 2. Verify the staging function's deployed source/version and JWT gateway, and confirm that all four effective runtime billing flags plus database purchase-binding, premium/feature enforcement and grace switches are OFF. Never alter production token expiration or billing for this test.
-3. Open [staging Authentication Users](https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/users), select **Add user → Create new user**, check **Auto confirm**, and create **one** confirmed disposable account. Suggested synthetic email: **solapath-qualification-expiry-a03-dec11@example.invalid**. Use a fresh random **20–256-character** password. Do not send an invitation, signup email or OTP, add a phone number, enroll MFA, add a profile/household, or grant an App Owner role. Do not sign in separately.
+3. Open [staging Authentication Users](https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/users), select **Add user → Create new user**, check **Auto confirm**, and create **one** confirmed disposable account. Use a fresh address matching `solapath-qualification-<8 to 80 lowercase letters, digits or hyphens>@example.invalid`. Use a fresh random **20–256-character** password. Do not send an invitation, signup email or OTP, add a phone number, enroll MFA, add a profile/household, or grant an App Owner role. Do not sign in separately.
 4. In [GitHub Actions repository secrets](https://github.com/rodriguezdiego326-max/the-way-app/settings/secrets/actions), create temporary encrypted secret **SOLAPATH_STAGING_EXPIRY_CONFIG**. Fill the exact JSON template below with the staging publishable key, actual confirmed synthetic email, its fresh password, and the **real UTC time of the settings inspection**. Enter passwords in GitHub's protected UI only, never in ChatGPT, source code, logs, workflow inputs or screenshots. All four preflight booleans must represent actual observations.
 
 Unfilled template (not a working credential):
@@ -40,15 +42,23 @@ Unfilled template (not a working credential):
 }
 ```
 
-The runner rejects preflights older than 24 hours, additional fields or accounts, server-side keys and incorrect project identifiers. Do not update the timestamp without reinspecting.
+The runner requires a preflight younger than 24 hours from the input or pinned independent inspection. It rejects malformed account sets, additional fields or accounts, server-side keys and incorrect project identifiers. Do not update the timestamp without reinspecting.
 
-## Dispatch and evaluate the genuine-token test
+## After separate authorization and review of the integrated SHA
 
 1. In GitHub Actions open the manual workflow, choose **Run workflow** and select the exact release-integration branch. Enable only **run_staging_expiry=true**. If this is OFF, the manual genuine-auth job is skipped and only offline checks run.
 2. The runner checks the exact repository/ref/commit, signs in to Supabase Auth with the disposable password, verifies the genuine issuer, subject, session ID and expiration claim, then confirms both Auth user identity and the staging handler's disabled checkout status while the original access token is still valid.
-3. It holds the **unchanged** originally issued access token in ephemeral runner memory, never refreshes it, and after its original expiration tries the Auth user endpoint, staging subscription API and PostgREST self-review endpoint. The requirement is three separate HTTP 401 denials after valid positive controls. No JWT is signed or modified; no Auth Admin, production, Apple or billing endpoint is called.
-4. The sanitized artifact is named **staging-real-expired-bearer-{runId}-{attempt}** and contains a single receipt. Require **status passed**, five passing cases, **genuineExpiredBearerQualified true**, **fullA03Qualified false**, and **requiresDashboardUserCleanup true**. These labels represent only the actual manual run, not mocked offline tests.
+3. It holds the **unchanged** originally issued access token in ephemeral runner memory, never refreshes it, and after its original expiration tries the Auth user endpoint, staging subscription API and PostgREST self-review endpoint. Each probe starts at least 65 seconds beyond exp. Require three independent explicit expiry denials. A generic denial, a successful response, clock regression below the margin, or malformed or missing evidence blocks qualification. No JWT is signed or modified; no Auth Admin, production, Apple or billing endpoint is called.
+4. The sanitized artifact is named **staging-real-expired-bearer-{runId}-{attempt}** and contains a single receipt. Check schema 2, exact source SHA and run ID, expiryWaitVerified=true, expiryMarginMs=65000 and all three reasons below. Require **status passed**, five passing cases, **genuineExpiredBearerQualified true**, **fullA03Qualified false**, and **requiresDashboardUserCleanup true**. These labels represent only the actual manual run, not mocked offline tests.
 5. **On every outcome**, use supported staging Auth administration to delete the exact disposable account, then delete the temporary GitHub secret. Independently verify zero user, identity, session, refresh, MFA, profile and App Owner records and all billing switches still OFF. Preserve failures accurately. Never reuse a retired credential or old run's token.
+
+| Layer | Required denial |
+| --- | --- |
+| Auth | 401 or 403 with bad_jwt and an allowlisted token-expired message |
+| Edge | 401 with explicit JWT_EXPIRED or matching Auth expiry evidence |
+| PostgREST | 401 with PGRST303 or legacy PGRST301 and exact JWT expired message |
+
+[Supabase Auth](https://github.com/supabase/auth/blob/3272cc4d3e9abbacc11c7699ecaa76ca0015119f/internal/api/auth.go#L138) wraps parse and verification failures in the same forbidden error. [PostgREST](https://github.com/PostgREST/postgrest/blob/0cbd275cb55fa5d329e5e20ed1da05f9e3664bcf/src/library/PostgREST/Error.hs#L651-L664) distinguishes the claim failure in its message and [allows 30 seconds of skew](https://github.com/PostgREST/postgrest/blob/0cbd275cb55fa5d329e5e20ed1da05f9e3664bcf/src/library/PostgREST/Auth/Jwt.hs). These are upstream references. Hosted versions and the Edge JWT_EXPIRED fixture remain unconfirmed. If Edge only returns Invalid JWT or unauthorized, retain BLOCKED pending independent sanitized provider evidence. Never disable gateway verification. Reconcile the reviewed request paths, unchanged billing flags, and cleanup separately before updating the scenario register.
 
 ## A-14 secure follow-up, separate from this workflow
 
