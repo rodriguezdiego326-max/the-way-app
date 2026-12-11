@@ -1,6 +1,6 @@
 # SOLAPATH staging iPhone readiness
 
-**December 10, 2026. Build 285 passed English startup, cancellation, interrupted deletion and recovery after relaunch on iPhone.** The owner confirmed installation of 284 and reported an empty screen after signing in. Apple processed 285 and the same one-person group has access. The owner confirmed installation of 285 and supplied screenshots of English setup and the interrupted deletion. Final deletion, account isolation and the Spanish device checks remain open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
+**December 10, 2026. All four English recovery tests passed on iPhone with Build 285, and the English test cleanup is complete.** The owner confirmed installation of 284 and reported an empty screen after signing in. Apple processed 285 and the same one-person group has access. The owner confirmed installation of 285 and supplied screenshots of English setup and the interrupted deletion. The Spanish device checks remain open. Build 281 remains the latest confirmed installation of the original app. The hosted score remains [7 of 37](HOSTED-DELETION-2026-12-10.md). Production and checkout were unchanged.
 
 ## Build 285 on the owner’s iPhone
 
@@ -16,7 +16,11 @@ At 22:36:34 UTC, the operator verified that a temporary restriction covered only
 
 At 22:41:47 UTC, the operator verified that the temporary table and its restriction were gone. The same session and identity remained, with zero profiles, one audit entry and no second deletion request.
 
-**English Test 3 passed on the iPhone.** The owner confirmed that closing and reopening the app returned to setup with the same test account, then reopened the deletion confirmation with an empty field and a disabled button. At 04:25:29 UTC on December 11, staging recorded an iPhone session refresh followed by a profile read for the test account. These events occurred on December 10 at 10:25 PM Central. The session retained its original creation time. The 04:27:12 UTC check found zero profiles, one audit entry, no further deletion request, an active sign-in and no temporary restriction. Final deletion and sign-out after reopening remain to be tested.
+**English Test 3 passed on the iPhone.** The owner confirmed that closing and reopening the app returned to setup with the same test account, then reopened the deletion confirmation with an empty field and a disabled button. At 04:25:29 UTC on December 11, staging recorded an iPhone session refresh followed by a profile read for the test account. These events occurred on December 10 at 10:25 PM Central. The session retained its original creation time. The 04:27:12 UTC check found zero profiles, one audit entry, no further deletion request, an active sign-in and no temporary restriction.
+
+**English Test 4 passed on the iPhone.** The owner confirmed final deletion, return to the welcome screen after a full relaunch, and continued sign-in in the original SOLAPATH app. At 05:04:20 UTC on December 11, the second data removal call returned 204, Auth deletion of the same disposable identity returned 200, and the iPhone deletion request returned 200. This occurred on December 10 at 11:04 PM Central. The following logout request returned 403 after the identity was removed. The owner’s welcome-screen and relaunch checks verify that local sign-out completed. No device link result was supplied.
+
+**English cleanup verified.** The operator reconciled the two test audit IDs, timestamps and build values against the expected interrupted request and successful retry. Only those two synthetic audit entries were removed. At 05:28:59 UTC on December 11, staging had zero Auth users, identities, sessions, active refresh tokens, profiles, prayers, deletion audit entries and app admins. The temporary restrictions were absent and all four billing controls were off. The Spanish account had not yet been created.
 
 ## Internal TestFlight build 285
 
