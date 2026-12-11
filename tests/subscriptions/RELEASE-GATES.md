@@ -12,6 +12,10 @@ Work on codex/ios-subscription-release-integration prepares and validates the ca
 
 **Apple update:** A December 10 Apple DTS reply acknowledged separate StoreKit report **FB25926960**, filed following the request to separate StoreKit errors from the notifications issue. The earlier StoreKit **FB25797217** and notifications **FB25926088** remain distinct existing reports. See [the dated filing addendum](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md#december-11-filing-status-addendum-supersedes-the-two-report-inventory). Apple's acknowledgement does not establish error resolution or new signed purchase/notification receipts. The newer Feedback Assistant attachment inventory has not been independently inspected.
 
+### December 11 A-03/A-14 guard-only follow-up
+
+The latest [staging read-only guard test](staging-a03-a14-readonly-guards.sql) passed four bounded checks against deployed database functions: nonexistent session denied, synthetic AAL1/AAL2 metadata unable to grant App Owner privileges or bypass active-session protection, and source-verified self-approval/independent-check safeguards. The [evidence and outstanding genuine-Auth prerequisites](evidence/A03-A14-BOUNDARY-2026-12-11.md) distinguish simulated database claims from real Supabase-issued expired JWTs and MFA-authenticated App Owner/reviewer calls. **Full A-03 and A-14 remain NOT QUALIFIED; the hosted total remains 7/37.** No Auth user, privileged role, eligibility, billing activation or production change was created.
+
 ## Evidence and its scope
 
 | Evidence | Verified scope | Limitation |
