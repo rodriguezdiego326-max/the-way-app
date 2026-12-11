@@ -67,14 +67,23 @@ Read-only checks confirmed RLS remains enabled on `private.apple_sandbox_transac
 
 The project-wide issue scan still reports pre-existing findings outside this correction: RLS initialization-plan performance (196), authenticated SECURITY DEFINER callability (117), duplicate index (1), and multiple permissive policies (6). Those findings were not represented as resolved.
 
-## Remaining device verification
+## Device follow-up — December 11, 2026
 
-Use the original SOLAPATH TestFlight app, signed in as the app owner:
+The owner reported these results from the original SOLAPATH TestFlight testing screen:
 
-1. Open **Admin Approval Center → Apple subscription testing**.
-2. Tap **Refresh purchases** once. This reads existing/current or unfinished sandbox purchases; it does not initiate a purchase.
-3. Record the exact result. If it says **Purchase samples verified**, correlate the server request and a durable sandbox transaction record before marking the live transaction test passed.
+| Action | Reported device result | Verification status |
+| --- | --- | --- |
+| Refresh purchases | `No verified current or unfinished sandbox purchases found.` | No eligible current/unfinished sample returned; not a live transaction verification pass |
+| Restore Purchases | `Apple could not complete this action. Diagnostic: apple_restore_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:21` | Apple restore failed; live transaction verification remains blocked |
 
-**No verified current or unfinished sandbox purchases found** means there is no eligible sample to replay. It is not a live verification pass. An Apple StoreKit error or server verification error also remains a failed/pending device result until investigated. Do not initiate another purchase to retry a persistence failure; use the existing refresh path.
+In the inspected native implementation, Restore Purchases calls `AppStore.sync()` before collecting current/unfinished transactions. The `restore_system` diagnostic identifies a StoreKit system error in that restore path. Transaction enumeration does not throw this StoreKit system error. The JavaScript client invokes the Supabase verifier only after the native restore call succeeds and returns a signed transaction. This result therefore locates the reported failure before transaction submission to the verifier.
 
-A valid signed transaction must come from the owner's signed-in Apple device/account. This milestone did not initiate a sandbox purchase or a real purchase. Production checkout, production entitlements, client UI, and TestFlight distribution were unchanged. The notification-delivery success remains separately documented in [the completed notification report](apple-sandbox-notification-correction-2026-12-11.md).
+At `2026-12-11T21:28:00.221573Z` (3:28 p.m. Central), read-only database queries returned **0** sandbox transactions and **1** verified notification receipt. The bounded Supabase log query for function ID `df4b3bbb-c762-43b4-bce5-74ca8e819e76` from `21:20:00Z` through `21:28:00Z` returned no matching entries. This is limited log-window evidence, not proof that logging has no delay.
+
+Apple's [AppStore.sync documentation](https://developer.apple.com/documentation/storekit/appstore/sync()) describes synchronization with the App Store and an authentication prompt triggered by an explicit restore action. No public Apple definition for internal code `SKInternalErrorDomain:21` was found in the documentation/search checked for this investigation. The numeric code alone does not establish a credential, network, account, or Apple service root cause.
+
+The next check is the device's account configuration: whether a Sandbox Apple Account is signed in under Developer settings, and whether Media & Purchases is signed in. [Apple's current TestFlight sandbox instructions](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox) distinguish TestFlight's automatic sandbox environment from explicitly using a Sandbox Apple Account and its test controls. No device account state is assumed from this diagnostic. The installed TestFlight build number has not been reconfirmed during this follow-up.
+
+An authenticated, real Apple-signed transaction must still produce a successful verifier response and a matching durable sandbox record before this milestone can be marked complete. No repeat purchase, history reset, authentication bypass, or checkout change was performed to work around the restore error. Existing evidence is preserved.
+
+This follow-up changed documentation only. No test suite was rerun or represented as a new pass. No new deployment or database mutation was performed. Production checkout, production entitlements, client UI, and TestFlight distribution remain unchanged. The notification-delivery success remains separately documented in [the completed notification report](apple-sandbox-notification-correction-2026-12-11.md).
