@@ -13,6 +13,7 @@ export function buildAppleEdgeVerifier(){
   .replace('exports.VerificationException = exports.VerificationStatus = exports.SignedDataVerifier = void 0;\n','')
   .replace(/const (\w+) = require\("([^"]+)"\);/g,(_,name,path)=>{
    if(path==='crypto')return `import * as ${name} from './crypto-compat.ts';`;
+   if(path==='jsonwebtoken')return `import ${name} from './jwt-compat.ts';`;
    if(path.startsWith('./models/'))return `import ${name} from 'npm:@apple/app-store-server-library@3.1.0/dist/${path.slice(2)}.js';`;
    if(!dependencies[path])throw Error('Unexpected Apple dependency');
    // Default CJS import preserves the original require() shape, including base64url/node-fetch .default.

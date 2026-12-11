@@ -16,6 +16,7 @@ export function classifyVerificationFailure(error:unknown):AnyObject{
    else if(/not implemented/i.test(message))result.runtimeIssue='not_implemented';
    else if(/not a function/.test(message))result.runtimeIssue='unsupported_method';
    else if(/Cannot read properties of undefined/.test(message))result.runtimeIssue='undefined_member';
+   else if(/requires curve/.test(message))result.runtimeIssue='curve_name_mismatch';
    else if(/algorithm|digest/i.test(message))result.runtimeIssue='algorithm_error';
    const stack=typeof error.stack==='string'?error.stack.slice(0,4000):'';
    const operation=operations.find(name=>stack.includes(name));

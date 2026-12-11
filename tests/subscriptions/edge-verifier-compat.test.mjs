@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {generateKeyPairSync,X509Certificate as NativeX509} from 'node:crypto';
+import {generateKeyPairSync,createPublicKey,X509Certificate as NativeX509} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {build,transform} from 'esbuild';
 import {runInNewContext} from 'node:vm';
@@ -16,8 +16,8 @@ const require=createRequire(import.meta.url),dir=mkdtempSync(join(tmpdir(),'sola
 after(()=>rmSync(dir,{recursive:true,force:true}));
 const folder=fileURLToPath(new URL('./hosted-sandbox/',import.meta.url));
 const outfile=join(dir,'verifier.mjs');
-await build({stdin:{contents:`export {SignedDataVerifier} from ${JSON.stringify(join(folder,'apple-verifier.mjs'))}; export {X509Certificate} from ${JSON.stringify(join(folder,'crypto-compat.ts'))}; export {instrumentVerifier,classifyVerificationFailure} from ${JSON.stringify(join(folder,'verifier-diagnostics.ts'))};`,resolveDir:folder},outfile,bundle:true,format:'esm',platform:'node',plugins:[{name:'pinned-npm-imports',setup(b){b.onResolve({filter:/^npm:/},({path})=>{const m=path.match(/^npm:(@[^/]+\/[^@/]+|[^@/]+)@[^/]+(\/.*)?$/);if(!m)throw Error('invalid pinned import');return {path:require.resolve(m[1]+(m[2]??'')),external:true};});}}]});
-const {SignedDataVerifier:EdgeVerifier,X509Certificate:EdgeX509,instrumentVerifier,classifyVerificationFailure}=await import(pathToFileURL(outfile));
+await build({stdin:{contents:`export {SignedDataVerifier} from ${JSON.stringify(join(folder,'apple-verifier.mjs'))}; export {X509Certificate} from ${JSON.stringify(join(folder,'crypto-compat.ts'))}; export {instrumentVerifier,classifyVerificationFailure} from ${JSON.stringify(join(folder,'verifier-diagnostics.ts'))}; export {normalizePublicKeyCurve} from ${JSON.stringify(join(folder,'jwt-compat.ts'))};`,resolveDir:folder},outfile,bundle:true,format:'esm',platform:'node',plugins:[{name:'pinned-npm-imports',setup(b){b.onResolve({filter:/^npm:/},({path})=>{const m=path.match(/^npm:(@[^/]+\/[^@/]+|[^@/]+)@[^/]+(\/.*)?$/);if(!m)throw Error('invalid pinned import');return {path:require.resolve(m[1]+(m[2]??'')),external:true};});}}]});
+const {SignedDataVerifier:EdgeVerifier,X509Certificate:EdgeX509,instrumentVerifier,classifyVerificationFailure,normalizePublicKeyCurve}=await import(pathToFileURL(outfile));
 const openssl=(...args)=>execFileSync('openssl',args,{stdio:'pipe'});
 function cert(name,issuer,{ca=false,marker=true,days='2'}={}){
  const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey;
@@ -76,6 +76,24 @@ test('verifier works in an Edge module scope without a global Buffer',async()=>{
  const verifier=make(module.exports.SignedDataVerifier);
  assert.deepEqual(await verifier.verifyAndDecodeNotification(token()),envelope);
  assert.equal(verifier.ocspCalls,2);
+});
+test('legacy Deno curve aliases are normalized only when the SPKI curve agrees',()=>{
+ for(const [alias,name,algorithm] of [['p256','prime256v1','ES256'],['p384','secp384r1','ES384'],['p521','secp521r1','ES512']]){
+  const {privateKey}=generateKeyPairSync('ec',{namedCurve:name}),key=createPublicKey(privateKey);
+  Object.defineProperty(key,'asymmetricKeyDetails',{configurable:true,value:{namedCurve:alias}});
+  const signed=jwt.sign({fixture:true},privateKey,{algorithm,noTimestamp:true});
+  assert.throws(()=>jwt.verify(signed,key),/requires curve/);
+  assert.equal(normalizePublicKeyCurve(key),key);
+  assert.equal(key.asymmetricKeyDetails.namedCurve,name);
+  assert.deepEqual(jwt.verify(signed,key),{fixture:true});
+ }
+ const wrong=createPublicKey(generateKeyPairSync('ec',{namedCurve:'secp384r1'}).privateKey);
+ Object.defineProperty(wrong,'asymmetricKeyDetails',{configurable:true,value:{namedCurve:'p256'}});
+ assert.throws(()=>normalizePublicKeyCurve(wrong),/public_key_curve_mismatch/);
+ const unknown=createPublicKey(leaf.key);
+ Object.defineProperty(unknown,'asymmetricKeyDetails',{value:{namedCurve:'unknown'}});
+ assert.equal(normalizePublicKeyCurve(unknown),unknown);
+ assert.throws(()=>jwt.verify(token(),unknown),/requires curve/);
 });
 test('stage diagnostics preserve real verification and identify a failed marker check',async()=>{
  const events=[],verifier=instrumentVerifier(make(EdgeVerifier),event=>events.push(event));
