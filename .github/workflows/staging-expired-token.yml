@@ -1,0 +1,70 @@
+name: SOLAPATH staging expired-bearer qualification
+on:
+  push:
+    branches: [codex/ios-subscription-release-integration]
+    paths:
+      - 'scripts/run-staging-expired-token-ci.mjs'
+      - 'scripts/test-staging-expired-token-ci.mjs'
+      - '.github/workflows/staging-expired-token.yml'
+  workflow_dispatch:
+    inputs:
+      run_staging_expiry:
+        description: 'Genuine issued-token expiry test on isolated staging only; no auto-cleanup of Auth user'
+        type: boolean
+        default: false
+        required: false
+permissions:
+  contents: read
+jobs:
+  offline-guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Check runner source and mocked endpoint restrictions
+        run: |
+          node --check scripts/run-staging-expired-token-ci.mjs
+          node --test scripts/test-staging-expired-token-ci.mjs
+  manual-expired-token:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/codex/ios-subscription-release-integration' &&
+      github.repository == 'rodriguezdiego326-max/the-way-app' &&
+      inputs.run_staging_expiry == true
+    needs: offline-guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 105
+    concurrency:
+      group: solapath-staging-auth-ovtkhdsvbkvqjbkujrqw
+      cancel-in-progress: false
+    steps:
+      - name: Check out only the exact reviewed workflow commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Run genuine staging expiry without refresh or privileged APIs
+        env:
+          SOLAPATH_RUN_EXPIRY: ${{ inputs.run_staging_expiry }}
+          SOLAPATH_STAGING_EXPIRY_CONFIG_JSON: ${{ secrets.SOLAPATH_STAGING_EXPIRY_CONFIG }}
+        run: |
+          set -euo pipefail
+          umask 077
+          node scripts/run-staging-expired-token-ci.mjs
+      - name: Retain only the sanitized result, not credentials or bearer
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: staging-real-expired-bearer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/solapath-staging-expiry-evidence/receipt.json
+          retention-days: 7
+          if-no-files-found: error
