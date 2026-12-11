@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Staging-only genuine expired-bearer test. No admin operations, JWT signing,
 // token rewriting, email sending, refresh, checkout, or production egress.
-// Credentials are supplied only through an encrypted GitHub Actions secret.
+// Only the disposable account password is private in an encrypted GitHub Actions secret.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -11,6 +11,10 @@ import { fileURLToPath } from 'node:url';
 export const PROJECT_REF = 'ovtkhdsvbkvqjbkujrqw';
 export const ORIGIN = 'https://' + PROJECT_REF + '.supabase.co';
 export const FUNCTION = 'subscription-staging-api';
+// This Supabase publishable key is explicitly low-privilege and safe for source/CI.
+// It is pinned to the isolated project so a typo in a private JSON field cannot
+// redirect requests or block genuine Auth expiry qualification.
+export const STAGING_PUBLISHABLE_KEY = "sb_publishable_TZfLn_0dQ4aX6-hseyqbPg_8lI6ZVB9";
 const REPOSITORY = 'rodriguezdiego326-max/the-way-app';
 const BRANCH = 'refs/heads/codex/ios-subscription-release-integration';
 const JOB = 'manual-expired-token';
@@ -39,8 +43,14 @@ export function validateConfig(raw, nowMs = Date.now()) {
   guard(exactKeys(data, ['projectRef','origin','functionSlug','publishableKey','preflight','accounts']), 'config_invalid');
   guard(data.projectRef === PROJECT_REF && data.origin === ORIGIN &&
     data.functionSlug === FUNCTION, 'wrong_staging_target');
-  guard(typeof data.publishableKey === 'string' &&
-    /^sb_publishable_[A-Za-z0-9_-]{12,300}$/.test(data.publishableKey), 'publishable_key_required');
+  // Only the actual Supabase-issued PUBLIC key for this fixed project is used.
+  // The legacy field is accepted for old encrypted JSON configurations, but
+  // a privileged or JWT-shaped key is never accepted or sent over the network.
+  guard(data.publishableKey === null ||
+    (typeof data.publishableKey === 'string' && data.publishableKey.length <= 300 &&
+      !data.publishableKey.startsWith('sb_secret_') &&
+      !data.publishableKey.startsWith('eyJ')), 'privileged_or_invalid_key_rejected');
+  data.publishableKey = STAGING_PUBLISHABLE_KEY;
   guard(exactKeys(data.preflight, ['checkedAt','securityNotificationsOff','authHooksAbsent','totpEnabled','smsDisabled']), 'invalid_preflight');
   const preflightAt = Date.parse(data.preflight.checkedAt);
   guard(Number.isFinite(preflightAt) && preflightAt <= nowMs + 300000 &&
