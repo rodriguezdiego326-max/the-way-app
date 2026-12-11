@@ -3,7 +3,6 @@
 // token rewriting, email sending, refresh, checkout, or production egress.
 // Credentials are supplied only through an encrypted GitHub Actions secret.
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
