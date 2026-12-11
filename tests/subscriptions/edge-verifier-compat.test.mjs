@@ -7,7 +7,8 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {generateKeyPairSync,X509Certificate as NativeX509} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {build} from 'esbuild';
+import {build,transform} from 'esbuild';
+import {runInNewContext} from 'node:vm';
 import jwt from 'jsonwebtoken';
 import {SignedDataVerifier as NativeVerifier} from '@apple/app-store-server-library';
 import {buildAppleEdgeVerifier} from '../../scripts/build-apple-edge-verifier.mjs';
@@ -67,6 +68,14 @@ test('full Apple verification succeeds for a valid test chain and invokes both O
   const verifier=make(Type);assert.deepEqual(await verifier.verifyAndDecodeNotification(token()),envelope);
   assert.equal(verifier.ocspCalls,2);
  }
+});
+test('verifier works in an Edge module scope without a global Buffer',async()=>{
+ const {code}=await transform(readFileSync(outfile,'utf8'),{format:'cjs',platform:'node',sourcefile:'verifier.mjs'});
+ const module={exports:{}};
+ runInNewContext(code,{module,exports:module.exports,require});
+ const verifier=make(module.exports.SignedDataVerifier);
+ assert.deepEqual(await verifier.verifyAndDecodeNotification(token()),envelope);
+ assert.equal(verifier.ocspCalls,2);
 });
 test('chain trust, markers, dates, app identity, environment and JWS integrity fail closed',async()=>{
  const valid=token(),parts=valid.split('.'),signature=Buffer.from(parts[2],'base64url');signature[0]^=1;

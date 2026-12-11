@@ -15,7 +15,7 @@ const root=Buffer.from(appleRootG3,'base64');
 if(createHash('sha256').update(root).digest('hex')!=='63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179') throw new Error('invalid_trust_root');
 const certificate=new X509Certificate(root);
 if(!certificate.verify(certificate.publicKey)||!certificate.raw.equals(root)||!certificate.toString().startsWith('-----BEGIN CERTIFICATE-----'))throw new Error('certificate_runtime_unavailable');
-console.info(JSON.stringify({event:'apple_certificate_runtime',adapter:'x509-compat-v1',rootSelfSignatureVerified:true}));
+console.info(JSON.stringify({event:'apple_certificate_runtime',adapter:'x509-compat-v1',rootSelfSignatureVerified:true,globalBufferAvailable:'Buffer' in globalThis,moduleBufferImported:true}));
 const verifier=new SignedDataVerifier([root],true,Environment.SANDBOX,'com.rfgforge.solapath',undefined);
 const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
 Deno.serve(makeSandboxTestReceiver({
