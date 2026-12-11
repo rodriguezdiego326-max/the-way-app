@@ -4,6 +4,11 @@ on:
     branches: [codex/ios-subscription-entitlement-policy, codex/ios-subscription-entitlement-storage, codex/ios-subscription-notification-policy, codex/ios-subscription-notification-inbox, codex/ios-subscription-reconciliation, codex/ios-subscription-feature-access, codex/ios-subscription-family-seats, codex/ios-subscription-apple-api, codex/ios-build269-sandbox-checkout-diagnostics, codex/ios-build270-storekit-duration, codex/ios-build271-internal-checkout, codex/ios-build272-storekit-scene, codex/ios-subscription-sandbox-notifications, codex/ios-subscription-hosted-sandbox-notifications, codex/ios-subscription-refresh-planning, codex/ios-subscription-refresh-queue, codex/ios-subscription-refresh-worker, codex/ios-subscription-grace-policy, codex/ios-subscription-grace-ledger, codex/ios-subscription-purchase-binding, codex/ios-subscription-release-integration]
     paths:
       - 'tests/subscriptions/**'
+      - 'supabase/functions/apple-subscription-sandbox/**'
+      - 'scripts/build-apple-edge-verifier.mjs'
+      - 'scripts/sync-apple-sandbox-verifier.mjs'
+      - 'scripts/test-apple-sandbox.mjs'
+      - 'scripts/stage1/**'
       - 'supabase/functions/delete-account/**'
       - 'src/App.tsx'
       - 'src/components/Onboarding.tsx'
@@ -49,7 +54,11 @@ jobs:
       - name: Typecheck isolated policy
         run: npx tsc --noEmit --strict --target ES2022 --moduleResolution bundler --module ESNext --types node tests/subscriptions/entitlement-policy.ts tests/subscriptions/notification-policy.ts tests/subscriptions/reconciliation-worker.ts tests/subscriptions/feature-access-policy.ts tests/subscriptions/apple-server-adapter.ts tests/subscriptions/sandbox-test-receiver.ts tests/subscriptions/entitlement-refresh-worker.ts tests/subscriptions/billing-grace-policy.ts tests/subscriptions/purchase-ownership-binding.ts tests/subscriptions/authenticated-subscription-api.ts tests/subscriptions/release-feature-access.ts tests/subscriptions/production-notification-http.ts tests/subscriptions/production-reconciliation-coordinator.ts
       - name: Verify offline entitlement decisions
-        run: node --test tests/subscriptions/entitlement-policy.test.mjs tests/subscriptions/entitlement-storage.test.mjs tests/subscriptions/notification-policy.test.mjs tests/subscriptions/notification-inbox.test.mjs tests/subscriptions/reconciliation-worker.test.mjs tests/subscriptions/feature-access-policy.test.mjs tests/subscriptions/family-seats.test.mjs tests/subscriptions/apple-server-adapter.test.mjs tests/subscriptions/sandbox-test-receiver.test.mjs tests/subscriptions/hosted-sandbox.test.mjs tests/subscriptions/entitlement-refresh-planning.test.mjs tests/subscriptions/entitlement-refresh-queue.test.mjs tests/subscriptions/entitlement-refresh-worker.test.mjs tests/subscriptions/billing-grace-policy.test.mjs tests/subscriptions/billing-grace-ledger.test.mjs tests/subscriptions/purchase-ownership-binding.test.mjs tests/subscriptions/authenticated-subscription-api.test.mjs tests/subscriptions/release-feature-access.test.mjs tests/subscriptions/release-host-integration.test.mjs tests/subscriptions/production-notification-worker.test.mjs tests/subscriptions/ask-subscription-gate.test.mjs tests/subscriptions/commercial-reader-policy.test.mjs
+        run: node --test tests/subscriptions/entitlement-policy.test.mjs tests/subscriptions/entitlement-storage.test.mjs tests/subscriptions/notification-policy.test.mjs tests/subscriptions/notification-inbox.test.mjs tests/subscriptions/reconciliation-worker.test.mjs tests/subscriptions/feature-access-policy.test.mjs tests/subscriptions/family-seats.test.mjs tests/subscriptions/apple-server-adapter.test.mjs tests/subscriptions/sandbox-test-receiver.test.mjs tests/subscriptions/hosted-sandbox.test.mjs tests/subscriptions/entitlement-refresh-planning.test.mjs tests/subscriptions/entitlement-refresh-queue.test.mjs tests/subscriptions/entitlement-refresh-worker.test.mjs tests/subscriptions/billing-grace-policy.test.mjs tests/subscriptions/billing-grace-ledger.test.mjs tests/subscriptions/purchase-ownership-binding.test.mjs tests/subscriptions/authenticated-subscription-api.test.mjs tests/subscriptions/release-feature-access.test.mjs tests/subscriptions/release-host-integration.test.mjs tests/subscriptions/production-notification-worker.test.mjs tests/subscriptions/ask-subscription-gate.test.mjs tests/subscriptions/commercial-reader-policy.test.mjs tests/subscriptions/edge-verifier-compat.test.mjs tests/subscriptions/owner-sandbox-verifier.test.mjs scripts/test-apple-sandbox.mjs
+      - name: Verify durable sandbox persistence with synthetic fixtures
+        run: |
+          npx tsc -p scripts/stage1/tsconfig.stage1.json
+          node --experimental-strip-types --test scripts/stage1/*.mts
       - name: Verify manual iOS staging build isolation without signing
         if: github.ref_name == 'codex/ios-subscription-release-integration'
         run: |
@@ -98,9 +107,9 @@ jobs:
           node tests/subscriptions/staging-deletion/build.mjs "$RUNNER_TEMP/rehearsal"
           cd "$RUNNER_TEMP/rehearsal"
           deno check --no-lock delete-account/index.ts staging-deletion-rehearsal/index.ts
-      - name: Typecheck hosted Deno webhook without secrets or deployment
+      - name: Typecheck Apple sandbox entrypoints without secrets or deployment
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
-        run: deno check tests/subscriptions/hosted-sandbox/index.ts
+        run: deno check tests/subscriptions/hosted-sandbox/index.ts supabase/functions/apple-subscription-sandbox/index.ts
       - name: Verify notification delivery probe offline
         if: github.ref_name == 'codex/ios-subscription-hosted-sandbox-notifications' || github.ref_name == 'codex/ios-subscription-refresh-planning' || github.ref_name == 'codex/ios-subscription-refresh-queue' || github.ref_name == 'codex/ios-subscription-refresh-worker' || github.ref_name == 'codex/ios-subscription-grace-policy' || github.ref_name == 'codex/ios-subscription-grace-ledger' || github.ref_name == 'codex/ios-subscription-purchase-binding' || github.ref_name == 'codex/ios-subscription-release-integration'
         run: node --test scripts/test-apple-sandbox-notification-delivery.test.mjs

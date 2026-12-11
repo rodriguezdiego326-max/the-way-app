@@ -1,13 +1,22 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
-import { Environment, SignedDataVerifier } from 'npm:@apple/app-store-server-library@3.1.0';
+import { Environment } from 'npm:@apple/app-store-server-library@3.1.0';
+import { SignedDataVerifier } from './apple-verifier.mjs';
 import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
+import { X509Certificate } from './crypto-compat.ts';
+import { instrumentVerifier } from './verifier-diagnostics.ts';
 import { appleRootG3 } from './appleRoot.ts';
 import { describeVerifiedSample } from './policy.ts';
 import { persistVerifiedSample } from './persist.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
-const verifier = new SignedDataVerifier([Buffer.from(appleRootG3, 'base64')], true, Environment.SANDBOX, 'com.rfgforge.solapath');
+const root = Buffer.from(appleRootG3, 'base64');
+if (createHash('sha256').update(root).digest('hex') !== '63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179') throw new Error('invalid_trust_root');
+const certificate = new X509Certificate(root);
+if (!certificate.verify(certificate.publicKey) || !certificate.raw.equals(root)) throw new Error('certificate_runtime_unavailable');
+console.info(JSON.stringify({event:'apple_sandbox_transaction_runtime',adapter:'x509-compat-v1',rootSelfSignatureVerified:true}));
+const verifier = instrumentVerifier(new SignedDataVerifier([root], true, Environment.SANDBOX, 'com.rfgforge.solapath', undefined), event => console.info(JSON.stringify(event)));
 // Trusted-server write path for the persistence RPC. The service-role key stays
 // server-side (edge function env only); the caller's anon-key client is used
 // solely for the auth + APP_OWNER gate below.

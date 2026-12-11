@@ -21,6 +21,7 @@ test('deployment bundle contains exact validated receiver and trust root',()=>{
  assert.match(s,/SignedDataVerifier\(\[root\],true/);
  assert.match(s,/db\.rpc\('record_apple_sandbox_test_receipt'/);
  assert.doesNotMatch(s,/console\.log|Environment\.PRODUCTION/);
+ assert.match(s,/log:event=>console\.info\(JSON\.stringify\(event\)\)/);
 });
 test('hosted API bridge acknowledges only stored or identical receipt',async()=>{
  assert.equal(await call('service_role'),'stored');
