@@ -4,6 +4,16 @@
 
 This record supersedes earlier December 9 statements that the case had only automated acknowledgments or that filing authorization was pending. It records evidence preservation and verified escalation submissions, not successful purchase, notification delivery, or a release decision. The [preservation manifest](evidence/apple-diagnostic-preservation-2026-12-09.json) contains the sanitized machine-readable record.
 
+## December 11 filing-status addendum (supersedes the two-report inventory)
+
+The owner's December 9 reply to Apple DTS confirmed a **new, separate StoreKit Feedback Assistant report, FB25926960**, following Linda Ouandji's instruction to file StoreKit failures separately from the App Store Server Notifications issue. Linda's subsequent Apple DTS email of **December 10, 2026 at 20:17:30 UTC** explicitly acknowledged: "Thank you for filing Feedback report #FB25926960" and directed status inquiries to the report's **Resolution** field. This is evidence of Apple's receipt, **not** StoreKit error resolution or successful checkout.
+
+Track three report identifiers under two issue families:
+- **StoreKit:** original `FB25797217` and newer separate report `FB25926960`, under DTS `24014448`. The reported symptoms are `AppTransaction.shared` / `AppTransaction.refresh()` error 14 and a cancelled purchase result. A standalone reproduction and screenshots were described in the owner's filed correspondence; the new report's live attachment inventory was **not independently inspected** in this checkpoint.
+- **App Store Server Notifications:** `FB25926088`, with Sandbox HTTP 404 / error `4040007` (`notification_url_not_found`). Existing exact-request-time and delivery evidence gaps remain; the new StoreKit report does not close these.
+
+No duplicate report or email was submitted in this December 11 review. Earlier sections below describe the **December 9 inspected two-report snapshot**, not the current total filing inventory. Release checkout remains locked pending genuine Apple transaction/notification evidence.
+
 ## Confirmed correspondence
 
 The private mailbox was checked; only event metadata is recorded here. All times below are UTC on December 9, 2026. Linda's incoming timestamp is recorded to the minute; no seconds are inferred.
