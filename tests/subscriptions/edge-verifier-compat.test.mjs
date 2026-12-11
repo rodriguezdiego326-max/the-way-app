@@ -16,8 +16,8 @@ const require=createRequire(import.meta.url),dir=mkdtempSync(join(tmpdir(),'sola
 after(()=>rmSync(dir,{recursive:true,force:true}));
 const folder=fileURLToPath(new URL('./hosted-sandbox/',import.meta.url));
 const outfile=join(dir,'verifier.mjs');
-await build({stdin:{contents:`export {SignedDataVerifier} from ${JSON.stringify(join(folder,'apple-verifier.mjs'))}; export {X509Certificate} from ${JSON.stringify(join(folder,'crypto-compat.ts'))};`,resolveDir:folder},outfile,bundle:true,format:'esm',platform:'node',plugins:[{name:'pinned-npm-imports',setup(b){b.onResolve({filter:/^npm:/},({path})=>{const m=path.match(/^npm:(@[^/]+\/[^@/]+|[^@/]+)@[^/]+(\/.*)?$/);if(!m)throw Error('invalid pinned import');return {path:require.resolve(m[1]+(m[2]??'')),external:true};});}}]});
-const {SignedDataVerifier:EdgeVerifier,X509Certificate:EdgeX509}=await import(pathToFileURL(outfile));
+await build({stdin:{contents:`export {SignedDataVerifier} from ${JSON.stringify(join(folder,'apple-verifier.mjs'))}; export {X509Certificate} from ${JSON.stringify(join(folder,'crypto-compat.ts'))}; export {instrumentVerifier,classifyVerificationFailure} from ${JSON.stringify(join(folder,'verifier-diagnostics.ts'))};`,resolveDir:folder},outfile,bundle:true,format:'esm',platform:'node',plugins:[{name:'pinned-npm-imports',setup(b){b.onResolve({filter:/^npm:/},({path})=>{const m=path.match(/^npm:(@[^/]+\/[^@/]+|[^@/]+)@[^/]+(\/.*)?$/);if(!m)throw Error('invalid pinned import');return {path:require.resolve(m[1]+(m[2]??'')),external:true};});}}]});
+const {SignedDataVerifier:EdgeVerifier,X509Certificate:EdgeX509,instrumentVerifier,classifyVerificationFailure}=await import(pathToFileURL(outfile));
 const openssl=(...args)=>execFileSync('openssl',args,{stdio:'pipe'});
 function cert(name,issuer,{ca=false,marker=true,days='2'}={}){
  const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey;
@@ -76,6 +76,34 @@ test('verifier works in an Edge module scope without a global Buffer',async()=>{
  const verifier=make(module.exports.SignedDataVerifier);
  assert.deepEqual(await verifier.verifyAndDecodeNotification(token()),envelope);
  assert.equal(verifier.ocspCalls,2);
+});
+test('stage diagnostics preserve real verification and identify a failed marker check',async()=>{
+ const events=[],verifier=instrumentVerifier(make(EdgeVerifier),event=>events.push(event));
+ assert.deepEqual(await verifier.verifyAndDecodeNotification(token()),envelope);
+ assert.equal(events.length,0);
+ await assert.rejects(verifier.verifyAndDecodeNotification(token({},missingMarker)));
+ const chain=events.find(e=>e.stage==='verifyCertificateChainWithoutCaching');
+ assert.equal(chain.chainChecks.leafMarker,false);
+ assert.equal(chain.chainChecks.rootSignature,true);
+ assert.equal(chain.chainChecks.leafSignature,true);
+ assert.equal(chain.chainChecks.intermediateCa,true);
+ assert.equal(JSON.stringify(events).includes(token({},missingMarker)),false);
+});
+test('failure classification cannot emit raw errors, causes, codes, names or stacks',()=>{
+ const secret='SENSITIVE_PAYLOAD_CREDENTIAL';
+ const failure={name:secret,code:secret,message:secret,stack:secret,cause:{name:'ReferenceError',message:'Buffer is not defined '+secret,stack:'verifyJWT '+secret,code:'ERR_NOT_IMPLEMENTED'}};
+ const safe=classifyVerificationFailure(failure);
+ assert.equal(safe.runtimeIssue,'buffer_missing');assert.equal(safe.runtimeCode,'ERR_NOT_IMPLEMENTED');
+ assert.equal(JSON.stringify(safe).includes(secret),false);
+ assert.doesNotThrow(()=>classifyVerificationFailure({get cause(){throw Error(secret);}}));
+});
+test('throwing stage logger preserves original synchronous and asynchronous failures',async()=>{
+ const failure=Error('original failure');
+ const verifier=instrumentVerifier({verifyJWT:async()=>{throw failure;},verifyCertificateChainWithoutCaching:async()=>42,checkOCSPStatus:async()=>17,checkDates:()=>{throw failure;}},()=>{throw Error('logging failure');});
+ await assert.rejects(verifier.verifyJWT(),error=>error===failure);
+ assert.throws(()=>verifier.checkDates(),error=>error===failure);
+ assert.equal(await verifier.verifyCertificateChainWithoutCaching(),42);
+ assert.equal(await verifier.checkOCSPStatus(),17);
 });
 test('chain trust, markers, dates, app identity, environment and JWS integrity fail closed',async()=>{
  const valid=token(),parts=valid.split('.'),signature=Buffer.from(parts[2],'base64url');signature[0]^=1;

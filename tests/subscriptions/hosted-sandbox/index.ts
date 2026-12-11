@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { appleRootG3 } from './appleRoot.ts';
 import { makeSandboxTestReceiver } from './receiver.ts';
 import { X509Certificate } from './crypto-compat.ts';
+import { instrumentVerifier } from './verifier-diagnostics.ts';
 
 const url=Deno.env.get('SUPABASE_URL');
 const serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -16,7 +17,7 @@ if(createHash('sha256').update(root).digest('hex')!=='63343abfb89a6a03ebb57e9b3f
 const certificate=new X509Certificate(root);
 if(!certificate.verify(certificate.publicKey)||!certificate.raw.equals(root)||!certificate.toString().startsWith('-----BEGIN CERTIFICATE-----'))throw new Error('certificate_runtime_unavailable');
 console.info(JSON.stringify({event:'apple_certificate_runtime',adapter:'x509-compat-v1',rootSelfSignatureVerified:true,globalBufferAvailable:'Buffer' in globalThis,moduleBufferImported:true}));
-const verifier=new SignedDataVerifier([root],true,Environment.SANDBOX,'com.rfgforge.solapath',undefined);
+const verifier=instrumentVerifier(new SignedDataVerifier([root],true,Environment.SANDBOX,'com.rfgforge.solapath',undefined),event=>console.info(JSON.stringify(event)));
 const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
 Deno.serve(makeSandboxTestReceiver({
  now:Date.now,
