@@ -76,3 +76,54 @@ test('expiry guard waits for actual exp without modifying a bearer',async()=>{
   await assert.rejects(()=>pauseUntilExpired(NOW+120000,()=>NOW,
     async()=>{stagnant += 1;}));
 });
+
+test('offline simulated run uses only fixed HTTP routes, never refreshes or leaks credentials',async(t)=>{
+  const folder=mkdtempSync(join(tmpdir(),'solapath-staging-expiry-test-'));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  let instant=NOW;
+  const seen=[];
+  const bearer=token();
+  const fetchImpl=async(url,opts)=>{
+    const pathname=new URL(url).pathname;
+    seen.push({pathname,method:opts.method,hasBearer:Boolean(opts.headers.authorization)});
+    if(pathname==='/auth/v1/token')return Response.json({
+      user:{id:ID},access_token:bearer,refresh_token:'mock-private-refresh-token-never-published',
+    });
+    if(pathname==='/auth/v1/user'){
+      return instant>NOW+1200000?Response.json({code:'bad_jwt'},{status:401}):
+        Response.json({id:ID});
+    }
+    if(pathname==='/functions/v1/'+FUNCTION){
+      return instant>NOW+1200000?Response.json({code:'JWT_EXPIRED'},{status:401}):
+        Response.json({status:'disabled',checkoutEnabled:false});
+    }
+    if(pathname==='/rest/v1/rpc/get_my_family_adult_review')
+      return Response.json({code:'PGRST301'},{status:401});
+    throw Error('unexpected mock route');
+  };
+  const env={GITHUB_EVENT_NAME:'workflow_dispatch',
+    GITHUB_REF:'refs/heads/codex/ios-subscription-release-integration',
+    GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',
+    GITHUB_JOB:'manual-expired-token',SOLAPATH_RUN_EXPIRY:'true',
+    GITHUB_RUN_ID:'123456',GITHUB_SHA:SHA,RUNNER_TEMP:folder,
+    SOLAPATH_STAGING_EXPIRY_CONFIG_JSON:JSON.stringify(config())};
+  const result=await qualify({env,now:()=>instant,pause:async(ms)=>{instant+=ms;},
+    currentCommit:()=>SHA,fetchImpl});
+  assert.equal(result.status,'passed');
+  assert.equal(result.cases.length,5);
+  assert.ok(result.cases.every(x=>x.pass));
+  assert.equal(result.genuineExpiredBearerQualified,true); // Simulated in this test only
+  assert.equal(result.fullA03Qualified,false);
+  assert.equal('SOLAPATH_STAGING_EXPIRY_CONFIG_JSON' in env,false);
+  assert.deepEqual(seen.map(x=>x.pathname),
+    ['/auth/v1/token','/auth/v1/user','/functions/v1/'+FUNCTION,
+      '/auth/v1/user','/functions/v1/'+FUNCTION,
+      '/rest/v1/rpc/get_my_family_adult_review']);
+  const report=readFileSync(join(folder,'solapath-staging-expiry-evidence','receipt.json'),'utf8');
+  assert.equal(report.includes('mock-private-refresh-token'),false);
+  assert.equal(report.includes('synthetic-password'),false);
+  assert.equal(report.includes('solapath-qualification-expiry-mock'),false);
+  assert.equal(report.includes(bearer),false);
+  assert.equal(report.includes(ID),false);
+  assert.equal(JSON.parse(report).status,'passed');
+});
