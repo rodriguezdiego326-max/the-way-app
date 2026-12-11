@@ -99,7 +99,7 @@ Apple DTS's December 10, 2026 email for **Case-ID 24014448** acknowledges the se
 
 **FB25926960** is the current StoreKit follow-up destination identified from the correspondence. **FB25926088** concerns sandbox notification URL discovery, while **FB25797217** is an earlier cross-referenced report. These identifiers must not be treated as interchangeable.
 
-No new message has been sent to Apple by this follow-up. The live Resolution contents of Feedback Assistant have not yet been checked.
+After secure sign-in, the live [FB25926960 report](https://feedbackassistant.apple.com/feedback/25926960) was inspected on December 11. It shows **Resolution: Open**, **Recent Similar Reports: None**, the original December 9 report, the previously uploaded evidence archive, and the previously uploaded sysdiagnose. No Apple response or new diagnostic request is visible in that report. The original report lists iPhone 17 Pro and iOS 27.3 Beta; those historical report fields are not a fresh confirmation of the current device build. No new message has been sent to Apple by this follow-up.
 
 ## Prepared Apple follow-up — not submitted
 
