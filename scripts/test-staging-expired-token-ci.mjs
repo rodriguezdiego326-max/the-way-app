@@ -175,6 +175,8 @@ for (const [label,index,fault,reason] of [
   ['network failure',3,()=>{ throw Error('private sentinel'); },'request_failed'],
   ['invalid JSON',3,()=>new Response('private sentinel',{status:403}),'malformed_response'],
   ['handler denial',4,()=>Response.json({status:'unauthorized'},{status:401}),'unclassified_denial'],
+  ['generic asymmetric gateway denial',4,()=>Response.json({code:'UNAUTHORIZED_ASYMMETRIC_JWT',message:'Invalid JWT'},{status:401}),'unclassified_denial'],
+  ['generic legacy gateway denial',4,()=>Response.json({code:'UNAUTHORIZED_LEGACY_JWT',message:'Invalid JWT'},{status:401}),'unclassified_denial'],
   ['accepted expired RPC',5,()=>Response.json({data:'private sentinel'}),'unexpected_success'],
   ['accepted expired Auth',3,()=>Response.json({id:ID}),'unexpected_success'],
   ['accepted expired Edge',4,()=>Response.json({status:'disabled'}),'unexpected_success'],

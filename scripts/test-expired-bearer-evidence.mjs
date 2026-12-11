@@ -8,6 +8,16 @@ for(const code of ['PGRST301','PGRST303']) test(code,()=>assert.equal(classifyEx
 test('generic RPC denial is inconclusive',()=>assert.equal(classifyExpiry('postgrest',{status:401,body:{code:'PGRST301'}}).pass,false));
 test('explicit edge expiration',()=>assert.equal(classifyExpiry('edge',{status:401,body:{code:'JWT_EXPIRED'}}).pass,true));
 test('generic edge denial is inconclusive',()=>assert.equal(classifyExpiry('edge',{status:401,body:{status:'unauthorized'}}).pass,false));
+// Supabase documents these as general gateway failures. Expiration is one
+// possible cause of the asymmetric/legacy codes, never sufficient proof.
+for (const code of ['UNAUTHORIZED_ASYMMETRIC_JWT', 'UNAUTHORIZED_LEGACY_JWT',
+  'UNAUTHORIZED_NO_AUTH_HEADER', 'UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM',
+  'UNAUTHORIZED_INVALID_JWT_FORMAT']) test(code + ' does not prove expiration', () => {
+  for (const status of [401,403]) {
+    assert.deepEqual(classifyExpiry('edge',{status,body:{code,message:'Invalid JWT'}}),
+      {pass:false,reason:'unclassified_denial'});
+  }
+});
 test('edge contradictory success fails',()=>assert.equal(classifyExpiry('edge',{status:401,body:{code:'JWT_EXPIRED',checkoutEnabled:true}}).pass,false));
 test('continue independent probes after failure; sanitize receipt',async()=>{const result=await collectExpiryChecks([{name:'auth',layer:'auth',request:async()=>{throw Error('private sentinel')}},{name:'edge',layer:'edge',request:async()=>({status:401,body:{code:'JWT_EXPIRED',private:'private sentinel'}})},{name:'rpc',layer:'postgrest',request:async()=>({status:200,body:{private:'private sentinel'}})}],()=>100,99);assert.deepEqual(result.map(x=>x.pass),[false,true,false]);assert.equal(JSON.stringify(result).includes('private sentinel'),false);});
 test('clock guard prevents request',async()=>{let called=false;const result=await collectExpiryChecks([{name:'auth',layer:'auth',request:async()=>{called=true;}}],()=>99,99);assert.equal(called,false);assert.equal(result[0].pass,false);});

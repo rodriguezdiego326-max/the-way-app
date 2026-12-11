@@ -224,6 +224,51 @@ test('adult eligibility request requires own active membership; independent MFA 
  await assert.rejects(asUser(recipient,memberSession,req,[membership]),/active_session_required/);
 });
 
+test('AAL2 owner review still requires a current matching session and cannot write protected tables',async()=>{
+ const reviewer=id(901),applicant=id(902),household=id(903),membership=id(904),reviewSession=id(905),applicantSession=id(906);
+ await db.query('insert into auth.users(id) values($1),($2)',[reviewer,applicant]);
+ await db.query('insert into public.profiles values($1),($2)',[reviewer,applicant]);
+ await db.query("insert into private.app_admins(profile_id,role) values($1,'APP_OWNER')",[reviewer]);
+ await db.query('insert into auth.sessions(id,user_id) values($1,$2),($3,$4)',[reviewSession,reviewer,applicantSession,applicant]);
+ await db.query("insert into public.family_account_memberships values($1,$2,$3,'OWNER')",[membership,household,applicant]);
+ assert.equal((await asUser(applicant,applicantSession,'select public.request_family_adult_review($1) ok',[membership]))[0].ok,true);
+ const pending='select membership_id,account_id from public.list_pending_family_adult_reviews()';
+ const review='select public.review_family_adult_eligibility($1,$2,$3) ok';
+ const snapshot=async()=>({
+  requests:(await db.query('select * from billing_candidate.adult_review_requests order by membership_id')).rows,
+  grants:(await db.query('select * from billing_candidate.family_adult_eligibility order by membership_id')).rows,
+  audit:(await db.query('select * from billing_candidate.adult_review_audit order by event_id')).rows,
+ });
+ const before=await snapshot();
+ const denied=async sid=>{
+  for(const [query,args] of [[pending,[]],[review,[membership,'approved',true]]]){
+   await assert.rejects(asUser(reviewer,sid,query,args,'aal2'),{code:'42501',message:'active_session_required'});
+  }
+  assert.deepEqual(await snapshot(),before);
+ };
+ for(const sid of [null,'malformed',id(907),applicantSession])await denied(sid);
+ await db.query("update auth.sessions set not_after=clock_timestamp()-interval '1 second' where id=$1",[reviewSession]);
+ await denied(reviewSession);
+ await db.query('update auth.sessions set not_after=null where id=$1',[reviewSession]);
+ await db.query("update auth.users set banned_until=clock_timestamp()+interval '1 day' where id=$1",[reviewer]);
+ await denied(reviewSession);
+ await db.query('update auth.users set banned_until=null,deleted_at=clock_timestamp() where id=$1',[reviewer]);
+ await denied(reviewSession);
+ await db.query('update auth.users set deleted_at=null where id=$1',[reviewer]);
+ const listed=await asUser(reviewer,reviewSession,pending,[],'aal2');
+ assert.ok(listed.some(row=>row.membership_id===membership&&row.account_id===applicant));
+ for(const query of ['select * from private.app_admins',
+  'update private.app_admins set active=true',
+  'select * from billing_candidate.family_adult_eligibility',
+  'delete from billing_candidate.adult_review_requests',
+  'delete from billing_candidate.adult_review_audit']){
+  await assert.rejects(asUser(reviewer,reviewSession,query,[],'aal2'),{code:'42501'});
+ }
+ assert.deepEqual(await snapshot(),before);
+ await db.query('delete from auth.sessions where id=$1',[reviewSession]);
+ await denied(reviewSession);
+});
+
 test('emergency disable is non-destructive and idempotent',async()=>{
  const before=(await db.query('select count(*)::int n from billing_candidate.observations')).rows[0].n;
  const script=readFileSync(new URL('./release-host/emergency-disable.sql',import.meta.url),'utf8');
