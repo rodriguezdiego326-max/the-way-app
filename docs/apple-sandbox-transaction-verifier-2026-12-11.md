@@ -99,11 +99,11 @@ Apple DTS's December 10, 2026 email for **Case-ID 24014448** acknowledges the se
 
 **FB25926960** is the current StoreKit follow-up destination identified from the correspondence. **FB25926088** concerns sandbox notification URL discovery, while **FB25797217** is an earlier cross-referenced report. These identifiers must not be treated as interchangeable.
 
-After secure sign-in, the live [FB25926960 report](https://feedbackassistant.apple.com/feedback/25926960) was inspected on December 11. It shows **Resolution: Open**, **Recent Similar Reports: None**, the original December 9 report, the previously uploaded evidence archive, and the previously uploaded sysdiagnose. No Apple response or new diagnostic request is visible in that report. The original report lists iPhone 17 Pro and iOS 27.3 Beta; those historical report fields are not a fresh confirmation of the current device build. No new message has been sent to Apple by this follow-up.
+After secure sign-in, the live [FB25926960 report](https://feedbackassistant.apple.com/feedback/25926960) was inspected on December 11. It shows **Resolution: Open**, **Recent Similar Reports: None**, the original December 9 report, the previously uploaded evidence archive, and the previously uploaded sysdiagnose. No Apple response or new diagnostic request is visible in that report. The original report lists iPhone 17 Pro and iOS 27.3 Beta; those historical report fields are not a fresh confirmation of the current device build. After explicit user authorization, the approved text update below was submitted to this report on December 11, 2026. Apple displayed **Feedback has been submitted**, and the case history contains response **followup-5941204**, displayed at **4:38 p.m. Central**. The submitted text was verified in the case history; Resolution remains **Open**. No additional attachments were uploaded and the report was not closed.
 
-## Prepared Apple follow-up — not submitted
+## Submitted Apple follow-up
 
-Subject: SOLAPATH StoreKit failures persist after verified sandbox notification delivery
+Response title: SOLAPATH StoreKit failures persist after verified sandbox notification delivery
 
 Follow-up for FB25926960; related DTS Case-ID 24014448.
 
@@ -121,6 +121,8 @@ The device errors above occur before a signed purchase transaction can be sent t
 
 The earlier standalone native reproduction remains described in the existing report; it was not rerun for this update. Please review the unresolved StoreKit app-transaction and restore failures, clarify the internal error meanings if possible, and advise which additional device diagnostics are needed. We are preserving the verification gates while awaiting a supported resolution.
 
+## Remaining verification
+
 An authenticated, real Apple-signed transaction must still produce a successful verifier response and a matching durable sandbox record before this milestone can be marked complete. No repeat purchase, history reset, authentication bypass, or checkout change was performed to work around the restore error. Existing evidence is preserved.
 
-This follow-up changed documentation only. No test suite was rerun or represented as a new pass. No new deployment or database mutation was performed. Production checkout, production entitlements, client UI, and TestFlight distribution remain unchanged. The notification-delivery success remains separately documented in [the completed notification report](apple-sandbox-notification-correction-2026-12-11.md).
+This follow-up submitted the authorized support response and updated this documentation. No test suite was rerun or represented as a new pass. No new deployment or database mutation was performed. Production checkout, production entitlements, client UI, and TestFlight distribution remain unchanged. The notification-delivery success remains separately documented in [the completed notification report](apple-sandbox-notification-correction-2026-12-11.md).
