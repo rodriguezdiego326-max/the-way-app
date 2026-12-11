@@ -1,7 +1,9 @@
 # Genuine staging Auth and disabled API qualification
 
+> **V2 scope** — Follow the [new staging record](evidence/STAGING-V2-2026-12-11.md). Earlier hosted runs belong to the deleted project.
+
 This is a preparation and execution guide for the isolated project
-`ovtkhdsvbkvqjbkujrqw` and function `subscription-staging-api`. The harness uses
+`axlfbhiedcrefyffmfvs` and function `subscription-staging-api`. The harness uses
 the installed, pinned `@supabase/supabase-js@2.57.4` client. Its offline guard
 tests use explicit mock responses and provide **no hosted Auth/MFA PASS**.
 Live qualification requires separately captured results from the actual project.
@@ -329,8 +331,8 @@ Configuration shape (replace all placeholders privately):
 
 ```json
 {
-  "projectRef": "ovtkhdsvbkvqjbkujrqw",
-  "origin": "https://ovtkhdsvbkvqjbkujrqw.supabase.co",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "origin": "https://axlfbhiedcrefyffmfvs.supabase.co",
   "functionSlug": "subscription-staging-api",
   "publishableKey": "REPLACE_WITH_THIS_PROJECT_PUBLISHABLE_KEY",
   "preflight": {

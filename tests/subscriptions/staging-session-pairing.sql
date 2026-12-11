@@ -1,5 +1,5 @@
 -- READ-ONLY TEMPLATE; statically reviewed, not hosted execution evidence.
--- Execute ONLY with an independently verified target of ovtkhdsvbkvqjbkujrqw.
+-- Execute ONLY with an independently verified target of axlfbhiedcrefyffmfvs.
 -- A database name cannot identify the Supabase project. Never target production.
 -- Fill the five placeholders privately from this run's account mapping and
 -- readiness.json, preserving timestamp precision. Do not enter UUIDs or tokens.

@@ -1,5 +1,5 @@
 -- Read-only checks for the reviewed minimal prerequisite + candidate14 schema.
--- Hosted operator: execute ONLY with project_id=ovtkhdsvbkvqjbkujrqw.
+-- Hosted operator: execute ONLY with project_id=axlfbhiedcrefyffmfvs.
 -- PostgreSQL's database name does not identify a Supabase project; target binding
 -- must be checked by the caller. Never run against tmdozaxdvammarxsxjai.
 -- The caller MUST stop on the first SQL error (psql -X -v ON_ERROR_STOP=1,

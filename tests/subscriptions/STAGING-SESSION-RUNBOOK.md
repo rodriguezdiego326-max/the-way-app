@@ -1,6 +1,8 @@
 # Genuine staging session pairing and ban checks
 
-This procedure targets only `ovtkhdsvbkvqjbkujrqw` and
+> **V2 scope** — Follow the [new staging record](evidence/STAGING-V2-2026-12-11.md). Earlier hosted runs belong to the deleted project.
+
+This procedure targets only `axlfbhiedcrefyffmfvs` and
 `subscription-staging-api`. It prepares two ordinary password sessions, checks
 their correct and crossed pairs through the trusted database bridge, then checks
 a supported Dashboard ban of account **A** while account **B** remains usable.
@@ -47,8 +49,8 @@ actual inspection; do not update its timestamp without inspecting again.
 
 ```json
 {
-  "projectRef": "ovtkhdsvbkvqjbkujrqw",
-  "origin": "https://ovtkhdsvbkvqjbkujrqw.supabase.co",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "origin": "https://axlfbhiedcrefyffmfvs.supabase.co",
   "functionSlug": "subscription-staging-api",
   "publishableKey": "REPLACE_WITH_THIS_PROJECT_PUBLISHABLE_KEY",
   "preflight": {

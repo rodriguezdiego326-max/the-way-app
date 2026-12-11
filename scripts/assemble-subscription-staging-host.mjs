@@ -85,7 +85,7 @@ export function buildStagingHost() {
     schemaVersion: 1,
     artifact: 'subscription-staging-api',
     sourceCommitAtAssembly: gitHead,
-    projectRef: 'ovtkhdsvbkvqjbkujrqw',
+    projectRef: 'axlfbhiedcrefyffmfvs',
     entrypoint: 'index.ts',
     verifyJwt: true,
     releaseControls: 'four literal false values in an immutable read-only staging environment adapter',

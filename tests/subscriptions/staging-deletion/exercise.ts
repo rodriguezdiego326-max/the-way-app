@@ -3,7 +3,7 @@ import {createClient,type Session} from 'npm:@supabase/supabase-js@2.57.4';
 import type postgres from 'npm:postgres@3.4.7';
 import {seedHouseholds,checkHouseholds,cleanupLedger} from './households.ts';
 
-const base='https://ovtkhdsvbkvqjbkujrqw.supabase.co';
+const base='https://axlfbhiedcrefyffmfvs.supabase.co';
 const config={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const aliases=['keeper','adult','sole','leaver','owner','rollback','interrupted'];
 const assert=(ok:unknown)=>{if(!ok) throw Error('fixture assertion');};

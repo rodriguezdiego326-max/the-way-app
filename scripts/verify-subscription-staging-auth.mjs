@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createClient } from '@supabase/supabase-js';
 
-export const PROJECT_REF = 'ovtkhdsvbkvqjbkujrqw';
+export const PROJECT_REF = 'axlfbhiedcrefyffmfvs';
 export const ORIGIN = 'https://' + PROJECT_REF + '.supabase.co';
 export const FUNCTION_SLUG = 'subscription-staging-api';
 export const PHASES = ['baseline', 'mfa', 'signout', 'prepare-ban', 'check-ban', 'prepare-delete', 'check-delete'];

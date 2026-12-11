@@ -2,11 +2,11 @@
 
 **BLOCKED.** [Run 12](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382) recorded two positive controls and an unexplained Auth 403. The previous runner stopped before Edge and RPC. Its [receipt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382/artifacts/16569455475) cannot prove expiry. V2 has offline coverage only.
 
-The isolated branch cannot run the genuine job. Keep dispatch and integration on hold until separately authorized. Integration pushes can launch workflows. On December 11 the owner confirmed cleanup of both Run 12 resources. The repository secret list independently confirmed SOLAPATH_STAGING_EXPIRY_CONFIG was absent. Staging access was unavailable for independent account and session verification. Check the exact project before creating any fixture.
+The owner deleted the previous staging project. Use only [V2](evidence/STAGING-V2-2026-12-11.md). Recheck the source commit, project and workflow before a manual run. Do not reuse the old account or secret contents.
 
 ## Fixed staging-only scope
 
-- Supabase project **solapath-subscription-staging** (ref **ovtkhdsvbkvqjbkujrqw**), function **subscription-staging-api**, JWT verification ON.
+- Supabase project **SOLAPATH Staging V2** (ref **axlfbhiedcrefyffmfvs**), function **subscription-staging-api**, JWT verification ON.
 - GitHub repository **rodriguezdiego326-max/the-way-app**, branch **codex/ios-subscription-release-integration**.
 - [Manual workflow: SOLAPATH staging expired-bearer qualification](https://github.com/rodriguezdiego326-max/the-way-app/actions/workflows/staging-expired-token.yml).
 - The manual job has a bounded 105-minute timeout and only accepts genuinely issued tokens with a remaining lifetime between two and 90 minutes. Running a long job can consume GitHub Actions minutes. It never automatically deletes a hosted test user.
@@ -15,17 +15,17 @@ The isolated branch cannot run the genuine job. Keep dispatch and integration on
 
 1. Inspect the **exact staging project** before creating anything. Require zero Auth users, identities, sessions, refresh tokens, MFA factors, profiles, App Owner rows and other synthetic fixtures. Security notification emails must be OFF; Auth Hooks absent; TOTP enabled; SMS disabled. Recheck these settings afresh, because an earlier observation is not proof of current state.
 2. Verify the staging function's deployed source/version and JWT gateway, and confirm that all four effective runtime billing flags plus database purchase-binding, premium/feature enforcement and grace switches are OFF. Never alter production token expiration or billing for this test.
-3. Open [staging Authentication Users](https://supabase.com/dashboard/project/ovtkhdsvbkvqjbkujrqw/auth/users), select **Add user → Create new user**, check **Auto confirm**, and create **one** confirmed disposable account. Use a fresh address matching `solapath-qualification-<8 to 80 lowercase letters, digits or hyphens>@example.invalid`. Use a fresh random **20–256-character** password. Do not send an invitation, signup email or OTP, add a phone number, enroll MFA, add a profile/household, or grant an App Owner role. Do not sign in separately.
-4. In [GitHub Actions repository secrets](https://github.com/rodriguezdiego326-max/the-way-app/settings/secrets/actions), create temporary encrypted secret **SOLAPATH_STAGING_EXPIRY_CONFIG**. Fill the exact JSON template below with the staging publishable key, actual confirmed synthetic email, its fresh password, and the **real UTC time of the settings inspection**. Enter passwords in GitHub's protected UI only, never in ChatGPT, source code, logs, workflow inputs or screenshots. All four preflight booleans must represent actual observations.
+3. Open [staging Authentication Users](https://supabase.com/dashboard/project/axlfbhiedcrefyffmfvs/auth/users), select **Add user → Create new user**, check **Auto confirm**, and create **one** confirmed disposable account. Use a fresh address matching `solapath-qualification-<8 to 80 lowercase letters, digits or hyphens>@example.invalid`. Use a fresh random **20–256-character** password. Do not send an invitation, signup email or OTP, add a phone number, enroll MFA, add a profile/household, or grant an App Owner role. Do not sign in separately.
+4. In [GitHub Actions repository secrets](https://github.com/rodriguezdiego326-max/the-way-app/settings/secrets/actions), create temporary encrypted secret **SOLAPATH_STAGING_EXPIRY_CONFIG**. Fill the exact JSON template below with publishableKey left null (the runner pins the V2 public key), actual confirmed synthetic email, its fresh password, and the **real UTC time of the settings inspection**. Enter passwords in GitHub's protected UI only, never in ChatGPT, source code, logs, workflow inputs or screenshots. All four preflight booleans must represent actual observations.
 
 Unfilled template (not a working credential):
 
 ```
 {
-  "projectRef": "ovtkhdsvbkvqjbkujrqw",
-  "origin": "https://ovtkhdsvbkvqjbkujrqw.supabase.co",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "origin": "https://axlfbhiedcrefyffmfvs.supabase.co",
   "functionSlug": "subscription-staging-api",
-  "publishableKey": "REPLACE_WITH_STAGING_SB_PUBLISHABLE_KEY",
+  "publishableKey": null,
   "preflight": {
     "checkedAt": "REPLACE_WITH_ACTUAL_UTC_INSPECTION_TIME",
     "securityNotificationsOff": true,

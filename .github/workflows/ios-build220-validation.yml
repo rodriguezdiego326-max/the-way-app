@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: solapath-staging-auth-ovtkhdsvbkvqjbkujrqw
+      group: solapath-staging-auth-axlfbhiedcrefyffmfvs
       cancel-in-progress: false
     steps:
       - name: Check out the exact reviewed dispatch commit
@@ -120,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
-      group: solapath-staging-auth-ovtkhdsvbkvqjbkujrqw
+      group: solapath-staging-auth-axlfbhiedcrefyffmfvs
       cancel-in-progress: false
     steps:
       - name: Check out the exact reviewed dispatch commit
@@ -168,7 +168,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
-      group: solapath-staging-auth-ovtkhdsvbkvqjbkujrqw
+      group: solapath-staging-auth-axlfbhiedcrefyffmfvs
       cancel-in-progress: false
     env:
       SOLAPATH_RUN_STAGING_SESSION_BOUNDARIES: ${{ inputs.run_staging_session_boundaries }}

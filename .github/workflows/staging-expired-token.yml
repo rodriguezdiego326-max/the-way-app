@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 105
     concurrency:
-      group: solapath-staging-auth-ovtkhdsvbkvqjbkujrqw
+      group: solapath-staging-auth-axlfbhiedcrefyffmfvs
       cancel-in-progress: false
     steps:
       - name: Check out only the exact reviewed workflow commit

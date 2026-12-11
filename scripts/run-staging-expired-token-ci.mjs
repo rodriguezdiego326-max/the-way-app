@@ -9,13 +9,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { collectExpiryChecks } from './expired-bearer-evidence.mjs';
 
-export const PROJECT_REF = 'ovtkhdsvbkvqjbkujrqw';
+export const PROJECT_REF = 'axlfbhiedcrefyffmfvs';
 export const ORIGIN = 'https://' + PROJECT_REF + '.supabase.co';
 export const FUNCTION = 'subscription-staging-api';
 // This Supabase publishable key is explicitly low-privilege and safe for source/CI.
 // It is pinned to the isolated project so a typo in a private JSON field cannot
 // redirect requests or block genuine Auth expiry qualification.
-export const STAGING_PUBLISHABLE_KEY = "sb_publishable_TZfLn_0dQ4aX6-hseyqbPg_8lI6ZVB9";
+export const STAGING_PUBLISHABLE_KEY = "sb_publishable_rVptZZo2hNlePFhBD5PFOg_HiKGD2sc";
 const REPOSITORY = 'rodriguezdiego326-max/the-way-app';
 const BRANCH = 'refs/heads/codex/ios-subscription-release-integration';
 const JOB = 'manual-expired-token';
@@ -27,7 +27,7 @@ const DEADBAND_MS = 65000; // Exceeds PostgREST’s 30-second clock tolerance.
  // isolated staging project's Auth Hooks, seven security email toggles, TOTP
  // and SMS on December 11. It expires within 24 hours and never asserts
  // settings for another project or in a later unreviewed run.
-const INDEPENDENT_AUTH_PREFLIGHT_AT_UTC = '2026-12-11T19:51:21.556Z';
+const INDEPENDENT_AUTH_PREFLIGHT_AT_UTC = '2026-12-11T22:34:18.175Z';
 const ALLOWED_PATHS = new Set([
   '/auth/v1/token?grant_type=password',
   '/auth/v1/user',
@@ -64,7 +64,7 @@ export function validateConfig(raw, nowMs = Date.now()) {
   // All four original boolean guards still MUST be true in the secret.
   const userPreflightAt = Date.parse(data.preflight.checkedAt);
   const independentPreflightAt = Date.parse(INDEPENDENT_AUTH_PREFLIGHT_AT_UTC);
-  const isFresh = checked => Number.isFinite(checked) &&
+  const isFresh = checked => Number.isFinite(checked) && checked >= independentPreflightAt &&
     checked <= nowMs + 300000 && nowMs - checked < 86400000;
   guard((isFresh(userPreflightAt) || isFresh(independentPreflightAt)) &&
     ['securityNotificationsOff','authHooksAbsent','totpEnabled','smsDisabled']

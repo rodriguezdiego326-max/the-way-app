@@ -14,7 +14,7 @@ export function assemble() {
     .replace('npm:@supabase/supabase-js@2"', 'npm:@supabase/supabase-js@2.57.4"')
     .replace('Deno.serve(async (req: Request) => {','export async function handle(req: Request) {')
     .replace('Deno.serve(async (req) => {','export async function handle(req: Request) {')
-    .replace('  const token =',`  if (Deno.env.get('SUPABASE_URL') !== 'https://ovtkhdsvbkvqjbkujrqw.supabase.co') {
+    .replace('  const token =',`  if (Deno.env.get('SUPABASE_URL') !== 'https://axlfbhiedcrefyffmfvs.supabase.co') {
     return json({ok:false,error:"unavailable"},503);
   }
 
@@ -27,7 +27,7 @@ export function assemble() {
 
     const appVersion =`)
     .replace(/\}\);\s*$/,'}\nDeno.serve(handle);\n');
-  for(const part of ['export async function handle','Deno.serve(handle)','!await verifyActive','ovtkhdsvbkvqjbkujrqw','app_metadata?.solapath_fixture']) assert.ok(handler.includes(part));
+  for(const part of ['export async function handle','Deno.serve(handle)','!await verifyActive','axlfbhiedcrefyffmfvs','app_metadata?.solapath_fixture']) assert.ok(handler.includes(part));
   return {
     'delete-account':{'index.ts':handler,'verify-active.ts':read('verify-active.ts')},
     'staging-deletion-rehearsal':{'index.ts':read('launcher.ts'),'exercise.ts':read('exercise.ts'),'households.ts':read('households.ts')},

@@ -17,7 +17,7 @@ export function configuration(env) {
   requireSafe(env.CM_BRANCH === 'codex/ios-subscription-release-integration' &&
     env.BUNDLE_ID === 'com.rfgforge.solapath.staging' &&
     env.SOLAPATH_STAGING_PROJECT === STAGING_REF &&
-    STAGING_REF === 'ovtkhdsvbkvqjbkujrqw', 'Wrong staging identity');
+    STAGING_REF === 'axlfbhiedcrefyffmfvs', 'Wrong staging identity');
   requireSafe(!Object.keys(env).some(name => /^(VITE_|SUPABASE_)/.test(name)),
     'Rejecting shared client or server settings');
   const key = env.SOLAPATH_STAGING_PUBLISHABLE_KEY;

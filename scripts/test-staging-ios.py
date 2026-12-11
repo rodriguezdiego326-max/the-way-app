@@ -18,7 +18,7 @@ bundle = native.BUNDLE
 team = "TEST000000"
 app = team + "." + bundle
 now = datetime(2026, 8, 2, tzinfo=timezone.utc)
-common = dict(BUNDLE_ID=bundle, SOLAPATH_STAGING_PROJECT="ovtkhdsvbkvqjbkujrqw",
+common = dict(BUNDLE_ID=bundle, SOLAPATH_STAGING_PROJECT="axlfbhiedcrefyffmfvs",
               EXPECTED_MARKETING_VERSION="0.3.1")
 options = {"testFlightInternalTestingOnly": True, "method": "app-store-connect",
            "teamID": team, "provisioningProfiles": {bundle: "fixture"}}

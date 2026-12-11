@@ -30,7 +30,7 @@ def require(ok, reason):
 
 def checks(env, simulator=False):
     require(env.get("BUNDLE_ID") == BUNDLE
-            and env.get("SOLAPATH_STAGING_PROJECT") == "ovtkhdsvbkvqjbkujrqw"
+            and env.get("SOLAPATH_STAGING_PROJECT") == "axlfbhiedcrefyffmfvs"
             and env.get("EXPECTED_MARKETING_VERSION") == "0.3.1"
             and not env.get("CM_TAG") and not env.get("CM_PULL_REQUEST_NUMBER"),
             "Wrong workflow context")

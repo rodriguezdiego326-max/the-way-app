@@ -17,7 +17,7 @@ export function consistentReceipt(raw, runId, sourceCommit) {
     // Require the runner's exact serialized form, including key order. This rejects
     // duplicate JSON keys, extra fields, raw provider text and edited summaries.
     const expected = {
-      schemaVersion:2, projectRef:'ovtkhdsvbkvqjbkujrqw', functionSlug:'subscription-staging-api',
+      schemaVersion:2, projectRef:'axlfbhiedcrefyffmfvs', functionSlug:'subscription-staging-api',
       scope:'genuine_unmodified_expired_bearer_staging_only', runId, sourceCommit, status:'passed',
       cases:[
         {name:'server_verified_real_user_before_expiry',pass:true,httpStatus:200,layer:'auth'},

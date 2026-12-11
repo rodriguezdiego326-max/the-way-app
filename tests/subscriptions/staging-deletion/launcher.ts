@@ -8,7 +8,7 @@ const issuer='https://token.actions.githubusercontent.com';
 const keys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'));
 const repo='rodriguezdiego326-max/the-way-app';
 const ref='refs/heads/codex/ios-subscription-release-integration';
-const base='https://ovtkhdsvbkvqjbkujrqw.supabase.co';
+const base='https://axlfbhiedcrefyffmfvs.supabase.co';
 const audience='solapath-staging-deletion-v1';
 const respond=(out:unknown,status:number)=>Response.json(out,{status,headers:{'Cache-Control':'no-store'}});
 Deno.serve(async (req:Request)=>{

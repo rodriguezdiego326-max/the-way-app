@@ -1,5 +1,5 @@
 /** Staging-only boot guard. This file is never an activation mechanism. */
-export const stagingOrigin = 'https://ovtkhdsvbkvqjbkujrqw.supabase.co';
+export const stagingOrigin = 'https://axlfbhiedcrefyffmfvs.supabase.co';
 export const disabledFlags = Object.freeze([
   'SOLAPATH_BILLING_RELEASE_APPROVED',
   'SOLAPATH_PRODUCTION_BILLING_ENABLED',

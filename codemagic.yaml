@@ -177,7 +177,7 @@ workflows:
         - solapath_staging_ios_client
       vars:
         BUNDLE_ID: com.rfgforge.solapath.staging
-        SOLAPATH_STAGING_PROJECT: ovtkhdsvbkvqjbkujrqw
+        SOLAPATH_STAGING_PROJECT: axlfbhiedcrefyffmfvs
         EXPECTED_MARKETING_VERSION: "0.3.1"
       node: "22"
       xcode: latest

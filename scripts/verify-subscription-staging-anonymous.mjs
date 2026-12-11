@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
-export const STAGING_REF = 'ovtkhdsvbkvqjbkujrqw';
+export const STAGING_REF = 'axlfbhiedcrefyffmfvs';
 const ORIGIN = `https://${STAGING_REF}.supabase.co`;
 const SYNTHETIC_ID = '71000000-0000-4000-8000-000000000099';
 const READ_TABLES = ['profiles', 'family_profiles', 'family_members', 'family_walks',

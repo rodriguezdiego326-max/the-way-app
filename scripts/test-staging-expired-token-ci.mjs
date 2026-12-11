@@ -12,7 +12,7 @@ import { PROJECT_REF, ORIGIN, FUNCTION, STAGING_PUBLISHABLE_KEY, validateConfig,
 const SHA = 'a'.repeat(40);
 const ID = '71000000-0000-4000-8000-000000000001';
 const SESSION = '71000000-0000-4000-8000-000000000002';
-const NOW = Date.UTC(2026,11,11,10);
+const NOW = Date.UTC(2026,11,13,10);
 const token = (expiresIn = 1200, patch = {}) =>
   [Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url'),
    Buffer.from(JSON.stringify({iss:ORIGIN+'/auth/v1',role:'authenticated',
@@ -56,7 +56,7 @@ test('public API key is pinned to the isolated staging project rather than copie
 });
 
 test('fresh independently inspected staging preflight may replace malformed secret time, never false security switches', () => {
-  const duringVerifiedWindow=Date.UTC(2026,11,11,20,0,0);
+  const duringVerifiedWindow=Date.UTC(2026,11,11,23,0,0);
   const stale=config();
   stale.preflight.checkedAt='REPLACE_WITH_ACTUAL_UTC_TIME';
   assert.equal(validateConfig(JSON.stringify(stale),duringVerifiedWindow).projectRef,PROJECT_REF);

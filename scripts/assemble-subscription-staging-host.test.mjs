@@ -17,7 +17,7 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 
 test('staging identity mismatch stops after only the provider identity read', () => {
   for (const url of [undefined, 'https://tmdozaxdvammarxsxjai.supabase.co', stagingOrigin + '/',
-    'http://ovtkhdsvbkvqjbkujrqw.supabase.co', stagingOrigin + '?extra=true']) {
+    'http://axlfbhiedcrefyffmfvs.supabase.co', stagingOrigin + '?extra=true']) {
     const reads = [];
     assert.throws(() => createStagingEnvironment({get: name => { reads.push(name); return url; }}), /staging_project_mismatch/);
     assert.deepEqual(reads, ['SUPABASE_URL']);
@@ -83,7 +83,7 @@ test('staged candidate transform is explicit, gate is byte-identical, and packag
   assert.equal(files.has('candidate/worker.ts'), false);
   assert.equal(files.has('candidate/notifications.ts'), false);
   assert.equal(manifest.verifyJwt, true);
-  assert.equal(manifest.projectRef, 'ovtkhdsvbkvqjbkujrqw');
+  assert.equal(manifest.projectRef, 'axlfbhiedcrefyffmfvs');
   assert.equal(manifest.entrypoint, 'index.ts');
   assert.equal(manifest.dependencyLock.frozen, true);
   assert.equal(manifest.dependencyLock.sha256, hash(files.get('deno.lock')));

@@ -17,14 +17,14 @@ const EMAIL = 'solapath-qualification-ci-offline-test@example.invalid';
 const OWNER_EMAIL = 'solapath-qualification-second-owner@example.invalid';
 const KEY = 'sb_publishable_ci_offline_only_canary';
 function configuration() {
-  return { projectRef: 'ovtkhdsvbkvqjbkujrqw', origin: 'https://ovtkhdsvbkvqjbkujrqw.supabase.co',
+  return { projectRef: 'axlfbhiedcrefyffmfvs', origin: 'https://axlfbhiedcrefyffmfvs.supabase.co',
     functionSlug: 'subscription-staging-api', publishableKey: KEY,
     preflight: { checkedAt: NOW.toISOString(), securityNotificationsOff: true,
       authHooksAbsent: true, totpEnabled: true, smsDisabled: true },
     accounts: { ordinary: { email: EMAIL, password: PASSWORD } } };
 }
 function report(phase) {
-  return { projectRef: 'ovtkhdsvbkvqjbkujrqw', functionSlug: 'subscription-staging-api',
+  return { projectRef: 'axlfbhiedcrefyffmfvs', functionSlug: 'subscription-staging-api',
     phase, accountKind: 'ordinary', scope: 'genuine_auth_and_disabled_candidate_only',
     ...(phase === 'mfa' ? { enrollmentExceededDefaultLimit: false } : {}),
     fullStageAQualified: false, appleLifecycleQualified: false, fullAppDeletionQualified: false,

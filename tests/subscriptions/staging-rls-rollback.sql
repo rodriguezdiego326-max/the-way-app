@@ -1,5 +1,5 @@
 -- DB-ONLY synthetic policy test. Run only on the fresh reviewed staging target
--- (project_id=ovtkhdsvbkvqjbkujrqw) or the contained disposable CI database.
+-- (project_id=axlfbhiedcrefyffmfvs) or the contained disposable CI database.
 -- The caller, not current_database(), must bind the exact project identity.
 -- Stop on the first SQL error (psql -X -v ON_ERROR_STOP=1, or an API that
 -- rejects the entire batch). Never accept a final PASS after any SQL error;

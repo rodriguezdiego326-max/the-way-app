@@ -7,7 +7,7 @@ import {configuration, checkKey, checkBytes, restrictedFetch, origin} from './bu
 const key = 'sb_publishable_' + 'fixture'.repeat(5);
 const config = {
   CM_BRANCH: 'codex/ios-subscription-release-integration', BUNDLE_ID: 'com.rfgforge.solapath.staging',
-  SOLAPATH_STAGING_PROJECT: 'ovtkhdsvbkvqjbkujrqw', SOLAPATH_STAGING_PUBLISHABLE_KEY: key,
+  SOLAPATH_STAGING_PROJECT: 'axlfbhiedcrefyffmfvs', SOLAPATH_STAGING_PUBLISHABLE_KEY: key,
 };
 const fixture = {email: 'test-deletion@example.invalid', app_metadata: {solapath_fixture: 'deletion-v1'}};
 const post = data => ({method:'POST', body:JSON.stringify(data)});

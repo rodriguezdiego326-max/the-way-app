@@ -61,7 +61,7 @@ jobs:
         if: matrix.bundle == 'com.rfgforge.solapath.staging'
         env:
           BUNDLE_ID: ${{ matrix.bundle }}
-          SOLAPATH_STAGING_PROJECT: ovtkhdsvbkvqjbkujrqw
+          SOLAPATH_STAGING_PROJECT: axlfbhiedcrefyffmfvs
           EXPECTED_MARKETING_VERSION: '0.3.1'
         run: |
           set -euo pipefail
