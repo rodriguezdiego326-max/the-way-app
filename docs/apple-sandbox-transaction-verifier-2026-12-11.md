@@ -75,6 +75,7 @@ The owner reported these results from the original SOLAPATH TestFlight testing s
 | --- | --- | --- |
 | Refresh purchases | `No verified current or unfinished sandbox purchases found.` | No eligible current/unfinished sample returned; not a live transaction verification pass |
 | Restore Purchases | `Apple could not complete this action. Diagnostic: apple_restore_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:21` | Apple restore failed; live transaction verification remains blocked |
+| Verify Apple test environment | `Apple could not complete this action. Diagnostic: apple_sandbox_refresh_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:14` | AppTransaction refresh failed; sandbox verification did not pass |
 
 In the inspected native implementation, Restore Purchases calls `AppStore.sync()` before collecting current/unfinished transactions. The `restore_system` diagnostic identifies a StoreKit system error in that restore path. Transaction enumeration does not throw this StoreKit system error. The JavaScript client invokes the Supabase verifier only after the native restore call succeeds and returns a signed transaction. This result therefore locates the reported failure before transaction submission to the verifier.
 
@@ -82,7 +83,43 @@ At `2026-12-11T21:28:00.221573Z` (3:28 p.m. Central), read-only database queries
 
 Apple's [AppStore.sync documentation](https://developer.apple.com/documentation/storekit/appstore/sync()) describes synchronization with the App Store and an authentication prompt triggered by an explicit restore action. No public Apple definition for internal code `SKInternalErrorDomain:21` was found in the documentation/search checked for this investigation. The numeric code alone does not establish a credential, network, account, or Apple service root cause.
 
-The next check is the device's account configuration: whether a Sandbox Apple Account is signed in under Developer settings, and whether Media & Purchases is signed in. [Apple's current TestFlight sandbox instructions](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox) distinguish TestFlight's automatic sandbox environment from explicitly using a Sandbox Apple Account and its test controls. No device account state is assumed from this diagnostic. The installed TestFlight build number has not been reconfirmed during this follow-up.
+The owner subsequently confirmed **Media & Purchases is signed in**, because the menu offers Sign Out / View Account. The owner reported **Developer Mode missing** under Settings → Privacy & Security. The supplied screenshots before that check show the Apple Developer application's settings, not the system developer tools; they do not establish any Sandbox Apple Account sign-in state. No account sign-out, history reset, or Developer Mode change was requested or performed.
+
+[Apple's TestFlight sandbox documentation](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox) states that TestFlight purchases automatically use sandbox. Explicit Sandbox Apple Account controls are a separate setup. [Developer Mode documentation](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) states that TestFlight installation does not require Developer Mode. A missing developer menu is not evidence that this TestFlight build runs production purchases, and it does not establish the cause of error 14. The installed TestFlight build number and current iOS version have not been reconfirmed during this follow-up.
+
+The user then explicitly selected Verify Apple test environment once and reported the error 14 diagnostic above. In the inspected native code, the `sandbox_refresh` stage is set immediately before calling `AppTransaction.refresh()` when `AppTransaction.shared` throws or returns an unverified result. The diagnostic establishes a StoreKit system error in refresh; it does not distinguish which of those two earlier conditions occurred. The native function does not call the Supabase transaction verifier. The client keeps ordinary sandbox checkout locked when this check fails.
+
+The implementation follows [Apple's documented AppTransaction.refresh flow](https://developer.apple.com/documentation/storekit/apptransaction/refresh()): call from an explicit user action after shared fails or is unverified. No public meaning for internal code `SKInternalErrorDomain:14` was established in this investigation. Do not map it to the similarly numbered `SKErrorDomain` enumeration or assert an account, network, configuration, or Apple service root cause without further evidence.
+
+At `2026-12-11T22:30:07.584453Z` (4:30 p.m. Central), the database still contained **0** sandbox transactions and **1** verified notification receipt. The owner-verifier log query from `22:15:00Z` through `22:30:07Z` returned no matching entries. No new live transaction verification pass is claimed.
+
+## Existing Apple support route
+
+Apple DTS's December 10, 2026 email for **Case-ID 24014448** acknowledges the separate StoreKit report **FB25926960** and directs status checks to Resolution in Feedback Assistant. The preceding December 9 response explicitly separates StoreKit failures from the notification issue. The earlier support correspondence describes a standalone native reproduction without Capacitor or backend services; that sample was not rerun during this follow-up.
+
+**FB25926960** is the current StoreKit follow-up destination identified from the correspondence. **FB25926088** concerns sandbox notification URL discovery, while **FB25797217** is an earlier cross-referenced report. These identifiers must not be treated as interchangeable.
+
+No new message has been sent to Apple by this follow-up. The live Resolution contents of Feedback Assistant have not yet been checked.
+
+## Prepared Apple follow-up — not submitted
+
+Subject: SOLAPATH StoreKit failures persist after verified sandbox notification delivery
+
+Follow-up for FB25926960; related DTS Case-ID 24014448.
+
+On December 11, 2026, the original SOLAPATH TestFlight app (`com.rfgforge.solapath`, Apple app ID `6803636196`) still produced these results after explicit owner actions:
+
+- Refresh purchases: no verified current or unfinished sandbox purchases found.
+- Restore Purchases, which calls AppStore.sync(): `apple_restore_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:21`.
+- Verify Apple test environment, whose fallback calls AppTransaction.refresh(): `apple_sandbox_refresh_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:14`.
+
+Media & Purchases is signed in. Developer Mode is not listed in Settings → Privacy & Security on the test device. A separate Sandbox Apple Account state has not been established. The currently installed build number and iOS version have not been reconfirmed for this follow-up.
+
+Separately, App Store Server Notifications sandbox TEST delivery now succeeds. Apple reported SUCCESS, Supabase returned HTTP 200, and the receiver verified and stored the matching TEST notification on December 11 at 20:23:39 UTC. The previous notification HTTP rejection was corrected in the receiver's runtime compatibility layer. Full Apple signature, certificate-chain, OCSP, application-identity, and Sandbox validation remain enabled.
+
+The device errors above occur before a signed purchase transaction can be sent to our verifier. Our sandbox transaction ledger remains empty at 22:30:07 UTC. No new purchase was initiated during these checks, and no production checkout or membership entitlement was changed.
+
+The earlier standalone native reproduction remains described in the existing report; it was not rerun for this update. Please review the unresolved StoreKit app-transaction and restore failures, clarify the internal error meanings if possible, and advise which additional device diagnostics are needed. We are preserving the verification gates while awaiting a supported resolution.
 
 An authenticated, real Apple-signed transaction must still produce a successful verifier response and a matching durable sandbox record before this milestone can be marked complete. No repeat purchase, history reset, authentication bypass, or checkout change was performed to work around the restore error. Existing evidence is preserved.
 
