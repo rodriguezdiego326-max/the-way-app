@@ -2,7 +2,7 @@
 
 **BLOCKED.** [Run 12](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382) recorded two positive controls and an unexplained Auth 403. The previous runner stopped before Edge and RPC. Its [receipt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382/artifacts/16569455475) cannot prove expiry. V2 has offline coverage only.
 
-The isolated branch cannot run the genuine job. Keep dispatch and integration on hold until separately authorized. Integration pushes can launch workflows. First review only the prior disposable staging account `solapath-qualification-expiry-a03-dec11@example.invalid` and temporary secret `SOLAPATH_STAGING_EXPIRY_CONFIG` for manual cleanup. Neither has been verified removed.
+The isolated branch cannot run the genuine job. Keep dispatch and integration on hold until separately authorized. Integration pushes can launch workflows. On December 11 the owner confirmed cleanup of both Run 12 resources. The repository secret list independently confirmed SOLAPATH_STAGING_EXPIRY_CONFIG was absent. Staging access was unavailable for independent account and session verification. Check the exact project before creating any fixture.
 
 ## Fixed staging-only scope
 
@@ -59,6 +59,10 @@ The runner requires a preflight younger than 24 hours from the input or pinned i
 | PostgREST | 401 with PGRST303 or legacy PGRST301 and exact JWT expired message |
 
 [Supabase Auth](https://github.com/supabase/auth/blob/3272cc4d3e9abbacc11c7699ecaa76ca0015119f/internal/api/auth.go#L138) wraps parse and verification failures in the same forbidden error. [PostgREST](https://github.com/PostgREST/postgrest/blob/0cbd275cb55fa5d329e5e20ed1da05f9e3664bcf/src/library/PostgREST/Error.hs#L651-L664) distinguishes the claim failure in its message and [allows 30 seconds of skew](https://github.com/PostgREST/postgrest/blob/0cbd275cb55fa5d329e5e20ed1da05f9e3664bcf/src/library/PostgREST/Auth/Jwt.hs). These are upstream references. Hosted versions and the Edge JWT_EXPIRED fixture remain unconfirmed. If Edge only returns Invalid JWT or unauthorized, retain BLOCKED pending independent sanitized provider evidence. Never disable gateway verification. Reconcile the reviewed request paths, unchanged billing flags, and cleanup separately before updating the scenario register.
+
+## Offline receipt review
+
+Download the original artifact from the intended manual run. Obtain the run ID and reviewed 40-character commit SHA independently from GitHub. From the repository root run `node scripts/check-staging-expiry-receipt.mjs receipt.json RUN_ID COMMIT_SHA` on the unedited extracted file. A nonzero exit blocks review. The checker accepts only the exact runner serialization. A consistent file alone cannot authenticate its origin or prove live behavior. Check the run attempt, job execution, artifact provenance and timestamp against GitHub and reconcile cleanup separately.
 
 ## A-14 secure follow-up, separate from this workflow
 

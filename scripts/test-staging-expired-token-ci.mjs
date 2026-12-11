@@ -1,5 +1,6 @@
 // Offline mocks only: none of the synthetic JWTs or 401s below qualifies hosted Auth.
 import test from 'node:test';
+import { consistentReceipt } from './check-staging-expiry-receipt.mjs';
 import './test-expired-bearer-evidence.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -152,6 +153,20 @@ test('offline simulated run uses only fixed HTTP routes, never refreshes or leak
   assert.equal(report.includes(bearer),false);
   assert.equal(report.includes(ID),false);
   assert.equal(JSON.parse(report).status,'passed');
+  assert.equal(consistentReceipt(report,env.GITHUB_RUN_ID,SHA),true);
+  assert.equal(consistentReceipt(report,'98765',SHA),false);
+  assert.equal(consistentReceipt(report,env.GITHUB_RUN_ID,'b'.repeat(40)),false);
+  for (const mutate of [
+    r => r.cases.pop(), r => r.cases.reverse(), r => r.cases.push(r.cases[0]),
+    r => r.cases[2].reason = 'unclassified_denial', r => r.cases[3].httpStatus = 200,
+    r => r.cases[4].pass = false, r => r.cases[0].raw = 'private sentinel',
+    r => r.fullA03Qualified = true, r => r.dashboardUserDeletionVerified = true,
+    r => r.projectRef = 'different', r => r.expiryMarginMs = 4000,
+  ]) {
+    const edited = JSON.parse(report);
+    mutate(edited);
+    assert.equal(consistentReceipt(JSON.stringify(edited,null,2)+'\n',env.GITHUB_RUN_ID,SHA),false);
+  }
 });
 
 // Exercise the complete runner and the on-disk receipt with one faulty layer at a time.
@@ -207,6 +222,7 @@ for (const [label,index,fault,reason] of [
     assert.ok(!raw.includes(value));
   }
   assert.deepEqual(JSON.parse(raw),report);
+  assert.equal(consistentReceipt(raw,env.GITHUB_RUN_ID,SHA),index < 0);
   assert.equal(report.schemaVersion,2);
   assert.equal(report.status,index < 0 ? 'passed' : 'blocked');
   assert.equal(report.genuineExpiredBearerQualified,index < 0);
