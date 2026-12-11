@@ -16,6 +16,10 @@ Work on codex/ios-subscription-release-integration prepares and validates the ca
 
 The latest [staging read-only guard test](staging-a03-a14-readonly-guards.sql) passed four bounded checks against deployed database functions: nonexistent session denied, synthetic AAL1/AAL2 metadata unable to grant App Owner privileges or bypass active-session protection, and source-verified self-approval/independent-check safeguards. The [evidence and outstanding genuine-Auth prerequisites](evidence/A03-A14-BOUNDARY-2026-12-11.md) distinguish simulated database claims from real Supabase-issued expired JWTs and MFA-authenticated App Owner/reviewer calls. **Full A-03 and A-14 remain NOT QUALIFIED; the hosted total remains 7/37.** No Auth user, privileged role, eligibility, billing activation or production change was created.
 
+### December 11 genuine JWT expiry test path — prepared, not executed
+
+The [staging expiry handoff](STAGING-EXPIRY-SETUP.md), [manual-only expiry workflow](../../.github/workflows/staging-expired-token.yml), and [fixed-endpoint credential guard source](../../scripts/run-staging-expired-token-ci.mjs) are prepared. The [first offline validation run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48756153254) passed all **six mocked guard tests**; the real Auth job was skipped. These tests cannot prove genuine token expiry and add no hosted matrix PASS. The live workflow requires a fresh confirmed synthetic staging user and a temporary GitHub Actions secret, entered through supported UI; neither currently exists. No AuthAdmin bypass, forged JWT, public privileged endpoint, or production TTL change was made. **Full A-03 and A-14 remain unqualified and the count remains 7/37.**
+
 ## Evidence and its scope
 
 | Evidence | Verified scope | Limitation |
