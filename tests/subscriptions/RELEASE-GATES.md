@@ -4,6 +4,14 @@
 
 Work on codex/ios-subscription-release-integration prepares and validates the candidate. It does not activate production billing, premium enforcement, commercial content restrictions, a worker schedule, or an Apple production receiver URL. Both native checkout compile flags remain false. Preserve existing customer access while these gates remain open.
 
+## December 11 evidence reconciliation — session/ban and Apple filing
+
+[Run #168](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48750230619) passed the bounded hosted A/B pairing and temporary-ban regression on staging project `ovtkhdsvbkvqjbkujrqw`. Independent correct/crossed session pairs returned `true,true,false,false` with two genuine Auth sessions; all four ban/unbanned-peer checks passed. [The reconciled staging receipt](evidence/STAGING-SESSION-BOUNDARIES-2026-12-11.md) records exact run/source, sanitized artifacts, fixed deadline, independent pairing, runner cleanup and database cleanup. A fresh database read at `2026-12-11T09:15:25.080163Z` found zero synthetic Auth users, identities, sessions, refresh tokens, MFA, admin, household, and storage fixtures; all three billing candidate controls and the billing release gate remained false. The user confirms removing the temporary GitHub secret, but the connected GitHub API cannot independently inspect secrets.
+
+**Case-level A-03 progress is not a full scenario PASS.** The runner explicitly reports `fullA03Qualified=false`; the overall count remains **7 of 37** verified complete matrix rows, with 30 rows still open. Genuine expired-token/gateway behavior and real App Owner privileges require additional checks. This does not authorize positive Stage B or Apple Stage C tests or production activation.
+
+**Apple update:** A December 10 Apple DTS reply acknowledged separate StoreKit report **FB25926960**, filed following the request to separate StoreKit errors from the notifications issue. The earlier StoreKit **FB25797217** and notifications **FB25926088** remain distinct existing reports. See [the dated filing addendum](APPLE-DIAGNOSTIC-STATUS-2026-12-09.md#december-11-filing-status-addendum-supersedes-the-two-report-inventory). Apple's acknowledgement does not establish error resolution or new signed purchase/notification receipts. The newer Feedback Assistant attachment inventory has not been independently inspected.
+
 ## Evidence and its scope
 
 | Evidence | Verified scope | Limitation |
