@@ -26,6 +26,11 @@ on:
         type: boolean
         required: false
         default: false
+      run_staging_session_boundaries:
+        description: 'Prepare two disposable staging sessions, then check the operator-applied ban and unaffected second account'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -35,7 +40,8 @@ jobs:
       github.ref == 'refs/heads/codex/ios-subscription-release-integration' &&
       github.repository == 'rodriguezdiego326-max/the-way-app' &&
       inputs.run_staging_auth == true &&
-      inputs.reset_staging_auth_sessions != true
+      inputs.reset_staging_auth_sessions != true &&
+      inputs.run_staging_session_boundaries != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -109,7 +115,8 @@ jobs:
       github.ref == 'refs/heads/codex/ios-subscription-release-integration' &&
       github.repository == 'rodriguezdiego326-max/the-way-app' &&
       inputs.reset_staging_auth_sessions == true &&
-      inputs.run_staging_auth == false
+      inputs.run_staging_auth == false &&
+      inputs.run_staging_session_boundaries != true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -148,6 +155,78 @@ jobs:
           path: |
             ${{ runner.temp }}/solapath-staging-auth-session-reset-evidence/run-summary.json
             ${{ runner.temp }}/solapath-staging-auth-session-reset-evidence/cleanup.json
+          if-no-files-found: error
+          retention-days: 7
+  manual-staging-session-boundaries:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/codex/ios-subscription-release-integration' &&
+      github.repository == 'rodriguezdiego326-max/the-way-app' &&
+      inputs.run_staging_session_boundaries == true &&
+      inputs.run_staging_auth == false &&
+      inputs.reset_staging_auth_sessions == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: solapath-staging-auth-ovtkhdsvbkvqjbkujrqw
+      cancel-in-progress: false
+    env:
+      SOLAPATH_RUN_STAGING_SESSION_BOUNDARIES: ${{ inputs.run_staging_session_boundaries }}
+      SOLAPATH_RUN_STAGING_AUTH: ${{ inputs.run_staging_auth }}
+      SOLAPATH_RESET_STAGING_AUTH_SESSIONS: ${{ inputs.reset_staging_auth_sessions }}
+      SOLAPATH_AUTH_WORKFLOW_SHA: ${{ github.workflow_sha }}
+    steps:
+      - name: Check out the exact reviewed dispatch commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install pinned client dependencies before exposing the test secret
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify session, credential and report guards without network requests
+        run: node --test scripts/test-subscription-staging-session-ci.mjs scripts/test-subscription-staging-auth.mjs scripts/test-subscription-staging-auth-ci.mjs
+      - name: Prepare only the two disposable staging sessions
+        env:
+          SOLAPATH_STAGING_SESSION_CONFIG_JSON: ${{ secrets.SOLAPATH_STAGING_SESSION_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          node scripts/run-subscription-staging-session-ci.mjs prepare
+      - name: Publish sanitized readiness for the bounded operator checks
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: staging-session-readiness-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/solapath-staging-session-evidence/readiness.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check the bounded operator-applied ban and unaffected second account
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          node scripts/run-subscription-staging-session-ci.mjs check-ban
+      - name: Always remove private runner credentials and session state
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          node scripts/run-subscription-staging-session-ci.mjs cleanup
+      - name: Preserve only sanitized session and cleanup receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: staging-session-boundaries-sanitized-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/solapath-staging-session-evidence/readiness.json
+            ${{ runner.temp }}/solapath-staging-session-evidence/preparation.json
+            ${{ runner.temp }}/solapath-staging-session-evidence/ban.json
+            ${{ runner.temp }}/solapath-staging-session-evidence/cleanup.json
           if-no-files-found: error
           retention-days: 7
   isolated-security:
