@@ -263,9 +263,9 @@ workflows:
           set -eu
           test "$CM_BRANCH" = "codex/ios-subscription-hosted-sandbox-notifications"
           env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY npm ci --ignore-scripts
-      - name: Verify notification request regression
+      - name: Verify notification request and receiver security regressions
         script: |
-          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY node --test scripts/test-apple-sandbox-notification-delivery.test.mjs
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY node --test tests/subscriptions/*.test.mjs scripts/test-apple-sandbox.mjs scripts/test-probe-apple-sandbox-api.mjs scripts/test-apple-sandbox-notification-delivery.test.mjs
       - name: Request one sandbox TEST notification and check Apple delivery status
         script: |
           set +x

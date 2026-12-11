@@ -15,6 +15,7 @@ const verifier=new SignedDataVerifier([root],true,Environment.SANDBOX,'com.rfgfo
 const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
 Deno.serve(makeSandboxTestReceiver({
  now:Date.now,
+ log:event=>console.info(JSON.stringify(event)),
  verify:async jws=>await verifier.verifyAndDecodeNotification(jws) as unknown as Record<string,unknown>,
  record:async receipt=>{
   const {data,error}=await db.rpc('record_apple_sandbox_test_receipt',{p_id:receipt.notificationId,p_hash:receipt.payloadHash,p_signed:receipt.signedAt});
