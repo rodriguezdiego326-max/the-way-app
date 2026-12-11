@@ -53,6 +53,19 @@ test('public API key is pinned to the isolated staging project rather than copie
   }
 });
 
+test('fresh independently inspected staging preflight may replace malformed secret time, never false security switches', () => {
+  const duringVerifiedWindow=Date.UTC(2026,11,11,20,0,0);
+  const stale=config();
+  stale.preflight.checkedAt='REPLACE_WITH_ACTUAL_UTC_TIME';
+  assert.equal(validateConfig(JSON.stringify(stale),duringVerifiedWindow).projectRef,PROJECT_REF);
+  for(const setting of ['securityNotificationsOff','authHooksAbsent','totpEnabled','smsDisabled']){
+    const bad=config();bad.preflight.checkedAt='REPLACE_WITH_ACTUAL_UTC_TIME';
+    bad.preflight[setting]=false;
+    assert.throws(()=>validateConfig(JSON.stringify(bad),duringVerifiedWindow));
+  }
+  assert.throws(()=>validateConfig(JSON.stringify(stale),Date.UTC(2026,11,13,21,0)));
+});
+
 test('offline claim parser does not sign tokens and rejects invalid session, issuer and expiry windows', () => {
   assert.equal(validateAccessToken(token(),ID,NOW).session,SESSION);
   for(const [ttl,patch] of [[5,{}],[0,{}],[5600,{}],[1200,{iss:'https://other.example/auth/v1'}],
