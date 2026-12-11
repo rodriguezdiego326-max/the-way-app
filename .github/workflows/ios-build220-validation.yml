@@ -8,6 +8,22 @@ on:
       - 'scripts/sql/build220-*.sql'
       - '.github/workflows/ios-build220-validation.yml'
   workflow_dispatch:
+    inputs:
+      run_staging_auth:
+        description: 'Run ordinary staging Auth baseline, TOTP and signout using the prepared repository secret'
+        type: boolean
+        required: false
+        default: false
+      reset_staging_auth_sessions:
+        description: 'Only sign out the interrupted ordinary pre-MFA test account globally; do not run Auth qualification'
+        type: boolean
+        required: false
+        default: false
+      run_staging_session_boundaries:
+        description: 'Prepare two disposable staging sessions, then check the operator-applied ban and unaffected second account'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
