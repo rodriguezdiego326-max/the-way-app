@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "OWNER_REPORTED_INSTALLED_DEVICE_CHECKS_PENDING",
+  "status": "TEST1_OWNER_REPORTED_PASS_JSON_VERIFIED_REMAINING_CHECKS_PENDING",
   "reportedOn": "2026-12-12",
   "timezone": "America/Chicago",
   "buildNumber": 299,
@@ -12,15 +12,30 @@
     "independentlyObservedOnDevice": false
   },
   "manualChecks": {
-    "englishAccountAExport": "PENDING",
+    "englishAccountAExport": "OWNER_REPORTED_PASS",
     "spanishExport": "PENDING",
     "accountIsolation": "PENDING",
     "shareCancellationAndRetry": "PENDING",
     "signOutAndRelaunch": "PENDING"
   },
-  "returnedJsonValidation": "PENDING",
+  "returnedJsonValidation": {
+    "englishAccountA": "EXACT_MATCH_50_CATEGORIES_3062_ROWS",
+    "spanishAccountA": "PENDING",
+    "accountIsolation": "PENDING",
+    "test1Evidence": "A17-V4-BUILD299-TEST1-2026-12-12.json"
+  },
   "physicalCacheInspection": "PENDING",
   "deviceQualified": false,
   "fullA17Pass": false,
-  "releaseReady": false
+  "releaseReady": false,
+  "lastVerifiedAtUtc": "2026-12-12T21:16:24.776Z",
+  "ownerTestReports": [
+    {
+      "test": 1,
+      "message": "Test 1 pass",
+      "language": "en",
+      "actorLabel": "A",
+      "independentlyObservedOnDevice": false
+    }
+  ]
 }
