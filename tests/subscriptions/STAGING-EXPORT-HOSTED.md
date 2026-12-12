@@ -1,11 +1,20 @@
-# A-17 hosted fixture and client qualification — prepared, not executed
+# A-17 hosted fixtures installed; client qualification not executed
 
-The fixture packager, ordinary-client runner and receipt checker are implemented
-and tested offline. **No provider user, hosted fixture, live session, workflow or
-signed build was created for this milestone.** Only project
+The three provider-created disposable users and 1,072 application fixture rows
+are now verified in Staging V2. The [installation record](evidence/A17-FIXTURE-INSTALLATION-2026-12-11.md)
+binds the reviewed source, exact SQL hashes, independent read-only verification
+and before/after inventories. **No genuine client session, workflow or signed
+build was created for this installation.** Only project
 `axlfbhiedcrefyffmfvs` (SOLAPATH Staging V2) is allowed. A-17 and release readiness
 remain blocked until genuine evidence and the remaining privacy/device gates
 are independently qualified.
+
+The current fixture is already installed: **do not rerun its seed**. The
+preparation/application instructions below describe the reproducible procedure,
+not another operation to perform on these rows. Continue with a fresh read-only
+preflight and secure credential provision before a deliberate client run. The
+fixture's implementation source is `751bc2af256af25f19b08e12f4ff637c218d258c`;
+retain a clean checkout at that source when using its existing private manifest.
 
 ## What the package provides
 
@@ -143,8 +152,10 @@ client result. A green command or fabricated/mocked receipt is insufficient.
 
 The [offline validation record](evidence/A17-HOSTED-PREPARATION-2026-12-11.json)
 distinguishes simulated provider responses and PostgreSQL 19/PGlite checks from
-the installed PostgreSQL 17.12 environment. No genuine A/B/C HTTP execution has
-occurred for this package. The [iPhone sequence](STAGING-EXPORT-RUNBOOK.md) still
+the installed PostgreSQL 17.12 environment. The later fixture installation
+verifies database state under management authority; it does not prove ordinary
+client authorization. No genuine A/B/C HTTP execution has occurred for this
+package. The [iPhone sequence](STAGING-EXPORT-RUNBOOK.md) still
 requires an approved signed V2 candidate, English/Spanish file save and reopen,
 share cancellation/retry, sign-out/account switch and cache lifecycle checks.
 Broader account-data/shared-adult scope and retention remain open.

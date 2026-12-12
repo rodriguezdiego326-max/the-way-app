@@ -1,11 +1,11 @@
 # A-17 staging export and iPhone qualification packet
 
-Status: **schema installed; genuine hosted export qualification BLOCKED**.
+Status: **schema and fixtures installed; genuine hosted export qualification BLOCKED**.
 This packet does not itself authorize workflows, account creation, signed builds,
 production access or cleanup. The only target is SOLAPATH Staging V2,
 `axlfbhiedcrefyffmfvs`, with bundle `com.rfgforge.solapath.staging`.
 
-## Installed prerequisite and remaining fixture work
+## Installed prerequisites and remaining client work
 
 The [deployment record](evidence/A17-SCHEMA-DEPLOYMENT-2026-12-11.md) verifies
 19 new tables, their owner/household read policies, and nine supporting indexes.
@@ -21,14 +21,15 @@ migrations or run `staging-export/sql-fixture.mjs` against a hosted database.
 That fixture replaces Auth functions and inserts synthetic Auth/session rows
 ONLY inside its local in-memory test engine.
 
-The [hosted fixture and client runner](STAGING-EXPORT-HOSTED.md) are now prepared
-and tested offline. The package defines explicit seeded values and independent
-expectations; the runner has 122 bounded client checks. It does not create Auth
-users, apply the seed or launch a workflow. The three provider-created disposable
-accounts and fresh live preflight are still required before generating the actual
-account-bound packet and reviewing its application. Preserve genuine Supabase
-Auth functions and session issuance. The previous logical packet remains a
-separate offline artifact and cannot prove hosted fixture provenance.
+The [hosted fixture and client runner](STAGING-EXPORT-HOSTED.md) are implemented
+and tested offline. The [fixture installation](evidence/A17-FIXTURE-INSTALLATION-2026-12-11.md)
+now verifies three real provider-created accounts and all 1,072 application rows
+against independently declared values. The runner has 122 bounded client checks,
+none yet executed against genuine sessions. Do not recreate the users or reseed
+the installed fixture. Fresh preflight, secure runner credentials and deliberate
+execution remain required. Preserve genuine Supabase Auth functions and session
+issuance. The previous logical packet remains a separate offline artifact and
+cannot prove hosted fixture provenance.
 
 The current 20-category export is a bounded subset. The [inventory ledger](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json)
 and [review decisions](staging-export/privacy-inventory-policy.json) identify

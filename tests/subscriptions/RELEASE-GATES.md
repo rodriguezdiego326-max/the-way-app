@@ -1,5 +1,15 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**A-17 fixture installation — December 11, 2026:** three confirmed, never-signed-in
+disposable provider users are bound to 1,072 synthetic application records across
+24 tables in Staging V2. The atomic seed and separate read-only verifier both
+passed at source `751bc2af256af25f19b08e12f4ff637c218d258c`; post-inventory has zero
+sessions, refresh-token rows, MFA factors, App Owners and adult eligibility rows.
+All four release controls remain off. [Installation evidence](evidence/A17-FIXTURE-INSTALLATION-2026-12-11.md)
+supersedes the earlier empty-inventory observations. No genuine client checks,
+workflow, signed build or production operation ran. A-17, full Stage A and
+production readiness remain BLOCKED; A-03 and A-14 status are unchanged.
+
 **A-17 hosted fixture preparation — December 11, 2026:** the
 [three-account fixture and ordinary-client runner](STAGING-EXPORT-HOSTED.md) are
 implemented and tested offline, including 122 planned client cases and explicit
@@ -28,8 +38,9 @@ describes the next fixture and genuine-session requirements.
 **Current Staging V2 update — December 11, 2026:**
 [A-14 is qualified PASS](evidence/A14-CLOSURE-2026-12-11.md) for the defined
 privileged-role/MFA scenario: Run 16's 30 original cases, independent inventory
-and final disposable-resource cleanup are verified. Both users and all 21
-checked resource counts are zero; the A-14 secret is absent. A-03 still awaits
+and final disposable-resource cleanup are verified. At that A-14 cleanup
+observation, both A-14 users and all 21 checked resource counts were zero and the
+A-14 secret was absent. The new A-17 fixture inventory is recorded above. A-03 still awaits
 Supabase's expiration-specific Edge diagnostic under SU-592932. Full current-V2 Stage A and
 production release remain blocked. The older staging project and 7/37 total
 below are historical and do not qualify the rebuilt environment.
