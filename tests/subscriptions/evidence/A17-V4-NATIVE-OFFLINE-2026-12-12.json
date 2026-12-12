@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "V4_NATIVE_INTEGRATION_AND_SIMULATOR_PASSED_SIGNING_NOT_STARTED",
+  "status": "V4_NATIVE_INTEGRATION_SIMULATOR_AND_SIGNING_PASSED_DEVICE_PENDING",
   "projectRef": "axlfbhiedcrefyffmfvs",
   "branch": "codex/a17-push-export-v4",
   "qualifiedCollectorCommit": "0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c",
@@ -19,7 +19,7 @@
   "syntheticPushDeliveries": 1005,
   "hostedSigninsPerformed": 0,
   "hostedWritesPerformed": false,
-  "signedBuildPerformed": false,
+  "signedBuildPerformed": true,
   "appleUploadPerformed": false,
   "physicalDeviceQualified": false,
   "fullA17Pass": false,
@@ -43,10 +43,15 @@
   "nativeShareBoundary": "SIMULATED_CALLBACKS",
   "nativeFilesystem": "REAL_CAPACITOR_IOS_PLUGIN",
   "allHarnessInputsMatchCount": 24,
-  "signingStartStatus": "BLOCKED_BEFORE_EXECUTION",
-  "signingBlockReason": "Automatic approval review requires explicit approval for a signed Codemagic build; retained approval covered one unsigned simulator check.",
-  "signedCandidateWouldUseExistingAppleStagingSigning": true,
-  "preparedSigningCommit": "68c6aca610e4ccddbb2ac6fe9d92e4e25168683e",
-  "preparedSigningWorkflow": "solapath-ios-staging-export",
-  "preparedSigningUploadEnabled": false
+  "signingStartStatus": "EXPLICITLY_APPROVED_AND_COMPLETED",
+  "signedBuildNumber": 299,
+  "signedBuildRun": "6b1daa64dbc5e115447961bf",
+  "signedBuildSource": "68c6aca610e4ccddbb2ac6fe9d92e4e25168683e",
+  "signedIpaSha256": "4468db3316e09bda0461ba0dad33c748f972df627892aa8a1bbad30bbbbc43c7",
+  "signedIpaBytes": 7906891,
+  "signedBuildRegressionChecksPassed": 38,
+  "signedBuildLintErrors": 0,
+  "signedBuildLintWarnings": 7,
+  "signedBuildTypecheckPassed": true,
+  "independentPackagedWebFilesMatched": 7
 }

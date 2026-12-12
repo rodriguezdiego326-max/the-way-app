@@ -1,6 +1,6 @@
 # A-17 v4 native integration verification — December 12, 2026
 
-The v4 staging integration is implemented and its unsigned simulator qualification passed at `68c6aca610e4ccddbb2ac6fe9d92e4e25168683e`. Signed candidate creation has not started. Installed staging Build 296 remains the previous v3 candidate. This milestone does not establish physical-iPhone qualification or full A-17 release readiness.
+The v4 staging integration, unsigned simulator qualification and signed internal Build 299 passed at `68c6aca610e4ccddbb2ac6fe9d92e4e25168683e`. The signed IPA is verified and has not been uploaded to Apple or distributed. Installed staging Build 296 remains the previous v3 candidate. This milestone does not establish physical-iPhone qualification or full A-17 release readiness.
 
 ## Verified results
 
@@ -14,6 +14,8 @@ The v4 staging integration is implemented and its unsigned simulator qualificati
 | CI native-focused Node and Python checks | 105/105 and 5/5; repeats of the local checks |
 | Unsigned simulator compilation | PASS |
 | Real native filesystem and lifecycle checks | 14/14 |
+| Signed internal staging Build 299 | PASS; not uploaded |
+| Downloaded IPA and independently rebuilt web assets | SHA-256 matched; 7/7 packaged web files matched |
 
 The isolated client selects the 50-category collector from genuine staging Run #19. Its four collection modules are byte-identical to `0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c`. The device transport permits only the additional owner-bound, argument-free push-export RPC. The normal application retains its existing default collector.
 
@@ -33,12 +35,14 @@ The 14 passing cases cover startup, foreground and relaunch sweeps; completed an
 
 No hosted sign-ins or database writes were performed during this native milestone. The preceding genuine hosted qualification remains Run #19; it is not counted as a new run here.
 
-## Prepared signed candidate
+## Verified signed candidate
 
-Codemagic workflow `solapath-ios-staging-export` is prepared on `codex/a17-push-export-v4` at exactly `68c6aca610e4ccddbb2ac6fe9d92e4e25168683e`. Its inputs contain only the existing public staging key, the three existing synthetic actor IDs and the reviewed source commit. No passwords or privileged keys are included.
+The user explicitly approved one signed staging build at `68c6aca`. Codemagic workflow `solapath-ios-staging-export` completed run `6b1daa64dbc5e115447961bf` on `codex/a17-push-export-v4` at exactly `68c6aca610e4ccddbb2ac6fe9d92e4e25168683e`, producing version `0.3.1` Build `299` in 2 minutes 23 seconds. Its inputs contained only the existing public staging key, the three existing synthetic actor IDs and the reviewed source commit. No passwords or privileged keys were included.
 
-The run would use the existing Apple staging integration and signing profile to produce an internal-testing-only IPA and sanitized verification receipt. It checks staging identity, source/resource hashes, signing, entitlements and build-number freshness. The workflow has no Apple upload or TestFlight distribution step.
+The Mac workflow verified staging identity, source/resource hashes, code signing, provisioning profile, entitlements and build-number freshness. Its regression selection passed 38/38 checks and TypeScript passed. Repository-wide lint completed with zero errors and seven existing warnings. The workflow has no Apple upload or TestFlight distribution step; its Publishing stage stored the two build artifacts only.
 
-Automatic approval review rejected the start before execution because the retained approval covered one unsigned simulator check, not a signed build. Explicit approval for this one signed Codemagic build is required. No signed build, Apple upload or distribution occurred.
+The downloaded 7,906,891-byte IPA matches the receipt's SHA-256 `4468db3316e09bda0461ba0dad33c748f972df627892aa8a1bbad30bbbbc43c7`. All seven packaged web files exactly match an independent local build using the reviewed source and same public configuration. The local review also confirmed staging bundle/version, four allowed native plugins, restricted native capabilities and the privacy manifest. This local inspection supplements the Mac signature checks; it does not claim physical-device execution.
 
-The evidence and file-checker changes are published separately on `codex/a17-v4-native-evidence`, leaving the runnable candidate branch at the exact simulator-tested commit. After approval, create and verify that signed candidate before preparing any owner-only TestFlight delivery or physical-device tests. A-03 expiration evidence, A-17 retention closure and Apple purchase readiness remain separate gates.
+The signed receipt is `tests/subscriptions/evidence/A17-V4-SIGNED-BUILD299-RECEIPT-2026-12-12.json`, SHA-256 `57382f4ddafb516165a0812b62cce9bcf3daf871170a9d0c8ff349aebec750ee`. The separate review record captures the downloaded artifact and local comparisons. The IPA is retained privately and is not committed to this repository.
+
+The evidence and file-checker changes are published separately on `codex/a17-v4-native-evidence`, leaving the runnable candidate branch at the exact simulator-tested and signed commit. The next delivery step is an owner-only TestFlight upload of the verified Build 299 IPA, followed by physical-device checks. Upload and distribution were not authorized by this single-build approval and were not performed. A-03 expiration evidence, A-17 retention closure and Apple purchase readiness remain separate gates.
