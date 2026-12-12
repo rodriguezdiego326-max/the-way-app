@@ -9,7 +9,10 @@ import {makeToken} from './staging-apple-api-auth.mjs';
 
 export const APP='6845691284',GROUP='2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
 export const BUNDLE='com.rfgforge.solapath.staging',BUILD=299,VERSION='0.3.1';
-export const BRANCH='codex/staging-299-delivery',BASE='3afb54c8c2a86f6237666f3116855eb7addfa69e';
+export const BRANCH='codex/staging-299-delivery',BASE='3d5c61306ddea4b10ba0584013c58dc09aaace7d';
+export const ACCEPTED_BUILD_ID='e8972096-50b6-4132-9e11-26dd8972bdee';
+const UPLOAD_RECEIPT='tests/subscriptions/evidence/A17-V4-BUILD299-UPLOAD-ACCEPTED-2026-12-12.json';
+const UPLOAD_RECEIPT_HASH='f8450fc35318726701b4513e63a1c82875b7c845bfbb74a742a5c2b7ef54ac66';
 export const SOURCE='68c6aca610e4ccddbb2ac6fe9d92e4e25168683e';
 export const IPA_HASH='4468db3316e09bda0461ba0dad33c748f972df627892aa8a1bbad30bbbbc43c7',IPA_BYTES=7906891;
 export const TESTER_HASH='5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad';
@@ -159,12 +162,49 @@ export async function executeDelivery(client,{artifact,verifyPackage,upload,wait
   internalBuildState:state,individualTesters:0,appleUploads:1,newSignedBuilds:0,completedAt:new Date().toISOString(),deviceQualified:false,releaseReady:false};
  saveReceipt('delivery',result);return result;
 }
+export async function executeCompletion(client,{wait=pause,saveReceipt=save,readAudience=audience}={}){
+ stage='accepted_build_preflight';const before=await inventory(client,readAudience);
+ check(before.build?.id===ACCEPTED_BUILD_ID,'wrong_accepted_build');
+ const verified=await details(client,ACCEPTED_BUILD_ID);
+ check(['READY_FOR_BETA_TESTING','IN_BETA_TESTING'].includes(verified.beta.attributes.internalBuildState),'build_not_ready');
+ const alreadyAssigned=before.assigned.some(b=>b.id===ACCEPTED_BUILD_ID);
+ saveReceipt('completion-preflight',{status:'ACCEPTED_BUILD_OWNER_PREFLIGHT_PASSED',buildNumber:BUILD,buildId:ACCEPTED_BUILD_ID,
+  sourceCommit:SOURCE,ipaSha256:IPA_HASH,audience:before.audience,alreadyAssigned,appleUploadsThisRun:0});
+ if(!alreadyAssigned){
+  stage='assign_accepted_build';const current=await inventory(client,readAudience);
+  check(current.build?.id===ACCEPTED_BUILD_ID,'accepted_build_changed');
+  assert.deepEqual(current.audience,before.audience);
+  assert.deepEqual(current.assigned.map(x=>x.id).sort(),before.assigned.map(x=>x.id).sort());
+  await details(client,ACCEPTED_BUILD_ID);
+  await client.request('POST',`/v1/betaGroups/${GROUP}/relationships/builds`,{data:[{type:'builds',id:ACCEPTED_BUILD_ID}]},ACCEPTED_BUILD_ID);
+ }
+ stage='verify_owner_completion';let state;
+ for(let i=0;i<30;i++){
+  state=(await client.one(`/v1/builds/${ACCEPTED_BUILD_ID}/buildBetaDetail`,ACCEPTED_BUILD_ID)).attributes.internalBuildState;
+  if(state==='IN_BETA_TESTING')break;
+  console.log(JSON.stringify({status:'WAITING_FOR_OWNER_AVAILABILITY',buildNumber:BUILD,attempt:i+1}));await wait(10000);
+ }
+ check(state==='IN_BETA_TESTING','owner_availability_pending');await details(client,ACCEPTED_BUILD_ID);
+ const after=await inventory(client,readAudience);assert.deepEqual(after.audience,before.audience);
+ check(after.build?.id===ACCEPTED_BUILD_ID,'accepted_build_changed');
+ const expected=[...before.assigned.map(x=>x.id),...(alreadyAssigned?[]:[ACCEPTED_BUILD_ID])].sort();
+ assert.deepEqual(after.assigned.map(x=>x.id).sort(),expected);
+ const result={schemaVersion:1,status:'OWNER_ONLY_TESTFLIGHT_DELIVERED',buildNumber:BUILD,version:VERSION,buildId:ACCEPTED_BUILD_ID,
+  sourceCommit:SOURCE,ipaSha256:IPA_HASH,audience:after.audience,processingState:'VALID',buildAudienceType:'INTERNAL_ONLY',
+  internalBuildState:state,individualTesters:0,appleUploadsThisRun:0,totalAppleUploads:1,ownerAssignmentsThisRun:alreadyAssigned?0:1,
+  newSignedBuilds:0,uploadRun:'6b1db2badbc5e1154479653d',completedAt:new Date().toISOString(),deviceQualified:false,releaseReady:false};
+ saveReceipt('completion',result);return result;
+}
 async function main(){
- const mode=process.argv[2];check(process.argv.length===3&&['--inspect','--deliver'].includes(mode),'wrong_mode');
+ const mode=process.argv[2];check(process.argv.length===3&&['--inspect','--deliver','--complete'].includes(mode),'wrong_mode');
  const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim(),commit=git('rev-parse','HEAD');
  validateContext(process.env,commit,git('rev-parse','HEAD^'),resolve('.'));
  check(digest(readFileSync(RECEIPT))===RECEIPT_HASH,'signed_receipt_changed');
  const client=createClient(send);
+ if(mode==='--complete'){
+  check(digest(readFileSync(UPLOAD_RECEIPT))===UPLOAD_RECEIPT_HASH,'upload_receipt_changed');
+  const result=await executeCompletion(client);result.completionCommit=commit;save('completion',result);console.log(JSON.stringify(result));return;
+ }
  if(mode==='--inspect'){
   stage='read_only_inventory';const current=await inventory(client);let target=null;
   if(current.build){const d=await details(client,current.build.id);target={id:d.build.id,internalBuildState:d.beta.attributes.internalBuildState};}

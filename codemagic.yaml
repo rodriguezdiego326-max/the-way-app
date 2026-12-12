@@ -1,4 +1,31 @@
 workflows:
+  # Complete the existing accepted Build 299 only. No IPA transfer or upload.
+  solapath-staging-299-owner-completion:
+    name: SOLAPATH — Complete accepted Build 299 owner assignment
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed owner-completion commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_staging_ios_client
+      vars:
+        SOLAPATH_DELIVERY_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+      node: "22"
+    scripts:
+      - name: Verify accepted Build 299 and assign only the existing owner
+        script: |
+          set -eu
+          set +x
+          node --test scripts/test-deliver-staging-299.mjs scripts/test-complete-staging-299.mjs
+          node scripts/deliver-staging-299.mjs --complete
+    artifacts:
+      - out/staging-299-delivery/*.json
+
   # Temporary read-only check for delivery of the already signed Build 299.
   solapath-staging-299-inspection:
     name: SOLAPATH — Build 299 owner inventory (read only)
