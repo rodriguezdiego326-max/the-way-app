@@ -1,6 +1,6 @@
 # A-17 staging export and iPhone qualification packet
 
-Status: **schema and fixtures installed; genuine hosted export qualification BLOCKED**.
+Status: **122/122 bounded hosted client checks PASS; full A-17 and device qualification BLOCKED**.
 This packet does not itself authorize workflows, account creation, signed builds,
 production access or cleanup. The only target is SOLAPATH Staging V2,
 `axlfbhiedcrefyffmfvs`, with bundle `com.rfgforge.solapath.staging`.
@@ -24,17 +24,20 @@ ONLY inside its local in-memory test engine.
 The [hosted fixture and client runner](STAGING-EXPORT-HOSTED.md) are implemented
 and tested offline. The [fixture installation](evidence/A17-FIXTURE-INSTALLATION-2026-12-11.md)
 now verifies three real provider-created accounts and all 1,072 application rows
-against independently declared values. The runner has 122 bounded client checks,
-none yet executed against genuine sessions. Do not recreate the users or reseed
-the installed fixture. Fresh preflight, secure runner credentials and deliberate
-execution remain required. Preserve genuine Supabase Auth functions and session
+against independently declared values. The runner's 122 bounded client checks
+passed with genuine sessions in [Run 17](evidence/A17-RUN17-QUALIFICATION-2026-12-12.md).
+Independent post-run verification found unchanged fixture values and zero sessions
+or refresh-token rows. Do not recreate the users or reseed the installed fixture.
+The original one-run approval is consumed and the users no longer meet its
+never-signed-in precondition. Preserve genuine Supabase Auth functions and session
 issuance. The previous logical packet remains a separate offline artifact and
 cannot prove hosted fixture provenance.
 
 The [secure CI handoff](STAGING-EXPORT-CI-SETUP.md) now provides a distinct
 manual-only A-17 mode with separate password secrets and exact-commit guards.
-It remains unlaunched. A fresh preflight and explicit one-run approval are
-required before dispatch; storing secrets does not approve a run.
+Run 17 completed that initial handoff. A separately reviewed procedure, fresh
+preflight and explicit one-run approval are required for any future dispatch;
+stored secrets do not approve another run.
 
 The current 20-category export is a bounded subset. The [inventory ledger](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json)
 and [review decisions](staging-export/privacy-inventory-policy.json) identify

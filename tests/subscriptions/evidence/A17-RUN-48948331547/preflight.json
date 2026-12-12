@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "fb75fa9d950e9912d1c5eaff5f8e99be865f8978",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "authorization": "User approved one A-17 run at fb75fa9 after saving the three password secrets.",
+  "dispatchStartedAtUtc": "2026-12-12T07:42:04.452Z",
+  "workflowRunId": 48948331547,
+  "runNumber": 17,
+  "runAttempt": 1,
+  "inputs": {
+    "run_staging_a17": true,
+    "run_staging_a14": false,
+    "run_staging_expiry": false,
+    "a17_reviewed_sha": "fb75fa9d950e9912d1c5eaff5f8e99be865f8978",
+    "a17_preflight_json": {
+      "checkedAt": "2026-12-12T07:38:32.833Z",
+      "apiSchemas": [
+        "graphql_public",
+        "public"
+      ],
+      "maxRows": 1000,
+      "fixtureValuesVerified": true,
+      "controlsDisabled": true,
+      "securityNotificationsOff": true,
+      "authHooksAbsent": true,
+      "users": 3,
+      "confirmedFreshUsers": 3,
+      "emailIdentities": 3,
+      "sessions": 0,
+      "refreshTokenRows": 0,
+      "mfaFactors": 0,
+      "appAdmins": 0,
+      "adultEligibility": 0,
+      "fixtureRecordSha256": "67ad8e30aa49db3d329a930ddc73d0190d8187798c0a142bda576b2943b7dd34"
+    }
+  },
+  "fixtureVerification": {
+    "startedAtUtc": "2026-12-12T07:38:20.021Z",
+    "completedAtUtc": "2026-12-12T07:38:20.946Z",
+    "querySha256": "cb8ce032b471ddf0a1c0face1a465cf1694cf9c7f1b6f89519d0ffc589bf8d97",
+    "result": [
+      {
+        "classification": "a17_fixture_values_verified",
+        "users": 3,
+        "sessions": 0,
+        "refresh_token_rows": 0,
+        "mfa_factors": 0
+      }
+    ]
+  },
+  "databaseInventory": {
+    "grace": false,
+    "users": 3,
+    "billing": false,
+    "binding": false,
+    "features": false,
+    "sessions": 0,
+    "appAdmins": 0,
+    "mfaFactors": 0,
+    "observedAtUtc": "2026-12-12T07:38:32.833736+00:00",
+    "emailIdentities": 3,
+    "adultEligibility": 0,
+    "refreshTokenRows": 0,
+    "confirmedFreshUsers": 3,
+    "unrevokedRefreshTokenRows": 0
+  },
+  "dashboard": {
+    "secretsVerifiedAtUtc": "2026-12-12T07:39:22.043Z",
+    "notificationsObservedAtUtc": "2026-12-12T07:39:33.743Z",
+    "hooksObservedAtUtc": "2026-12-12T07:39:53.610Z",
+    "apiObservedAtUtc": "2026-12-12T07:41:08.876Z",
+    "apiSchemas": [
+      "graphql_public",
+      "public"
+    ],
+    "maxRows": 1000,
+    "authHooksAbsent": true,
+    "securityNotificationSwitchesOff": 7,
+    "settingsChanged": false,
+    "secretsPresent": [
+      "SOLAPATH_STAGING_A17_FIXTURE",
+      "SOLAPATH_STAGING_A17_PASSWORD_A",
+      "SOLAPATH_STAGING_A17_PASSWORD_B",
+      "SOLAPATH_STAGING_A17_PASSWORD_C"
+    ],
+    "secretValuesRead": false
+  }
+}

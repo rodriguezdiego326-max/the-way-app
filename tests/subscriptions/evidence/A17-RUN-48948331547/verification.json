@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 1,
+  "status": "BOUNDED_CLIENT_CHECKS_VERIFIED",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "sourceCommit": "fb75fa9d950e9912d1c5eaff5f8e99be865f8978",
+  "run": {
+    "id": 48948331547,
+    "number": 17,
+    "attempt": 1,
+    "event": "workflow_dispatch",
+    "branch": "codex/staging-v2-security",
+    "path": ".github/workflows/staging-expired-token.yml",
+    "status": "completed",
+    "conclusion": "success",
+    "createdAtUtc": "2026-12-12T07:42:05Z",
+    "runStartedAtUtc": "2026-12-12T07:42:05Z",
+    "updatedAtUtc": "2026-12-12T07:43:09Z",
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48948331547"
+  },
+  "artifact": {
+    "id": 16605995906,
+    "name": "staging-a17-export-48948331547-1",
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48948331547/artifacts/16605995906",
+    "createdAtUtc": "2026-12-12T07:43:06Z",
+    "expiresAtUtc": "2026-12-19T07:43:05Z",
+    "archiveBytes": 1507,
+    "archiveSha256": "1a5828b190ef033c1afe9b0723ed575229905eaf81f219cd6f1e3435f1269b8f",
+    "receiptBytes": 15237,
+    "receiptSha256": "388d9c752992dc951137c16dc77afdb003dcd08140efafd63cdc79ce708f1f79",
+    "archiveMembers": [
+      "receipt.json"
+    ],
+    "githubDigestMatched": true,
+    "receiptPreservedByteForByte": true
+  },
+  "jobs": [
+    {
+      "id": 150549358633,
+      "name": "offline-guards",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Check runner source and mocked endpoint restrictions",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        }
+      ]
+    },
+    {
+      "id": 150549446741,
+      "name": "manual-a17",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Check out the exact reviewed isolated commit",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Install locked dependencies without lifecycle scripts or credentials",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Validate A-17 guards offline before exposing test credentials",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Run the approved A-17 client checks with separate password secrets",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Retain only the sanitized A-17 receipt",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13
+        },
+        {
+          "name": "Post Check out the exact reviewed isolated commit",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15
+        }
+      ]
+    },
+    {
+      "id": 150549447628,
+      "name": "manual-a14",
+      "status": "completed",
+      "conclusion": "skipped",
+      "steps": null
+    },
+    {
+      "id": 150549448504,
+      "name": "manual-expired-token",
+      "status": "completed",
+      "conclusion": "skipped",
+      "steps": null
+    }
+  ],
+  "workflowOfflineTests": {
+    "passed": 205,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "groups": [
+      54,
+      34,
+      117
+    ],
+    "logs": [
+      {
+        "jobId": 150549358633,
+        "testSummaryLines": [
+          "2026-12-12T07:42:22.0461671Z # tests 54",
+          "2026-12-12T07:42:22.0462160Z # pass 54",
+          "2026-12-12T07:42:22.0462585Z # fail 0",
+          "2026-12-12T07:42:22.0462815Z # cancelled 0",
+          "2026-12-12T07:42:22.0463118Z # skipped 0",
+          "2026-12-12T07:42:22.0463409Z # todo 0",
+          "2026-12-12T07:42:22.2921754Z # tests 34",
+          "2026-12-12T07:42:22.2922652Z # pass 34",
+          "2026-12-12T07:42:22.2922932Z # fail 0",
+          "2026-12-12T07:42:22.2923266Z # cancelled 0",
+          "2026-12-12T07:42:22.2923588Z # skipped 0",
+          "2026-12-12T07:42:22.2923880Z # todo 0"
+        ],
+        "rawLogCommitted": false
+      },
+      {
+        "jobId": 150549446741,
+        "testSummaryLines": [
+          "2026-12-12T07:42:52.5569824Z # tests 117",
+          "2026-12-12T07:42:52.5570636Z # pass 117",
+          "2026-12-12T07:42:52.5571264Z # fail 0",
+          "2026-12-12T07:42:52.5571674Z # cancelled 0",
+          "2026-12-12T07:42:52.5572097Z # skipped 0",
+          "2026-12-12T07:42:52.5572491Z # todo 0"
+        ],
+        "secretEnvironmentMasking": [
+          {
+            "name": "SOLAPATH_STAGING_A17_FIXTURE",
+            "occurrences": 1,
+            "allMasked": true
+          },
+          {
+            "name": "SOLAPATH_STAGING_A17_PASSWORD_A",
+            "occurrences": 1,
+            "allMasked": true
+          },
+          {
+            "name": "SOLAPATH_STAGING_A17_PASSWORD_B",
+            "occurrences": 1,
+            "allMasked": true
+          },
+          {
+            "name": "SOLAPATH_STAGING_A17_PASSWORD_C",
+            "occurrences": 1,
+            "allMasked": true
+          }
+        ],
+        "rawLogCommitted": false
+      }
+    ]
+  },
+  "localReceiptVerification": {
+    "runtime": "Node 24.24.0",
+    "command": [
+      "node",
+      "scripts/check-staging-export-ci-receipt.mjs",
+      "tests/subscriptions/evidence/A17-RUN-48948331547/receipt.json"
+    ],
+    "exitCode": 0,
+    "exactSchemaValidated": true,
+    "privateActorScanPassed": true,
+    "emailAndTokenPatternScanPassed": true,
+    "sourceAndRunMatched": true
+  },
+  "independentFixtureVerification": {
+    "startedAtUtc": "2026-12-12T07:43:29.078Z",
+    "completedAtUtc": "2026-12-12T07:43:30.973Z",
+    "querySha256": "cb8ce032b471ddf0a1c0face1a465cf1694cf9c7f1b6f89519d0ffc589bf8d97",
+    "result": [
+      {
+        "classification": "a17_fixture_values_verified",
+        "users": 3,
+        "sessions": 0,
+        "refresh_token_rows": 0,
+        "mfa_factors": 0
+      }
+    ],
+    "unchangedApplicationRows": 1072,
+    "tableCount": 24,
+    "catalogRelationsVerified": 43,
+    "authorityFunctionsAndRlsVerified": true
+  },
+  "independentPostInventory": {
+    "grace": false,
+    "users": 3,
+    "billing": false,
+    "binding": false,
+    "features": false,
+    "sessions": 0,
+    "appAdmins": 0,
+    "mfaFactors": 0,
+    "observedAtUtc": "2026-12-12T07:43:30.087402+00:00",
+    "emailIdentities": 3,
+    "adultEligibility": 0,
+    "refreshTokenRows": 0,
+    "confirmedFreshUsers": 0,
+    "unrevokedRefreshTokenRows": 0,
+    "confirmedFreshUsersMeaning": "Zero now means all three previously fresh fixture users have signed in; this is expected and prevents replay under the original preflight."
+  },
+  "independentSignInCorroboration": {
+    "sessions": 0,
+    "observedAtUtc": "2026-12-12T07:45:13.316899+00:00",
+    "refreshTokenRows": 0,
+    "confirmedOrdinaryUsers": 3,
+    "usersSignedInDuringRun": 3,
+    "unrevokedRefreshTokenRows": 0
+  },
+  "sessionCleanupVerified": true,
+  "fixtureCleanupComplete": false,
+  "retainedResources": {
+    "authUsers": 3,
+    "applicationRows": 1072,
+    "repositorySecrets": [
+      "SOLAPATH_STAGING_A17_FIXTURE",
+      "SOLAPATH_STAGING_A17_PASSWORD_A",
+      "SOLAPATH_STAGING_A17_PASSWORD_B",
+      "SOLAPATH_STAGING_A17_PASSWORD_C"
+    ],
+    "deletionsPerformed": false,
+    "cleanupRequiresSeparateReview": true
+  },
+  "result": {
+    "plannedClientCases": 122,
+    "executedClientCases": 122,
+    "passedClientCases": 122,
+    "failedClientCases": 0,
+    "status": "client_checks_passed",
+    "fullA17Pass": false,
+    "fullStageAQualified": false,
+    "deviceQualified": false,
+    "productionReleaseReady": false
+  },
+  "boundedCaseGroups": {
+    "issuedBearerAcceptance": 3,
+    "exactListedExports": 3,
+    "paginationBeyond1000": 1,
+    "crossAccountDenials": 108,
+    "sharedHouseholdReadChecks": 4,
+    "localSignouts": 3
+  },
+  "exclusions": [
+    "No complete-account or shared-adult export qualification",
+    "No signed V2 iPhone save/share/cache qualification",
+    "No production access, checkout, price changes or native release",
+    "No token refresh, privileged client API, application writes, fixture replay, account or secret deletion"
+  ],
+  "qualifications": {
+    "A03": "BLOCKED_PROVIDER_EDGE_EXPIRATION_DIAGNOSTIC",
+    "A14": "SCOPED_PASS_UNCHANGED",
+    "A17": "BOUNDED_CLIENT_PASS_FULL_SCENARIO_BLOCKED",
+    "StageA": "BLOCKED",
+    "AppleStoreKit": "BLOCKED",
+    "productionRelease": "BLOCKED"
+  },
+  "nextMilestone": "Resolve documented shared-adult and complete-account export scope offline, then prepare a separately approved signed V2 device qualification. Preserve existing run evidence and do not rerun used fixtures.",
+  "evidenceSynchronizationPreparation": {
+    "baseCommit": "fb75fa9d950e9912d1c5eaff5f8e99be865f8978",
+    "branch": "codex/staging-v2-security",
+    "candidateWorkflowFilesUnchanged": 19,
+    "integrationWorkflowFilesVerified": 19,
+    "mainWorkflowFilesVerified": 11,
+    "openPullRequestsFromBranch": 0,
+    "isolatedBranchMatchesNoPushTrigger": true,
+    "codemagicAutomaticTriggering": false,
+    "changesLimitedToDocumentationAndSanitizedEvidence": true,
+    "integrationHeadPreserved": "f62f596f3a9a198309e7d545ea69c907ec4cebc7",
+    "mainHeadPreserved": "9ea0da0aef120d82c5c5bc82d32981506206c7f3"
+  }
+}

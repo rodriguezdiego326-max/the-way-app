@@ -1,8 +1,15 @@
-# A-17 secure credential handoff — prepared, not run
+# A-17 secure credential handoff — initial run verified
 
-The reviewed workflow mode is ready for one separately approved staging run.
-No workflow, genuine sign-in, export, checkout or production request was launched
-while preparing it. A-17 and production readiness remain BLOCKED.
+The separately approved [Run 17](evidence/A17-RUN17-QUALIFICATION-2026-12-12.md)
+passed all 122 bounded client cases at `fb75fa9d950e9912d1c5eaff5f8e99be865f8978`.
+Independent fixture, session, source and artifact checks passed. Full A-17 and
+production readiness remain BLOCKED. The four secrets below are already saved;
+their values were not read during operator verification. The instructions below
+preserve the initial handoff procedure and do not authorize another run.
+
+The three users have now signed in. Do not replay the original fresh-user
+preflight, reset timestamps, reseed the fixture or rerun the workflow. A later
+execution requires a separately reviewed procedure and explicit approval.
 
 ## Password entry
 

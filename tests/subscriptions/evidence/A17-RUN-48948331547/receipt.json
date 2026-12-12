@@ -1,0 +1,662 @@
+{
+  "schemaVersion": 1,
+  "kind": "a17_manual_ci",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "status": "client_checks_passed",
+  "code": null,
+  "startedAtUtc": "2026-12-12T07:42:52.982Z",
+  "completedAtUtc": "2026-12-12T07:43:05.534Z",
+  "execution": {
+    "repository": "rodriguezdiego326-max/the-way-app",
+    "workflow": ".github/workflows/staging-expired-token.yml",
+    "ref": "refs/heads/codex/staging-v2-security",
+    "job": "manual-a17",
+    "runId": "48948331547",
+    "runAttempt": 1,
+    "sourceCommit": "fb75fa9d950e9912d1c5eaff5f8e99be865f8978"
+  },
+  "preflightAtUtc": "2026-12-12T07:38:32.833Z",
+  "fixtureRecordSha256": "67ad8e30aa49db3d329a930ddc73d0190d8187798c0a142bda576b2943b7dd34",
+  "qualification": {
+    "schemaVersion": 1,
+    "fixtureId": "a17-hosted-listed-v1",
+    "projectRef": "axlfbhiedcrefyffmfvs",
+    "sourceCommit": "fb75fa9d950e9912d1c5eaff5f8e99be865f8978",
+    "status": "client_checks_passed",
+    "code": null,
+    "cases": [
+      {
+        "name": "A_issued_bearer",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_export_exact",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_pagination",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_memories_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_walk_reflections_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_ask_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_ask_messages_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_family_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_family_members_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_family_walks_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_family_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_reach_people_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_reach_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_sermon_notes_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_legacy_events_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_legacy_life_seasons_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_legacy_letters_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_legacy_milestones_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_legacy_testimony_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_legacy_scripture_refs_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_B_legacy_year_reviews_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_memories_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_walk_reflections_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_ask_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_ask_messages_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_reach_people_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_reach_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_sermon_notes_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_legacy_events_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_legacy_life_seasons_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_legacy_letters_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_legacy_milestones_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_legacy_testimony_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_legacy_scripture_refs_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_C_legacy_year_reviews_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_issued_bearer",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_export_exact",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_memories_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_walk_reflections_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_ask_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_ask_messages_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_family_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_family_members_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_family_walks_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_family_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_reach_people_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_reach_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_sermon_notes_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_legacy_events_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_legacy_life_seasons_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_legacy_letters_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_legacy_milestones_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_legacy_testimony_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_legacy_scripture_refs_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_A_legacy_year_reviews_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_memories_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_walk_reflections_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_ask_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_ask_messages_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_reach_people_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_reach_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_sermon_notes_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_legacy_events_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_legacy_life_seasons_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_legacy_letters_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_legacy_milestones_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_legacy_testimony_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_legacy_scripture_refs_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_C_legacy_year_reviews_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_issued_bearer",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_export_exact",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_memories_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_walk_reflections_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_ask_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_ask_messages_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_reach_people_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_reach_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_sermon_notes_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_legacy_events_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_legacy_life_seasons_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_legacy_letters_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_legacy_milestones_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_legacy_testimony_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_legacy_scripture_refs_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_A_legacy_year_reviews_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_memories_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_walk_reflections_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_ask_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_ask_messages_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_family_profiles_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_family_members_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_family_walks_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_family_prayers_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_reach_people_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_reach_conversations_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_sermon_notes_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_legacy_events_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_legacy_life_seasons_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_legacy_letters_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_legacy_milestones_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_legacy_testimony_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_legacy_scripture_refs_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_B_legacy_year_reviews_denied",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_shared_family_profiles",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_shared_family_members",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_shared_family_walks",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_shared_family_prayers",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "A_local_signout",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "B_local_signout",
+        "pass": true,
+        "reason": "matched"
+      },
+      {
+        "name": "C_local_signout",
+        "pass": true,
+        "reason": "matched"
+      }
+    ],
+    "counts": {
+      "requests": 188,
+      "passwordSignins": 3,
+      "authReads": 9,
+      "tableReads": 173,
+      "localSignouts": 3,
+      "refreshRequests": 0,
+      "privilegedRequests": 0
+    },
+    "clientChecksPassed": true,
+    "independentInventoryRequired": true,
+    "preflightBasis": "operator_attestation",
+    "genuineAuthEvidence": "provider_issued_and_auth_accepted",
+    "deviceQualified": false,
+    "fullA17Pass": false,
+    "fullStageAQualified": false,
+    "productionReleaseReady": false
+  },
+  "independentInventoryRequired": true,
+  "fullA17Pass": false,
+  "fullStageAQualified": false,
+  "deviceQualified": false,
+  "productionReleaseReady": false
+}

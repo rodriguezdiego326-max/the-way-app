@@ -1,5 +1,20 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**A-17 bounded hosted client result — December 12, 2026:**
+[Run 17](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48948331547),
+attempt 1 at `fb75fa9d950e9912d1c5eaff5f8e99be865f8978`, passed **122/122 genuine
+client checks** and 205 workflow offline regressions. The
+[independently verified evidence](evidence/A17-RUN17-QUALIFICATION-2026-12-12.md)
+matches the original artifact digest and source, confirms all three users signed
+in during execution, and finds zero remaining sessions or refresh-token rows.
+All 1,072 synthetic application records and their security definitions are
+unchanged; four release controls remain off. This supersedes the 0/122 preparation
+snapshot below. Full A-17 remains BLOCKED by complete-account/shared-adult scope,
+retention/cache and current V2 device evidence. A-03, full Stage A, Apple StoreKit
+and production release remain BLOCKED; A-14 retains its scoped PASS. The single
+run approval is consumed. Accounts, fixture rows and four A-17 secrets remain;
+none was deleted and no repeat run is authorized.
+
 **A-17 secure CI handoff — December 12, 2026:** the separately approved,
 exact-commit manual runner is prepared and validated offline: **952/952 Node
 tests and 11/11 Python tests passed**, typecheck and language contract passed,
@@ -8,7 +23,8 @@ and lint reported zero errors with seven existing warnings. The
 [password handoff](STAGING-EXPORT-CI-SETUP.md) describe three individual password
 secrets, a pinned private fixture binding, fresh independent preflight, bounded
 ordinary-client requests and sanitized evidence. No workflow or genuine A-17
-client request ran in this milestone. A-17 remains **0/122 live checks**;
+client request ran in that preparation milestone. Its **0/122 live checks** snapshot
+is superseded by Run 17 above;
 A-03, full Stage A, Apple StoreKit and production release remain BLOCKED.
 A-14 retains its scoped PASS. The existing fixtures are preserved.
 

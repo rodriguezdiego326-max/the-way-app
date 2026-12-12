@@ -1,4 +1,4 @@
-# A-17 hosted fixtures installed; client qualification not executed
+# A-17 bounded hosted client checks verified; full qualification blocked
 
 The three provider-created disposable users and 1,072 application fixture rows
 are now verified in Staging V2. The [installation record](evidence/A17-FIXTURE-INSTALLATION-2026-12-11.md)
@@ -6,13 +6,20 @@ binds the reviewed source, exact SQL hashes, independent read-only verification
 and before/after inventories. **No genuine client session, workflow or signed
 build was created for this installation.** Only project
 `axlfbhiedcrefyffmfvs` (SOLAPATH Staging V2) is allowed. A-17 and release readiness
-remain blocked until genuine evidence and the remaining privacy/device gates
-are independently qualified.
+remain blocked until the remaining privacy/device gates are independently qualified.
+
+[Run 17](evidence/A17-RUN17-QUALIFICATION-2026-12-12.md) subsequently passed all
+122 genuine client checks at `fb75fa9d950e9912d1c5eaff5f8e99be865f8978`. Its
+original sanitized receipt and independently verified source, artifact, fixture
+and session evidence establish a bounded listed-category result. All three
+sessions were signed out; zero session/refresh-token rows remain. This does not
+qualify complete-account/shared-adult exports, retention/cache or native delivery.
 
 The current fixture is already installed: **do not rerun its seed**. The
 preparation/application instructions below describe the reproducible procedure,
-not another operation to perform on these rows. Continue with a fresh read-only
-preflight and secure credential provision before a deliberate client run. The
+not another operation to perform on these rows. The users have now signed in,
+so the original fresh-user preflight cannot be replayed. Any later execution
+needs a reviewed procedure and separate run approval. The
 fixture's implementation source is `751bc2af256af25f19b08e12f4ff637c218d258c`;
 retain a clean checkout at that source when using its existing private manifest.
 
@@ -119,7 +126,8 @@ The later [secure CI handoff](STAGING-EXPORT-CI-SETUP.md) adds a separate,
 explicitly gated entry in the existing manual workflow. It requires three
 individual password secrets, a private non-credential fixture binding, the exact
 reviewed SHA, first dispatch attempt and fresh independent preflight. It has
-not been launched. Never unset `GITHUB_ACTIONS` to bypass the local boundary.
+completed the separately approved Run 17. That approval does not permit a rerun.
+Never unset `GITHUB_ACTIONS` to bypass the local boundary.
 The historical installation packet remains paired with its original local source;
 the CI adapter reconstructs the same fixture at the newly reviewed commit and
 requires all installed SQL/expectation hashes to match.
@@ -165,8 +173,8 @@ The [offline validation record](evidence/A17-HOSTED-PREPARATION-2026-12-11.json)
 distinguishes simulated provider responses and PostgreSQL 19/PGlite checks from
 the installed PostgreSQL 17.12 environment. The later fixture installation
 verifies database state under management authority; it does not prove ordinary
-client authorization. No genuine A/B/C HTTP execution has occurred for this
-package. The [iPhone sequence](STAGING-EXPORT-RUNBOOK.md) still
+client authorization. Run 17 now verifies the bounded A/B/C HTTP cases through
+the actual collector and provider. The [iPhone sequence](STAGING-EXPORT-RUNBOOK.md) still
 requires an approved signed V2 candidate, English/Spanish file save and reopen,
 share cancellation/retry, sign-out/account switch and cache lifecycle checks.
 Broader account-data/shared-adult scope and retention remain open.
