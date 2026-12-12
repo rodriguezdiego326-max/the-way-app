@@ -59,6 +59,7 @@ export class CacheCheck {
   private boot: string;
   private initialized: Promise<void> | null = null;
   private backgroundSeen = false;
+  private lifecycleEpoch = 0;
   private invalidating = false;
   private listeners = new Set<() => void>();
   constructor(private port: CacheCheckPort, private sourceCommit: string) { this.boot = port.randomId(); }
@@ -109,6 +110,7 @@ export class CacheCheck {
     await this.initialize();
     if (this.state.busy || this.state.phase !== (kind === 'foreground' ? 'ready' : 'foreground_pass')) return;
     this.set(this.state.phase, true);
+    const preparingEpoch = this.lifecycleEpoch;
     try {
       must(this.app && this.port.nativeIos());
       if (!this.journal) this.journal = { schemaVersion: 1, sourceCommit: this.sourceCommit, app: this.app!, runId: this.port.randomId(), startedAt: this.port.now(), pending: null, observations: [] };
@@ -118,6 +120,7 @@ export class CacheCheck {
       const date = this.journal.startedAt.slice(0, 10);
       await this.port.plant(this.journal.runId, date);
       must(await this.port.seedCount(this.journal.runId, date) === 2);
+      must(preparingEpoch === this.lifecycleEpoch);
       this.journal.pending = { kind, boot: this.boot, armedAt: this.port.now(), before: 2 };
       this.backgroundSeen = false;
       this.persist();
@@ -125,10 +128,11 @@ export class CacheCheck {
     } catch { await this.fail(); }
   }
   async appState(isActive: boolean): Promise<void> {
+    this.lifecycleEpoch++;
     // Record the background transition synchronously, before iOS can suspend JS.
     if (!isActive && this.journal?.pending && !this.state.busy) { this.backgroundSeen = true; return; }
-    if (!isActive || this.state.busy || !this.journal?.pending || !this.backgroundSeen) return;
-    if (this.journal.pending.kind === 'relaunch') { await this.fail(); return; }
+    if (!isActive || this.state.busy || !this.journal?.pending) return;
+    if (this.journal.pending.kind === 'relaunch' || !this.backgroundSeen) { await this.fail(); return; }
     this.set('armed_foreground', true);
     try { await this.finish('foreground', true); } catch { await this.fail(); }
   }
