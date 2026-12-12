@@ -1,10 +1,11 @@
 # Controlled Staging V2 A-14 qualification
 
-**Run 16's A-14 negative role/MFA checks are verified PASS: all 30 original
-receipt cases, ZIP digest and independent inventory passed. The artifact blocker
-is resolved. Operational closure still awaits owner-controlled cleanup; full
-Stage A and production release remain blocked.** See the
-[verified qualification](evidence/A14-RUN16-QUALIFICATION.md).
+**A-14 PASS for the defined role/MFA scenario, including completed cleanup:**
+Run 16's 30 original cases, ZIP digest and independent inventories passed.
+Both disposable users and all 21 checked resource counts are zero, the A-14
+secret is absent, and the separate Auth secret and staging project remain.
+Full Stage A and production release remain blocked. See the
+[final qualification](evidence/A14-CLOSURE-2026-12-11.md).
 
 Project: `axlfbhiedcrefyffmfvs` (SOLAPATH Staging V2). Branch: `codex/staging-v2-security`.
 The owner approved one A-14 run at `68f53184f130a122d7ffdceb47a8a69cf4f00c21`;
@@ -128,22 +129,20 @@ Receipts are created with mode 0600 outside checkout; artifacts expire in 7 days
 ## Owner-controlled cleanup and remaining gates
 
 The [reviewed cleanup transaction and 147-test validation](STAGING-A14-CLEANUP.md)
-were followed by explicit owner approval and a successful seven-row application
-cleanup. [Independent post-commit evidence](evidence/A14-CLEANUP-APPLIED-2026-12-11.md)
-confirms zero requests, registry entries, memberships and households, with both
-Auth accounts/profiles and MFA resources preserved. All release controls remain
-false. The household/profile foreign-key blocker has been removed.
+were followed by the approved seven-row application cleanup, then owner-controlled
+Auth-account and secret removal. [Final independent verification](evidence/A14-CLOSURE-2026-12-11.md)
+confirms both users absent and all 21 resource counts zero, including profiles,
+identities, sessions, tokens, factors/challenges and application fixtures.
+`SOLAPATH_STAGING_A14_CONFIG` is absent. All four release controls remain false.
 
-Preserve the evidence. Do not automatically delete accounts or secrets. The
-owner's remaining action is to remove only the two named Auth accounts through
-the dashboard and `SOLAPATH_STAGING_A14_CONFIG` from GitHub. Independently verify
-remaining user/identity/session/token/factor/profile/fixture counts and secret
-absence before closing cleanup. Never delete the project or the separate
-`SOLAPATH_STAGING_AUTH_CONFIG` secret.
+Cleanup is complete; do not rerun its transaction or recreate credentials.
+Preserve the evidence, staging project and separate `SOLAPATH_STAGING_AUTH_CONFIG`
+secret. No further account or secret removal is part of this A-14 milestone.
 
 `SOLAPATH_STAGING_EXPIRY_CONFIG` was independently observed absent during this
-handoff. The previous V2 expiry user was absent from the Auth inventory, which
-contains only the two named A-14 users. The original staging project was deleted
+handoff. The previous V2 expiry user was absent from that historical inventory,
+which then contained only the two A-14 users; the final V2 count is now zero.
+The original staging project was deleted
 by the owner earlier; it is not a cleanup target.
 
 A-03 remains blocked on Run 15's missing expiration-specific Edge reason; the

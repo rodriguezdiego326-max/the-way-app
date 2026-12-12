@@ -1,5 +1,9 @@
 # A-14 approved application cleanup — December 11, 2026 Central
 
+**Follow-up: final Auth/secret cleanup is now independently verified.** See the
+[closure record](A14-CLOSURE-2026-12-11.md). The application-time observations
+below and their original JSON remain a historical snapshot.
+
 **The approved seven-row application cleanup is committed and independently
 verified. Auth accounts, profiles, MFA resources, secrets and the staging project
 remain intact. Full operational closure still requires owner-controlled Auth

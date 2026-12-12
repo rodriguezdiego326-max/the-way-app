@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "synchronizationPreconditions": {"branch":"codex/staging-v2-security","openPullRequests":0,"auditedRefs":[{"ref":"origin/codex/staging-v2-security","sha":"0eaddea22115547928cf8d27767972274e327434","workflowCount":19,"matchingPushTriggers":0},{"ref":"origin/codex/ios-subscription-release-integration","sha":"f62f596f3a9a198309e7d545ea69c907ec4cebc7","workflowCount":19,"matchingPushTriggers":0},{"ref":"origin/main","sha":"9ea0da0aef120d82c5c5bc82d32981506206c7f3","workflowCount":11,"matchingPushTriggers":0}],"workflowFilesModified":false,"mainOrIntegrationModified":false},
+  "status": "PASS",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "scope": "Defined Stage A A-14 genuine negative privileged-role and MFA boundaries, including required disposable-resource cleanup",
+  "a14NegativeBoundariesQualified": true,
+  "fullA14Qualified": true,
+  "cleanupVerified": true,
+  "a14OperationalClosure": "COMPLETE",
+  "fullStageAQualified": false,
+  "productionReleaseReady": false,
+  "evaluatedAtUtc": "2026-12-12T03:07:39.512Z",
+  "reviewedParentCommit": "0eaddea22115547928cf8d27767972274e327434",
+  "qualificationBasis": {
+    "scenarioRegister": "tests/subscriptions/HOSTED-STAGING-QUALIFICATION.md",
+    "receiptQualificationSnapshot": "A14-RUN16-QUALIFICATION.json",
+    "receiptQualificationSnapshotSha256": "3cee891851facc3d2ddf7a4f0798ce260cc996f68aed82f977cfa1b05614f658",
+    "runId": "48916192693",
+    "runNumber": 16,
+    "attempt": 1,
+    "sourceCommit": "68f53184f130a122d7ffdceb47a8a69cf4f00c21",
+    "runUrl": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48916192693",
+    "genuineReceiptCases": {
+      "passed": 30,
+      "failed": 0
+    },
+    "originalReceiptSha256": "ca2a29b2ecc4ef3538e418a9451a9888f6f229093f5aa1bfeae92d46b8cb4451",
+    "originalZipSha256": "1283b059af98f99530e38221aa096b5896b390cbb532242d0ea721a8b2607ba5",
+    "originalReceiptUnmodified": true,
+    "independentPostrunInventoryPassed": true,
+    "approvedApplicationCleanup": "A14-CLEANUP-APPLIED-2026-12-11.json",
+    "applicationRowsRemoved": 7,
+    "priorOfflineTests": {
+      "passed": 147,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "A14-CLEANUP-PREPARED-2026-12-11.json"
+    },
+    "scenarioId": "A-14"
+  },
+  "finalReadOnlyDatabaseVerification": {
+    "scope": "a14_final_cleanup_verification",
+    "counts": {
+      "profiles": 0,
+      "auth_users": 0,
+      "households": 0,
+      "identities": 0,
+      "daily_usage": 0,
+      "memberships": 0,
+      "mfa_factors": 0,
+      "family_seats": 0,
+      "family_walks": 0,
+      "auth_sessions": 0,
+      "registry_rows": 0,
+      "review_audits": 0,
+      "family_members": 0,
+      "mfa_challenges": 0,
+      "refresh_tokens": 0,
+      "one_time_tokens": 0,
+      "review_requests": 0,
+      "storage_objects": 0,
+      "eligibility_rows": 0,
+      "family_invitations": 0,
+      "refresh_tokens_not_confirmed_revoked": 0
+    },
+    "checked_at_utc": "2026-12-12T03:05:06.796664+00:00",
+    "schema_version": 1,
+    "release_controls": {
+      "grace": false,
+      "billing": false,
+      "purchase_binding": false,
+      "feature_enforcement": false
+    },
+    "named_disposable_accounts": {
+      "reviewer_exists": false,
+      "applicant_exists": false
+    }
+  },
+  "projectVerification": {
+    "name": "SOLAPATH Staging V2",
+    "status": "ACTIVE_HEALTHY",
+    "preserved": true
+  },
+  "githubSecretVerification": {
+    "observedAtUtc": "2026-12-12T03:05:40.720Z",
+    "method": "Signed-in read-only browser inspection of the complete repository Actions secrets table",
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/settings/secrets/actions",
+    "targetSecret": "SOLAPATH_STAGING_A14_CONFIG",
+    "targetSecretPresent": false,
+    "separateAuthSecret": "SOLAPATH_STAGING_AUTH_CONFIG",
+    "separateAuthSecretPresent": true,
+    "repositorySecretRows": 5,
+    "environmentSecretsVisible": false,
+    "credentialValuesRead": false,
+    "mutationsPerformed": false,
+    "connectorLimitation": "GitHub connector does not support secret metadata endpoints"
+  },
+  "scenarioDecision": {
+    "A-14": "PASS",
+    "nonOwnerAal1AndAal2Denied": true,
+    "reviewerAal1DeniedBeforeAndAfterMfa": true,
+    "genuineReviewerAal2ListPositiveControl": true,
+    "selfApprovalDenied": true,
+    "independentCheckFalseAndNullDenied": true,
+    "noEligibilityOrAttestationGranted": true,
+    "sameRunPostrunEvidenceAndFinalCleanupReconciled": true,
+    "otherScenarioRowsUpgraded": false,
+    "historicalRetiredProjectPassesTransferred": false
+  },
+  "limits": {
+    "positiveEligibilityGrantQualified": false,
+    "normalAccountDeletionWorkflowQualified": false,
+    "nativeDeviceQualified": false,
+    "globalSecurityCertification": false,
+    "credentialsReused": false
+  },
+  "providerSupport": {
+    "ticket": "SU-592932",
+    "checkedAtUtc": "2026-12-12T03:07:39.512Z",
+    "matchingMessages": 1,
+    "latestMessage": "automatic_acknowledgement",
+    "diagnosticResponseSeen": false,
+    "messagesSent": 0
+  },
+  "remainingGates": {
+    "a03": "BLOCKED_AWAITING_EXPIRATION_SPECIFIC_EDGE_DIAGNOSTIC",
+    "currentV2StageA": "NOT_FULLY_QUALIFIED",
+    "appleStoreKit": "SEPARATE_OPEN_RELEASE_GATE",
+    "membershipRelease": "NOT_READY"
+  },
+  "actionsThisVerification": {
+    "databaseMutations": 0,
+    "authDeletionsByAgent": 0,
+    "secretChangesByAgent": 0,
+    "workflowsLaunched": 0,
+    "productionChanges": 0,
+    "sourceOrTestCodeChanges": 0,
+    "fullOfflineSuiteRerun": false
+  },
+  "nextMilestone": "Resolve the A-03 Edge-expiration evidence gap under SU-592932 and reconcile the remaining current-V2 Stage A scenarios. No new workflow run is authorized.",
+  "verificationQuery": {
+    "path": "tests/subscriptions/evidence/A14-CLOSURE-2026-12-11.sql",
+    "bytes": 2383,
+    "sha256": "ef39c8377685b4f395b2b978d9e87997a48f651dca658d999687c543264d0397",
+    "transaction": "BEGIN READ ONLY / ROLLBACK"
+  }
+}

@@ -1,10 +1,11 @@
 # SOLAPATH hosted staging qualification packet
 
 **Current Staging V2 update — December 11, 2026:**
-[A-14 Run 16](evidence/A14-RUN16-QUALIFICATION.md) verifies genuine negative
-role/MFA behavior: 30/30 original receipt cases, artifact digest and independent
-inventory passed. Disposable-resource cleanup remains pending, so complete
-operational closure is not claimed. A-03 remains blocked on the expiration-specific
+[A-14 is qualified PASS](evidence/A14-CLOSURE-2026-12-11.md) for its defined
+role/MFA scenario: 30/30 original receipt cases, artifact digest, independent
+inventory and completed disposable-resource cleanup are verified. Both users
+and all 21 checked resource counts are zero; the A-14 secret is absent.
+A-03 remains blocked on the expiration-specific
 Edge diagnostic. Full current-V2 Stage A and production release remain unqualified.
 The older project, 7/37 count and observations below are historical; those passes
 do not transfer to rebuilt project `axlfbhiedcrefyffmfvs`.
@@ -208,7 +209,7 @@ Sources: [notification HTTP handler](production-notification-http.ts), [worker e
 | --- | --- | --- |
 | A-12 | With feature enforcement OFF, use real household APIs and ordinary sessions to read/create permitted synthetic household data; attempt the same against `HOUSEHOLD_B` | Existing household policy still decides access. The additional billing INSERT policy preserves permitted creation while OFF but cannot authorize an unrelated household, including for an App Owner. Fingerprint unrelated/shared records before and after. |
 | A-13 | Member calls `request_family_adult_review` with own versus another membership; reads `get_my_family_adult_review`; withdraws own pending request | Own request becomes pending; another membership returns false; own status only; withdrawal succeeds without creating eligibility. Repeat request behavior respects the implementation's 24-hour resubmission rule. No age claim is inferred. |
-| A-14 | Non-owner and AAL1 reviewer call review/list RPCs; an AAL2 applicant attempts self-approval; independent AAL2 reviewer supplies `p_independent_check:false` for approval | Reject unauthorized/MFA calls; self-approval and missing independent-check approval return false. No attestation row. The current real owner helper distinguishes `app_owner_required` and `mfa_required`; do not hardcode the fixture's combined error string as a hosted requirement. |
+| A-14 | Non-owner and AAL1 reviewer call review/list RPCs; an AAL2 applicant attempts self-approval; independent AAL2 reviewer supplies `p_independent_check:false` for approval | Reject unauthorized/MFA calls; self-approval and missing independent-check approval return false. No attestation row. The current real owner helper distinguishes `app_owner_required` and `mfa_required`; do not hardcode the fixture's combined error string as a hosted requirement. **V2 PASS**, including independently verified cleanup: [final evidence](evidence/A14-CLOSURE-2026-12-11.md). |
 | A-15 | Ordinary/anonymous/service callers try direct mutation of eligibility, review, usage, and clearance tables | No grants permitting direct mutation. Only intended reviewed RPCs may act with real verified sessions. The service role has bridge execution, not blanket candidate-table access. |
 | A-16 | While billing lookup is disabled/unavailable, check bundled Bible, personal prayer, manual/saved notes, permitted existing household records, export access, and deletion entry | No new blanket billing gate. Existing resource/Auth policies continue to apply. Test both UI and direct permitted resource calls; do not infer that the fixture-only feature matrix is deployed to every product route. |
 | A-17 | Export a manifest of known synthetic records using the actual privacy UI, then compare each expected table/field and actor boundary | Verify completeness and isolation, not just a successful download. `exportUserData` currently enumerates tables and substitutes `[]` on query failure; missing expected data is an issue. New billing/usage/export coverage and retention treatment remain decisions, not implied coverage. |

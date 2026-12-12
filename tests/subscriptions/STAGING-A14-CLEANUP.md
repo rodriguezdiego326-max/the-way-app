@@ -1,12 +1,13 @@
 # A-14 cleanup preparation and application — December 11, 2026 Central
 
-**The owner-approved seven-row application cleanup is now committed and
-independently verified. Auth and secret cleanup remain pending.** The
-[execution evidence](evidence/A14-CLEANUP-APPLIED-2026-12-11.md) records the fresh
-preconditions, exact approved variant and separate post-commit verification.
-The reusable [transaction](staging-a14-cleanup.sql) still defaults to ROLLBACK.
-Both Auth users, profiles, MFA factors, credentials and SOLAPATH Staging V2
-`axlfbhiedcrefyffmfvs` remain intact. No workflow or production action ran.
+**Cleanup is complete and independently verified.** The approved seven-row
+application cleanup was followed by owner-controlled Auth-account and secret
+removal. [Final evidence](evidence/A14-CLOSURE-2026-12-11.md) confirms both users
+absent, all 21 resource counts zero and the A-14 secret absent. Staging V2
+`axlfbhiedcrefyffmfvs` and the separate Auth secret remain intact.
+The [application evidence](evidence/A14-CLEANUP-APPLIED-2026-12-11.md) preserves
+the earlier before/after snapshot. The reusable [transaction](staging-a14-cleanup.sql)
+still defaults to ROLLBACK and must not be rerun. No workflow or production action ran.
 
 ## Exact approved application deletion
 
@@ -66,8 +67,9 @@ in the new test file; the repository's configured rules target TypeScript.
 Application typecheck/lint were not repeated because application source and
 dependencies did not change. At preparation, hosted deletion, Auth deletion and
 secret removal were NOT RUN. The subsequent approved application-fixture
-deletion is verified in the execution evidence; Auth and secret removal remain
-**NOT RUN**, not verified passes. The offline suite was not rerun for application.
+deletion is verified in the execution evidence. The later owner-controlled Auth
+and secret removal is independently confirmed in the final closure record.
+The offline suite was not rerun for application or evidence-only closure.
 
 ## Hosted read-only evidence
 
@@ -90,9 +92,10 @@ The [prepared evidence](evidence/A14-CLEANUP-PREPARED-2026-12-11.json) records:
 
 ## Controlled application and owner cleanup
 
-Steps 1–3 below are complete, with seven application rows removed and both Auth
-accounts/profiles preserved. Steps 4–5 remain pending. The sequence is retained
-as the reviewed procedure; the application transaction must not be rerun.
+All five steps below are complete. The seven application rows were removed
+first; the owner then removed the two Auth accounts and exact A-14 secret.
+Final independent verification confirmed zero remaining fixtures. The sequence
+is retained as the reviewed procedure; the transaction must not be rerun.
 
 1. Obtain explicit approval for the seven application rows above. Reconfirm the
    connected project, no concurrent staging Auth work, original receipt hashes,
@@ -126,9 +129,9 @@ deletion. The prepared procedure requires zero sessions and live/unknown refresh
 tokens before deleting application fixtures and never disables session checks,
 constraints, RLS or gateway verification.
 
-A-14 negative authorization checks and application-fixture cleanup are verified
-PASS. Full A-14 operational closure and Stage A remain pending Auth/secret
-cleanup and other scenario evidence. A-03
+A-14 is qualified PASS for the defined role/MFA scenario, including final
+disposable-resource cleanup. Full current-V2 Stage A still needs the other
+scenario evidence. A-03
 awaits an expiration-specific Edge diagnostic; Supabase's acknowledgment now
 identifies **SU-592932** and contains no diagnostic answer. Production, Apple
 StoreKit and membership release gates remain unchanged.

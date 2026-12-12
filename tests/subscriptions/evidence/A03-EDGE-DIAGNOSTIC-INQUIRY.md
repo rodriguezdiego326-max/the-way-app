@@ -34,4 +34,9 @@ No credentials, bearer, refresh token, raw provider responses or private user da
 
 ## Qualification disposition
 
-A-03 remains BLOCKED pending trusted expiry-specific Edge evidence. A-14 and production release remain BLOCKED. This correspondence does not authorize another workflow, grant support access, change production or establish a qualification PASS. [Run 15 evidence review](A03-EXPIRY-RUN15-REVIEW.md).
+A-03 remains BLOCKED pending trusted expiry-specific Edge evidence. A-14 was
+later [qualified separately with verified cleanup](A14-CLOSURE-2026-12-11.md);
+production release remains BLOCKED. A fresh ticket/thread check during that
+closure still found only the automatic acknowledgment and no diagnostic reply.
+This correspondence does not authorize another workflow, grant support access,
+change production or establish an A-03 PASS. [Run 15 evidence review](A03-EXPIRY-RUN15-REVIEW.md).

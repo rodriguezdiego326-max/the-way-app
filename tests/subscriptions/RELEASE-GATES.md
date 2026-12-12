@@ -1,10 +1,11 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
 **Current Staging V2 update — December 11, 2026:**
-[A-14 Run 16](evidence/A14-RUN16-QUALIFICATION.md) passed genuine negative role/MFA
-checks, original-receipt validation and independent inventory. Its artifact
-blocker is resolved; disposable-resource cleanup remains unverified. A-03 awaits
-Supabase's expiration-specific Edge diagnostic. Full current-V2 Stage A and
+[A-14 is qualified PASS](evidence/A14-CLOSURE-2026-12-11.md) for the defined
+privileged-role/MFA scenario: Run 16's 30 original cases, independent inventory
+and final disposable-resource cleanup are verified. Both users and all 21
+checked resource counts are zero; the A-14 secret is absent. A-03 still awaits
+Supabase's expiration-specific Edge diagnostic under SU-592932. Full current-V2 Stage A and
 production release remain blocked. The older staging project and 7/37 total
 below are historical and do not qualify the rebuilt environment.
 

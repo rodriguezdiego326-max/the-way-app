@@ -1,9 +1,11 @@
 # A-14 verified receipt and security result — December 11, 2026 Central
 
-**A-14 genuine privileged-role and MFA negative checks: PASS. All 30 original
-receipt cases passed strict validation, and the independently captured post-run
-inventory passed. The artifact-verification blocker is resolved. Operational
-closure remains pending owner-controlled disposable-resource cleanup.**
+**A-14 PASS for the defined privileged-role/MFA scenario, including final
+cleanup.** All 30 original cases and the independent post-run inventory passed.
+The [final closure record](A14-CLOSURE-2026-12-11.md) independently confirms both
+users and all 21 checked resource counts zero, plus removal of the A-14 secret.
+It supersedes the earlier cleanup-pending operator decision without changing
+the original receipt.
 
 The [one approved Run 16](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48916192693)
 used source `68f53184f130a122d7ffdceb47a8a69cf4f00c21`, attempt 1, on
@@ -46,9 +48,11 @@ value or qualification flag was rewritten.
 The checker deliberately returns `fullA14Qualified: false` and
 `independentInventoryRequired: true`: it validates client evidence without
 pretending to perform an operator inventory or cleanup. The separate
-[qualification JSON](A14-RUN16-QUALIFICATION.json) combines this evidence with
-the completed independent inventory. The [pre-upload review](A14-RUN16-REVIEW.json)
-remains an unchanged historical snapshot.
+[qualification JSON](A14-RUN16-QUALIFICATION.json) combined this evidence with
+the completed independent inventory while cleanup was pending. That historical
+snapshot remains unchanged; the [final decision](A14-CLOSURE-2026-12-11.json)
+adds verified cleanup and qualifies the defined A-14 scenario. The
+[pre-upload review](A14-RUN16-REVIEW.json) also remains unchanged.
 
 ## Case results and independent confirmation
 
@@ -83,18 +87,19 @@ readiness remain outside this result. Retired-project passes do not transfer to 
 
 The [earlier boundary record](A03-A14-BOUNDARY-2026-12-11.md) and hosted packet's
 cleanup/exit procedure require reconciliation of disposable users, factors,
-privileged fixtures and credentials before complete operational closure. Therefore
-`a14NegativeBoundariesQualified` is true; `fullA14Qualified`, `cleanupVerified`,
-`fullStageAQualified` and `productionReleaseReady` remain false.
+privileged fixtures and credentials before complete operational closure. This is
+now verified: the final operator record sets `a14NegativeBoundariesQualified`,
+`fullA14Qualified` for the defined scenario, and `cleanupVerified` true.
+`fullStageAQualified` and `productionReleaseReady` remain false. The original
+runner receipt and historical operator snapshots retain their as-of flags.
 
 The [approved seven-row application cleanup](A14-CLEANUP-APPLIED-2026-12-11.md)
 is complete, including fresh preconditions and independent post-commit
-verification. Next: owner-controlled removal of only the two A-14 Auth accounts
-and `SOLAPATH_STAGING_A14_CONFIG`, followed by independent verification. The
-[runbook](../STAGING-A14-SETUP.md) records that the household/profile foreign-key
-blocker has been removed. No account, profile, factor, secret or project was
-deleted by the application cleanup. The staging project and the separate
-Auth/MFA secret remain outside this cleanup scope.
+verification. The owner then removed the two A-14 Auth accounts and
+`SOLAPATH_STAGING_A14_CONFIG`. [Independent final verification](A14-CLOSURE-2026-12-11.md)
+confirmed both absent, all 21 checked resource counts zero, all four controls
+disabled, and the staging project and separate Auth/MFA secret preserved.
+No further A-14 cleanup or workflow is required.
 
 A-03 awaits Supabase's expiration-specific Edge diagnostic from the
 [submitted inquiry](A03-EDGE-DIAGNOSTIC-INQUIRY.md). Full Stage A and the
