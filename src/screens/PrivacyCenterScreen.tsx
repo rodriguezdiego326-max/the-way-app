@@ -17,16 +17,17 @@ interface Props {
   onBack: () => void;
   onProfileUpdate?: () => void;
   exportOnly?: boolean;
+  exportCollector?: typeof exportPersonalAccountData;
 }
 
 type Section = 'main' | 'stores' | 'ai_data' | 'recording' | 'download' | 'delete';
 type DownloadPhase = 'idle' | 'file' | 'share';
 
-export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate, exportOnly = false }: Props) {
-  return <PrivacyCenterContent key={profile.id} profile={profile} onBack={onBack} onProfileUpdate={onProfileUpdate} exportOnly={exportOnly} />;
+export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate, exportOnly = false, exportCollector = exportPersonalAccountData }: Props) {
+  return <PrivacyCenterContent key={profile.id} profile={profile} onBack={onBack} onProfileUpdate={onProfileUpdate} exportOnly={exportOnly} exportCollector={exportCollector} />;
 }
 
-function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly }: Props) {
+function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, exportCollector = exportPersonalAccountData }: Props) {
   const { language } = useLanguage();
   const es = language === 'es';
   const text = (en: string, spanish: string) => es ? spanish : en;
@@ -69,7 +70,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly }: 
     setExportError(null);
     setDownloadError(null);
     try {
-      const data = await exportPersonalAccountData(profile.id, task.signal);
+      const data = await exportCollector(profile.id, task.signal);
       if (mounted.current && !task.signal.aborted) {
         setExportData(data);
         vibrate(10);
@@ -82,7 +83,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly }: 
       if (exportTask.current === task) exportTask.current = null;
       if (mounted.current) setExporting(false);
     }
-  }, [profile.id, es]);
+  }, [profile.id, es, exportCollector]);
 
   const handleDownload = async () => {
     if (!exportData || downloadPhase !== 'idle' || exportTask.current) return;

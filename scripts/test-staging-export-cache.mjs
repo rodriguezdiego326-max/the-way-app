@@ -8,7 +8,7 @@ import {validateContext,verifyUnchangedCleanup,buildAuditWeb,exportFiles,checkSo
 
 test('CI context rejects wrong repository, event, ref, source, job and credential-bearing environments',()=>{
  const sha='a'.repeat(40),root=resolve('.');
- const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/staging-export-native-v3',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
+ const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/a17-push-export-v4',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
  validateContext(env,sha,root);
  for(const [key,value] of Object.entries({GITHUB_REPOSITORY:'other/repo',GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/heads/main',GITHUB_SHA:'b'.repeat(40),GITHUB_JOB:'other',GITHUB_WORKSPACE:'/different',SUPABASE_URL:'synthetic',CM_ENV:'synthetic',APP_STORE_CONNECT_KEY_IDENTIFIER:'synthetic',SOLAPATH_EXPORT_CONFIG_B64:'synthetic'})){
   assert.throws(()=>validateContext({...env,[key]:value},sha,root),key);
@@ -26,8 +26,8 @@ test('independent host inspection distinguishes exact files, wrong payloads, dir
   writeFileSync(join(root,name),JSON.stringify(data,null,2));
   mkdirSync(join(root,'solapath-data-export-2026-12-11.json'));mkdirSync(join(root,'nested'));
   writeFileSync(join(root,'nested',name),'unrelated');writeFileSync(join(root,'other.txt'),'unrelated');
-  assert.deepEqual(exportFiles(root),[name]);checkSource(root,name);
-  assert.throws(()=>checkSource(root,'../'+name));
+  assert.deepEqual(exportFiles(root),[name]);checkSource(root,name,data);
+  assert.throws(()=>checkSource(root,'../'+name,data));
   writeFileSync(join(root,name),'wrong-payload');assert.throws(()=>checkSource(root,name));
  }finally{rmSync(root,{recursive:true,force:true});}
 });

@@ -43,10 +43,10 @@ export async function buildDeviceWeb(config,outDir){
  const html=readFileSync(join(out,'index.html'),'utf8');assert.ok(html.includes(policy));assert.ok(!/crossorigin|https?:\/\//.test(html.replace(policy,'')));
  for(const file of files)checkBytes(readFileSync(join(out,file)),config.publishableKey);
  const js=files.filter(f=>f.endsWith('.js')).map(f=>readFileSync(join(out,f),'utf8')).join('\n');
- for(const required of [origin,'staging_export_request_denied','REFRESH_DISABLED','solapath_export_memory_only','Test accounts only.','Solo cuentas de prueba.'])assert.ok(js.includes(required),required);
+ for(const required of [origin,'export_my_push_records_v1','staging_export_request_denied','REFRESH_DISABLED','solapath_export_memory_only','Test accounts only.','Solo cuentas de prueba.'])assert.ok(js.includes(required),required);
  assert.ok(!js.includes('solapath_auth_'));assert.ok(!js.includes('/functions/v1/delete-account'));
  const manifest={schemaVersion:1,status:'OFFLINE_WEB_CANDIDATE_NOT_SIGNED',sourceCommitClaim:config.sourceCommit,sourceCommitVerified:false,
-  projectRef:'axlfbhiedcrefyffmfvs',intendedBundleId:'com.rfgforge.solapath.staging',categories:48,
+  projectRef:'axlfbhiedcrefyffmfvs',intendedBundleId:'com.rfgforge.solapath.staging',exportVersion:4,categories:50,
   keyAcceptanceVerified:false,hostedSchemaApplied:false,liveQualification:'NOT_RUN',nativePackageVerified:false,
   inputs:[...sources].sort().map(path=>({path,sha256:digest(readFileSync(path))})),
   files:files.map(path=>({path,sha256:digest(readFileSync(join(out,path)))}))};

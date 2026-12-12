@@ -1,7 +1,7 @@
 // Offline audit only: native filesystem, synthetic data, no Auth/network client.
 import { Filesystem as Native, Directory, Encoding } from '@capacitor/filesystem';
 export { Native, Directory, Encoding };
-export const payload = { schema: 'offline-native-cache-audit', records: [{ value: 'SYNTHETIC_EXPORT_ONLY' }] };
+export { default as payload } from 'virtual:staging-export-audit-payload';
 export const audit = {
   mode: '', lastPath: '', sequence: 0,
   controller: new AbortController(),

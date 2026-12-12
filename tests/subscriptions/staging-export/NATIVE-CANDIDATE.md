@@ -1,16 +1,20 @@
 # Export-only iOS candidate
 
-The V2 export client has a separate native packaging path on `codex/staging-export-native-v3`. The ordinary production and recovery builders remain separate. No account passwords or live fixture bindings belong in this repository.
+The V2 export client has a separate native packaging path on `codex/a17-push-export-v4`. The ordinary production and recovery builders remain separate. No account passwords or live fixture bindings belong in this repository.
 
 ## What is built
 
-The isolated web entry in `src/stagingExport` uses the existing 48-category collector. Every web source input and the dependency lockfile must match `ee55b191e2f3049e67ec92c21adcedd8926a35a5`. A changed export source fails preparation and requires new review and qualification.
+The isolated web entry in `src/stagingExport` now selects the 50-category v4 collector. Its four collection/projection modules must match the genuinely qualified Run #19 source `0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c`. File delivery, app lifecycle and the dependency lockfile must still match signed Build 296 source `52037ad4b5586e74b3685237d557dadb653f14df`. Every other bundled input must match the exact reviewed build commit. The ordinary application keeps its default v3 collector.
+
+The device transport allows one additional authenticated request: an argument-free POST to `export_my_push_records_v1`. It requires prior server Auth verification and a matching response actor, and rejects arguments, alternate schemas, direct push-table access, expired sessions and malformed envelopes. The qualified collector checks every projected field and fails the entire export on a mismatch.
 
 Capacitor regenerates the native package using only App, Filesystem, Share and SplashScreen. The staging identity is `com.rfgforge.solapath.staging`, display name `SOLAPATH Staging`, version `0.3.1`. Preparation removes production URL handlers, push entitlements, background audio and microphone declarations, and adds the file timestamp privacy declaration needed by Filesystem. It runs in a disposable checkout because native source files are retargeted there.
 
 ## Offline verification
 
-The branch-specific GitHub workflow prepares synthetic configuration, compiles an unsigned Release simulator app, checks the packaged resources, installs it, and verifies an eight-second launch. It has read-only repository permissions and uses no account credentials. The resulting screenshot and receipt do not prove real sign-in, successful sharing, or physical-device qualification. Build number 286 in that workflow is synthetic and reserves no Apple build number.
+The branch-specific native-cache workflow prepares synthetic configuration, compiles an unsigned Release simulator app, checks packaged resources, and runs 14 real native filesystem/lifecycle cases. The export fixture is produced through the real SDK, device transport and qualified collector against a local synthetic provider. It has 50 categories, including 1,005 push registrations and 1,005 deliveries. The independent host checks every temporary and saved file byte against that fixture.
+
+The workflow has read-only repository permissions and uses no account credentials. Share completion, cancellation and errors are simulated callbacks; Filesystem is the real Capacitor iOS plugin. The actual application entry performs startup, foreground and relaunch cleanup. The receipt cannot prove UIKit gestures, hosted Auth from the native WebView, or physical-iPhone qualification. Build number 286 in this workflow is synthetic and reserves no Apple build number.
 
 Local checks:
 

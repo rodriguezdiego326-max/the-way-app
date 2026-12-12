@@ -1,18 +1,18 @@
 // Unsigned simulator only. No credentials, hosted sessions, signing or upload.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {readFileSync,writeFileSync,existsSync,mkdirSync,readdirSync,statSync,copyFileSync,cpSync,rmSync,renameSync} from 'node:fs';
+import {readFileSync,writeFileSync,existsSync,mkdirSync,readdirSync,statSync,cpSync,rmSync,renameSync} from 'node:fs';
 import {resolve,join,basename} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {INPUT} from '../tests/subscriptions/staging-export/hosted/offline-fixture.mjs';
 import {BRANCH,BUNDLE,OUT,prepare,verifiedRecord,inspectNative,verifyInputs,digest,paths} from './build-staging-export-ios.mjs';
+import {buildNativePayload} from '../tests/subscriptions/staging-export/push/device-offline.mjs';
 
 export const AUDIT='out/staging-cache';
 export const SIGNED_SOURCE='52037ad4b5586e74b3685237d557dadb653f14df';
 export const CSP="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'";
 export const EXPORT_NAME=/^solapath-data-export-\d{4}-\d{2}-\d{2}(?:-[0-9a-f]{32})?\.json$/;
-const DATA={schema:'offline-native-cache-audit',records:[{value:'SYNTHETIC_EXPORT_ONLY'}]};
 const MODES=['completion','cancel','share_error','partial_write','stat_error','abort_share','active_sweep','cleanup_failure'];
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
 const json=path=>JSON.parse(readFileSync(path,'utf8'));
@@ -31,29 +31,37 @@ export function verifyUnchangedCleanup(lookup=(ref,path)=>execFileSync('git',['s
 }
 export async function buildAuditWeb(destination){
  assert.equal(existsSync(destination),false);mkdirSync(destination,{recursive:true});
+ const payload=await buildNativePayload(),payloadText=JSON.stringify(payload,null,2);
  const base=resolve('tests/subscriptions/native-cache-audit');
  const result=await build({entryPoints:[join(base,'entry.ts')],outfile:join(destination,'audit.js'),bundle:true,
   platform:'browser',format:'esm',target:'es2022',metafile:true,sourcemap:false,minify:false,tsconfig:'tsconfig.app.json',
   plugins:[{name:'explicit-offline-fault-boundaries',setup(b){
+   b.onResolve({filter:/^virtual:staging-export-audit-payload$/},()=>({path:'payload',namespace:'audit-payload'}));
+   b.onLoad({filter:/.*/,namespace:'audit-payload'},()=>({contents:'export default '+JSON.stringify(payload)+';'}));
    b.onResolve({filter:/^@capacitor\/filesystem$/},a=>a.importer===join(base,'control.ts')?undefined:{path:join(base,'filesystem.ts')});
    b.onResolve({filter:/^@capacitor\/share$/},()=>({path:join(base,'share.ts')}));
   }}]});
- const inputNames=Object.keys(result.metafile.inputs);
+ const inputNames=Object.keys(result.metafile.inputs).filter(p=>!p.startsWith('audit-payload:'));
+ inputNames.push('src/stagingExport/transport.ts','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts',
+  'tests/subscriptions/staging-export/push/device-offline.mjs','tests/subscriptions/staging-export/push/collector.mjs',
+  'tests/subscriptions/data-export-fixture.mjs','tests/subscriptions/staging-export/personal/synthetic-fixture.mjs',
+  'tests/subscriptions/staging-export/personal/projection-contract.json','tests/subscriptions/staging-export/hosted/offline-fixture.mjs');
  assert.ok(inputNames.includes('src/lib/dataExportFile.ts'));
  assert.ok(!inputNames.some(p=>p.includes('supabase')||p.includes('stagingExport/client')||p.includes('apple-subscriptions')));
  const html='<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'"></head><body><p>Offline native cache audit</p><script type="module" src="audit.js"></script></body></html>';
  writeFileSync(join(destination,'index.html'),html);
  const files=paths(destination).map(path=>({path,sha256:digest(readFileSync(join(destination,path)))}));
- return{schemaVersion:1,configuration:'OFFLINE_SYNTHETIC_NATIVE_FILESYSTEM',shareBoundary:'SIMULATED_CALLBACKS',
+ return{schemaVersion:2,configuration:'OFFLINE_SYNTHETIC_NATIVE_FILESYSTEM',shareBoundary:'SIMULATED_CALLBACKS',
+  exportVersion:4,categories:50,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:digest(payloadText),exportPayload:payload,
   signedCleanupIdentity:verifyUnchangedCleanup(),inputs:inputNames.sort().map(path=>({path,sha256:digest(readFileSync(path))})),files};
 }
 export function exportFiles(cache){
  return readdirSync(cache).filter(n=>EXPORT_NAME.test(n)&&statSync(join(cache,n)).isFile()).sort();
 }
-export function checkSource(cache,fileName){
+export function checkSource(cache,fileName,expected){
  assert.equal(basename(fileName),fileName);assert.ok(EXPORT_NAME.test(fileName));
  assert.deepEqual(exportFiles(cache),[fileName]);
- assert.equal(readFileSync(join(cache,fileName),'utf8'),JSON.stringify(DATA,null,2));
+ assert.equal(readFileSync(join(cache,fileName),'utf8'),JSON.stringify(expected,null,2));
 }
 export function checkPreservedFiles(container,entries){
  for(const item of entries){
@@ -81,14 +89,18 @@ function copyHarness(app,manifest){
 }
 async function run(app,device,config,record,manifest){
  assert.ok(app.endsWith('.app'));assert.match(device,/^[0-9A-F-]{36}$/i);
+ const DATA=manifest.exportPayload;assert.equal(digest(JSON.stringify(DATA,null,2)),manifest.exportPayloadSha256);
+ assert.equal(DATA.export_manifest.schema_version,4);assert.equal(Object.keys(DATA.export_manifest.table_counts).length,50);
+ assert.equal(DATA.push_devices.length,1005);assert.equal(DATA.push_deliveries.length,1005);
  const web=json(OUT+'/web-manifest.json');verifyInputs(web,config.sourceCommit);
  inspectNative(app,config,web);inspectNative('ios/App/App',config,web);
  execFileSync('python3',['scripts/verify-staging-export-ios.py','--check-simulator',app,'286'],{stdio:'inherit'});
  assert.equal(existsSync(join(app,'embedded.mobileprovision')),false);
- const receipt={schemaVersion:1,status:'RUNNING',sourceCommit:config.sourceCommit,signedSourceCommit:SIGNED_SOURCE,
+ const receipt={schemaVersion:2,status:'RUNNING',sourceCommit:config.sourceCommit,signedSourceCommit:SIGNED_SOURCE,
+  exportVersion:4,categories:50,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:manifest.exportPayloadSha256,
   signedCleanupIdentity:manifest.signedCleanupIdentity,bundleId:BUNDLE,platform:'ios-simulator',
   configuration:'OFFLINE_SYNTHETIC_ONLY',nativeFilesystem:'REAL_CAPACITOR_IOS_PLUGIN',shareBoundary:'SIMULATED_CALLBACKS',
-  actualApplicationLifecycle:'UNCHANGED_OFFLINE_EXPORT_ENTRY',executableSha256:digest(readFileSync(join(app,'App'))),
+  actualApplicationLifecycle:'V4_ENTRY_WITH_UNCHANGED_CLEANUP',executableSha256:digest(readFileSync(join(app,'App'))),
   actualWebManifestSha256:record.webManifestSha256,harnessManifestSha256:digest(readFileSync(AUDIT+'/web-manifest.json')),
   cases:[],auditResourceSwaps:0,hostedSessionsStarted:0,appleUploadPerformed:false,physicalDeviceCacheVerified:false,fullA17Pass:false,releaseReady:false};
  const recordCase=(name,details={})=>{receipt.cases.push({name,pass:true,...details});save(AUDIT+'/verification.json',receipt);console.log(JSON.stringify({case:name,pass:true}));};
@@ -128,10 +140,10 @@ async function run(app,device,config,record,manifest){
   const ack=()=>{save(join(control,'ack-next.json'),{sequence});renameSync(join(control,'ack-next.json'),join(control,'ack.json'));};
   const ready=await next('ready');assert.equal(ready.nativePlatform,'ios');assert.equal(ready.network,'disabled');assert.deepEqual(exportFiles(cache),[]);ack();
   for(const mode of MODES){
-   const pending=await next(mode+'_source');checkSource(cache,pending.fileName);ack();
+   const pending=await next(mode+'_source');checkSource(cache,pending.fileName,DATA);ack();
    const settled=await next(mode+'_settled');assert.equal(settled.fileName,pending.fileName);
    if(mode==='cleanup_failure'){
-    assert.equal(settled.result,'cleanup_error');assert.equal(settled.code,'export_cache_cleanup_failed');checkSource(cache,settled.fileName);
+    assert.equal(settled.result,'cleanup_error');assert.equal(settled.code,'export_cache_cleanup_failed');checkSource(cache,settled.fileName,DATA);
    }else{
     assert.deepEqual(exportFiles(cache),[]);
     assert.equal(settled.result,mode==='completion'||mode==='active_sweep'?'completed':mode==='cancel'?'cancelled':'error');
@@ -142,9 +154,9 @@ async function run(app,device,config,record,manifest){
     await next('cleanup_recovery_settled');assert.deepEqual(exportFiles(cache),[]);recordCase('cleanup_failure_retry_removes_retained_source');ack();
    }
   }
-  const interrupted=await next('interrupted_source');checkSource(cache,interrupted.fileName);
-  sim('terminate',device,BUNDLE);checkSource(cache,interrupted.fileName);
-  swapWeb(join(app,'public'),web.files);checkSource(cache,interrupted.fileName);
+  const interrupted=await next('interrupted_source');checkSource(cache,interrupted.fileName,DATA);
+  sim('terminate',device,BUNDLE);checkSource(cache,interrupted.fileName,DATA);
+  swapWeb(join(app,'public'),web.files);checkSource(cache,interrupted.fileName,DATA);
   launch();await swept();recordCase('interrupted_native_write_removed_by_actual_app_relaunch');
   assert.equal(readFileSync(join(control,'saved-copy.json'),'utf8'),JSON.stringify(DATA,null,2));
   preserved();recordCase('unrelated_nested_directory_and_saved_copies_preserved');

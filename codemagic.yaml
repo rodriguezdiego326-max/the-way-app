@@ -2,7 +2,7 @@ workflows:
   # Manual local IPA export only. No automatic trigger, upload or distribution.
   # Inputs contain a public client key and synthetic actor IDs, never passwords.
   solapath-ios-staging-export:
-    name: SOLAPATH — V2 export candidate (internal IPA only)
+    name: SOLAPATH — V4 export candidate (internal IPA only)
     instance_type: mac_mini_m2
     max_build_duration: 60
     inputs:
@@ -34,7 +34,7 @@ workflows:
           set -eu
           set +x
           node scripts/build-staging-export-ios.mjs --check-context
-          git fetch --no-tags origin ee55b191e2f3049e67ec92c21adcedd8926a35a5
+          git fetch --no-tags origin 0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c 52037ad4b5586e74b3685237d557dadb653f14df
           npm ci --ignore-scripts --no-audit --no-fund
           python3 scripts/test-staging-ios.py
           python3 scripts/test-staging-export-ios.py

@@ -14,7 +14,7 @@ for(const key of ['window','document','HTMLElement','Node'])Object.definePropert
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createElement,act}=await import('react');const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url),host=document.getElementById('root');
-let state,Screen;
+let state,Screen,collectPush;
 beforeEach(async()=>{
  ({state}=fixture());
  addPersonalRows(state);
@@ -29,14 +29,29 @@ beforeEach(async()=>{
   '@/components/DeleteAllMemoriesDialog':'export default ()=>null',
   '@/screens/AccountDeletionScreen':'export default ()=>null',
  };
- const bundle=await build({entryPoints:['src/screens/PrivacyCenterScreen.tsx'],tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
+ const bundle=await build({stdin:{contents:"export {default} from './src/screens/PrivacyCenterScreen.tsx'; export {exportAccountDataWithPush} from './src/lib/dataExport.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
   b.onResolve({filter:/^(react(?:\/|$)|lucide-react$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
   b.onResolve({filter:/^@\//},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);
   b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path]}));
  }}]});
- ({default:Screen}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
+ ({default:Screen,exportAccountDataWithPush:collectPush}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
 });
 after(()=>{dom.window.close();assert.deepEqual(errors,[]);});
+for(const es of [false,true])test((es?'Spanish':'English')+' staging v4 collector is delivered intact and revoked on signout',async()=>{
+ state.language=es?'es':'en';let rpcCalls=0;
+ const stamp='2026-12-12T19:00:00+00:00';
+ const payload={schema_version:1,profile_id:A,table_counts:{push_devices:1,push_deliveries:1},
+  push_devices:[{platform:'ios',environment:'sandbox',enabled:false,app_build:296,created_at:stamp,updated_at:stamp,last_registered_at:stamp,invalidated_at:null}],
+  push_deliveries:[{status:'suppressed',attempt_count:0,last_attempt_at:null,created_at:stamp,updated_at:stamp}]};
+ globalThis.__exportApi.rpc=(name,args)=>({abortSignal:async signal=>{assert.equal(name,'export_my_push_records_v1');assert.deepEqual(args,{});assert.ok(!signal.aborted);rpcCalls++;return{data:payload,error:null};}});
+ await mount(async()=>{
+  await click(es?'Solicitar exportación de datos':'Request Data Export');await click(es?'Descargar archivo JSON':'Download JSON File');
+  assert.equal(rpcCalls,1);assert.equal(state.deliveries.length,1);
+  const file=state.deliveries[0];assert.equal(file.export_manifest.schema_version,4);assert.equal(Object.keys(file.export_manifest.table_counts).length,50);
+  assert.deepEqual(file.push_devices,payload.push_devices);assert.deepEqual(file.push_deliveries,payload.push_deliveries);
+  await act(async()=>state.emitAuth(null));assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));
+ },{exportOnly:true,exportCollector:collectPush});
+});
 const button=label=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()===label);
 async function click(label){const b=button(label);assert.ok(b&&!b.disabled,'enabled button '+label);await act(async()=>b.click());}
 async function mount(action,props={}){

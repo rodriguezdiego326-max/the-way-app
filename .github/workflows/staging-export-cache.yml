@@ -1,12 +1,19 @@
 name: SOLAPATH offline native export cache verification
 on:
   push:
-    branches: [codex/staging-export-native-v3]
+    branches: [codex/a17-push-export-v4]
     paths:
       - '.github/workflows/staging-export-cache.yml'
       - 'scripts/audit-staging-export-cache.mjs'
       - 'scripts/test-staging-export-cache.mjs'
       - 'tests/subscriptions/native-cache-audit/**'
+      - 'src/stagingExport/**'
+      - 'src/screens/PrivacyCenterScreen.tsx'
+      - 'src/lib/dataExport*.ts'
+      - 'scripts/build-staging-export*.mjs'
+      - 'scripts/verify-staging-export-ios.py'
+      - 'tests/subscriptions/staging-export-push-device.test.mjs'
+      - 'tests/subscriptions/staging-export/push/device-offline.mjs'
 permissions:
   contents: read
 jobs:
@@ -26,9 +33,10 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --ignore-scripts --no-audit --no-fund
-          node --test scripts/test-staging-export-cache.mjs tests/subscriptions/data-export-delivery.test.mjs
+          NODE_OPTIONS="--import=$PWD/tests/subscriptions/offline-network-guard.mjs" node --test --test-concurrency=2 scripts/test-staging-export-cache.mjs scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-export-push-device.test.mjs tests/subscriptions/data-export-ui.test.mjs tests/subscriptions/data-export-delivery.test.mjs
           python3 scripts/test-staging-export-ios.py
-      - name: Prepare unchanged export app and isolated filesystem audit
+          npm run typecheck
+      - name: Prepare v4 export app and isolated filesystem audit
         run: node scripts/audit-staging-export-cache.mjs --prepare
       - name: Compile unsigned simulator application
         run: |

@@ -47,6 +47,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       const login = req.method === 'POST' && u.pathname === '/auth/v1/token' && u.search === '?grant_type=password';
       const logout = req.method === 'POST' && u.pathname === '/auth/v1/logout' && u.search === '?scope=local';
       const user = req.method === 'GET' && u.pathname === '/auth/v1/user' && !u.search;
+      const push = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_push_records_v1' && !u.search;
       let table = '', label: Label | undefined;
       if (login) {
         if (busy || token || ++attempts > 5 || req.headers.get('authorization') !== 'Bearer ' + key) deny();
@@ -58,7 +59,12 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       } else {
         if (!token || req.headers.get('authorization') !== 'Bearer ' + token || (!logout && now() >= expiry)) deny();
         if (logout) { if (await req.clone().text()) deny(); }
-        else if (!user) {
+        else if (push) {
+          if (!verified || ![null, 'public'].includes(req.headers.get('content-profile')) ||
+              ![null, 'public'].includes(req.headers.get('accept-profile'))) deny();
+          const body: unknown = await req.clone().json();
+          if (!object(body) || Object.keys(body).length) deny();
+        } else if (!user) {
           if (!verified || req.method !== 'GET' || !u.pathname.startsWith('/rest/v1/')) deny();
           table = u.pathname.slice('/rest/v1/'.length);
           const spec = PERSONAL_EXPORT_SPECS[table];
@@ -113,6 +119,17 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
           if (response.status !== 200 || !object(data) || data.id !== actor || data.email !== emailFor(LABELS.find(a => actors[a] === actor)!)) deny();
           verified = true;
           return new Response(JSON.stringify({ id: actor, email: data.email }), { headers: { 'content-type': 'application/json' } });
+        }
+        if (push) {
+          // The qualified collector validates every projected field. This transport
+          // also binds the response to the verified session before it reaches it.
+          if (response.status !== 200 || !object(data) || data.schema_version !== 1 || data.profile_id !== actor ||
+              Object.keys(data).sort().join() !== 'profile_id,push_deliveries,push_devices,schema_version,table_counts' ||
+              !object(data.table_counts) || Object.keys(data.table_counts).sort().join() !== 'push_deliveries,push_devices' ||
+              !Array.isArray(data.push_devices) || !Array.isArray(data.push_deliveries) ||
+              data.table_counts.push_devices !== data.push_devices.length || data.table_counts.push_deliveries !== data.push_deliveries.length ||
+              data.push_devices.length + data.push_deliveries.length > 50000) deny();
+          return new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
         }
         if (!Array.isArray(data) || data.length > 250 || ![200, 206].includes(response.status)) deny();
         const range = response.headers.get('content-range'); if (!range || !/^(\*|\d+-\d+)\/\d+$/.test(range)) deny();
