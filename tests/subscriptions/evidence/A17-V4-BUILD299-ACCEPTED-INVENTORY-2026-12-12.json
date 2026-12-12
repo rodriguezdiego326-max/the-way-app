@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "status": "READ_ONLY_OWNER_INVENTORY_VERIFIED",
+  "deliveryCommit": "3d5c61306ddea4b10ba0584013c58dc09aaace7d",
+  "sourceCommit": "68c6aca610e4ccddbb2ac6fe9d92e4e25168683e",
+  "audience": {
+    "appId": "6845691284",
+    "bundleId": "com.rfgforge.solapath.staging",
+    "groupId": "2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7",
+    "groupName": "SOLAPATH Staging - Owner",
+    "testerCount": 1,
+    "testerIdSha256": "5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad",
+    "internalOnly": true,
+    "automaticDistribution": false
+  },
+  "builds": [
+    {
+      "id": "e8972096-50b6-4132-9e11-26dd8972bdee",
+      "version": "299",
+      "processingState": "VALID"
+    },
+    {
+      "id": "628e39a2-d420-4eec-b1c5-061884050f00",
+      "version": "296",
+      "processingState": "VALID"
+    },
+    {
+      "id": "bf2b1fb9-bd36-4fe0-8dd3-0a2ebbd8c666",
+      "version": "285",
+      "processingState": "VALID"
+    },
+    {
+      "id": "a3b46c8c-23a6-40c4-8b1c-207bb0d6441e",
+      "version": "284",
+      "processingState": "VALID"
+    }
+  ],
+  "targetBuildPresent": true,
+  "target": {
+    "id": "e8972096-50b6-4132-9e11-26dd8972bdee",
+    "internalBuildState": "READY_FOR_BETA_TESTING"
+  },
+  "appleUploads": 0,
+  "mutations": 0,
+  "checkedAt": "2026-12-12T20:52:58.176Z"
+}

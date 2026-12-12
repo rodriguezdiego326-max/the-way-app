@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "status": "OWNER_ONLY_TESTFLIGHT_DELIVERED",
+  "buildNumber": 299,
+  "version": "0.3.1",
+  "buildId": "e8972096-50b6-4132-9e11-26dd8972bdee",
+  "sourceCommit": "68c6aca610e4ccddbb2ac6fe9d92e4e25168683e",
+  "ipaSha256": "4468db3316e09bda0461ba0dad33c748f972df627892aa8a1bbad30bbbbc43c7",
+  "audience": {
+    "appId": "6845691284",
+    "bundleId": "com.rfgforge.solapath.staging",
+    "groupId": "2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7",
+    "groupName": "SOLAPATH Staging - Owner",
+    "testerCount": 1,
+    "testerIdSha256": "5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad",
+    "internalOnly": true,
+    "automaticDistribution": false
+  },
+  "processingState": "VALID",
+  "buildAudienceType": "INTERNAL_ONLY",
+  "internalBuildState": "IN_BETA_TESTING",
+  "individualTesters": 0,
+  "appleUploadsThisRun": 0,
+  "totalAppleUploads": 1,
+  "ownerAssignmentsThisRun": 1,
+  "newSignedBuilds": 0,
+  "uploadRun": "6b1db2badbc5e1154479653d",
+  "completedAt": "2026-12-12T20:59:42.319Z",
+  "deviceQualified": false,
+  "releaseReady": false,
+  "completionCommit": "63579b7647a9d6ca4d0f8c1dcb77bd07b5a4a7a0"
+}

@@ -1,0 +1,6 @@
+{
+  "status": "STAGING_299_DELIVERY_STOPPED",
+  "stage": "processing",
+  "buildNumber": 299,
+  "reason": "verification_failed"
+}

@@ -1,6 +1,6 @@
 # A-17 v4 native integration verification — December 12, 2026
 
-The v4 staging integration, unsigned simulator qualification and signed internal Build 299 passed at `68c6aca610e4ccddbb2ac6fe9d92e4e25168683e`. The signed IPA is verified and has not been uploaded to Apple or distributed. Installed staging Build 296 remains the previous v3 candidate. This milestone does not establish physical-iPhone qualification or full A-17 release readiness.
+The v4 staging integration, unsigned simulator qualification and signed internal Build 299 passed at `68c6aca610e4ccddbb2ac6fe9d92e4e25168683e`. The exact signed IPA is now accepted by Apple and available as Build 299 to the existing one-person internal TestFlight owner group. Build 299 installation has not yet been reported; Build 296 remains the last confirmed installed staging candidate. This milestone does not establish physical-iPhone qualification or full A-17 release readiness.
 
 ## Verified results
 
@@ -14,7 +14,8 @@ The v4 staging integration, unsigned simulator qualification and signed internal
 | CI native-focused Node and Python checks | 105/105 and 5/5; repeats of the local checks |
 | Unsigned simulator compilation | PASS |
 | Real native filesystem and lifecycle checks | 14/14 |
-| Signed internal staging Build 299 | PASS; not uploaded |
+| Signed internal staging Build 299 | PASS; owner-only TestFlight delivery verified |
+| Owner-completion regression checks | 31/31 local and 31/31 CI; CI repeats the local set |
 | Downloaded IPA and independently rebuilt web assets | SHA-256 matched; 7/7 packaged web files matched |
 
 The isolated client selects the 50-category collector from genuine staging Run #19. Its four collection modules are byte-identical to `0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c`. The device transport permits only the additional owner-bound, argument-free push-export RPC. The normal application retains its existing default collector.
@@ -43,6 +44,21 @@ The Mac workflow verified staging identity, source/resource hashes, code signing
 
 The downloaded 7,906,891-byte IPA matches the receipt's SHA-256 `4468db3316e09bda0461ba0dad33c748f972df627892aa8a1bbad30bbbbc43c7`. All seven packaged web files exactly match an independent local build using the reviewed source and same public configuration. The local review also confirmed staging bundle/version, four allowed native plugins, restricted native capabilities and the privacy manifest. This local inspection supplements the Mac signature checks; it does not claim physical-device execution.
 
-The signed receipt is `tests/subscriptions/evidence/A17-V4-SIGNED-BUILD299-RECEIPT-2026-12-12.json`, SHA-256 `57382f4ddafb516165a0812b62cce9bcf3daf871170a9d0c8ff349aebec750ee`. The separate review record captures the downloaded artifact and local comparisons. The IPA is retained privately and is not committed to this repository.
+The signed receipt is `tests/subscriptions/evidence/A17-V4-SIGNED-BUILD299-RECEIPT-2026-12-12.json`, SHA-256 `57382f4ddafb516165a0812b62cce9bcf3daf871170a9d0c8ff349aebec750ee`. The separate review record captures the downloaded artifact and local comparisons. The plaintext IPA is retained privately. The owner explicitly approved an encrypted transport copy in Git history; its key was kept outside GitHub. The encrypted package and temporary delivery controls were removed from the branch tip after delivery.
 
-The evidence and file-checker changes are published separately on `codex/a17-v4-native-evidence`, leaving the runnable candidate branch at the exact simulator-tested and signed commit. The next delivery step is an owner-only TestFlight upload of the verified Build 299 IPA, followed by physical-device checks. Upload and distribution were not authorized by this single-build approval and were not performed. A-03 expiration evidence, A-17 retention closure and Apple purchase readiness remain separate gates.
+The evidence and file-checker changes are published separately on `codex/a17-v4-native-evidence`, leaving the runnable candidate branch at the exact simulator-tested and signed commit. The next step is physical-iPhone v4 verification of the owner-only TestFlight build. The original approval covered signing only; subsequent delivery authorization and evidence are recorded below. A-03 expiration evidence, A-17 retention closure and Apple purchase readiness remain separate gates.
+
+
+## Owner-only TestFlight delivery completed
+
+The owner explicitly approved the encrypted GitHub transfer from `7b0a5effdaae3b59d09f59d27555c02470c154cc` and one owner-only delivery. The connected GitHub service published the identical tree `0524f2fbe39dc43547b8499de97a4c250635bccb` as `3d5c61306ddea4b10ba0584013c58dc09aaace7d`; only commit metadata differs. The candidate source stays pinned to `68c6aca`.
+
+Read-only inventory run `6b1daf33dbc5e115447963d3` verified the one-person owner group and absence of Build 299. The first delivery attempt, `6b1dafc8dbc5e115447963fc`, stopped before upload because the retained artifact link could not be downloaded. The approved encrypted transfer recovered the original IPA byte for byte and passed signature re-verification. Upload run `6b1db2badbc5e1154479653d` then recorded `UPLOAD_ACCEPTED_PROCESSING`, but its subsequent processing check failed. No second upload was attempted. Read-only run `6b1db404dbc5e115447965c8` independently verified that the accepted build was valid, internal-only, version 0.3.1, and ready for beta testing.
+
+Completion run [6b1db523dbc5e11544796630](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1db523dbc5e11544796630) passed at `63579b7647a9d6ca4d0f8c1dcb77bd07b5a4a7a0`. It assigned only accepted Apple build `e8972096-50b6-4132-9e11-26dd8972bdee` to `SOLAPATH Staging - Owner`, then rechecked the app, version, tester identity and prior group build membership. Apple reported `IN_BETA_TESTING` at `2026-12-12T20:59:42.319Z` (2:59 p.m. Central). The existing group has exactly one tester, automatic distribution remains disabled, and there are zero individual testers. This completion run uploaded nothing and created no signed build. Across delivery there was one accepted IPA upload and one owner assignment.
+
+All 31 completion and delivery checks passed locally and again in CI; repetitions are not added to the distinct test count. The completion receipt SHA-256 is `ba65d81633c5ae051f25fc8e06ec8a8046eb5659b776dfe83aaf2345dbb7347b`; its downloaded artifact SHA-256 is `dd0288a903a635d10d1ade79fa613e1e06ece473abb631a36decd8a4d3ff9acb`. Raw sanitized inventory, upload-accepted, failure and completion receipts are retained in `tests/subscriptions/evidence/A17-V4-BUILD299-*.json`.
+
+The temporary delivery workflows, helper scripts and encrypted transport package have been removed from the branch tip, restoring the original Codemagic configuration byte for byte. Approved ciphertext remains in Git history. Main, the runnable candidate branch, production and database state were not changed by delivery.
+
+Install **SOLAPATH Staging 0.3.1 (299)** from the existing owner's TestFlight invitation. Confirm the installed build before testing EN/ES export, exact 50-category JSON contents, account isolation, share completion/cancellation, retry and sign-out/relaunch behavior. Native cache inspection, A-03 expiration attribution, A-17 retention closure and Apple purchase readiness retain their separate evidence requirements. Delivery does not establish physical-device qualification or release readiness.
