@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {generateKeyPairSync,verify} from 'node:crypto';
-import {APP,GROUP,BUNDLE,BUILD,BRANCH,BASE,TESTER_HASH,IPA_BYTES,digest,validateContext,validateArtifactUrl,
+import {generateKeyPairSync,verify,randomBytes,createCipheriv} from 'node:crypto';
+import {APP,GROUP,BUNDLE,BUILD,BRANCH,BASE,TESTER_HASH,IPA_BYTES,digest,validateContext,decryptEnvelope,recoverArtifact,
  validateArtifact,normalizeTester,validateAudience,selectBuild,requireNewBuild,validateBuild,validateRequest,createClient,executeDelivery} from './deliver-staging-299.mjs';
 import {makeToken,resolvePrivateKey} from './staging-apple-api-auth.mjs';
 const ID='30000000-0000-4000-8000-000000000299',OLD='30000000-0000-4000-8000-000000000296';
@@ -39,9 +39,21 @@ test('only exact reviewed control checkout, branch and staging app can run',()=>
  for(const extra of [{CM_TAG:'tag'},{CM_PULL_REQUEST_NUMBER:'1'}])assert.throws(()=>validateContext({...env,...extra},c,BASE,root));
  assert.throws(()=>validateContext(env,c,'b'.repeat(40),root));
 });
-test('artifact reference cannot be replaced with another host or artifact',()=>{
- for(const url of [undefined,'','http://api.codemagic.io/artifacts/other','https://api.codemagic.io/artifacts/other','https://example.com/app.ipa'])
-  assert.throws(()=>validateArtifactUrl(url),/wrong_artifact_reference/);
+test('encrypted transfer authenticates payload, nonce, tag, key and context',()=>{
+ const key=randomBytes(32),iv=randomBytes(12),aad=Buffer.from('synthetic delivery'),plain=Buffer.from('synthetic IPA');
+ const c=createCipheriv('aes-256-gcm',key,iv);c.setAAD(aad);
+ const data=Buffer.concat([c.update(plain),c.final()]),envelope=Buffer.concat([iv,c.getAuthTag(),data]);
+ assert.deepEqual(decryptEnvelope(key.toString('base64'),envelope,aad),plain);
+ for(const offset of [0,12,28]){const bad=Buffer.from(envelope);bad[offset]^=1;assert.throws(()=>decryptEnvelope(key.toString('base64'),bad,aad));}
+ assert.throws(()=>decryptEnvelope(randomBytes(32).toString('base64'),envelope,aad));
+ assert.throws(()=>decryptEnvelope(key.toString('base64'),envelope,Buffer.from('wrong context')));
+ assert.throws(()=>decryptEnvelope('invalid',envelope,aad),/wrong_transfer_key/);
+});
+test('transfer only accepts the pinned encrypted IPA and private key binding',()=>{
+ const envelope=readFileSync('tests/subscriptions/encrypted-artifacts/Build299.ipa.enc');
+ for(const key of [undefined,'',randomBytes(32).toString('base64')])assert.throws(()=>recoverArtifact(key,envelope),/wrong_transfer_key/);
+ assert.throws(()=>recoverArtifact(undefined,Buffer.alloc(1)),/wrong_encrypted_artifact/);
+ const changed=Buffer.from(envelope);changed[28]^=1;assert.throws(()=>recoverArtifact(undefined,changed),/wrong_encrypted_artifact/);
 });
 test('changed signed receipt or IPA bytes are rejected before upload',()=>{
  const raw=readFileSync('tests/subscriptions/evidence/A17-V4-SIGNED-BUILD299-RECEIPT-2026-12-12.json');

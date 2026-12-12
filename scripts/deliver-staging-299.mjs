@@ -1,6 +1,6 @@
 // Manual delivery of the existing signed IPA. No app compilation or signing.
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash,createDecipheriv} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -9,11 +9,14 @@ import {makeToken} from './staging-apple-api-auth.mjs';
 
 export const APP='6845691284',GROUP='2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
 export const BUNDLE='com.rfgforge.solapath.staging',BUILD=299,VERSION='0.3.1';
-export const BRANCH='codex/staging-299-delivery',BASE='e23ab5555f6056701a7a48470a4d90fc53549d6d';
+export const BRANCH='codex/staging-299-delivery',BASE='3afb54c8c2a86f6237666f3116855eb7addfa69e';
 export const SOURCE='68c6aca610e4ccddbb2ac6fe9d92e4e25168683e';
 export const IPA_HASH='4468db3316e09bda0461ba0dad33c748f972df627892aa8a1bbad30bbbbc43c7',IPA_BYTES=7906891;
 export const TESTER_HASH='5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad';
-const ARTIFACT_URL_HASH='17f2425d176eed32336e520b70fb91c7955d5fa91463f6b96714f526855fc2c3';
+const ENCRYPTED_IPA='tests/subscriptions/encrypted-artifacts/Build299.ipa.enc';
+const CIPHER_HASH='629af7ee1f9fba7a67260cb6dbae5a2d01a0d73444a6314f659405318f9fc418';
+const KEY_HASH='dfc5818bf44a37df4a43fe871ced67195172e7f0defd60c7a859f1b267f46654';
+const AAD=Buffer.from('SOLAPATH Staging Build 299; source 68c6aca610e4ccddbb2ac6fe9d92e4e25168683e');
 const OUT='out/staging-299-delivery',IPA=OUT+'/Build299.ipa';
 const RECEIPT='tests/subscriptions/evidence/A17-V4-SIGNED-BUILD299-RECEIPT-2026-12-12.json';
 const RECEIPT_HASH='57382f4ddafb516165a0812b62cce9bcf3daf871170a9d0c8ff349aebec750ee';
@@ -29,10 +32,19 @@ export function validateContext(env,commit,parent,root){
   /^[0-9a-f]{40}$/.test(commit)&&parent===BASE&&env.CM_BUILD_DIR===root&&env.SOLAPATH_STAGING_APPLE_ID===APP&&
   !env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER,'wrong_delivery_context');
 }
-export function validateArtifactUrl(value){
- check(typeof value==='string'&&digest(value)===ARTIFACT_URL_HASH,'wrong_artifact_reference');
- const u=new URL(value);check(u.protocol==='https:'&&u.host==='api.codemagic.io'&&!u.username&&!u.password&&!u.search&&!u.hash,'wrong_artifact_reference');
- return value;
+export function decryptEnvelope(encodedKey,envelope,aad=AAD){
+ check(typeof encodedKey==='string'&&/^[A-Za-z0-9+/]{43}=$/.test(encodedKey),'wrong_transfer_key');
+ const key=Buffer.from(encodedKey,'base64');check(key.length===32&&key.toString('base64')===encodedKey,'wrong_transfer_key');
+ check(Buffer.isBuffer(envelope)&&envelope.length>=28,'wrong_encrypted_artifact');
+ const decipher=createDecipheriv('aes-256-gcm',key,envelope.subarray(0,12));
+ decipher.setAAD(aad);decipher.setAuthTag(envelope.subarray(12,28));
+ return Buffer.concat([decipher.update(envelope.subarray(28)),decipher.final()]);
+}
+export function recoverArtifact(encodedKey,envelope){
+ check(envelope.length===IPA_BYTES+28&&digest(envelope)===CIPHER_HASH,'wrong_encrypted_artifact');
+ check(typeof encodedKey==='string'&&digest(Buffer.from(encodedKey,'base64'))===KEY_HASH,'wrong_transfer_key');
+ const bytes=decryptEnvelope(encodedKey,envelope);
+ check(bytes.length===IPA_BYTES&&digest(bytes)===IPA_HASH,'artifact_hash_mismatch');return bytes;
 }
 export function validateArtifact(receiptBytes,ipaBytes){
  check(digest(receiptBytes)===RECEIPT_HASH&&ipaBytes.length===IPA_BYTES&&digest(ipaBytes)===IPA_HASH,'artifact_hash_mismatch');
@@ -114,16 +126,6 @@ async function details(client,id){
  const result={build,app,version,individual,beta};validateBuild(result);return result;
 }
 function save(name,value){mkdirSync(OUT,{recursive:true});writeFileSync(`${OUT}/${name}.json`,JSON.stringify(value,null,2)+'\n');}
-export async function downloadArtifact(url,fetcher=fetch){
- validateArtifactUrl(url);
- // No authorization headers are sent. The initial exact Codemagic URL is pinned;
- // its artifact CDN redirects carry no Apple credentials. Bytes must match below.
- const r=await fetcher(url,{redirect:'follow',signal:AbortSignal.timeout(90000)});
- check(r.ok&&new URL(r.url).protocol==='https:'&&r.body,'artifact_download_failed');
- const chunks=[];let total=0;
- for await(const chunk of r.body){total+=chunk.length;check(total<=IPA_BYTES,'artifact_size_mismatch');chunks.push(chunk);}
- const bytes=Buffer.concat(chunks);check(bytes.length===IPA_BYTES&&digest(bytes)===IPA_HASH,'artifact_hash_mismatch');return bytes;
-}
 export async function executeDelivery(client,{artifact,verifyPackage,upload,wait=pause,saveReceipt=save,readAudience=audience}){
  stage='owner_preflight';const before=await inventory(client,readAudience);requireNewBuild(before.builds);
  saveReceipt('preflight',{status:'OWNER_ONLY_PREFLIGHT_PASSED',buildNumber:BUILD,sourceCommit:SOURCE,audience:before.audience,
@@ -173,7 +175,7 @@ async function main(){
  }
  check(!existsSync(OUT),'previous_delivery_output_present');
  const result=await executeDelivery(client,{
-  artifact:async()=>{const bytes=await downloadArtifact(process.env.SOLAPATH_SIGNED_ARTIFACT_URL);validateArtifact(readFileSync(RECEIPT),bytes);writeFileSync(IPA,bytes,{flag:'wx',mode:0o600});},
+  artifact:async()=>{const bytes=recoverArtifact(process.env.SOLAPATH_SIGNED_ARTIFACT_KEY,readFileSync(ENCRYPTED_IPA));delete process.env.SOLAPATH_SIGNED_ARTIFACT_KEY;validateArtifact(readFileSync(RECEIPT),bytes);writeFileSync(IPA,bytes,{flag:'wx',mode:0o600});},
   verifyPackage:()=>execFileSync('python3',['scripts/verify-staging-299-artifact.py',IPA],{stdio:['ignore','pipe','pipe'],timeout:90000}),
   upload:()=>execFileSync('app-store-connect',['publish','--path',IPA,'--enable-package-validation','--altool-retries','1','--no-color'],
    {stdio:['ignore','pipe','pipe'],timeout:15*60*1000,maxBuffer:8*1024*1024}),

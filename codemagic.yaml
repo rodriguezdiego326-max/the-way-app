@@ -35,8 +35,8 @@ workflows:
       reviewed_commit:
         description: Exact reviewed delivery-control commit
         type: string
-      signed_artifact_url:
-        description: Existing Codemagic Build 299 IPA download link; exact hash required
+      signed_artifact_key:
+        description: One-use decryption key for the exact retained Build 299 IPA
         type: string
     integrations:
       app_store_connect: SOLAPATH App Store Connect
@@ -45,7 +45,7 @@ workflows:
         - solapath_staging_ios_client
       vars:
         SOLAPATH_DELIVERY_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
-        SOLAPATH_SIGNED_ARTIFACT_URL: ${{ inputs.signed_artifact_url }}
+        SOLAPATH_SIGNED_ARTIFACT_KEY: ${{ inputs.signed_artifact_key }}
       node: "22"
       xcode: latest
     scripts:
