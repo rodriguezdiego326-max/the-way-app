@@ -70,6 +70,8 @@ Download the original artifact from the intended manual run. Obtain the run ID a
 
 ## A-14 secure follow-up, separate from this workflow
 
+The [December 11 integration and current fixture record](evidence/A14-INTEGRATION-2026-12-11.md) records the newer classifier and authorization regressions: 68 offline checks passed. Two new confirmed A-14 accounts exist after the completed Run 15 cleanup; neither has a verified live sign-in or MFA result in this evidence. Supabase acknowledged the separate A-03 inquiry as SU-592932. Full A-03/A-14 remain unqualified.
+
 Actual privileged-reviewer qualification requires separate disposable applicant and independent reviewer Auth accounts with private passwords; server-owned APP_OWNER registration tied to genuine profiles through a guarded trusted staging operator step; actual TOTP verification to AAL2; a minimal household/review request fixture; and denial tests for non-owner/AAL1, self-approval and independent-check false. It must never use a synthetic SQL JWT as evidence of an authenticated reviewer, enroll a real user, or expose an admin endpoint. When complete, remove both users, factors, owner assignments, household/review/eligibility fixtures and secrets.
 
 **Full A-03/A-14 and payment release remain gated.** The **7/37** full-scenario total is historical evidence from the deleted project and does not establish V2 coverage. Current V2 full-scenario qualification remains incomplete. No iPhone build, production database mutation, public release, or subscription charge is part of this preparation.

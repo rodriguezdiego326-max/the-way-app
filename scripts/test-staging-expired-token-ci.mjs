@@ -28,6 +28,16 @@ const config = (patch = {}) => ({
   ...patch,
 });
 
+test('unaltered Run 15 evidence remains blocked after diagnostic improvements',()=>{
+  const raw=readFileSync(new URL('../tests/subscriptions/evidence/STAGING-EXPIRY-RUN-48897827768/receipt.json',import.meta.url),'utf8');
+  const receipt=JSON.parse(raw);
+  assert.equal(consistentReceipt(raw,'48897827768','d3957cc5f48b6ea46d3323b2fdb3955794c692a0'),false);
+  assert.equal(receipt.status,'blocked');
+  assert.equal(receipt.cases[3].reason,'unclassified_denial');
+  assert.deepEqual(receipt.cases.map(c=>c.pass),[true,true,true,false,true]);
+  assert.equal(receipt.genuineExpiredBearerQualified,false);
+});
+
 test('strict immutable staging configuration and no outbound privilege / mail flags', () => {
   assert.equal(validateConfig(JSON.stringify(config()),NOW).projectRef,PROJECT_REF);
   for(const patch of [
@@ -191,9 +201,14 @@ for (const [label,index,fault,reason] of [
   ['network failure',3,()=>{ throw Error('private sentinel'); },'request_failed'],
   ['invalid JSON',3,()=>new Response('private sentinel',{status:403}),'malformed_response'],
   ['handler denial',4,()=>Response.json({status:'unauthorized'},{status:401}),'unclassified_denial'],
+  ['generic asymmetric gateway denial',4,()=>Response.json({code:'UNAUTHORIZED_ASYMMETRIC_JWT',message:'Invalid JWT'},{status:401}),'gateway_asymmetric_jwt_rejected'],
+  ['generic legacy gateway denial',4,()=>Response.json({code:'UNAUTHORIZED_LEGACY_JWT',message:'Invalid JWT'},{status:401}),'gateway_legacy_jwt_rejected'],
+  ['allowlisted gateway header',4,()=>Response.json({code:401,message:'Invalid JWT'},{status:401,headers:{'sb-error-code':'UNAUTHORIZED_ASYMMETRIC_JWT'}}),'gateway_asymmetric_jwt_rejected'],
+  ['unknown gateway header',4,()=>Response.json({code:401,message:'private sentinel'},{status:401,headers:{'sb-error-code':'private sentinel'}}),'unclassified_denial'],
+  ['conflicting gateway header',4,()=>Response.json({code:'JWT_EXPIRED'},{status:401,headers:{'sb-error-code':'UNAUTHORIZED_ASYMMETRIC_JWT'}}),'inconsistent_response'],
   ['asymmetric gateway denial',4,()=>Response.json({code:'UNAUTHORIZED_ASYMMETRIC_JWT',
     message:'Invalid JWT'},{status:401,headers:{'sb-error-code':'UNAUTHORIZED_ASYMMETRIC_JWT',
-      'x-provider-detail':'private sentinel'}}),'unclassified_denial'],
+      'x-provider-detail':'private sentinel'}}),'gateway_asymmetric_jwt_rejected'],
   ['accepted expired RPC',5,()=>Response.json({data:'private sentinel'}),'unexpected_success'],
   ['accepted expired Auth',3,()=>Response.json({id:ID}),'unexpected_success'],
   ['accepted expired Edge',4,()=>Response.json({status:'disabled'}),'unexpected_success'],

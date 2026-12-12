@@ -1,16 +1,21 @@
 // Only fixed reason labels, allowlisted gateway codes and numeric HTTP statuses
 // may enter the receipt. Gateway codes add diagnostics, never expiry proof.
-const gatewayCodes = new Set([
-  'UNAUTHORIZED_NO_AUTH_HEADER',
-  'UNAUTHORIZED_ASYMMETRIC_JWT',
-  'UNAUTHORIZED_LEGACY_JWT',
-  'UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM',
-  'UNAUTHORIZED_INVALID_JWT_FORMAT',
-]);
-export const fixedGatewayCode = value => gatewayCodes.has(value) ? value : undefined;
 const authExpiry = /^(?:invalid JWT: unable to parse or verify signature, )?(?:token has invalid claims: )?token is expired$/i;
 const failure = reason => ({ pass:false, reason });
 const success = reason => ({ pass:true, reason });
+const gatewayDenials = new Map([
+  ['UNAUTHORIZED_ASYMMETRIC_JWT','gateway_asymmetric_jwt_rejected'],
+  ['UNAUTHORIZED_LEGACY_JWT','gateway_legacy_jwt_rejected'],
+  ['UNAUTHORIZED_NO_AUTH_HEADER','gateway_missing_auth_header'],
+  ['UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM','gateway_unsupported_algorithm'],
+  ['UNAUTHORIZED_INVALID_JWT_FORMAT','gateway_invalid_jwt_format'],
+]);
+export const fixedGatewayCode = value => gatewayDenials.has(value) ? value : undefined;
+// These documented platform codes are diagnostic failures, never expiry proof.
+// Discard every unknown header value instead of persisting provider text.
+export function gatewayDenialReason(code) {
+  return gatewayDenials.get(code) ?? null;
+}
 
 export function classifyExpiry(layer, response) {
   const { status, body } = response ?? {};
@@ -35,6 +40,17 @@ export function classifyExpiry(layer, response) {
   if (code === 'session_expired') return failure('session_expired');
   if (/signature is invalid|invalid signature|signature verification failed/i.test(message ?? '')) {
     return failure('invalid_signature');
+  }
+  if (layer === 'edge') {
+    const headerReason = gatewayDenialReason(response.gatewayErrorCode);
+    const bodyReason = gatewayDenialReason(code);
+    if (headerReason || bodyReason) {
+      if (headerReason && ((bodyReason && bodyReason !== headerReason) ||
+          (!bodyReason && code !== undefined && code !== status))) {
+        return failure('inconsistent_response');
+      }
+      return failure(headerReason ?? bodyReason);
+    }
   }
   if (layer === 'postgrest' && status === 401 &&
       ['PGRST301','PGRST303'].includes(code) && message === 'JWT expired') {

@@ -8,17 +8,43 @@ for(const code of ['PGRST301','PGRST303']) test(code,()=>assert.equal(classifyEx
 test('generic RPC denial is inconclusive',()=>assert.equal(classifyExpiry('postgrest',{status:401,body:{code:'PGRST301'}}).pass,false));
 test('explicit edge expiration',()=>assert.equal(classifyExpiry('edge',{status:401,body:{code:'JWT_EXPIRED'}}).pass,true));
 test('generic edge denial is inconclusive',()=>assert.equal(classifyExpiry('edge',{status:401,body:{status:'unauthorized'}}).pass,false));
+// Supabase documents these as general gateway failures. Expiration is one
+// possible cause of the asymmetric/legacy codes, never sufficient proof.
+for (const [code,reason] of [
+  ['UNAUTHORIZED_ASYMMETRIC_JWT','gateway_asymmetric_jwt_rejected'],
+  ['UNAUTHORIZED_LEGACY_JWT','gateway_legacy_jwt_rejected'],
+  ['UNAUTHORIZED_NO_AUTH_HEADER','gateway_missing_auth_header'],
+  ['UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM','gateway_unsupported_algorithm'],
+  ['UNAUTHORIZED_INVALID_JWT_FORMAT','gateway_invalid_jwt_format'],
+]) test(code + ' does not prove expiration', () => {
+  for (const status of [401,403]) {
+    assert.deepEqual(classifyExpiry('edge',{status,body:{code,message:'Invalid JWT'}}),
+      {pass:false,reason});
+  }
+});
+test('gateway diagnostic headers cannot turn a denial into expiry proof', () => {
+  const gatewayErrorCode = 'UNAUTHORIZED_ASYMMETRIC_JWT';
+  assert.deepEqual(classifyExpiry('edge',{status:401,gatewayErrorCode,body:{code:401,message:'Invalid JWT'}}),
+    {pass:false,reason:'gateway_asymmetric_jwt_rejected'});
+  for (const code of ['JWT_EXPIRED','UNAUTHORIZED_LEGACY_JWT','bad_jwt']) {
+    assert.deepEqual(classifyExpiry('edge',{status:401,gatewayErrorCode,body:{code,message:'token is expired'}}),
+      {pass:false,reason:'inconsistent_response'});
+  }
+  assert.deepEqual(classifyExpiry('edge',{status:401,gatewayErrorCode:'private sentinel',body:{code:401}}),
+    {pass:false,reason:'unclassified_denial'});
+  assert.equal(classifyExpiry('edge',{status:200,gatewayErrorCode,body:{code:'JWT_EXPIRED'}}).reason,'unexpected_success');
+});
 test('documented gateway rejection is diagnostic, never explicit expiry proof', async () => {
   const code = 'UNAUTHORIZED_ASYMMETRIC_JWT';
   const request = async () => ({status:401,body:{code,message:'Invalid JWT'},gatewayErrorCode:code});
   const rows = await collectExpiryChecks([{name:'edge',layer:'edge',request}],()=>65100,100,65000);
   assert.deepEqual(rows,[{name:'edge',layer:'edge',httpStatus:401,pass:false,
-    reason:'unclassified_denial',gatewayErrorCode:code}]);
+    reason:'gateway_asymmetric_jwt_rejected',gatewayErrorCode:code}]);
 });
-test('gateway diagnostics cannot cross layers, leak arbitrary strings or modify a passing receipt', async () => {
+test('gateway diagnostics cannot cross layers, leak arbitrary strings or mask conflicting evidence', async () => {
   for (const [layer,body,gatewayErrorCode,expectedPass] of [
     ['auth',auth,'UNAUTHORIZED_ASYMMETRIC_JWT',true],
-    ['edge',{code:'JWT_EXPIRED'},'UNAUTHORIZED_ASYMMETRIC_JWT',true],
+    ['edge',{code:'JWT_EXPIRED'},'UNAUTHORIZED_ASYMMETRIC_JWT',false],
     ['edge',{message:'Invalid JWT'},'private sentinel',false],
     ['edge',{message:'Invalid JWT'},'UNAUTHORIZED_ASYMMETRIC_JWT, private sentinel',false],
     ['edge',{message:'Invalid JWT'},'JWT_EXPIRED',false],
@@ -26,7 +52,9 @@ test('gateway diagnostics cannot cross layers, leak arbitrary strings or modify 
     const rows = await collectExpiryChecks([{name:layer,layer,request:async()=>
       ({status:401,body,gatewayErrorCode})}],()=>65100,100,65000);
     assert.equal(rows[0].pass,expectedPass);
-    assert.equal('gatewayErrorCode' in rows[0],false);
+    const conflict=layer==='edge'&&body.code==='JWT_EXPIRED';
+    assert.equal('gatewayErrorCode' in rows[0],conflict);
+    if(conflict)assert.equal(rows[0].reason,'inconsistent_response');
     assert.ok(!JSON.stringify(rows).includes('private sentinel'));
   }
 });
