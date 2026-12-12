@@ -1,6 +1,8 @@
 # SOLAPATH genuine expired-token qualification — secure operator handoff
 
-**BLOCKED.** [Run 12](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382) recorded two positive controls and an unexplained Auth 403. The previous runner stopped before Edge and RPC. Its [receipt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382/artifacts/16569455475) cannot prove expiry. V2 has offline coverage only.
+**Qualification pending independent evidence review.** [Run #15](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48897827768) is the separately authorized V2 attempt from source `d3957cc5f48b6ea46d3323b2fdb3955794c692a0`. Do not start another attempt or alter its token while it runs.
+
+Historical [Run 12](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382) recorded two positive controls and an unexplained Auth 403. The previous runner stopped before Edge and RPC. Its [receipt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382/artifacts/16569455475) cannot prove expiry. At that earlier point V2 had no live expiry receipt. The new run must supply its own result; completion alone is insufficient.
 
 The owner deleted the previous staging project. Use only [V2](evidence/STAGING-V2-2026-12-11.md). Recheck the source commit, project and workflow before a manual run. Do not reuse the old account or secret contents.
 
@@ -68,4 +70,4 @@ Download the original artifact from the intended manual run. Obtain the run ID a
 
 Actual privileged-reviewer qualification requires separate disposable applicant and independent reviewer Auth accounts with private passwords; server-owned APP_OWNER registration tied to genuine profiles through a guarded trusted staging operator step; actual TOTP verification to AAL2; a minimal household/review request fixture; and denial tests for non-owner/AAL1, self-approval and independent-check false. It must never use a synthetic SQL JWT as evidence of an authenticated reviewer, enroll a real user, or expose an admin endpoint. When complete, remove both users, factors, owner assignments, household/review/eligibility fixtures and secrets.
 
-**Full A-03/A-14 and payment release remain gated.** The verified complete hosted-scenario count remains **7/37**. No iPhone build, production database mutation, public release, or subscription charge is part of this preparation.
+**Full A-03/A-14 and payment release remain gated.** The **7/37** full-scenario total is historical evidence from the deleted project and does not establish V2 coverage. Current V2 full-scenario qualification remains incomplete. No iPhone build, production database mutation, public release, or subscription charge is part of this preparation.
