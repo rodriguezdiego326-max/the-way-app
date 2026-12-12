@@ -260,6 +260,29 @@ test('offline phase model exercises native SDK, resume states and aggregate-only
   assert.equal(state.stage, 'delete_checked');
   assert.equal(platform.controls.requests > 0, true);
 });
+test('populated household or failed self-review control stops before metadata writes and MFA', async (t) => {
+  for (const [body,status,code] of [
+    [{membership_id: SUBJECT,state:'not_requested'},200,'ordinary_fixture_not_empty'],
+    [{membership_id: SUBJECT,state:'pending'},200,'ordinary_fixture_not_empty'],
+    [{unexpected: password},200,'ordinary_fixture_not_empty'],
+    [[],200,'ordinary_fixture_not_empty'],
+    [null,403,'ordinary_self_review_control_failed'],
+  ]) {
+    const path=join(await privateDir(t),'state.json');
+    const platform=mockPlatform();
+    const requests=[];
+    const fetchImpl=async(url,init)=>{
+      requests.push([url.pathname,init.method]);
+      if(url.pathname==='/rest/v1/rpc/get_my_family_adult_review')return Response.json(body,{status});
+      return platform.fetchImpl(url,init);
+    };
+    await assert.rejects(runPhase(config(),'baseline','ordinary',path,{fetchImpl,now:()=>NOW}),
+      (error)=>error.message===code);
+    assert.equal(requests.some(([route,method])=>route==='/auth/v1/user'&&method==='PUT'),false);
+    assert.equal(requests.some(([route])=>route==='/auth/v1/factors'),false);
+    assert.equal((await readPrivateJson(path)).stage,'baseline_in_progress');
+  }
+});
 test('large inline QR reaches native challenge and verification, reporting only a size flag', async (t) => {
   const path = join(await privateDir(t), 'state.json');
   const platform = mockPlatform();

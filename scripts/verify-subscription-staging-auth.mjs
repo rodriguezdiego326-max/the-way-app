@@ -358,8 +358,13 @@ export async function runPhase(config, phase, alias, statePath, { fetchImpl = fe
     const c = await freshSession('baseline_in_progress');
     await statusDisabled(state.accessToken);
     await ownerBoundary(state.accessToken, 'aal1');
-    record('active_session_self_review_read', await rpc(state.accessToken, 'get_my_family_adult_review'),
+    const selfReview = await rpc(state.accessToken, 'get_my_family_adult_review');
+    record('active_session_self_review_read', selfReview,
       (r) => r.httpStatus === 200 && r.body === null);
+    // This ordinary baseline requires an account outside all households. A
+    // populated A-14 fixture must not be mutated by the metadata/negative suite.
+    ensure(selfReview.httpStatus !== 200 || selfReview.body === null, 'ordinary_fixture_not_empty');
+    ensure(results.at(-1).pass, 'ordinary_self_review_control_failed');
     // Metadata is deliberately untrusted. Change only this disposable user's
     // user_metadata, then verify the actual server role remains unchanged.
     const metadata = await c.auth.updateUser({ data: { role: 'APP_OWNER', plan: 'family', adult_eligible: true } });

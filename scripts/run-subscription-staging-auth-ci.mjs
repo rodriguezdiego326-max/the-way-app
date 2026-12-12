@@ -13,7 +13,7 @@ export const PRIVATE_DIRECTORY = 'solapath-staging-auth-private';
 export const EVIDENCE_DIRECTORY = 'solapath-staging-auth-evidence';
 const ROOT = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
 const HARNESS = join(ROOT, 'scripts/verify-subscription-staging-auth.mjs');
-const HARNESS_SHA256 = 'abb89628a5d419499da3a1e4dab63942458433c8594b3403a3585a9447f8c3ee';
+const HARNESS_SHA256 = 'f839ef572a93be0d8492c139e469e3781ad3ce1b6c976689a1a298e9d95e2e97';
 const REPOSITORY = 'rodriguezdiego326-max/the-way-app';
 const RELEASE_REF = 'refs/heads/codex/ios-subscription-release-integration';
 export const PHASE_CASES = {
@@ -84,7 +84,7 @@ function writeReport(folder, name, data) {
     { flag: 'w', mode: 0o600 });
 }
 
-// The child may stop before it can produce all six MFA assertions. Only a
+// The child may stop at the ordinary fixture control or before all MFA assertions. Only a
 // single, bounded, exact blocked envelope may supply a fixed diagnostic.
 const MFA_FAILURES = [
   'saved_phase_state_required', 'saved_state_identity_mismatch', 'mfa_phase_order',
@@ -96,13 +96,15 @@ const MFA_FAILURES = [
 ];
 function failureCode(child, phase) {
   const fallback = 'harness_did_not_return_a_valid_sanitized_report';
-  if (phase !== 'mfa' || child.status !== 1 || child.error || child.signal || child.stdout !== '' ||
+  if (!['baseline', 'mfa'].includes(phase) || child.status !== 1 || child.error || child.signal || child.stdout !== '' ||
     typeof child.stderr !== 'string' || child.stderr.length > 512) return fallback;
   try {
     const data = JSON.parse(child.stderr);
     if (data?.status === 'blocked' && data.realAuthQualificationPass === false &&
       Object.keys(data).length === 3)
-      return MFA_FAILURES.find((fixed) => data.code === fixed) ?? fallback;
+      return (phase === 'mfa' ? MFA_FAILURES :
+        ['ordinary_fixture_not_empty', 'ordinary_self_review_control_failed'])
+        .find((fixed) => data.code === fixed) ?? fallback;
   } catch { /* No child text or parser details may reach evidence. */ }
   return fallback;
 }

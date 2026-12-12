@@ -178,6 +178,23 @@ test('incomplete MFA can retain one fixed diagnostic only; malformed or sensitiv
     ensureNoSensitiveEvidence(folder);
   }
 });
+test('ordinary fixture failures retain only fixed diagnostics and never advance to MFA', (t) => {
+  for(const label of ['ordinary_fixture_not_empty','ordinary_self_review_control_failed',TOKEN]){
+    const folder=temporary(t);
+    let calls=0;
+    const summary=run(context(folder),()=>{
+      calls++;
+      return {status:1,stdout:'',stderr:JSON.stringify({status:'blocked',code:label,realAuthQualificationPass:false})};
+    });
+    const saved=JSON.parse(readFileSync(join(folder,EVIDENCE_DIRECTORY,'baseline.json'),'utf8'));
+    assert.equal(calls,1);
+    assert.equal(summary.status,'failed');
+    assert.equal(summary.mfaPhaseAttempted,false);
+    assert.equal(summary.currentSessionSignoutVerified,false);
+    assert.equal(saved.code,label===TOKEN?'harness_did_not_return_a_valid_sanitized_report':label);
+    ensureNoSensitiveEvidence(folder);
+  }
+});
 test('raw child output, process errors and timeouts never reach artifacts or imply a pass', (t) => {
   for (const failure of [
     { status: 1, stdout: PASSWORD + TOKEN, stderr: EMAIL },
