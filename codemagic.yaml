@@ -1,4 +1,31 @@
 workflows:
+  # Temporary completion of an already accepted upload; no compilation or upload.
+  solapath-staging-296-owner-completion:
+    name: SOLAPATH — Complete owner access for accepted staging 296
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed completion-workflow commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_staging_ios_client
+      vars:
+        SOLAPATH_OWNER_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+      node: "22"
+    scripts:
+      - name: Verify completion guards and assign only the existing owner group
+        script: |
+          set -eu
+          set +x
+          node --test scripts/test-complete-staging-owner-296.mjs
+          node scripts/complete-staging-owner-296.mjs
+    artifacts:
+      - out/staging-owner-completion/*.json
+
   # Manual local IPA export only. No automatic trigger, upload or distribution.
   # Inputs contain a public client key and synthetic actor IDs, never passwords.
   solapath-ios-staging-export:
@@ -59,96 +86,6 @@ workflows:
     artifacts:
       - verified-staging-export/SOLAPATH-Staging-Export.ipa
       - verified-staging-export/verification.json
-
-  # Temporary manual delivery; fixed build 296 and existing owner group only.
-  solapath-ios-staging-export-owner-296:
-    name: SOLAPATH — Staging 296 owner-only TestFlight delivery
-    instance_type: mac_mini_m2
-    max_build_duration: 60
-    inputs:
-      reviewed_commit:
-        description: Exact reviewed 40-character source commit
-        type: string
-      export_config_base64:
-        description: Base64 JSON with publishableKey, actorIds A/B/C and matching sourceCommit; no passwords
-        type: string
-    integrations:
-      app_store_connect: SOLAPATH App Store Connect
-    environment:
-      groups:
-        - solapath_staging_ios_client
-      vars:
-        BUNDLE_ID: com.rfgforge.solapath.staging
-        SOLAPATH_STAGING_PROJECT: axlfbhiedcrefyffmfvs
-        EXPECTED_MARKETING_VERSION: "0.3.1"
-        SOLAPATH_EXPORT_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
-        SOLAPATH_EXPORT_CONFIG_B64: ${{ inputs.export_config_base64 }}
-      node: "22"
-      xcode: latest
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.rfgforge.solapath.staging
-    scripts:
-      - name: Require reviewed export checkout and validate offline guards
-        script: |
-          set -eu
-          set +x
-          node scripts/build-staging-export-ios.mjs --check-context
-          git fetch --no-tags origin ee55b191e2f3049e67ec92c21adcedd8926a35a5
-          npm ci --ignore-scripts --no-audit --no-fund
-          python3 scripts/test-staging-ios.py
-          python3 scripts/test-staging-export-ios.py
-          node --test scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs
-          node --test scripts/test-deliver-staging-export-ios.mjs
-          node scripts/inspect-staging-owner.mjs
-          node scripts/deliver-staging-export-ios.mjs --preflight
-          npm run typecheck
-          npm run lint
-      - name: Verify the V2 public key and prepare export-only native resources
-        script: |
-          set -eu
-          set +x
-          node scripts/build-staging-export-ios.mjs --prepare-ci
-      - name: Require an internal-only local IPA export
-        script: |
-          set -eu
-          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true, "destination": "export"}'
-          python3 scripts/verify-staging-export-ios.py --check-export
-      - name: Compile and verify the signed export candidate
-        script: |
-          set -eu
-          (cd ios/App && xcode-project build-ipa --project App.xcodeproj --scheme App)
-          python3 scripts/verify-staging-export-ios.py --verify
-      - name: Upload the verified IPA and assign the existing owner group
-        script: |
-          set -eu
-          set +x
-          node scripts/deliver-staging-export-ios.mjs --deliver
-    artifacts:
-      - verified-staging-export/SOLAPATH-Staging-Export.ipa
-      - verified-staging-export/verification.json
-      - out/staging-owner-delivery/*.json
-      - out/staging-owner-inspection/inspection.json
-
-  # Temporary read-only diagnosis of the existing owner delivery settings.
-  solapath-staging-owner-inspection:
-    name: SOLAPATH — Existing staging owner delivery check (read only)
-    instance_type: mac_mini_m2
-    max_build_duration: 10
-    integrations:
-      app_store_connect: SOLAPATH App Store Connect
-    environment:
-      groups:
-        - solapath_staging_ios_client
-      node: "22"
-    scripts:
-      - name: Read existing staging app, group and build inventory
-        script: |
-          set -eu
-          set +x
-          node scripts/inspect-staging-owner.mjs
-    artifacts:
-      - out/staging-owner-inspection/inspection.json
 
   solapath-ios-testflight:
     name: SOLAPATH — Internal TestFlight Checkout Diagnostic
