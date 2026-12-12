@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "scope": "a14_negative_role_mfa_boundary_review",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "qualification": {
+    "status": "BLOCKED_PENDING_ARTIFACT_VERIFICATION",
+    "clientChecksReportedPassed": true,
+    "independentInventoryPassed": true,
+    "providerAggregatesReviewed": true,
+    "receiptBytesRetrieved": false,
+    "artifactDigestIndependentlyVerified": false,
+    "strictReceiptValidatorExecuted": false,
+    "fullA14Qualified": false,
+    "fullStageAQualified": false,
+    "productionReleaseReady": false,
+    "cleanupVerified": false
+  },
+  "runAuthorization": {
+    "approvedSourceCommit": "68f53184f130a122d7ffdceb47a8a69cf4f00c21",
+    "approvedRuns": 1,
+    "dispatchedRuns": 1,
+    "approvalConsumed": true,
+    "additionalRunAuthorized": false
+  },
+  "run": {
+    "id": 48916192693,
+    "number": 16,
+    "attempt": 1,
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48916192693",
+    "branch": "codex/staging-v2-security",
+    "sourceCommit": "68f53184f130a122d7ffdceb47a8a69cf4f00c21",
+    "event": "workflow_dispatch",
+    "createdAtUtc": "2026-12-12T01:57:56Z",
+    "updatedAtUtc": "2026-12-12T01:58:39Z",
+    "conclusion": "success",
+    "inputs": {
+      "run_staging_expiry": false,
+      "run_staging_a14": true,
+      "a14_reviewed_sha": "68f53184f130a122d7ffdceb47a8a69cf4f00c21"
+    },
+    "jobs": {
+      "offlineGuards": "success",
+      "manualA14": "success",
+      "manualExpiredToken": "skipped"
+    }
+  },
+  "results": {
+    "liveJobSummary": {
+      "status": "client_checks_passed_pending_inventory",
+      "cases": 30,
+      "passed": 30
+    },
+    "workflowOfflineTests": {
+      "expiredBearer": 54,
+      "a14": 34,
+      "total": 88,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "priorLocalUniqueTests": {
+      "total": 168,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "sourceEvidence": "A14-PREPARED-2026-12-11.md"
+    },
+    "typecheck": "previously_passed_for_approved_source",
+    "lint": {
+      "errors": 0,
+      "existingWarnings": 7,
+      "scope": "previous_approved_source_validation"
+    },
+    "postrunInventory": {
+      "scope": "read_only_a14_inventory",
+      "counts": {
+        "profiles": 2,
+        "auth_users": 2,
+        "households": 2,
+        "memberships": 2,
+        "mfa_factors": 2,
+        "family_seats": 0,
+        "auth_sessions": 0,
+        "registry_rows": 1,
+        "review_audits": 0,
+        "review_requests": 2,
+        "eligibility_rows": 0,
+        "active_app_owners": 1,
+        "verified_totp_factors": 2,
+        "unrevoked_refresh_tokens": 0
+      },
+      "fixtures": [
+        {
+          "alias": "applicant",
+          "active": true,
+          "exists": true,
+          "sessions": 0,
+          "confirmed": true,
+          "registry_rows": 0,
+          "verified_totp": 1,
+          "never_signed_in": false,
+          "own_memberships": 1,
+          "private_profiles": 1,
+          "active_owner_rows": 0,
+          "private_households": 1,
+          "own_pending_requests": 1
+        },
+        {
+          "alias": "reviewer",
+          "active": true,
+          "exists": true,
+          "sessions": 0,
+          "confirmed": true,
+          "registry_rows": 1,
+          "verified_totp": 1,
+          "never_signed_in": false,
+          "own_memberships": 1,
+          "private_profiles": 1,
+          "active_owner_rows": 1,
+          "private_households": 1,
+          "own_pending_requests": 1
+        }
+      ],
+      "checked_at_utc": "2026-12-12T01:58:44.301637+00:00",
+      "schema_version": 1,
+      "release_controls": {
+        "grace": false,
+        "billing": false,
+        "purchase_binding": false,
+        "feature_enforcement": false
+      }
+    }
+  },
+  "artifact": {
+    "id": 16591301076,
+    "name": "staging-a14-boundaries-48916192693-1",
+    "sizeBytes": 825,
+    "digestReportedByGitHub": "sha256:1283b059af98f99530e38221aa096b5896b390cbb532242d0ea721a8b2607ba5",
+    "createdAtUtc": "2026-12-12T01:58:35Z",
+    "expiresAtUtc": "2026-12-19T01:58:34Z",
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48916192693/artifacts/16591301076",
+    "downloadStatus": "failed_in_cloud_browser",
+    "receiptInspected": false,
+    "limitation": "No completed download path was returned; subsequent page observation was denied for an unsupported error-page URL protocol. No bypass attempted. GitHub metadata and digest are not independent byte verification."
+  },
+  "providerLogAudit": {
+    "windowStartUtc": "2026-12-12T01:57:56Z",
+    "windowEndUtc": "2026-12-12T01:58:45Z",
+    "gatewayRequests": [
+      {
+        "http_status": 204,
+        "operation": "auth_logout",
+        "recorded_role": "authenticated",
+        "requests": 2
+      },
+      {
+        "http_status": 200,
+        "operation": "auth_token",
+        "recorded_role": "not_recorded",
+        "requests": 2
+      },
+      {
+        "http_status": 200,
+        "operation": "auth_user",
+        "recorded_role": "authenticated",
+        "requests": 8
+      },
+      {
+        "http_status": 200,
+        "operation": "own_review_read",
+        "recorded_role": "authenticated",
+        "requests": 4
+      },
+      {
+        "http_status": 200,
+        "operation": "own_review_request",
+        "recorded_role": "authenticated",
+        "requests": 2
+      },
+      {
+        "http_status": 200,
+        "operation": "pending_review_list",
+        "recorded_role": "authenticated",
+        "requests": 1
+      },
+      {
+        "http_status": 403,
+        "operation": "pending_review_list",
+        "recorded_role": "authenticated",
+        "requests": 4
+      },
+      {
+        "http_status": 200,
+        "operation": "registry_role",
+        "recorded_role": "authenticated",
+        "requests": 2
+      },
+      {
+        "http_status": 200,
+        "operation": "review_boundary",
+        "recorded_role": "authenticated",
+        "requests": 3
+      },
+      {
+        "http_status": 403,
+        "operation": "review_boundary",
+        "recorded_role": "authenticated",
+        "requests": 4
+      },
+      {
+        "http_status": 200,
+        "operation": "server_active_session_bridge",
+        "recorded_role": "not_recorded",
+        "requests": 4
+      },
+      {
+        "http_status": 200,
+        "operation": "totp_challenge",
+        "recorded_role": "authenticated",
+        "requests": 2
+      },
+      {
+        "http_status": 200,
+        "operation": "totp_enroll",
+        "recorded_role": "authenticated",
+        "requests": 2
+      },
+      {
+        "http_status": 200,
+        "operation": "totp_verify",
+        "recorded_role": "authenticated",
+        "requests": 2
+      }
+    ],
+    "functionSqlAndGrantCounts": [
+      {
+        "http_status": 200,
+        "operation": "subscription_status_route",
+        "records": 4,
+        "source_class": "function_edge"
+      },
+      {
+        "http_status": 200,
+        "operation": "password",
+        "records": 2,
+        "source_class": "token_grant"
+      },
+      {
+        "http_status": 0,
+        "operation": "insufficient_privilege",
+        "records": 8,
+        "source_class": "postgres"
+      }
+    ],
+    "authServiceGrantEventCounts": [
+      {
+        "grantClass": "not_recorded",
+        "records": 20
+      },
+      {
+        "grantClass": "password",
+        "records": 2
+      }
+    ],
+    "unexpectedGatewayRoutes": 0,
+    "observedRefreshGrantRequests": 0,
+    "rawProviderBodiesCaptured": false,
+    "limitation": "Aggregate staging observations during this run window, not a global production-traffic audit. Auth events overlap gateway requests; counts must not be added as independent requests. Four internal active-session bridge calls are expected server operations."
+  },
+  "baseline": {
+    "evidence": "A14-PRELAUNCH-2026-12-11.json",
+    "differenceReviewed": true,
+    "precedingAuthWorkflowRun": 48915066791,
+    "previousApplicantAal1Sessions": 1,
+    "previousMfaFactors": 0,
+    "assertionsChanged": false,
+    "directAuthTableMutation": false,
+    "postrunSessions": 0,
+    "postrunUnrevokedRefreshTokens": 0
+  },
+  "safeguards": {
+    "productionModified": false,
+    "billingControlsChanged": false,
+    "checkoutRequested": false,
+    "positiveEligibilityApprovalRequested": false,
+    "clientPrivilegedApiRequested": false,
+    "accountsDeleted": false,
+    "secretsDeleted": false,
+    "factorsDeleted": false,
+    "workflowRerun": false
+  },
+  "workflowWarnings": {
+    "count": 2,
+    "classification": "pinned_action_node20_runtime_deprecation",
+    "actionRuntimeForcedByGitHub": "Node24",
+    "testRuntime": "Node22",
+    "followup": "Review pinned action upgrades separately; approved workflow source was not altered."
+  },
+  "nextRequiredAction": "Retrieve the original sanitized ZIP, compare its SHA-256 to GitHub metadata, extract receipt.json safely, and execute check-staging-a14-receipt.mjs with run 48916192693 and the approved source SHA. No workflow run is needed.",
+  "remainingGates": {
+    "a03": "BLOCKED_AWAITING_SUPABASE_EDGE_EXPIRATION_DIAGNOSTIC",
+    "a14": "BLOCKED_PENDING_ARTIFACT_VERIFICATION",
+    "fullStageA": "NOT_QUALIFIED",
+    "productionRelease": "NOT_READY",
+    "fixtureCleanup": "MANUAL_REVIEW_REQUIRED"
+  }
+}

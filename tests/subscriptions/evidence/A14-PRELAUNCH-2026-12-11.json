@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "approvedSourceCommit": "68f53184f130a122d7ffdceb47a8a69cf4f00c21",
+  "approvedRuns": 1,
+  "workflowDispatched": false,
+  "baseline": {
+    "scope": "read_only_a14_inventory",
+    "counts": {
+      "profiles": 2,
+      "auth_users": 2,
+      "households": 2,
+      "memberships": 2,
+      "mfa_factors": 0,
+      "family_seats": 0,
+      "auth_sessions": 1,
+      "registry_rows": 1,
+      "review_audits": 0,
+      "review_requests": 0,
+      "eligibility_rows": 0,
+      "active_app_owners": 1,
+      "verified_totp_factors": 0,
+      "unrevoked_refresh_tokens": 1
+    },
+    "fixtures": [
+      {
+        "alias": "applicant",
+        "active": true,
+        "exists": true,
+        "sessions": 1,
+        "confirmed": true,
+        "registry_rows": 0,
+        "verified_totp": 0,
+        "never_signed_in": false,
+        "own_memberships": 1,
+        "private_profiles": 1,
+        "active_owner_rows": 0,
+        "private_households": 1,
+        "own_pending_requests": 0
+      },
+      {
+        "alias": "reviewer",
+        "active": true,
+        "exists": true,
+        "sessions": 0,
+        "confirmed": true,
+        "registry_rows": 1,
+        "verified_totp": 0,
+        "never_signed_in": true,
+        "own_memberships": 1,
+        "private_profiles": 1,
+        "active_owner_rows": 1,
+        "private_households": 1,
+        "own_pending_requests": 0
+      }
+    ],
+    "checked_at_utc": "2026-12-12T01:50:40.957877+00:00",
+    "schema_version": 1,
+    "release_controls": {
+      "grace": false,
+      "billing": false,
+      "purchase_binding": false,
+      "feature_enforcement": false
+    }
+  },
+  "baselineDifference": {
+    "applicantPreviouslySignedIn": true,
+    "existingApplicantAal1Sessions": 1,
+    "existingMfaFactors": 0,
+    "existingReviewRequests": 0,
+    "existingEligibilityRows": 0,
+    "precedingAuthWorkflowRun": 48915066791,
+    "precedingAuthWorkflowConclusion": "failure",
+    "precedingArtifactInspected": false,
+    "compatibilityReview": "Approved source requires no existing factors and own not-requested memberships. Genuine TOTP verification invalidates prior lower-AAL non-OAuth sessions. No runner assertion or authentication control was changed. Independent post-run zero-session and zero-unrevoked-refresh-token counts remain mandatory.",
+    "rawProviderBodyCaptured": false
+  },
+  "fullA14Qualified": false
+}

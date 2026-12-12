@@ -1,11 +1,14 @@
 # Controlled Staging V2 A-14 qualification
 
-**Prepared; no A-14 workflow has run. A-14, full Stage A and production release remain blocked.**
+**Run 16 completed: 30/30 live cases reported passed and independent inventory
+passed. A-14 remains blocked pending original-artifact verification; full Stage A
+and production release remain blocked.** See the [Run 16 review](evidence/A14-RUN16-REVIEW.md).
 
 Project: `axlfbhiedcrefyffmfvs` (SOLAPATH Staging V2). Branch: `codex/staging-v2-security`.
-Use the exact reviewed commit reported with this handoff. The earlier authorization
-covered A-03 Run 15 only; a separate explicit approval is required for this run.
-Never dispatch or merge the integration branch to start this test.
+The owner approved one A-14 run at `68f53184f130a122d7ffdceb47a8a69cf4f00c21`;
+Run 16 consumed that approval. Do not dispatch or rerun this workflow again.
+The setup instructions below preserve the reviewed procedure, not authorization
+for another run. Never dispatch or merge the integration branch to start this test.
 
 ## Prepared identities and scope
 
