@@ -245,8 +245,8 @@
   },
   "cleanup": {
     "dashboardUserDeletionVerified": true,
-    "githubTemporarySecretDeletionVerified": false,
-    "status": "pending_github_identity_verification",
+    "githubTemporarySecretDeletionVerified": true,
+    "status": "verified",
     "temporarySecretName": "SOLAPATH_STAGING_EXPIRY_CONFIG",
     "disposableAuthAccountCount": 0,
     "dashboardMethod": "supported Supabase Authentication Users deletion, exact approved disposable user",
@@ -275,7 +275,31 @@
       "eligibility_rows": 0,
       "review_audit_rows": 0
     },
-    "githubSecretDeletionState": "awaiting GitHub identity confirmation; removal not yet verified"
+    "githubSecretDeletionState": "absent from authenticated repository secrets list after GitHub Mobile identity verification",
+    "githubSecretValueViewed": false,
+    "unrelatedRepositorySecretsRemaining": 4,
+    "finalDatabaseSnapshot": {
+      "checked_at_utc": "2026-12-12 00:59:41.949545+00",
+      "auth_users": 0,
+      "auth_identities": 0,
+      "auth_sessions": 0,
+      "refresh_tokens": 0,
+      "mfa_factors": 0,
+      "profiles": 0,
+      "app_admins": 0,
+      "lineages": 0,
+      "observations": 0,
+      "transaction_owners": 0,
+      "refresh_jobs": 0,
+      "family_seats": 0,
+      "review_requests": 0,
+      "eligibility_rows": 0,
+      "review_audit_rows": 0,
+      "billing_release_enabled": false,
+      "purchase_binding_enabled": false,
+      "feature_enforcement_enabled": false,
+      "grace_enabled": false
+    }
   },
   "diagnosticsUpdate": {
     "scope": "offline_runner_only",
