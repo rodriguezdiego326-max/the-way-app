@@ -8,7 +8,7 @@ import {validateContext,verifyUnchangedCleanup,buildAuditWeb,exportFiles,checkSo
 
 test('CI context rejects wrong repository, event, ref, source, job and credential-bearing environments',()=>{
  const sha='a'.repeat(40),root=resolve('.');
- const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/a17-push-export-v4',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
+ const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/a17-device-cache-check',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
  validateContext(env,sha,root);
  for(const [key,value] of Object.entries({GITHUB_REPOSITORY:'other/repo',GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/heads/main',GITHUB_SHA:'b'.repeat(40),GITHUB_JOB:'other',GITHUB_WORKSPACE:'/different',SUPABASE_URL:'synthetic',CM_ENV:'synthetic',APP_STORE_CONNECT_KEY_IDENTIFIER:'synthetic',SOLAPATH_EXPORT_CONFIG_B64:'synthetic'})){
   assert.throws(()=>validateContext({...env,[key]:value},sha,root),key);

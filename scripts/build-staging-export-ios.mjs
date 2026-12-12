@@ -9,7 +9,7 @@ import {createRequire} from 'node:module';
 import {buildDeviceWeb,validateConfig,policy} from './build-staging-export-device.mjs';
 import {checkKey,checkBytes} from './build-staging-ios.mjs';
 
-export const BRANCH='codex/a17-push-export-v4';
+export const BRANCH='codex/a17-device-cache-check';
 export const QUALIFIED_SOURCE='0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c';
 export const QUALIFIED_INPUTS=['src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts'];
 export const CLEANUP_SOURCE='52037ad4b5586e74b3685237d557dadb653f14df';
@@ -90,7 +90,8 @@ export function verifyInputs(manifest,commit,lookup=(ref,path)=>git('show',ref+'
  assert.equal(manifest.sourceCommitClaim,commit);assert.equal(manifest.status,'OFFLINE_WEB_CANDIDATE_NOT_SIGNED');
  assert.equal(manifest.exportVersion,4);assert.equal(manifest.categories,50);assert.ok(manifest.inputs.length>10);
  assert.equal(new Set(manifest.inputs.map(x=>x.path)).size,manifest.inputs.length);
- for(const path of [...QUALIFIED_INPUTS,...CLEANUP_INPUTS,'src/screens/PrivacyCenterScreen.tsx','src/stagingExport/App.tsx','src/stagingExport/transport.ts'])
+ for(const path of [...QUALIFIED_INPUTS,...CLEANUP_INPUTS,'src/screens/PrivacyCenterScreen.tsx','src/stagingExport/App.tsx','src/stagingExport/transport.ts',
+  'src/stagingExport/cacheCheck.ts','src/stagingExport/cacheCheckNative.ts','src/stagingExport/cacheCheckRuntime.ts','src/stagingExport/CacheVerification.tsx'])
   assert.ok(manifest.inputs.some(x=>x.path===path),'Required reviewed input is absent');
  for(const input of manifest.inputs){
   assert.match(input.path,/^(src\/|scripts\/|package-lock\.json$)/);assert.ok(!input.path.includes('..'));

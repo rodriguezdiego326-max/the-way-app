@@ -68,7 +68,7 @@ test('packaged assets reject stale extras, symlinks, altered bytes and nonempty 
 test('source binding rejects changes since qualification even when current source matches the claimed commit',()=>{
  const names=['scripts/build-staging-export-device.mjs','scripts/build-staging-ios.mjs','package-lock.json',
   'src/stagingExport/main.tsx','src/stagingExport/App.tsx','src/stagingExport/client.ts','src/stagingExport/transport.ts',
-  'src/stagingExport/index.html','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportFile.ts','src/screens/PrivacyCenterScreen.tsx'];
+  'src/stagingExport/cacheCheck.ts','src/stagingExport/cacheCheckNative.ts','src/stagingExport/cacheCheckRuntime.ts','src/stagingExport/CacheVerification.tsx','src/stagingExport/index.html','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportFile.ts','src/screens/PrivacyCenterScreen.tsx'];
  const inputs=names.map(path=>({path,sha256:digest(readFileSync(path))}));
  const manifest={sourceCommitClaim:commit,status:'OFFLINE_WEB_CANDIDATE_NOT_SIGNED',exportVersion:4,categories:50,inputs};
  verifyInputs(manifest,commit,(_ref,path)=>readFileSync(path));

@@ -38,7 +38,7 @@ workflows:
           npm ci --ignore-scripts --no-audit --no-fund
           python3 scripts/test-staging-ios.py
           python3 scripts/test-staging-export-ios.py
-          node --test scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs
+          node --test scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
           npm run typecheck
           npm run lint
       - name: Verify the V2 public key and prepare export-only native resources
