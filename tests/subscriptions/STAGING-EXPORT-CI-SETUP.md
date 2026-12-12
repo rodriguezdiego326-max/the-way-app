@@ -1,5 +1,13 @@
 # A-17 secure credential handoff — initial run verified
 
+**December 12, 2026 — version 3 offline candidate:** The [personal-record and
+export-device preparation](STAGING-EXPORT-PERSONAL-V3.md) adds 28 explicitly
+projected categories (48 total), parent-ownership checks, a guarded schema package
+and a separate memory-only export device entry. It has not been installed in
+Staging V2, run with genuine sessions or signed for iPhone. Run 17 remains the
+original version 1 result; all later expectations and approvals are separate.
+Full A-17 and production membership release remain BLOCKED.
+
 The separately approved [Run 17](evidence/A17-RUN17-QUALIFICATION-2026-12-12.md)
 passed all 122 bounded client cases at `fb75fa9d950e9912d1c5eaff5f8e99be865f8978`.
 Independent fixture, session, source and artifact checks passed. Full A-17 and

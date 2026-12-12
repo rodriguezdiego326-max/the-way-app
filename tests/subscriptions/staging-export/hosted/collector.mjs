@@ -8,9 +8,12 @@ export function collectorFor(supabase) {
   }}).outputText;
   const sanitizer = {};
   new Function('exports', compile('src/lib/dataExportSanitizer.ts'))(sanitizer);
+  const personal = {};
+  new Function('exports', compile('src/lib/dataExportPersonal.ts'))(personal);
   const collector = {};
   new Function('require', 'exports', compile('src/lib/dataExport.ts'))(name => {
     if (name === '@/lib/supabase') return {supabase};
+    if (name === '@/lib/dataExportPersonal') return personal;
     requireThat(name === '@/lib/dataExportSanitizer', 'source_changed'); return sanitizer;
   }, collector);
   return collector.exportUserData;

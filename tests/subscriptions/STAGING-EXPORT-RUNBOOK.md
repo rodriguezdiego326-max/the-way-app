@@ -1,5 +1,13 @@
 # A-17 staging export and iPhone qualification packet
 
+**December 12, 2026 — version 3 offline candidate:** The [personal-record and
+export-device preparation](STAGING-EXPORT-PERSONAL-V3.md) adds 28 explicitly
+projected categories (48 total), parent-ownership checks, a guarded schema package
+and a separate memory-only export device entry. It has not been installed in
+Staging V2, run with genuine sessions or signed for iPhone. Run 17 remains the
+original version 1 result; all later expectations and approvals are separate.
+Full A-17 and production membership release remain BLOCKED.
+
 Status: **122/122 bounded hosted client checks PASS; full A-17 and device qualification BLOCKED**.
 The [shared-household/cache candidate](evidence/A17-SHARED-CACHE-OFFLINE-2026-12-12.md)
 is implemented and tested offline after Run 17. Its version 2 manifest is not
@@ -42,7 +50,7 @@ Run 17 completed that initial handoff. A separately reviewed procedure, fresh
 preflight and explicit one-run approval are required for any future dispatch;
 stored secrets do not approve another run.
 
-The current 20-category export is a bounded subset. The [inventory ledger](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json)
+The Run 17 20-category export was a bounded subset; the new v3 48-category candidate remains a bounded subset. The [inventory ledger](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json)
 and [review decisions](staging-export/privacy-inventory-policy.json) identify
 omitted personal records, shared records, protected service data and device media.
 An A-17 pass for the complete account-data requirement also needs those scope and

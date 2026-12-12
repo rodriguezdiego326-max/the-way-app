@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {fixture,A,B,PRIVATE} from './data-export-fixture.mjs';
+import {addPersonalRows} from './staging-export/personal/synthetic-fixture.mjs';
 
 const errors=[];
 const channel=new VirtualConsole();channel.on('jsdomError',error=>errors.push(error));
@@ -16,6 +17,7 @@ const require=createRequire(import.meta.url),host=document.getElementById('root'
 let state,Screen;
 beforeEach(async()=>{
  ({state}=fixture());
+ addPersonalRows(state);
  const mocks={
   '@/lib/supabase':'export const supabase=globalThis.__exportApi;',
   '@/lib/i18n':'export const useLanguage=()=>({language:globalThis.__exportFixture.language});',
@@ -37,12 +39,23 @@ beforeEach(async()=>{
 after(()=>{dom.window.close();assert.deepEqual(errors,[]);});
 const button=label=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()===label);
 async function click(label){const b=button(label);assert.ok(b&&!b.disabled,'enabled button '+label);await act(async()=>b.click());}
-async function mount(action){
+async function mount(action,props={}){
  const root=createRoot(host);
- const render=async actor=>act(async()=>root.render(createElement(Screen,{profile:{id:actor},onBack(){}})));
+ const render=async actor=>act(async()=>root.render(createElement(Screen,{profile:{id:actor},onBack(){},...props})));
  try{await render(A);await action({root,render});}
  finally{await act(async()=>root.unmount());assert.equal(state.listenerCount(),0);}
 }
+for(const es of [false,true])test((es?'Spanish':'English')+' isolated export entry cannot navigate into destructive privacy sections',async()=>{
+ state.language=es?'es':'en';let exits=0;
+ await mount(async()=>{
+  assert.ok(button(es?'Solicitar exportación de datos':'Request Data Export'));
+  assert.doesNotMatch(host.textContent,/Delete My Account|Eliminar mi cuenta|Delete All Memories/);
+  await click(es?'Solicitar exportación de datos':'Request Data Export');
+  await click(es?'Descargar archivo JSON':'Download JSON File');assert.equal(state.deliveries.length,1);
+  const back=host.querySelector('button[aria-label]');assert.ok(back);await act(async()=>back.click());assert.equal(exits,1);
+  assert.ok(!button(es?'Eliminar mi cuenta':'Delete My Account'));
+ },{exportOnly:true,onBack:()=>exits++});
+});
 async function open(es=false){
  const label=es?'Descargar mis datos':'Download My Data';
  const row=[...host.querySelectorAll('button')].find(b=>b.textContent.startsWith(label));
@@ -60,8 +73,8 @@ for(const es of [false,true])test((es?'Spanish':'English')+' export failure stay
   state.onQuery=null;await click(es?'Intentar de nuevo':'Try Again');
   assert.ok(host.textContent.includes(es?'Exportación lista':'Export ready'));
   await click(es?'Descargar archivo JSON':'Download JSON File');
-  assert.equal(state.deliveries.length,1);assert.equal(Object.keys(state.deliveries[0].export_manifest.table_counts).length,20);
-  assert.equal(state.deliveries[0].export_manifest.schema_version,2);
+  assert.equal(state.deliveries.length,1);assert.equal(Object.keys(state.deliveries[0].export_manifest.table_counts).length,48);
+  assert.equal(state.deliveries[0].export_manifest.schema_version,3);
   assert.equal(state.deliveries[0].export_manifest.household_scope,'current_owner_or_adult_membership');
   assert.ok(!JSON.stringify(state.deliveries).includes(PRIVATE));
  });
@@ -93,7 +106,7 @@ test('rapid export clicks create only one collection and copy states the limited
  assert.match(host.textContent,/owner or adult member/);assert.match(host.textContent,/device-only recordings are not included/);
  assert.match(host.textContent,/temporary file/);assert.match(host.textContent,/signing out cannot remove those copies/);
  const b=button('Request Data Export');await act(async()=>{b.click();b.click();});
- assert.equal(state.queries.length,22);assert.equal(state.authReads,2);
+ assert.equal(state.queries.length,50);assert.equal(state.authReads,2);
 }));
 test('unmount aborts the pending collection and removes Auth subscriptions',async()=>{
  let finish;state.onQuery=q=>q.table==='memories'?new Promise(resolve=>{finish=resolve;}):undefined;

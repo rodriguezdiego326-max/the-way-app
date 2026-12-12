@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 1,
+  "categories": {
+    "activity_notifications": {
+      "owner": "recipient_profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "event_type": "text",
+        "source_kind": "text",
+        "read_at": "text",
+        "created_at": "text"
+      }
+    },
+    "activity_preferences": {
+      "owner": "profile_id",
+      "key": "profile_id",
+      "fields": {
+        "family_activity": "boolean",
+        "circle_activity": "boolean",
+        "prayer_activity": "boolean",
+        "encouragement_activity": "boolean",
+        "sermon_activity": "boolean",
+        "updated_at": "text"
+      }
+    },
+    "beta_feedback": {
+      "owner": "profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "feedback_type": "text",
+        "description": "text",
+        "screen_context": "text",
+        "include_history": "boolean",
+        "status": "text",
+        "created_at": "text"
+      }
+    },
+    "bible_bookmarks": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "translation": "text",
+        "book": "text",
+        "chapter": "number",
+        "verse_start": "number",
+        "verse_end": "number",
+        "label": "text",
+        "created_at": "text"
+      }
+    },
+    "bible_chapter_notes": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "translation": "text",
+        "book": "text",
+        "chapter": "number",
+        "theme": "text",
+        "key_people": "text",
+        "repeated_words": "text",
+        "commands": "text",
+        "promises": "text",
+        "questions": "text",
+        "observations": "text",
+        "application": "text",
+        "created_at": "text",
+        "updated_at": "text"
+      }
+    },
+    "bible_highlights": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "translation": "text",
+        "book": "text",
+        "chapter": "number",
+        "verse_start": "number",
+        "verse_end": "number",
+        "color_key": "text",
+        "selected_text": "text",
+        "token_start": "number",
+        "token_end": "number",
+        "start_offset": "number",
+        "end_offset": "number",
+        "created_at": "text"
+      }
+    },
+    "bible_keywords": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "name": "text",
+        "color_key": "text",
+        "mark_style": "text",
+        "symbol": "text",
+        "description": "text",
+        "created_at": "text"
+      }
+    },
+    "bible_keyword_marks": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "keyword_id": "text",
+        "translation": "text",
+        "book": "text",
+        "chapter": "number",
+        "verse": "number",
+        "start_offset": "number",
+        "end_offset": "number",
+        "selected_text": "text",
+        "token_start": "number",
+        "token_end": "number",
+        "created_at": "text",
+        "updated_at": "text"
+      },
+      "parent": [
+        "keyword_id",
+        "bible_keywords",
+        "id"
+      ]
+    },
+    "bible_notes": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "translation": "text",
+        "book": "text",
+        "chapter": "number",
+        "verse_start": "number",
+        "verse_end": "number",
+        "note_type": "text",
+        "title": "text",
+        "content": "text",
+        "created_at": "text",
+        "updated_at": "text"
+      }
+    },
+    "bible_reading_history": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "translation": "text",
+        "book": "text",
+        "chapter": "number",
+        "verse": "number",
+        "scroll_position": "number",
+        "updated_at": "text"
+      }
+    },
+    "catechism_progress": {
+      "owner": "family_profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "family_profile_id": "text",
+        "catechism_type": "text",
+        "question_number": "number",
+        "question": "text",
+        "answer": "text",
+        "scripture_basis": "text",
+        "explanation": "text",
+        "discussion_question": "text",
+        "family_application": "text",
+        "prayer": "text",
+        "completed": "boolean",
+        "completed_at": "text",
+        "created_at": "text"
+      }
+    },
+    "conversation_practice": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "scenario": "text",
+        "objection": "text",
+        "user_response": "text",
+        "coaching": "coaching",
+        "created_at": "text"
+      }
+    },
+    "current_studies": {
+      "owner": "profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "study_name": "text",
+        "created_at": "text"
+      }
+    },
+    "daily_checkins": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "mood": "text",
+        "context_text": "text",
+        "remember_context": "boolean",
+        "created_at": "text"
+      }
+    },
+    "growth_areas": {
+      "owner": "profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "area": "text",
+        "created_at": "text"
+      }
+    },
+    "legacy_designated_persons": {
+      "owner": "profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "person_label": "text",
+        "person_email": "text",
+        "relationship": "text",
+        "selected_record_ids": "uuids",
+        "conditions": "text",
+        "status": "text",
+        "created_at": "text",
+        "updated_at": "text"
+      }
+    },
+    "life_areas": {
+      "owner": "profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "area": "text",
+        "created_at": "text"
+      }
+    },
+    "life_stages": {
+      "owner": "profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "stage": "text",
+        "created_at": "text"
+      }
+    },
+    "notification_preferences": {
+      "owner": "profile_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "together_notifications": "boolean",
+        "church_notifications": "boolean",
+        "quiet_hours_start": "text",
+        "quiet_hours_end": "text",
+        "sunday_mode": "boolean",
+        "created_at": "text",
+        "updated_at": "text"
+      }
+    },
+    "prayer_sessions": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "prayer_id": "text",
+        "prayed_at": "text",
+        "created_at": "text"
+      },
+      "parent": [
+        "prayer_id",
+        "prayers",
+        "id"
+      ]
+    },
+    "prayer_updates": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "prayer_id": "text",
+        "body": "text",
+        "update_type": "text",
+        "created_at": "text"
+      },
+      "parent": [
+        "prayer_id",
+        "prayers",
+        "id"
+      ]
+    },
+    "prodigal_journey": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "nickname": "text",
+        "relationship": "text",
+        "current_situation": "text",
+        "past_conversations": "text",
+        "related_scripture": "text",
+        "reflection": "text",
+        "active": "boolean",
+        "created_at": "text",
+        "updated_at": "text"
+      }
+    },
+    "prodigal_updates": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "prodigal_id": "text",
+        "body": "text",
+        "created_at": "text"
+      },
+      "parent": [
+        "prodigal_id",
+        "prodigal_journey",
+        "id"
+      ]
+    },
+    "push_preferences": {
+      "owner": "profile_id",
+      "key": "profile_id",
+      "fields": {
+        "push_enabled": "boolean",
+        "updated_at": "text"
+      }
+    },
+    "reach_prayer_updates": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "reach_person_id": "text",
+        "body": "text",
+        "created_at": "text"
+      },
+      "parent": [
+        "reach_person_id",
+        "reach_people",
+        "id"
+      ]
+    },
+    "sermon_transcripts": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "recording_id": "text",
+        "status": "text",
+        "transcript": "text",
+        "part_count": "number",
+        "created_at": "text",
+        "updated_at": "text"
+      }
+    },
+    "sermon_transcript_parts": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "recording_id": "text",
+        "part_index": "number",
+        "text": "text",
+        "created_at": "text"
+      },
+      "parent": [
+        "recording_id",
+        "sermon_transcripts",
+        "recording_id"
+      ]
+    },
+    "walks": {
+      "owner": "user_id",
+      "key": "id",
+      "fields": {
+        "id": "text",
+        "passage_reference": "text",
+        "reading_objective": "text",
+        "observation_prompt": "text",
+        "estimated_minutes": "number",
+        "status": "text",
+        "started_at": "text",
+        "finished_at": "text",
+        "created_at": "text",
+        "walk_date": "text"
+      }
+    }
+  },
+  "deferredServiceTables": [
+    "push_devices",
+    "push_deliveries"
+  ],
+  "catechismScope": "current_household_only"
+}

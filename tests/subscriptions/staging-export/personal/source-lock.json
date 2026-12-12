@@ -1,0 +1,356 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "baseCommit": "24803949b7030fe087c6efee47b860fbf1377268",
+  "inputs": [
+    {
+      "path": "tests/subscriptions/staging-export/personal/projection-contract.json",
+      "sha256": "e4df152f11419a287b62d65accf48ccf584e966d12e434d78a48bd62cdcbb4c1"
+    },
+    {
+      "path": "supabase/migrations/20261115234603_build152_shared_activity.sql",
+      "sha256": "1961bec7fed0b2a25b3226227dc999f57084f930e0348f55c4fe824989c2ea5a"
+    },
+    {
+      "path": "supabase/migrations/20261116015549_build154_native_push_foundation.sql",
+      "sha256": "2bba84ae45aa1ea905c1df11097efc8b890bd610a55a77235368db811db6961b"
+    },
+    {
+      "path": "supabase/migrations/20261108150149_build134_sermon_transcripts_and_temp_audio.sql",
+      "sha256": "6d4f9dbf7d94d46683b1995d5130036744441f79e4a68375eb1176fc0608353b"
+    },
+    {
+      "path": "supabase/migrations/20261115193033_build148_shared_family_accounts.sql",
+      "sha256": "ab402060aad1c96262e7c929859c0b68b5de8c55e9db70d1e12d021d58325250"
+    },
+    {
+      "path": "scripts/assemble-deletion-extension.mjs",
+      "sha256": "3d0c0a8dced14c1d2903036432cf2d981a461562869962b73bcd7c261b8a61a3"
+    },
+    {
+      "path": "scripts/assemble-subscription-staging-bootstrap.mjs",
+      "sha256": "491d08884c4793d32e5712f026ac6a79b5b8f1e5ffd7840b79dd158a757a31c1"
+    },
+    {
+      "path": "tests/subscriptions/deletion-extension-source.json",
+      "sha256": "d04562391b9c632f2ab7d5d7f1f63294768e84cd2533d139c780d032eb3e5923"
+    },
+    {
+      "path": "tests/subscriptions/evidence/A17-INSTALLED-CATALOG-2026-12-11.json",
+      "sha256": "1475b1d39979592b1fdcfc89f2170ae0c1fbb4150ae1deba88c4fd286d43e519"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/schema-source-lock.json",
+      "sha256": "8f3ef83e6bae3688499b168be63a0dc898dea9213d296243c53a21732112d1eb"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/catalog-query.sql",
+      "sha256": "c8e0a66c5a689138555bfdb9a7a92b684ff1c2218411c5d0f74c465604774da9"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/schema-access.sql",
+      "sha256": "7b5ae570cc264d3e8db9881fb8ebf26b1d83cdcf686020e6120faea7bb03cccd"
+    }
+  ],
+  "extraDdlSources": [
+    "supabase/migrations/20261115234603_build152_shared_activity.sql",
+    "supabase/migrations/20261116015549_build154_native_push_foundation.sql",
+    "supabase/migrations/20261108150149_build134_sermon_transcripts_and_temp_audio.sql"
+  ],
+  "familySource": "supabase/migrations/20261115193033_build148_shared_family_accounts.sql",
+  "helperBodySha256": "f9651e35283d46b7896c3190065d1435d698608c2b161ace2db4f1efe7220ed9",
+  "selectedDdl": [
+    {
+      "table": "prayer_updates",
+      "sha256": "da89661897afa4b626ee151dabb4ab6d1df81bf2498dfb505d0a1b4efd5f3002"
+    },
+    {
+      "table": "life_stages",
+      "sha256": "99386f884616cdc210c21f291daf70e86717fe3c8b0b2c6f1cac55cc5f0938d1"
+    },
+    {
+      "table": "life_areas",
+      "sha256": "686000ba68c987e09721ddf85ae2e8b9ba4d0c4de023911ee109540e1ad3b61f"
+    },
+    {
+      "table": "growth_areas",
+      "sha256": "37bfedec7ec198bdc4a9c923fb177ab76ece4a652ff1aaa15c2338c10c21b9c9"
+    },
+    {
+      "table": "current_studies",
+      "sha256": "2b61ba85b380adbb1a8556b116e7d26e6c8b1044e4b6d60be0a390c817ef61b2"
+    },
+    {
+      "table": "daily_checkins",
+      "sha256": "a7ed5ddb3c8fae3bfbd006a999df262f06cae00c3aaa1f6b8618a3840e068573"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "4da705aa811d5dee3965cbc94555ad288bd9cbbfc33897b37c5936a9f88875eb"
+    },
+    {
+      "table": "reach_prayer_updates",
+      "sha256": "ddaee852fec8fabd68ac279d62b63d206ef67f714514525246b4298beebe72f9"
+    },
+    {
+      "table": "prodigal_journey",
+      "sha256": "6c8ec161e4bcb07d0dd34ee6685c0f7e1a6620f4eee1b30da8ba0ae18a652824"
+    },
+    {
+      "table": "prodigal_updates",
+      "sha256": "5186d54e402f3bb6ac37864b1616d361319b7dbd1f8aedf51e0414992d9bd3f5"
+    },
+    {
+      "table": "conversation_practice",
+      "sha256": "3bd367c90b1c02d71ff689dca09c5704337de55b8bd09ba83dfa105bb93394a4"
+    },
+    {
+      "table": "circles",
+      "sha256": "9b177a587e1f2a965abca6b414b18f499890a1cf9f1a3546b4412c00fa8f9398"
+    },
+    {
+      "table": "notification_preferences",
+      "sha256": "f8e337fc51f43046adb8ed10706cb8301ee6927e3b87175a725afd2e58a0d62c"
+    },
+    {
+      "table": "legacy_designated_persons",
+      "sha256": "02ff7074d466fa95be07887bc0a4fdca9144459b549695eaaec0f3571517844c"
+    },
+    {
+      "table": "beta_feedback",
+      "sha256": "64a0d906453a8952b2db25b080df231e0cdcd3110ca0e3d4e95fa5c28a71d441"
+    },
+    {
+      "table": "prayer_updates",
+      "sha256": "8ff064b142016476a2f8abb13c098420440a9199b37a9cd1c047812aac8ff663"
+    },
+    {
+      "table": "prayer_updates",
+      "sha256": "222b6638aab97d2c461e5ab4f260ee018dbfef7ddccae60c25c2316a1c89caa0"
+    },
+    {
+      "table": "prayer_updates",
+      "sha256": "7e538e75eff728f9392a6a6a462a9dded70f3b64c5fbee5e0125c5ce0e0fbffc"
+    },
+    {
+      "table": "daily_checkins",
+      "sha256": "d69b03b526dd51494864d11b4aef8f1a333aaad3eb8cabdc238bd237790ee143"
+    },
+    {
+      "table": "daily_checkins",
+      "sha256": "62e7caef89011dadf6c6d626835d33be39f98a5cdcd5950c9c32ed89d21a5e8d"
+    },
+    {
+      "table": "daily_checkins",
+      "sha256": "bea79a7adcdfb37d0d6a9e1bda11bc9ab63c5e90515c6de7bb3ff19fc98686cd"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "cd0b963d260ced3f4507d1a41739b68e2b99ddfb595c2d869a888ec9762e5cb9"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "d336e011df88045ae9339bde077c0111245159285d5faf0565f1b5abe1fe3b86"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "916ac592ea3f8ec009451e42c14b9f5e289ac3ef13c5d89374bcf89361b0279d"
+    },
+    {
+      "table": "conversation_practice",
+      "sha256": "25142c127381767aad0221e792b25fcde4e8c28bcdefe0a4a3f23510148d8091"
+    },
+    {
+      "table": "conversation_practice",
+      "sha256": "1981b586ea8ebf0933232d44030d8a062dd1ded2b6c049dac917070d71b81a03"
+    },
+    {
+      "table": "conversation_practice",
+      "sha256": "6851af5d05dec3f3c91a1bcbf2549b94a36aac7509c9751ff03327e03bf53717"
+    },
+    {
+      "table": "reach_prayer_updates",
+      "sha256": "4952d7df1ea1d3eb7f28306eb670e75f9ba0e1d56e7bc6f837cb6122149d2f26"
+    },
+    {
+      "table": "reach_prayer_updates",
+      "sha256": "46692814113acbef5d567580ed459877fc42b5fa912d02e104d5decbb803ff2d"
+    },
+    {
+      "table": "reach_prayer_updates",
+      "sha256": "b21c80480363cf96033f67d5a477e4fe554d4d5a066b19b0f89da312f940fcc5"
+    },
+    {
+      "table": "prodigal_journey",
+      "sha256": "21ac9ff10e5dbff3a8bf0b2c26650f86bccba541a047e15ef4c222109647f2df"
+    },
+    {
+      "table": "prodigal_journey",
+      "sha256": "5a4d0684b65113861a13aca488e54ad38be5465c47bc80cddb956b98ddd2a647"
+    },
+    {
+      "table": "prodigal_journey",
+      "sha256": "25f5db2932908d09945a923d2834b5b5e06c6b894401c64fa5d78fd82358851d"
+    },
+    {
+      "table": "prodigal_updates",
+      "sha256": "b5c613adfabafeed872675194d5742e738c940e519abccd9a6fe847976d5c3fc"
+    },
+    {
+      "table": "prodigal_updates",
+      "sha256": "b22795eb7e5d4867f682bbcb612355ae1b38ceb67d91f76e874e088f3d041c63"
+    },
+    {
+      "table": "prodigal_updates",
+      "sha256": "197a408e8ae60568cff8a24f526f1b243784d15d352e922a200d254a620729cd"
+    },
+    {
+      "table": "prayer_updates",
+      "sha256": "dd227dd684a36940d9dd651d3ee4c1355db5ea66312afce39ea94e2669d6a5d1"
+    },
+    {
+      "table": "daily_checkins",
+      "sha256": "b8b2149278c70e34e93b9f202b10f4cd159291f151ead63b2a2ffbdc2056e258"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "e31318a12451379b4b051d04ee8748eeaaf3af2808a8be19a57e39e539972f0e"
+    },
+    {
+      "table": "conversation_practice",
+      "sha256": "e300ee8e7af69f49d5f5fb8c5637c252f32659c9abb5bbfaa4f14f8ed2640439"
+    },
+    {
+      "table": "reach_prayer_updates",
+      "sha256": "8d447b3b35be649603f9d90d164d2dce0974f8708e34e9aca8b56359e96798ad"
+    },
+    {
+      "table": "prodigal_journey",
+      "sha256": "5168c29cee3dd485fd6950921e1cb65975725e8fa9cb1e90ac83d0b8fa894357"
+    },
+    {
+      "table": "prodigal_updates",
+      "sha256": "d39918df60ad0cde33d8688ef8bca629addf804523b844b739f2827dd834119a"
+    },
+    {
+      "table": "prayer_updates",
+      "sha256": "96546c385d8eec0b121369766ed5739ce2807ff98f6e2023eaf543212b6b1b34"
+    },
+    {
+      "table": "bible_notes",
+      "sha256": "a4cecc5aa4b73dae15e324f203d058aae44917e4ba67554ff3347b7e2a73532b"
+    },
+    {
+      "table": "bible_highlights",
+      "sha256": "e17935741cd44294f9366f1e6dde74a91ca7bd0ed034b7598bd87b0beef7c6d1"
+    },
+    {
+      "table": "bible_keywords",
+      "sha256": "3b776d06c1e493cc716398fb9fcfc4e1ef90957ab607895baee8411edc7034f9"
+    },
+    {
+      "table": "bible_keyword_marks",
+      "sha256": "962457441fe9bb3998821a7e9a2858e9d8b5ac6c0582bcbdda073343413c57e3"
+    },
+    {
+      "table": "bible_chapter_notes",
+      "sha256": "26b8eff8d551b15710b67284650c3fe12504e2b66c36159c55803aadb6cfa071"
+    },
+    {
+      "table": "bible_bookmarks",
+      "sha256": "f69ae18a1e390212c71dfd735e26c973de2fc761e6fc13b49917bf96fa76ac93"
+    },
+    {
+      "table": "bible_reading_history",
+      "sha256": "6bc7b6a77f529e5373c311fd8c678fefa08dcc5e26013393b198b009d04b7d72"
+    },
+    {
+      "table": "bible_keyword_marks",
+      "sha256": "fe2e6517865bc330178dd26266aee4a3a937293235edda8ab49a1d5d9a64931c"
+    },
+    {
+      "table": "bible_keyword_marks",
+      "sha256": "f6197656660d389501d8e8484de283aac78e5f1abdeea5bf281f32f9b57fdfa3"
+    },
+    {
+      "table": "bible_keyword_marks",
+      "sha256": "455e55955e35af10651ed530652c59e912b1dbd019d99d4d6ade56bf7a9531aa"
+    },
+    {
+      "table": "bible_keyword_marks",
+      "sha256": "8ffa1b8487e39545547bca1111abaaa5733b62a2d0ec35f1a9e4618b71a96c96"
+    },
+    {
+      "table": "bible_keyword_marks",
+      "sha256": "51a7e8467ba1f63a595adee9e0d787794431a3e736b1dd7cbcdad8cf117999ab"
+    },
+    {
+      "table": "bible_keywords",
+      "sha256": "5b7d2bfbb334edb65538e2512eb6fad7f08cf603ca75b6469740adb19fbc830a"
+    },
+    {
+      "table": "bible_keywords",
+      "sha256": "21dda9b45a6a21c918f1eecb881bebf095d182d3ae69bcd32681034a90306ab7"
+    },
+    {
+      "table": "bible_keywords",
+      "sha256": "143d8abcd8dd0778d421054f1e9c5abbfc5a29a513a2ec83d40c115b515e675f"
+    },
+    {
+      "table": "bible_keywords",
+      "sha256": "ad1998459476e02a5baa7afd6aa4c360f438fd7367812572de94e067d43797c7"
+    },
+    {
+      "table": "bible_highlights",
+      "sha256": "979a88b700590e5d9f6ebd76595c821c1ad6792b8215610e0334a2b11a17df5a"
+    },
+    {
+      "table": "prayer_sessions",
+      "sha256": "2b610b091c4a429597910862404c6b313756a31b56eeafbfdba9c55f606ba9f8"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "db20c51cd7ca394d0efbf5d560a6d8b539449a183bb9088897f17f8bc1cf9d04"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "b422c1a51ab3be937700a5d4a445afdfb5ad71a7e7ef9a485a9b2edc0c5b6f84"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "feceeb6d406e651684735ed5c03fb72305ced060ee3f869be193ab6a93556c8c"
+    },
+    {
+      "table": "activity_notifications",
+      "sha256": "fe03c17f353e0a2520f6fa98912dab69d14b410492ebfdae7711e63029f2ef57"
+    },
+    {
+      "table": "activity_preferences",
+      "sha256": "8af8aa6b46a1facd670a16fd500dfb293f964cf280ab27624dc27bee717e7110"
+    },
+    {
+      "table": "push_preferences",
+      "sha256": "15bef8310b6bb50ab7de1acccd1247cdf9b6ee22e492abf883e876ef50e20209"
+    },
+    {
+      "table": "sermon_transcripts",
+      "sha256": "d246c9864da1ff17b36c6f235b199974790ce8e73711c76a342d4cfca4661dc1"
+    },
+    {
+      "table": "sermon_transcript_parts",
+      "sha256": "aff0df1fc558f6b8d48e5983dd4abf262ddddef556bfc0af2bd54161b9391470"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "db20c51cd7ca394d0efbf5d560a6d8b539449a183bb9088897f17f8bc1cf9d04"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "b422c1a51ab3be937700a5d4a445afdfb5ad71a7e7ef9a485a9b2edc0c5b6f84"
+    },
+    {
+      "table": "catechism_progress",
+      "sha256": "feceeb6d406e651684735ed5c03fb72305ced060ee3f869be193ab6a93556c8c"
+    }
+  ]
+}

@@ -1,0 +1,1603 @@
+{
+  "schemaVersion": 1,
+  "milestone": "A17_PERSONAL_RECORDS_AND_EXPORT_DEVICE_PREPARATION",
+  "status": "OFFLINE_VALIDATED_NOT_HOSTED_OR_DEVICE_QUALIFIED",
+  "userDate": "2026-12-12",
+  "userTimezone": "America/Chicago",
+  "recordedAtUtc": "2026-12-12T08:53:49.678356+00:00",
+  "repository": "rodriguezdiego326-max/the-way-app",
+  "branch": "codex/staging-v2-security",
+  "baseCommit": "24803949b7030fe087c6efee47b860fbf1377268",
+  "sourceFiles": [
+    {
+      "path": "scripts/assemble-staging-personal-export.mjs",
+      "sha256": "a0d8c5421991bf20a3a8456d9654da26ebbbc934580b020a1af5c47717734d78"
+    },
+    {
+      "path": "scripts/build-staging-export-device.mjs",
+      "sha256": "ee9393ef202eed56a555f85933c68ebd0bef96cb5be06f36b8a528ee6db7f52e"
+    },
+    {
+      "path": "scripts/prepare-staging-personal-export.mjs",
+      "sha256": "d3cff1cc6c9530499938d52d13621df7e121d9c7152a7e66f4a4a6b1d7a4f17d"
+    },
+    {
+      "path": "scripts/test-staging-personal-export-schema.mjs",
+      "sha256": "df0cb1a1ae8210c7bc7e07f16df30dcf366dfc7a2419fb7ab0c4176146c7acfc"
+    },
+    {
+      "path": "src/lib/dataExport.ts",
+      "sha256": "d3412b56de2fb95bd4b02ba2a951a86502c080af26acae7a04899f7cdc6fc5ae"
+    },
+    {
+      "path": "src/lib/dataExportPersonal.ts",
+      "sha256": "e4584db54923de4f0dc1916210a28779cecf89a45300aeda5105d43edce75740"
+    },
+    {
+      "path": "src/screens/PrivacyCenterScreen.tsx",
+      "sha256": "574701d9842932e4d89979d59034d872e54f902489c740a8876ec6afe30ecb58"
+    },
+    {
+      "path": "src/stagingExport/App.tsx",
+      "sha256": "b177527b6b9f751ea93e8f4ceedb19e2958bed1dd316a4cc7453216d8b3199c4"
+    },
+    {
+      "path": "src/stagingExport/client.ts",
+      "sha256": "b0d5073e5b5f511346d8dc67299f12a695724467230f5f8f74a6a89dbcfee1bf"
+    },
+    {
+      "path": "src/stagingExport/config.d.ts",
+      "sha256": "9ceae97f51846beef07c06f18e08a760863445260e8b85ebb885377bee722866"
+    },
+    {
+      "path": "src/stagingExport/index.html",
+      "sha256": "9e7f05dfa77f524122938860b92deb47ae18f2557ef17773ef9afda2102fe91e"
+    },
+    {
+      "path": "src/stagingExport/main.tsx",
+      "sha256": "6ec97df91c810493fc974cc8bd63345579a5b2665d0aacc31d23d6b59a8a8b0d"
+    },
+    {
+      "path": "src/stagingExport/transport.ts",
+      "sha256": "c73562d3bd418b8e9c8e5d660ee0d382d0f1e0befbae285ad95e580666cf9e55"
+    },
+    {
+      "path": "tests/subscriptions/RELEASE-GATES.md",
+      "sha256": "85013ab6fb14df2956ea421fcc90c16b6d6ab99552af7624cf4c5e79f3770f09"
+    },
+    {
+      "path": "tests/subscriptions/STAGING-EXPORT-CI-SETUP.md",
+      "sha256": "537e7743d4ac57c712c7d14f4305d9f5764303c6a436245e12af4cf180106f5d"
+    },
+    {
+      "path": "tests/subscriptions/STAGING-EXPORT-HOSTED.md",
+      "sha256": "e3ea1b6434f74913ed6296efde0dbcba96f5309ae669f7f0430505efccce1a95"
+    },
+    {
+      "path": "tests/subscriptions/STAGING-EXPORT-PERSONAL-V3.md",
+      "sha256": "a8e973e6d901f028ef9b4039196c2885b8a41d4c8563b8bdc2869d360ab36184"
+    },
+    {
+      "path": "tests/subscriptions/STAGING-EXPORT-RUNBOOK.md",
+      "sha256": "638ea2f3d3816fe38195e8b94124d38da4bff792e0c60b9db922b6acbd1f995c"
+    },
+    {
+      "path": "tests/subscriptions/data-export-fixture.mjs",
+      "sha256": "4239a0d18af1dac8f8a4e85393169c0355fd7eb627b3e8b4a8674669f553820b"
+    },
+    {
+      "path": "tests/subscriptions/data-export-personal.test.mjs",
+      "sha256": "b760495661dcc1828f6edd85763712954440a2f1c4561d2d7eacb9b198d244ad"
+    },
+    {
+      "path": "tests/subscriptions/data-export-ui.test.mjs",
+      "sha256": "fca1ec4cc81832db6fc772d8923e236dcf04aef8fb7fd0db3df4b4a19bc0f7f3"
+    },
+    {
+      "path": "tests/subscriptions/staging-export-device.test.mjs",
+      "sha256": "991fe6447acc8623bce7039e2d96da6d19d86cb8400f2759966f42943e6b03ee"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/hosted/collector.mjs",
+      "sha256": "c70e118e2ac76a72c295a0f980881ae1d7132b6ca9386edfd64553f540bdc0b7"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/hosted/model.mjs",
+      "sha256": "eb6e9191d2d65a96f2ae66cf30fea0816bf47ebe160fa181616f14f2d70d660a"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/projection-contract.json",
+      "sha256": "e4df152f11419a287b62d65accf48ccf584e966d12e434d78a48bd62cdcbb4c1"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/source-lock.json",
+      "sha256": "7f3661a8adb698483d7c3f013a0cf4be9446fa3200894d0a01f23b985362cb29"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/sql-fixture.mjs",
+      "sha256": "d90c93a5459c58a492aadeb2265a5488947700cc8141d5c29561f83c686e0cb4"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/synthetic-fixture.mjs",
+      "sha256": "ff62df500421d463dbfa20b874e86a05d386c9d5fb3d0f97cf0d1ee71fb3c275"
+    }
+  ],
+  "regression": {
+    "command": [
+      "node",
+      "--test",
+      "--test-reporter=spec",
+      "--test-concurrency=2",
+      "scripts/assemble-build220-security-fixture.test.mjs",
+      "scripts/assemble-subscription-staging-bootstrap.test.mjs",
+      "scripts/assemble-subscription-staging-host.test.mjs",
+      "scripts/test-apple-sandbox-notification-delivery.test.mjs",
+      "scripts/test-apple-sandbox.mjs",
+      "scripts/test-customer-apple-release.mjs",
+      "scripts/test-expired-bearer-evidence.mjs",
+      "scripts/test-membership-status.mjs",
+      "scripts/test-membership-ui.mjs",
+      "scripts/test-offline-network-guard.mjs",
+      "scripts/test-probe-apple-sandbox-api.mjs",
+      "scripts/test-reset-subscription-staging-auth-sessions-ci.mjs",
+      "scripts/test-staging-a14-ci.mjs",
+      "scripts/test-staging-a14-cleanup.mjs",
+      "scripts/test-staging-a14-fixtures.mjs",
+      "scripts/test-staging-expired-token-ci.mjs",
+      "scripts/test-staging-ios.mjs",
+      "scripts/test-staging-receipt-files.mjs",
+      "scripts/test-subscription-staging-auth-ci.mjs",
+      "scripts/test-subscription-staging-auth.mjs",
+      "scripts/test-subscription-staging-bootstrap.test.mjs",
+      "scripts/test-subscription-staging-session-ci.mjs",
+      "tests/subscriptions/apple-server-adapter.test.mjs",
+      "tests/subscriptions/ask-subscription-gate.test.mjs",
+      "tests/subscriptions/authenticated-subscription-api.test.mjs",
+      "tests/subscriptions/billing-grace-ledger.test.mjs",
+      "tests/subscriptions/billing-grace-policy.test.mjs",
+      "tests/subscriptions/commercial-reader-policy.test.mjs",
+      "tests/subscriptions/data-export-delivery.test.mjs",
+      "tests/subscriptions/data-export-schema.test.mjs",
+      "tests/subscriptions/data-export-ui.test.mjs",
+      "tests/subscriptions/data-export.test.mjs",
+      "tests/subscriptions/delete-account-edge.test.mjs",
+      "tests/subscriptions/deletion-extension.test.mjs",
+      "tests/subscriptions/deletion-family-cascade.test.mjs",
+      "tests/subscriptions/deletion-handler-db.test.mjs",
+      "tests/subscriptions/deletion-live-translation-blocker.test.mjs",
+      "tests/subscriptions/deletion-recovery-ui.test.mjs",
+      "tests/subscriptions/deletion-session-guard.test.mjs",
+      "tests/subscriptions/entitlement-policy.test.mjs",
+      "tests/subscriptions/entitlement-refresh-planning.test.mjs",
+      "tests/subscriptions/entitlement-refresh-queue.test.mjs",
+      "tests/subscriptions/entitlement-refresh-worker.test.mjs",
+      "tests/subscriptions/entitlement-storage.test.mjs",
+      "tests/subscriptions/family-seats.test.mjs",
+      "tests/subscriptions/feature-access-policy.test.mjs",
+      "tests/subscriptions/full-deletion-rpc.test.mjs",
+      "tests/subscriptions/hosted-sandbox.test.mjs",
+      "tests/subscriptions/ledger-recovery.test.mjs",
+      "tests/subscriptions/notification-inbox.test.mjs",
+      "tests/subscriptions/notification-policy.test.mjs",
+      "tests/subscriptions/production-notification-worker.test.mjs",
+      "tests/subscriptions/purchase-ownership-binding.test.mjs",
+      "tests/subscriptions/reconciliation-worker.test.mjs",
+      "tests/subscriptions/release-feature-access.test.mjs",
+      "tests/subscriptions/release-host-integration.test.mjs",
+      "tests/subscriptions/sandbox-test-receiver.test.mjs",
+      "tests/subscriptions/staging-deletion/credentials.test.mjs",
+      "tests/subscriptions/staging-deletion/guardrails.test.mjs",
+      "tests/subscriptions/staging-deletion/households.test.mjs",
+      "scripts/test-privacy-data-inventory.mjs",
+      "scripts/test-staging-export-file.mjs",
+      "scripts/test-staging-export-schema.mjs",
+      "scripts/test-staging-export-install.mjs",
+      "scripts/test-staging-export-hosted.mjs",
+      "scripts/test-staging-export-ci.mjs",
+      "tests/subscriptions/data-export-shared.test.mjs",
+      "scripts/test-staging-personal-export-schema.mjs",
+      "tests/subscriptions/data-export-personal.test.mjs",
+      "tests/subscriptions/staging-export-device.test.mjs"
+    ],
+    "nodeVersion": "v22.24.0",
+    "testFiles": 70,
+    "exitCode": 0,
+    "durationSeconds": 103.1,
+    "logSha256": "d08c4e9f9ff4ab18b6ec6da133897ffd56e0252f0be60d24b79a618ff0b9ec48",
+    "passed": 1094,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "additionalValidation": {
+    "python": {
+      "passed": 11,
+      "failed": 0,
+      "logSha256": "1d83585b97486319bb9c2fff2996c7435fd78e26e63e611aae2ad6791d35db6b"
+    },
+    "typecheck": {
+      "status": "PASS",
+      "logSha256": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a"
+    },
+    "lint": {
+      "errors": 0,
+      "existingWarnings": 7,
+      "logSha256": "70b892cb47232d5f403f0ad0786f4ae920b3e8d659e445d84ced8b9671a56ee4"
+    },
+    "changedMjsLint": {
+      "files": 12,
+      "errors": 0,
+      "warnings": 0
+    },
+    "changedMjsSyntax": {
+      "files": 12,
+      "status": "PASS"
+    },
+    "language": {
+      "status": "PASS",
+      "logSha256": "f5465625dc9e8fd0c9dbccf1e21b3499a10f62458a92f9f917f6fe114365987d"
+    },
+    "ordinaryWebBuild": {
+      "status": "PASS",
+      "logSha256": "f2de2da40363fc8dbc20287ae5e09787bf2c6d43d7f345d705a675850e4ea60e"
+    },
+    "deviceWebBuild": {
+      "status": "PASS_SYNTHETIC_CONFIGURATION_ONLY",
+      "nodeVersion": "v24.24.0",
+      "logSha256": "6e253e07f04fc3797d7df2b80089b805f3f80cfb9a13601454f3602ab0a0e51e",
+      "manifestSha256": "c91f7cd47f84db93662ebd2bfd01584294777ce1cb303e7062d1a256d3c8a8ae"
+    }
+  },
+  "schemaCandidate": {
+    "schemaVersion": 1,
+    "status": "OFFLINE_CANDIDATE_NOT_APPLIED",
+    "projectRef": "axlfbhiedcrefyffmfvs",
+    "purpose": "a17-personal-export-v3",
+    "sqlSha256": "d4eb13583ea68534e8995f33ac155ed50d52bc8d815cf9c93c3bacce5aedc79a",
+    "sourceLockSha256": "7f3661a8adb698483d7c3f013a0cf4be9446fa3200894d0a01f23b985362cb29",
+    "newTables": 28,
+    "existingReadGrantOnly": [
+      "walks"
+    ],
+    "categories": 28,
+    "hostedApplied": false,
+    "liveQualification": "NOT_RUN",
+    "fullA17Pass": false
+  },
+  "deviceCandidate": {
+    "schemaVersion": 1,
+    "status": "OFFLINE_WEB_CANDIDATE_NOT_SIGNED",
+    "sourceCommitClaim": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "sourceCommitVerified": false,
+    "projectRef": "axlfbhiedcrefyffmfvs",
+    "intendedBundleId": "com.rfgforge.solapath.staging",
+    "categories": 48,
+    "keyAcceptanceVerified": false,
+    "hostedSchemaApplied": false,
+    "liveQualification": "NOT_RUN",
+    "nativePackageVerified": false,
+    "inputs": [
+      {
+        "path": "package-lock.json",
+        "sha256": "d5c207306d6090566f14b5b32f845c12865d898c0f2b1969fad53fe03d07db68"
+      },
+      {
+        "path": "scripts/build-staging-export-device.mjs",
+        "sha256": "ee9393ef202eed56a555f85933c68ebd0bef96cb5be06f36b8a528ee6db7f52e"
+      },
+      {
+        "path": "scripts/build-staging-ios.mjs",
+        "sha256": "e20bd5fdfc1399a715cd164b482e306f04f4d416375427da0dd89126d934d51f"
+      },
+      {
+        "path": "src/index.css",
+        "sha256": "6fcb44869db93a543059b5ecd80b7973a23d8cffad96cd5d6e868bb84765f789"
+      },
+      {
+        "path": "src/lib/dataExport.ts",
+        "sha256": "d3412b56de2fb95bd4b02ba2a951a86502c080af26acae7a04899f7cdc6fc5ae"
+      },
+      {
+        "path": "src/lib/dataExportFile.ts",
+        "sha256": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+      },
+      {
+        "path": "src/lib/dataExportPersonal.ts",
+        "sha256": "e4584db54923de4f0dc1916210a28779cecf89a45300aeda5105d43edce75740"
+      },
+      {
+        "path": "src/lib/dataExportSanitizer.ts",
+        "sha256": "e54b526e1879e7ecbd4aaecce47a9ad9555ab5284a6b4f7ca661a15fc4a63b75"
+      },
+      {
+        "path": "src/lib/i18n.tsx",
+        "sha256": "05d2c24b1daf6309c5a9829f2fcae19db8ef277feb1133f91d1f45571ca50590"
+      },
+      {
+        "path": "src/lib/utils.ts",
+        "sha256": "02573bb7ab166da6f7f67ce1da3bffbfcd17acb1665ace956668dfe2179b35af"
+      },
+      {
+        "path": "src/screens/PrivacyCenterScreen.tsx",
+        "sha256": "574701d9842932e4d89979d59034d872e54f902489c740a8876ec6afe30ecb58"
+      },
+      {
+        "path": "src/stagingExport/App.tsx",
+        "sha256": "b177527b6b9f751ea93e8f4ceedb19e2958bed1dd316a4cc7453216d8b3199c4"
+      },
+      {
+        "path": "src/stagingExport/client.ts",
+        "sha256": "b0d5073e5b5f511346d8dc67299f12a695724467230f5f8f74a6a89dbcfee1bf"
+      },
+      {
+        "path": "src/stagingExport/index.html",
+        "sha256": "9e7f05dfa77f524122938860b92deb47ae18f2557ef17773ef9afda2102fe91e"
+      },
+      {
+        "path": "src/stagingExport/main.tsx",
+        "sha256": "6ec97df91c810493fc974cc8bd63345579a5b2665d0aacc31d23d6b59a8a8b0d"
+      },
+      {
+        "path": "src/stagingExport/transport.ts",
+        "sha256": "c73562d3bd418b8e9c8e5d660ee0d382d0f1e0befbae285ad95e580666cf9e55"
+      }
+    ],
+    "files": [
+      {
+        "path": "assets/index-BDsC1lRy.js",
+        "sha256": "094163763d68c44fffe6c32f5afc01b07fa74998bfabad12e3496a5cbcc9814b"
+      },
+      {
+        "path": "assets/index-BWvwu7Yt.css",
+        "sha256": "a1250945604104ede79ea4dd24bf45d78317e0e6f22684c2e774331529ea7dd8"
+      },
+      {
+        "path": "assets/web-BnwNKKpW.js",
+        "sha256": "36e74978ce8eba228e515c78940290af565c9bd1aac093122d2de4e275e1fe9d"
+      },
+      {
+        "path": "assets/web-D1rQciEw.js",
+        "sha256": "94fc30c29c39745f6db2094322a7297c858937827877b1f5fc28bd2725a3dc25"
+      },
+      {
+        "path": "assets/web-dOBRTDGg.js",
+        "sha256": "e3d14f0c8d1bfd8cd4219b8b8f5c3f3b8e7380b7af1798a4b91519a1bc6385ce"
+      },
+      {
+        "path": "assets/web-maUSLNww.js",
+        "sha256": "4f5cf2b7e67f8f8af79ec9c4b90108c2f1fbbf36160c27e376fb69013654b8de"
+      },
+      {
+        "path": "index.html",
+        "sha256": "72c4d8802b681741447c58556ca7bd43219d4edba51913ef1310be62974ce24e"
+      }
+    ]
+  },
+  "newCategories": [
+    "activity_notifications",
+    "activity_preferences",
+    "beta_feedback",
+    "bible_bookmarks",
+    "bible_chapter_notes",
+    "bible_highlights",
+    "bible_keywords",
+    "bible_keyword_marks",
+    "bible_notes",
+    "bible_reading_history",
+    "catechism_progress",
+    "conversation_practice",
+    "current_studies",
+    "daily_checkins",
+    "growth_areas",
+    "legacy_designated_persons",
+    "life_areas",
+    "life_stages",
+    "notification_preferences",
+    "prayer_sessions",
+    "prayer_updates",
+    "prodigal_journey",
+    "prodigal_updates",
+    "push_preferences",
+    "reach_prayer_updates",
+    "sermon_transcripts",
+    "sermon_transcript_parts",
+    "walks"
+  ],
+  "categoriesTotal": 48,
+  "scope": "listed_account_records",
+  "notCompleteAccountExport": true,
+  "workflowAudit": {
+    "isolatedBranch": "codex/staging-v2-security",
+    "snapshots": [
+      {
+        "ref": "24803949b7030fe087c6efee47b860fbf1377268",
+        "workflows": [
+          {
+            "path": ".github/workflows/add-livekit-client-once.yml",
+            "sha256": "a70f6359ceb9d03b29d79fd8b108b2188061a09310e984f82f1c4f2e4f2ac4c8",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/add-livekit-client-once.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/apple-sandbox-api-probe.yml",
+            "sha256": "0d80df05370a63262dfb92a8ca16db742772e91548711f3dcb118b1ee540ba00",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-api-connection"
+                ],
+                "paths": [
+                  "scripts/*probe-apple-sandbox-api.mjs",
+                  ".github/workflows/apple-sandbox-api-probe.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/apple-sandbox-notification-smoke.yml",
+            "sha256": "412329dd624b74c18f9067dd0fd286e8e8c956775ebd559bf6907d864fdfe96c",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-hosted-sandbox-notifications"
+                ],
+                "paths": [
+                  ".github/workflows/apple-sandbox-notification-smoke.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build215-local-supabase-auth.yml",
+            "sha256": "6500b6b79b4ee51211de8ecf26f4a15b8016fe82ee568ae38199ec1177ca52d6",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build215-campaign-audit",
+                  "codex/build216-communication-usability",
+                  "codex/build217-owner-intelligence",
+                  "codex/build218-user-activation",
+                  "codex/build219-interface-refinement",
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build215-security-regression.yml",
+            "sha256": "7b1ed6cfdbc842f10fc5fc4d1fc1e4ad0688db77f3cdc31393995462faf28965",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build215-campaign-audit",
+                  "codex/build216-communication-usability",
+                  "codex/build217-owner-intelligence",
+                  "codex/build218-user-activation",
+                  "codex/build219-interface-refinement",
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build220-encoder-edge-validation.yml",
+            "sha256": "8685333014f951b4c82db70eb598e8a5749c040e4410c3d50a597dbe09226595",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build224-hosted-receiver-probe.yml",
+            "sha256": "4f82e7f1ec7dbf737f75ef0cb14cdad22cbad4a7bed4cb56aad02c3d638184c5",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-build224-universal-encoder"
+                ],
+                "paths": [
+                  ".github/workflows/build224-hosted-receiver-probe.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/deploy-livekit-agent.yml",
+            "sha256": "54184422d19e03276ff1739deeded2557255517808b041191c62d78535c14f10",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main",
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  "livekit-agent/**",
+                  "!livekit-agent/livekit.toml",
+                  "!livekit-agent/README.md",
+                  "!livekit-agent/**/*.md",
+                  ".github/workflows/deploy-livekit-agent.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/ios-build220-validation.yml",
+            "sha256": "39643154ff02f29103427aac94d33ce93bb28e97e0fdb74a4d25b5047989124d",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-build220-security-closure",
+                  "codex/ios-build223-integration",
+                  "codex/ios-build224-universal-encoder",
+                  "codex/ios-build225-encoder-connectivity",
+                  "codex/ios-build226-upload-safety",
+                  "codex/ios-build267-native-encoder-transport",
+                  "codex/ios-build268-encoder-registration",
+                  "codex/ios-subscription-transaction-safety",
+                  "codex/ios-build269-sandbox-checkout-diagnostics",
+                  "codex/ios-build270-storekit-duration",
+                  "codex/ios-build271-internal-checkout",
+                  "codex/ios-build272-storekit-scene",
+                  "codex/ios-subscription-release-integration"
+                ]
+              },
+              "pull_request": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  "scripts/**",
+                  "src/**",
+                  "tests/subscriptions/**",
+                  "tests/security/**",
+                  "tests/scripture/**",
+                  "package.json",
+                  "package-lock.json",
+                  "codemagic.yaml",
+                  ".github/workflows/ios-build220-validation.yml"
+                ]
+              },
+              "workflow_dispatch": {
+                "inputs": {
+                  "run_staging_auth": {
+                    "description": "Run ordinary staging Auth baseline, TOTP and signout using the prepared repository secret",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  },
+                  "reset_staging_auth_sessions": {
+                    "description": "Only sign out the interrupted ordinary pre-MFA test account globally; do not run Auth qualification",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  },
+                  "run_staging_session_boundaries": {
+                    "description": "Prepare two disposable staging sessions, then check the operator-applied ban and unaffected second account",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/livekit-repair-dispatch.yml",
+            "sha256": "5cbce8337e5b06a3ea6ea4332b402a3e1cb01103b6abcb8db237adb089f1ca0f",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/livekit-repair-dispatch.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/livekit-room-diagnostics.yml",
+            "sha256": "2e833964ff3731b137cd0a7cc810545a68d628ca3d9f769f22faa093eb5c034b",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/livekit-room-diagnostics.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/probe-youtube-live.yml",
+            "sha256": "748d50c6dde9edfc3765dcb68cc0fb6c2bcee7a115e678b6fe9188b6675d430c",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  ".github/workflows/probe-youtube-live.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/staging-expired-token.yml",
+            "sha256": "daeb9c930846306ad3b434f45acd5c9da7e51b4d1f30c15959997c47741727f8",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "scripts/run-staging-expired-token-ci.mjs",
+                  "scripts/test-staging-expired-token-ci.mjs",
+                  ".github/workflows/staging-expired-token.yml"
+                ]
+              },
+              "workflow_dispatch": {
+                "inputs": {
+                  "run_staging_expiry": {
+                    "description": "Genuine issued-token expiry test on isolated staging only; no auto-cleanup of Auth user",
+                    "type": "boolean",
+                    "default": "false",
+                    "required": "false"
+                  },
+                  "run_staging_a14": {
+                    "description": "One controlled A-14 role/MFA run on the isolated security branch; cleanup stays manual",
+                    "type": "boolean",
+                    "default": "false",
+                    "required": "false"
+                  },
+                  "a14_reviewed_sha": {
+                    "description": "Exact reviewed 40-character commit for the separately approved A-14 run",
+                    "type": "string",
+                    "default": "",
+                    "required": "false"
+                  },
+                  "run_staging_a17": {
+                    "description": "One controlled A-17 export run; staging only, no seed, refresh or account deletion",
+                    "type": "boolean",
+                    "default": "false",
+                    "required": "false"
+                  },
+                  "a17_reviewed_sha": {
+                    "description": "Exact reviewed 40-character commit for the separately approved A-17 run",
+                    "type": "string",
+                    "default": "",
+                    "required": "false"
+                  },
+                  "a17_preflight_json": {
+                    "description": "Fresh sanitized management preflight JSON; never put passwords or tokens here",
+                    "type": "string",
+                    "default": "",
+                    "required": "false"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/storekit-local.yml",
+            "sha256": "94a001d23d1a85f3318794d9abb85daa3a24b3a296f0fb2c6ac8d0d73b60102d",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-transaction-safety",
+                  "codex/ios-subscription-entitlement-storage"
+                ],
+                "paths": [
+                  "tests/storekit-local/**",
+                  "scripts/run-local-storekit-tests.sh",
+                  ".github/workflows/storekit-local.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/subscription-entitlement-policy.yml",
+            "sha256": "b665389112a21fd24cdb899aaac52c599d7b04bcf04ddb580027017862712b46",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-entitlement-policy",
+                  "codex/ios-subscription-entitlement-storage",
+                  "codex/ios-subscription-notification-policy",
+                  "codex/ios-subscription-notification-inbox",
+                  "codex/ios-subscription-reconciliation",
+                  "codex/ios-subscription-feature-access",
+                  "codex/ios-subscription-family-seats",
+                  "codex/ios-subscription-apple-api",
+                  "codex/ios-build269-sandbox-checkout-diagnostics",
+                  "codex/ios-build270-storekit-duration",
+                  "codex/ios-build271-internal-checkout",
+                  "codex/ios-build272-storekit-scene",
+                  "codex/ios-subscription-sandbox-notifications",
+                  "codex/ios-subscription-hosted-sandbox-notifications",
+                  "codex/ios-subscription-refresh-planning",
+                  "codex/ios-subscription-refresh-queue",
+                  "codex/ios-subscription-refresh-worker",
+                  "codex/ios-subscription-grace-policy",
+                  "codex/ios-subscription-grace-ledger",
+                  "codex/ios-subscription-purchase-binding",
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "tests/subscriptions/**",
+                  "supabase/functions/delete-account/**",
+                  "src/App.tsx",
+                  "src/components/Onboarding.tsx",
+                  "src/screens/AccountDeletionScreen.tsx",
+                  "src/screens/PrivacyCenterScreen.tsx",
+                  "src/lib/productionEngine.ts",
+                  "package.json",
+                  "package-lock.json",
+                  "supabase/functions/the-way-intelligence/**",
+                  "src/lib/appleSubscriptions.ts",
+                  "src/components/AppleSubscriptionTesting.tsx",
+                  "plugins/apple-subscriptions/**",
+                  "codemagic.yaml",
+                  "scripts/test-apple-sandbox-notification-delivery*.mjs",
+                  "scripts/assemble-subscription-release-host.mjs",
+                  "scripts/assemble-deletion-extension.mjs",
+                  "scripts/verify-deletion-recovery-bundle.mjs",
+                  "scripts/test-offline-deletion-browser.mjs",
+                  "scripts/*-staging-ios.*",
+                  "scripts/test-staging-ios-browser.mjs",
+                  "scripts/assemble-subscription-staging-host*.mjs",
+                  "scripts/verify-subscription-staging-auth*.mjs",
+                  "scripts/test-subscription-staging-auth*.mjs",
+                  "scripts/run-subscription-staging-auth-ci.mjs",
+                  "scripts/run-subscription-staging-session-ci.mjs",
+                  "scripts/test-subscription-staging-session-ci.mjs",
+                  "scripts/verify-subscription-staging-api-anonymous.mjs",
+                  ".github/workflows/subscription-entitlement-policy.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/subscription-native-release-compile.yml",
+            "sha256": "75ff9683c38f2d8b18447a646b21905f19346740b48cd3ed85fd853b55ed6926",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "plugins/apple-subscriptions/**",
+                  ".github/workflows/subscription-native-release-compile.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/subscription-recovery-simulator.yml",
+            "sha256": "8c74638f84d87140b653b8e64fb45c13bc3998d28dc2d1341c9036cb7611f6ec",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  ".github/workflows/subscription-recovery-simulator.yml",
+                  "scripts/verify-deletion-recovery-bundle.mjs",
+                  "scripts/simulator-staging-ios.mjs",
+                  "scripts/build-staging-ios.mjs",
+                  "scripts/verify-staging-ios.py"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/subscription-release-isolated-db.yml",
+            "sha256": "b7f2a7136d9f30a6d2210c408004b1aa516ad3f2abd5cf1905e4852d9f2c2d19",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "scripts/assemble-subscription-release-db.mjs",
+                  "scripts/assemble-deletion-extension.mjs",
+                  "tests/subscriptions/deletion-extension-source.json",
+                  "scripts/assemble-subscription-staging-bootstrap*.mjs",
+                  "scripts/test-subscription-staging-bootstrap*.mjs",
+                  "scripts/subscription-staging-db-relay*.mjs",
+                  "scripts/verify-subscription-staging-anonymous.mjs",
+                  "tests/subscriptions/**/*.sql",
+                  "tests/subscriptions/staging-bootstrap-source.json",
+                  "tests/subscriptions/release-host/**",
+                  ".github/workflows/subscription-release-isolated-db.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/validate-solapath.yml",
+            "sha256": "acc641b9e19d9bcb1ef6af4c8fbb10723c9eeb8b1a2c08dac64d658da94eed81",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main",
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  "src/**",
+                  "plugins/apple-subscriptions/**",
+                  "supabase/functions/apple-subscription-sandbox/**",
+                  "shared/**",
+                  "supabase/functions/church-stream-source/**",
+                  "supabase/functions/church-audio-pair/**",
+                  "sender.html",
+                  "vite.sender.config.ts",
+                  "supabase/functions/church-youtube-live-source/**",
+                  "scripts/**",
+                  "package.json",
+                  "package-lock.json",
+                  "index.html",
+                  "capacitor.config.ts",
+                  "vite.config.*",
+                  "tsconfig*.json",
+                  ".github/workflows/validate-solapath.yml"
+                ]
+              }
+            }
+          }
+        ],
+        "codemagicAutomaticTrigger": false
+      },
+      {
+        "ref": "f62f596f3a9a198309e7d545ea69c907ec4cebc7",
+        "workflows": [
+          {
+            "path": ".github/workflows/add-livekit-client-once.yml",
+            "sha256": "a70f6359ceb9d03b29d79fd8b108b2188061a09310e984f82f1c4f2e4f2ac4c8",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/add-livekit-client-once.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/apple-sandbox-api-probe.yml",
+            "sha256": "0d80df05370a63262dfb92a8ca16db742772e91548711f3dcb118b1ee540ba00",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-api-connection"
+                ],
+                "paths": [
+                  "scripts/*probe-apple-sandbox-api.mjs",
+                  ".github/workflows/apple-sandbox-api-probe.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/apple-sandbox-notification-smoke.yml",
+            "sha256": "412329dd624b74c18f9067dd0fd286e8e8c956775ebd559bf6907d864fdfe96c",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-hosted-sandbox-notifications"
+                ],
+                "paths": [
+                  ".github/workflows/apple-sandbox-notification-smoke.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build215-local-supabase-auth.yml",
+            "sha256": "6500b6b79b4ee51211de8ecf26f4a15b8016fe82ee568ae38199ec1177ca52d6",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build215-campaign-audit",
+                  "codex/build216-communication-usability",
+                  "codex/build217-owner-intelligence",
+                  "codex/build218-user-activation",
+                  "codex/build219-interface-refinement",
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build215-security-regression.yml",
+            "sha256": "7b1ed6cfdbc842f10fc5fc4d1fc1e4ad0688db77f3cdc31393995462faf28965",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build215-campaign-audit",
+                  "codex/build216-communication-usability",
+                  "codex/build217-owner-intelligence",
+                  "codex/build218-user-activation",
+                  "codex/build219-interface-refinement",
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build220-encoder-edge-validation.yml",
+            "sha256": "8685333014f951b4c82db70eb598e8a5749c040e4410c3d50a597dbe09226595",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build224-hosted-receiver-probe.yml",
+            "sha256": "4f82e7f1ec7dbf737f75ef0cb14cdad22cbad4a7bed4cb56aad02c3d638184c5",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-build224-universal-encoder"
+                ],
+                "paths": [
+                  ".github/workflows/build224-hosted-receiver-probe.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/deploy-livekit-agent.yml",
+            "sha256": "54184422d19e03276ff1739deeded2557255517808b041191c62d78535c14f10",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main",
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  "livekit-agent/**",
+                  "!livekit-agent/livekit.toml",
+                  "!livekit-agent/README.md",
+                  "!livekit-agent/**/*.md",
+                  ".github/workflows/deploy-livekit-agent.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/ios-build220-validation.yml",
+            "sha256": "39643154ff02f29103427aac94d33ce93bb28e97e0fdb74a4d25b5047989124d",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-build220-security-closure",
+                  "codex/ios-build223-integration",
+                  "codex/ios-build224-universal-encoder",
+                  "codex/ios-build225-encoder-connectivity",
+                  "codex/ios-build226-upload-safety",
+                  "codex/ios-build267-native-encoder-transport",
+                  "codex/ios-build268-encoder-registration",
+                  "codex/ios-subscription-transaction-safety",
+                  "codex/ios-build269-sandbox-checkout-diagnostics",
+                  "codex/ios-build270-storekit-duration",
+                  "codex/ios-build271-internal-checkout",
+                  "codex/ios-build272-storekit-scene",
+                  "codex/ios-subscription-release-integration"
+                ]
+              },
+              "pull_request": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  "scripts/**",
+                  "src/**",
+                  "tests/subscriptions/**",
+                  "tests/security/**",
+                  "tests/scripture/**",
+                  "package.json",
+                  "package-lock.json",
+                  "codemagic.yaml",
+                  ".github/workflows/ios-build220-validation.yml"
+                ]
+              },
+              "workflow_dispatch": {
+                "inputs": {
+                  "run_staging_auth": {
+                    "description": "Run ordinary staging Auth baseline, TOTP and signout using the prepared repository secret",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  },
+                  "reset_staging_auth_sessions": {
+                    "description": "Only sign out the interrupted ordinary pre-MFA test account globally; do not run Auth qualification",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  },
+                  "run_staging_session_boundaries": {
+                    "description": "Prepare two disposable staging sessions, then check the operator-applied ban and unaffected second account",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/livekit-repair-dispatch.yml",
+            "sha256": "5cbce8337e5b06a3ea6ea4332b402a3e1cb01103b6abcb8db237adb089f1ca0f",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/livekit-repair-dispatch.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/livekit-room-diagnostics.yml",
+            "sha256": "2e833964ff3731b137cd0a7cc810545a68d628ca3d9f769f22faa093eb5c034b",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/livekit-room-diagnostics.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/probe-youtube-live.yml",
+            "sha256": "748d50c6dde9edfc3765dcb68cc0fb6c2bcee7a115e678b6fe9188b6675d430c",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  ".github/workflows/probe-youtube-live.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/staging-expired-token.yml",
+            "sha256": "b01976309e0a257c64711f41e178ca70531c05dba3a8db7b4de8e005ee840272",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "scripts/run-staging-expired-token-ci.mjs",
+                  "scripts/test-staging-expired-token-ci.mjs",
+                  ".github/workflows/staging-expired-token.yml"
+                ]
+              },
+              "workflow_dispatch": {
+                "inputs": {
+                  "run_staging_expiry": {
+                    "description": "Genuine issued-token expiry test on isolated staging only; no auto-cleanup of Auth user",
+                    "type": "boolean",
+                    "default": "false",
+                    "required": "false"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/storekit-local.yml",
+            "sha256": "94a001d23d1a85f3318794d9abb85daa3a24b3a296f0fb2c6ac8d0d73b60102d",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-transaction-safety",
+                  "codex/ios-subscription-entitlement-storage"
+                ],
+                "paths": [
+                  "tests/storekit-local/**",
+                  "scripts/run-local-storekit-tests.sh",
+                  ".github/workflows/storekit-local.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/subscription-entitlement-policy.yml",
+            "sha256": "e2e28921892a53a76b4873bce47d94e00b56fb4c509722f53f8f5f0dd9b5c998",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-entitlement-policy",
+                  "codex/ios-subscription-entitlement-storage",
+                  "codex/ios-subscription-notification-policy",
+                  "codex/ios-subscription-notification-inbox",
+                  "codex/ios-subscription-reconciliation",
+                  "codex/ios-subscription-feature-access",
+                  "codex/ios-subscription-family-seats",
+                  "codex/ios-subscription-apple-api",
+                  "codex/ios-build269-sandbox-checkout-diagnostics",
+                  "codex/ios-build270-storekit-duration",
+                  "codex/ios-build271-internal-checkout",
+                  "codex/ios-build272-storekit-scene",
+                  "codex/ios-subscription-sandbox-notifications",
+                  "codex/ios-subscription-hosted-sandbox-notifications",
+                  "codex/ios-subscription-refresh-planning",
+                  "codex/ios-subscription-refresh-queue",
+                  "codex/ios-subscription-refresh-worker",
+                  "codex/ios-subscription-grace-policy",
+                  "codex/ios-subscription-grace-ledger",
+                  "codex/ios-subscription-purchase-binding",
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "tests/subscriptions/**",
+                  "supabase/functions/apple-subscription-sandbox/**",
+                  "scripts/build-apple-edge-verifier.mjs",
+                  "scripts/sync-apple-sandbox-verifier.mjs",
+                  "scripts/test-apple-sandbox.mjs",
+                  "scripts/stage1/**",
+                  "supabase/functions/delete-account/**",
+                  "src/App.tsx",
+                  "src/components/Onboarding.tsx",
+                  "src/screens/AccountDeletionScreen.tsx",
+                  "src/screens/PrivacyCenterScreen.tsx",
+                  "src/lib/productionEngine.ts",
+                  "package.json",
+                  "package-lock.json",
+                  "supabase/functions/the-way-intelligence/**",
+                  "src/lib/appleSubscriptions.ts",
+                  "src/components/AppleSubscriptionTesting.tsx",
+                  "plugins/apple-subscriptions/**",
+                  "codemagic.yaml",
+                  "scripts/test-apple-sandbox-notification-delivery*.mjs",
+                  "scripts/assemble-subscription-release-host.mjs",
+                  "scripts/assemble-deletion-extension.mjs",
+                  "scripts/verify-deletion-recovery-bundle.mjs",
+                  "scripts/test-offline-deletion-browser.mjs",
+                  "scripts/*-staging-ios.*",
+                  "scripts/test-staging-ios-browser.mjs",
+                  "scripts/assemble-subscription-staging-host*.mjs",
+                  "scripts/verify-subscription-staging-auth*.mjs",
+                  "scripts/test-subscription-staging-auth*.mjs",
+                  "scripts/run-subscription-staging-auth-ci.mjs",
+                  "scripts/run-subscription-staging-session-ci.mjs",
+                  "scripts/test-subscription-staging-session-ci.mjs",
+                  "scripts/verify-subscription-staging-api-anonymous.mjs",
+                  ".github/workflows/subscription-entitlement-policy.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/subscription-native-release-compile.yml",
+            "sha256": "75ff9683c38f2d8b18447a646b21905f19346740b48cd3ed85fd853b55ed6926",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "plugins/apple-subscriptions/**",
+                  ".github/workflows/subscription-native-release-compile.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/subscription-recovery-simulator.yml",
+            "sha256": "8c74638f84d87140b653b8e64fb45c13bc3998d28dc2d1341c9036cb7611f6ec",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  ".github/workflows/subscription-recovery-simulator.yml",
+                  "scripts/verify-deletion-recovery-bundle.mjs",
+                  "scripts/simulator-staging-ios.mjs",
+                  "scripts/build-staging-ios.mjs",
+                  "scripts/verify-staging-ios.py"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/subscription-release-isolated-db.yml",
+            "sha256": "b7f2a7136d9f30a6d2210c408004b1aa516ad3f2abd5cf1905e4852d9f2c2d19",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "scripts/assemble-subscription-release-db.mjs",
+                  "scripts/assemble-deletion-extension.mjs",
+                  "tests/subscriptions/deletion-extension-source.json",
+                  "scripts/assemble-subscription-staging-bootstrap*.mjs",
+                  "scripts/test-subscription-staging-bootstrap*.mjs",
+                  "scripts/subscription-staging-db-relay*.mjs",
+                  "scripts/verify-subscription-staging-anonymous.mjs",
+                  "tests/subscriptions/**/*.sql",
+                  "tests/subscriptions/staging-bootstrap-source.json",
+                  "tests/subscriptions/release-host/**",
+                  ".github/workflows/subscription-release-isolated-db.yml"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/validate-solapath.yml",
+            "sha256": "acc641b9e19d9bcb1ef6af4c8fbb10723c9eeb8b1a2c08dac64d658da94eed81",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main",
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  "src/**",
+                  "plugins/apple-subscriptions/**",
+                  "supabase/functions/apple-subscription-sandbox/**",
+                  "shared/**",
+                  "supabase/functions/church-stream-source/**",
+                  "supabase/functions/church-audio-pair/**",
+                  "sender.html",
+                  "vite.sender.config.ts",
+                  "supabase/functions/church-youtube-live-source/**",
+                  "scripts/**",
+                  "package.json",
+                  "package-lock.json",
+                  "index.html",
+                  "capacitor.config.ts",
+                  "vite.config.*",
+                  "tsconfig*.json",
+                  ".github/workflows/validate-solapath.yml"
+                ]
+              }
+            }
+          }
+        ],
+        "codemagicAutomaticTrigger": false
+      },
+      {
+        "ref": "9ea0da0aef120d82c5c5bc82d32981506206c7f3",
+        "workflows": [
+          {
+            "path": ".github/workflows/add-livekit-client-once.yml",
+            "sha256": "a70f6359ceb9d03b29d79fd8b108b2188061a09310e984f82f1c4f2e4f2ac4c8",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/add-livekit-client-once.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/build215-local-supabase-auth.yml",
+            "sha256": "6500b6b79b4ee51211de8ecf26f4a15b8016fe82ee568ae38199ec1177ca52d6",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build215-campaign-audit",
+                  "codex/build216-communication-usability",
+                  "codex/build217-owner-intelligence",
+                  "codex/build218-user-activation",
+                  "codex/build219-interface-refinement",
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build215-security-regression.yml",
+            "sha256": "7b1ed6cfdbc842f10fc5fc4d1fc1e4ad0688db77f3cdc31393995462faf28965",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build215-campaign-audit",
+                  "codex/build216-communication-usability",
+                  "codex/build217-owner-intelligence",
+                  "codex/build218-user-activation",
+                  "codex/build219-interface-refinement",
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/build220-encoder-edge-validation.yml",
+            "sha256": "8685333014f951b4c82db70eb598e8a5749c040e4410c3d50a597dbe09226595",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/build220-direct-church-audio",
+                  "codex/build221-push-church-audio",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "workflow_dispatch": ""
+            }
+          },
+          {
+            "path": ".github/workflows/deploy-livekit-agent.yml",
+            "sha256": "54184422d19e03276ff1739deeded2557255517808b041191c62d78535c14f10",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main",
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  "livekit-agent/**",
+                  "!livekit-agent/livekit.toml",
+                  "!livekit-agent/README.md",
+                  "!livekit-agent/**/*.md",
+                  ".github/workflows/deploy-livekit-agent.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/ios-build220-validation.yml",
+            "sha256": "90cd835a6b5010b61bb400ba225c7ee9190f7622c9be8255d90ba2b677e22ae0",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-build220-security-closure",
+                  "codex/ios-build223-integration"
+                ]
+              },
+              "pull_request": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  "scripts/sql/build220-*.sql",
+                  ".github/workflows/ios-build220-validation.yml"
+                ]
+              },
+              "workflow_dispatch": {
+                "inputs": {
+                  "run_staging_auth": {
+                    "description": "Run ordinary staging Auth baseline, TOTP and signout using the prepared repository secret",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  },
+                  "reset_staging_auth_sessions": {
+                    "description": "Only sign out the interrupted ordinary pre-MFA test account globally; do not run Auth qualification",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  },
+                  "run_staging_session_boundaries": {
+                    "description": "Prepare two disposable staging sessions, then check the operator-applied ban and unaffected second account",
+                    "type": "boolean",
+                    "required": "false",
+                    "default": "false"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/livekit-repair-dispatch.yml",
+            "sha256": "5cbce8337e5b06a3ea6ea4332b402a3e1cb01103b6abcb8db237adb089f1ca0f",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/livekit-repair-dispatch.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/livekit-room-diagnostics.yml",
+            "sha256": "2e833964ff3731b137cd0a7cc810545a68d628ca3d9f769f22faa093eb5c034b",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main"
+                ],
+                "paths": [
+                  ".github/workflows/livekit-room-diagnostics.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/probe-youtube-live.yml",
+            "sha256": "748d50c6dde9edfc3765dcb68cc0fb6c2bcee7a115e678b6fe9188b6675d430c",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  ".github/workflows/probe-youtube-live.yml"
+                ]
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/staging-expired-token.yml",
+            "sha256": "dc29fdd8d93404fb0cdf7c5f7db06d3cbf038066b174aa846da76eb814b5c521",
+            "triggers": {
+              "push": {
+                "branches": [
+                  "codex/ios-subscription-release-integration"
+                ],
+                "paths": [
+                  "scripts/run-staging-expired-token-ci.mjs",
+                  "scripts/test-staging-expired-token-ci.mjs",
+                  ".github/workflows/staging-expired-token.yml"
+                ]
+              },
+              "workflow_dispatch": {
+                "inputs": {
+                  "run_staging_expiry": {
+                    "description": "Genuine issued-token expiry test on isolated staging only; no auto-cleanup of Auth user",
+                    "type": "boolean",
+                    "default": "false",
+                    "required": "false"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "path": ".github/workflows/validate-solapath.yml",
+            "sha256": "acc641b9e19d9bcb1ef6af4c8fbb10723c9eeb8b1a2c08dac64d658da94eed81",
+            "triggers": {
+              "workflow_dispatch": "",
+              "push": {
+                "branches": [
+                  "main",
+                  "feature/youtube-live-translation"
+                ],
+                "paths": [
+                  "src/**",
+                  "plugins/apple-subscriptions/**",
+                  "supabase/functions/apple-subscription-sandbox/**",
+                  "shared/**",
+                  "supabase/functions/church-stream-source/**",
+                  "supabase/functions/church-audio-pair/**",
+                  "sender.html",
+                  "vite.sender.config.ts",
+                  "supabase/functions/church-youtube-live-source/**",
+                  "scripts/**",
+                  "package.json",
+                  "package-lock.json",
+                  "index.html",
+                  "capacitor.config.ts",
+                  "vite.config.*",
+                  "tsconfig*.json",
+                  ".github/workflows/validate-solapath.yml"
+                ]
+              }
+            }
+          }
+        ],
+        "codemagicAutomaticTrigger": false
+      }
+    ],
+    "openPullRequestsForIsolatedBranch": 0,
+    "automaticTriggersForIsolatedBranch": 0,
+    "baseCommitActionsRuns": 0,
+    "changedWorkflowFiles": 0
+  },
+  "boundaries": {
+    "hostedRequests": 0,
+    "credentialValuesRead": 0,
+    "workflowsLaunched": 0,
+    "signedBuilds": 0,
+    "uploads": 0,
+    "productionChanges": 0,
+    "billingOrPricingChanges": 0,
+    "accountOrSecretDeletion": 0,
+    "liveRefreshRequests": 0
+  },
+  "gates": {
+    "A03": "BLOCKED_PROVIDER_EDGE_EXPIRY_EVIDENCE",
+    "A14": "PRIOR_SCOPED_PASS_UNCHANGED",
+    "A17": "BLOCKED_FULL_SCOPE_HOSTED_V3_AND_DEVICE",
+    "stageA": "BLOCKED",
+    "appleStoreKit": "BLOCKED_EXISTING_PROVIDER_ISSUE",
+    "productionMembershipRelease": "BLOCKED"
+  },
+  "historicalRun": {
+    "runId": 48948331547,
+    "sourceCommit": "fb75fa9d950e9912d1c5eaff5f8e99be865f8978",
+    "qualifiedChecks": 122,
+    "receiptVersion": 1,
+    "approvalConsumed": true,
+    "unchanged": true
+  },
+  "limitations": [
+    "PGlite and synthetic Auth responses do not establish hosted provider or physical-device behavior.",
+    "Network guard covers Node APIs, not an OS network sandbox.",
+    "Current v3 schema, expanded fixture and native candidate have not been installed or signed.",
+    "Protected service, community/third-party, legacy orphan catechism and device-only media scope remains unresolved.",
+    "Native distribution requires an exact committed source, real configuration verification and separate approval."
+  ]
+}

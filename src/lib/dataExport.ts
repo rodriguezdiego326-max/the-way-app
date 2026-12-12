@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { sanitizeUserExport } from '@/lib/dataExportSanitizer';
+import { PERSONAL_EXPORT_SPECS, personalExportSelection, sanitizePersonalExport } from '@/lib/dataExportPersonal';
 
 type Row = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -24,14 +25,19 @@ const FAMILY_TABLES = ['family_members', 'family_walks', 'family_prayers'] as co
 
 export async function exportUserData(profileId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   // Version 1 remains reproducible for the bounded Run 17 qualification.
-  return collectUserData(profileId, signal, false);
+  return collectUserData(profileId, signal, 1);
 }
 
 export async function exportUserDataWithSharedHouseholds(profileId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
-  return collectUserData(profileId, signal, true);
+  return collectUserData(profileId, signal, 2);
 }
 
-async function collectUserData(profileId: string, signal: AbortSignal | undefined, sharedHouseholds: boolean): Promise<Record<string, unknown>> {
+export async function exportPersonalAccountData(profileId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  return collectUserData(profileId, signal, 3);
+}
+
+async function collectUserData(profileId: string, signal: AbortSignal | undefined, version: 1 | 2 | 3): Promise<Record<string, unknown>> {
+  const sharedHouseholds = version >= 2;
   const controller = new AbortController();
   let unsubscribe: (() => void) | undefined;
   const releaseSubscription = () => {
@@ -60,7 +66,7 @@ async function collectUserData(profileId: string, signal: AbortSignal | undefine
     await verifyActor();
 
     let totalRows = 0, totalBytes = 0, pages = 0;
-    const readTable = async (table: string, column: string, value: string, selection = '*'): Promise<Row[]> => {
+    const readTable = async (table: string, column: string, value: string, selection = '*', orderKey = 'id'): Promise<Row[]> => {
       const rows: Row[] = [];
       let expected: number | undefined;
       let lastId = '';
@@ -69,7 +75,7 @@ async function collectUserData(profileId: string, signal: AbortSignal | undefine
         if (++pages > MAX_PAGES) throw new DataExportError();
         const { data: responseData, error, count } = await supabase.from(table)
           .select(selection, { count: 'exact' }).eq(column, value)
-          .order('id', { ascending: true }).range(rows.length, rows.length + PAGE_SIZE - 1)
+          .order(orderKey, { ascending: true }).range(rows.length, rows.length + PAGE_SIZE - 1)
           .abortSignal(controller.signal);
         // Dynamic projections are an untrusted response boundary; validate the
         // returned value instead of relying on the client's select-string types.
@@ -86,10 +92,10 @@ async function collectUserData(profileId: string, signal: AbortSignal | undefine
         }
         for (const item of data) {
           if (!item || typeof item !== 'object' || Array.isArray(item) ||
-              typeof item.id !== 'string' || !UUID.test(item.id) || item.id <= lastId || item[column] !== value) {
+              typeof item[orderKey] !== 'string' || !UUID.test(item[orderKey]) || item[orderKey] <= lastId || item[column] !== value) {
             throw new DataExportError();
           }
-          lastId = item.id;
+          lastId = item[orderKey];
           totalBytes += new TextEncoder().encode(JSON.stringify(item)).length;
           if (++totalRows > MAX_ROWS || totalBytes > MAX_BYTES) throw new DataExportError();
           rows.push(item);
@@ -133,16 +139,33 @@ async function collectUserData(profileId: string, signal: AbortSignal | undefine
       raw[table] = rows;
     }
     for (const table of PROFILE_TABLES) raw[table] = await readTable(table, 'profile_id', profileId);
+    if (version === 3) {
+      for (const [table, spec] of Object.entries(PERSONAL_EXPORT_SPECS)) {
+        const rows: Row[] = [];
+        const owners = spec.owner === 'family_profile_id' ? families.map(f => f.id as string) : [profileId];
+        for (const owner of owners) rows.push(...await readTable(table, spec.owner, owner, personalExportSelection(spec), spec.key));
+        raw[table] = rows;
+      }
+      // A child row cannot silently point into another account's parent records.
+      for (const [table, spec] of Object.entries(PERSONAL_EXPORT_SPECS)) {
+        if (!spec.parent) continue;
+        const [foreignKey, parentTable, parentKey] = spec.parent;
+        const parents = new Set((raw[parentTable] as Row[]).map(row => row[parentKey]));
+        if ((raw[table] as Row[]).some(row => typeof row[foreignKey] !== 'string' || !parents.has(row[foreignKey]))) throw new DataExportError();
+      }
+    }
     // A revoked/changed membership during sequential collection invalidates the
     // entire file, including shared rows already read. RLS still protects every query.
     if (sharedHouseholds && JSON.stringify(await readMemberships()) !== JSON.stringify(memberships)) throw new DataExportError();
     await verifyActor();
     const result = sanitizeUserExport(raw);
+    if (version === 3) for (const table of Object.keys(PERSONAL_EXPORT_SPECS)) result[table] = sanitizePersonalExport(table, raw[table] as Row[]);
     const counts = Object.fromEntries(Object.entries(result)
       .filter(([, value]) => Array.isArray(value)).map(([key, value]) => [key, (value as Row[]).length]));
     return { ...result, export_manifest: {
-      schema_version: sharedHouseholds ? 2 : 1, scope: 'listed_account_records', snapshot: 'sequential_reads', table_counts: counts,
+      schema_version: version, scope: 'listed_account_records', snapshot: 'sequential_reads', table_counts: counts,
       ...(sharedHouseholds ? { household_scope: 'current_owner_or_adult_membership' } : {}),
+      ...(version === 3 ? { personal_scope: 'reviewed_personal_records_v1' } : {}),
     } };
   } catch {
     // Never retain provider messages, partial records, account identifiers or credentials.

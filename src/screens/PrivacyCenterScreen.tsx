@@ -6,7 +6,7 @@ import { useLanguage } from '@/lib/i18n';
 import { grantAiConsent, withdrawAiConsent, hasCurrentAiConsent } from '@/lib/aiConsent';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import AIProcessingConsentDialog from '@/components/AIProcessingConsentDialog';
-import { exportUserDataWithSharedHouseholds } from '@/lib/dataExport';
+import { exportPersonalAccountData } from '@/lib/dataExport';
 import { supabase } from '@/lib/supabase';
 import { deliverDataExport, ExportFileError } from '@/lib/dataExportFile';
 import DeleteAllMemoriesDialog from '@/components/DeleteAllMemoriesDialog';
@@ -16,20 +16,21 @@ interface Props {
   profile: Profile;
   onBack: () => void;
   onProfileUpdate?: () => void;
+  exportOnly?: boolean;
 }
 
 type Section = 'main' | 'stores' | 'ai_data' | 'recording' | 'download' | 'delete';
 type DownloadPhase = 'idle' | 'file' | 'share';
 
-export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate }: Props) {
-  return <PrivacyCenterContent key={profile.id} profile={profile} onBack={onBack} onProfileUpdate={onProfileUpdate} />;
+export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate, exportOnly = false }: Props) {
+  return <PrivacyCenterContent key={profile.id} profile={profile} onBack={onBack} onProfileUpdate={onProfileUpdate} exportOnly={exportOnly} />;
 }
 
-function PrivacyCenterContent({ profile, onBack, onProfileUpdate }: Props) {
+function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly }: Props) {
   const { language } = useLanguage();
   const es = language === 'es';
   const text = (en: string, spanish: string) => es ? spanish : en;
-  const [section, setSection] = useState<Section>('main');
+  const [section, setSection] = useState<Section>(exportOnly ? 'download' : 'main');
   const [aiConsentDialogOpen, setAiConsentDialogOpen] = useState(false);
   const [aiConsentBusy, setAiConsentBusy] = useState(false);
   const [aiConsentError, setAiConsentError] = useState<string | null>(null);
@@ -68,7 +69,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate }: Props) {
     setExportError(null);
     setDownloadError(null);
     try {
-      const data = await exportUserDataWithSharedHouseholds(profile.id, task.signal);
+      const data = await exportPersonalAccountData(profile.id, task.signal);
       if (mounted.current && !task.signal.aborted) {
         setExportData(data);
         vibrate(10);
@@ -327,7 +328,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate }: Props) {
     return (
       <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
-          <button onClick={() => setSection('main')} className="btn-ghost"><X size={20} /></button>
+          <button onClick={() => exportOnly ? onBack() : setSection('main')} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
           <p className="ui-label">{text('Download My Data', 'Descargar mis datos')}</p><span className="w-10" />
         </header>
         <div className="flex-1 overflow-y-auto px-6 mt-4">
@@ -335,8 +336,8 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate }: Props) {
             <div className="premium-card p-5 mb-4">
               <p className="text-ivory-100 font-medium text-sm mb-2">{text('Export Your Data', 'Exportar tus datos')}</p>
               <p className="text-ivory-500 text-xs leading-relaxed mb-4">{text(
-                'Download your profile, memories, prayers, reflections, Ask conversations, shared Family records from households where you are an owner or adult member, REACH records, sermon notes, and Legacy records as JSON. Other account activity and device-only recordings are not included.',
-                'Descarga tu perfil, memorias, oraciones, reflexiones, conversaciones de Preguntar, registros familiares compartidos de los hogares donde eres titular o miembro adulto, registros de ALCANCE, notas de sermones y registros de Legado en JSON. No se incluyen otras actividades de la cuenta ni grabaciones guardadas solo en el dispositivo.',
+                'Download your profile, memories, prayers and updates, walks and reflections, Ask conversations, Bible annotations and reading progress, preferences, personal REACH and Legacy records, feedback, and saved server transcripts as JSON. Shared Family records and catechism progress come from households where you are an owner or adult member. Protected service records, other community activity, and device-only recordings are not included.',
+                'Descarga tu perfil, memorias, oraciones y actualizaciones, Caminatas y reflexiones, conversaciones de Preguntar, anotaciones bíblicas y progreso de lectura, preferencias, registros personales de ALCANCE y Legado, comentarios y transcripciones guardadas en el servidor en JSON. Los registros familiares compartidos y el progreso del catecismo provienen de los hogares donde eres titular o miembro adulto. No se incluyen registros de servicios protegidos, otras actividades comunitarias ni grabaciones guardadas solo en el dispositivo.',
               )}</p>
               <p className="text-ivory-500 text-xs leading-relaxed mb-4">{text(
                 'The app removes its temporary file after sharing or cancellation and reports any cleanup failure. Copies you save or send remain wherever you put them; signing out cannot remove those copies.',

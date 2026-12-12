@@ -19,7 +19,7 @@ export const exact = (v, keys) => v !== null && typeof v === 'object' && !Array.
   Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 export function requireThat(ok, code = 'configuration_invalid') { if (!ok) throw Object.assign(Error('a17_blocked'), {code}); }
 export function sourceIdentity() {
-  return Object.fromEntries(['src/lib/dataExport.ts', 'src/lib/dataExportSanitizer.ts',
+  return Object.fromEntries(['src/lib/dataExport.ts', 'src/lib/dataExportSanitizer.ts', 'src/lib/dataExportPersonal.ts',
     'tests/subscriptions/staging-export/hosted/row-specs.json'].map(p => [p, hash(read(p))]));
 }
 export function buildFixture(input) {

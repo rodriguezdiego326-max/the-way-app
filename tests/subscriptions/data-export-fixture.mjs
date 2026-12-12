@@ -1,6 +1,7 @@
 // Synthetic local query adapter. It deliberately has no HTTP or write methods.
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
+import {specs} from './staging-export/personal/synthetic-fixture.mjs';
 
 export const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 export const A=id(1),B=id(2),FA=id(100),FB=id(200);
@@ -36,18 +37,19 @@ export function fixture(){
    return {data:{subscription:{unsubscribe(){listeners.delete(fn);state.unsubscriptions++;}}}};
   },
  },from:table=>{
-  const column=table==='family_account_memberships'?'profile_id':ownership[table];
+  const spec=specs[table];
+  const column=table==='family_account_memberships'?'profile_id':ownership[table]??spec?.owner;
   assert.ok(column,'unexpected table');
   const q={table};
   const builder={
-   select(columns,options){assert.equal(columns,table==='family_account_memberships'?'id,profile_id,family_profile_id,role':'*');assert.deepEqual(options,{count:'exact'});q.selection=columns;return this;},
+   select(columns,options){assert.equal(columns,table==='family_account_memberships'?'id,profile_id,family_profile_id,role':spec?[...new Set([spec.key,spec.owner,...Object.keys(spec.fields)])].join(','):'*');assert.deepEqual(options,{count:'exact'});q.selection=columns;return this;},
    eq(field,value){assert.ok(field===column||(table==='family_profiles'&&field==='id'),'wrong ownership column for '+table);q.column=field;q.value=value;return this;},
-   order(column,options){assert.equal(column,'id');assert.deepEqual(options,{ascending:true});return this;},
+   order(column,options){assert.equal(column,spec?.key??'id');q.key=column;assert.deepEqual(options,{ascending:true});return this;},
    range(from,to){q.from=from;q.to=to;assert.equal(to-from,249);return this;},
    async abortSignal(signal){
     q.signal=signal;state.queries.push(q);
     assert.ok(signal instanceof AbortSignal);
-    const filtered=state.rows[table].filter(row=>row[q.column]===q.value).sort((x,y)=>x.id.localeCompare(y.id));
+    const filtered=(state.rows[table]??[]).filter(row=>row[q.column]===q.value).sort((x,y)=>x[q.key].localeCompare(y[q.key]));
     const result={data:filtered.slice(q.from,Math.min(q.to+1,q.from+state.pageCap)),error:null,count:filtered.length};
     return state.onQuery?(await state.onQuery(q,result))??result:result;
    },
@@ -62,7 +64,7 @@ export function fixture(){
 }
 
 export async function loadExporter(){
- const result=await build({stdin:{contents:"export {exportUserData} from './src/lib/productionEngine.ts'; export {exportUserDataWithSharedHouseholds} from './src/lib/dataExport.ts';",resolveDir:process.cwd()},
+ const result=await build({stdin:{contents:"export {exportUserData} from './src/lib/productionEngine.ts'; export {exportUserDataWithSharedHouseholds,exportPersonalAccountData} from './src/lib/dataExport.ts';",resolveDir:process.cwd()},
   tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'offline-export',setup(b){
    b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'supabase',namespace:'offline'}));
    b.onLoad({filter:/.*/,namespace:'offline'},()=>({contents:'export const supabase=globalThis.__exportApi;'}));
