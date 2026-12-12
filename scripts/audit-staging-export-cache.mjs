@@ -55,12 +55,18 @@ export function checkSource(cache,fileName){
  assert.deepEqual(exportFiles(cache),[fileName]);
  assert.equal(readFileSync(join(cache,fileName),'utf8'),JSON.stringify(DATA,null,2));
 }
+export function checkPreservedFiles(container,entries){
+ for(const item of entries){
+  assert.ok(!item.path.startsWith('/')&&!item.path.split('/').includes('..'));
+  assert.equal(digest(readFileSync(join(container,item.path))),item.sha256);
+ }
+}
 async function until(check,ms=30000){
  const end=Date.now()+ms;let last;
  while(Date.now()<end){try{const result=check();if(result)return result;}catch(error){last=error;}await sleep(200);}
  throw last??Error('native_cache_audit_timeout');
 }
-function sim(...args){return execFileSync('xcrun',['simctl',...args],{encoding:'utf8',timeout:120000}).trim();}
+function sim(...args){console.log(JSON.stringify({simulatorOperation:args[0]}));return execFileSync('xcrun',['simctl',...args],{encoding:'utf8',timeout:120000}).trim();}
 function copyHarness(app,manifest){
  const target=resolve(AUDIT+'/CacheAudit.app');assert.ok(!existsSync(target));cpSync(app,target,{recursive:true});
  rmSync(join(target,'public'),{recursive:true});cpSync(AUDIT+'/web',join(target,'public'),{recursive:true});
@@ -80,16 +86,27 @@ async function run(app,device,config,record,manifest){
   configuration:'OFFLINE_SYNTHETIC_ONLY',nativeFilesystem:'REAL_CAPACITOR_IOS_PLUGIN',shareBoundary:'SIMULATED_CALLBACKS',
   actualApplicationLifecycle:'UNCHANGED_OFFLINE_EXPORT_ENTRY',executableSha256:digest(readFileSync(join(app,'App'))),
   actualWebManifestSha256:record.webManifestSha256,harnessManifestSha256:digest(readFileSync(AUDIT+'/web-manifest.json')),
-  cases:[],hostedSessionsStarted:0,appleUploadPerformed:false,physicalDeviceCacheVerified:false,fullA17Pass:false,releaseReady:false};
+  cases:[],auditResourceSwaps:0,hostedSessionsStarted:0,appleUploadPerformed:false,physicalDeviceCacheVerified:false,fullA17Pass:false,releaseReady:false};
  const recordCase=(name,details={})=>{receipt.cases.push({name,pass:true,...details});save(AUDIT+'/verification.json',receipt);console.log(JSON.stringify({case:name,pass:true}));};
  try{
   sim('bootstatus',device,'-b');sim('install',device,app);
   const container=sim('get_app_container',device,BUNDLE,'data'),cache=join(container,'Library/Caches'),documents=join(container,'Documents');
+  const installed=sim('get_app_container',device,BUNDLE,'app');
+  assert.equal(digest(readFileSync(join(installed,'App'))),receipt.executableSha256);
   mkdirSync(cache,{recursive:true});mkdirSync(documents,{recursive:true});
   const keep=[join(cache,'unrelated-cache.txt'),join(cache,'solapath-data-export-not-a-date.json'),join(cache,'recordings/solapath-data-export-2026-12-12.json'),
    join(cache,'solapath-data-export-2026-12-10.json/keep.txt'),join(documents,'saved-user-copy.json')];
-  const hashes=keep.map((p,i)=>{mkdirSync(resolve(p,'..'),{recursive:true});writeFileSync(p,'SYNTHETIC_KEEP_'+i);return digest(readFileSync(p));});
-  const preserved=()=>keep.forEach((p,i)=>assert.equal(digest(readFileSync(p)),hashes[i]));
+  const canaries=keep.map((p,i)=>{mkdirSync(resolve(p,'..'),{recursive:true});writeFileSync(p,'SYNTHETIC_KEEP_'+i);return{path:p.slice(container.length+1),sha256:digest(readFileSync(p))};});
+  const preserved=()=>checkPreservedFiles(container,canaries);
+  const swapWeb=(source,expectedFiles)=>{
+   // An unsigned, disposable simulator bundle only. Keep its data container intact
+   // so reinstall/migration cannot erase a fixture and masquerade as cleanup.
+   assert.ok(installed.endsWith('.app'));assert.equal(digest(readFileSync(join(installed,'App'))),receipt.executableSha256);
+   rmSync(join(installed,'public'),{recursive:true});cpSync(source,join(installed,'public'),{recursive:true});
+   for(const f of expectedFiles)assert.equal(digest(readFileSync(join(installed,'public',f.path))),f.sha256);
+   assert.equal(digest(readFileSync(join(installed,'App'))),receipt.executableSha256);
+   receipt.auditResourceSwaps++;preserved();
+  };
   const seed=(suffix)=>{const name='solapath-data-export-2026-12-12'+suffix+'.json';assert.ok(EXPORT_NAME.test(name));writeFileSync(join(cache,name),'SYNTHETIC_ORPHAN');return name;};
   const launch=()=>{const output=sim('launch',device,BUNDLE),pid=Number(output.split(':').at(-1).trim());assert.ok(Number.isSafeInteger(pid)&&pid>0);return pid;};
   const swept=async()=>{await until(()=>exportFiles(cache).length===0);preserved();};
@@ -97,7 +114,7 @@ async function run(app,device,config,record,manifest){
   sim('launch',device,'com.apple.Preferences');await sleep(1000);seed('-'+'b'.repeat(32));await sleep(600);assert.equal(exportFiles(cache).length,1);
   assert.equal(launch(),pid);await swept();recordCase('actual_foreground_resume_sweeps_without_relaunch');
   sim('terminate',device,BUNDLE);seed('-'+'c'.repeat(32));pid=launch();await swept();recordCase('actual_relaunch_sweeps_orphan');sim('terminate',device,BUNDLE);
-  const harness=copyHarness(app,manifest);sim('install',device,harness);assert.equal(sim('get_app_container',device,BUNDLE,'data'),container);preserved();
+  const harness=copyHarness(app,manifest);swapWeb(join(harness,'public'),manifest.files);
   const control=join(documents,'cache-audit');mkdirSync(control,{recursive:true});
   launch();let sequence=0;
   const next=async stage=>{
@@ -123,7 +140,7 @@ async function run(app,device,config,record,manifest){
   }
   const interrupted=await next('interrupted_source');checkSource(cache,interrupted.fileName);
   sim('terminate',device,BUNDLE);checkSource(cache,interrupted.fileName);
-  sim('install',device,app);assert.equal(sim('get_app_container',device,BUNDLE,'data'),container);preserved();
+  swapWeb(join(app,'public'),web.files);checkSource(cache,interrupted.fileName);
   launch();await swept();recordCase('interrupted_native_write_removed_by_actual_app_relaunch');
   assert.equal(readFileSync(join(control,'saved-copy.json'),'utf8'),JSON.stringify(DATA,null,2));
   preserved();recordCase('unrelated_nested_directory_and_saved_copies_preserved');

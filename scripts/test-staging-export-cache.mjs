@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,writeFileSync,mkdirSync,readFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync,mkdirSync,readFileSync,renameSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-import {validateContext,verifyUnchangedCleanup,buildAuditWeb,exportFiles,checkSource,CSP} from './audit-staging-export-cache.mjs';
+import {validateContext,verifyUnchangedCleanup,buildAuditWeb,exportFiles,checkSource,checkPreservedFiles,CSP} from './audit-staging-export-cache.mjs';
 
 test('CI context rejects wrong repository, event, ref, source, job and credential-bearing environments',()=>{
  const sha='a'.repeat(40),root=resolve('.');
@@ -43,6 +44,17 @@ test('bundled harness uses actual native Filesystem and unchanged cleanup with e
   const js=readFileSync(join(destination,'audit.js'),'utf8');
   assert.ok(!js.includes('axlfbhiedcrefyffmfvs')&&!js.includes('signInWithPassword')&&!js.includes('sb_publishable_'));
   await assert.rejects(buildAuditWeb(destination));
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
+test('a moved simulator data container must preserve the same files and bytes at its new path',()=>{
+ const root=mkdtempSync(join(tmpdir(),'native-cache-container-'));
+ try{
+  const first=join(root,'first'),second=join(root,'second');mkdirSync(join(first,'Documents'),{recursive:true});
+  writeFileSync(join(first,'Documents/saved.json'),'SYNTHETIC_KEEP');
+  const entries=[{path:'Documents/saved.json',sha256:createHash('sha256').update('SYNTHETIC_KEEP').digest('hex')}];
+  checkPreservedFiles(first,entries);renameSync(first,second);checkPreservedFiles(second,entries);
+  writeFileSync(join(second,'Documents/saved.json'),'changed');assert.throws(()=>checkPreservedFiles(second,entries));
+  assert.throws(()=>checkPreservedFiles(second,[{path:'../outside',sha256:entries[0].sha256}]));
  }finally{rmSync(root,{recursive:true,force:true});}
 });
 test('workflow cannot sign, upload an app, obtain secrets, or target production',()=>{
