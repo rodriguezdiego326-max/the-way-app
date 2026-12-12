@@ -52,3 +52,16 @@ The prior live notification milestone remains the supporting hosted evidence; it
 A fresh read of [FB25926960](https://feedbackassistant.apple.com/feedback/25926960) during this integration showed **Resolution: Open**, the December 11, 4:38 p.m. Central follow-up, and no subsequent Apple reply. No additional message was sent. The device StoreKit errors 14 and 21 and the absence of a verified sandbox purchase remain unresolved; their internal meanings have not been established. No purchase success or production release readiness is claimed.
 
 The code integration milestone is complete. The remaining live milestone is a verified sandbox purchase after the unresolved device StoreKit failure is addressed. No new purchase attempt or production release was performed.
+
+## Post-merge deployed-state reconciliation
+
+At December 11, 6:06 p.m. Central (December 12, 00:06:18 UTC), a read-only check against the original app project verified the deployed functions and the two sandbox persistence boundaries against merged source `fa1e42cf0e95cf6fabb7e550b1cb11af5f635a2f`. The [sanitized evidence](../tests/subscriptions/evidence/apple-sandbox-post-merge-2026-12-11.json) records per-file SHA-256 hashes, versions, authentication configuration, effective table permissions, write-function permissions, and constraints.
+
+- Notification receiver version 7: ACTIVE; all 7 runtime files match. Its Apple JWS webhook intentionally has Supabase JWT enforcement disabled and verifies Apple's signed notification itself.
+- Owner transaction verifier version 8: ACTIVE; all 9 runtime/configuration files match; Supabase JWT enforcement remains enabled.
+- Both sandbox tables retain RLS. `anon`, `authenticated`, and `service_role` have no direct SELECT, INSERT, UPDATE, DELETE, or TRUNCATE privilege on either table.
+- All three persistence functions retain an empty search path and deny EXECUTE to PUBLIC, `anon`, and `authenticated`; only the intended service role is granted execution among those checked. Their bodies match the reviewed SQL after ignoring line indentation. The notification API bridge remains SECURITY INVOKER; the two restricted writers remain SECURITY DEFINER.
+- Database constraints retain the unique notification identifier, transaction/signed-date uniqueness, Sandbox and bundle identity checks, account binding, product allowlist, and bounded identifier/hash formats.
+- The original matching TEST receipt remains present exactly once; the sandbox transaction count remains zero.
+
+This closes the deployment reconciliation milestone without finding drift or requiring a redeployment. These are scoped read-only checks, not a new Apple delivery test, live purchase test, project-wide security audit, or full release qualification. No database state, credentials, production entitlements, or checkout controls were changed. The separate genuine staging expiry workflow was still in progress when checked; it is not marked passed here.

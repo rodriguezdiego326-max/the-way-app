@@ -1,0 +1,333 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2026-12-12T00:06:18.11189+00:00",
+  "projectRef": "tmdozaxdvammarxsxjai",
+  "sourceCommit": "fa1e42cf0e95cf6fabb7e550b1cb11af5f635a2f",
+  "scope": "post_merge_apple_sandbox_deployment_and_database_readonly",
+  "functions": [
+    {
+      "slug": "apple-sandbox-notifications",
+      "status": "ACTIVE",
+      "version": 7,
+      "verifyJwt": false,
+      "updatedAt": "2026-12-11T20:17:33.339Z",
+      "bundleSha256": "54ef1cc90b806696d870d4096d130b05fbbe29fdcd9b70c6204488a17c4431b6",
+      "files": [
+        {
+          "name": "index.ts",
+          "matchesMergedSource": true,
+          "sha256": "d9b66d7de22bbb28342075c8bf2ecfb4d8911642ed69440f13bb96e37361baec"
+        },
+        {
+          "name": "apple-verifier.mjs",
+          "matchesMergedSource": true,
+          "sha256": "e4bed14962ca514de6a2401c0fd29371f3ac6cb72b891a496af2698c07177a39"
+        },
+        {
+          "name": "jwt-compat.ts",
+          "matchesMergedSource": true,
+          "sha256": "ef0c5e5e33e54aecaf0af1a5c36948b0bb787be463b6c6147ef77317686801c3"
+        },
+        {
+          "name": "crypto-compat.ts",
+          "matchesMergedSource": true,
+          "sha256": "9e9edfe8f54ac20448a1344959f2ecabd0bf18bae75188071db6571590d8d08f"
+        },
+        {
+          "name": "appleRoot.ts",
+          "matchesMergedSource": true,
+          "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a"
+        },
+        {
+          "name": "receiver.ts",
+          "matchesMergedSource": true,
+          "sha256": "d4f5bb9a8a4546f8a76519d247289df05c414f8606fc79d607f8aa6d2e284b52"
+        },
+        {
+          "name": "verifier-diagnostics.ts",
+          "matchesMergedSource": true,
+          "sha256": "da312300f62e2cdd4f7adc819c116aa867715877fb83cbb0803e66908610e503"
+        }
+      ]
+    },
+    {
+      "slug": "apple-subscription-sandbox",
+      "status": "ACTIVE",
+      "version": 8,
+      "verifyJwt": true,
+      "updatedAt": "2026-12-11T20:48:45.532Z",
+      "bundleSha256": "7fc9d55e4762f09f0937e2dbdb0f8493d5d6fdd280fc143c800b10c5d3b0b823",
+      "files": [
+        {
+          "name": "index.ts",
+          "matchesMergedSource": true,
+          "sha256": "d1f28b95406a4cea65081e122b9910092cec64c07d42b35b9232b12dd96e64b1"
+        },
+        {
+          "name": "apple-verifier.mjs",
+          "matchesMergedSource": true,
+          "sha256": "e4bed14962ca514de6a2401c0fd29371f3ac6cb72b891a496af2698c07177a39"
+        },
+        {
+          "name": "jwt-compat.ts",
+          "matchesMergedSource": true,
+          "sha256": "ef0c5e5e33e54aecaf0af1a5c36948b0bb787be463b6c6147ef77317686801c3"
+        },
+        {
+          "name": "crypto-compat.ts",
+          "matchesMergedSource": true,
+          "sha256": "9e9edfe8f54ac20448a1344959f2ecabd0bf18bae75188071db6571590d8d08f"
+        },
+        {
+          "name": "verifier-diagnostics.ts",
+          "matchesMergedSource": true,
+          "sha256": "da312300f62e2cdd4f7adc819c116aa867715877fb83cbb0803e66908610e503"
+        },
+        {
+          "name": "appleRoot.ts",
+          "matchesMergedSource": true,
+          "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a"
+        },
+        {
+          "name": "policy.ts",
+          "matchesMergedSource": true,
+          "sha256": "94c7a758a3c48426863137b403dca19b7475bc48ff3ffa668995fe20dcbeb1ff"
+        },
+        {
+          "name": "persist.ts",
+          "matchesMergedSource": true,
+          "sha256": "24ceef1d8ce8eea47d2c5cb79d0135a9b488fe59e51710a066abe12d3e675c93"
+        },
+        {
+          "name": "deno.json",
+          "matchesMergedSource": true,
+          "sha256": "76b94d2a490b22a8f6fa06733f0bf0e3035aa42d45936eda8fac569571b0394b"
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "sandbox_transactions": 0,
+    "notification_receipts": 1,
+    "matching_verified_test_receipts": 1
+  },
+  "tableAccess": [
+    {
+      "role": "anon",
+      "schema": "apple_sandbox_diagnostics",
+      "relation": "receipts",
+      "can_delete": false,
+      "can_insert": false,
+      "can_select": false,
+      "can_update": false,
+      "rls_enabled": true,
+      "can_truncate": false
+    },
+    {
+      "role": "authenticated",
+      "schema": "apple_sandbox_diagnostics",
+      "relation": "receipts",
+      "can_delete": false,
+      "can_insert": false,
+      "can_select": false,
+      "can_update": false,
+      "rls_enabled": true,
+      "can_truncate": false
+    },
+    {
+      "role": "service_role",
+      "schema": "apple_sandbox_diagnostics",
+      "relation": "receipts",
+      "can_delete": false,
+      "can_insert": false,
+      "can_select": false,
+      "can_update": false,
+      "rls_enabled": true,
+      "can_truncate": false
+    },
+    {
+      "role": "anon",
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "can_delete": false,
+      "can_insert": false,
+      "can_select": false,
+      "can_update": false,
+      "rls_enabled": true,
+      "can_truncate": false
+    },
+    {
+      "role": "authenticated",
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "can_delete": false,
+      "can_insert": false,
+      "can_select": false,
+      "can_update": false,
+      "rls_enabled": true,
+      "can_truncate": false
+    },
+    {
+      "role": "service_role",
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "can_delete": false,
+      "can_insert": false,
+      "can_select": false,
+      "can_update": false,
+      "rls_enabled": true,
+      "can_truncate": false
+    }
+  ],
+  "persistenceFunctions": [
+    {
+      "name": "record_test",
+      "config": [
+        "search_path=\"\""
+      ],
+      "schema": "apple_sandbox_diagnostics",
+      "arguments": "p_id uuid, p_hash text, p_signed timestamp with time zone",
+      "anon_execute": false,
+      "public_execute": false,
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": false,
+      "sourceBodyMatchesIgnoringLineIndentation": true
+    },
+    {
+      "name": "record_apple_sandbox_test_receipt",
+      "config": [
+        "search_path=\"\""
+      ],
+      "schema": "public",
+      "arguments": "p_id uuid, p_hash text, p_signed timestamp with time zone",
+      "anon_execute": false,
+      "public_execute": false,
+      "service_execute": true,
+      "security_definer": false,
+      "authenticated_execute": false,
+      "sourceBodyMatchesIgnoringLineIndentation": true
+    },
+    {
+      "name": "record_apple_sandbox_transaction",
+      "config": [
+        "search_path=\"\""
+      ],
+      "schema": "public",
+      "arguments": "p_transaction_id text, p_signed_date timestamp with time zone, p_signed_payload_hash text, p_user_id uuid, p_original_transaction_id text, p_app_account_token uuid, p_environment text, p_bundle_id text, p_product_id text, p_state text, p_expires_at timestamp with time zone",
+      "anon_execute": false,
+      "public_execute": false,
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": false,
+      "sourceBodyMatchesIgnoringLineIndentation": true
+    }
+  ],
+  "constraints": [
+    {
+      "schema": "apple_sandbox_diagnostics",
+      "relation": "receipts",
+      "constraint_type": "c",
+      "definition": "CHECK ((payload_hash ~ '^[a-f0-9]{64}$'::text))"
+    },
+    {
+      "schema": "apple_sandbox_diagnostics",
+      "relation": "receipts",
+      "constraint_type": "c",
+      "definition": "CHECK (isfinite(signed_at))"
+    },
+    {
+      "schema": "apple_sandbox_diagnostics",
+      "relation": "receipts",
+      "constraint_type": "p",
+      "definition": "PRIMARY KEY (notification_id)"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "c",
+      "definition": "CHECK ((bundle_id = 'com.rfgforge.solapath'::text))"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "c",
+      "definition": "CHECK ((app_account_token = user_id))"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "c",
+      "definition": "CHECK ((environment = 'Sandbox'::text))"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "c",
+      "definition": "CHECK ((original_transaction_id ~ '^[0-9]{6,25}$'::text))"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "c",
+      "definition": "CHECK ((product_id = ANY (ARRAY['com.rfgforge.solapath.plus.monthly'::text, 'com.rfgforge.solapath.plus.annual'::text, 'com.rfgforge.solapath.family.monthly'::text, 'com.rfgforge.solapath.family.annual'::text])))"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "c",
+      "definition": "CHECK ((signed_payload_hash ~ '^[0-9a-f]{64}$'::text))"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "c",
+      "definition": "CHECK ((state = ANY (ARRAY['active_sample'::text, 'expired'::text, 'revoked'::text, 'superseded'::text])))"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "c",
+      "definition": "CHECK ((transaction_id ~ '^[0-9]{6,25}$'::text))"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "p",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "schema": "private",
+      "relation": "apple_sandbox_transactions",
+      "constraint_type": "u",
+      "definition": "UNIQUE (transaction_id, signed_date)"
+    }
+  ],
+  "claims": {
+    "newAppleTestRequested": false,
+    "newPurchaseAttempted": false,
+    "deploymentChanged": false,
+    "databaseChanged": false,
+    "productionEntitlementsChanged": false,
+    "devicePurchaseVerified": false
+  },
+  "checks": {
+    "deployedRuntimeParity": true,
+    "privateTablesRestricted": true,
+    "persistenceBoundariesIntact": true,
+    "priorTestReceiptRetained": true
+  },
+  "status": "passed_scoped_readonly_reconciliation",
+  "scopeLimitations": [
+    "This reconciles deployed runtime files and the two sandbox persistence boundaries only.",
+    "Prior successful Apple TEST delivery was not repeated.",
+    "No real device purchase or full subscription lifecycle is established.",
+    "No new automated workflow or database test fixture was created."
+  ]
+}
