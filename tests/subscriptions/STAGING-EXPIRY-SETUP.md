@@ -55,12 +55,12 @@ The runner requires a preflight younger than 24 hours from the input or pinned i
 | Layer | Required denial |
 | --- | --- |
 | Auth | 401 or 403 with bad_jwt and an allowlisted token-expired message |
-| Edge | 401 with explicit JWT_EXPIRED or matching Auth expiry evidence |
+| Edge | 401 with explicit JWT_EXPIRED or matching Auth expiry evidence; generic gateway codes are diagnostics only |
 | PostgREST | 401 with PGRST303 or legacy PGRST301 and exact JWT expired message |
 
 [Supabase Auth](https://github.com/supabase/auth/blob/3272cc4d3e9abbacc11c7699ecaa76ca0015119f/internal/api/auth.go#L138) wraps parse and verification failures in the same forbidden error. [PostgREST](https://github.com/PostgREST/postgrest/blob/0cbd275cb55fa5d329e5e20ed1da05f9e3664bcf/src/library/PostgREST/Error.hs#L651-L664) distinguishes the claim failure in its message and [allows 30 seconds of skew](https://github.com/PostgREST/postgrest/blob/0cbd275cb55fa5d329e5e20ed1da05f9e3664bcf/src/library/PostgREST/Auth/Jwt.hs). These are upstream references. Hosted versions and the Edge JWT_EXPIRED fixture remain unconfirmed. If Edge only returns Invalid JWT or unauthorized, retain BLOCKED pending independent sanitized provider evidence. Never disable gateway verification. Reconcile the reviewed request paths, unchanged billing flags, and cleanup separately before updating the scenario register.
 
-The diagnostic follow-up recognizes only five documented gateway authentication codes from the body or `sb-error-code` header. It retains fixed failure labels such as `gateway_asymmetric_jwt_rejected`; unknown header text is discarded. These general codes remain failures even if the same bearer produces explicit Auth and PostgREST expiration evidence. Conflicting header/body classifications also fail. This improves failure attribution without changing the pass criteria or rewriting Run 15.
+The diagnostic follow-up recognizes only five documented gateway authentication codes from the body or `sb-error-code` header. It retains fixed failure labels such as `gateway_asymmetric_jwt_rejected` and, on blocked Edge rows only, the exact allowlisted `gatewayErrorCode` from the header; unknown header text is discarded. These general codes remain failures even if the same bearer produces explicit Auth and PostgREST expiration evidence. Conflicting header/body classifications also fail. This improves failure attribution without expanding the accepted pass cases or rewriting Run 15. The [parallel integration review](evidence/STAGING-EXPIRY-RUN-48897827768/README.md) and its original receipt are preserved as separate evidence.
 
 ## Offline receipt review
 

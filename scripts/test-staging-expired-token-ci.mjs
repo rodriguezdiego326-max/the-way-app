@@ -104,14 +104,20 @@ test('response boundary rejects missing bodies, non-JSON, and oversized content'
   await assert.rejects(()=>readLimitedJson(new Response('x'.repeat(17000))));
 });
 
-test('response boundary retains only allowlisted gateway diagnostic classifications',async()=>{
-  const body={code:401,message:'Invalid JWT'};
-  const known=await readLimitedJson(Response.json(body,{status:401,
-    headers:{'sb-error-code':'UNAUTHORIZED_ASYMMETRIC_JWT','x-private':'private sentinel'}}));
-  assert.deepEqual(known,{status:401,body,gatewayReason:'gateway_asymmetric_jwt_rejected'});
-  const unknown=await readLimitedJson(Response.json(body,{status:401,
-    headers:{'sb-error-code':'private sentinel'}}));
-  assert.deepEqual(unknown,{status:401,body});
+test('response boundary preserves only fixed gateway codes, never arbitrary headers', async () => {
+  for (const code of ['UNAUTHORIZED_ASYMMETRIC_JWT', 'UNAUTHORIZED_LEGACY_JWT',
+    'UNAUTHORIZED_NO_AUTH_HEADER', 'UNAUTHORIZED_INVALID_JWT_FORMAT',
+    'UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM', 'private sentinel', 'JWT_EXPIRED',
+    'UNAUTHORIZED_ASYMMETRIC_JWT, private sentinel']) {
+    const response = await readLimitedJson(Response.json({message:'Invalid JWT'}, {
+      status:401, headers:{'sb-error-code':code, authorization:'private sentinel',
+        'set-cookie':'private sentinel', 'x-provider-detail':'private sentinel'},
+    }));
+    const allowed = code.startsWith('UNAUTHORIZED_') && !code.includes(',');
+    assert.deepEqual(response, {status:401,body:{message:'Invalid JWT'},
+      ...(allowed ? {gatewayErrorCode:code} : {})});
+    assert.ok(!JSON.stringify(response).includes('private sentinel'));
+  }
 });
 
 test('expiry guard waits for actual exp without modifying a bearer',async()=>{
@@ -200,6 +206,9 @@ for (const [label,index,fault,reason] of [
   ['allowlisted gateway header',4,()=>Response.json({code:401,message:'Invalid JWT'},{status:401,headers:{'sb-error-code':'UNAUTHORIZED_ASYMMETRIC_JWT'}}),'gateway_asymmetric_jwt_rejected'],
   ['unknown gateway header',4,()=>Response.json({code:401,message:'private sentinel'},{status:401,headers:{'sb-error-code':'private sentinel'}}),'unclassified_denial'],
   ['conflicting gateway header',4,()=>Response.json({code:'JWT_EXPIRED'},{status:401,headers:{'sb-error-code':'UNAUTHORIZED_ASYMMETRIC_JWT'}}),'inconsistent_response'],
+  ['asymmetric gateway denial',4,()=>Response.json({code:'UNAUTHORIZED_ASYMMETRIC_JWT',
+    message:'Invalid JWT'},{status:401,headers:{'sb-error-code':'UNAUTHORIZED_ASYMMETRIC_JWT',
+      'x-provider-detail':'private sentinel'}}),'gateway_asymmetric_jwt_rejected'],
   ['accepted expired RPC',5,()=>Response.json({data:'private sentinel'}),'unexpected_success'],
   ['accepted expired Auth',3,()=>Response.json({id:ID}),'unexpected_success'],
   ['accepted expired Edge',4,()=>Response.json({status:'disabled'}),'unexpected_success'],
@@ -254,6 +263,11 @@ for (const [label,index,fault,reason] of [
   assert.equal(report.fullA03Qualified,false);
   assert.equal(report.cases.length,5);
   if (index >= 0) assert.equal(report.cases[index-1].reason,reason);
+  if (label === 'asymmetric gateway denial') {
+    assert.equal(report.cases[3].gatewayErrorCode,'UNAUTHORIZED_ASYMMETRIC_JWT');
+    assert.equal(report.cases[3].pass,false);
+    assert.equal(report.genuineExpiredBearerQualified,false);
+  }
   assert.deepEqual(report.cases.slice(2).map(c=>c.pass),[3,4,5].map(i=>i !== index));
 });
 

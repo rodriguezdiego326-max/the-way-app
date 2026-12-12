@@ -23,16 +23,40 @@ for (const [code,reason] of [
   }
 });
 test('gateway diagnostic headers cannot turn a denial into expiry proof', () => {
-  const gatewayReason = 'gateway_asymmetric_jwt_rejected';
-  assert.deepEqual(classifyExpiry('edge',{status:401,gatewayReason,body:{code:401,message:'Invalid JWT'}}),
-    {pass:false,reason:gatewayReason});
+  const gatewayErrorCode = 'UNAUTHORIZED_ASYMMETRIC_JWT';
+  assert.deepEqual(classifyExpiry('edge',{status:401,gatewayErrorCode,body:{code:401,message:'Invalid JWT'}}),
+    {pass:false,reason:'gateway_asymmetric_jwt_rejected'});
   for (const code of ['JWT_EXPIRED','UNAUTHORIZED_LEGACY_JWT','bad_jwt']) {
-    assert.deepEqual(classifyExpiry('edge',{status:401,gatewayReason,body:{code,message:'token is expired'}}),
+    assert.deepEqual(classifyExpiry('edge',{status:401,gatewayErrorCode,body:{code,message:'token is expired'}}),
       {pass:false,reason:'inconsistent_response'});
   }
-  assert.deepEqual(classifyExpiry('edge',{status:401,gatewayReason:'private sentinel',body:{code:401}}),
+  assert.deepEqual(classifyExpiry('edge',{status:401,gatewayErrorCode:'private sentinel',body:{code:401}}),
     {pass:false,reason:'unclassified_denial'});
-  assert.equal(classifyExpiry('edge',{status:200,gatewayReason,body:{code:'JWT_EXPIRED'}}).reason,'unexpected_success');
+  assert.equal(classifyExpiry('edge',{status:200,gatewayErrorCode,body:{code:'JWT_EXPIRED'}}).reason,'unexpected_success');
+});
+test('documented gateway rejection is diagnostic, never explicit expiry proof', async () => {
+  const code = 'UNAUTHORIZED_ASYMMETRIC_JWT';
+  const request = async () => ({status:401,body:{code,message:'Invalid JWT'},gatewayErrorCode:code});
+  const rows = await collectExpiryChecks([{name:'edge',layer:'edge',request}],()=>65100,100,65000);
+  assert.deepEqual(rows,[{name:'edge',layer:'edge',httpStatus:401,pass:false,
+    reason:'gateway_asymmetric_jwt_rejected',gatewayErrorCode:code}]);
+});
+test('gateway diagnostics cannot cross layers, leak arbitrary strings or mask conflicting evidence', async () => {
+  for (const [layer,body,gatewayErrorCode,expectedPass] of [
+    ['auth',auth,'UNAUTHORIZED_ASYMMETRIC_JWT',true],
+    ['edge',{code:'JWT_EXPIRED'},'UNAUTHORIZED_ASYMMETRIC_JWT',false],
+    ['edge',{message:'Invalid JWT'},'private sentinel',false],
+    ['edge',{message:'Invalid JWT'},'UNAUTHORIZED_ASYMMETRIC_JWT, private sentinel',false],
+    ['edge',{message:'Invalid JWT'},'JWT_EXPIRED',false],
+  ]) {
+    const rows = await collectExpiryChecks([{name:layer,layer,request:async()=>
+      ({status:401,body,gatewayErrorCode})}],()=>65100,100,65000);
+    assert.equal(rows[0].pass,expectedPass);
+    const conflict=layer==='edge'&&body.code==='JWT_EXPIRED';
+    assert.equal('gatewayErrorCode' in rows[0],conflict);
+    if(conflict)assert.equal(rows[0].reason,'inconsistent_response');
+    assert.ok(!JSON.stringify(rows).includes('private sentinel'));
+  }
 });
 test('edge contradictory success fails',()=>assert.equal(classifyExpiry('edge',{status:401,body:{code:'JWT_EXPIRED',checkoutEnabled:true}}).pass,false));
 test('continue independent probes after failure; sanitize receipt',async()=>{const result=await collectExpiryChecks([{name:'auth',layer:'auth',request:async()=>{throw Error('private sentinel')}},{name:'edge',layer:'edge',request:async()=>({status:401,body:{code:'JWT_EXPIRED',private:'private sentinel'}})},{name:'rpc',layer:'postgrest',request:async()=>({status:200,body:{private:'private sentinel'}})}],()=>100,99);assert.deepEqual(result.map(x=>x.pass),[false,true,false]);assert.equal(JSON.stringify(result).includes('private sentinel'),false);});

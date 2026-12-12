@@ -105,5 +105,19 @@
     "productionReleaseReady": false,
     "reason": "edge_expiration_reason_not_established"
   },
-  "recordedAtUtc": "2026-12-12T00:32:46.343Z"
+  "recordedAtUtc": "2026-12-12T00:32:46.343Z",
+  "offlineValidation": {
+    "nodeVersion": "22.24.0",
+    "expiryTests": 54,
+    "expiryPassed": 54,
+    "releaseHostTests": 12,
+    "releaseHostPassed": 12,
+    "syntaxChecks": 4,
+    "syntaxPassed": 4,
+    "failures": 0,
+    "skipped": 0,
+    "scope": "offline_synthetic_tests_only",
+    "reconciledIntegrationCommit": "e2868c8da94ab5d5ca893d307afcb312066250a4",
+    "liveRerun": false
+  }
 }

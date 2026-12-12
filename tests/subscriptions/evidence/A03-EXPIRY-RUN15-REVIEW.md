@@ -7,6 +7,7 @@
 - [Run 15](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48897827768), live job 150380966470, attempt 1. Offline job passed; live job failed as required by the unmet Edge assertion.
 - Reviewed source: [d3957cc5f48b6ea46d3323b2fdb3955794c692a0](https://github.com/rodriguezdiego326-max/the-way-app/commit/d3957cc5f48b6ea46d3323b2fdb3955794c692a0), integration branch `codex/ios-subscription-release-integration`.
 - [Original GitHub artifact](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48897827768/artifacts/16585982139), containing only `receipt.json`. The [preserved receipt](A03-EXPIRY-RUN15-48897827768.json) is byte-identical, SHA-256 `c5d0e5c2b02c6f0e63533e0d0efd3441999ff85a878a8eee704105ce82e37319`.
+- The 701-byte downloaded ZIP has SHA-256 `d161629072322da34db26fe4ac849428c1aeda3fa540c72bca48b1a99bc1562e`, matching the digest returned by GitHub's workflow-artifact inventory.
 - The strict receipt checker returned `receipt_blocked`, exit 1. This is the expected disposition, not an offline test failure. A regression now preserves that result after diagnostic changes.
 - [Independent observation record](A03-EXPIRY-RUN15-REVIEW.json) contains only fixed diagnostic classifications, bounded HTTP/expiry metadata, aggregate inventory and deployment metadata. No credentials, bearer, refresh token, raw provider bodies or private user information were saved.
 
@@ -30,7 +31,9 @@ The original Run 12 Auth-403 assertion defect is resolved: the new runner recogn
 
 The isolated diagnostic follow-up now retains fixed failure classifications for five documented general gateway codes, including `gateway_asymmetric_jwt_rejected`, from either the body or `sb-error-code` header. Unknown header values are discarded; contradictory evidence fails closed. The pass criteria, 65-second margin, immutable bearer, endpoint restrictions and independent execution remain intact. Run 15's receipt is unchanged and cannot be promoted to PASS by this patch. These changes have not been deployed or used in another workflow.
 
-Offline validation of the diagnostic follow-up passed 51/51 expiry tests with zero failures, skips or cancellations. Four JavaScript syntax checks and `git diff --check` passed. The unchanged A-14 source-locked suite had already passed 12/12 tests in the preceding isolated commit. Application type checking had passed, and lint had zero errors with seven existing warnings; application source did not change in this follow-up. No additional live run, native build or physical-device test was performed.
+During synchronization, the integration branch independently advanced to `e2868c8da94ab5d5ca893d307afcb312066250a4` with overlapping diagnostic changes and a [parallel evidence review](STAGING-EXPIRY-RUN-48897827768/README.md). Both original receipts and review records were retained. Only expiry source and evidence changes were reconciled on the isolated branch; the integration branch was not updated by this reconciliation. The combined implementation keeps the five-code allowlist and adds the stricter contradiction check: a general gateway rejection header cannot coexist with a passing expiry assertion in the body. Known header codes are retained only on failed Edge rows; unknown headers and other header values are discarded.
+
+The reconciled code passed 54/54 expiry tests and 12/12 source-locked database tests on Node 22.24.0, with zero failures, skips or cancellations. Four Node 22 syntax checks and `git diff --check` passed. Application type checking had passed, and lint had zero errors with seven existing warnings; application source did not change in this follow-up. No additional live run, native build or physical-device test was performed.
 
 ## Post-run reconciliation
 
