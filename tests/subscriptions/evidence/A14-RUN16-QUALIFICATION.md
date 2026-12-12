@@ -8,9 +8,12 @@ closure remains pending owner-controlled disposable-resource cleanup.**
 The [one approved Run 16](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48916192693)
 used source `68f53184f130a122d7ffdceb47a8a69cf4f00c21`, attempt 1, on
 `codex/staging-v2-security`, targeting only Staging V2 `axlfbhiedcrefyffmfvs`.
-This follow-up performed offline evidence validation only. No additional
-workflow, database mutation, production, billing, checkout or credential change
-was performed.
+The original receipt-verification follow-up performed offline evidence validation
+only. No additional workflow, database mutation, production, billing, checkout or credential change
+was performed during that verification. A later explicitly approved
+[application-fixture cleanup](A14-CLEANUP-APPLIED-2026-12-11.md) removed seven
+staging rows and independently confirmed that both Auth accounts/profiles and
+MFA resources remained intact. It did not change the original receipt.
 
 ## Original evidence independently verified
 
@@ -84,13 +87,14 @@ privileged fixtures and credentials before complete operational closure. Therefo
 `a14NegativeBoundariesQualified` is true; `fullA14Qualified`, `cleanupVerified`,
 `fullStageAQualified` and `productionReleaseReady` remain false.
 
-Next: obtain a fresh read-only inventory and review exact scoped cleanup for the
-two A-14 fixtures, then perform owner-controlled removal of their Auth accounts
-and `SOLAPATH_STAGING_A14_CONFIG` with independent verification. The
-[runbook](../STAGING-A14-SETUP.md) records the household/profile foreign-key
-dependency that can prevent deleting Auth users first. No account, factor,
-secret, fixture or project was deleted. The staging project and the separate
-Auth/MFA secret are outside this cleanup scope.
+The [approved seven-row application cleanup](A14-CLEANUP-APPLIED-2026-12-11.md)
+is complete, including fresh preconditions and independent post-commit
+verification. Next: owner-controlled removal of only the two A-14 Auth accounts
+and `SOLAPATH_STAGING_A14_CONFIG`, followed by independent verification. The
+[runbook](../STAGING-A14-SETUP.md) records that the household/profile foreign-key
+blocker has been removed. No account, profile, factor, secret or project was
+deleted by the application cleanup. The staging project and the separate
+Auth/MFA secret remain outside this cleanup scope.
 
 A-03 awaits Supabase's expiration-specific Edge diagnostic from the
 [submitted inquiry](A03-EDGE-DIAGNOSTIC-INQUIRY.md). Full Stage A and the

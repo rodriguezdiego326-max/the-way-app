@@ -1,0 +1,271 @@
+{
+  "schemaVersion": 1,
+  "synchronizationPreconditions": {"branch":"codex/staging-v2-security","openPullRequests":0,"auditedRefs":[{"ref":"origin/codex/staging-v2-security","sha":"5154d65b2cc8c2a1c10566bf0daa73eb9cfcdd4c","workflowCount":19,"matchingPushTriggers":0},{"ref":"origin/codex/ios-subscription-release-integration","sha":"f62f596f3a9a198309e7d545ea69c907ec4cebc7","workflowCount":19,"matchingPushTriggers":0},{"ref":"origin/main","sha":"9ea0da0aef120d82c5c5bc82d32981506206c7f3","workflowCount":11,"matchingPushTriggers":0}],"workflowChanges":false,"mainOrIntegrationChanges":false},
+  "scope": "a14_application_fixture_cleanup",
+  "status": "APPLICATION_FIXTURES_CLEANED_AUTH_AND_SECRET_PENDING",
+  "project": {
+    "id": "axlfbhiedcrefyffmfvs",
+    "name": "SOLAPATH Staging V2",
+    "status": "ACTIVE_HEALTHY"
+  },
+  "authorization": {
+    "source": "Owner replied Approve to the exact seven-row cleanup request",
+    "approvedApplicationRows": 7,
+    "authAccountDeletionAuthorized": false,
+    "secretDeletionAuthorized": false,
+    "newWorkflowAuthorized": false
+  },
+  "reviewedSourceCommit": "5154d65b2cc8c2a1c10566bf0daa73eb9cfcdd4c",
+  "originalReceipt": {
+    "runId": "48916192693",
+    "attempt": 1,
+    "artifactId": "16591301076",
+    "zipSha256": "1283b059af98f99530e38221aa096b5896b390cbb532242d0ea721a8b2607ba5",
+    "receiptSha256": "ca2a29b2ecc4ef3538e418a9451a9888f6f229093f5aa1bfeae92d46b8cb4451",
+    "recheckedBeforeCleanup": true
+  },
+  "freshPreflight": {
+    "scope": "read_only_a14_cleanup_preconditions",
+    "checkedAtUtc": "2026-12-12T02:51:03.089321+00:00",
+    "auth_rows_to_delete": 0,
+    "profile_rows_to_delete": 0,
+    "hosted_cleanup_executed": false,
+    "all_preconditions_matched": true,
+    "expected_application_rows": 7
+  },
+  "beforeInventory": {
+    "scope": "read_only_a14_inventory",
+    "counts": {
+      "profiles": 2,
+      "auth_users": 2,
+      "households": 2,
+      "memberships": 2,
+      "mfa_factors": 2,
+      "family_seats": 0,
+      "auth_sessions": 0,
+      "registry_rows": 1,
+      "review_audits": 0,
+      "review_requests": 2,
+      "eligibility_rows": 0,
+      "active_app_owners": 1,
+      "verified_totp_factors": 2,
+      "unrevoked_refresh_tokens": 0
+    },
+    "fixtures": [
+      {
+        "alias": "applicant",
+        "active": true,
+        "exists": true,
+        "sessions": 0,
+        "confirmed": true,
+        "registry_rows": 0,
+        "verified_totp": 1,
+        "never_signed_in": false,
+        "own_memberships": 1,
+        "private_profiles": 1,
+        "active_owner_rows": 0,
+        "private_households": 1,
+        "own_pending_requests": 1
+      },
+      {
+        "alias": "reviewer",
+        "active": true,
+        "exists": true,
+        "sessions": 0,
+        "confirmed": true,
+        "registry_rows": 1,
+        "verified_totp": 1,
+        "never_signed_in": false,
+        "own_memberships": 1,
+        "private_profiles": 1,
+        "active_owner_rows": 1,
+        "private_households": 1,
+        "own_pending_requests": 1
+      }
+    ],
+    "checked_at_utc": "2026-12-12T02:51:03.513645+00:00",
+    "schema_version": 1,
+    "release_controls": {
+      "grace": false,
+      "billing": false,
+      "purchase_binding": false,
+      "feature_enforcement": false
+    }
+  },
+  "beforePreservedResources": {
+    "scope": "read_only_a14_preserved_resources",
+    "profiles": 2,
+    "auth_users": 2,
+    "identities": 2,
+    "daily_usage": 0,
+    "mfa_factors": 2,
+    "family_walks": 0,
+    "auth_sessions": 0,
+    "checked_at_utc": "2026-12-12T02:51:02.639331+00:00",
+    "family_members": 0,
+    "mfa_challenges": 2,
+    "refresh_tokens": 0,
+    "storage_objects": 0,
+    "family_invitations": 0,
+    "refresh_tokens_not_confirmed_revoked": 0
+  },
+  "appliedVariant": {
+    "file": "tests/subscriptions/evidence/A14-CLEANUP-APPLIED-2026-12-11.sql",
+    "changes": [
+      "Added the three transaction-local reviewed context settings immediately after BEGIN",
+      "Changed only the final ROLLBACK to COMMIT"
+    ],
+    "applicationAttempts": 1,
+    "reviewedAtUtc": "2026-12-12T02:51:03.513645+00:00",
+    "verifiedCommittedAtUtc": "2026-12-12T02:52:13.606724+00:00"
+  },
+  "transactionResult": {
+    "scope": "a14_application_fixture_cleanup_result",
+    "profiles": 2,
+    "sessions": 0,
+    "auth_users": 2,
+    "households": 0,
+    "memberships": 0,
+    "mfa_factors": 2,
+    "registry_rows": 0,
+    "review_requests": 0,
+    "accounts_deleted": false,
+    "credentials_deleted": false
+  },
+  "afterInventory": {
+    "scope": "read_only_a14_inventory",
+    "counts": {
+      "profiles": 2,
+      "auth_users": 2,
+      "households": 0,
+      "memberships": 0,
+      "mfa_factors": 2,
+      "family_seats": 0,
+      "auth_sessions": 0,
+      "registry_rows": 0,
+      "review_audits": 0,
+      "review_requests": 0,
+      "eligibility_rows": 0,
+      "active_app_owners": 0,
+      "verified_totp_factors": 2,
+      "unrevoked_refresh_tokens": 0
+    },
+    "fixtures": [
+      {
+        "alias": "applicant",
+        "active": true,
+        "exists": true,
+        "sessions": 0,
+        "confirmed": true,
+        "registry_rows": 0,
+        "verified_totp": 1,
+        "never_signed_in": false,
+        "own_memberships": 0,
+        "private_profiles": 1,
+        "active_owner_rows": 0,
+        "private_households": 0,
+        "own_pending_requests": 0
+      },
+      {
+        "alias": "reviewer",
+        "active": true,
+        "exists": true,
+        "sessions": 0,
+        "confirmed": true,
+        "registry_rows": 0,
+        "verified_totp": 1,
+        "never_signed_in": false,
+        "own_memberships": 0,
+        "private_profiles": 1,
+        "active_owner_rows": 0,
+        "private_households": 0,
+        "own_pending_requests": 0
+      }
+    ],
+    "checked_at_utc": "2026-12-12T02:52:13.606724+00:00",
+    "schema_version": 1,
+    "release_controls": {
+      "grace": false,
+      "billing": false,
+      "purchase_binding": false,
+      "feature_enforcement": false
+    }
+  },
+  "afterPreservedResources": {
+    "scope": "read_only_a14_preserved_resources",
+    "profiles": 2,
+    "auth_users": 2,
+    "identities": 2,
+    "daily_usage": 0,
+    "mfa_factors": 2,
+    "family_walks": 0,
+    "auth_sessions": 0,
+    "checked_at_utc": "2026-12-12T02:52:13.165604+00:00",
+    "family_members": 0,
+    "mfa_challenges": 2,
+    "refresh_tokens": 0,
+    "storage_objects": 0,
+    "family_invitations": 0,
+    "refresh_tokens_not_confirmed_revoked": 0
+  },
+  "deletedApplicationRows": {
+    "adultReviewRequests": 2,
+    "reviewerAppOwnerRegistry": 1,
+    "ownedMemberships": 2,
+    "syntheticHouseholds": 2,
+    "total": 7
+  },
+  "validation": {
+    "preconditionsMatched": true,
+    "sourceAndOriginalReceiptHashesMatched": true,
+    "appliedVariantDiffMatched": true,
+    "independentPostCommitInventoryMatched": true,
+    "preservedResourceCountsMatched": true,
+    "allReleaseControlsDisabled": true,
+    "originalCleanupSqlStillDefaultsToRollback": true,
+    "priorOfflineTests": {
+      "passed": 147,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "A14-CLEANUP-PREPARED-2026-12-11.json"
+    },
+    "offlineSuiteRerunThisApplication": false,
+    "reason": "Only the already-tested reviewed-context and COMMIT variant was applied; no test or runtime source changed"
+  },
+  "disposition": {
+    "a14NegativeBoundaries": "PASS",
+    "a14ApplicationFixtureCleanup": "PASS",
+    "a14OperationalClosure": "AUTH_AND_SECRET_CLEANUP_PENDING",
+    "a03": "BLOCKED_AWAITING_PROVIDER_DIAGNOSTIC",
+    "supportTicket": "SU-592932",
+    "fullA14Qualified": false,
+    "fullStageAQualified": false,
+    "productionReleaseReady": false,
+    "authUsersDeleted": false,
+    "profilesDeleted": false,
+    "credentialsDeleted": false,
+    "githubSecretsChanged": false,
+    "productionChanged": false,
+    "additionalWorkflowsLaunched": false
+  },
+  "remainingOwnerCleanup": {
+    "authAccounts": [
+      "solapath-qualification-v2-a14-applicant-dec11@example.invalid",
+      "solapath-qualification-v2-a14-reviewer-dec11@example.invalid"
+    ],
+    "githubSecret": "SOLAPATH_STAGING_A14_CONFIG",
+    "excludedSecret": "SOLAPATH_STAGING_AUTH_CONFIG",
+    "preserveStagingProject": true,
+    "independentVerificationRequired": true
+  },
+  "fileIntegrity": {
+    "tests/subscriptions/staging-a14-cleanup.sql": {
+      "bytes": 14558,
+      "sha256": "1f1eea027bf65e9803693b1080b8e66d143544472ee7030b12ab2b2fc58c9c2b"
+    },
+    "tests/subscriptions/evidence/A14-CLEANUP-APPLIED-2026-12-11.sql": {
+      "bytes": 14769,
+      "sha256": "801b9a84a1c51b709eff4c05379848ff34e0f0142d023ca0a031de26df55b7b7"
+    }
+  }
+}

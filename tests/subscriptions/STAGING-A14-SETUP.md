@@ -128,18 +128,18 @@ Receipts are created with mode 0600 outside checkout; artifacts expire in 7 days
 ## Owner-controlled cleanup and remaining gates
 
 The [reviewed cleanup transaction and 147-test validation](STAGING-A14-CLEANUP.md)
-are prepared. The hosted read-only preconditions passed; no deletion has run.
-The proposed first step removes exactly seven application rows after explicit
-approval and leaves both Auth accounts and profiles for owner-controlled cleanup.
+were followed by explicit owner approval and a successful seven-row application
+cleanup. [Independent post-commit evidence](evidence/A14-CLEANUP-APPLIED-2026-12-11.md)
+confirms zero requests, registry entries, memberships and households, with both
+Auth accounts/profiles and MFA resources preserved. All release controls remain
+false. The household/profile foreign-key blocker has been removed.
 
-Preserve and inspect evidence first. Do not automatically delete anything. With
-specific owner approval, remove only these two synthetic households/memberships
-and the reviewer registry entry, then remove their Auth accounts through the
-dashboard and remove `SOLAPATH_STAGING_A14_CONFIG` from GitHub. The household owner
-foreign key restricts profile deletion, so simply deleting Auth users first may
-fail. Inspect dependent rows and prepare an exact scoped transaction before
-cleanup; do not disable constraints or use a broad table deletion. Independently
-verify remaining user/session/factor/fixture counts. Never delete the project.
+Preserve the evidence. Do not automatically delete accounts or secrets. The
+owner's remaining action is to remove only the two named Auth accounts through
+the dashboard and `SOLAPATH_STAGING_A14_CONFIG` from GitHub. Independently verify
+remaining user/identity/session/token/factor/profile/fixture counts and secret
+absence before closing cleanup. Never delete the project or the separate
+`SOLAPATH_STAGING_AUTH_CONFIG` secret.
 
 `SOLAPATH_STAGING_EXPIRY_CONFIG` was independently observed absent during this
 handoff. The previous V2 expiry user was absent from the Auth inventory, which
