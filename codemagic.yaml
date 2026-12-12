@@ -128,6 +128,26 @@ workflows:
       - verified-staging-export/verification.json
       - staging-export-delivery/*.json
 
+  # Temporary read-only diagnosis of the existing owner delivery settings.
+  solapath-staging-owner-inspection:
+    name: SOLAPATH — Existing staging owner delivery check (read only)
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_staging_ios_client
+      node: "22"
+    scripts:
+      - name: Read existing staging app, group and build inventory
+        script: |
+          set -eu
+          set +x
+          node scripts/inspect-staging-owner.mjs
+    artifacts:
+      - staging-owner-inspection/inspection.json
+
   solapath-ios-testflight:
     name: SOLAPATH — Internal TestFlight Checkout Diagnostic
     instance_type: mac_mini_m2
