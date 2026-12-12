@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "status": "SIMULATOR_SYSTEM_APP_LAUNCH_BLOCKED",
+  "sourceCommit": "e1a9a573a8ee0196e5c310e502b2cf49f099b37c",
+  "runId": 49034256651,
+  "runAttempt": 1,
+  "jobId": 150825225848,
+  "evidenceOrigin": "COMPLETED_GITHUB_JOB_LOG_AND_REVIEWED_CONTROL_FLOW",
+  "nodeChecks": {
+    "tests": 156,
+    "passed": 156
+  },
+  "pythonPackagingChecks": {
+    "tests": 5,
+    "passed": 5
+  },
+  "typecheckPassed": true,
+  "unsignedCompilationPassed": true,
+  "xcode": "16.4",
+  "simulatorModel": "iPhone SE (3rd generation)",
+  "simulatorRuntime": "iOS 26.2",
+  "simulatorFailure": {
+    "operation": "launch",
+    "target": "com.apple.Preferences",
+    "elapsedMs": 121464,
+    "timeoutMs": 120000,
+    "code": "ETIMEDOUT",
+    "signal": "SIGTERM",
+    "status": null,
+    "stdout": "",
+    "stderr": ""
+  },
+  "candidateInstallStepReached": false,
+  "exportFixtureCreationReached": false,
+  "nativeCasesRecorded": 0,
+  "conclusion": "The simulator failed to launch its system Settings app before candidate installation. The underlying host/service cause is not established.",
+  "artifact": {
+    "id": 16642239403,
+    "sha256ReportedByGitHub": "24d14e62e4f49acc347313f84200dc20656325d9d8b3c3345dbf37ac3317c79e",
+    "bytes": 12531,
+    "fetchSucceeded": true,
+    "binaryInspectionComplete": false,
+    "inspectionBlocker": "The execution environment disconnected and became offline."
+  },
+  "independentOfflineWebBuild": {
+    "assetsVerified": 7,
+    "inputHashesVerified": 21,
+    "manifestSha256": "3254b11df6f6097172c7cc3ce517e5ea04c7c75b96df676deba95c550c042376"
+  },
+  "signedBuildStarted": false,
+  "appleUploadPerformed": false,
+  "physicalDeviceCacheVerified": false,
+  "fullA17Pass": false,
+  "releaseReady": false,
+  "selectedLogLines": [
+    "2026-12-12T22:26:40.9624770Z # tests 156",
+    "2026-12-12T22:26:40.9625520Z # pass 156",
+    "2026-12-12T22:26:41.4342400Z Ran 5 tests in 0.027s",
+    "2026-12-12T22:27:09.1065200Z Xcode 16.4",
+    "2026-12-12T22:28:40.9928510Z iPhone SE (3rd generation) iOS 26.2",
+    "2026-12-12T22:29:50.4541170Z {\"simulatorOperation\":\"bootstatus\"}",
+    "2026-12-12T22:31:43.5190960Z {\"simulatorOperation\":\"launch\",\"target\":\"com.apple.Preferences\"}",
+    "2026-12-12T22:33:45.0915750Z {\"simulatorFailure\":{\"operation\":\"launch\",\"target\":\"com.apple.Preferences\",\"elapsedMs\":121464,\"timeoutMs\":120000,\"code\":\"ETIMEDOUT\",\"signal\":\"SIGTERM\",\"status\":null,\"stdout\":\"\",\"stderr\":\"\"}}",
+    "2026-12-12T22:33:45.1822410Z Offline native cache verification failed: spawnSync xcrun ETIMEDOUT"
+  ]
+}
