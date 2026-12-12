@@ -1,28 +1,34 @@
 # A-17 staging export and iPhone qualification packet
 
-Status: **prepared offline; live execution BLOCKED**. This packet authorizes no
-workflow, migration, account creation, signed build, production access or cleanup.
-The only target for a later controlled run is SOLAPATH Staging V2,
+Status: **schema installed; genuine hosted export qualification BLOCKED**.
+This packet does not itself authorize workflows, account creation, signed builds,
+production access or cleanup. The only target is SOLAPATH Staging V2,
 `axlfbhiedcrefyffmfvs`, with bundle `com.rfgforge.solapath.staging`.
 
-## Verified prerequisite gap
+## Installed prerequisite and remaining fixture work
 
-The [read-only catalog snapshot](evidence/A17-V2-CATALOG-2026-12-11.json), observed
-at `2026-12-12T03:53:41.336766Z`, contains 24 application relations. Only
-`profiles`, `family_profiles`, `family_members` and `family_walks` exist among the
-20 export dependencies. The other 16 are absent. Do not start a qualification
-against this inventory and call its failure a client regression.
+The [deployment record](evidence/A17-SCHEMA-DEPLOYMENT-2026-12-11.md) verifies
+19 new tables, their owner/household read policies, and nine supporting indexes.
+The [post-installation catalog](evidence/A17-INSTALLED-CATALOG-2026-12-11.json)
+contains 43 application relations. All 20 export dependencies now exist; this
+supersedes the earlier 24-relation snapshot's sixteen-table gap. Ordinary clients
+have no new write privileges. All four release controls remain off and the new
+tables and account inventory were empty at the recorded observation.
 
-The [source-locked schema/RLS package](STAGING-EXPORT-SCHEMA.md) for the 16 missing
-tables and three foreign-key dependencies is now prepared and tested offline.
-It has not been applied. Review the concrete package and retake deployment-time
-preflight before any later authorized staging operation. Do not replay old
-migrations wholesale: early sources contain permissive policies and historical
-data backfills. Existing deletion-fixture tables are intentionally policy-free;
-their presence alone would not enable ordinary-client export. Every new read
-grant needs its own ownership/household policy and positive/negative tests.
-Keep all four billing/release controls off. Retake the metadata inventory after
-any schema, policy or grant change; a saved snapshot is not current authorization.
+The original source-locked package remains available for offline reproduction;
+it must not be reapplied to the installed project. Do not replay historical
+migrations or run `staging-export/sql-fixture.mjs` against a hosted database.
+That fixture replaces Auth functions and inserts synthetic Auth/session rows
+ONLY inside its local in-memory test engine.
+
+The next deliverable is a separately reviewed hosted fixture and qualification
+runner: three provider-created disposable accounts, synthetic app data with
+explicit database defaults/relationships, independent per-record expectations,
+and genuine ordinary-client sessions. Preserve actual Supabase Auth functions
+and session issuance. Capture source/project identity, before/after metadata,
+counts and allowlisted results. Never derive expected values from the exporter
+under test. Retake the live preflight before that operation; this saved snapshot
+is not continuing proof of an empty or unchanged environment.
 
 The current 20-category export is a bounded subset. The [inventory ledger](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json)
 and [review decisions](staging-export/privacy-inventory-policy.json) identify

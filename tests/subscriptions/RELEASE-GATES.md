@@ -1,15 +1,21 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
-**A-17 schema prerequisite follow-up:** [the 19-table V2 candidate](STAGING-EXPORT-SCHEMA.md)
-is assembled and tested offline with read-only owner/household policies, active-session
-checks, composite ownership constraints and atomic installation guards. The actual
-export collector is exercised against local PostgreSQL, including 1,005 memories
-across 28 capped pages. [The validation record](evidence/A17-SCHEMA-VALIDATION-2026-12-11.json)
-separates these local results from hosted and device qualification. No schema was
-applied, workflow started, account created or release control enabled. Full A-17
-and production release remain BLOCKED; A-03 and A-14 status below is unchanged.
+**A-17 hosted schema milestone — December 11, 2026:** the
+[reviewed 19-table package and nine supporting indexes](evidence/A17-SCHEMA-DEPLOYMENT-2026-12-11.md)
+are installed in Staging V2. Independent metadata checks verify all 43 application
+relations, empty new tables/account inventory, restricted grants/RLS, preserved
+authority functions and four disabled release controls. The earlier sixteen-table
+gap is closed. Genuine A/B/C exports, a signed V2 iPhone build, shared-adult and
+complete-account scope remain unqualified. Full A-17 and production release stay
+BLOCKED; A-03 and the scoped A-14 result below are unchanged. No Actions workflow
+or production operation was started for this milestone.
 
-**A-17 inventory follow-up:** [the source/V2 inventory](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json) classifies 182 source relations and all 24 observed V2 application relations. Sixteen of the 20 export dependencies are absent from V2. The [staging/iPhone packet](STAGING-EXPORT-RUNBOOK.md) is prepared offline; no hosted run or device build was launched. Profile language and guide completion now have explicit export coverage. Complete-account export, hosted actor isolation, device delivery and retention remain BLOCKED.
+The [original schema validation](evidence/A17-SCHEMA-VALIDATION-2026-12-11.json)
+and [source/privacy inventory](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json)
+remain historical snapshots. Their offline-only deployment status and missing-
+table counts are superseded by the installation record; their broader scope
+and retention gaps remain open. The [staging/iPhone runbook](STAGING-EXPORT-RUNBOOK.md)
+describes the next fixture and genuine-session requirements.
 
 **Current Staging V2 update — December 11, 2026:**
 [A-14 is qualified PASS](evidence/A14-CLOSURE-2026-12-11.md) for the defined

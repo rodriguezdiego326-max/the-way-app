@@ -19,8 +19,10 @@ export function prepareExportPacket(directory){
   }
   const plan={schemaVersion:1,projectRef:STAGING_REF,status:'PREPARED_OFFLINE_NOT_RUN',fixture:'a17-listed-records-v1',records,
    hostedSeedCreated:false,liveExecutable:false,expectedRowsAreLogical:true,
-   blockers:['sixteen_export_tables_absent_in_observed_V2','source_locked_schema_and_RLS_package_required',
-    'real_seed_defaults_and_relationships_need_independent_expectations','V2_signed_device_build_required','full_account_scope_open'],
+   schemaObservation:{status:'INSTALLED_AND_METADATA_VERIFIED',observedAtUtc:'2026-12-12T04:47:13.696283Z',
+    evidence:'tests/subscriptions/evidence/A17-SCHEMA-DEPLOYMENT-2026-12-11.json',currentAuthorization:false},
+   blockers:['fresh_hosted_preflight_before_fixture_operation','reviewed_hosted_seed_and_independent_expectations_required',
+    'genuine_ABC_sessions_required','V2_signed_device_build_required','full_account_scope_open'],
    requiredActors:['A_owned_household','B_unrelated_household','C_adult_member_not_household_owner'],
    requiredChecks:['all_20_categories','over_provider_row_cap','profile_language_and_guide','cross_account_direct_reads',
     'shared_adult_scope','partial_read_failure','signout','account_switch','source_and_project_identity',

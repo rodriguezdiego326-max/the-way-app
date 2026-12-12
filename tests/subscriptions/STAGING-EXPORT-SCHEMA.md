@@ -1,9 +1,12 @@
 # A-17 Staging V2 schema candidate — December 11, 2026
 
-Status: **prepared and tested offline; not applied to Supabase**. This is the
-schema prerequisite for the current bounded 20-category export, not a full A-17
-pass or a general staging application migration. No workflow, account, secret,
-signed build, purchase, production change or cleanup is authorized by this file.
+Status: **installed and independently inspected in Staging V2**. The
+[deployment record](evidence/A17-SCHEMA-DEPLOYMENT-2026-12-11.md) supersedes the
+original offline-only status below and records the separate nine-index addition.
+This is the schema prerequisite for the bounded 20-category export, not a full
+A-17 pass or a general staging application migration. No workflow, account,
+secret, signed build, purchase, production change or cleanup is authorized by
+this file. The original package/source lock and offline evidence remain intact.
 
 ## Scope and source identity
 
@@ -45,7 +48,8 @@ empty search path and schema-qualified names, runs as its trusted owner, revokes
 PUBLIC/anon/service execution and grants execution only to authenticated. It
 returns the caller's active identity, never another account's data. Existing
 private session functions do not gain new client grants. Keep `private` excluded
-from Data API exposed schemas; verify that setting again before deployment.
+from Data API exposed schemas; this was verified before installation and must
+be rechecked before the later fixture qualification.
 
 New policies check the authenticated actor and the authoritative session/user
 rows, including missing, crossed, revoked or ended sessions and banned/deleted
@@ -125,13 +129,12 @@ pagination, genuine user authorization, or iPhone delivery evidence.
 
 ## Next bounded milestone
 
-Prepare the separately reviewable V2 deployment and fixture operation: fresh
-metadata/aggregate preflight, exact package identity, management project binding,
-private-schema exposure check, one transaction and independent post-install
-catalog/grant verification. Do not create fixture users/passwords, seed hosted
-records or run CI as part of schema preparation. Stage the A/B/C seed/expectation
-procedure independently; application export qualification follows only after its
-own prerequisites are verified. The [iPhone runbook](STAGING-EXPORT-RUNBOOK.md),
+The controlled V2 installation and independent metadata verification are now
+complete. Prepare the hosted A/B/C fixture and independent expectation procedure
+next, preserving provider-issued users/sessions and the fixed staging target.
+The local Auth-shim fixture must never be used as a hosted seed. Application
+export qualification follows only after its own prerequisites are verified.
+The [iPhone runbook](STAGING-EXPORT-RUNBOOK.md),
 full privacy inventory/retention decisions and genuine provider/device checks
 remain required. A-03 remains BLOCKED, A-14 retains its scoped verified PASS,
 and full Stage A, Apple StoreKit and production membership release remain blocked.

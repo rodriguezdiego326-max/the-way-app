@@ -74,6 +74,11 @@ test('offline packet is reproducible, private on disk and cannot start or claim 
   assert.deepEqual(prepareExportPacket(dir),{status:'PREPARED_OFFLINE_NOT_RUN',files:3,liveExecutable:false,fullA17Pass:false});
   const plan=JSON.parse(readFileSync(join(dir,'a17-review-packet.json')));
   assert.equal(plan.hostedSeedCreated,false);assert.equal(plan.automaticWorkflow,false);
+  assert.equal(plan.schemaObservation.status,'INSTALLED_AND_METADATA_VERIFIED');
+  assert.equal(plan.schemaObservation.currentAuthorization,false);
+  assert.ok(plan.blockers.includes('reviewed_hosted_seed_and_independent_expectations_required'));
+  assert.ok(plan.blockers.includes('genuine_ABC_sessions_required'));
+  assert.ok(!plan.blockers.includes('sixteen_export_tables_absent_in_observed_V2'));
   assert.deepEqual(plan.records.map(x=>x.rows),[1024,20]);assert.equal(plan.requiredActors.length,3);
   for(const label of ['A','B']){
    const file=join(dir,'a17-'+label+'.expected.json');
