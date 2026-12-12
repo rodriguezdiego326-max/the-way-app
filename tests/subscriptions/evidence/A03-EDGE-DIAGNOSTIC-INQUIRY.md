@@ -1,19 +1,31 @@
-# Prepared Supabase inquiry — unsent
+# Supabase inquiry — submitted
 
-Status on December 11, 2026 Central: prepared in the Supabase dashboard for SOLAPATH Staging V2, with additional support project access OFF. Automatic approval review rejected submission because the continuation request did not explicitly authorize sending project identifiers and GitHub evidence links to Supabase Support. Nothing was sent. Explicit destination/payload approval is pending; see the [current readiness record](A14-READINESS-2026-12-11.md).
+Status: **SUBMITTED; provider diagnostic response pending.** The owner explicitly authorized sending the staging project ID, Run 15 timestamps, sanitized diagnostics and GitHub evidence links to Supabase Support. After submission, the dashboard displayed **“Support request sent”** and confirmed the ticket was logged for **SOLAPATH Staging V2**. The confirmation was recorded at 2026-12-12T01:01:52Z (December 11, 7:01 p.m. Central). This is the recording time, not a provider-issued ticket timestamp.
+
+The dashboard showed no ticket number or case-specific URL. Additional support project access was OFF before submission. No attachments or credentials were included. The earlier automatic approval rejection is resolved by the owner's explicit instruction and this verified submission; no alternate sending route was used.
 
 Subject: Expiration-specific diagnostic for Edge gateway JWT rejection
 
-We are qualifying the existing protected Edge Function `subscription-staging-api` on isolated project `axlfbhiedcrefyffmfvs` (SOLAPATH Staging V2), version 1, with JWT verification enabled.
+Category: APIs and client libraries. Service: Edge Functions. Severity: Low. Client selection: JavaScript, with native Node.js fetch specified in the message.
 
-A genuine Supabase-issued user bearer was accepted by Auth and this function before its original expiry. The same unmodified bearer was retained without refresh. Its expiry was 2026-12-12T00:26:43Z. After a 65-second margin, checks completed at 2026-12-12T00:27:48.682Z:
+## Submitted message
 
-- Auth: HTTP 403 with an explicit token-expired reason.
-- Edge gateway: HTTP 401; provider log `response.headers.sb_error_code` classified as `UNAUTHORIZED_ASYMMETRIC_JWT`.
-- PostgREST: HTTP 401 with `JWT expired`.
+We are qualifying subscription-staging-api on isolated project axlfbhiedcrefyffmfvs (SOLAPATH Staging V2), version 1, with JWT verification enabled. The client is Node.js native fetch, not supabase-js.
 
-The function accepted the earlier request and all 12 returned runtime source files remain unchanged. We did not rotate keys, shorten the configured JWT lifetime, refresh the bearer, alter production, invoke checkout or disable authentication controls.
+A genuine Supabase-issued user bearer was accepted by Auth and the function before its original expiry. The exact same unmodified bearer was retained without refresh. Expiry: 2026-12-12T00:26:43Z. After a 65-second margin, checks completed at 2026-12-12T00:27:48.682Z:
+- Auth: HTTP 403, explicit token-expired reason.
+- Edge gateway: HTTP 401; response.headers.sb_error_code in provider logs: UNAUTHORIZED_ASYMMETRIC_JWT.
+- PostgREST: HTTP 401, JWT expired.
 
-The documented gateway code identifies general asymmetric-JWT validation failure. We require trusted evidence distinguishing expiration from signature, issuer, key-selection or other validation failures. Please confirm whether the expiry-specific cause can be recovered for this existing request window, or identify a supported diagnostic field/log or configuration that preserves it without exposing credentials or disabling gateway JWT verification.
+The function accepted the earlier request; all 12 returned runtime files are unchanged. No key rotation, lifetime reduction, token refresh, checkout, production change or authentication weakening occurred.
 
-[Workflow and sanitized receipt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48897827768/artifacts/16585982139). No raw bearer, password, refresh token, API secret or private user data is included. Qualification remains blocked while this cause is unverified.
+The documented gateway code denotes general asymmetric-JWT validation failure. We need trusted evidence distinguishing expiration from signature, issuer, key-selection or other failures. Can you recover the expiry-specific cause for this existing request window, or identify a supported diagnostic field/log or configuration that preserves it without exposing credentials or disabling gateway JWT verification?
+
+Request window: 2026-12-11T23:26:40Z to 2026-12-12T00:28:10Z. Original sanitized evidence: https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48897827768/artifacts/16585982139
+Review: https://github.com/rodriguezdiego326-max/the-way-app/blob/eb276dde7f415ffa0c374ea9b51b8a7c9ae9df6c/tests/subscriptions/evidence/A03-EXPIRY-RUN15-REVIEW.md
+
+No credentials, bearer, refresh token, raw provider responses or private user data are included. Qualification remains blocked. Additional project access has not been granted; please advise if specific access is required.
+
+## Qualification disposition
+
+A-03 remains BLOCKED pending trusted expiry-specific Edge evidence. A-14 and production release remain BLOCKED. This correspondence does not authorize another workflow, grant support access, change production or establish a qualification PASS. [Run 15 evidence review](A03-EXPIRY-RUN15-REVIEW.md).
