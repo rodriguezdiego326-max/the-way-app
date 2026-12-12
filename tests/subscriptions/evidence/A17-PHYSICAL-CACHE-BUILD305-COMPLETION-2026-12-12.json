@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "status": "SIGNED_BUILD_COMPLETED_AND_INDEPENDENTLY_CHECKED",
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "branch": "codex/a17-device-cache-check",
+  "workflow": "solapath-ios-staging-export",
+  "codemagicBuildId": "6b1ddb2cdbc5e1154479747c",
+  "codemagicBuildUrl": "https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1ddb2cdbc5e1154479747c",
+  "approvedSignedRuns": 1,
+  "submittedSignedRuns": 1,
+  "appleUploadPerformed": false,
+  "testFlightDeliveryPerformed": false,
+  "configurationSha256": "197aa3515415a107f0cecda6f6dcd22620abd973591965092f4b1b02d6d82a73",
+  "independentWebManifestSha256": "240b51fd1007d784a3499c2d9da2d1c30fe71a4b4f4ff1c684d237da850e88ce",
+  "buildNumber": 305,
+  "version": "0.3.1",
+  "buildDurationSeconds": 131,
+  "buildStartedCentral": "2026-12-12 17:39 CST (minute precision from UI)",
+  "approvalConsumed": true,
+  "ci": {
+    "nodeChecks": 89,
+    "pythonCheckSets": [
+      11,
+      5
+    ],
+    "typecheck": "PASS",
+    "lintErrors": 0,
+    "lintWarnings": 7,
+    "warningsWerePreexisting": true,
+    "signedIpaVerification": "PASS"
+  },
+  "downloadedIpaSha256": "969b7474c8f27e14b8e866a584e43e6ed5260a4eb636e8d67d3df4214a8a7a14",
+  "downloadedIpaBytes": 7910921,
+  "packagedWebFilesMatched": 7,
+  "reviewedSourceInputHashesMatched": 21,
+  "deviceQualified": false,
+  "fullA17Pass": false,
+  "releaseReady": false
+}

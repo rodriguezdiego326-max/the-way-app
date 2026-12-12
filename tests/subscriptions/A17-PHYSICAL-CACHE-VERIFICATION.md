@@ -44,13 +44,26 @@ This run demonstrates that a fresh simulator completed the verification. It does
 
 The raw receipt, selection receipt, independent verification summary and selected job-log lines are retained under `evidence/A17-PHYSICAL-CACHE-FRESH-SIMULATOR-*`. The payload covered 50 categories, 1,005 push registrations and 1,005 deliveries. The intentional cleanup-failure case correctly retained one temporary source until its retry removed it; the receipt records both outcomes. Unrelated files, the nested directory and saved copies survived. Hosted sessions started: zero. Apple uploads: zero. Physical-device verification, full A-17 and release readiness remain false.
 
-## Next execution
+## Signed staging Build 305 verified
 
-The owner explicitly approved **one signed staging build at `ac7e1f5`**. This approval covers the existing manual `solapath-ios-staging-export` workflow, which exports an IPA only; Apple upload and owner-only TestFlight delivery are separate actions. The earlier approval rejection is resolved by this fresh instruction. The new approval is unconsumed: no signing run has started.
+The owner explicitly approved **one signed staging build at `ac7e1f5`**. The approved `solapath-ios-staging-export` workflow completed as version **0.3.1, Build 305** in **2 minutes 11 seconds**, beginning at 5:39 p.m. Central on December 12, 2026. This single-build approval is consumed. No second signing run was submitted.
 
 The prepared configuration is pinned to the exact candidate. Its active staging publishable key and three existing synthetic actor IDs match verified signed Build 296. A read-only staging check confirmed the three actors still exist. The independent web build using this actual public configuration passed all 21 reviewed input comparisons and seven asset hashes, with manifest SHA-256 `240b51fd1007d784a3499c2d9da2d1c30fe71a4b4f4ff1c684d237da850e88ce`. This is separate from the simulator's synthetic-key manifest. Public configuration SHA-256: `197aa3515415a107f0cecda6f6dcd22620abd973591965092f4b1b02d6d82a73`.
 
-Codemagic's app page returned HTTP 200 but displayed only a blank page and its support widget, both initially and after one reload. No build controls or sign-in prompt appeared. No build was submitted, and no additional automatic retry was made. Available-plugin discovery returned no Codemagic connector. The page remains available for a later continuation; the one-build approval remains valid. The current blocker and prepared-input evidence are recorded in `evidence/A17-PHYSICAL-CACHE-SIGNING-PREPARED-2026-12-12.json`.
+The earlier direct app URL displayed a blank page. On continuation, the main Codemagic page and its **Return to app** link opened the signed-in Applications dashboard. The exact branch and reviewed commit were selected there. The retained preparation record describes the earlier blocked state; it is superseded by this completed run.
+
+- [Successful signed build](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1ddb2cdbc5e1154479747c).
+- CI: 89 selected Node checks, Python sets of 11 and five checks, TypeScript, and lint passed. Lint retained seven existing warnings and zero errors. These repeat relevant checks; they are not added to the earlier distinct test totals.
+- CI verified the Apple signing chain, signer/profile match, entitlement limits, source/resource hashes, staging identity, internal-only local export and build-number freshness.
+- Downloaded IPA: **7,910,921 bytes**, SHA-256 `969b7474c8f27e14b8e866a584e43e6ed5260a4eb636e8d67d3df4214a8a7a14`, matching the CI receipt exactly.
+- Raw receipt SHA-256: `283135573573856ee488168f86d850479cdd40d3a897161d23dcd991503a62e2`. Downloaded receipt ZIP SHA-256: `57dff856570e2d052e219164c685cbc34e5982b722a7b893b4dff5e4e076e690`.
+- Independent local inspection matched all seven packaged web files to the separate build and verified all 21 reviewed source input hashes, native configuration, permitted capabilities, privacy declarations, staging identity and distribution-profile identity/validity. OpenSSL verified the profile's CMS content signature. Apple signature trust was verified in the Mac CI run and was not repeated on the Linux host.
+
+The raw receipt, independent inspection and completion record are retained under `evidence/A17-PHYSICAL-CACHE-BUILD305-*`. The workflow's Publishing stage stored its artifacts only. **No Apple upload, TestFlight assignment or physical installation occurred.**
+
+## Next execution
+
+The next milestone is owner-only TestFlight delivery of this exact verified Build 305 IPA, followed by the physical-iPhone cleanup observations. Delivery approval is separate from the consumed signing approval. Preserve the signed package and its hash; do not rebuild it for delivery.
 
 After delivery and installation, leave Staging signed out. Select **Prepare resume check**, go to the Home Screen and return without closing. Select **Prepare restart check**, close Staging in the app switcher and reopen. Select **Save check report**, return the saved report, and select **Finish check**. Correlate the returned report with the verified signed build and the owner's iPhone observations; the report is not a cryptographic device attestation.
 
