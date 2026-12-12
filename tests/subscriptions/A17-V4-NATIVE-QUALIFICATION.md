@@ -1,6 +1,6 @@
 # A-17 v4 native integration verification — December 12, 2026
 
-The v4 staging integration, unsigned simulator qualification and signed internal Build 299 passed at `68c6aca610e4ccddbb2ac6fe9d92e4e25168683e`. The exact signed IPA is now accepted by Apple and available as Build 299 to the existing one-person internal TestFlight owner group. Build 299 installation has not yet been reported; Build 296 remains the last confirmed installed staging candidate. This milestone does not establish physical-iPhone qualification or full A-17 release readiness.
+The v4 staging integration, unsigned simulator qualification and signed internal Build 299 passed at `68c6aca610e4ccddbb2ac6fe9d92e4e25168683e`. The exact signed IPA is now accepted by Apple and available as Build 299 to the existing one-person internal TestFlight owner group. The owner reports “299 installed.” Physical-device checks and returned JSON validation are now pending; the installation report alone does not qualify the device. This milestone does not establish physical-iPhone qualification or full A-17 release readiness.
 
 ## Verified results
 
@@ -61,4 +61,4 @@ All 31 completion and delivery checks passed locally and again in CI; repetition
 
 The temporary delivery workflows, helper scripts and encrypted transport package have been removed from the branch tip, restoring the original Codemagic configuration byte for byte. Approved ciphertext remains in Git history. Main, the runnable candidate branch, production and database state were not changed by delivery.
 
-Install **SOLAPATH Staging 0.3.1 (299)** from the existing owner's TestFlight invitation. Confirm the installed build before testing EN/ES export, exact 50-category JSON contents, account isolation, share completion/cancellation, retry and sign-out/relaunch behavior. Native cache inspection, A-03 expiration attribution, A-17 retention closure and Apple purchase readiness retain their separate evidence requirements. Delivery does not establish physical-device qualification or release readiness.
+The owner confirmed **SOLAPATH Staging 299 installed**. Begin with account A in English: Request Data Export, wait for Export ready, then Download JSON File and Save to Files. Retain the returned JSON for independent 50-category validation. EN/ES behavior, account isolation, share completion/cancellation, retry and sign-out/relaunch checks remain pending. Native cache inspection, A-03 expiration attribution, A-17 retention closure and Apple purchase readiness retain their separate evidence requirements. Delivery does not establish physical-device qualification or release readiness.

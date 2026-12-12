@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "status": "OWNER_REPORTED_INSTALLED_DEVICE_CHECKS_PENDING",
+  "reportedOn": "2026-12-12",
+  "timezone": "America/Chicago",
+  "buildNumber": 299,
+  "bundleId": "com.rfgforge.solapath.staging",
+  "sourceCommit": "68c6aca610e4ccddbb2ac6fe9d92e4e25168683e",
+  "installationEvidence": {
+    "type": "owner_report",
+    "message": "299 installed",
+    "independentlyObservedOnDevice": false
+  },
+  "manualChecks": {
+    "englishAccountAExport": "PENDING",
+    "spanishExport": "PENDING",
+    "accountIsolation": "PENDING",
+    "shareCancellationAndRetry": "PENDING",
+    "signOutAndRelaunch": "PENDING"
+  },
+  "returnedJsonValidation": "PENDING",
+  "physicalCacheInspection": "PENDING",
+  "deviceQualified": false,
+  "fullA17Pass": false,
+  "releaseReady": false
+}
