@@ -1,0 +1,426 @@
+{
+  "schemaVersion": 1,
+  "purpose": "a17_readonly_staging_schema_candidate",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "baseCommit": "9ba32e56ddc1c1e072dee5b6f9b6e1755ace98d1",
+  "exportTables": [
+    "memories",
+    "prayers",
+    "walk_reflections",
+    "ask_conversations",
+    "ask_messages",
+    "family_prayers",
+    "reach_people",
+    "reach_conversations",
+    "sermon_notes",
+    "legacy_events",
+    "legacy_life_seasons",
+    "legacy_letters",
+    "legacy_milestones",
+    "legacy_testimony",
+    "legacy_scripture_refs",
+    "legacy_year_reviews"
+  ],
+  "dependencyTables": [
+    "walks",
+    "church_profiles",
+    "sermons"
+  ],
+  "sourceInputs": [
+    {
+      "path": "scripts/assemble-deletion-extension.mjs",
+      "sha256": "3d0c0a8dced14c1d2903036432cf2d981a461562869962b73bcd7c261b8a61a3"
+    },
+    {
+      "path": "scripts/assemble-subscription-staging-bootstrap.mjs",
+      "sha256": "491d08884c4793d32e5712f026ac6a79b5b8f1e5ffd7840b79dd158a757a31c1"
+    },
+    {
+      "path": "tests/subscriptions/deletion-extension-source.json",
+      "sha256": "d04562391b9c632f2ab7d5d7f1f63294768e84cd2533d139c780d032eb3e5923"
+    },
+    {
+      "path": "tests/subscriptions/staging-bootstrap-source.json",
+      "sha256": "63dd3e1d9afe811e969329e80b850ad5477ee83b4bb94f66af01c3334fc66f98"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/catalog-query.sql",
+      "sha256": "c8e0a66c5a689138555bfdb9a7a92b684ff1c2218411c5d0f74c465604774da9"
+    },
+    {
+      "path": "tests/subscriptions/evidence/A17-V2-CATALOG-2026-12-11.json",
+      "sha256": "41b3fd8511b0999e52f0a0868273f020f38b11d49b00fb43f171a21c771481cd"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/schema-access.sql",
+      "sha256": "7b5ae570cc264d3e8db9881fb8ebf26b1d83cdcf686020e6120faea7bb03cccd"
+    }
+  ],
+  "deletionPackageSha256": "cc07501a4f241100ad4b5a1afe8634faf4177f496ff63b2c63a29b87f02db12e",
+  "familySource": {
+    "path": "supabase/migrations/20260818042340_phase4_family_schema.sql",
+    "sha256": "d7f35750a1b960653cde359c969a7b1c991d2c88341ce5068a92c6c03b619e0f"
+  },
+  "selectedDdl": [
+    {
+      "table": "walks",
+      "sha256": "08730fe08eb021e9f38c1b50c9de3a6d1de821c92a701909279a381ac3a276c9"
+    },
+    {
+      "table": "walk_reflections",
+      "sha256": "1ed93f82abf2330a11aa6d8ede46823033e44725a9e08187128abb256f135d36"
+    },
+    {
+      "table": "prayers",
+      "sha256": "e74c59a7599bd99074d1dbf187082626828d7b4c5bee9168b3ce23b40d6526c5"
+    },
+    {
+      "table": "ask_conversations",
+      "sha256": "2ae3dd0beb8516cd04813058ddeae25932d225421623141ba62c913a2120c544"
+    },
+    {
+      "table": "ask_messages",
+      "sha256": "3743aca82eb67795ee6e62202b206006345f5b9bb5c0ce00edfc56c636682fa5"
+    },
+    {
+      "table": "memories",
+      "sha256": "1b032060466cbc0cf9cbf7ebc4d9a55dd458adadb528d4c1bd7df5cd3157d55c"
+    },
+    {
+      "table": "memories",
+      "sha256": "cf053a00373781181fb9dae6ab3d16a7016c85ae03f40d014efb6cb53e89d4e3"
+    },
+    {
+      "table": "memories",
+      "sha256": "d14342589c6e95954e1e71213f5e922e8681897a22e7792bb6da0d24a33bc721"
+    },
+    {
+      "table": "memories",
+      "sha256": "88f2d02d7d9b82e892ac97a082e2d56c7061649a9b388a8478e31da960a6a108"
+    },
+    {
+      "table": "memories",
+      "sha256": "a7ffde2537b8b3b8068be7864070ce30c09bfa2aa687825a8cdccce4c4534e1c"
+    },
+    {
+      "table": "memories",
+      "sha256": "21f4d134b79016b0d9560a846bdd9491e212e9c51f848d8aa8099b3a9acf6fd8"
+    },
+    {
+      "table": "memories",
+      "sha256": "bfc8ac8ab6e671147ab30ab31f184886d85cdc0acd6807ada53abf06978baab8"
+    },
+    {
+      "table": "memories",
+      "sha256": "3766989502a4a9355b35a960dd90f1042d7688baf7768de874f29a6af1ff87fc"
+    },
+    {
+      "table": "memories",
+      "sha256": "efd9a515e6abcabb377b1b350fd380cbca064de16d5bbdf44748af3d23b2d639"
+    },
+    {
+      "table": "reach_people",
+      "sha256": "0a61f873d0bac634234ad5a201373e5b77dc762dfc6cf502d40b56777c9df209"
+    },
+    {
+      "table": "reach_conversations",
+      "sha256": "174887b7f6945a061ff5471c51573502c833e41a5dde25f5cc2707c5f7af1866"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "689f2da83e560d2f9222980a55c80691e16a1b3b8be4c9da77d0b753f5e64f1a"
+    },
+    {
+      "table": "sermons",
+      "sha256": "3bf4c03f6a8430f6b3f847f1bc5b5aab179d8ecacb4dcb206b26897072aca245"
+    },
+    {
+      "table": "sermon_notes",
+      "sha256": "29dcabeafdbdbc1cccba9f82a7eb30f3baa61f175441e4dd4e842e89f1b56b68"
+    },
+    {
+      "table": "legacy_events",
+      "sha256": "874961fc3805f588ca2eee7db74a78bad2b53b0660bd995958384d20855f0287"
+    },
+    {
+      "table": "legacy_life_seasons",
+      "sha256": "7a6b9e98cf23d46451011bdc306ecb0fab4cf84fb9ed5538a51fa997050260d3"
+    },
+    {
+      "table": "legacy_letters",
+      "sha256": "367f1e45058598a260944b254fb6628010699f1eccd08501dbed40032a58952b"
+    },
+    {
+      "table": "legacy_milestones",
+      "sha256": "44935401f550fcfb532fc7253ee848b2b1c48c7090019f66581fdb7cc56ce317"
+    },
+    {
+      "table": "legacy_testimony",
+      "sha256": "07b8e28e6c2d38fbdafbf356ce947b8478a30e1ae7862e2770c364c4346af57c"
+    },
+    {
+      "table": "legacy_scripture_refs",
+      "sha256": "625b668e53bc9ccea81bf769f5691cf7b3fd5377150a487f59cc877a2a236e2d"
+    },
+    {
+      "table": "legacy_year_reviews",
+      "sha256": "a03c7a25b232553b2437c5d7b554d144c6d1ce5d618e0857e856c5855e5dd4c2"
+    },
+    {
+      "table": "prayers",
+      "sha256": "9ddb55c15b21c89572086ddba00127493b8072a275f11780028bab21233ae0ad"
+    },
+    {
+      "table": "prayers",
+      "sha256": "3e66fcac50741356d8dea18eba77dc2dbe70e4b640ff95d533089a21b7f35cb8"
+    },
+    {
+      "table": "prayers",
+      "sha256": "c663775271bf6e8893833ef79ba7e5960aafe65602dfd84260259b4e777087b9"
+    },
+    {
+      "table": "walks",
+      "sha256": "f1d831d6c5f1a4907f48c0f072dfcf4d56e953128ac3b033e53fee75ce3a2875"
+    },
+    {
+      "table": "walks",
+      "sha256": "15a669df0412b6ef9e6456139e5ddb60cb27a0c38eb246b94973a09af4d6e7f5"
+    },
+    {
+      "table": "walks",
+      "sha256": "fd19ed8c56fe2971707ef6ef3b30a76b1eaf871e9445ea11f63190c6237038e0"
+    },
+    {
+      "table": "walk_reflections",
+      "sha256": "a307bd099b0f5f90db26779a4c7245c304b6640733987b8b510db697a7dbb720"
+    },
+    {
+      "table": "walk_reflections",
+      "sha256": "7f427cc4e7fd096a59514ca3539561be6cb8b414d9e5a4e911553e5d74572ebb"
+    },
+    {
+      "table": "walk_reflections",
+      "sha256": "ebc1caba7aa9c2bcdea06e78a6a58aaacc5c10798bd59162cce33814ef813b6a"
+    },
+    {
+      "table": "memories",
+      "sha256": "47f706dd600e913158c94d68ccd2c82a237cd4f8801bf390d98fcda724302a5e"
+    },
+    {
+      "table": "memories",
+      "sha256": "fd991f974b0291cf3394e8d6adfc9e97369986f63a2f8cbdaf2df09bc51f9ef6"
+    },
+    {
+      "table": "memories",
+      "sha256": "e0b26e41ca6b88d8d307296c9476c77dcea008c82456526b7cd97ec4c7b08d4f"
+    },
+    {
+      "table": "ask_conversations",
+      "sha256": "71674b49538105921e35c78da1ddef899eb9b81d82265023e6e114a5c8a830fe"
+    },
+    {
+      "table": "ask_conversations",
+      "sha256": "0d5419d85699b45df004af72dd1cd7fcbbeff931a95b8176a6c9d35f562213db"
+    },
+    {
+      "table": "ask_conversations",
+      "sha256": "699538d73e7cf8f1acd1bb44d59a16d4a7b413b926de2a23241e8ba45d1fbaa2"
+    },
+    {
+      "table": "ask_messages",
+      "sha256": "1626750c5340e0efcbd5999d4be62b3121857191ec25b76b0b61c480ff540444"
+    },
+    {
+      "table": "ask_messages",
+      "sha256": "4f3197b6437b94765e2b9a06694ab34d76f628ec50271860bbbfd2776acfc527"
+    },
+    {
+      "table": "ask_messages",
+      "sha256": "b1a9334110103a5df0b38f4fc0ad224cb3e8dc489a82a1d3ff0d90841b16cf80"
+    },
+    {
+      "table": "reach_people",
+      "sha256": "30a033a2c54e34fefb482cb7cf211ae38ff3a50fa34587d8aa6dd233b29655ce"
+    },
+    {
+      "table": "reach_people",
+      "sha256": "abb18e1d1120eb296515437792e2b13b3ed8a2d57bf401b11c409c4f4a41c161"
+    },
+    {
+      "table": "reach_people",
+      "sha256": "d360453012d530f0b2abaa761d1846cb07bc3026afd5ddf41786ede7edaa725a"
+    },
+    {
+      "table": "reach_conversations",
+      "sha256": "72be632899875705ad78a73270622cb3c331e0cd8094a943f02e8703178bfbb9"
+    },
+    {
+      "table": "reach_conversations",
+      "sha256": "11881bc4a3a2559448093fa39c7fe4815e30f7e3bc085f3cc6c1addf1f32b5f4"
+    },
+    {
+      "table": "reach_conversations",
+      "sha256": "d77d91135a6f70877e26428e59c26af44066abe7f56c249bd7f3923edd366889"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "97693b28bcf25d34437ce497cea08e4e9d3a9fad23962193856876790b04e0eb"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "6715f4c27860f6de1a008293bb48898411b863ac144ca0e341d095ac3bfe8936"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "0d5eea1e1c0f3304bb413432175b214454ec36fdb8b9e243b414ff0693220483"
+    },
+    {
+      "table": "sermons",
+      "sha256": "12745fcf179f04f8959a08101ac13729066dcc7696409ae0b215153f3299043e"
+    },
+    {
+      "table": "sermons",
+      "sha256": "2c29b3645efb3c41efc47520821292c0059dc4cb6184aa7a0ad2bad954feb192"
+    },
+    {
+      "table": "sermons",
+      "sha256": "7d6a2d5eea25ed21f196a3afb37b83f86e232f1e930c9929d1dd81901205085e"
+    },
+    {
+      "table": "prayers",
+      "sha256": "3bef8ce571f30f631fdf48c29214f9a5da024dcb557b649196df7ae937c011f3"
+    },
+    {
+      "table": "ask_conversations",
+      "sha256": "2315d0c059aa86b0d7f04e57b028c72f1953febd9574c1d9225ccfdb570216ff"
+    },
+    {
+      "table": "ask_messages",
+      "sha256": "4442f2589724e95d4f2275c6cdfdaab488e59e990f1c9ddbf103976cf259a3b6"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "35f7c3ec35ab4693f665c8cb499b3ba2b30388e4705d9b0dde2fb4ec539744fb"
+    },
+    {
+      "table": "memories",
+      "sha256": "f77153ca83fe796ee1529f7bb2624266f2e111b2ca37f124e2aadbb012d58ab0"
+    },
+    {
+      "table": "walks",
+      "sha256": "01e33e44243cf9e1f905d897205f9eaadc43b00547834eb1fbe26dbb0c93dadd"
+    },
+    {
+      "table": "walk_reflections",
+      "sha256": "977e5572af6109c54d7d1fa30abb373a7232b6f2a60c8868d9f319e35f2cee78"
+    },
+    {
+      "table": "reach_conversations",
+      "sha256": "0343e91455d3ec196e523e45ddff172b99ce547e5d50dd91cee366f56889138a"
+    },
+    {
+      "table": "reach_people",
+      "sha256": "d86d51849f713b0e46eafd38b085ce3bf5d2c8167343334de27df04929eefaf6"
+    },
+    {
+      "table": "sermons",
+      "sha256": "c4ceeccfa994051b9a1fdacdc131efa162b50690113280089fd60beb9c0f2629"
+    },
+    {
+      "table": "legacy_events",
+      "sha256": "950d7ca64f605a312f43031ab15d63db2a4bc06b5dd0b7a7aa6db3bbe121e6ac"
+    },
+    {
+      "table": "legacy_events",
+      "sha256": "110b1d8abe9beef2046e06406ee57a3866d2d0151f1a54a9ab54e4f4ecf2b3ef"
+    },
+    {
+      "table": "ask_conversations",
+      "sha256": "629711104d5104e6b4d85192769c148e052d975dfda53f65ab9ee85331365756"
+    },
+    {
+      "table": "ask_messages",
+      "sha256": "9358ba865fee9b719fbe34c59ff82b1f6dc9cbf479e42c23b7325d9d9e55965f"
+    },
+    {
+      "table": "walk_reflections",
+      "sha256": "811efb9592891058b506d71104a1aa448acc85494b5df1b16d5f02357cfd69cc"
+    },
+    {
+      "table": "walks",
+      "sha256": "28d839e55d7c698a5d60afec704afb4f782ca25822dce9c190bbfc98eb85b7d1"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "014ddeb6dc7cec6fa61801780812fed068017275957282fc78c1ba01c15be37d"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "fd952529ff140d876440ddcd3dcae1ef29d7c5b2e5c3980fa61c4e1884eaeda3"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "872aa3818a86daed657dff4b41463f1a6ff96f9fe6e5979beb21fce24d1db4de"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "7c0af7ea5ac8d572e04c76f407298f08a505e13d664ac312074756211f8f237d"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "2b0c2ed2d08dff3880133437dac37f54e0854b93df28f43b80598f2855bb19f5"
+    },
+    {
+      "table": "church_profiles",
+      "sha256": "fccfe208ac6b965e1e09282db8f8d4f650187bd7962d5903c2c5c95c9a2556df"
+    },
+    {
+      "table": "family_prayers",
+      "sha256": "a09289086b118844b753908727e2bbd876f86517255350c60ff4f01869ffcfe1"
+    }
+  ],
+  "authorityFunctions": [
+    {
+      "owner": "postgres",
+      "language": "sql",
+      "signature": "billing_candidate.check_active_session(uuid,uuid)",
+      "volatility": "s",
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "anonymous_execute": false,
+      "authenticated_execute": false,
+      "body_sha256": "d911d2d876ef04d1bb3f491d86c6e4d54f6f487ac36652f8853ef0e9cc731875"
+    },
+    {
+      "owner": "postgres",
+      "language": "plpgsql",
+      "signature": "private.billing_require_active_actor()",
+      "volatility": "s",
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": false,
+      "security_definer": true,
+      "anonymous_execute": false,
+      "authenticated_execute": false,
+      "body_sha256": "3458722adf1aa954699b3dd37ea2c3ee04421ef6aa033523eae9e9060312e020"
+    },
+    {
+      "owner": "postgres",
+      "language": "sql",
+      "signature": "private.is_family_account_member(uuid)",
+      "volatility": "s",
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": false,
+      "security_definer": true,
+      "anonymous_execute": false,
+      "authenticated_execute": true,
+      "body_sha256": "5f41c407cbc99c691b4488cba7b9cda88713a4faa29173c6ed7ac18906e3053e"
+    }
+  ]
+}

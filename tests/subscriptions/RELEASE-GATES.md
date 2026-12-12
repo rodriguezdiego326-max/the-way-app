@@ -1,5 +1,14 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**A-17 schema prerequisite follow-up:** [the 19-table V2 candidate](STAGING-EXPORT-SCHEMA.md)
+is assembled and tested offline with read-only owner/household policies, active-session
+checks, composite ownership constraints and atomic installation guards. The actual
+export collector is exercised against local PostgreSQL, including 1,005 memories
+across 28 capped pages. [The validation record](evidence/A17-SCHEMA-VALIDATION-2026-12-11.json)
+separates these local results from hosted and device qualification. No schema was
+applied, workflow started, account created or release control enabled. Full A-17
+and production release remain BLOCKED; A-03 and A-14 status below is unchanged.
+
 **A-17 inventory follow-up:** [the source/V2 inventory](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json) classifies 182 source relations and all 24 observed V2 application relations. Sixteen of the 20 export dependencies are absent from V2. The [staging/iPhone packet](STAGING-EXPORT-RUNBOOK.md) is prepared offline; no hosted run or device build was launched. Profile language and guide completion now have explicit export coverage. Complete-account export, hosted actor isolation, device delivery and retention remain BLOCKED.
 
 **Current Staging V2 update — December 11, 2026:**

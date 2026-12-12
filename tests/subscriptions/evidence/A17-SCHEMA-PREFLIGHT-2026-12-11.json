@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "mode": "read_only_metadata_and_aggregate_counts",
+  "catalogObservedAtUtc": "2026-12-12T04:16:41.700241+00:00",
+  "catalogMatchesPreviousSnapshot": true,
+  "catalogSource": "tests/subscriptions/evidence/A17-V2-CATALOG-2026-12-11.json",
+  "readiness": {
+    "counts": {
+      "users": 0,
+      "profiles": 0,
+      "sessions": 0,
+      "households": 0
+    },
+    "controls": {
+      "grace": false,
+      "billing": false,
+      "binding": false,
+      "features": false
+    },
+    "functions": [
+      {
+        "owner": "postgres",
+        "language": "sql",
+        "signature": "billing_candidate.check_active_session(uuid,uuid)",
+        "volatility": "s",
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "service_execute": true,
+        "security_definer": true,
+        "anonymous_execute": false,
+        "authenticated_execute": false,
+        "body_sha256": "d911d2d876ef04d1bb3f491d86c6e4d54f6f487ac36652f8853ef0e9cc731875"
+      },
+      {
+        "owner": "postgres",
+        "language": "plpgsql",
+        "signature": "private.billing_require_active_actor()",
+        "volatility": "s",
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "service_execute": false,
+        "security_definer": true,
+        "anonymous_execute": false,
+        "authenticated_execute": false,
+        "body_sha256": "3458722adf1aa954699b3dd37ea2c3ee04421ef6aa033523eae9e9060312e020"
+      },
+      {
+        "owner": "postgres",
+        "language": "sql",
+        "signature": "private.is_family_account_member(uuid)",
+        "volatility": "s",
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "service_execute": false,
+        "security_definer": true,
+        "anonymous_execute": false,
+        "authenticated_execute": true,
+        "body_sha256": "5f41c407cbc99c691b4488cba7b9cda88713a4faa29173c6ed7ac18906e3053e"
+      }
+    ],
+    "cron_present": false,
+    "observed_at_utc": "2026-12-12T04:16:42.18933+00:00",
+    "custom_auth_profile_triggers": 0
+  }
+}

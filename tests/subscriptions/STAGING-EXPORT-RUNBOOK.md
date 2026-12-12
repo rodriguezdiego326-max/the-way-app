@@ -13,8 +13,10 @@ at `2026-12-12T03:53:41.336766Z`, contains 24 application relations. Only
 20 export dependencies. The other 16 are absent. Do not start a qualification
 against this inventory and call its failure a client regression.
 
-Before execution, assemble and review a source-locked staging schema/RLS package
-for the missing tables and their foreign-key dependencies. Do not replay old
+The [source-locked schema/RLS package](STAGING-EXPORT-SCHEMA.md) for the 16 missing
+tables and three foreign-key dependencies is now prepared and tested offline.
+It has not been applied. Review the concrete package and retake deployment-time
+preflight before any later authorized staging operation. Do not replay old
 migrations wholesale: early sources contain permissive policies and historical
 data backfills. Existing deletion-fixture tables are intentionally policy-free;
 their presence alone would not enable ordinary-client export. Every new read
