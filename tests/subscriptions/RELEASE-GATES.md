@@ -1,5 +1,13 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**Current Staging V2 update — December 11, 2026:**
+[A-14 Run 16](evidence/A14-RUN16-QUALIFICATION.md) passed genuine negative role/MFA
+checks, original-receipt validation and independent inventory. Its artifact
+blocker is resolved; disposable-resource cleanup remains unverified. A-03 awaits
+Supabase's expiration-specific Edge diagnostic. Full current-V2 Stage A and
+production release remain blocked. The older staging project and 7/37 total
+below are historical and do not qualify the rebuilt environment.
+
 **Status: locked internal Build 281; focused device recovery, bounded staging database qualification, the restored contained Build 220 security suite, and staging API version 2's six anonymous checks have passed. [Run 48501068830](evidence/STAGING-AUTH-RUN-48501068830/receipt.json) passed all 33 ordinary authentication checks, including MFA and current-session sign-out. Seven of the 37 hosted scenarios have passed, including the four [authenticated deletion checks](evidence/HOSTED-DELETION-2026-12-10.md). Public subscriptions remain locked.**
 
 Work on codex/ios-subscription-release-integration prepares and validates the candidate. It does not activate production billing, premium enforcement, commercial content restrictions, a worker schedule, or an Apple production receiver URL. Both native checkout compile flags remain false. Preserve existing customer access while these gates remain open.

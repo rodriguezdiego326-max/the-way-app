@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "scope": "genuine_a14_negative_boundaries",
+  "runId": "48916192693",
+  "sourceCommit": "68f53184f130a122d7ffdceb47a8a69cf4f00c21",
+  "runAttempt": 1,
+  "status": "client_checks_passed_pending_inventory",
+  "code": null,
+  "cases": [
+    {
+      "name": "applicant_identity_aal1",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_registry_role",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_disabled_aal1",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_owned_membership",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_pending_request",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_identity_aal1",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_registry_role",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_disabled_aal1",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_owned_membership",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_pending_request",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_list_aal1_denied",
+      "pass": true,
+      "httpStatus": 403,
+      "reason": "matched",
+      "providerCode": "app_owner_required"
+    },
+    {
+      "name": "applicant_review_aal1_denied",
+      "pass": true,
+      "httpStatus": 403,
+      "reason": "matched",
+      "providerCode": "app_owner_required"
+    },
+    {
+      "name": "reviewer_list_aal1_denied",
+      "pass": true,
+      "httpStatus": 403,
+      "reason": "matched",
+      "providerCode": "mfa_required"
+    },
+    {
+      "name": "reviewer_review_aal1_denied",
+      "pass": true,
+      "httpStatus": 403,
+      "reason": "matched",
+      "providerCode": "mfa_required"
+    },
+    {
+      "name": "applicant_real_totp_aal2",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_disabled_aal2",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_real_totp_aal2",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_disabled_aal2",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_list_aal2_denied",
+      "pass": true,
+      "httpStatus": 403,
+      "reason": "matched",
+      "providerCode": "app_owner_required"
+    },
+    {
+      "name": "applicant_review_aal2_denied",
+      "pass": true,
+      "httpStatus": 403,
+      "reason": "matched",
+      "providerCode": "app_owner_required"
+    },
+    {
+      "name": "reviewer_retained_aal1_list_denied",
+      "pass": true,
+      "httpStatus": 403,
+      "reason": "matched",
+      "providerCode": "mfa_required"
+    },
+    {
+      "name": "reviewer_retained_aal1_review_denied",
+      "pass": true,
+      "httpStatus": 403,
+      "reason": "matched",
+      "providerCode": "mfa_required"
+    },
+    {
+      "name": "reviewer_aal2_pending_list",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_self_approval_false",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_independent_false",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_independent_null",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_still_pending",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_still_pending",
+      "pass": true,
+      "httpStatus": 200,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "applicant_local_signout",
+      "pass": true,
+      "httpStatus": 204,
+      "reason": "matched",
+      "providerCode": null
+    },
+    {
+      "name": "reviewer_local_signout",
+      "pass": true,
+      "httpStatus": 204,
+      "reason": "matched",
+      "providerCode": null
+    }
+  ],
+  "clientBoundaryChecksPassed": true,
+  "fullA14Qualified": false,
+  "fullStageAQualified": false,
+  "productionReleaseReady": false,
+  "independentInventoryRequired": true,
+  "dashboardUserCleanupRequired": true,
+  "cleanupVerified": false,
+  "checkedAtUtc": "2026-12-12T01:58:34.496Z"
+}

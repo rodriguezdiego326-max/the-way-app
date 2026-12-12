@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "reviewedAtUtc": "2026-12-12T02:22:27.294405Z",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "scope": "A-14 genuine negative privileged-role and MFA boundaries",
+  "status": "PASS_BEHAVIOR_CLEANUP_PENDING",
+  "a14NegativeBoundariesQualified": true,
+  "a14EvidenceBlockerResolved": true,
+  "fullA14Qualified": false,
+  "fullA14Blocker": "owner_controlled_disposable_resource_cleanup_unverified",
+  "fullStageAQualified": false,
+  "productionReleaseReady": false,
+  "cleanupVerified": false,
+  "run": {
+    "id": "48916192693",
+    "number": 16,
+    "attempt": 1,
+    "sourceCommit": "68f53184f130a122d7ffdceb47a8a69cf4f00c21",
+    "branch": "codex/staging-v2-security",
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48916192693",
+    "receiptCheckedAtUtc": "2026-12-12T01:58:34.496Z"
+  },
+  "artifact": {
+    "id": 16591301076,
+    "name": "staging-a14-boundaries-48916192693-1",
+    "retrieval": "owner_uploaded_original_zip",
+    "sizeBytes": 825,
+    "zipSha256": "1283b059af98f99530e38221aa096b5896b390cbb532242d0ea721a8b2607ba5",
+    "independentlyMatchedGitHubDigest": true,
+    "safeArchiveInspectionPassed": true,
+    "entryCount": 1,
+    "entryName": "receipt.json",
+    "receiptSizeBytes": 5349,
+    "receiptSha256": "ca2a29b2ecc4ef3538e418a9451a9888f6f229093f5aa1bfeae92d46b8cb4451",
+    "preservedReceipt": "STAGING-A14-RUN-48916192693/receipt.json",
+    "preservedReceiptBytesUnmodified": true
+  },
+  "strictValidation": {
+    "command": "npx --offline --package=node@22 node scripts/check-staging-a14-receipt.mjs receipt.json 48916192693 68f53184f130a122d7ffdceb47a8a69cf4f00c21",
+    "runtime": "Node 22.24.0",
+    "exitCode": 0,
+    "allThirtyNamedCasesPassed": true,
+    "expectedStatusAndProviderClassificationsPassed": true,
+    "runSourceAttemptProjectAndTimestampMatched": true,
+    "receiptTimestampWithinRun": true,
+    "unexpectedFieldsAbsent": true,
+    "credentialAndPrivateIdentityScanPassed": true,
+    "validatorUnchangedFromApprovedSource": true
+  },
+  "caseSummary": {
+    "total": 30,
+    "passed": 30,
+    "failed": 0,
+    "httpStatuses": {
+      "200": 20,
+      "403": 8,
+      "204": 2
+    },
+    "denialCodes": {
+      "app_owner_required": 4,
+      "mfa_required": 4
+    }
+  },
+  "independentEvidence": {
+    "priorReview": "A14-RUN16-REVIEW.json",
+    "priorReviewCommit": "fe2b877aa436a22d2dcf37fc5b74bd749431dc39",
+    "priorReviewSha256": "f89fe80292edbe5176e5051bc7310b621d925ff96941596d857aaf44bf97be67",
+    "postrunInventoryCheckedAtUtc": "2026-12-12T01:58:44.301637+00:00",
+    "postrunInventoryPassed": true,
+    "postrunInventoryRepeatedThisTurn": false,
+    "providerAggregatesReviewed": true,
+    "receiptAndInventoryCrossCheckPassed": true,
+    "baselineExceptionPreserved": true
+  },
+  "scopeLimits": {
+    "positiveIndependentEligibilityGrantTested": false,
+    "nativeDeviceTested": false,
+    "productionTested": false,
+    "unrelatedStageACasesQualified": false,
+    "retiredProjectPassesTransferred": false,
+    "globalSecurityCertification": false
+  },
+  "cleanup": {
+    "status": "MANUAL_REVIEW_REQUIRED",
+    "authUsers": 2,
+    "verifiedTotpFactors": 2,
+    "privateProfiles": 2,
+    "syntheticHouseholds": 2,
+    "memberships": 2,
+    "pendingReviewRequests": 2,
+    "activeReviewerRegistryRows": 1,
+    "githubSecret": "SOLAPATH_STAGING_A14_CONFIG",
+    "countsAreHistoricalPostrunSnapshot": true,
+    "freshInventoryRequiredBeforeCleanup": true,
+    "accountsDeleted": false,
+    "secretsDeleted": false,
+    "factorsDeleted": false,
+    "projectDeletionAuthorized": false
+  },
+  "remainingGates": {
+    "a03": "BLOCKED_AWAITING_SUPABASE_EDGE_EXPIRATION_DIAGNOSTIC",
+    "a14OperationalClosure": "CLEANUP_PENDING",
+    "fullStageA": "NOT_QUALIFIED",
+    "productionRelease": "NOT_READY"
+  },
+  "actionsThisReview": {
+    "additionalWorkflowRuns": 0,
+    "databaseMutations": 0,
+    "productionChanges": 0,
+    "billingChanges": 0,
+    "gitSynchronizationScope": "evidence_only_isolated_branch"
+  }
+}

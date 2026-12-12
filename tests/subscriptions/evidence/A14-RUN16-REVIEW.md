@@ -1,8 +1,12 @@
 # A-14 Run 16 review — December 11, 2026 Central
 
-**The authorized A-14 run succeeded: 30/30 live cases were reported passed, and
-the independent database inventory passed. Final A-14 qualification remains
-BLOCKED pending retrieval and independent validation of the original receipt.**
+**Later evidence resolution:** The uploaded ZIP matched GitHub's digest and all
+30 receipt cases passed the strict checker. The [qualification record](A14-RUN16-QUALIFICATION.md)
+establishes PASS for A-14 negative role/MFA behavior, with cleanup still pending.
+The pre-upload observations below and their JSON snapshot remain historical.
+
+**At the initial review:** the run reported 30/30 cases passed and the independent
+inventory passed. Qualification was blocked pending original-receipt validation.
 
 The owner approved one run at `68f5318`. That approval was consumed by
 [Run 16, attempt 1](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48916192693),

@@ -1,5 +1,14 @@
 # SOLAPATH hosted staging qualification packet
 
+**Current Staging V2 update — December 11, 2026:**
+[A-14 Run 16](evidence/A14-RUN16-QUALIFICATION.md) verifies genuine negative
+role/MFA behavior: 30/30 original receipt cases, artifact digest and independent
+inventory passed. Disposable-resource cleanup remains pending, so complete
+operational closure is not claimed. A-03 remains blocked on the expiration-specific
+Edge diagnostic. Full current-V2 Stage A and production release remain unqualified.
+The older project, 7/37 count and observations below are historical; those passes
+do not transfer to rebuilt project `axlfbhiedcrefyffmfvs`.
+
 **Status: bounded database qualification, 14 anonymous REST denials, and the contained Build 220 security replacement have passed. Staging API version 2 closes the observed startup failure and passed all six anonymous API checks. [Run 48501068830](evidence/STAGING-AUTH-RUN-48501068830/receipt.json) passed all 33 ordinary authentication checks, including MFA and current-session sign-out. The [deletion and recovery evidence](evidence/DELETION-AND-RECOVERY-2026-12-10.md) closes A-08, A-23 and A-24 in disabled staging. The [deletion database rehearsal](evidence/DELETION-DATABASE-2026-12-10.md) now covers the full application-data function in staging. The [authenticated deletion evidence](evidence/HOSTED-DELETION-2026-12-10.md) adds A-18 through A-21, bringing the total to seven of 37. Thirty scenarios remain open. Release and native checkout controls remain OFF.**
 
 This is the next qualification packet after the owner reported Build 281 installed and checks 5A/5B/5C PASS. Those results close the focused offline-recovery milestone; they do not validate hosted billing, Auth lifecycles, or Apple purchases. The controlling records remain [RELEASE-GATES.md](RELEASE-GATES.md), [RELEASE-INTEGRATION.md](RELEASE-INTEGRATION.md), and [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md).

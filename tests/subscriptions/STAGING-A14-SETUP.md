@@ -1,8 +1,10 @@
 # Controlled Staging V2 A-14 qualification
 
-**Run 16 completed: 30/30 live cases reported passed and independent inventory
-passed. A-14 remains blocked pending original-artifact verification; full Stage A
-and production release remain blocked.** See the [Run 16 review](evidence/A14-RUN16-REVIEW.md).
+**Run 16's A-14 negative role/MFA checks are verified PASS: all 30 original
+receipt cases, ZIP digest and independent inventory passed. The artifact blocker
+is resolved. Operational closure still awaits owner-controlled cleanup; full
+Stage A and production release remain blocked.** See the
+[verified qualification](evidence/A14-RUN16-QUALIFICATION.md).
 
 Project: `axlfbhiedcrefyffmfvs` (SOLAPATH Staging V2). Branch: `codex/staging-v2-security`.
 The owner approved one A-14 run at `68f53184f130a122d7ffdceb47a8a69cf4f00c21`;
