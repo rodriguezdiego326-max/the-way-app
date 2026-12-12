@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,existsSync,mkdirSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {createRequire} from 'node:module';
 import {buildDeviceWeb,validateConfig,policy} from './build-staging-export-device.mjs';
 import {checkKey,checkBytes} from './build-staging-ios.mjs';
 
@@ -19,10 +20,38 @@ export const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const git=(...args)=>execFileSync('git',args,{stdio:['ignore','pipe','pipe']});
 const head=()=>git('rev-parse','HEAD').toString().trim();
 const readJSON=path=>JSON.parse(readFileSync(path,'utf8'));
+let verificationStage='context';
 export function projectDigest(source){
- // use-profiles may change only signing assignments after preparation.
- const signing=/^\s*(?:"?CODE_SIGN_IDENTITY(?:\[sdk=iphoneos\*\])?"?|DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER|PROVISIONING_PROFILE|CODE_SIGN_STYLE) = [^\r\n]*;\s*$/gm;
- return digest(source.replace(signing,'').replace(/\s+/g,''));
+ // Load only after npm ci: --check-context also runs before dependencies exist.
+ // Use Capacitor's lockfile-pinned OpenStep parser, without a new dependency.
+ const require=createRequire(import.meta.url),nativeRequire=createRequire(require.resolve('@capacitor/cli/package.json'));
+ const project=nativeRequire('xcode/lib/parser/pbxproj').parse(source).project;
+ const unquote=value=>value.startsWith('"')?JSON.parse(value):value;
+ const signing=/^(?:CODE_SIGN_IDENTITY(?:\[sdk=iphoneos\*\])?|DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER|PROVISIONING_PROFILE|CODE_SIGN_STYLE)$/;
+ for(const entry of Object.values(project.objects.XCBuildConfiguration)){
+  if(typeof entry==='string')continue;
+  for(const key of Object.keys(entry.buildSettings))if(signing.test(unquote(key)))delete entry.buildSettings[key];
+ }
+ // use-profiles also sets these two target attributes. The final IPA signer,
+ // profile, team and entitlements are verified separately by the Python gate.
+ for(const entry of Object.values(project.objects.PBXProject)){
+  if(typeof entry==='string')continue;
+  for(const attributes of Object.values(entry.attributes.TargetAttributes)){
+   delete attributes.DevelopmentTeam;delete attributes.ProvisioningStyle;
+  }
+ }
+ const canonical=(value,literal=false)=>{
+  if(typeof value==='string')return unquote(value);
+  if(typeof value==='number')return String(value);
+  if(Array.isArray(value))return value.map(item=>canonical(item,literal));
+  assert.ok(value&&typeof value==='object');
+  const entries=Object.entries(value).filter(([key])=>literal||(!key.endsWith('_comment')&&key!=='comment'))
+   .map(([key,item])=>[unquote(key),canonical(item,literal||key==='buildSettings'||key==='attributes')])
+   .sort(([a],[b])=>a.localeCompare(b));
+  assert.equal(new Set(entries.map(([key])=>key)).size,entries.length);
+  return Object.fromEntries(entries);
+ };
+ return digest(JSON.stringify(canonical(project)));
 }
 export const capConfig=()=>({
  appId:BUNDLE,appName:'SOLAPATH Staging',webDir:OUT+'/web',includePlugins:[...PLUGINS],
@@ -94,10 +123,14 @@ export function inspectNative(app,config,manifest){
  for(const name of paths(app))if(!name.startsWith('public/'))checkBytes(readFileSync(join(app,name)),config.publishableKey);
 }
 export function verifiedRecord(){
+ verificationStage='prepared-source';
  const record=readJSON(OUT+'/preparation.json');assert.equal(record.sourceCommit,head());
  assert.equal(record.qualifiedExportSource,QUALIFIED_SOURCE);
+ verificationStage='web-manifest';
  assert.equal(digest(readFileSync(OUT+'/web-manifest.json')),record.webManifestSha256);
+ verificationStage='xcode-project';
  assert.equal(projectDigest(readFileSync('ios/App/App.xcodeproj/project.pbxproj','utf8')),record.projectWithoutSigningSha256);
+ verificationStage='prepared-inputs';
  for(const f of record.nativeInputs)assert.equal(digest(readFileSync(f.path)),f.sha256,'Prepared native input changed');
  return record;
 }
@@ -143,16 +176,20 @@ async function main(){
   }else{
    assert.equal(mode,'--verify-package');assert.equal(args.length,1);assert.ok(args[0].endsWith('.app'));
    record=verifiedRecord();assert.equal(record.keyAcceptanceVerified,true);
+   verificationStage='configuration-binding';
    assert.equal(record.configurationSha256,digest(JSON.stringify(config)));
    assert.equal(record.buildNumber,Number(process.env.EXPECTED_BUILD_NUMBER));
+   verificationStage='qualified-inputs';
    const manifest=readJSON(OUT+'/web-manifest.json');verifyInputs(manifest,head());
+   verificationStage='native-packages';
    verifyPackages(readFileSync('ios/App/CapApp-SPM/Package.swift','utf8'));
-   inspectNative('ios/App/App',config,manifest);inspectNative(args[0],config,manifest);
+   verificationStage='prepared-native-resources';inspectNative('ios/App/App',config,manifest);
+   verificationStage='compiled-native-resources';inspectNative(args[0],config,manifest);
   }
  }
  console.log(JSON.stringify({status:record.status,sourceCommit:record.sourceCommit,buildNumber:record.buildNumber,
   keyAcceptanceVerified:record.keyAcceptanceVerified,deviceQualified:false,releaseReady:false}));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
- main().catch(()=>{console.error('Staging export native verification failed. No upload permitted.');process.exitCode=1;});
+ main().catch(()=>{console.error('Staging export native verification failed at '+verificationStage+'. No upload permitted.');process.exitCode=1;});
 }

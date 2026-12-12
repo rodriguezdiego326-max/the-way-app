@@ -30,6 +30,8 @@ The builder checks the public key at the pinned V2 Auth settings endpoint, inclu
 
 The workflow produces a local internal-testing-only IPA and a sanitized verification receipt. It verifies bundle identity, source and resource hashes, signing certificate, provisioning profile, allowed entitlements, and build-number freshness. It contains no upload or TestFlight distribution step. Starting signing and distributing a candidate are separate actions. Retain private run evidence outside this public repository.
 
+The project comparison parses the OpenStep project with Capacitor's existing locked dependency. It ignores serialization order, comments, and the specific signing settings and target attributes written by `use-profiles`. All other project fields and string values remain checked. Actual signing identity is checked against the exported IPA and embedded provisioning profile. Verification failures report only a fixed stage label, never assertion values or configuration contents.
+
 ## Device gate
 
 After an approved signed candidate is uploaded and assigned to the owner group, confirm the installed staging build, use the three existing synthetic accounts, and test EN/ES export, JSON completeness, account isolation, share completion/cancellation, retry, sign-out, and cache cleanup after foreground/relaunch. Actual results are required before marking A-17 device-qualified. The session-expiration and Apple purchase gates retain their own evidence and remain independent of this candidate.

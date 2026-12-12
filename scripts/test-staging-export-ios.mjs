@@ -78,11 +78,31 @@ test('source binding rejects changes since qualification even when current sourc
 });
 test('post-profile project comparison ignores signing assignments and rejects build source or identity changes',()=>{
  const source=readFileSync('ios/App/App.xcodeproj/project.pbxproj','utf8');
- assert.equal(projectDigest(source),projectDigest(source+'\n\tDEVELOPMENT_TEAM = TEST000000;\n'));
- assert.equal(projectDigest(source),projectDigest(source+'\n\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";\n'));
+ // Codemagic 0.73.2 writes target attributes as well as build settings, then
+ // xcodeproj reserializes the project. Neither change alters app resources.
+ const nativeRequire=createRequire(require.resolve('@capacitor/cli/package.json'));
+ const parser=nativeRequire('xcode/lib/parser/pbxproj'),Writer=nativeRequire('xcode/lib/pbxWriter');
+ const parsed=parser.parse(source);
+ const target=parsed.project.objects.PBXProject[parsed.project.rootObject].attributes.TargetAttributes;
+ for(const attributes of Object.values(target)){
+  attributes.DevelopmentTeam='TEST000000';attributes.ProvisioningStyle='Manual';
+ }
+ for(const entry of Object.values(parsed.project.objects.XCBuildConfiguration)){
+  if(typeof entry==='string')continue;
+  Object.assign(entry.buildSettings,{DEVELOPMENT_TEAM:'TEST000000',CODE_SIGN_STYLE:'Manual',
+   CODE_SIGN_IDENTITY:'"Apple Distribution"','"CODE_SIGN_IDENTITY[sdk=iphoneos*]"':'"Apple Distribution"',
+   PROVISIONING_PROFILE_SPECIFIER:'"Synthetic Staging Profile"'});
+ }
+ const signedSource=new Writer(parsed).writeSync();
+ assert.equal(projectDigest(source),projectDigest(signedSource));
+ assert.equal(projectDigest(source),projectDigest(source.replace('/* AppDelegate.swift */','/* Renamed comment */')));
  for(const replacement of [source.replace('MARKETING_VERSION = 0.3.1','MARKETING_VERSION = 0.3.2'),
-  source.replace('AppDelegate.swift','Other.swift'),source.replace('com.rfgforge.solapath','org.other')])
+  source.replace('path = AppDelegate.swift','path = Other.swift'),source.replace('com.rfgforge.solapath','org.other'),
+  source.replace('App/App.entitlements','App/Other.entitlements'),
+  source.replace('compatibilityVersion = "Xcode 8.0"','compatibilityVersion = "Xcode  8.0"'),
+  source.replace('CreatedOnToolsVersion = 9.2','CreatedOnToolsVersion = 9.3')])
   assert.notEqual(projectDigest(source),projectDigest(replacement));
+ assert.throws(()=>projectDigest('not a project'));
 });
 test('workflow is manual, isolated, uses bound inputs, and has no publishing or checkout enable step',()=>{
  // Parse YAML rather than checking comments or unrelated production workflows.
