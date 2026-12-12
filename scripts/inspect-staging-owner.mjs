@@ -23,7 +23,15 @@ try{
  report.testers={count:testers.length,types:[...new Set(testers.map(t=>t.type))],idLengths:[...new Set(testers.map(t=>t.id.length))]};
  const builds=await get(`builds?filter[app]=${app}&limit=200`);
  report.builds=builds.map(b=>({id:b.id,version:b.attributes.version,processingState:b.attributes.processingState,
-  buildAudienceType:b.attributes.buildAudienceType,expired:b.attributes.expired}));
+  buildAudienceType:b.attributes.buildAudienceType,expired:b.attributes.expired,usesNonExemptEncryption:b.attributes.usesNonExemptEncryption}));
+ const target=builds.find(b=>b.attributes.version==='296');
+ if(target){
+  stage='target_app';report.targetApp=(await get(`builds/${target.id}/app`)).attributes.bundleId;
+  stage='target_version';report.targetVersion=(await get(`builds/${target.id}/preReleaseVersion`)).attributes;
+  stage='target_beta';report.targetBeta=(await get(`builds/${target.id}/buildBetaDetail`)).attributes;
+  stage='target_testers';report.targetIndividualTesterCount=(await get(`builds/${target.id}/individualTesters?limit=200`)).length;
+  stage='target_group';report.ownerHasTarget=(await get(`betaGroups/${group}/relationships/builds?limit=200`)).some(b=>b.id===target.id);
+ }
 }catch(error){report.status='READ_ONLY_INSPECTION_STOPPED';report.stage=stage;report.reason=/^apple_http_\d{3}$|^pagination$|^apple_key_unavailable$/.test(error.message)?error.message:'authentication_or_response_failed';report.errorCode=/^[A-Z_]{3,64}$/.test(error.code??'')?error.code:null;process.exitCode=1;}
 mkdirSync('out/staging-owner-inspection',{recursive:true});
 writeFileSync('out/staging-owner-inspection/inspection.json',JSON.stringify(report,null,2)+'\n');
