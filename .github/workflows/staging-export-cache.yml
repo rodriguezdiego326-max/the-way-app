@@ -45,12 +45,22 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -version
-          device=$(xcrun simctl list devices available --json | python3 -c '
-          import json,sys
-          choices=[(tuple(map(int,r.split(".iOS-")[1].split("-"))),d["name"],d["udid"]) for r,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone") and d["isAvailable"]]
+          device=$(python3 -c '
+          import json,os,re,subprocess,sys
+          from pathlib import Path
+          registry=json.loads(subprocess.check_output(["xcrun","simctl","list","--json"],text=True,timeout=120))
+          choices=[(tuple(map(int,r.split(".iOS-")[1].split("-"))),d["name"],r,d) for r,ds in registry["devices"].items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone") and d["isAvailable"]]
           if not choices: sys.exit("No available iPhone simulator")
-          version,model,udid=max(choices)
-          print(model,"iOS",".".join(map(str,version)),file=sys.stderr)
+          version,model,runtime,template=max(choices,key=lambda c:(c[0],c[1],c[3]["udid"]))
+          device_type=template.get("deviceTypeIdentifier") or next(t["identifier"] for t in registry["devicetypes"] if t["name"]==model)
+          run,attempt=os.environ["GITHUB_RUN_ID"],os.environ["GITHUB_RUN_ATTEMPT"]
+          assert run.isdigit() and attempt.isdigit()
+          name="SOLAPATH-Cache-"+run+"-"+attempt
+          udid=subprocess.check_output(["xcrun","simctl","create",name,device_type,runtime],text=True,timeout=120).strip()
+          assert re.fullmatch(r"[0-9A-Fa-f-]{36}",udid) and udid!=template["udid"]
+          selection={"schemaVersion":1,"sourceCommit":os.environ["GITHUB_SHA"],"provisioning":"FRESH_DISPOSABLE_DEVICE","name":name,"deviceId":udid,"templateDeviceId":template["udid"],"deviceType":device_type,"model":model,"runtime":runtime}
+          Path("out/staging-cache/simulator-selection.json").write_text(json.dumps(selection,indent=2)+"\n")
+          print(json.dumps(selection),file=sys.stderr)
           print(udid)')
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           echo "APP=$RUNNER_TEMP/CacheDerivedData/Build/Products/Release-iphonesimulator/App.app" >> "$GITHUB_ENV"
@@ -67,5 +77,6 @@ jobs:
           path: |
             out/staging-cache/verification.json
             out/staging-cache/web-manifest.json
+            out/staging-cache/simulator-selection.json
           if-no-files-found: warn
           retention-days: 7
