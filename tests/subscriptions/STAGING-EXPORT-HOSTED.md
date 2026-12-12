@@ -1,0 +1,156 @@
+# A-17 hosted fixture and client qualification — prepared, not executed
+
+The fixture packager, ordinary-client runner and receipt checker are implemented
+and tested offline. **No provider user, hosted fixture, live session, workflow or
+signed build was created for this milestone.** Only project
+`axlfbhiedcrefyffmfvs` (SOLAPATH Staging V2) is allowed. A-17 and release readiness
+remain blocked until genuine evidence and the remaining privacy/device gates
+are independently qualified.
+
+## What the package provides
+
+- Three real provider-user bindings: A owns household A, B owns an unrelated
+  household, and C is an ADULT member of A's household without ownership. No
+  App Owner, adult eligibility, subscription or billing authority is created.
+- Explicit synthetic seed values for all 233 exported fields, including nulls,
+  timestamps, language and guide completion. Expectations come from the static
+  [row specification](staging-export/hosted/row-specs.json), not the exporter or
+  a copied download. Nested private canaries have independent safe projections.
+- 1,072 application rows across 24 tables. Expected exports are A: 1,024 rows
+  (including 1,005 memories), B: 20 rows, C: 16 personal rows. C's four shared
+  household categories are directly readable but intentionally omitted by the
+  current owner-only collector. This is a documented scope gap, not a full pass.
+- A guarded, atomic seed and separate read-only SQL verification. Both bind the
+  pinned 43-relation catalog, authority functions, helper permissions and four
+  disabled controls. Seeding requires exactly the three fresh confirmed users,
+  zero sessions/refresh tokens/factors and no prior application data. Unexpected
+  triggers, cron wiring, grants or records refuse the operation. The existing
+  provisional `usage_limits` reference rows are left unchanged.
+- **122 client cases** covering issued-bearer acceptance, exact exports,
+  pagination, all applicable cross-account guesses, C's shared household reads
+  and local sign-out. Safe independent reads continue after another check fails.
+  Any failed or missing case blocks the runner.
+
+The transport permits only password sign-in, `/auth/v1/user`, local sign-out and
+bounded SELECT requests to the 20 export tables on the fixed V2 origin. No
+refresh, registration, Auth Admin, RPC, Edge checkout or app-data write route is
+available. It rejects redirects, malformed/ambiguous JSON, invalid UTF-8,
+oversized responses and inconsistent Content-Range. Requests have deadlines and
+bounded counts. Passwords, JWTs, refresh tokens, raw provider messages, user IDs,
+emails and export records never appear in its receipt or console diagnostics.
+
+The checked-in application collector/sanitizer execute through a bounded REST
+adapter. Structural JWT checks are **not** signature verification: the genuine
+password grant and subsequent Auth request must accept that original bearer.
+The runner has no SDK refresh timer or credential storage. Its identity is fixed
+per actor; it does **not** establish browser Auth-event delivery, account-switch
+UI behavior, native save/share or physical-device success.
+
+## Preparation before any live operation
+
+Use a clean, reviewed commit on `codex/staging-v2-security`. The packager needs
+three users created through supported Supabase Auth controls with these exact
+disposable addresses:
+
+| Actor | Address |
+| --- | --- |
+| A | `solapath-qualification-v2-a17-a@example.invalid` |
+| B | `solapath-qualification-v2-a17-b@example.invalid` |
+| C | `solapath-qualification-v2-a17-c@example.invalid` |
+
+Use distinct strong passwords through the supported secure entry flow. Do not
+send passwords in chat, copy them into source, invite/email these addresses or
+create fake Auth users/session rows through SQL. Confirm the users without signing
+in before seed preparation. Retrieve only their IDs for the private input file.
+Do not reuse old A-03/A-14 identities or modify unrelated users.
+
+Create a canonical pretty-printed JSON input with a final newline, outside the
+repository, containing exactly `projectRef`, `actorIds` (A/B/C UUIDs), and `nonce`
+(32 lowercase hexadecimal characters chosen for this fixture operation).
+Then, using Node 22 and cached dependencies:
+
+```sh
+node scripts/prepare-staging-export-hosted.mjs \
+  /absolute/private/input.json /absolute/private/new-empty-packet
+```
+
+The four outputs are `seed.sql`, `verify.sql`, `manifest.json` and `expected.json`,
+with private file permissions. Existing outputs are refused. The packager does
+not connect to Supabase, authenticate or apply anything. Review the generated
+SQL, source/SQL hashes, actor bindings and expected counts before application.
+
+The management operator must independently verify the V2 project identity, its
+healthy state, API exposure (`public`, `graphql_public` only), maximum rows 1,000,
+disabled Auth hooks/security notifications, and the existing schema. The SQL
+deliberately requires caller-supplied local settings:
+`solapath.staging_project = axlfbhiedcrefyffmfvs` and
+`solapath.staging_purpose = a17-hosted-listed-v1`. Caller settings are assertions,
+not identity proof. Bind the management tool's actual `project_id` separately.
+
+For a separately reviewed management operation, compose one transaction from
+the fixed settings and the packager's `body`; do not nest its standalone BEGIN
+inside another transaction. Use SQL execution for this DML fixture operation,
+not the migration-history tool. Record the exact composed query hash separately
+from the standalone file hash. Run `verify.sql` read-only with the same verified
+target/settings before and after qualification. Its output is only a fixed
+classification and aggregate user/session/token-row/factor counts. Token-row
+counts do not by themselves prove revocation; review session state separately.
+
+## Deliberate client run — not authorized by this document
+
+No workflow was added. The runner refuses GitHub Actions and requires a clean
+checkout, its actual HEAD matching the manifest and `SOLAPATH_A17_REVIEWED_SHA`,
+and the explicit opt-in value
+`SOLAPATH_A17_ALLOW_LIVE=I_APPROVE_STAGING_EXPORT_CLIENT_CHECKS`.
+These controls prevent accidental invocation; they do not replace user approval.
+
+Supply the credential JSON only through a secure local environment entry as
+`SOLAPATH_STAGING_EXPORT_CONFIG_JSON`. It must be canonical pretty-printed JSON
+with a final newline and exactly:
+
+- `projectRef`: the fixed V2 ID.
+- `preflight`: `checkedAt`, `apiSchemas`, `maxRows`, `fixtureValuesVerified`,
+  `controlsDisabled`, `securityNotificationsOff`, `authHooksAbsent`. The first
+  value is a timestamp no more than 15 minutes old; schemas/row cap must match
+  the observations above and all four booleans must be true.
+- `accounts`: A/B/C, each containing only the fixed `email` and its distinct
+  `password` (20–256 characters).
+
+Preflight values are operator attestations, not cryptographic proof. Preserve
+the independent management evidence; a forged JSON file cannot close a gate.
+After the concrete packet and live operation are approved:
+
+```sh
+node scripts/run-staging-export-hosted.mjs \
+  /absolute/private/packet/manifest.json /absolute/private/new-receipt.json
+node scripts/check-staging-export-hosted-receipt.mjs \
+  /absolute/private/new-receipt.json
+```
+
+The output file is reserved before network access and cannot overwrite a previous
+receipt. The secret environment value is removed before source checks, and Git
+subprocesses receive a restricted environment. Local sign-out is attempted for
+retained valid fixture sessions; an expired bearer is never refreshed to force
+cleanup. Accounts and secrets are not deleted automatically.
+
+A successful client run reports `client_checks_passed`; all full-A-17, Stage-A,
+device and production flags remain false. Both CLI tools return nonzero for a
+blocked result. Verify source identity, actual execution provenance, receipt
+contents and the independent post-run inventory before accepting even the bounded
+client result. A green command or fabricated/mocked receipt is insufficient.
+
+## Evidence still required
+
+The [offline validation record](evidence/A17-HOSTED-PREPARATION-2026-12-11.json)
+distinguishes simulated provider responses and PostgreSQL 19/PGlite checks from
+the installed PostgreSQL 17.12 environment. No genuine A/B/C HTTP execution has
+occurred for this package. The [iPhone sequence](STAGING-EXPORT-RUNBOOK.md) still
+requires an approved signed V2 candidate, English/Spanish file save and reopen,
+share cancellation/retry, sign-out/account switch and cache lifecycle checks.
+Broader account-data/shared-adult scope and retention remain open.
+
+Provider semantics checked for this implementation:
+[PostgREST pagination and exact count](https://docs.postgrest.org/en/stable/references/api/pagination_count.html),
+[Supabase password sign-in](https://supabase.com/docs/reference/javascript/auth-signinwithpassword),
+and [client initialization/refresh options](https://supabase.com/docs/reference/javascript/initializing).
+The runner uses explicit HTTP and never initializes an auto-refreshing SDK client.

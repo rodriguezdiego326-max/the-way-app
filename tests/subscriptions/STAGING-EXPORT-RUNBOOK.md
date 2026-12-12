@@ -21,14 +21,14 @@ migrations or run `staging-export/sql-fixture.mjs` against a hosted database.
 That fixture replaces Auth functions and inserts synthetic Auth/session rows
 ONLY inside its local in-memory test engine.
 
-The next deliverable is a separately reviewed hosted fixture and qualification
-runner: three provider-created disposable accounts, synthetic app data with
-explicit database defaults/relationships, independent per-record expectations,
-and genuine ordinary-client sessions. Preserve actual Supabase Auth functions
-and session issuance. Capture source/project identity, before/after metadata,
-counts and allowlisted results. Never derive expected values from the exporter
-under test. Retake the live preflight before that operation; this saved snapshot
-is not continuing proof of an empty or unchanged environment.
+The [hosted fixture and client runner](STAGING-EXPORT-HOSTED.md) are now prepared
+and tested offline. The package defines explicit seeded values and independent
+expectations; the runner has 122 bounded client checks. It does not create Auth
+users, apply the seed or launch a workflow. The three provider-created disposable
+accounts and fresh live preflight are still required before generating the actual
+account-bound packet and reviewing its application. Preserve genuine Supabase
+Auth functions and session issuance. The previous logical packet remains a
+separate offline artifact and cannot prove hosted fixture provenance.
 
 The current 20-category export is a bounded subset. The [inventory ledger](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json)
 and [review decisions](staging-export/privacy-inventory-policy.json) identify

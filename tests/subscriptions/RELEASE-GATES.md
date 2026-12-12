@@ -1,5 +1,13 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**A-17 hosted fixture preparation — December 11, 2026:** the
+[three-account fixture and ordinary-client runner](STAGING-EXPORT-HOSTED.md) are
+implemented and tested offline, including 122 planned client cases and explicit
+expectations for all 233 listed export fields. No users, hosted records, live
+qualification, workflow or signed build were created. Genuine export/device
+qualification and full-account privacy scope remain BLOCKED. See the
+[offline evidence](evidence/A17-HOSTED-PREPARATION-2026-12-11.json).
+
 **A-17 hosted schema milestone — December 11, 2026:** the
 [reviewed 19-table package and nine supporting indexes](evidence/A17-SCHEMA-DEPLOYMENT-2026-12-11.md)
 are installed in Staging V2. Independent metadata checks verify all 43 application

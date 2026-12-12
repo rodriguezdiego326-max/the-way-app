@@ -76,7 +76,8 @@ test('offline packet is reproducible, private on disk and cannot start or claim 
   assert.equal(plan.hostedSeedCreated,false);assert.equal(plan.automaticWorkflow,false);
   assert.equal(plan.schemaObservation.status,'INSTALLED_AND_METADATA_VERIFIED');
   assert.equal(plan.schemaObservation.currentAuthorization,false);
-  assert.ok(plan.blockers.includes('reviewed_hosted_seed_and_independent_expectations_required'));
+  assert.equal(plan.hostedFixturePreparation.status,'PREPARED_OFFLINE_NOT_APPLIED');
+  assert.ok(plan.blockers.includes('actual_fixture_configuration_and_seed_required'));
   assert.ok(plan.blockers.includes('genuine_ABC_sessions_required'));
   assert.ok(!plan.blockers.includes('sixteen_export_tables_absent_in_observed_V2'));
   assert.deepEqual(plan.records.map(x=>x.rows),[1024,20]);assert.equal(plan.requiredActors.length,3);

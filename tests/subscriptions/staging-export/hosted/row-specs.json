@@ -1,0 +1,686 @@
+{
+  "profiles": {
+    "ownerColumn": "id",
+    "exportKeys": [
+      "display_name",
+      "life_stage",
+      "season",
+      "preferred_translation",
+      "theological_depth",
+      "learning_style",
+      "available_time_minutes",
+      "bible_familiarity",
+      "theological_familiarity",
+      "reformed_familiarity",
+      "memory_enabled",
+      "onboarding_completed",
+      "current_study",
+      "ai_processing_consent",
+      "ai_processing_consent_at",
+      "ai_processing_consent_version",
+      "app_language",
+      "guide_completed_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$actor",
+      "display_name": "A17_HOSTED_$label",
+      "life_stage": null,
+      "season": null,
+      "preferred_translation": null,
+      "theological_depth": "simple",
+      "learning_style": null,
+      "available_time_minutes": null,
+      "bible_familiarity": null,
+      "theological_familiarity": null,
+      "memory_enabled": false,
+      "onboarding_completed": true,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00",
+      "current_study": null,
+      "reformed_familiarity": null,
+      "ai_processing_consent": false,
+      "ai_processing_consent_at": null,
+      "ai_processing_consent_version": null,
+      "app_language": "$language",
+      "guide_completed_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "memories": {
+    "ownerColumn": "user_id",
+    "exportKeys": [
+      "id",
+      "category",
+      "content",
+      "source",
+      "active",
+      "user_confirmed",
+      "sensitivity",
+      "expiration",
+      "confidence",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "category": "life_event",
+      "content": "A17_HOSTED_$label_memory_$index",
+      "source": "user_input",
+      "active": true,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00",
+      "user_confirmed": true,
+      "sensitivity": "low",
+      "expiration": null,
+      "confidence": null,
+      "user_id": "$actor"
+    }
+  },
+  "prayers": {
+    "ownerColumn": "user_id",
+    "exportKeys": [
+      "id",
+      "title",
+      "description",
+      "related_scripture",
+      "status",
+      "started_at",
+      "closed_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "title": "A17_HOSTED_$label_prayers",
+      "description": null,
+      "related_scripture": null,
+      "status": "praying",
+      "started_at": "2026-12-11T12:00:00+00:00",
+      "closed_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00",
+      "user_id": "$actor"
+    }
+  },
+  "walk_reflections": {
+    "ownerColumn": "user_id",
+    "exportKeys": [
+      "id",
+      "walk_id",
+      "body",
+      "input_mode",
+      "created_at",
+      "ai_response"
+    ],
+    "seed": {
+      "id": "$id",
+      "walk_id": "$walks",
+      "body": "A17_HOSTED_$label",
+      "input_mode": "text",
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "user_id": "$actor",
+      "ai_response": {
+        "answer_summary": "A17_HOSTED_$label",
+        "private_context": "A17_HOSTED_PRIVATE_CANARY"
+      }
+    },
+    "exportOverrides": {
+      "ai_response": {
+        "answer_summary": "A17_HOSTED_$label"
+      }
+    }
+  },
+  "ask_conversations": {
+    "ownerColumn": "user_id",
+    "exportKeys": [
+      "id",
+      "title",
+      "language",
+      "created_at",
+      "updated_at",
+      "archived_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "title": "A17_HOSTED_$label",
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "user_id": "$actor",
+      "language": "$language",
+      "updated_at": "2026-12-11T12:00:00+00:00",
+      "archived_at": null
+    }
+  },
+  "ask_messages": {
+    "ownerColumn": "user_id",
+    "exportKeys": [
+      "id",
+      "conversation_id",
+      "role",
+      "body",
+      "created_at",
+      "response_language",
+      "structured_payload"
+    ],
+    "seed": {
+      "id": "$id",
+      "conversation_id": "$ask_conversations",
+      "role": "assistant",
+      "body": "A17_HOSTED_$label",
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "user_id": "$actor",
+      "structured_payload": {
+        "answer_summary": "A17_HOSTED_$label",
+        "internal_payload": "A17_HOSTED_PRIVATE_CANARY"
+      },
+      "response_language": "$language"
+    },
+    "exportOverrides": {
+      "structured_payload": {
+        "answer_summary": "A17_HOSTED_$label"
+      }
+    }
+  },
+  "family_profiles": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "family_name",
+      "current_study",
+      "memory_enabled",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "family_name": "A17_HOSTED_$label",
+      "current_study": null,
+      "memory_enabled": false,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "family_members": {
+    "ownerColumn": "family_profile_id",
+    "exportKeys": [
+      "id",
+      "family_profile_id",
+      "nickname",
+      "age_range",
+      "relationship",
+      "learning_preferences",
+      "discussion_level",
+      "current_topics",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "family_profile_id": "$family_profiles",
+      "nickname": "A17_HOSTED_$label",
+      "age_range": "6-8",
+      "relationship": null,
+      "learning_preferences": null,
+      "discussion_level": null,
+      "current_topics": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "family_walks": {
+    "ownerColumn": "family_profile_id",
+    "exportKeys": [
+      "id",
+      "family_profile_id",
+      "topic",
+      "passage_reference",
+      "reading_instruction",
+      "parent_prep",
+      "main_truth",
+      "biblical_context",
+      "reformed_foundation",
+      "words_children_may_ask",
+      "common_misunderstanding",
+      "one_thing_to_emphasize",
+      "age_questions",
+      "application",
+      "prayer_guide",
+      "estimated_minutes",
+      "status",
+      "started_at",
+      "finished_at",
+      "created_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "family_profile_id": "$family_profiles",
+      "topic": "A17_HOSTED_$label",
+      "passage_reference": "Psalm 23",
+      "reading_instruction": null,
+      "parent_prep": null,
+      "main_truth": null,
+      "biblical_context": null,
+      "reformed_foundation": null,
+      "words_children_may_ask": null,
+      "common_misunderstanding": null,
+      "one_thing_to_emphasize": null,
+      "age_questions": null,
+      "application": null,
+      "prayer_guide": null,
+      "estimated_minutes": null,
+      "status": null,
+      "started_at": "2026-12-11T12:00:00+00:00",
+      "finished_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "family_prayers": {
+    "ownerColumn": "family_profile_id",
+    "exportKeys": [
+      "id",
+      "family_profile_id",
+      "title",
+      "description",
+      "related_scripture",
+      "status",
+      "started_at",
+      "closed_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "family_profile_id": "$family_profiles",
+      "title": "A17_HOSTED_$label_family_prayers",
+      "description": null,
+      "related_scripture": null,
+      "status": null,
+      "started_at": "2026-12-11T12:00:00+00:00",
+      "closed_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "reach_people": {
+    "ownerColumn": "user_id",
+    "exportKeys": [
+      "id",
+      "nickname",
+      "relationship",
+      "spiritual_context",
+      "prayer_notes",
+      "related_scripture",
+      "active",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "nickname": "A17_HOSTED_$label",
+      "relationship": null,
+      "spiritual_context": null,
+      "prayer_notes": null,
+      "related_scripture": null,
+      "active": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00",
+      "user_id": "$actor"
+    }
+  },
+  "reach_conversations": {
+    "ownerColumn": "user_id",
+    "exportKeys": [
+      "id",
+      "reach_person_id",
+      "conversation_date",
+      "main_topic",
+      "questions_asked",
+      "user_reflection",
+      "possible_followup",
+      "prayer",
+      "created_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "reach_person_id": "$reach_people",
+      "conversation_date": null,
+      "main_topic": null,
+      "questions_asked": null,
+      "user_reflection": "A17_HOSTED_$label",
+      "possible_followup": null,
+      "prayer": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "user_id": "$actor"
+    }
+  },
+  "sermon_notes": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "sermon_id",
+      "notes",
+      "main_point",
+      "questions",
+      "application",
+      "prayer",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "sermon_id": "$sermons",
+      "notes": "A17_HOSTED_$label",
+      "main_point": null,
+      "questions": null,
+      "application": null,
+      "prayer": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "legacy_events": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "event_type",
+      "title",
+      "event_date",
+      "source_type",
+      "summary",
+      "user_text",
+      "ai_summary",
+      "scripture_references",
+      "prayer_id",
+      "life_season_id",
+      "family_member_reference",
+      "church_reference",
+      "visibility",
+      "share_status",
+      "user_verified",
+      "in_vault",
+      "archived",
+      "deleted_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "event_type": "custom",
+      "title": "A17_HOSTED_$label",
+      "event_date": "2026-12-11",
+      "source_type": "user_created",
+      "summary": null,
+      "user_text": null,
+      "ai_summary": null,
+      "scripture_references": null,
+      "prayer_id": null,
+      "life_season_id": null,
+      "family_member_reference": null,
+      "church_reference": null,
+      "visibility": "PRIVATE",
+      "share_status": "not_shared",
+      "user_verified": true,
+      "in_vault": false,
+      "archived": false,
+      "deleted_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "legacy_life_seasons": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "title",
+      "description",
+      "start_date",
+      "end_date",
+      "scripture",
+      "prayer",
+      "what_im_learning",
+      "people_involved",
+      "season_reflection",
+      "archived",
+      "deleted_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "title": "A17_HOSTED_$label_legacy_life_seasons",
+      "description": null,
+      "start_date": "2026-12-11",
+      "end_date": null,
+      "scripture": null,
+      "prayer": null,
+      "what_im_learning": null,
+      "people_involved": null,
+      "season_reflection": null,
+      "archived": false,
+      "deleted_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "legacy_letters": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "letter_type",
+      "recipient_label",
+      "body",
+      "ai_organized_body",
+      "scripture_reference",
+      "target_date",
+      "visibility",
+      "archived",
+      "deleted_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "letter_type": "custom",
+      "recipient_label": null,
+      "body": "A17_HOSTED_$label_legacy_letters",
+      "ai_organized_body": null,
+      "scripture_reference": null,
+      "target_date": null,
+      "visibility": "PRIVATE",
+      "archived": false,
+      "deleted_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "legacy_milestones": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "milestone_type",
+      "title",
+      "milestone_date",
+      "church_name",
+      "pastor_name",
+      "scripture",
+      "reflection",
+      "in_vault",
+      "archived",
+      "deleted_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "milestone_type": "custom",
+      "title": "A17_HOSTED_$label_legacy_milestones",
+      "milestone_date": "2026-12-11",
+      "church_name": null,
+      "pastor_name": null,
+      "scripture": null,
+      "reflection": null,
+      "in_vault": false,
+      "archived": false,
+      "deleted_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "legacy_testimony": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "before_christ",
+      "how_i_came_to_understand",
+      "repentance_and_faith",
+      "how_christ_changed_my_life",
+      "what_im_still_learning",
+      "scripture_that_matters",
+      "ai_organized_version",
+      "deleted_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "before_christ": null,
+      "how_i_came_to_understand": null,
+      "repentance_and_faith": null,
+      "how_christ_changed_my_life": null,
+      "what_im_still_learning": null,
+      "scripture_that_matters": null,
+      "ai_organized_version": null,
+      "deleted_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "legacy_scripture_refs": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "passage_reference",
+      "book",
+      "date_marked",
+      "life_season_id",
+      "why_it_mattered",
+      "user_reflection",
+      "related_prayer_id",
+      "related_sermon_id",
+      "related_family_walk_id",
+      "in_vault",
+      "archived",
+      "deleted_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "passage_reference": "Psalm 23",
+      "book": "Psalms",
+      "date_marked": "2026-12-11",
+      "life_season_id": null,
+      "why_it_mattered": null,
+      "user_reflection": null,
+      "related_prayer_id": null,
+      "related_sermon_id": null,
+      "related_family_walk_id": null,
+      "in_vault": false,
+      "archived": false,
+      "deleted_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    }
+  },
+  "legacy_year_reviews": {
+    "ownerColumn": "profile_id",
+    "exportKeys": [
+      "id",
+      "year",
+      "scripture_summary",
+      "prayer_summary",
+      "seasons_summary",
+      "family_summary",
+      "church_summary",
+      "growth_summary",
+      "faithfulness_summary",
+      "looking_ahead",
+      "ai_year_summary",
+      "records_used",
+      "deleted_at",
+      "created_at",
+      "updated_at"
+    ],
+    "seed": {
+      "id": "$id",
+      "profile_id": "$actor",
+      "year": 2026,
+      "scripture_summary": null,
+      "prayer_summary": null,
+      "seasons_summary": null,
+      "family_summary": null,
+      "church_summary": null,
+      "growth_summary": null,
+      "faithfulness_summary": null,
+      "looking_ahead": null,
+      "ai_year_summary": null,
+      "records_used": [
+        {
+          "type": "memory",
+          "title": "A17_HOSTED_$label",
+          "private_context": "A17_HOSTED_PRIVATE_CANARY"
+        }
+      ],
+      "deleted_at": null,
+      "created_at": "2026-12-11T12:00:00+00:00",
+      "updated_at": "2026-12-11T12:00:00+00:00"
+    },
+    "exportOverrides": {
+      "records_used": [
+        {
+          "type": "memory",
+          "title": "A17_HOSTED_$label"
+        }
+      ]
+    }
+  },
+  "walks": {
+    "ownerColumn": "user_id",
+    "exportKeys": [],
+    "seed": {
+      "id": "$id",
+      "passage_reference": "Psalm 23",
+      "status": "pending",
+      "user_id": "$actor"
+    }
+  },
+  "church_profiles": {
+    "ownerColumn": "user_id",
+    "exportKeys": [],
+    "seed": {
+      "id": "$id",
+      "name": "A17_HOSTED_$label",
+      "user_id": "$actor",
+      "source": "user_created"
+    }
+  },
+  "sermons": {
+    "ownerColumn": "user_id",
+    "exportKeys": [],
+    "seed": {
+      "id": "$id",
+      "date": "2026-12-11T12:00:00+00:00",
+      "passage": "Psalm 23",
+      "user_id": "$actor",
+      "church_id": "$church_profiles"
+    }
+  }
+}
