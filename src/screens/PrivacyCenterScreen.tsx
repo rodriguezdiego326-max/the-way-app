@@ -6,7 +6,7 @@ import { useLanguage } from '@/lib/i18n';
 import { grantAiConsent, withdrawAiConsent, hasCurrentAiConsent } from '@/lib/aiConsent';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import AIProcessingConsentDialog from '@/components/AIProcessingConsentDialog';
-import { exportUserData } from '@/lib/productionEngine';
+import { exportUserDataWithSharedHouseholds } from '@/lib/dataExport';
 import { supabase } from '@/lib/supabase';
 import { deliverDataExport, ExportFileError } from '@/lib/dataExportFile';
 import DeleteAllMemoriesDialog from '@/components/DeleteAllMemoriesDialog';
@@ -68,7 +68,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate }: Props) {
     setExportError(null);
     setDownloadError(null);
     try {
-      const data = await exportUserData(profile.id, task.signal);
+      const data = await exportUserDataWithSharedHouseholds(profile.id, task.signal);
       if (mounted.current && !task.signal.aborted) {
         setExportData(data);
         vibrate(10);
@@ -101,7 +101,9 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate }: Props) {
       }, task.signal);
     } catch (err) {
       if (mounted.current && !task.signal.aborted) {
-        setDownloadError(es ? 'No pudimos preparar o compartir el archivo. Inténtalo de nuevo.' :
+        setDownloadError(es ? (err instanceof ExportFileError && err.code === 'export_cache_cleanup_failed'
+          ? 'No pudimos eliminar un archivo temporal de exportación. Vuelve a abrir la app e inténtalo de nuevo.'
+          : 'No pudimos preparar o compartir el archivo. Inténtalo de nuevo.') :
           err instanceof ExportFileError ? err.message : 'Something went wrong. Please try again.');
       }
     } finally {
@@ -333,8 +335,12 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate }: Props) {
             <div className="premium-card p-5 mb-4">
               <p className="text-ivory-100 font-medium text-sm mb-2">{text('Export Your Data', 'Exportar tus datos')}</p>
               <p className="text-ivory-500 text-xs leading-relaxed mb-4">{text(
-                'Download your profile, memories, prayers, reflections, Ask conversations, Family records from households you own, REACH records, sermon notes, and Legacy records as JSON. Other account activity and device-only recordings are not included.',
-                'Descarga tu perfil, memorias, oraciones, reflexiones, conversaciones de Preguntar, registros de los hogares que administras, registros de ALCANCE, notas de sermones y registros de Legado en JSON. No se incluyen otras actividades de la cuenta ni grabaciones guardadas solo en el dispositivo.',
+                'Download your profile, memories, prayers, reflections, Ask conversations, shared Family records from households where you are an owner or adult member, REACH records, sermon notes, and Legacy records as JSON. Other account activity and device-only recordings are not included.',
+                'Descarga tu perfil, memorias, oraciones, reflexiones, conversaciones de Preguntar, registros familiares compartidos de los hogares donde eres titular o miembro adulto, registros de ALCANCE, notas de sermones y registros de Legado en JSON. No se incluyen otras actividades de la cuenta ni grabaciones guardadas solo en el dispositivo.',
+              )}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed mb-4">{text(
+                'The app removes its temporary file after sharing or cancellation and reports any cleanup failure. Copies you save or send remain wherever you put them; signing out cannot remove those copies.',
+                'La app elimina su archivo temporal al terminar o cancelar la acción de compartir e informa si la eliminación falla. Las copias que guardes o envíes permanecen en su destino; cerrar sesión no las elimina.',
               )}</p>
               {!exportData && (
                 <>

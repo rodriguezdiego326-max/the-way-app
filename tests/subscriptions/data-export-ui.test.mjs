@@ -22,7 +22,7 @@ beforeEach(async()=>{
   '@/lib/utils':'export function vibrate(){}',
   '@/lib/privacyConfig':'export function openPrivacyPolicy(){}',
   '@/lib/aiConsent':'export function grantAiConsent(){} export function withdrawAiConsent(){} export function hasCurrentAiConsent(){return false}',
-  '@/lib/dataExportFile':`export class ExportFileError extends Error{}; export async function deliverDataExport(data,phase,signal){const s=globalThis.__exportFixture;if(s.onDeliver)return s.onDeliver(data,phase,signal);if(signal.aborted)throw Error('cancelled');s.deliveries.push(data);}`,
+  '@/lib/dataExportFile':`export class ExportFileError extends Error{constructor(message,code){super(message);this.code=code;}}; export async function deliverDataExport(data,phase,signal){const s=globalThis.__exportFixture;if(s.cleanupFailure)throw new ExportFileError('We could not remove a temporary export file. Please reopen the app and try again.','export_cache_cleanup_failed');if(s.onDeliver)return s.onDeliver(data,phase,signal);if(signal.aborted)throw Error('cancelled');s.deliveries.push(data);}`,
   '@/components/AIProcessingConsentDialog':'export default ()=>null',
   '@/components/DeleteAllMemoriesDialog':'export default ()=>null',
   '@/screens/AccountDeletionScreen':'export default ()=>null',
@@ -61,6 +61,8 @@ for(const es of [false,true])test((es?'Spanish':'English')+' export failure stay
   assert.ok(host.textContent.includes(es?'Exportación lista':'Export ready'));
   await click(es?'Descargar archivo JSON':'Download JSON File');
   assert.equal(state.deliveries.length,1);assert.equal(Object.keys(state.deliveries[0].export_manifest.table_counts).length,20);
+  assert.equal(state.deliveries[0].export_manifest.schema_version,2);
+  assert.equal(state.deliveries[0].export_manifest.household_scope,'current_owner_or_adult_membership');
   assert.ok(!JSON.stringify(state.deliveries).includes(PRIVATE));
  });
 });
@@ -88,9 +90,10 @@ test('switching away and back while collection is pending cannot revive old expo
 }));
 test('rapid export clicks create only one collection and copy states the limited scope',()=>mount(async()=>{
  await open();assert.ok(!host.textContent.includes('Download all your data'));
- assert.match(host.textContent,/households you own/);assert.match(host.textContent,/device-only recordings are not included/);
+ assert.match(host.textContent,/owner or adult member/);assert.match(host.textContent,/device-only recordings are not included/);
+ assert.match(host.textContent,/temporary file/);assert.match(host.textContent,/signing out cannot remove those copies/);
  const b=button('Request Data Export');await act(async()=>{b.click();b.click();});
- assert.equal(state.queries.length,20);assert.equal(state.authReads,2);
+ assert.equal(state.queries.length,22);assert.equal(state.authReads,2);
 }));
 test('unmount aborts the pending collection and removes Auth subscriptions',async()=>{
  let finish;state.onQuery=q=>q.table==='memories'?new Promise(resolve=>{finish=resolve;}):undefined;
@@ -108,3 +111,14 @@ test('file delivery failures never display raw messages or claim delivery',()=>m
  await click('Download JSON File');assert.equal(state.deliveries.length,0);
  assert.ok(!host.textContent.includes(PRIVATE));assert.match(host.querySelector('[role=alert]').textContent,/Something went wrong/);
 }));
+for(const es of [false,true])test((es?'Spanish':'English')+' cleanup failure is explicit, safe and recoverable',async()=>{
+ state.language=es?'es':'en';
+ await mount(async()=>{
+  await open(es);await click(es?'Solicitar exportación de datos':'Request Data Export');
+  state.cleanupFailure=true;await click(es?'Descargar archivo JSON':'Download JSON File');
+  assert.match(host.querySelector('[role=alert]').textContent,es?/No pudimos eliminar un archivo temporal/:/could not remove a temporary export file/);
+  assert.equal(state.deliveries.length,0);assert.ok(!host.textContent.includes(PRIVATE));
+  state.cleanupFailure=false;await click(es?'Descargar archivo JSON':'Download JSON File');assert.equal(state.deliveries.length,1);
+  assert.equal(host.querySelector('[role=alert]'),null);
+ });
+});

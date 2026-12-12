@@ -24,6 +24,8 @@ export function fixture(){
    title:i?'OTHER_ACCOUNT_DATA':'OWN_RECORD',body:i?'OTHER_ACCOUNT_DATA':'OWN_RECORD',
    email:PRIVATE,password:PRIVATE,internal_payload:PRIVATE}));
  }
+ state.rows.family_account_memberships=[A,B].map((actor,i)=>({id:id(300+i),profile_id:actor,
+  family_profile_id:i?FB:FA,role:'OWNER',invited_by_profile_id:PRIVATE,invite_code:PRIVATE}));
  const api={auth:{
   getUser:async()=>{
    state.authReads++;
@@ -34,11 +36,12 @@ export function fixture(){
    return {data:{subscription:{unsubscribe(){listeners.delete(fn);state.unsubscriptions++;}}}};
   },
  },from:table=>{
-  assert.ok(Object.hasOwn(ownership,table),'unexpected table');
+  const column=table==='family_account_memberships'?'profile_id':ownership[table];
+  assert.ok(column,'unexpected table');
   const q={table};
   const builder={
-   select(columns,options){assert.equal(columns,'*');assert.deepEqual(options,{count:'exact'});return this;},
-   eq(column,value){assert.equal(column,ownership[table],'wrong ownership column for '+table);q.column=column;q.value=value;return this;},
+   select(columns,options){assert.equal(columns,table==='family_account_memberships'?'id,profile_id,family_profile_id,role':'*');assert.deepEqual(options,{count:'exact'});q.selection=columns;return this;},
+   eq(field,value){assert.ok(field===column||(table==='family_profiles'&&field==='id'),'wrong ownership column for '+table);q.column=field;q.value=value;return this;},
    order(column,options){assert.equal(column,'id');assert.deepEqual(options,{ascending:true});return this;},
    range(from,to){q.from=from;q.to=to;assert.equal(to-from,249);return this;},
    async abortSignal(signal){
@@ -59,7 +62,7 @@ export function fixture(){
 }
 
 export async function loadExporter(){
- const result=await build({stdin:{contents:"export {exportUserData} from './src/lib/productionEngine.ts';",resolveDir:process.cwd()},
+ const result=await build({stdin:{contents:"export {exportUserData} from './src/lib/productionEngine.ts'; export {exportUserDataWithSharedHouseholds} from './src/lib/dataExport.ts';",resolveDir:process.cwd()},
   tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'offline-export',setup(b){
    b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'supabase',namespace:'offline'}));
    b.onLoad({filter:/.*/,namespace:'offline'},()=>({contents:'export const supabase=globalThis.__exportApi;'}));

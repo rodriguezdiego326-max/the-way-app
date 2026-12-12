@@ -88,11 +88,12 @@ export function sqlExportAdapter(db, actor, {pageCap = 37, claims = {session_id:
     async getUser() { state.authReads++; return {data: {user: {id: actor}}, error: null}; },
     onAuthStateChange() { state.subscriptions++; return {data: {subscription: {unsubscribe() { state.unsubscriptions++; }}}}; },
   }, from(table) {
-    assert.ok(Object.hasOwn(ownership, table));
+    const column = table === 'family_account_memberships' ? 'profile_id' : ownership[table];
+    assert.ok(column);
     const q = {table};
     return {
-      select(columns, options) { assert.equal(columns, '*'); assert.deepEqual(options, {count: 'exact'}); return this; },
-      eq(column, value) { assert.equal(column, ownership[table]); q.column = column; q.value = value; return this; },
+      select(columns, options) { assert.equal(columns, table === 'family_account_memberships' ? 'id,profile_id,family_profile_id,role' : '*'); assert.deepEqual(options, {count: 'exact'}); q.selection = columns; return this; },
+      eq(field, value) { assert.ok(field === column || (table === 'family_profiles' && field === 'id')); q.column = field; q.value = value; return this; },
       order(column, options) { assert.equal(column, 'id'); assert.deepEqual(options, {ascending: true}); return this; },
       range(from, to) { assert.equal(to - from, 249); q.from = from; q.limit = Math.min(to - from + 1, pageCap); return this; },
       async abortSignal(signal) {
@@ -101,7 +102,7 @@ export function sqlExportAdapter(db, actor, {pageCap = 37, claims = {session_id:
         try {
           return await asActor(db, actor, async tx => {
             const {rows: [count]} = await tx.query(`SELECT count(*)::int AS n FROM public.${table} WHERE ${q.column}=$1`, [q.value]);
-            const {rows} = await tx.query(`SELECT to_jsonb(r) AS row FROM public.${table} r WHERE ${q.column}=$1 ORDER BY id LIMIT $2 OFFSET $3`, [q.value, q.limit, q.from]);
+            const {rows} = await tx.query(`SELECT to_jsonb(r) AS row FROM (SELECT ${q.selection} FROM public.${table} WHERE ${q.column}=$1 ORDER BY id LIMIT $2 OFFSET $3) r`, [q.value, q.limit, q.from]);
             return {data: rows.map(r => r.row), count: count.n, error: null};
           }, {claims});
         } catch { return {data: null, count: null, error: {message: CANARY}}; }

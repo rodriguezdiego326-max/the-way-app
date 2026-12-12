@@ -1,6 +1,9 @@
 # A-17 staging export and iPhone qualification packet
 
 Status: **122/122 bounded hosted client checks PASS; full A-17 and device qualification BLOCKED**.
+The [shared-household/cache candidate](evidence/A17-SHARED-CACHE-OFFLINE-2026-12-12.md)
+is implemented and tested offline after Run 17. Its version 2 manifest is not
+qualified by the historical version 1 runner, receipt or file checker.
 This packet does not itself authorize workflows, account creation, signed builds,
 production access or cleanup. The only target is SOLAPATH Staging V2,
 `axlfbhiedcrefyffmfvs`, with bundle `com.rfgforge.solapath.staging`.
@@ -101,7 +104,7 @@ export data never go into Actions logs, public evidence or support messages.
 | Known records | Every allowed field and count compared to independently seeded expectations; language and guide-completion fields included |
 | Pagination | More rows than the configured provider cap, with all expected IDs present exactly once |
 | A/B isolation | Direct ordinary-client reads and exports exclude the unrelated actor, including nested and household data |
-| C shared adult | Current exporter intentionally selects only owned households; document this exclusion, and do not claim full shared-adult coverage |
+| C shared adult | Version 2 must include the same four shared Family categories as A via C's self-filtered current membership; exclude B and all unrelated adult personal records. Verify revocation and membership change fail closed. Run 17's version 1 result omitted these categories for C |
 | Failed read | Safe fixture-only failure prevents success and download; no weakened policy, production failure injection or raw provider error |
 | Session changes | Sign-out, switch A to B, switch away/back and delayed responses cannot revive A's prepared file |
 | Protected material | No Auth tokens, passwords, invite codes, internal JSON, service secrets or unrelated participant records |
@@ -115,7 +118,12 @@ review their manual retirement separately; preserve V2 and unrelated resources.
 ## iPhone sequence — not performed
 
 The previous installed staging build predates this candidate and cannot establish
-the new behavior. First prepare a separately reviewed signed V2 build pinned to
+the new behavior. The existing `scripts/build-staging-ios.mjs` is a recovery-only
+client: its request policy permits profile reads but denies the other export
+tables. Prepare and test a separate, explicit ordinary-client export policy and
+its exact source/fixture expectations before requesting a signed build. Do not
+widen the recovery policy or reuse its deletion/refresh permissions implicitly.
+Then prepare a separately reviewed signed V2 build pinned to
 the tested source. Distribution and any build workflow need their own authorized
 scope; this packet neither starts them nor changes Codemagic configuration.
 
@@ -132,8 +140,14 @@ scope; this packet neither starts them nor changes Codemagic configuration.
    recalled by signing out.
 5. Repeat preparation, retry/cancellation, save and reopen in Spanish, including
    language preference and guide completion. Confirm understandable errors.
-6. Verify native Cache file lifecycle on device and review disposal policy; the
-   current unique filenames prevent overwrite but do not prove cache erasure.
+6. Verify native Cache disposal after completed/cancelled/failed sharing, abort
+   during writes, overlapping exports and account switches. Relaunch after an
+   interrupted export and verify only exact export filenames are removed; repeat
+   on foreground return. Inject a local cleanup failure, verify a visible safe
+   error and blocked next write, then recover. Keep the active share's source
+   until its promise settles. Offline mocks verify this candidate behavior but
+   do not prove physical erasure, Files delivery or disposal while the OS suspends
+   or kills the app. Copies already saved or sent are outside app control.
    Keep recordings and transcript files outside the current export claim.
 7. Capture only sanitized outcome, candidate/build identity, counts and evidence
    links. Keep raw synthetic files private; never attach a real account export to

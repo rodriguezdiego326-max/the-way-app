@@ -3,7 +3,7 @@
   "status": "reviewed_engineering_inventory_not_legal_retention_policy",
   "relationGroups": {
     "current_export": {
-      "disposition": "Existing 20-category export only. Preserve per-field allowlist, owned-household boundary and fail-closed collection; hosted actor isolation remains unverified.",
+      "disposition": "20 allowlisted categories. Version 1 owned-household client path passed Run 17 at fb75fa9. Version 2 includes the same four shared Family categories via self OWNER/ADULT membership, checked again before publication; offline validated only. No membership roster, invitations, unrelated adult personal rows or widened grants. Full-account and native delivery qualification remain blocked.",
       "relations": [
         "public.ask_conversations",
         "public.ask_messages",
@@ -173,7 +173,7 @@
       ]
     },
     "shared_community": {
-      "disposition": "Not in current export. Define authored/participant/household scope separately. Membership does not authorize all other members' data; redact invite codes, participant identifiers and private third-party records. Preserve server RLS; no widening grants for export.",
+      "disposition": "Outside the exported categories. family_account_memberships is read only as a self-filtered access prerequisite in version 2; only id/profile_id/family_profile_id/role are selected and none is exported as a roster. Other authored/participant/community projections remain unimplemented. Preserve RLS and protect invitation codes and other accounts.",
       "relations": [
         "public.accountability_relationships",
         "public.church_admin_claims",
@@ -291,10 +291,11 @@
       "classification": "exported_personal_copy",
       "sources": [
         "src/lib/dataExportFile.ts",
-        "src/screens/PrivacyCenterScreen.tsx"
+        "src/screens/PrivacyCenterScreen.tsx",
+        "src/lib/nativeInit.ts"
       ],
-      "status": "delivery_not_qualified",
-      "requiredAction": "Verify native Cache export retention, OS share cancellation, Files save, overlapping account changes and externally saved copies. App sign-out cannot recall a share already delivered; establish cache disposal independently."
+      "status": "offline_disposal_implemented_device_not_verified",
+      "requiredAction": "Candidate removes only exact root-level export cache filenames after write failure, cancellation or settled sharing, and retries stale files on launch/foreground/before delivery. Active writes/shares are excluded from sweeps. Cleanup errors are sanitized, visible at delivery, and block another file write. Verify on a signed V2 iPhone, including interruption/relaunch, failure recovery and Files save/reopen. No secure erasure, OS-copy recall or completed on-device disposal is claimed."
     },
     {
       "id": "provider_logs_backups_support",
@@ -313,7 +314,7 @@
     },
     {
       "source": "src/lib/dataExport.ts",
-      "resolution": "20 declared export tables; independently mapped in the export fixture and category coverage"
+      "resolution": "20 exported tables plus self-filtered family_account_memberships used only by version 2 as a non-exported access prerequisite; family_profiles filtered by membership household id. Original version 1 behavior retained."
     },
     {
       "source": "src/lib/legacyEngine.ts",
@@ -334,11 +335,11 @@
   ],
   "openScopeDecisions": [
     "complete_subject_projection_for_omitted_records",
-    "shared_adult_household_scope",
+    "shared_adult_hosted_and_device_qualification",
     "third_party_authored_content",
     "device_media_delivery",
     "billing_and_audit_retention",
     "external_processor_records",
-    "native_export_cache_retention"
+    "native_export_cache_device_verification"
   ]
 }

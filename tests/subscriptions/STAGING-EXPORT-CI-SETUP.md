@@ -11,6 +11,12 @@ The three users have now signed in. Do not replay the original fresh-user
 preflight, reset timestamps, reseed the fixture or rerun the workflow. A later
 execution requires a separately reviewed procedure and explicit approval.
 
+The app's later version 2 shared-household/cache implementation is offline only.
+This workflow continues to exercise the historical version 1 collector and is
+not a version 2 qualification path. Do not dispatch it to qualify the new app
+behavior; prepare versioned expectations and a reviewed subsequent-run preflight
+first. Stored secrets and the consumed `fb75fa9` approval grant no new execution.
+
 ## Password entry
 
 Create these three **repository Actions secrets** in

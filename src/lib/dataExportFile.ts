@@ -5,7 +5,53 @@ import { Share } from '@capacitor/share';
 export type ExportDeliveryResult = 'completed' | 'cancelled';
 export type ExportDeliveryPhase = 'file' | 'share';
 
-export class ExportFileError extends Error {}
+export class ExportFileError extends Error {
+  constructor(message: string, readonly code: 'export_file_unavailable' | 'export_cache_cleanup_failed' = 'export_file_unavailable') {
+    super(message);
+  }
+}
+
+const PREPARE_ERROR = 'We could not prepare the file on this device. Please try again.';
+const CLEANUP_ERROR = 'We could not remove a temporary export file. Please reopen the app and try again.';
+// Only our exact root-level export filenames, including the earlier date-only
+// format. Never recurse into recordings, documents, secure storage or other caches.
+const EXPORT_FILE = /^solapath-data-export-\d{4}-\d{2}-\d{2}(?:-[0-9a-f]{32})?\.json$/;
+const activeFiles = new Set<string>();
+let cleanupQueue: Promise<void> = Promise.resolve();
+
+function serializeCleanup(work: () => Promise<void>): Promise<void> {
+  const result = cleanupQueue.then(work);
+  cleanupQueue = result.catch(() => undefined);
+  return result;
+}
+
+async function removeExportFile(path: string): Promise<void> {
+  try {
+    await Filesystem.deleteFile({ path, directory: Directory.Cache });
+  } catch (error) {
+    // The OS may already have purged Cache. Only the documented missing-file
+    // code is idempotent success; permission/bridge/I/O failures stay failures.
+    if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'OS-PLUG-FILE-0008') {
+      throw new ExportFileError(CLEANUP_ERROR, 'export_cache_cleanup_failed');
+    }
+  }
+}
+
+export async function cleanupDataExportCache(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  return serializeCleanup(async () => {
+    try {
+      const { files } = await Filesystem.readdir({ path: '', directory: Directory.Cache });
+      for (const file of files) {
+        if (file.type === 'file' && EXPORT_FILE.test(file.name) && !activeFiles.has(file.name)) {
+          await removeExportFile(file.name);
+        }
+      }
+    } catch {
+      throw new ExportFileError(CLEANUP_ERROR, 'export_cache_cleanup_failed');
+    }
+  });
+}
 
 function buildExportFileName(): string {
   // A late native write from a cancelled export must not overwrite another
@@ -20,7 +66,7 @@ export async function deliverDataExport(
   signal?: AbortSignal,
 ): Promise<ExportDeliveryResult> {
   const checkActive = () => {
-    if (signal?.aborted) throw new ExportFileError('We could not prepare the file on this device. Please try again.');
+    if (signal?.aborted) throw new ExportFileError(PREPARE_ERROR);
   };
   checkActive();
   const fileName = buildExportFileName();
@@ -28,44 +74,55 @@ export async function deliverDataExport(
 
   if (!Capacitor.isNativePlatform()) {
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      checkActive();
+      link.click();
+    }
+    finally { URL.revokeObjectURL(url); }
     return 'completed';
   }
 
-  onPhase('file');
-  checkActive();
-  let fileUri: string;
+  // Registration precedes the first await so a concurrent startup/resume sweep
+  // cannot delete a file whose native write or share operation is still pending.
+  activeFiles.add(fileName);
+  let writeAttempted = false;
   try {
-    const written = await Filesystem.writeFile({
-      path: fileName,
-      data: json,
-      directory: Directory.Cache,
-      encoding: Encoding.UTF8,
-    });
+    await cleanupDataExportCache();
+    onPhase('file');
     checkActive();
-    fileUri = written.uri;
-    await Filesystem.stat({ path: fileName, directory: Directory.Cache });
-    checkActive();
-  } catch {
-    throw new ExportFileError('We could not prepare the file on this device. Please try again.');
-  }
+    let fileUri: string;
+    try {
+      writeAttempted = true;
+      const written = await Filesystem.writeFile({
+        path: fileName, data: json, directory: Directory.Cache, encoding: Encoding.UTF8,
+      });
+      checkActive();
+      fileUri = written.uri;
+      await Filesystem.stat({ path: fileName, directory: Directory.Cache });
+      checkActive();
+    } catch { throw new ExportFileError(PREPARE_ERROR); }
 
-  onPhase('share');
-  checkActive();
-  try {
-    await Share.share({
-      title: 'SOLAPATH data export',
-      files: [fileUri],
-      dialogTitle: 'Save your SOLAPATH data',
-    });
-    return 'completed';
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (/cancel/i.test(message)) return 'cancelled';
-    throw new ExportFileError('We could not open the share sheet. Please try again.');
+    onPhase('share');
+    checkActive();
+    try {
+      await Share.share({ title: 'SOLAPATH data export', files: [fileUri], dialogTitle: 'Save your SOLAPATH data' });
+      checkActive();
+      return 'completed';
+    } catch (err) {
+      checkActive();
+      const message = err instanceof Error ? err.message : '';
+      if (message === 'Share canceled' || message === 'Share cancelled') return 'cancelled';
+      throw new ExportFileError('We could not open the share sheet. Please try again.');
+    }
+  } finally {
+    // Wait for the share promise to settle before unlinking its source file.
+    // A delivered copy cannot be recalled. An interrupted process is swept on
+    // next launch/resume. Failed cleanup is surfaced and blocks the next delivery.
+    try {
+      if (writeAttempted) await serializeCleanup(() => removeExportFile(fileName));
+    } finally { activeFiles.delete(fileName); }
   }
 }

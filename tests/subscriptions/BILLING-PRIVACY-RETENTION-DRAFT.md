@@ -1,5 +1,19 @@
 # Billing privacy and retention — candidate decision record
 Status: provisional; not a published privacy policy or approved deletion schedule.
+## Temporary export file policy — offline candidate, December 12, 2026
+The app's own root Cache files named `solapath-data-export-YYYY-MM-DD[-nonce].json`
+are temporary copies. The candidate removes the current copy after successful,
+cancelled or failed sharing and after failed/aborted writes. It retries abandoned
+copies on launch, foreground return and before another delivery. It excludes
+active writes/shares from sweeps and waits for the native share promise to settle
+before unlinking that file. Cleanup failure produces a fixed localized error on
+delivery; another file cannot be written while stale cleanup still fails.
+No directory recursion, recording deletion, secure storage access or account/secret
+cleanup is included. Browser object URLs are revoked even if download initiation
+fails. Copies delivered to Files or another app cannot be recalled on sign-out.
+An offline test is not proof of device erasure, successful delivery, crash-time
+cleanup, backup retention or a legal retention schedule. Physical V2 iPhone
+qualification and the complete-account/service-record decisions remain blocked.
 ## Implemented candidate behavior
 Family seat records reference both participant profiles with ON DELETE CASCADE. Adult review requests, eligibility and subject audit rows already cascade on membership/profile deletion. Reviewer references are nulled on reviewer profile deletion. Deleted or banned Auth accounts cannot confer or receive shared Family access. Existing account deletion and export flows must remain available without a subscription.
 ## Records requiring a retention decision

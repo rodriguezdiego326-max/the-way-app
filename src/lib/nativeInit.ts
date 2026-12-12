@@ -9,6 +9,17 @@ export async function initNative(): Promise<void> {
   const platform = Capacitor.getPlatform(); // 'ios' | 'android'
 
   try {
+    const { cleanupDataExportCache } = await import('@/lib/dataExportFile');
+    const { App: CapApp } = await import('@capacitor/app');
+    // Retry interrupted export cleanup on cold launch and foreground return.
+    // Active shares are excluded; cleanup failure is shown if the user next
+    // tries to export. Never log native errors containing paths or file data.
+    const cleanup = () => { void cleanupDataExportCache().catch(() => undefined); };
+    cleanup();
+    await CapApp.addListener('appStateChange', ({ isActive }) => { if (isActive) cleanup(); });
+  } catch { /* Delivery still requires successful cleanup before writing. */ }
+
+  try {
     const { StatusBar, Style } = await import('@capacitor/status-bar');
     // Dark background with light icon tints matches SOLAPATH's visual identity.
     await StatusBar.setStyle({ style: Style.Dark });

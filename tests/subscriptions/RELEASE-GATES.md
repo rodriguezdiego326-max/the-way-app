@@ -1,5 +1,18 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**A-17 shared-household/cache candidate — December 12, 2026:**
+The [offline correction](evidence/A17-SHARED-CACHE-OFFLINE-2026-12-12.md) adds
+version 2 collection of the four existing shared Family categories through the
+requester's current OWNER/ADULT membership, with a final membership recheck.
+The app now disposes of its temporary native export files and retries abandoned
+files on launch/foreground; cleanup failure blocks another delivery and has
+English/Spanish recovery text. This is local implementation and regression
+evidence only, not a new hosted/device PASS. Run 17 remains the version 1 result.
+The complete-account projection, protected-service retention decisions and
+signed V2 iPhone qualification remain open. The existing recovery-build request
+policy does not allow export reads and must not be used to claim device readiness.
+No workflow, signed build, deployment, credential use or hosted cleanup occurred.
+
 **A-17 bounded hosted client result — December 12, 2026:**
 [Run 17](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48948331547),
 attempt 1 at `fb75fa9d950e9912d1c5eaff5f8e99be865f8978`, passed **122/122 genuine

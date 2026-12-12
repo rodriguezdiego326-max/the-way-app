@@ -15,6 +15,15 @@ and session evidence establish a bounded listed-category result. All three
 sessions were signed out; zero session/refresh-token rows remain. This does not
 qualify complete-account/shared-adult exports, retention/cache or native delivery.
 
+The subsequent [version 2 client/cache correction](evidence/A17-SHARED-CACHE-OFFLINE-2026-12-12.md)
+is offline only. The hosted runner below still invokes version 1 deliberately;
+its 122 cases and C's 16 exported rows must not be presented as version 2 coverage.
+Version 2 retains 20 categories but would include four shared Family rows for C
+in this fixture. A new reviewed expectation/transport/provenance procedure and
+separate approval are needed before any live or signed-device qualification.
+Validate historical evidence at its original source; do not update its hashes,
+installation record, receipt or never-signed-in assertions to fit a later run.
+
 The current fixture is already installed: **do not rerun its seed**. The
 preparation/application instructions below describe the reproducible procedure,
 not another operation to perform on these rows. The users have now signed in,
