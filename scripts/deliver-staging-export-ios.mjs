@@ -1,17 +1,18 @@
 // Temporary, manually selected delivery of one internal staging build.
 import assert from 'node:assert/strict';
-import {createPrivateKey,sign} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {BUNDLE,QUALIFIED_SOURCE,validateCI,digest} from './build-staging-export-ios.mjs';
+import {makeToken} from './staging-apple-api-auth.mjs';
+export {makeToken} from './staging-apple-api-auth.mjs';
 
 export const APP='6845691284';
 export const GROUP='2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
 export const GROUP_NAME='SOLAPATH Staging - Owner';
-export const BUILD=293;
-const BASE='42fea1ed50e394848340463b5e9f06dd3ba07a16';
+export const BUILD=295;
+const BASE='828c544ffc3d2fdf07842f38e7cbe04e60f021a9';
 const ORIGIN='https://api.appstoreconnect.apple.com';
 const OUT='staging-export-delivery';
 const IPA='verified-staging-export/SOLAPATH-Staging-Export.ipa';
@@ -64,15 +65,6 @@ export function validateRequest(method,path,body,buildId){
  assert.equal(path,`/v1/betaGroups/${GROUP}/relationships/builds`);
  assert.deepEqual(body,{data:[{type:'builds',id:buildId}]});
 }
-export function makeToken(env,now=Math.floor(Date.now()/1000)){
- const key=createPrivateKey(env.APP_STORE_CONNECT_PRIVATE_KEY);
- assert.equal(key.asymmetricKeyType,'ec');assert.equal(key.asymmetricKeyDetails.namedCurve,'prime256v1');
- assert.ok(uuid(env.APP_STORE_CONNECT_ISSUER_ID));assert.match(env.APP_STORE_CONNECT_KEY_IDENTIFIER,/^[A-Z0-9]{10}$/);
- const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
- const payload=encode({alg:'ES256',kid:env.APP_STORE_CONNECT_KEY_IDENTIFIER,typ:'JWT'})+'.'+
-  encode({iss:env.APP_STORE_CONNECT_ISSUER_ID,iat:now-5,exp:now+240,aud:'appstoreconnect-v1'});
- return payload+'.'+sign('sha256',Buffer.from(payload),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
-}
 async function api(method,path,body,buildId){
  validateRequest(method,path,body,buildId);
  const response=await fetch(ORIGIN+path,{method,redirect:'error',signal:AbortSignal.timeout(30000),
@@ -96,7 +88,7 @@ function save(name,value){mkdirSync(OUT,{recursive:true});writeFileSync(`${OUT}/
 async function main(mode){
  const commit=git('rev-parse','HEAD');
  validateContext(process.env,commit,resolve('.'),git('rev-parse','HEAD^'));
- const currentAudience=await audience();
+ stage='audience';const currentAudience=await audience();
  if(mode==='--preflight'){
   stage='preflight';assert.equal((await matchingBuilds()).length,0,'Build already exists');
   save('preflight',{sourceCommit:commit,buildNumber:BUILD,checkedAt:new Date().toISOString(),audience:currentAudience});
