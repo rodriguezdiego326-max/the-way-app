@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,verify} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import yaml from 'js-yaml';
 import {APP,GROUP,GROUP_NAME,BUILD,validateContext,validateAudience,validateReceipt,validateBuild,validateRequest,makeToken} from './deliver-staging-export-ios.mjs';
 import {BUNDLE,QUALIFIED_SOURCE,BRANCH,digest} from './build-staging-export-ios.mjs';
@@ -24,7 +25,7 @@ test('audience rejects other apps, groups, expanded access, and extra testers',(
   validateAudience(app,[group],[{...testers[0],id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}]).testerIdSha256);
 });
 test('delivery context binds the reviewed checkout, staging identity, parent and one build counter',()=>{
- const root='/tmp/checkout',parent='828c544ffc3d2fdf07842f38e7cbe04e60f021a9';
+ const root='/tmp/checkout',parent='0834c1c275b34b8b5ee6fe177e4fe5c7660fb63b';
  const env={CM_BRANCH:BRANCH,CM_COMMIT:commit,SOLAPATH_EXPORT_REVIEWED_COMMIT:commit,CM_BUILD_DIR:root,
   BUNDLE_ID:BUNDLE,SOLAPATH_STAGING_PROJECT:'axlfbhiedcrefyffmfvs',EXPECTED_MARKETING_VERSION:'0.3.1',
   SOLAPATH_STAGING_APPLE_ID:APP,CM_ENV:'/tmp/env',PROJECT_BUILD_NUMBER:String(BUILD)};
@@ -70,7 +71,7 @@ test('Apple JWT uses a short-lived verifiable ES256 signature',()=>{
 });
 test('temporary workflow preserves export-only workflow and orders guards before upload',()=>{
  const all=yaml.load(readFileSync('codemagic.yaml','utf8')).workflows;
- const w=all['solapath-ios-staging-export-owner-295'];assert.equal(w.triggering,undefined);assert.equal(w.publishing,undefined);
+ const w=all['solapath-ios-staging-export-owner-296'];assert.equal(w.triggering,undefined);assert.equal(w.publishing,undefined);
  assert.deepEqual(w.environment.groups,['solapath_staging_ios_client']);
  assert.equal(w.environment.ios_signing.bundle_identifier,BUNDLE);
  const scripts=w.scripts.map(x=>x.script).join('\n');
@@ -88,4 +89,11 @@ test('credential resolution supports Codemagic references and its named AuthKey 
  assert.equal(resolvePrivateKey(env,path=>{paths.push(path);if(path==='/tmp/ci/.appstoreconnect/private_keys/AuthKey_ABCDEFGHIJ.p8')return pem;throw Object.assign(new Error(),{code:'ENOENT'});},'/tmp/ci'),pem);
  assert.equal(paths.length,4);
  assert.throws(()=>resolvePrivateKey(env,()=>{throw Object.assign(new Error(),{code:'ENOENT'});},'/tmp/ci'),/apple_key_unavailable/);
+});
+test('preflight receipts stay outside the clean source and packaged native asset trees',()=>{
+ const paths=['out/staging-owner-delivery/preflight.json','out/staging-owner-inspection/inspection.json'];
+ assert.deepEqual(execFileSync('git',['check-ignore','--',...paths],{encoding:'utf8'}).trim().split('\n'),paths);
+ assert.ok(readFileSync('scripts/deliver-staging-export-ios.mjs','utf8').includes("const OUT='out/staging-owner-delivery'"));
+ assert.ok(readFileSync('scripts/inspect-staging-owner.mjs','utf8').includes("writeFileSync('out/staging-owner-inspection/inspection.json'"));
+ assert.ok(paths.every(path=>!path.startsWith('out/staging-export/')&&!path.startsWith('ios/')));
 });

@@ -60,9 +60,9 @@ workflows:
       - verified-staging-export/SOLAPATH-Staging-Export.ipa
       - verified-staging-export/verification.json
 
-  # Temporary manual delivery; fixed build 295 and existing owner group only.
-  solapath-ios-staging-export-owner-295:
-    name: SOLAPATH — Staging 295 owner-only TestFlight delivery
+  # Temporary manual delivery; fixed build 296 and existing owner group only.
+  solapath-ios-staging-export-owner-296:
+    name: SOLAPATH — Staging 296 owner-only TestFlight delivery
     instance_type: mac_mini_m2
     max_build_duration: 60
     inputs:
@@ -127,8 +127,8 @@ workflows:
     artifacts:
       - verified-staging-export/SOLAPATH-Staging-Export.ipa
       - verified-staging-export/verification.json
-      - staging-export-delivery/*.json
-      - staging-owner-inspection/inspection.json
+      - out/staging-owner-delivery/*.json
+      - out/staging-owner-inspection/inspection.json
 
   # Temporary read-only diagnosis of the existing owner delivery settings.
   solapath-staging-owner-inspection:
@@ -148,7 +148,7 @@ workflows:
           set +x
           node scripts/inspect-staging-owner.mjs
     artifacts:
-      - staging-owner-inspection/inspection.json
+      - out/staging-owner-inspection/inspection.json
 
   solapath-ios-testflight:
     name: SOLAPATH — Internal TestFlight Checkout Diagnostic

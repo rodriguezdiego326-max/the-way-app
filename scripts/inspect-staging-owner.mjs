@@ -25,6 +25,6 @@ try{
  report.builds=builds.map(b=>({id:b.id,version:b.attributes.version,processingState:b.attributes.processingState,
   buildAudienceType:b.attributes.buildAudienceType,expired:b.attributes.expired}));
 }catch(error){report.status='READ_ONLY_INSPECTION_STOPPED';report.stage=stage;report.reason=/^apple_http_\d{3}$|^pagination$|^apple_key_unavailable$/.test(error.message)?error.message:'authentication_or_response_failed';report.errorCode=/^[A-Z_]{3,64}$/.test(error.code??'')?error.code:null;process.exitCode=1;}
-mkdirSync('staging-owner-inspection',{recursive:true});
-writeFileSync('staging-owner-inspection/inspection.json',JSON.stringify(report,null,2)+'\n');
+mkdirSync('out/staging-owner-inspection',{recursive:true});
+writeFileSync('out/staging-owner-inspection/inspection.json',JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report));
