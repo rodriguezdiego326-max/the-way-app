@@ -23,6 +23,21 @@ on:
         type: string
         default: ''
         required: false
+      run_staging_a17:
+        description: 'One controlled A-17 export run; staging only, no seed, refresh or account deletion'
+        type: boolean
+        default: false
+        required: false
+      a17_reviewed_sha:
+        description: 'Exact reviewed 40-character commit for the separately approved A-17 run'
+        type: string
+        default: ''
+        required: false
+      a17_preflight_json:
+        description: 'Fresh sanitized management preflight JSON; never put passwords or tokens here'
+        type: string
+        default: ''
+        required: false
 permissions:
   contents: read
 jobs:
@@ -44,12 +59,14 @@ jobs:
           node --check scripts/run-staging-a14-ci.mjs
           node --check scripts/check-staging-a14-receipt.mjs
           node --test scripts/test-staging-a14-ci.mjs
+          node --check scripts/run-staging-export-ci.mjs
+          node --check scripts/check-staging-export-ci-receipt.mjs
   manual-expired-token:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/codex/ios-subscription-release-integration' &&
       github.repository == 'rodriguezdiego326-max/the-way-app' &&
-      inputs.run_staging_expiry == true && inputs.run_staging_a14 != true
+      inputs.run_staging_expiry == true && inputs.run_staging_a14 != true && inputs.run_staging_a17 != true
     needs: offline-guards
     runs-on: ubuntu-latest
     timeout-minutes: 105
@@ -81,12 +98,63 @@ jobs:
           path: ${{ runner.temp }}/solapath-staging-expiry-evidence/receipt.json
           retention-days: 7
           if-no-files-found: error
+  manual-a17:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/codex/staging-v2-security' &&
+      github.repository == 'rodriguezdiego326-max/the-way-app' &&
+      inputs.run_staging_a17 == true && inputs.run_staging_expiry != true && inputs.run_staging_a14 != true &&
+      inputs.a17_reviewed_sha == github.sha && github.run_attempt == 1
+    needs: offline-guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: solapath-staging-auth-axlfbhiedcrefyffmfvs
+      cancel-in-progress: false
+    steps:
+      - name: Check out the exact reviewed isolated commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Install locked dependencies without lifecycle scripts or credentials
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate A-17 guards offline before exposing test credentials
+        run: node --test scripts/test-staging-export-hosted.mjs scripts/test-staging-export-ci.mjs
+      - name: Run the approved A-17 client checks with separate password secrets
+        env:
+          SOLAPATH_RUN_A17: ${{ inputs.run_staging_a17 }}
+          SOLAPATH_RUN_A14: ${{ inputs.run_staging_a14 }}
+          SOLAPATH_RUN_EXPIRY: ${{ inputs.run_staging_expiry }}
+          SOLAPATH_A17_REVIEWED_SHA: ${{ inputs.a17_reviewed_sha }}
+          SOLAPATH_A17_PREFLIGHT_JSON: ${{ inputs.a17_preflight_json }}
+          SOLAPATH_A17_ALLOW_LIVE: I_APPROVE_STAGING_EXPORT_CLIENT_CHECKS
+          SOLAPATH_STAGING_A17_FIXTURE: ${{ secrets.SOLAPATH_STAGING_A17_FIXTURE }}
+          SOLAPATH_STAGING_A17_PASSWORD_A: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_A }}
+          SOLAPATH_STAGING_A17_PASSWORD_B: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_B }}
+          SOLAPATH_STAGING_A17_PASSWORD_C: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_C }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          node scripts/run-staging-export-ci.mjs
+      - name: Retain only the sanitized A-17 receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: staging-a17-export-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/solapath-staging-a17-evidence/receipt.json
+          retention-days: 7
+          if-no-files-found: error
   manual-a14:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/codex/staging-v2-security' &&
       github.repository == 'rodriguezdiego326-max/the-way-app' &&
-      inputs.run_staging_a14 == true && inputs.run_staging_expiry != true &&
+      inputs.run_staging_a14 == true && inputs.run_staging_expiry != true && inputs.run_staging_a17 != true &&
       inputs.a14_reviewed_sha == github.sha && github.run_attempt == 1
     needs: offline-guards
     runs-on: ubuntu-latest

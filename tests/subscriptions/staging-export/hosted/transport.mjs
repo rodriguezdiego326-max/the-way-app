@@ -29,10 +29,14 @@ export function allowRoute(path,method,body) {
   }
   requireThat(ok&&path.startsWith('/')&&!path.startsWith('//')&&!path.includes('#'),'route_blocked');return ORIGIN+path;
 }
-export function transport({fetchImpl=fetch,now=Date.now}={}) {
+export function transport({fetchImpl=fetch,now=Date.now,monotonic=()=>performance.now()}={}) {
+  const deadline=monotonic()+8*60000;
   const counts={requests:0,passwordSignins:0,authReads:0,tableReads:0,localSignouts:0,refreshRequests:0,privilegedRequests:0};
   async function request(path,method='GET',body,{token,id,signal}={}){
     const url=allowRoute(path,method,body);
+    const logout=path==='/auth/v1/logout?scope=local';
+    const remaining=(logout?deadline+60000:deadline)-monotonic();
+    requireThat(remaining>0,'prerequisite_failed');
     requireThat(counts.requests<600,'route_blocked');counts.requests++;
     if(path.includes('grant_type=password'))counts.passwordSignins++;
     else if(path.startsWith('/rest/v1/'))counts.tableReads++;
@@ -42,7 +46,7 @@ export function transport({fetchImpl=fetch,now=Date.now}={}) {
     const headers={apikey:STAGING_PUBLISHABLE_KEY,'content-type':'application/json','accept':'application/json'};
     if(token)headers.authorization='Bearer '+token;
     if(path.startsWith('/rest/v1/')){headers.Prefer='count=exact';headers['Accept-Profile']='public';}
-    const timeout=AbortSignal.timeout(20000),combined=signal?AbortSignal.any([signal,timeout]):timeout;
+    const timeout=AbortSignal.timeout(Math.max(1,Math.min(20000,Math.floor(remaining)))),combined=signal?AbortSignal.any([signal,timeout]):timeout;
     let response;
     try{response=await fetchImpl(url,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error',signal:combined});}
     catch{requireThat(false,'network_failure');}

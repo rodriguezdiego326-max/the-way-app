@@ -31,6 +31,11 @@ execution remain required. Preserve genuine Supabase Auth functions and session
 issuance. The previous logical packet remains a separate offline artifact and
 cannot prove hosted fixture provenance.
 
+The [secure CI handoff](STAGING-EXPORT-CI-SETUP.md) now provides a distinct
+manual-only A-17 mode with separate password secrets and exact-commit guards.
+It remains unlaunched. A fresh preflight and explicit one-run approval are
+required before dispatch; storing secrets does not approve a run.
+
 The current 20-category export is a bounded subset. The [inventory ledger](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json)
 and [review decisions](staging-export/privacy-inventory-policy.json) identify
 omitted personal records, shared records, protected service data and device media.

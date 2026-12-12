@@ -1,5 +1,17 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**A-17 secure CI handoff — December 12, 2026:** the separately approved,
+exact-commit manual runner is prepared and validated offline: **952/952 Node
+tests and 11/11 Python tests passed**, typecheck and language contract passed,
+and lint reported zero errors with seven existing warnings. The
+[development record](evidence/A17-CI-HANDOFF-2026-12-12.md) and
+[password handoff](STAGING-EXPORT-CI-SETUP.md) describe three individual password
+secrets, a pinned private fixture binding, fresh independent preflight, bounded
+ordinary-client requests and sanitized evidence. No workflow or genuine A-17
+client request ran in this milestone. A-17 remains **0/122 live checks**;
+A-03, full Stage A, Apple StoreKit and production release remain BLOCKED.
+A-14 retains its scoped PASS. The existing fixtures are preserved.
+
 **A-17 fixture installation — December 11, 2026:** three confirmed, never-signed-in
 disposable provider users are bound to 1,072 synthetic application records across
 24 tables in Staging V2. The atomic seed and separate read-only verifier both

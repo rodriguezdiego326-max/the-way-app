@@ -45,7 +45,9 @@ bounded SELECT requests to the 20 export tables on the fixed V2 origin. No
 refresh, registration, Auth Admin, RPC, Edge checkout or app-data write route is
 available. It rejects redirects, malformed/ambiguous JSON, invalid UTF-8,
 oversized responses and inconsistent Content-Range. Requests have deadlines and
-bounded counts. Passwords, JWTs, refresh tokens, raw provider messages, user IDs,
+bounded counts. An eight-minute monotonic budget stops new reads/sign-ins and
+reserves one additional minute for bounded original-bearer sign-out. Passwords,
+JWTs, refresh tokens, raw provider messages, user IDs,
 emails and export records never appear in its receipt or console diagnostics.
 
 The checked-in application collector/sanitizer execute through a bounded REST
@@ -107,11 +109,20 @@ counts do not by themselves prove revocation; review session state separately.
 
 ## Deliberate client run — not authorized by this document
 
-No workflow was added. The runner refuses GitHub Actions and requires a clean
-checkout, its actual HEAD matching the manifest and `SOLAPATH_A17_REVIEWED_SHA`,
+The local CLI still refuses GitHub Actions and requires a clean checkout, its
+actual HEAD matching the manifest and `SOLAPATH_A17_REVIEWED_SHA`,
 and the explicit opt-in value
 `SOLAPATH_A17_ALLOW_LIVE=I_APPROVE_STAGING_EXPORT_CLIENT_CHECKS`.
 These controls prevent accidental invocation; they do not replace user approval.
+
+The later [secure CI handoff](STAGING-EXPORT-CI-SETUP.md) adds a separate,
+explicitly gated entry in the existing manual workflow. It requires three
+individual password secrets, a private non-credential fixture binding, the exact
+reviewed SHA, first dispatch attempt and fresh independent preflight. It has
+not been launched. Never unset `GITHUB_ACTIONS` to bypass the local boundary.
+The historical installation packet remains paired with its original local source;
+the CI adapter reconstructs the same fixture at the newly reviewed commit and
+requires all installed SQL/expectation hashes to match.
 
 Supply the credential JSON only through a secure local environment entry as
 `SOLAPATH_STAGING_EXPORT_CONFIG_JSON`. It must be canonical pretty-printed JSON

@@ -1,4 +1,5 @@
-// Deliberate local execution only. No workflow, admin API, refresh, app writes or cleanup of users.
+// Local CLI by default; a separate reviewed CI entry supplies its explicit mode.
+// No admin API, refresh, app writes or cleanup of users.
 import {execFileSync} from 'node:child_process';
 import {writeFileSync,openSync,closeSync,constants} from 'node:fs';
 import {dirname,resolve} from 'node:path';
@@ -9,6 +10,7 @@ import {buildHostedPacket,canonicalJson,outsideDirectory} from './prepare-stagin
 import {ROOT,PROJECT,FIXTURE,LABELS,EMAILS,SHA,TABLES,exact,requireThat,buildFixture} from '../tests/subscriptions/staging-export/hosted/model.mjs';
 import {transport,clientAdapter,inspectBearer,reasonOf} from '../tests/subscriptions/staging-export/hosted/transport.mjs';
 import {collectorFor} from '../tests/subscriptions/staging-export/hosted/collector.mjs';
+import {validateExecution,validateInstalledPacket,installedRecord} from '../tests/subscriptions/staging-export/hosted/execution-context.mjs';
 const isFamily=t=>t.startsWith('family_');
 export const CASES=LABELS.flatMap(a=>[a+'_issued_bearer',a+'_export_exact',...(a==='A'?['A_pagination']:[]),
   ...LABELS.filter(b=>b!==a).flatMap(b=>TABLES.filter(t=>!(b==='C'&&isFamily(t))&&!(a==='C'&&b==='A'&&isFamily(t))).map(t=>`${a}_${b}_${t}_denied`)),
@@ -36,7 +38,8 @@ export function matchExport(value,wanted,now){
   for(const [table,rows] of Object.entries(wanted))requireThat(isDeepStrictEqual(value[table],rows),'expected_records_mismatch');
 }
 export async function qualify({manifest,env=process.env,now=Date.now,fetchImpl=fetch,
-  currentCommit=()=>git(['rev-parse','HEAD']),workingTreeClean=()=>git(['status','--porcelain'])===''}={}){
+  currentCommit=()=>git(['rev-parse','HEAD']),workingTreeClean=()=>git(['status','--porcelain'])==='',
+  executionMode='local',readInstallation=installedRecord}={}){
   const report={schemaVersion:1,fixtureId:FIXTURE,projectRef:PROJECT,sourceCommit:null,status:'blocked',code:null,
     cases:[],counts:null,clientChecksPassed:false,independentInventoryRequired:true,preflightBasis:'operator_attestation',
     genuineAuthEvidence:'not_established',deviceQualified:false,fullA17Pass:false,fullStageAQualified:false,productionReleaseReady:false};
@@ -48,10 +51,10 @@ export async function qualify({manifest,env=process.env,now=Date.now,fetchImpl=f
   };
   const rawConfig=env.SOLAPATH_STAGING_EXPORT_CONFIG_JSON;delete env.SOLAPATH_STAGING_EXPORT_CONFIG_JSON;
   try{
-    const source=currentCommit();requireThat(SHA.test(source)&&env.SOLAPATH_A17_REVIEWED_SHA===source&&
-      env.SOLAPATH_A17_ALLOW_LIVE==='I_APPROVE_STAGING_EXPORT_CLIENT_CHECKS'&&env.GITHUB_ACTIONS!=='true'&&workingTreeClean(),'prerequisite_failed');
+    const source=currentCommit();validateExecution(env,source,workingTreeClean(),executionMode);
     report.sourceCommit=source;
     packet=buildHostedPacket(manifest.input,source);requireThat(isDeepStrictEqual(packet.manifest,manifest),'source_changed');
+    if(executionMode==='approved_ci')validateInstalledPacket(manifest,readInstallation());
     config=validateConfig(rawConfig,manifest,now());fixture=buildFixture(manifest.input);
     for(const a of LABELS){
       const ok=await check(a+'_issued_bearer',async()=>{
