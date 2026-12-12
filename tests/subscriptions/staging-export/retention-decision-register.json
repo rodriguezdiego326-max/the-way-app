@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "status": "engineering_decision_register_not_approved_policy",
+  "automaticPurgeEnabled": false,
+  "decisions": [
+    {
+      "scope": "relation_group:current_export",
+      "status": "open",
+      "purpose": "Account, devotional and household records in the base export.",
+      "exportAction": "Keep reviewed requester/current-household projections; resolve deletion and retention across account closure.",
+      "requiredEvidence": [
+        "Account deletion and retry evidence for every covered relationship",
+        "Approved purpose, trigger, period and disposal method",
+        "Synthetic disposal and exception/hold verification"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:reference_content",
+      "status": "open",
+      "purpose": "Licensed reference bodies and catalog metadata may include contribution attribution.",
+      "exportAction": "Keep bulk licensed bodies out of account export; separately review requester contribution attribution.",
+      "requiredEvidence": [
+        "Source-by-source contribution/attribution review",
+        "Rights-aware subject projection or documented exclusion",
+        "Retention decision for any requester-linked contribution metadata"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:absent_diagnostic_probe",
+      "status": "not_applicable_to_account_export",
+      "purpose": "Names used solely to probe absence in development diagnostics.",
+      "exportAction": "Do not create these nonexistent relations or claim that diagnostic names represent stored user records.",
+      "requiredEvidence": [],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:offline_fixture",
+      "status": "not_applicable_to_account_export",
+      "purpose": "Explicitly synthetic offline qualification and sandbox fixture relations.",
+      "exportAction": "Keep fixture data outside end-user account exports; use the separately authorized test cleanup process.",
+      "requiredEvidence": [],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:billing_control",
+      "status": "not_applicable_to_account_export",
+      "purpose": "Restricted global operational configuration and disabled release controls.",
+      "exportAction": "Keep configuration, credentials and release-control internals outside account exports.",
+      "requiredEvidence": [],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:billing_subject_records",
+      "status": "open",
+      "purpose": "Purchase ownership, usage, entitlements, seats and subject review outcomes.",
+      "exportAction": "Design a server-side requester projection with no signed payloads, reviewer identifiers or anti-fraud internals.",
+      "requiredEvidence": [
+        "Reviewed subject relation and field allowlist",
+        "Owner-approved purpose and retention schedule with qualified privacy review",
+        "Deleted-account ownership and lawful-hold handling",
+        "Synthetic aged-record disposal and retry tests"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:communication_records",
+      "status": "open",
+      "purpose": "Subject preferences, enrollment and delivery state alongside campaign controls.",
+      "exportAction": "Separate requester preferences/history from recipient lists, unsubscribe tokens, audience snapshots and campaign configuration.",
+      "requiredEvidence": [
+        "Per-relation subject/control classification",
+        "Requester-only projection and cross-account denial tests",
+        "Purpose-specific schedule and provider deletion/hold evidence"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:protected_operations",
+      "status": "open",
+      "purpose": "Requester roles, invitations, church participation, complimentary access and audit outcomes.",
+      "exportAction": "Use purpose-limited subject responses; exclude pairing/encoder secrets, other accounts and administrative evidence.",
+      "requiredEvidence": [
+        "Subject linkage and per-field review",
+        "Authorization and cross-account denial tests",
+        "Approved audit retention and disposal evidence"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:operations_telemetry",
+      "status": "open",
+      "purpose": "Account-linked audit, AI usage and support data mixed with system telemetry.",
+      "exportAction": "Separate subject records from global controls, raw prompts, unrelated accounts and provider diagnostics.",
+      "requiredEvidence": [
+        "Per-relation subject/control review",
+        "Minimized requester projection",
+        "Purpose-specific schedule, backup and lawful-hold treatment"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:shared_community",
+      "status": "open",
+      "purpose": "Authored and participant records in church, circle and Family community features.",
+      "exportAction": "Start with requester-authored content and own membership; review third-party content and shared-history expectations before inclusion.",
+      "requiredEvidence": [
+        "Authorship, participant and membership projection decisions",
+        "Revocation, cross-account and deleted-parent tests",
+        "Shared-content deletion, anonymization and retention decision"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:additional_personal_records",
+      "status": "open",
+      "purpose": "Push registrations and delivery history include routing and device secrets.",
+      "exportAction": "Prepare a minimal requester projection; exclude raw tokens, device fingerprints, private payloads and other recipients.",
+      "requiredEvidence": [
+        "Reviewed safe fields and subject binding",
+        "Token/identifier exclusion tests",
+        "Provider registration and delivery-history disposal decision"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "relation_group:personal_export_v3",
+      "status": "open",
+      "purpose": "Bible, prayer, personal progress, preferences and stored transcript records.",
+      "exportAction": "Keep all 28 explicit projections and their parent checks; account for remaining local-media counterparts.",
+      "requiredEvidence": [
+        "Cross-store deletion and retry mapping",
+        "Approved purpose, trigger, period and disposal method",
+        "Synthetic disposal verification and user-facing disclosure"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "store:provider_auth",
+      "status": "open",
+      "purpose": "Provider identity, consent and session metadata are separate from credentials.",
+      "exportAction": "Separate requester identity metadata from passwords, JWTs, refresh tokens, MFA secrets and recovery factors.",
+      "requiredEvidence": [
+        "Auth subject-metadata projection",
+        "Credential exclusion and reauthentication checks",
+        "Provider deletion/retention and recovery-factor lifecycle evidence"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "store:device_recordings",
+      "status": "open",
+      "purpose": "Local audio, transcripts and insights may persist independently of account records.",
+      "exportAction": "Resolve account ownership and legacy recordings before providing explicit media delivery or account-specific disposal.",
+      "requiredEvidence": [
+        "Local ownership and legacy-media decision",
+        "Physical-device export/delete/retry verification",
+        "Consent, saved-copy and backup treatment"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "store:temporary_transcription",
+      "status": "open",
+      "purpose": "In-flight and abandoned transcription objects exist in native caches and provider storage.",
+      "exportAction": "Map each temporary object to its requester/job and define bounded expiration without deleting active work.",
+      "requiredEvidence": [
+        "Job ownership and active-work exclusion",
+        "Approved expiration and abandoned-job recovery",
+        "Synthetic age/retry verification and provider-object evidence"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "store:local_drafts_preferences",
+      "status": "open",
+      "purpose": "Local drafts, language/translation preferences and invitation state use device storage.",
+      "exportAction": "Export only requester-owned personal values; exclude invite codes, credentials and licensed offline Bible bodies.",
+      "requiredEvidence": [
+        "Storage-key ownership inventory",
+        "Account switch and unowned legacy-data handling",
+        "Local disposal and backup verification"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "store:export_cache_and_shares",
+      "status": "open",
+      "purpose": "Temporary app export files and copies saved or shared by the user have different lifecycles.",
+      "exportAction": "Keep verified app-cache cleanup; explain that already saved/shared copies remain under user or recipient control.",
+      "requiredEvidence": [
+        "Direct physical-iPhone cache-removal evidence",
+        "Interruption and recovery on the physical device",
+        "Clear saved-copy/backup scope disclosure"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    },
+    {
+      "scope": "store:provider_logs_backups_support",
+      "status": "open",
+      "purpose": "External processor logs, encrypted backups and support attachments are not visible in the application catalog.",
+      "exportAction": "Inventory processors and subject-linked records through approved administrative access; avoid bulk operational log export.",
+      "requiredEvidence": [
+        "Provider-specific retention and backup configuration evidence",
+        "Subject-request and lawful-hold procedure",
+        "Restore/expiry/deletion verification for synthetic data"
+      ],
+      "approvedSchedule": null,
+      "approvalEvidence": null,
+      "disposalVerification": null
+    }
+  ]
+}

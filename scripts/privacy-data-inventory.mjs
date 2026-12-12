@@ -84,26 +84,34 @@ export function clientReferences(source,path){
  visit(ast);return out;
 }
 
-export function assessCatalog(catalog,fields=exportFields()){
+export function assessCatalog(catalog,fields=exportFields(),descriptors={}){
  if(catalog?.schemaVersion!==1||catalog.projectRef!==STAGING_REF||catalog.observation!=='catalog_metadata_only'||!Array.isArray(catalog.tables))throw Error('inventory_catalog_invalid');
  const keys=catalog.tables.map(t=>t.schema+'.'+t.table);
  if(new Set(keys).size!==keys.length)throw Error('inventory_catalog_invalid');
  const categories=Object.entries(fields).map(([category,allowedFields])=>{
   const table=category==='profile'?'profiles':category,t=catalog.tables.find(x=>x.schema==='public'&&x.table===table);
-  const ownerColumn=category==='profile'?'id':['memories','prayers','walk_reflections','ask_conversations','ask_messages','reach_people','reach_conversations'].includes(category)?'user_id':
-   ['family_members','family_walks','family_prayers'].includes(category)?'family_profile_id':'profile_id';
-  if(!t)return {category,table,ownerColumn,allowedFields,present:false,blockers:['table_missing']};
+  const ownerColumn=descriptors[category]?.ownerColumn??(category==='profile'?'id':['memories','prayers','walk_reflections','ask_conversations','ask_messages','reach_people','reach_conversations'].includes(category)?'user_id':
+   ['family_members','family_walks','family_prayers'].includes(category)?'family_profile_id':'profile_id');
+  const stableKey=descriptors[category]?.stableKey??'id';
+  const requiredUuidFields=descriptors[category]?.requiredUuidFields??[ownerColumn,stableKey];
+  const selectedFields=descriptors[category]?.selectedFields??null;
+  if(!t)return {category,table,ownerColumn,stableKey,allowedFields,present:false,blockers:['table_missing']};
   if(!Array.isArray(t.columns)||!Array.isArray(t.policies))throw Error('inventory_catalog_invalid');
   const blockers=[];
   if(t.kind!=='r'||t.rls!==true)blockers.push('table_rls_missing');
   if(t.anon_select!==false)blockers.push('anonymous_select');
-  if(t.authenticated_select!==true||t.authenticated_schema_usage!==true)blockers.push('authenticated_read_grant_missing');
+  if(t.columns.some(c=>c.anon_select===true))blockers.push('anonymous_column_select');
+  const readColumns=selectedFields??(descriptors[category]?t.columns.map(c=>c.name):null);
+  const columnAccess=readColumns?.every(name=>t.columns.some(c=>c.name===name&&c.authenticated_select===true));
+  if((t.authenticated_select!==true&&!columnAccess)||t.authenticated_schema_usage!==true)blockers.push('authenticated_read_grant_missing');
+  if(descriptors[category]?.columnProjectionEnforced&&t.columns.some(c=>c.authenticated_select===true&&!selectedFields.includes(c.name)))blockers.push('unexpected_authenticated_column_access');
   if(!t.policies.some(p=>['r','*'].includes(p.command)&&p.roles?.some(r=>['authenticated','public'].includes(r))))blockers.push('select_policy_missing');
-  if(![ownerColumn,'id'].every(name=>t.columns.some(c=>c.name===name&&c.type==='uuid'))||!isIdKey(t.primary_key))blockers.push('owner_or_stable_key_missing');
+  if(!requiredUuidFields.every(name=>t.columns.some(c=>c.name===name&&c.type==='uuid'))||!isStableKey(t.primary_key,stableKey))blockers.push('owner_or_stable_key_missing');
   const missingFields=allowedFields.filter(c=>!t.columns.some(x=>x.name===c));
   if(missingFields.length)blockers.push('export_field_missing');
+  if(selectedFields?.some(name=>!t.columns.some(c=>c.name===name)))blockers.push('selected_field_missing');
   const omittedColumns=t.columns.map(c=>c.name).filter(c=>!allowedFields.includes(c));
-  return {category,table,ownerColumn,allowedFields,present:true,missingFields,omittedColumns,blockers};
+  return {category,table,ownerColumn,stableKey,allowedFields,present:true,missingFields,omittedColumns,blockers};
  });
  return {scope:'catalog_preparation_only',hostedQualification:'NOT_RUN',readyForLiveExport:false,
   // ACL/policy presence cannot prove an expression enforces the right actor.
@@ -111,9 +119,9 @@ export function assessCatalog(catalog,fields=exportFields()){
   blockers:[...new Set(categories.flatMap(c=>c.blockers)),'hosted_actor_isolation_not_verified','device_delivery_not_verified','full_account_scope_not_implemented']};
 }
 
-const isIdKey=value=>Array.isArray(value)&&value.length===1&&value[0]==='id';
+const isStableKey=(value,key)=>Array.isArray(value)&&value.length===1&&value[0]===key;
 
-export function buildInventory(catalog,policy){
+export function buildInventory(catalog,policy,{fields=exportFields(),descriptors={}}={}){
  const sqlFiles=[...walk('supabase/migrations').filter(p=>p.endsWith('.sql')),
   ...walk('tests/subscriptions').filter(p=>p.endsWith('.sql'))];
  const codeFiles=[...walk('src'),...walk('supabase/functions')].filter(p=>/\.(?:tsx?|mjs)$/.test(p));
@@ -126,7 +134,7 @@ export function buildInventory(catalog,policy){
   }
  }
  for(const path of codeFiles){const source=read(path);sources.push({path,sha256:sha256(source),kind:'application_or_edge'});references.push(...clientReferences(source,path));}
- const fields=exportFields(),coverage=assessCatalog(catalog,fields);
+ const coverage=assessCatalog(catalog,fields,descriptors);
  for(const t of catalog.tables){const key=t.schema+'.'+t.table;if(!relations.has(key))relations.set(key,{relation:key,declarations:[]});}
  for(const ref of references.filter(r=>r.kind==='relation'&&r.name)){
   const key='public.'+ref.name;if(!relations.has(key))relations.set(key,{relation:key,declarations:[]});

@@ -1,5 +1,9 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**Current December 12 — export coverage and retention:** The [current coverage review](A17-COVERAGE-AND-RETENTION.md) accounts for 48 exported categories, 429 allowed top-level fields and one non-exported membership prerequisite. Fresh V2 catalog checks pass for those prerequisites, including restricted column grants. The source ledger still has 105 unexported relations requiring scope review, six non-relational stores and 15 open retention decisions. The correction passes 230 relevant tests; strict completeness deliberately fails while these requirements remain open. Prior Run 18, Build 296 functional device checks and 14 native simulator cache checks retain their limited scopes. Physical-iPhone cache inspection and full A-17 remain unverified; no production readiness is claimed.
+
+## Earlier snapshots
+
 **December 12 — current V2 extension and disabled operations:** [Verified work](evidence/RELEASE-PROGRESS-2026-12-12.md) installs the v3 schema plus 80 synthetic rows while preserving the original 1,072. Its 71-relation catalog, whole-row fingerprints and exact migration bytes pass independent verification. A-08/A-23/A-24 now have fresh, scoped V2 disabled-operation evidence. The expanded 288-check runner is prepared; **no new Actions run or signed build was started**. Offline validation: 1,165 Node and 17 Python tests pass. A-14 retains PASS for its defined scope. A-03, full A-17, StoreKit and production membership release remain BLOCKED. Installed Staging 285 targets the deleted original project and cannot qualify V2; original SOLAPATH 281 also predates the v3 candidate.
 
 

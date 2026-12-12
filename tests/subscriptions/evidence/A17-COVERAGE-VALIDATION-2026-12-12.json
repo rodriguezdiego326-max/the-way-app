@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "status": "COVERAGE_AUDIT_CORRECTION_VALIDATED",
+  "validatedAtUtc": "2026-12-12T13:43:27.750594+00:00",
+  "baseCommit": "8dd7d41f138aec839906bb385c1ba8dcb5547570",
+  "sourceCommit": "containing_commit",
+  "branch": "codex/a17-coverage-retention",
+  "nodeVersion": "v24.24.0",
+  "regression": {
+    "command": [
+      "node",
+      "--test",
+      "--test-concurrency=2",
+      "scripts/test-a17-coverage.mjs",
+      "scripts/test-privacy-data-inventory.mjs",
+      "scripts/test-staging-export-schema.mjs",
+      "tests/subscriptions/data-export.test.mjs",
+      "tests/subscriptions/data-export-shared.test.mjs",
+      "tests/subscriptions/data-export-personal.test.mjs"
+    ],
+    "networkGuard": "tests/subscriptions/offline-network-guard.mjs",
+    "testFiles": 6,
+    "passed": 230,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "logSha256": "0c02d0d518672e4eebdebe0a1327e0d3978eead71a42396e201d91d8c2ce46e1"
+  },
+  "lint": "PASS_ZERO_ERRORS_OR_WARNINGS",
+  "diffWhitespace": "PASS",
+  "strictCompletenessExitCode": 1,
+  "strictCompletenessMeaning": "EXPECTED_REFUSAL_WHILE_SCOPE_AND_RETENTION_OPEN",
+  "freshCatalog": {
+    "projectRef": "axlfbhiedcrefyffmfvs",
+    "observedAtUtc": "2026-12-12T13:34:27.486057+00:00",
+    "relations": 71,
+    "columnPrivilegesObserved": true,
+    "originalSchemaMetadataMatchesInstalledContract": true,
+    "applicationRowsRead": false,
+    "authRowsRead": false,
+    "metadataQueries": 2
+  },
+  "sourceHashesIndependentlyVerified": 528,
+  "sourceChanges": {
+    "application": false,
+    "database": false,
+    "workflow": false,
+    "codemagic": false,
+    "dependency": false
+  },
+  "automaticExecution": {
+    "matchingPushWorkflows": [],
+    "workflowFilesInspected": 21,
+    "codemagicTriggers": []
+  },
+  "retentionSchedulesApproved": 0,
+  "automaticPurgeEnabled": false,
+  "fullA17Pass": false,
+  "physicalIphoneCacheVerified": false,
+  "productionReleaseReady": false
+}

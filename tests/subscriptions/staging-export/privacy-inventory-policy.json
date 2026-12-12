@@ -3,7 +3,7 @@
   "status": "reviewed_engineering_inventory_not_legal_retention_policy",
   "relationGroups": {
     "current_export": {
-      "disposition": "20 allowlisted categories. Version 1 owned-household client path passed Run 17 at fb75fa9. Version 2 includes the same four shared Family categories via self OWNER/ADULT membership, checked again before publication; offline validated only. No membership roster, invitations, unrelated adult personal rows or widened grants. Full-account and native delivery qualification remain blocked.",
+      "disposition": "20 base allowlisted categories in the 48-category version 3 export. Run 18 passed its bounded 288-check hosted scope; Build 296 passed seven functional iPhone checks. Shared Family access follows current OWNER/ADULT membership and a final membership recheck. Complete-account scope and physical cache inspection remain open.",
       "relations": [
         "public.ask_conversations",
         "public.ask_messages",
@@ -173,7 +173,7 @@
       ]
     },
     "shared_community": {
-      "disposition": "Outside the exported categories. family_account_memberships is read only as a self-filtered access prerequisite in version 2; only id/profile_id/family_profile_id/role are selected and none is exported as a roster. Other authored/participant/community projections remain unimplemented. Preserve RLS and protect invitation codes and other accounts.",
+      "disposition": "Not exported as categories. Version 3 reads only id/profile_id/family_profile_id/role from the requester's own family_account_memberships as an access prerequisite, then rechecks it. Membership as access evidence is not export coverage. Other authored/participant/community projections require explicit ownership and third-party-content review.",
       "relations": [
         "public.accountability_relationships",
         "public.church_admin_claims",
@@ -205,7 +205,14 @@
       ]
     },
     "additional_personal_records": {
-      "disposition": "Not in current export. Add source-backed ownership and explicit field projection for the requester before full coverage can pass. Includes preferences, Bible annotations/progress, personal Walk/Prayer/REACH updates, devices and server transcripts. Device/third-party identifiers require minimization; access does not imply deletion authorization.",
+      "disposition": "Push device registrations and delivery records remain outside the account export. Prepare a requester-only minimal projection that excludes raw push tokens, device identifiers, routing credentials, payload internals and other recipients. No provider send or disposal operation is included.",
+      "relations": [
+        "public.push_deliveries",
+        "public.push_devices"
+      ]
+    },
+    "personal_export_v3": {
+      "disposition": "28 additional explicitly projected version 3 categories, including current-household catechism. Their collector and projection contract are checked independently for drift. Covered by bounded Run 18 and Build 296 evidence; this is not complete-account coverage.",
       "relations": [
         "public.activity_notifications",
         "public.activity_preferences",
@@ -230,8 +237,6 @@
         "public.prayer_updates",
         "public.prodigal_journey",
         "public.prodigal_updates",
-        "public.push_deliveries",
-        "public.push_devices",
         "public.push_preferences",
         "public.reach_prayer_updates",
         "public.sermon_transcript_parts",
@@ -294,8 +299,8 @@
         "src/screens/PrivacyCenterScreen.tsx",
         "src/lib/nativeInit.ts"
       ],
-      "status": "offline_disposal_implemented_device_not_verified",
-      "requiredAction": "Candidate removes only exact root-level export cache filenames after write failure, cancellation or settled sharing, and retries stale files on launch/foreground/before delivery. Active writes/shares are excluded from sweeps. Cleanup errors are sanitized, visible at delivery, and block another file write. Verify on a signed V2 iPhone, including interruption/relaunch, failure recovery and Files save/reopen. No secure erasure, OS-copy recall or completed on-device disposal is claimed."
+      "status": "simulator_filesystem_verified_physical_cache_unverified",
+      "requiredAction": "Build 296 passed functional iPhone export/save/cancel checks. Offline native simulator run 48977332160 passed 14 real-Filesystem cases with simulated Share callbacks. Preserve those distinct evidence scopes; direct physical-iPhone cache inspection remains open. No secure erasure, backup disposal or recall of saved/shared copies is established."
     },
     {
       "id": "provider_logs_backups_support",
@@ -310,15 +315,15 @@
   "dynamicReferenceReview": [
     {
       "source": "src/components/ProfileEditor.tsx",
-      "resolution": "life_stages, life_areas and growth_areas; same profile_id filter; omitted from current export"
+      "resolution": "life_stages, life_areas and growth_areas use profile_id and are included in version 3 through explicit personal projections."
     },
     {
       "source": "src/lib/dataExport.ts",
-      "resolution": "20 exported tables plus self-filtered family_account_memberships used only by version 2 as a non-exported access prerequisite; family_profiles filtered by membership household id. Original version 1 behavior retained."
+      "resolution": "Version 3 exports 20 base plus 28 personal categories. It reads self-filtered family_account_memberships only as a non-exported access prerequisite and filters family_profiles by the resulting household id. Historical version 1 and version 2 entrypoints retain their own scope."
     },
     {
       "source": "src/lib/legacyEngine.ts",
-      "resolution": "seven current Legacy tables plus legacy_designated_persons; no hosted operation invoked"
+      "resolution": "Seven base Legacy categories plus legacy_designated_persons in version 3. Selected-record IDs and user-entered person details are bounded by the reviewed personal projection; shared/media scope remains separate."
     },
     {
       "source": "src/lib/sermonTranscription.ts and two transcription Edge functions",
@@ -334,12 +339,12 @@
     }
   ],
   "openScopeDecisions": [
-    "complete_subject_projection_for_omitted_records",
-    "shared_adult_hosted_and_device_qualification",
+    "complete_subject_projection_for_remaining_records",
+    "protected_service_subject_projection",
     "third_party_authored_content",
     "device_media_delivery",
     "billing_and_audit_retention",
     "external_processor_records",
-    "native_export_cache_device_verification"
+    "physical_iphone_export_cache_inspection"
   ]
 }
