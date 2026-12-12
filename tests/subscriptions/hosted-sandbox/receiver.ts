@@ -32,10 +32,11 @@ const verificationStatus=(error:unknown):string=>{
 };
 export function makeSandboxTestReceiver(deps:Dependencies) {
  return async (req:Request):Promise<Response>=>{
-  let verified=false,payloadHash:string|undefined;
+  let verified=false;
+  const diagnostic:{payloadHash?:string}={};
   const finish=(httpStatus:number,reason:Reason,extra:Pick<Diagnostic,'verificationStatus'|'appAppleIdState'>={})=>{
    try{deps.log?.({event:'apple_sandbox_test_receiver',revision:'diagnostic-v2',reason,httpStatus,verified,
-    ...(payloadHash?{payloadHash}:{}),...extra});}catch{/* Logging cannot change acceptance or acknowledgement. */}
+    ...diagnostic,...extra});}catch{/* Logging cannot change acceptance or acknowledgement. */}
    return reply(httpStatus);
   };
   if(req.method!=='POST')return finish(405,'method_not_allowed');
@@ -60,7 +61,8 @@ export function makeSandboxTestReceiver(deps:Dependencies) {
   try{body=JSON.parse(raw);}catch{return finish(400,'invalid_json');}
   if(!object(body)||typeof body.signedPayload!=='string'||! /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(body.signedPayload))return finish(400,'invalid_signed_payload');
   const jws=body.signedPayload;
-  payloadHash=createHash('sha256').update(jws).digest('hex');
+  const payloadHash=createHash('sha256').update(jws).digest('hex');
+  diagnostic.payloadHash=payloadHash;
   let n:Verified;
   try{n=await deps.verify(jws);}catch(error){return finish(400,'verification_failed',{verificationStatus:verificationStatus(error)});}
   verified=true;
