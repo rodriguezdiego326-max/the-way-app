@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "status": "APPROVED_BUILD_PREPARED_NOT_STARTED",
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "branch": "codex/a17-device-cache-check",
+  "workflow": "solapath-ios-staging-export",
+  "approval": {
+    "ownerInstruction": "Approve one signed staging build at ac7e1f5",
+    "signedRunsAuthorized": 1,
+    "signedRunsStarted": 0,
+    "appleUploadAuthorized": false,
+    "testFlightDeliveryAuthorized": false
+  },
+  "configurationSha256": "197aa3515415a107f0cecda6f6dcd22620abd973591965092f4b1b02d6d82a73",
+  "publicKeyVerifiedActive": true,
+  "configurationMatchesVerifiedBuild296KeyAndActors": true,
+  "existingSyntheticActorsVerified": 3,
+  "actualConfigurationWebManifestSha256": "240b51fd1007d784a3499c2d9da2d1c30fe71a4b4f4ff1c684d237da850e88ce",
+  "reviewedWebInputsVerified": 21,
+  "webAssetHashesVerified": 7,
+  "offlineBuildHostedRequests": 0,
+  "blocker": {
+    "kind": "CODEMAGIC_BLANK_APP_PAGE",
+    "url": "https://codemagic.io/app/6a873baf8b77c8db0eea5054",
+    "documentHttpStatus": 200,
+    "observedUi": "Blank app page with support widget; no build controls or sign-in prompt",
+    "reloadsAttempted": 1,
+    "codemagicConnectorFound": false,
+    "causeEstablished": false
+  },
+  "signedIpaVerified": false,
+  "appleUploadPerformed": false,
+  "physicalDeviceCacheVerified": false,
+  "fullA17Pass": false,
+  "releaseReady": false
+}
