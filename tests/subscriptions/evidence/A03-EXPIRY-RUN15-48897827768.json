@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 2,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "functionSlug": "subscription-staging-api",
+  "scope": "genuine_unmodified_expired_bearer_staging_only",
+  "runId": "48897827768",
+  "sourceCommit": "d3957cc5f48b6ea46d3323b2fdb3955794c692a0",
+  "status": "blocked",
+  "cases": [
+    {
+      "name": "server_verified_real_user_before_expiry",
+      "pass": true,
+      "httpStatus": 200,
+      "layer": "auth"
+    },
+    {
+      "name": "disabled_status_before_expiry",
+      "pass": true,
+      "httpStatus": 200,
+      "layer": "handler"
+    },
+    {
+      "name": "auth_rejects_expired_issued_bearer",
+      "layer": "auth",
+      "httpStatus": 403,
+      "pass": true,
+      "reason": "auth_jwt_expired"
+    },
+    {
+      "name": "edge_gateway_or_handler_rejects_expired_issued_bearer",
+      "layer": "edge",
+      "httpStatus": 401,
+      "pass": false,
+      "reason": "unclassified_denial"
+    },
+    {
+      "name": "postgrest_rejects_expired_issued_bearer",
+      "layer": "postgrest",
+      "httpStatus": 401,
+      "pass": true,
+      "reason": "postgrest_jwt_expired"
+    }
+  ],
+  "genuineExpiredBearerQualified": false,
+  "fullA03Qualified": false,
+  "fullA14Qualified": false,
+  "fullStageAQualified": false,
+  "appleLifecycleQualified": false,
+  "requiresDashboardUserCleanup": true,
+  "dashboardUserDeletionVerified": false,
+  "expiryWaitVerified": true,
+  "expiryMarginMs": 65000,
+  "code": "edge_gateway_or_handler_rejects_expired_issued_bearer_failed",
+  "checkedAtUtc": "2026-12-12T00:27:48.682Z"
+}

@@ -10,13 +10,29 @@ test('explicit edge expiration',()=>assert.equal(classifyExpiry('edge',{status:4
 test('generic edge denial is inconclusive',()=>assert.equal(classifyExpiry('edge',{status:401,body:{status:'unauthorized'}}).pass,false));
 // Supabase documents these as general gateway failures. Expiration is one
 // possible cause of the asymmetric/legacy codes, never sufficient proof.
-for (const code of ['UNAUTHORIZED_ASYMMETRIC_JWT', 'UNAUTHORIZED_LEGACY_JWT',
-  'UNAUTHORIZED_NO_AUTH_HEADER', 'UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM',
-  'UNAUTHORIZED_INVALID_JWT_FORMAT']) test(code + ' does not prove expiration', () => {
+for (const [code,reason] of [
+  ['UNAUTHORIZED_ASYMMETRIC_JWT','gateway_asymmetric_jwt_rejected'],
+  ['UNAUTHORIZED_LEGACY_JWT','gateway_legacy_jwt_rejected'],
+  ['UNAUTHORIZED_NO_AUTH_HEADER','gateway_missing_auth_header'],
+  ['UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM','gateway_unsupported_algorithm'],
+  ['UNAUTHORIZED_INVALID_JWT_FORMAT','gateway_invalid_jwt_format'],
+]) test(code + ' does not prove expiration', () => {
   for (const status of [401,403]) {
     assert.deepEqual(classifyExpiry('edge',{status,body:{code,message:'Invalid JWT'}}),
-      {pass:false,reason:'unclassified_denial'});
+      {pass:false,reason});
   }
+});
+test('gateway diagnostic headers cannot turn a denial into expiry proof', () => {
+  const gatewayReason = 'gateway_asymmetric_jwt_rejected';
+  assert.deepEqual(classifyExpiry('edge',{status:401,gatewayReason,body:{code:401,message:'Invalid JWT'}}),
+    {pass:false,reason:gatewayReason});
+  for (const code of ['JWT_EXPIRED','UNAUTHORIZED_LEGACY_JWT','bad_jwt']) {
+    assert.deepEqual(classifyExpiry('edge',{status:401,gatewayReason,body:{code,message:'token is expired'}}),
+      {pass:false,reason:'inconsistent_response'});
+  }
+  assert.deepEqual(classifyExpiry('edge',{status:401,gatewayReason:'private sentinel',body:{code:401}}),
+    {pass:false,reason:'unclassified_denial'});
+  assert.equal(classifyExpiry('edge',{status:200,gatewayReason,body:{code:'JWT_EXPIRED'}}).reason,'unexpected_success');
 });
 test('edge contradictory success fails',()=>assert.equal(classifyExpiry('edge',{status:401,body:{code:'JWT_EXPIRED',checkoutEnabled:true}}).pass,false));
 test('continue independent probes after failure; sanitize receipt',async()=>{const result=await collectExpiryChecks([{name:'auth',layer:'auth',request:async()=>{throw Error('private sentinel')}},{name:'edge',layer:'edge',request:async()=>({status:401,body:{code:'JWT_EXPIRED',private:'private sentinel'}})},{name:'rpc',layer:'postgrest',request:async()=>({status:200,body:{private:'private sentinel'}})}],()=>100,99);assert.deepEqual(result.map(x=>x.pass),[false,true,false]);assert.equal(JSON.stringify(result).includes('private sentinel'),false);});

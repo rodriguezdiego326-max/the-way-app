@@ -7,7 +7,7 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { collectExpiryChecks } from './expired-bearer-evidence.mjs';
+import { collectExpiryChecks, gatewayDenialReason } from './expired-bearer-evidence.mjs';
 
 export const PROJECT_REF = 'axlfbhiedcrefyffmfvs';
 export const ORIGIN = 'https://' + PROJECT_REF + '.supabase.co';
@@ -119,7 +119,8 @@ export async function readLimitedJson(response) {
     const text = Buffer.concat(chunks.map(v => Buffer.from(v))).toString('utf8');
     body = JSON.parse(text);
   } catch { throw Object.assign(new Error('invalid'), { fixedCode: 'response_not_json' }); }
-  return { status: response.status, body };
+  const gatewayReason = gatewayDenialReason(response.headers.get('sb-error-code'));
+  return { status: response.status, body, ...(gatewayReason ? { gatewayReason } : {}) };
 }
 export async function requestJson(path, options, fetchImpl = fetch) {
   const url = validateEndpoint(path, options);

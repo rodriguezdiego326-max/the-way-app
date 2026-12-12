@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "runId": 48897827768,
+  "sourceCommit": "d3957cc5f48b6ea46d3323b2fdb3955794c692a0",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "artifactId": 16585982139,
+  "receiptSha256": "c5d0e5c2b02c6f0e63533e0d0efd3441999ff85a878a8eee704105ce82e37319",
+  "providerLogWindow": {
+    "start": "2026-12-11T23:26:40Z",
+    "end": "2026-12-12T00:28:10Z"
+  },
+  "providerObservations": [
+    {
+      "diagnostic": "auth_jwt_expired",
+      "expiry_epoch": 0,
+      "http_status": 403,
+      "path": "other_path",
+      "requests": 1,
+      "source": "auth_logs"
+    },
+    {
+      "diagnostic": "no_diagnostic_code",
+      "expiry_epoch": 0,
+      "http_status": 200,
+      "path": "/auth/v1/token",
+      "requests": 1,
+      "source": "edge_logs"
+    },
+    {
+      "diagnostic": "no_diagnostic_code",
+      "expiry_epoch": 1797035203,
+      "http_status": 200,
+      "path": "/auth/v1/user",
+      "requests": 2,
+      "source": "edge_logs"
+    },
+    {
+      "diagnostic": "no_diagnostic_code",
+      "expiry_epoch": 1797035203,
+      "http_status": 403,
+      "path": "/auth/v1/user",
+      "requests": 1,
+      "source": "edge_logs"
+    },
+    {
+      "diagnostic": "no_diagnostic_code",
+      "expiry_epoch": 0,
+      "http_status": 200,
+      "path": "/rest/v1/rpc/billing_check_active_session",
+      "requests": 1,
+      "source": "edge_logs"
+    },
+    {
+      "diagnostic": "no_diagnostic_code",
+      "expiry_epoch": 1797035203,
+      "http_status": 401,
+      "path": "/rest/v1/rpc/get_my_family_adult_review",
+      "requests": 1,
+      "source": "edge_logs"
+    },
+    {
+      "diagnostic": "no_diagnostic_code",
+      "expiry_epoch": 1797035203,
+      "http_status": 200,
+      "path": "/functions/v1/subscription-staging-api",
+      "requests": 1,
+      "source": "function_edge_logs"
+    },
+    {
+      "diagnostic": "gateway_asymmetric_jwt_rejected",
+      "expiry_epoch": 1797035203,
+      "http_status": 401,
+      "path": "/functions/v1/subscription-staging-api",
+      "requests": 1,
+      "source": "function_edge_logs"
+    }
+  ],
+  "deployedFunction": {
+    "version": 1,
+    "status": "ACTIVE",
+    "verifyJwt": true,
+    "runtimeFilesMatched": 12,
+    "providerSourceDigest": "6c37002ee08436080409ab8f9c1ec2d019d5e59016bef797750c5fda584d2b0a"
+  },
+  "postRunInventory": {
+    "authUsers": 1,
+    "expectedEligibleDisposableUsers": 1,
+    "sessionRows": 1,
+    "mfaFactors": 0,
+    "appAdministrators": 0,
+    "eligibilityRows": 0,
+    "reviewRequests": 0,
+    "reviewAuditRows": 0,
+    "householdMemberships": 0,
+    "billingEnabled": false,
+    "purchaseBindingEnabled": false,
+    "featureEnforcementEnabled": false,
+    "graceEnabled": false
+  },
+  "qualification": {
+    "genuineExpiredBearerQualified": false,
+    "fullA03Qualified": false,
+    "fullA14Qualified": false,
+    "fullStageAQualified": false,
+    "productionReleaseReady": false,
+    "reason": "edge_expiration_reason_not_established"
+  },
+  "recordedAtUtc": "2026-12-12T00:32:46.343Z"
+}
