@@ -1,31 +1,4 @@
 workflows:
-  # Temporary completion of an already accepted upload; no compilation or upload.
-  solapath-staging-296-owner-completion:
-    name: SOLAPATH — Complete owner access for accepted staging 296
-    instance_type: mac_mini_m2
-    max_build_duration: 10
-    inputs:
-      reviewed_commit:
-        description: Exact reviewed completion-workflow commit
-        type: string
-    integrations:
-      app_store_connect: SOLAPATH App Store Connect
-    environment:
-      groups:
-        - solapath_staging_ios_client
-      vars:
-        SOLAPATH_OWNER_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
-      node: "22"
-    scripts:
-      - name: Verify completion guards and assign only the existing owner group
-        script: |
-          set -eu
-          set +x
-          node --test scripts/test-complete-staging-owner-296.mjs
-          node scripts/complete-staging-owner-296.mjs
-    artifacts:
-      - out/staging-owner-completion/*.json
-
   # Manual local IPA export only. No automatic trigger, upload or distribution.
   # Inputs contain a public client key and synthetic actor IDs, never passwords.
   solapath-ios-staging-export:
