@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "TESTS1_TO5_OWNER_REPORTED_PASS_JSON_VERIFIED_SIGNOUT_RELAUNCH_PENDING",
+  "status": "SIX_FUNCTIONAL_CHECKS_OWNER_REPORTED_PASS_FILES_AND_SERVER_CLEANUP_VERIFIED",
   "reportedOn": "2026-12-12",
   "timezone": "America/Chicago",
   "buildNumber": 299,
@@ -16,7 +16,7 @@
     "spanishExport": "OWNER_REPORTED_PASS",
     "accountIsolation": "A_TO_B_TO_C_OWNER_REPORTED_PASS",
     "shareCancellationAndRetry": "OWNER_REPORTED_PASS",
-    "signOutAndRelaunch": "PENDING"
+    "signOutAndRelaunch": "OWNER_REPORTED_PASS"
   },
   "returnedJsonValidation": {
     "englishAccountA": "EXACT_MATCH_50_CATEGORIES_3062_ROWS",
@@ -35,7 +35,7 @@
   "deviceQualified": false,
   "fullA17Pass": false,
   "releaseReady": false,
-  "lastVerifiedAtUtc": "2026-12-12T21:37:33.584Z",
+  "lastVerifiedAtUtc": "2026-12-12T21:40:36.188Z",
   "ownerTestReports": [
     {
       "test": 1,
@@ -71,6 +71,32 @@
       "language": "en",
       "actorLabel": "C",
       "independentlyObservedOnDevice": false
+    },
+    {
+      "test": 6,
+      "message": "Test 6 pass",
+      "actorLabel": "C",
+      "independentlyObservedOnDevice": false
     }
+  ],
+  "serverSessionCleanup": {
+    "status": "VERIFIED_ZERO_SESSIONS_AND_REFRESH_TOKEN_ROWS",
+    "checkedAtUtc": "2026-12-12T21:40:36.188Z",
+    "actorLabels": [
+      "A",
+      "B",
+      "C"
+    ],
+    "test6Evidence": "A17-V4-BUILD299-TEST6-2026-12-12.json",
+    "method": "read_only_database_inventory"
+  },
+  "functionalChecklist": "6_OF_6_OWNER_REPORTED_PASS_WITH_INDEPENDENT_JSON_AND_SERVER_EVIDENCE",
+  "deviceQualificationRemaining": [
+    "Direct physical-iPhone temporary export-cache cleanup evidence after foreground and relaunch"
+  ],
+  "separateReleaseGates": [
+    "A-17 broader export coverage and retention closure",
+    "A-03 expiration-specific evidence",
+    "Apple purchase readiness"
   ]
 }

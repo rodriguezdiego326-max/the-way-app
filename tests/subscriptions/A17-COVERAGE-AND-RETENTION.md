@@ -1,6 +1,6 @@
 # Current A-17 coverage and retention review
 
-Follow-up: [push export v4 staging qualification](A17-PUSH-STAGING-QUALIFICATION.md) now passes installation verification and 26/26 genuine client checks for 50 categories. Device integration remains pending; installed iPhone Build 296 still uses v3. The observation and source ledger below preserve the installed-v3 review at commit `5b7e249`; they do not count v4 as device-qualified or production coverage.
+Follow-up: [push export v4 staging qualification](A17-PUSH-STAGING-QUALIFICATION.md) passes installation verification and 26/26 genuine client checks for 50 categories. The owner reports Build 299 installed and all six functional device checks passed, with independently matched A/B/C files and zero remaining staging sessions or refresh-token rows; see [v4 native verification](A17-V4-NATIVE-QUALIFICATION.md). Direct physical-iPhone cache inspection remains unverified. The observation and source ledger below preserve the earlier installed-v3 review at commit `5b7e249`; they do not count v4 as fully device-qualified or production coverage.
 
 The current audit accounts for **48 export categories and 429 top-level allowed fields**. The previous inventory counted only the 20 base categories and assumed every readable table had a table-wide SELECT grant. Version 3 adds 28 explicit projections; two preference tables use `profile_id` as their primary key, and the new tables intentionally use column grants.
 
