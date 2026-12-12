@@ -1,4 +1,65 @@
 workflows:
+  # Manual local IPA export only. No automatic trigger, upload or distribution.
+  # Inputs contain a public client key and synthetic actor IDs, never passwords.
+  solapath-ios-staging-export:
+    name: SOLAPATH — V2 export candidate (internal IPA only)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed 40-character source commit
+        type: string
+      export_config_base64:
+        description: Base64 JSON with publishableKey, actorIds A/B/C and matching sourceCommit; no passwords
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_staging_ios_client
+      vars:
+        BUNDLE_ID: com.rfgforge.solapath.staging
+        SOLAPATH_STAGING_PROJECT: axlfbhiedcrefyffmfvs
+        EXPECTED_MARKETING_VERSION: "0.3.1"
+        SOLAPATH_EXPORT_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+        SOLAPATH_EXPORT_CONFIG_B64: ${{ inputs.export_config_base64 }}
+      node: "22"
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath.staging
+    scripts:
+      - name: Require reviewed export checkout and validate offline guards
+        script: |
+          set -eu
+          set +x
+          node scripts/build-staging-export-ios.mjs --check-context
+          git fetch --no-tags origin ee55b191e2f3049e67ec92c21adcedd8926a35a5
+          npm ci --ignore-scripts --no-audit --no-fund
+          python3 scripts/test-staging-ios.py
+          python3 scripts/test-staging-export-ios.py
+          node --test scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs
+          npm run typecheck
+          npm run lint
+      - name: Verify the V2 public key and prepare export-only native resources
+        script: |
+          set -eu
+          set +x
+          node scripts/build-staging-export-ios.mjs --prepare-ci
+      - name: Require an internal-only local IPA export
+        script: |
+          set -eu
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true, "destination": "export"}'
+          python3 scripts/verify-staging-export-ios.py --check-export
+      - name: Compile and verify the signed export candidate
+        script: |
+          set -eu
+          (cd ios/App && xcode-project build-ipa --project App.xcodeproj --scheme App)
+          python3 scripts/verify-staging-export-ios.py --verify
+    artifacts:
+      - verified-staging-export/SOLAPATH-Staging-Export.ipa
+      - verified-staging-export/verification.json
+
   solapath-ios-testflight:
     name: SOLAPATH — Internal TestFlight Checkout Diagnostic
     instance_type: mac_mini_m2
