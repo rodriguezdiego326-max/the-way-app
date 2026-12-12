@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "TESTS1_TO4_OWNER_REPORTED_PASS_JSON_VERIFIED_REMAINING_CHECKS_PENDING",
+  "status": "TESTS1_TO5_OWNER_REPORTED_PASS_JSON_VERIFIED_SIGNOUT_RELAUNCH_PENDING",
   "reportedOn": "2026-12-12",
   "timezone": "America/Chicago",
   "buildNumber": 299,
@@ -15,7 +15,7 @@
     "englishAccountAExport": "OWNER_REPORTED_PASS",
     "spanishExport": "OWNER_REPORTED_PASS",
     "accountIsolation": "A_TO_B_TO_C_OWNER_REPORTED_PASS",
-    "shareCancellationAndRetry": "PENDING",
+    "shareCancellationAndRetry": "OWNER_REPORTED_PASS",
     "signOutAndRelaunch": "PENDING"
   },
   "returnedJsonValidation": {
@@ -27,13 +27,15 @@
     "englishAccountB": "EXACT_MATCH_50_CATEGORIES_50_ROWS",
     "test3Evidence": "A17-V4-BUILD299-TEST3-2026-12-12.json",
     "englishAccountC": "EXACT_MATCH_50_CATEGORIES_50_ROWS",
-    "test4Evidence": "A17-V4-BUILD299-TEST4-2026-12-12.json"
+    "test4Evidence": "A17-V4-BUILD299-TEST4-2026-12-12.json",
+    "accountCRetry": "EXACT_MATCH_50_CATEGORIES_50_ROWS_IDENTICAL_TO_TEST4_NEW_FILENAME",
+    "test5Evidence": "A17-V4-BUILD299-TEST5-2026-12-12.json"
   },
   "physicalCacheInspection": "PENDING",
   "deviceQualified": false,
   "fullA17Pass": false,
   "releaseReady": false,
-  "lastVerifiedAtUtc": "2026-12-12T21:33:43.970Z",
+  "lastVerifiedAtUtc": "2026-12-12T21:37:33.584Z",
   "ownerTestReports": [
     {
       "test": 1,
@@ -59,6 +61,13 @@
     {
       "test": 4,
       "message": "Test 4 pass",
+      "language": "en",
+      "actorLabel": "C",
+      "independentlyObservedOnDevice": false
+    },
+    {
+      "test": 5,
+      "message": "Test 5 pass",
       "language": "en",
       "actorLabel": "C",
       "independentlyObservedOnDevice": false
