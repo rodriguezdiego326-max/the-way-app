@@ -205,7 +205,7 @@
       ]
     },
     "additional_personal_records": {
-      "disposition": "Push device registrations and delivery records remain outside the account export. Prepare a requester-only minimal projection that excludes raw push tokens, device identifiers, routing credentials, payload internals and other recipients. No provider send or disposal operation is included.",
+      "disposition": "Push registrations and delivery records remain outside the installed v3 export. A separate opt-in v4 candidate implements 13 requester-only fields and passes local isolation checks; hosted installation and genuine Auth/device qualification are pending. Raw push tokens, device identifiers, routing credentials, payload internals and other recipients are excluded. No provider send or disposal operation is included.",
       "relations": [
         "public.push_deliveries",
         "public.push_devices"

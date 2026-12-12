@@ -1,0 +1,318 @@
+{
+  "schemaVersion": 1,
+  "purpose": "a17_requester_push_export_v4_offline_validation",
+  "observedAtUtc": "2026-12-12T16:35:10.131Z",
+  "baseCommit": "5b7e24965d859afd7e3e05884eaf604217290e51",
+  "sourceCommit": "containing_commit",
+  "branch": "codex/a17-push-export-v4",
+  "status": "OFFLINE_PASS_HOSTED_AND_DEVICE_PENDING",
+  "sourceIdentity": {
+    "src/lib/dataExport.ts": "b6d5167a0372b0c5852dcc0d6141d79c0b331c98ddf040270a361eacd604f1d4",
+    "src/lib/dataExportPush.ts": "deb31bb64e23f814a62d3fd9b5cafe12ca88a7fa83fc0ec98eb0dc5409c20ac0",
+    "scripts/assemble-staging-push-export.mjs": "f7ec041f35569537d8031759e1407d0e873ca563c32d2ff241a8e2dc50898e72",
+    "scripts/prepare-staging-push-export.mjs": "933d760a43250379ac7e8d4b25d050e4975f7e8a467f890c86da8631ea3fd532",
+    "scripts/test-staging-push-export-schema.mjs": "397fc52dd84b8f8a36d949212a0b0f6b16739e0e4edd104c30b22be097409855",
+    "tests/subscriptions/data-export-push.test.mjs": "111073649b177ab3578fbf25ee66ae4d3c9fa929bfd144d463ac3c875ebdc80b",
+    "tests/subscriptions/staging-export/push/projection-contract.json": "8d01a43b73e9774b893f8f21917921d0afd52109c8fb51adfb3773582a6b3ed2",
+    "tests/subscriptions/staging-export/push/projection.sql": "f2ad316dc5200e58ae5da0d2811ab03977ac80e7a0aeb8f6fcbbe07247b28b34",
+    "tests/subscriptions/staging-export/push/source-lock.json": "a74f48f7240b1b6fd117b97f8d69d9447abfec793d6ab448d7c9b3aa5512580e",
+    "tests/subscriptions/staging-export/push/sql-fixture.mjs": "4f784718133040679b64ee6279a10dd3b4a74b10ec2b63680c22e5acfae7469b"
+  },
+  "package": {
+    "schemaVersion": 1,
+    "status": "OFFLINE_CANDIDATE_NOT_APPLIED",
+    "projectRef": "axlfbhiedcrefyffmfvs",
+    "purpose": "a17-push-export-v4",
+    "sqlSha256": "a035fac88ae4427043d3a1eb07c022ab32142693ecd7770bfcf789db288640ba",
+    "sourceLockSha256": "a74f48f7240b1b6fd117b97f8d69d9447abfec793d6ab448d7c9b3aa5512580e",
+    "newTables": [
+      "push_devices",
+      "push_deliveries"
+    ],
+    "newFunctions": [
+      "public.export_my_push_records_v1()"
+    ],
+    "exportVersion": 4,
+    "addedCategories": 2,
+    "addedFields": 13,
+    "totalCategories": 50,
+    "totalFields": 442,
+    "hostedApplied": false,
+    "liveQualification": "NOT_RUN",
+    "physicalDeviceQualification": "NOT_RUN",
+    "fullA17Pass": false,
+    "releaseReady": false
+  },
+  "validation": {
+    "command": "NODE_OPTIONS=\"--import=$PWD/tests/subscriptions/offline-network-guard.mjs\" node --test --test-concurrency=2 scripts/test-staging-push-export-schema.mjs tests/subscriptions/data-export-push.test.mjs scripts/test-a17-coverage.mjs scripts/test-privacy-data-inventory.mjs scripts/test-staging-export-schema.mjs scripts/test-staging-personal-export-schema.mjs tests/subscriptions/data-export.test.mjs tests/subscriptions/data-export-shared.test.mjs tests/subscriptions/data-export-personal.test.mjs tests/subscriptions/data-export-delivery.test.mjs",
+    "testFiles": [
+      "scripts/test-staging-push-export-schema.mjs",
+      "tests/subscriptions/data-export-push.test.mjs",
+      "scripts/test-a17-coverage.mjs",
+      "scripts/test-privacy-data-inventory.mjs",
+      "scripts/test-staging-export-schema.mjs",
+      "scripts/test-staging-personal-export-schema.mjs",
+      "tests/subscriptions/data-export.test.mjs",
+      "tests/subscriptions/data-export-shared.test.mjs",
+      "tests/subscriptions/data-export-personal.test.mjs",
+      "tests/subscriptions/data-export-delivery.test.mjs"
+    ],
+    "tests": 384,
+    "passed": 384,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "newChecks": 113,
+    "regressionChecks": 271,
+    "networkGuardEnabled": true,
+    "localPostgres": "PGlite 0.6.1 with synthetic Auth tables, real PostgreSQL privileges, exact staged DDL and actual collector source",
+    "logSha256": "98f5200164b448c80caf41e343632bfae757afc4e1926b47dd524825f7a55020",
+    "typecheck": {
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "logSha256": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a"
+    },
+    "typescriptLint": {
+      "files": [
+        "src/lib/dataExport.ts",
+        "src/lib/dataExportPush.ts"
+      ],
+      "errors": 0,
+      "warnings": 0
+    },
+    "javascriptLint": {
+      "files": 5,
+      "errors": 0,
+      "warnings": 0,
+      "configuration": "ESLint recommended, Node globals"
+    },
+    "diffCheck": "PASS"
+  },
+  "observedScope": {
+    "hostedSchemaApplied": false,
+    "genuineAuthSignIns": 0,
+    "hostedApplicationRowsRead": false,
+    "pushMessagesSent": 0,
+    "newBuilds": 0,
+    "physicalDeviceTests": 0,
+    "productionChanged": false,
+    "installedBuild296Changed": false,
+    "previousV3EvidenceExpanded": false
+  },
+  "publicationTriggerAudit": {
+    "branch": "codex/a17-push-export-v4",
+    "workflows": [
+      {
+        "workflow": ".github/workflows/add-livekit-client-once.yml",
+        "pushBranches": [
+          "main"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/apple-sandbox-api-probe.yml",
+        "pushBranches": [
+          "codex/ios-subscription-api-connection"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/apple-sandbox-notification-smoke.yml",
+        "pushBranches": [
+          "codex/ios-subscription-hosted-sandbox-notifications"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/build215-local-supabase-auth.yml",
+        "pushBranches": [
+          "codex/build215-campaign-audit",
+          "codex/build216-communication-usability",
+          "codex/build217-owner-intelligence",
+          "codex/build218-user-activation",
+          "codex/build219-interface-refinement",
+          "codex/build220-direct-church-audio",
+          "codex/build221-push-church-audio",
+          "codex/ios-build223-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/build215-security-regression.yml",
+        "pushBranches": [
+          "codex/build215-campaign-audit",
+          "codex/build216-communication-usability",
+          "codex/build217-owner-intelligence",
+          "codex/build218-user-activation",
+          "codex/build219-interface-refinement",
+          "codex/build220-direct-church-audio",
+          "codex/build221-push-church-audio",
+          "codex/ios-build223-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/build220-encoder-edge-validation.yml",
+        "pushBranches": [
+          "codex/build220-direct-church-audio",
+          "codex/build221-push-church-audio",
+          "codex/ios-build223-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/build224-hosted-receiver-probe.yml",
+        "pushBranches": [
+          "codex/ios-build224-universal-encoder"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/deploy-livekit-agent.yml",
+        "pushBranches": [
+          "main",
+          "feature/youtube-live-translation"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/ios-build220-validation.yml",
+        "pushBranches": [
+          "codex/ios-build220-security-closure",
+          "codex/ios-build223-integration",
+          "codex/ios-build224-universal-encoder",
+          "codex/ios-build225-encoder-connectivity",
+          "codex/ios-build226-upload-safety",
+          "codex/ios-build267-native-encoder-transport",
+          "codex/ios-build268-encoder-registration",
+          "codex/ios-subscription-transaction-safety",
+          "codex/ios-build269-sandbox-checkout-diagnostics",
+          "codex/ios-build270-storekit-duration",
+          "codex/ios-build271-internal-checkout",
+          "codex/ios-build272-storekit-scene",
+          "codex/ios-subscription-release-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/livekit-repair-dispatch.yml",
+        "pushBranches": [
+          "main"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/livekit-room-diagnostics.yml",
+        "pushBranches": [
+          "main"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/probe-youtube-live.yml",
+        "pushBranches": [
+          "feature/youtube-live-translation"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/staging-expired-token.yml",
+        "pushBranches": [
+          "codex/ios-subscription-release-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/staging-export-cache.yml",
+        "pushBranches": [
+          "codex/staging-export-native-v3"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/staging-export-native.yml",
+        "pushBranches": [
+          "codex/staging-export-native-v3"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/storekit-local.yml",
+        "pushBranches": [
+          "codex/ios-subscription-transaction-safety",
+          "codex/ios-subscription-entitlement-storage"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/subscription-entitlement-policy.yml",
+        "pushBranches": [
+          "codex/ios-subscription-entitlement-policy",
+          "codex/ios-subscription-entitlement-storage",
+          "codex/ios-subscription-notification-policy",
+          "codex/ios-subscription-notification-inbox",
+          "codex/ios-subscription-reconciliation",
+          "codex/ios-subscription-feature-access",
+          "codex/ios-subscription-family-seats",
+          "codex/ios-subscription-apple-api",
+          "codex/ios-build269-sandbox-checkout-diagnostics",
+          "codex/ios-build270-storekit-duration",
+          "codex/ios-build271-internal-checkout",
+          "codex/ios-build272-storekit-scene",
+          "codex/ios-subscription-sandbox-notifications",
+          "codex/ios-subscription-hosted-sandbox-notifications",
+          "codex/ios-subscription-refresh-planning",
+          "codex/ios-subscription-refresh-queue",
+          "codex/ios-subscription-refresh-worker",
+          "codex/ios-subscription-grace-policy",
+          "codex/ios-subscription-grace-ledger",
+          "codex/ios-subscription-purchase-binding",
+          "codex/ios-subscription-release-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/subscription-native-release-compile.yml",
+        "pushBranches": [
+          "codex/ios-subscription-release-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/subscription-recovery-simulator.yml",
+        "pushBranches": [
+          "codex/ios-subscription-release-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/subscription-release-isolated-db.yml",
+        "pushBranches": [
+          "codex/ios-subscription-release-integration"
+        ],
+        "candidateBranchMatches": false
+      },
+      {
+        "workflow": ".github/workflows/validate-solapath.yml",
+        "pushBranches": [
+          "main",
+          "feature/youtube-live-translation"
+        ],
+        "candidateBranchMatches": false
+      }
+    ],
+    "codemagicAutomaticTriggers": {}
+  },
+  "qualification": {
+    "installedExportVersion": 3,
+    "installedExportCategories": 48,
+    "candidateExportVersion": 4,
+    "candidateExportCategories": 50,
+    "candidateAllowedFields": 442,
+    "openRetentionDecisions": 15,
+    "fullA17Pass": false,
+    "releaseReady": false,
+    "next": "guarded V2 installation, nonempty synthetic fixture and genuine Auth qualification before v4 transport/device integration"
+  }
+}

@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { sanitizeUserExport } from '@/lib/dataExportSanitizer';
 import { PERSONAL_EXPORT_SPECS, personalExportSelection, sanitizePersonalExport } from '@/lib/dataExportPersonal';
+import { collectPushExport } from '@/lib/dataExportPush';
 
 type Row = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -15,7 +16,8 @@ export class DataExportError extends Error {
 
 // This is the existing export's bounded scope, not an all-account-data inventory.
 // Family children are scoped through households owned by this profile. Database
-// RLS still applies; no service client, privileged RPC or write is used here.
+// RLS still applies. Versions 1–3 use ordinary reads only; version 4 adds a
+// read-only requester projection RPC, without a service client or writes.
 const USER_TABLES = ['memories', 'prayers', 'walk_reflections', 'ask_conversations',
   'ask_messages', 'reach_people', 'reach_conversations'] as const;
 const PROFILE_TABLES = ['sermon_notes', 'legacy_events', 'legacy_life_seasons',
@@ -36,7 +38,12 @@ export async function exportPersonalAccountData(profileId: string, signal?: Abor
   return collectUserData(profileId, signal, 3);
 }
 
-async function collectUserData(profileId: string, signal: AbortSignal | undefined, version: 1 | 2 | 3): Promise<Record<string, unknown>> {
+// Opt-in candidate; existing application and Build 296 entry points stay on v3.
+export async function exportAccountDataWithPush(profileId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  return collectUserData(profileId, signal, 4);
+}
+
+async function collectUserData(profileId: string, signal: AbortSignal | undefined, version: 1 | 2 | 3 | 4): Promise<Record<string, unknown>> {
   const sharedHouseholds = version >= 2;
   const controller = new AbortController();
   let unsubscribe: (() => void) | undefined;
@@ -139,7 +146,7 @@ async function collectUserData(profileId: string, signal: AbortSignal | undefine
       raw[table] = rows;
     }
     for (const table of PROFILE_TABLES) raw[table] = await readTable(table, 'profile_id', profileId);
-    if (version === 3) {
+    if (version >= 3) {
       for (const [table, spec] of Object.entries(PERSONAL_EXPORT_SPECS)) {
         const rows: Row[] = [];
         const owners = spec.owner === 'family_profile_id' ? families.map(f => f.id as string) : [profileId];
@@ -154,18 +161,22 @@ async function collectUserData(profileId: string, signal: AbortSignal | undefine
         if ((raw[table] as Row[]).some(row => typeof row[foreignKey] !== 'string' || !parents.has(row[foreignKey]))) throw new DataExportError();
       }
     }
+    const push = version === 4 ? await collectPushExport(profileId, controller.signal, MAX_ROWS - totalRows, MAX_BYTES - totalBytes) : undefined;
+    if (push) { totalRows += push.rows; totalBytes += push.bytes; }
     // A revoked/changed membership during sequential collection invalidates the
     // entire file, including shared rows already read. RLS still protects every query.
     if (sharedHouseholds && JSON.stringify(await readMemberships()) !== JSON.stringify(memberships)) throw new DataExportError();
     await verifyActor();
     const result = sanitizeUserExport(raw);
-    if (version === 3) for (const table of Object.keys(PERSONAL_EXPORT_SPECS)) result[table] = sanitizePersonalExport(table, raw[table] as Row[]);
+    if (version >= 3) for (const table of Object.keys(PERSONAL_EXPORT_SPECS)) result[table] = sanitizePersonalExport(table, raw[table] as Row[]);
+    if (push) Object.assign(result, push.records);
     const counts = Object.fromEntries(Object.entries(result)
       .filter(([, value]) => Array.isArray(value)).map(([key, value]) => [key, (value as Row[]).length]));
     return { ...result, export_manifest: {
       schema_version: version, scope: 'listed_account_records', snapshot: 'sequential_reads', table_counts: counts,
       ...(sharedHouseholds ? { household_scope: 'current_owner_or_adult_membership' } : {}),
-      ...(version === 3 ? { personal_scope: 'reviewed_personal_records_v1' } : {}),
+      ...(version >= 3 ? { personal_scope: 'reviewed_personal_records_v1' } : {}),
+      ...(version === 4 ? { push_scope: 'requester_registration_and_delivery_v1' } : {}),
     } };
   } catch {
     // Never retain provider messages, partial records, account identifiers or credentials.

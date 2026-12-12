@@ -1,5 +1,7 @@
 # Current A-17 coverage and retention review
 
+Follow-up: the [push export version 4 candidate](A17-PUSH-EXPORT-V4.md) implements two additional sections with local verification. Its hosted installation and genuine Auth/device qualification remain pending. The observation and source ledger below preserve the installed-v3 review at commit `5b7e249`; they do not count the candidate as deployed coverage.
+
 The current audit accounts for **48 export categories and 429 top-level allowed fields**. The previous inventory counted only the 20 base categories and assumed every readable table had a table-wide SELECT grant. Version 3 adds 28 explicit projections; two preference tables use `profile_id` as their primary key, and the new tables intentionally use column grants.
 
 `verify-a17-coverage.mjs` parses the real base allowlist and personal projection literals, checks the independently reviewed personal contract, and records the correct ownership, stable-key, parent and household scopes. It treats `family_account_memberships` as an access prerequisite, never as an exported roster. Historical version 1 inventory and schema tests retain their original 20-category meaning.

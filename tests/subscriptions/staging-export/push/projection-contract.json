@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "exportVersion": 4,
+  "rpc": "export_my_push_records_v1",
+  "arguments": {},
+  "scope": "requester_registration_and_delivery_v1",
+  "categories": {
+    "push_devices": {
+      "platform": "platform",
+      "environment": "environment",
+      "enabled": "boolean",
+      "app_build": "build",
+      "created_at": "timestamp",
+      "updated_at": "timestamp",
+      "last_registered_at": "timestamp",
+      "invalidated_at": "nullable_timestamp"
+    },
+    "push_deliveries": {
+      "status": "status",
+      "attempt_count": "count",
+      "last_attempt_at": "nullable_timestamp",
+      "created_at": "timestamp",
+      "updated_at": "timestamp"
+    }
+  },
+  "excludedFields": ["id", "profile_id", "installation_id", "token", "push_device_id", "activity_notification_id", "apns_id", "last_error_code", "actor_profile_id", "recipient_profile_id", "payload"],
+  "maxRows": 50000,
+  "maxBytes": 26214400,
+  "hostedQualification": "NOT_RUN",
+  "physicalDeviceQualification": "NOT_RUN"
+}

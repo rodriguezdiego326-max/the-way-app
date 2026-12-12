@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "baseCommit": "5b7e24965d859afd7e3e05884eaf604217290e51",
+  "foundation": "supabase/migrations/20261116015549_build154_native_push_foundation.sql",
+  "catalog": "tests/subscriptions/evidence/A17-COVERAGE-CATALOG-2026-12-12.json",
+  "inputs": [
+    {
+      "path": "supabase/migrations/20261116015549_build154_native_push_foundation.sql",
+      "sha256": "2bba84ae45aa1ea905c1df11097efc8b890bd610a55a77235368db811db6961b"
+    },
+    {
+      "path": "tests/subscriptions/evidence/A17-COVERAGE-CATALOG-2026-12-12.json",
+      "sha256": "59679df30ee5fd6ad5c83f9c3d225fd214c6e31a7eb5b9625170d62417477718"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/push/projection.sql",
+      "sha256": "f2ad316dc5200e58ae5da0d2811ab03977ac80e7a0aeb8f6fcbbe07247b28b34"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/push/projection-contract.json",
+      "sha256": "8d01a43b73e9774b893f8f21917921d0afd52109c8fb51adfb3773582a6b3ed2"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/current-catalog-query.sql",
+      "sha256": "d684b91fce0c389e2af1818511ad23b368cf97548a66fb8ba169804f2e4db911"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/schema-source-lock.json",
+      "sha256": "8f3ef83e6bae3688499b168be63a0dc898dea9213d296243c53a21732112d1eb"
+    },
+    {
+      "path": "supabase/migrations/20261116015716_build154_push_token_validation_fix.sql",
+      "sha256": "b6264ff2b725b550ac079a12ef9869e41b592685c6c58895c77544aac5b71003"
+    }
+  ],
+  "helperBodySha256": "f9651e35283d46b7896c3190065d1435d698608c2b161ace2db4f1efe7220ed9",
+  "selectedDdlSha256": [
+    "bb629b5d82b9c850c46f3b7ce2834f7ff2af2dfe7cba7013ac52dbed1c108a71",
+    "0fca91c63d73666a2b52209650f76c50b76ac67b7e5d7a60a890cd0f143ce12d",
+    "1848314f26a2252c7b64ebe9ebe671cec19bf18991f2422d59fb78747e4c54ba",
+    "742be64d666615468582cdd443628966c19aec0882b2da7ba9e1ae1553e3359f",
+    "1f044bd26a4079d6e432a67e1b73b678fb3eda15dc40b2f555d0312e2c9e4716",
+    "08b18696bb4a5465d89e2d9108417848741cd5f82a09c9635cefc12fee5cf5e1",
+    "b0954cf8e55d1bf6072902ead6f0ff34e9f41ff665dd722da1ca0c4e5d4f9b7b"
+  ],
+  "tokenCorrection": "supabase/migrations/20261116015716_build154_push_token_validation_fix.sql"
+}
