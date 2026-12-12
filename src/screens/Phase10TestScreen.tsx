@@ -36,7 +36,7 @@ const TEST_DEFS: Array<{ id: string; name: string; description: string }> = [
   { id: 'reach_third_party_privacy', name: 'REACH Third-Party Privacy', description: 'REACH reflections do not auto-include identifiable third-party data' },
   { id: 'legacy_privacy', name: 'Legacy Privacy', description: 'Legacy records are private — no Circle, Church, or accountability partner access' },
   { id: 'account_deletion', name: 'Account Deletion', description: 'Account deletion is functional and removes personal data' },
-  { id: 'data_export_scope', name: 'Data Export Scope', description: 'Data export includes user data and excludes other users private data' },
+  { id: 'data_export_scope', name: 'Data Export Preparation', description: 'Checks preparation of the listed export records; full coverage and account isolation require separate staging validation' },
   { id: 'ai_provider_failure', name: 'AI Provider Failure', description: 'SOLAPATH fails gracefully when AI is unavailable — non-AI functions still work' },
   { id: 'rag_failure', name: 'RAG Failure', description: 'If RAG fails, SOLAPATH does not silently generate attributed theology' },
   { id: 'rate_limit_enforcement', name: 'Rate Limit Enforcement', description: 'Rate limiting is enforced server-side for AI and API endpoints' },
@@ -252,20 +252,22 @@ export default function Phase10TestScreen({ profile, onBack }: Props) {
         });
       } catch (e) { updateTest('account_deletion', 'fail', { testUsers: 'Unauthenticated caller', expectedBehavior: 'Endpoint rejects unauthenticated deletion', actualBehavior: `Error: ${e instanceof Error ? e.message : 'unknown'}`, dbEndpoint: 'delete-account', authResult: 'Error', passFailReason: 'FAIL: Exception' }); }
 
-      // TEST 9: Data Export Scope
+      // TEST 9: Preparation only; field presence is not account-isolation evidence.
       try {
         const exportResult = await exportUserData(profile.id);
         const hasProfile = 'profile' in exportResult;
         const hasMemories = 'memories' in exportResult;
         const hasLegacy = 'legacy_events' in exportResult;
-        const hasNoOtherUsers = !('other_users' in exportResult);
-        updateTest('data_export_scope', hasProfile && hasMemories && hasLegacy && hasNoOtherUsers ? 'pass' : 'fail', {
-          testUsers: 'User A',
-          expectedBehavior: 'Data export includes user data and excludes other users private data.',
-          actualBehavior: `Profile included: ${hasProfile}. Memories included: ${hasMemories}. Legacy included: ${hasLegacy}. No other users data: ${hasNoOtherUsers}.`,
+        const manifest = exportResult.export_manifest as Record<string, unknown> | undefined;
+        const hasDeclaredScope = manifest?.scope === 'listed_account_records';
+        const prepared = hasProfile && hasMemories && hasLegacy && hasDeclaredScope;
+        updateTest('data_export_scope', prepared ? 'pass' : 'fail', {
+          testUsers: 'Current signed-in account',
+          expectedBehavior: 'Prepare the listed records or report a failure; a failed query must not become an empty successful result.',
+          actualBehavior: `Profile category included: ${hasProfile}. Memories category included: ${hasMemories}. Legacy category included: ${hasLegacy}. Limited scope declared: ${hasDeclaredScope}.`,
           dbEndpoint: 'profiles, memories, prayers, legacy_events, etc. (SELECT)',
-          authResult: 'exportUserData queries only the user\'s own records by profile_id. No other users data is included.',
-          passFailReason: hasProfile && hasMemories && hasLegacy && hasNoOtherUsers ? 'PASS: Export scope is correct' : 'FAIL: Export scope incorrect',
+          authResult: 'Preparation result only. This check does not prove full data coverage or cross-account isolation.',
+          passFailReason: prepared ? 'PASS: Listed export records prepared; hosted qualification remains separate' : 'FAIL: Declared export preparation incomplete',
         });
       } catch (e) { updateTest('data_export_scope', 'fail', { testUsers: 'User A', expectedBehavior: 'Correct scope', actualBehavior: `Error: ${e instanceof Error ? e.message : 'unknown'}`, dbEndpoint: 'multiple', authResult: 'Error', passFailReason: 'FAIL: Exception' }); }
 

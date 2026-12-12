@@ -15,6 +15,12 @@ closed an ambiguous-JSON receipt-verifier gap and passed 627 Node tests plus
 repository lint has zero errors and seven existing warnings. This local evidence
 does not change the hosted A-03, full Stage A or Apple release gates above.
 
+The subsequent [A-17 export correction](evidence/A17-EXPORT-OFFLINE-2026-12-11.md)
+rejects incomplete reads, fixes ownership filters and protects cancelled/account-switched
+exports. Its 66 new regressions are included in 693 passing Node tests; 11 Python
+configuration tests, typecheck and the local web build also passed. This candidate
+has not been deployed or installed, and full hosted A-17 remains unqualified.
+
 **Status: locked internal Build 281; focused device recovery, bounded staging database qualification, the restored contained Build 220 security suite, and staging API version 2's six anonymous checks have passed. [Run 48501068830](evidence/STAGING-AUTH-RUN-48501068830/receipt.json) passed all 33 ordinary authentication checks, including MFA and current-session sign-out. Seven of the 37 hosted scenarios have passed, including the four [authenticated deletion checks](evidence/HOSTED-DELETION-2026-12-10.md). Public subscriptions remain locked.**
 
 Work on codex/ios-subscription-release-integration prepares and validates the candidate. It does not activate production billing, premium enforcement, commercial content restrictions, a worker schedule, or an Apple production receiver URL. Both native checkout compile flags remain false. Preserve existing customer access while these gates remain open.

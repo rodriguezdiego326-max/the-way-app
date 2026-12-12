@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { X, Shield, Download, Trash2, Brain, Heart, BookOpen, Users, Church, BookHeart, Lock, FileText, Mic } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
 import AccountDeletionScreen from '@/screens/AccountDeletionScreen';
@@ -10,7 +10,6 @@ import { exportUserData } from '@/lib/productionEngine';
 import { supabase } from '@/lib/supabase';
 import { deliverDataExport, ExportFileError } from '@/lib/dataExportFile';
 import DeleteAllMemoriesDialog from '@/components/DeleteAllMemoriesDialog';
-import { sanitizeUserExport } from '@/lib/dataExportSanitizer';
 import type { Profile } from '@/lib/types';
 
 interface Props {
@@ -23,6 +22,10 @@ type Section = 'main' | 'stores' | 'ai_data' | 'recording' | 'download' | 'delet
 type DownloadPhase = 'idle' | 'file' | 'share';
 
 export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate }: Props) {
+  return <PrivacyCenterContent key={profile.id} profile={profile} onBack={onBack} onProfileUpdate={onProfileUpdate} />;
+}
+
+function PrivacyCenterContent({ profile, onBack, onProfileUpdate }: Props) {
   const { language } = useLanguage();
   const es = language === 'es';
   const text = (en: string, spanish: string) => es ? spanish : en;
@@ -36,32 +39,74 @@ export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate }
   const [downloadPhase, setDownloadPhase] = useState<DownloadPhase>('idle');
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [memoryDialogOpen, setMemoryDialogOpen] = useState(false);
+  const exportTask = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
 
-  const handleExport = useCallback(async () => {
-    setExporting(true);
-    setExportError(null);
-    try {
-      const data = await exportUserData(profile.id);
-      setExportData(sanitizeUserExport(data));
-      vibrate(10);
-    } catch {
-      setExportError('We could not prepare your export. Please try again.');
-    } finally {
-      setExporting(false);
-    }
+  useEffect(() => {
+    mounted.current = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user.id !== profile.id) {
+        exportTask.current?.abort();
+        setExportData(null);
+        setExportError(null);
+        setDownloadError(null);
+      }
+    });
+    return () => {
+      mounted.current = false;
+      exportTask.current?.abort();
+      subscription.unsubscribe();
+    };
   }, [profile.id]);
 
+  const handleExport = useCallback(async () => {
+    if (exportTask.current) return;
+    const task = new AbortController();
+    exportTask.current = task;
+    setExporting(true);
+    setExportData(null);
+    setExportError(null);
+    setDownloadError(null);
+    try {
+      const data = await exportUserData(profile.id, task.signal);
+      if (mounted.current && !task.signal.aborted) {
+        setExportData(data);
+        vibrate(10);
+      }
+    } catch {
+      if (mounted.current && !task.signal.aborted) {
+        setExportError(es ? 'No pudimos preparar tu exportación. Inténtalo de nuevo.' : 'We could not prepare your export. Please try again.');
+      }
+    } finally {
+      if (exportTask.current === task) exportTask.current = null;
+      if (mounted.current) setExporting(false);
+    }
+  }, [profile.id, es]);
+
   const handleDownload = async () => {
-    if (!exportData || downloadPhase !== 'idle') return;
+    if (!exportData || downloadPhase !== 'idle' || exportTask.current) return;
+    const task = new AbortController();
+    exportTask.current = task;
     setDownloadError(null);
     setDownloadPhase('file');
     vibrate(10);
     try {
-      await deliverDataExport(exportData, setDownloadPhase);
+      const { data, error } = await supabase.auth.getUser();
+      if (error || data?.user?.id !== profile.id || task.signal.aborted || !mounted.current) {
+        if (mounted.current) setExportData(null);
+        throw new Error('export_session_changed');
+      }
+      await deliverDataExport(exportData, phase => {
+        if (mounted.current && !task.signal.aborted) setDownloadPhase(phase);
+      }, task.signal);
     } catch (err) {
-      setDownloadError(err instanceof ExportFileError ? err.message : 'Something went wrong. Please try again.');
+      if (mounted.current && !task.signal.aborted) {
+        setDownloadError(es ? 'No pudimos preparar o compartir el archivo. Inténtalo de nuevo.' :
+          err instanceof ExportFileError ? err.message : 'Something went wrong. Please try again.');
+      }
     } finally {
-      setDownloadPhase('idle');
+      if (exportTask.current === task) exportTask.current = null;
+      if (mounted.current) setDownloadPhase('idle');
     }
   };
 
@@ -90,7 +135,7 @@ export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate }
     { icon: FileText, label: 'Privacy Policy', desc: 'Read how SOLAPATH collects, uses, protects, and deletes data.', onClick: () => void openPrivacyPolicy() },
     { icon: Brain, label: 'AI & My Data', desc: 'How AI uses your context', onClick: () => setSection('ai_data') },
     { icon: Mic, label: 'Recording & Transcription', desc: 'How sermon audio, transcripts, and insights are handled', onClick: () => setSection('recording') },
-    { icon: Download, label: 'Download My Data', desc: 'Export your data as JSON', onClick: () => setSection('download') },
+    { icon: Download, label: text('Download My Data', 'Descargar mis datos'), desc: text('Export your data as JSON', 'Exporta tus datos como JSON'), onClick: () => setSection('download') },
     { icon: Trash2, label: text('Delete My Account', 'Eliminar mi cuenta'), desc: text('Permanently remove your data', 'Elimina tus datos permanentemente'), onClick: () => setSection('delete') },
   ];
 
@@ -281,32 +326,36 @@ export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate }
       <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
           <button onClick={() => setSection('main')} className="btn-ghost"><X size={20} /></button>
-          <p className="ui-label">Download My Data</p><span className="w-10" />
+          <p className="ui-label">{text('Download My Data', 'Descargar mis datos')}</p><span className="w-10" />
         </header>
         <div className="flex-1 overflow-y-auto px-6 mt-4">
           <div className="animate-fade-in-up">
             <div className="premium-card p-5 mb-4">
-              <p className="text-ivory-100 font-medium text-sm mb-2">Export Your Data</p>
-              <p className="text-ivory-500 text-xs leading-relaxed mb-4">Download all your data as a structured JSON file. This includes your profile, memories, prayers, reflections, Family records, REACH records, sermon notes, and all Legacy records. It does not include other users' private data.</p>
+              <p className="text-ivory-100 font-medium text-sm mb-2">{text('Export Your Data', 'Exportar tus datos')}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed mb-4">{text(
+                'Download your profile, memories, prayers, reflections, Ask conversations, Family records from households you own, REACH records, sermon notes, and Legacy records as JSON. Other account activity and device-only recordings are not included.',
+                'Descarga tu perfil, memorias, oraciones, reflexiones, conversaciones de Preguntar, registros de los hogares que administras, registros de ALCANCE, notas de sermones y registros de Legado en JSON. No se incluyen otras actividades de la cuenta ni grabaciones guardadas solo en el dispositivo.',
+              )}</p>
               {!exportData && (
                 <>
-                  {exportError && <p className="text-error text-xs mb-3">{exportError}</p>}
+                  {exportError && <p role="alert" className="text-error text-xs mb-3">{exportError}</p>}
+                  {downloadError && <p role="alert" className="text-error text-xs mb-3">{downloadError}</p>}
                   <button onClick={handleExport} disabled={exporting} className="btn-primary w-full">
-                    <Download size={16} /> {exporting ? 'Preparing Export...' : exportError ? 'Try Again' : 'Request Data Export'}
+                    <Download size={16} /> {exporting ? text('Preparing Export...', 'Preparando exportación...') : exportError ? text('Try Again', 'Intentar de nuevo') : text('Request Data Export', 'Solicitar exportación de datos')}
                   </button>
                 </>
               )}
               {exportData && (
                 <>
                   <div className="premium-card p-3 mb-3 bg-sage-500/5 border-sage-500/20">
-                    <p className="text-sage-300 text-xs font-medium">Export ready</p>
-                    <p className="text-ivory-500 text-xs mt-1">Your data is ready to download</p>
+                    <p className="text-sage-300 text-xs font-medium">{text('Export ready', 'Exportación lista')}</p>
+                    <p className="text-ivory-500 text-xs mt-1">{text('The listed records are ready to download', 'Los registros indicados están listos para descargar')}</p>
                   </div>
                   <button onClick={handleDownload} disabled={downloadPhase !== 'idle'} className="btn-primary w-full disabled:opacity-60">
                     <Download size={16} />{' '}
-                    {downloadPhase === 'file' ? 'Preparing file…' : downloadPhase === 'share' ? 'Opening Share Sheet…' : 'Download JSON File'}
+                    {downloadPhase === 'file' ? text('Preparing file…', 'Preparando archivo…') : downloadPhase === 'share' ? text('Opening Share Sheet…', 'Abriendo opciones para compartir…') : text('Download JSON File', 'Descargar archivo JSON')}
                   </button>
-                  {downloadError && <p className="text-error text-xs mt-3">{downloadError}</p>}
+                  {downloadError && <p role="alert" className="text-error text-xs mt-3">{downloadError}</p>}
                 </>
               )}
             </div>

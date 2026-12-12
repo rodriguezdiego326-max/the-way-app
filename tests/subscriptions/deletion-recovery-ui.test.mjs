@@ -77,6 +77,7 @@ beforeEach(() => {
   api.from = () => {state.tableCalls++; throw Error('No profile write allowed');};
   api.auth.getSession = async () => ({data:{session:state.session},error:null});
   api.auth.getUser = async token => ({data:{user:token===current.access_token ? account : null},error:null});
+  api.auth.onAuthStateChange = () => ({data:{subscription:{unsubscribe(){}}}});
   api.functions.invoke = async (name,options) => {state.calls.push({name,options}); return state.send();};
   api.auth.signOut = async options => {state.signouts.push(options); state.session=null; return {error:null};};
 });

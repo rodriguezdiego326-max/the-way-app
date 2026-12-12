@@ -184,45 +184,7 @@ export async function checkDatabaseHealth(): Promise<{ healthy: boolean; tableCo
 // DATA EXPORT
 // ============================================================
 
-export async function exportUserData(profileId: string): Promise<Record<string, unknown>> {
-  const tables = [
-    { key: 'profile', table: 'profiles', filter: { column: 'id', value: profileId } },
-    { key: 'memories', table: 'memories', filter: null },
-    { key: 'prayers', table: 'prayers', filter: null },
-    { key: 'walk_reflections', table: 'walk_reflections', filter: null },
-    { key: 'ask_conversations', table: 'ask_conversations', filter: null },
-    { key: 'ask_messages', table: 'ask_messages', filter: null },
-    { key: 'family_profiles', table: 'family_profiles', filter: { column: 'profile_id', value: profileId } },
-    { key: 'family_members', table: 'family_members', filter: { column: 'profile_id', value: profileId } },
-    { key: 'family_walks', table: 'family_walks', filter: { column: 'profile_id', value: profileId } },
-    { key: 'family_prayers', table: 'family_prayers', filter: { column: 'profile_id', value: profileId } },
-    { key: 'reach_people', table: 'reach_people', filter: { column: 'profile_id', value: profileId } },
-    { key: 'reach_conversations', table: 'reach_conversations', filter: { column: 'profile_id', value: profileId } },
-    { key: 'sermon_notes', table: 'sermon_notes', filter: { column: 'profile_id', value: profileId } },
-    { key: 'legacy_events', table: 'legacy_events', filter: { column: 'profile_id', value: profileId } },
-    { key: 'legacy_life_seasons', table: 'legacy_life_seasons', filter: { column: 'profile_id', value: profileId } },
-    { key: 'legacy_letters', table: 'legacy_letters', filter: { column: 'profile_id', value: profileId } },
-    { key: 'legacy_milestones', table: 'legacy_milestones', filter: { column: 'profile_id', value: profileId } },
-    { key: 'legacy_testimony', table: 'legacy_testimony', filter: { column: 'profile_id', value: profileId } },
-    { key: 'legacy_scripture_refs', table: 'legacy_scripture_refs', filter: { column: 'profile_id', value: profileId } },
-    { key: 'legacy_year_reviews', table: 'legacy_year_reviews', filter: { column: 'profile_id', value: profileId } },
-  ];
-
-  const exportData: Record<string, unknown> = { exported_at: new Date().toISOString(), profile_id: profileId };
-
-  for (const { key, table, filter } of tables) {
-    let query = supabase.from(table).select('*');
-    if (filter) query = query.eq(filter.column, filter.value);
-    const { data, error } = await query;
-    if (!error && data) {
-      exportData[key] = data;
-    } else {
-      exportData[key] = [];
-    }
-  }
-
-  return exportData;
-}
+export { exportUserData } from '@/lib/dataExport';
 
 // ============================================================
 // ACCOUNT DELETION

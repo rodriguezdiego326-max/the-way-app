@@ -1,0 +1,110 @@
+import {test,beforeEach,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import {build} from 'esbuild';
+import {JSDOM,VirtualConsole} from 'jsdom';
+import {fixture,A,B,PRIVATE} from './data-export-fixture.mjs';
+
+const errors=[];
+const channel=new VirtualConsole();channel.on('jsdomError',error=>errors.push(error));
+const dom=new JSDOM('<div id="root"></div>',{url:'https://offline.invalid',virtualConsole:channel});
+for(const key of ['window','document','HTMLElement','Node'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const {createElement,act}=await import('react');const {createRoot}=await import('react-dom/client');
+const require=createRequire(import.meta.url),host=document.getElementById('root');
+let state,Screen;
+beforeEach(async()=>{
+ ({state}=fixture());
+ const mocks={
+  '@/lib/supabase':'export const supabase=globalThis.__exportApi;',
+  '@/lib/i18n':'export const useLanguage=()=>({language:globalThis.__exportFixture.language});',
+  '@/lib/utils':'export function vibrate(){}',
+  '@/lib/privacyConfig':'export function openPrivacyPolicy(){}',
+  '@/lib/aiConsent':'export function grantAiConsent(){} export function withdrawAiConsent(){} export function hasCurrentAiConsent(){return false}',
+  '@/lib/dataExportFile':`export class ExportFileError extends Error{}; export async function deliverDataExport(data,phase,signal){const s=globalThis.__exportFixture;if(s.onDeliver)return s.onDeliver(data,phase,signal);if(signal.aborted)throw Error('cancelled');s.deliveries.push(data);}`,
+  '@/components/AIProcessingConsentDialog':'export default ()=>null',
+  '@/components/DeleteAllMemoriesDialog':'export default ()=>null',
+  '@/screens/AccountDeletionScreen':'export default ()=>null',
+ };
+ const bundle=await build({entryPoints:['src/screens/PrivacyCenterScreen.tsx'],tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
+  b.onResolve({filter:/^(react(?:\/|$)|lucide-react$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
+  b.onResolve({filter:/^@\//},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);
+  b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path]}));
+ }}]});
+ ({default:Screen}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
+});
+after(()=>{dom.window.close();assert.deepEqual(errors,[]);});
+const button=label=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()===label);
+async function click(label){const b=button(label);assert.ok(b&&!b.disabled,'enabled button '+label);await act(async()=>b.click());}
+async function mount(action){
+ const root=createRoot(host);
+ const render=async actor=>act(async()=>root.render(createElement(Screen,{profile:{id:actor},onBack(){}})));
+ try{await render(A);await action({root,render});}
+ finally{await act(async()=>root.unmount());assert.equal(state.listenerCount(),0);}
+}
+async function open(es=false){
+ const label=es?'Descargar mis datos':'Download My Data';
+ const row=[...host.querySelectorAll('button')].find(b=>b.textContent.startsWith(label));
+ assert.ok(row);await act(async()=>row.click());
+}
+for(const es of [false,true])test((es?'Spanish':'English')+' export failure stays recoverable without success or a partial download',async()=>{
+ state.language=es?'es':'en';
+ await mount(async()=>{
+  await open(es);
+  state.onQuery=q=>q.table==='reach_people'?{data:null,error:{message:PRIVATE},count:null}:undefined;
+  await click(es?'Solicitar exportación de datos':'Request Data Export');
+  assert.match(host.querySelector('[role=alert]').textContent,es?/No pudimos preparar/:/could not prepare/);
+  assert.ok(!host.textContent.includes(PRIVATE));assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));
+  assert.equal(state.deliveries.length,0);
+  state.onQuery=null;await click(es?'Intentar de nuevo':'Try Again');
+  assert.ok(host.textContent.includes(es?'Exportación lista':'Export ready'));
+  await click(es?'Descargar archivo JSON':'Download JSON File');
+  assert.equal(state.deliveries.length,1);assert.equal(Object.keys(state.deliveries[0].export_manifest.table_counts).length,20);
+  assert.ok(!JSON.stringify(state.deliveries).includes(PRIVATE));
+ });
+});
+test('ready export disappears on signout and cannot be downloaded',()=>mount(async()=>{
+ await open();await click('Request Data Export');assert.ok(button('Download JSON File'));
+ await act(async()=>state.emitAuth(null));
+ assert.ok(!button('Download JSON File'));assert.equal(state.deliveries.length,0);
+}));
+test('account prop change remounts export state before another account can download it',()=>mount(async({render})=>{
+ await open();await click('Request Data Export');
+ state.actor=B;await render(B);await open();
+ assert.ok(!button('Download JSON File'));assert.ok(button('Request Data Export'));assert.equal(state.deliveries.length,0);
+}));
+test('late export result after a profile change is ignored',()=>mount(async({render})=>{
+ let finish;state.onQuery=q=>q.table==='memories'?new Promise(resolve=>{finish=resolve;}):undefined;
+ await open();await click('Request Data Export');assert.equal(typeof finish,'function');
+ state.actor=B;await render(B);await act(async()=>finish());await open();
+ assert.ok(!button('Download JSON File'));assert.equal(state.deliveries.length,0);
+}));
+test('switching away and back while collection is pending cannot revive old export data',()=>mount(async()=>{
+ let finish;state.onQuery=q=>q.table==='memories'?new Promise(resolve=>{finish=resolve;}):undefined;
+ await open();await click('Request Data Export');
+ await act(async()=>{state.emitAuth(B);state.emitAuth(A);finish();});
+ assert.ok(!button('Download JSON File'));assert.equal(state.deliveries.length,0);
+}));
+test('rapid export clicks create only one collection and copy states the limited scope',()=>mount(async()=>{
+ await open();assert.ok(!host.textContent.includes('Download all your data'));
+ assert.match(host.textContent,/households you own/);assert.match(host.textContent,/device-only recordings are not included/);
+ const b=button('Request Data Export');await act(async()=>{b.click();b.click();});
+ assert.equal(state.queries.length,20);assert.equal(state.authReads,2);
+}));
+test('unmount aborts the pending collection and removes Auth subscriptions',async()=>{
+ let finish;state.onQuery=q=>q.table==='memories'?new Promise(resolve=>{finish=resolve;}):undefined;
+ await mount(async()=>{await open();await click('Request Data Export');});
+ await act(async()=>finish());assert.equal(state.deliveries.length,0);assert.equal(state.listenerCount(),0);
+});
+test('download rechecks server identity and refuses a stale ready export',()=>mount(async()=>{
+ await open();await click('Request Data Export');
+ state.onUser=()=>({data:{user:{id:B}},error:null});await click('Download JSON File');
+ assert.equal(state.deliveries.length,0);assert.ok(!button('Download JSON File'));
+ assert.ok(host.querySelector('[role=alert]'));assert.ok(button('Request Data Export'));
+}));
+test('file delivery failures never display raw messages or claim delivery',()=>mount(async()=>{
+ await open();await click('Request Data Export');state.onDeliver=()=>{throw Error(PRIVATE);};
+ await click('Download JSON File');assert.equal(state.deliveries.length,0);
+ assert.ok(!host.textContent.includes(PRIVATE));assert.match(host.querySelector('[role=alert]').textContent,/Something went wrong/);
+}));
