@@ -1,7 +1,7 @@
 // Offline consistency check only. Independently verify the artifact's GitHub origin.
-import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readStagingReceipt } from './read-staging-receipt.mjs';
 
 export function consistentReceipt(raw, runId, sourceCommit) {
   if (typeof raw !== 'string' || raw.length > 16384 ||
@@ -37,9 +37,8 @@ export function consistentReceipt(raw, runId, sourceCommit) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let valid = false;
   try {
-    const [path,id,sha] = process.argv.slice(2);
-    const stat = statSync(path);
-    valid = stat.isFile() && stat.size <= 16384 && consistentReceipt(readFileSync(path,'utf8'),id,sha);
+    const [path,id,sha,...extra] = process.argv.slice(2);
+    valid = extra.length === 0 && consistentReceipt(readStagingReceipt(path,16384),id,sha);
   } catch { /* Do not print input paths or exception details. */ }
   console.log(valid ? 'receipt_consistent_requires_independent_review' : 'receipt_blocked');
   if (!valid) process.exitCode = 1;

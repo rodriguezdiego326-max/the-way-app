@@ -9,6 +9,12 @@ Supabase's expiration-specific Edge diagnostic under SU-592932. Full current-V2 
 production release remain blocked. The older staging project and 7/37 total
 below are historical and do not qualify the rebuilt environment.
 
+The [December 11 offline security milestone](evidence/OFFLINE-SECURITY-2026-12-11.md)
+closed an ambiguous-JSON receipt-verifier gap and passed 627 Node tests plus
+11 Python configuration tests. Application and isolated-policy typechecks passed;
+repository lint has zero errors and seven existing warnings. This local evidence
+does not change the hosted A-03, full Stage A or Apple release gates above.
+
 **Status: locked internal Build 281; focused device recovery, bounded staging database qualification, the restored contained Build 220 security suite, and staging API version 2's six anonymous checks have passed. [Run 48501068830](evidence/STAGING-AUTH-RUN-48501068830/receipt.json) passed all 33 ordinary authentication checks, including MFA and current-session sign-out. Seven of the 37 hosted scenarios have passed, including the four [authenticated deletion checks](evidence/HOSTED-DELETION-2026-12-10.md). Public subscriptions remain locked.**
 
 Work on codex/ios-subscription-release-integration prepares and validates the candidate. It does not activate production billing, premium enforcement, commercial content restrictions, a worker schedule, or an Apple production receiver URL. Both native checkout compile flags remain false. Preserve existing customer access while these gates remain open.

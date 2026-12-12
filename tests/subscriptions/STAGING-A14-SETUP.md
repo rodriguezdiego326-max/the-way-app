@@ -106,6 +106,12 @@ privileged checks; this is not a claim that all server internals are unprivilege
    `node scripts/check-staging-a14-receipt.mjs receipt.json <runId> <approvedSHA>`.
    Every one of the 30 named cases must pass with its specific HTTP/code/boolean
    outcome. Generic 403 responses, missing cases or unexpected success fail.
+   Use the original extracted regular file, not a symlink or reformatted copy.
+   The hardened checker rejects duplicate JSON fields, invalid UTF-8, oversized
+   files, noncanonical timestamps and reordered cases. It prints only fixed
+   diagnostics on rejection. The [offline validation record](evidence/OFFLINE-SECURITY-2026-12-11.md)
+   confirms the original Run 16 receipt still passes its client-boundary check;
+   artifact origin, inventory and cleanup remain separate requirements.
 2. Independently execute [staging-a14-inventory.sql](staging-a14-inventory.sql)
    through the trusted operator connection, explicitly selecting V2. Expect two
    confirmed active users; one private profile/household/owned membership each;

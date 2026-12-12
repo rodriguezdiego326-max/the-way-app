@@ -66,6 +66,12 @@ The diagnostic follow-up recognizes only five documented gateway authentication 
 
 Download the original artifact from the intended manual run. Obtain the run ID and reviewed 40-character commit SHA independently from GitHub. From the repository root run `node scripts/check-staging-expiry-receipt.mjs receipt.json RUN_ID COMMIT_SHA` on the unedited extracted file. A nonzero exit blocks review. The checker accepts only the exact runner serialization. A consistent file alone cannot authenticate its origin or prove live behavior. Check the run attempt, job execution, artifact provenance and timestamp against GitHub and reconcile cleanup separately.
 
+The shared bounded file reader rejects symlinks, directories, pipes, malformed
+UTF-8 and files above the byte limit. Extra CLI arguments also block review.
+The [December 11 offline regression](evidence/OFFLINE-SECURITY-2026-12-11.md)
+confirms these guards and preserves Run 15's blocked result. Synthetic positive
+test inputs are not provider evidence and never replace the original receipt.
+
 ## A-14 secure follow-up, separate from this workflow
 
 Actual privileged-reviewer qualification requires separate disposable applicant and independent reviewer Auth accounts with private passwords; server-owned APP_OWNER registration tied to genuine profiles through a guarded trusted staging operator step; actual TOTP verification to AAL2; a minimal household/review request fixture; and denial tests for non-owner/AAL1, self-approval and independent-check false. It must never use a synthetic SQL JWT as evidence of an authenticated reviewer, enroll a real user, or expose an admin endpoint. When complete, arrange owner-reviewed cleanup of users, factors, owner assignments, household/review/eligibility fixtures and secrets; never automatically delete accounts or secrets.

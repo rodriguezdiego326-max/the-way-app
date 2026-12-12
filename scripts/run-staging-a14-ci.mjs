@@ -280,15 +280,18 @@ export function validateReceipt(r,runId,sha){
   'clientBoundaryChecksPassed','fullA14Qualified','fullStageAQualified','productionReleaseReady',
   'independentInventoryRequired','dashboardUserCleanupRequired','cleanupVerified','checkedAtUtc']),'response_invalid');
  need(r.schemaVersion===1&&r.projectRef===PROJECT_REF&&r.scope==='genuine_a14_negative_boundaries'&&
-  /^\d{1,20}$/.test(runId)&&SHA.test(sha)&&r.runId===runId&&r.sourceCommit===sha&&r.runAttempt===1&&
+  typeof runId==='string'&&/^[1-9]\d{0,19}$/.test(runId)&&typeof sha==='string'&&SHA.test(sha)&&
+  r.runId===runId&&r.sourceCommit===sha&&r.runAttempt===1&&
   r.fullA14Qualified===false&&r.fullStageAQualified===false&&r.productionReleaseReady===false&&r.cleanupVerified===false&&
-  r.independentInventoryRequired===true&&r.dashboardUserCleanupRequired===true&&Number.isFinite(Date.parse(r.checkedAtUtc)),'response_invalid');
+  r.independentInventoryRequired===true&&r.dashboardUserCleanupRequired===true&&
+  typeof r.checkedAtUtc==='string'&&Number.isFinite(Date.parse(r.checkedAtUtc))&&
+  new Date(r.checkedAtUtc).toISOString()===r.checkedAtUtc,'response_invalid');
  need(Array.isArray(r.cases)&&r.cases.length===CASE_NAMES.length&&new Set(r.cases.map(c=>c.name)).size===CASE_NAMES.length,'response_invalid');
- for(const c of r.cases){
+ for(const [index,c] of r.cases.entries()){
   const denial=c.name.endsWith('_denied');
   const expectedStatus=denial?403:c.name.endsWith('_local_signout')?204:200;
   const expectedCode=denial?(c.name.startsWith('applicant_')?'app_owner_required':'mfa_required'):null;
-  need(exactKeys(c,['name','pass','httpStatus','reason','providerCode'])&&CASE_NAMES.includes(c.name)&&
+  need(exactKeys(c,['name','pass','httpStatus','reason','providerCode'])&&c.name===CASE_NAMES[index]&&
    c.pass===true&&c.reason==='matched'&&c.httpStatus===expectedStatus&&c.providerCode===expectedCode,'response_invalid');
  }
  need(r.code===null&&r.status==='client_checks_passed_pending_inventory'&&r.clientBoundaryChecksPassed===true,'response_invalid');
