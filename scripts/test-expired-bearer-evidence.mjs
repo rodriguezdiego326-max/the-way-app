@@ -8,6 +8,28 @@ for(const code of ['PGRST301','PGRST303']) test(code,()=>assert.equal(classifyEx
 test('generic RPC denial is inconclusive',()=>assert.equal(classifyExpiry('postgrest',{status:401,body:{code:'PGRST301'}}).pass,false));
 test('explicit edge expiration',()=>assert.equal(classifyExpiry('edge',{status:401,body:{code:'JWT_EXPIRED'}}).pass,true));
 test('generic edge denial is inconclusive',()=>assert.equal(classifyExpiry('edge',{status:401,body:{status:'unauthorized'}}).pass,false));
+test('documented gateway rejection is diagnostic, never explicit expiry proof', async () => {
+  const code = 'UNAUTHORIZED_ASYMMETRIC_JWT';
+  const request = async () => ({status:401,body:{code,message:'Invalid JWT'},gatewayErrorCode:code});
+  const rows = await collectExpiryChecks([{name:'edge',layer:'edge',request}],()=>65100,100,65000);
+  assert.deepEqual(rows,[{name:'edge',layer:'edge',httpStatus:401,pass:false,
+    reason:'unclassified_denial',gatewayErrorCode:code}]);
+});
+test('gateway diagnostics cannot cross layers, leak arbitrary strings or modify a passing receipt', async () => {
+  for (const [layer,body,gatewayErrorCode,expectedPass] of [
+    ['auth',auth,'UNAUTHORIZED_ASYMMETRIC_JWT',true],
+    ['edge',{code:'JWT_EXPIRED'},'UNAUTHORIZED_ASYMMETRIC_JWT',true],
+    ['edge',{message:'Invalid JWT'},'private sentinel',false],
+    ['edge',{message:'Invalid JWT'},'UNAUTHORIZED_ASYMMETRIC_JWT, private sentinel',false],
+    ['edge',{message:'Invalid JWT'},'JWT_EXPIRED',false],
+  ]) {
+    const rows = await collectExpiryChecks([{name:layer,layer,request:async()=>
+      ({status:401,body,gatewayErrorCode})}],()=>65100,100,65000);
+    assert.equal(rows[0].pass,expectedPass);
+    assert.equal('gatewayErrorCode' in rows[0],false);
+    assert.ok(!JSON.stringify(rows).includes('private sentinel'));
+  }
+});
 test('edge contradictory success fails',()=>assert.equal(classifyExpiry('edge',{status:401,body:{code:'JWT_EXPIRED',checkoutEnabled:true}}).pass,false));
 test('continue independent probes after failure; sanitize receipt',async()=>{const result=await collectExpiryChecks([{name:'auth',layer:'auth',request:async()=>{throw Error('private sentinel')}},{name:'edge',layer:'edge',request:async()=>({status:401,body:{code:'JWT_EXPIRED',private:'private sentinel'}})},{name:'rpc',layer:'postgrest',request:async()=>({status:200,body:{private:'private sentinel'}})}],()=>100,99);assert.deepEqual(result.map(x=>x.pass),[false,true,false]);assert.equal(JSON.stringify(result).includes('private sentinel'),false);});
 test('clock guard prevents request',async()=>{let called=false;const result=await collectExpiryChecks([{name:'auth',layer:'auth',request:async()=>{called=true;}}],()=>99,99);assert.equal(called,false);assert.equal(result[0].pass,false);});

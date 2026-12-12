@@ -1,8 +1,8 @@
 # SOLAPATH genuine expired-token qualification — secure operator handoff
 
-**Qualification pending independent evidence review.** [Run #15](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48897827768) is the separately authorized V2 attempt from source `d3957cc5f48b6ea46d3323b2fdb3955794c692a0`. Do not start another attempt or alter its token while it runs.
+**Qualification BLOCKED: Run #15 passed four of five assertions.** The [independent review](evidence/STAGING-EXPIRY-RUN-48897827768/README.md) preserves the original receipt from source `d3957cc5f48b6ea46d3323b2fdb3955794c692a0`. Auth and PostgREST explicitly rejected expiration; Edge returned HTTP 401 with generic asymmetric-JWT rejection, which does not meet the explicit-reason assertion. Cleanup remains pending. Do not launch another attempt unchanged.
 
-Historical [Run 12](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382) recorded two positive controls and an unexplained Auth 403. The previous runner stopped before Edge and RPC. Its [receipt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382/artifacts/16569455475) cannot prove expiry. At that earlier point V2 had no live expiry receipt. The new run must supply its own result; completion alone is insufficient.
+Historical [Run 12](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382) recorded two positive controls and an unexplained Auth 403. The previous runner stopped before Edge and RPC. Its [receipt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48863041382/artifacts/16569455475) cannot prove expiry. Run #15 now supplies genuine V2 evidence for all three paths, with its Edge assertion still blocked; completion alone does not establish qualification.
 
 The owner deleted the previous staging project. Use only [V2](evidence/STAGING-V2-2026-12-11.md). Recheck the source commit, project and workflow before a manual run. Do not reuse the old account or secret contents.
 
@@ -57,10 +57,12 @@ The runner requires a preflight younger than 24 hours from the input or pinned i
 | Layer | Required denial |
 | --- | --- |
 | Auth | 401 or 403 with bad_jwt and an allowlisted token-expired message |
-| Edge | 401 with explicit JWT_EXPIRED or matching Auth expiry evidence |
+| Edge | 401 with explicit JWT_EXPIRED or matching Auth expiry evidence; generic gateway codes are diagnostics only |
 | PostgREST | 401 with PGRST303 or legacy PGRST301 and exact JWT expired message |
 
 [Supabase Auth](https://github.com/supabase/auth/blob/3272cc4d3e9abbacc11c7699ecaa76ca0015119f/internal/api/auth.go#L138) wraps parse and verification failures in the same forbidden error. [PostgREST](https://github.com/PostgREST/postgrest/blob/0cbd275cb55fa5d329e5e20ed1da05f9e3664bcf/src/library/PostgREST/Error.hs#L651-L664) distinguishes the claim failure in its message and [allows 30 seconds of skew](https://github.com/PostgREST/postgrest/blob/0cbd275cb55fa5d329e5e20ed1da05f9e3664bcf/src/library/PostgREST/Auth/Jwt.hs). These are upstream references. Hosted versions and the Edge JWT_EXPIRED fixture remain unconfirmed. If Edge only returns Invalid JWT or unauthorized, retain BLOCKED pending independent sanitized provider evidence. Never disable gateway verification. Reconcile the reviewed request paths, unchanged billing flags, and cleanup separately before updating the scenario register.
+
+The current runner preserves only five fixed documented gateway authentication codes on blocked Edge receipts. Unknown values and all other headers are discarded. This improves diagnosis without changing the pass criteria or successful receipt serialization. Run #15's original receipt predates this addition; its gateway code was independently retrieved from sanitized provider logs, not retroactively inserted into the receipt.
 
 ## Offline receipt review
 

@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "reviewStatus": "blocked_gateway_expiry_reason_not_explicit",
+  "run": {
+    "id": "48897827768",
+    "number": 15,
+    "attempt": 1,
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48897827768",
+    "sourceCommit": "d3957cc5f48b6ea46d3323b2fdb3955794c692a0",
+    "conclusion": "failure",
+    "offlineJob": "success",
+    "genuineAuthJob": "failure"
+  },
+  "artifact": {
+    "id": "16585982139",
+    "name": "staging-real-expired-bearer-48897827768-1",
+    "bytes": 701,
+    "zipSha256": "d161629072322da34db26fe4ac849428c1aeda3fa540c72bca48b1a99bc1562e",
+    "receiptSha256": "c5d0e5c2b02c6f0e63533e0d0efd3441999ff85a878a8eee704105ce82e37319",
+    "originalReceiptUnmodified": true,
+    "contents": [
+      "receipt.json"
+    ],
+    "createdAtUtc": "2026-12-12T00:27:49Z",
+    "expiresAtUtc": "2026-12-19T00:27:48Z",
+    "githubDigestMatched": true,
+    "receiptChecker": {
+      "result": "receipt_blocked",
+      "exitCode": 1
+    }
+  },
+  "outcome": {
+    "casesPassed": 4,
+    "casesTotal": 5,
+    "authExplicitExpiry": true,
+    "postgrestExplicitExpiry": true,
+    "edgeHttpStatus": 401,
+    "edgeGatewayErrorCode": "UNAUTHORIZED_ASYMMETRIC_JWT",
+    "edgeExplicitExpiry": false,
+    "genuineExpiredBearerQualified": false,
+    "fullA03Qualified": false,
+    "fullA14Qualified": false,
+    "fullStageAQualified": false,
+    "appleLifecycleQualified": false
+  },
+  "providerEvidence": {
+    "baselineRows": [
+      {
+        "api_path": "/auth/v1/token",
+        "function_path": "",
+        "http_status": "200",
+        "jwt_expires_at": null,
+        "jwt_issued_at": null,
+        "method": "POST",
+        "request_id": "01a2676e-2c96-782a-830f-120804877804",
+        "source": "edge_logs",
+        "timestamp": "2026-12-11T23:26:43.350000"
+      },
+      {
+        "api_path": "/auth/v1/user",
+        "function_path": "",
+        "http_status": "200",
+        "jwt_expires_at": 1797035203,
+        "jwt_issued_at": 1797031603,
+        "method": "GET",
+        "request_id": "01a2676e-2e59-747d-8f77-dafdce08ca40",
+        "source": "edge_logs",
+        "timestamp": "2026-12-11T23:26:43.801000"
+      },
+      {
+        "api_path": "/auth/v1/user",
+        "function_path": "",
+        "http_status": "200",
+        "jwt_expires_at": 1797035203,
+        "jwt_issued_at": 1797031603,
+        "method": "GET",
+        "request_id": "01a2676e-3060-7861-a617-a51e69e53169",
+        "source": "edge_logs",
+        "timestamp": "2026-12-11T23:26:44.320000"
+      },
+      {
+        "api_path": "/rest/v1/rpc/billing_check_active_session",
+        "function_path": "",
+        "http_status": "200",
+        "jwt_expires_at": null,
+        "jwt_issued_at": null,
+        "method": "POST",
+        "request_id": "01a2676e-30d1-78bc-a9ba-2dd2480d09eb",
+        "source": "edge_logs",
+        "timestamp": "2026-12-11T23:26:44.433000"
+      },
+      {
+        "api_path": "",
+        "function_path": "/functions/v1/subscription-staging-api",
+        "http_status": "200",
+        "jwt_expires_at": 1797035203,
+        "jwt_issued_at": 1797031603,
+        "method": "POST",
+        "request_id": "01a2676e-2ed7-7af7-967f-61aa8740931c",
+        "source": "function_edge_logs",
+        "timestamp": "2026-12-11T23:26:44.747000"
+      }
+    ],
+    "afterExpiryRows": [
+      {
+        "api_error_code": "bad_jwt",
+        "api_path": "/auth/v1/user",
+        "function_error_code": "unavailable",
+        "function_id": "",
+        "function_path": "",
+        "http_status": "403",
+        "jwt_expires_at": 1797035203,
+        "jwt_issued_at": 1797031603,
+        "method": "GET",
+        "request_id": "01a267a6-17cf-7442-aa00-68724f5cdba4",
+        "source": "edge_logs",
+        "timestamp": "2026-12-12T00:27:48.047000"
+      },
+      {
+        "api_error_code": "unavailable",
+        "api_path": "",
+        "function_error_code": "UNAUTHORIZED_ASYMMETRIC_JWT",
+        "function_id": "7c7593a6-2042-43d0-b826-da40af5bdd74",
+        "function_path": "/functions/v1/subscription-staging-api",
+        "http_status": "401",
+        "jwt_expires_at": 1797035203,
+        "jwt_issued_at": 1797031603,
+        "method": "POST",
+        "request_id": "01a267a6-18fb-7eb5-aa1f-82731cdfca88",
+        "source": "function_edge_logs",
+        "timestamp": "2026-12-12T00:27:48.557000"
+      },
+      {
+        "api_error_code": "unavailable",
+        "api_path": "/rest/v1/rpc/get_my_family_adult_review",
+        "function_error_code": "unavailable",
+        "function_id": "",
+        "function_path": "",
+        "http_status": "401",
+        "jwt_expires_at": 1797035203,
+        "jwt_issued_at": 1797031603,
+        "method": "POST",
+        "request_id": "01a267a6-19f0-72f2-b282-b7abe83e23a0",
+        "source": "edge_logs",
+        "timestamp": "2026-12-12T00:27:48.592000"
+      }
+    ],
+    "jwtIssuedAtUtc": "2026-12-11T23:26:43.000Z",
+    "jwtExpiresAtUtc": "2026-12-12T00:26:43.000Z",
+    "edgeMillisecondsAfterExpiration": 65557,
+    "correlationLimit": "Run window, request paths, timestamps and matching iat/exp corroborate the receipt. These fields alone do not prove byte-identical JWTs; that property is supported by the reviewed runner source. No token, subject, session identifier, signature prefix or raw error is retained."
+  },
+  "runtimeReadback": {
+    "sourceCommit": "4ee6bb90e6fb5cf67c3e37953caf4dbe960774e1",
+    "status": "ACTIVE",
+    "version": 1,
+    "verifyJwt": true,
+    "bundleSha256": "6c37002ee08436080409ab8f9c1ec2d019d5e59016bef797750c5fda584d2b0a",
+    "files": [
+      {
+        "name": "index.ts",
+        "matches": true,
+        "sha256": "e179708b5ffe0a25f16708dd816e508f74ed7bb9d456d1084e1c63d9a6a35cc1"
+      },
+      {
+        "name": "staging-lock.ts",
+        "matches": true,
+        "sha256": "baa886d61d163fa61bac2ed079531316a0426f1d0701672c29b3cd83c67e7e0a"
+      },
+      {
+        "name": "candidate/index.ts",
+        "matches": true,
+        "sha256": "186349c5f9f17c5d0fd8ce871240cf9d3ff4225ec4fc22d932f0edcaebd11871"
+      },
+      {
+        "name": "candidate/deployment-gate.ts",
+        "matches": true,
+        "sha256": "584e14be87448c660ba3e9730127e0fe7b4ba715da21d64beebc5b79b5e6d52b"
+      },
+      {
+        "name": "candidate/authenticated-subscription-api.ts",
+        "matches": true,
+        "sha256": "0a4458111125b66d5bfb746fd3bdadaf2d890a878620791ced9dd30b957c356b"
+      },
+      {
+        "name": "candidate/purchase-ownership-binding.ts",
+        "matches": true,
+        "sha256": "08970f6f2b9892853bad11add8fbf5f898a842a7fadfe35e962715bcc8393105"
+      },
+      {
+        "name": "candidate/entitlement-policy.ts",
+        "matches": true,
+        "sha256": "abb9309f0bd08b7e45fb1014f25e83e525eadd333c9d9d47b9b85409c933701d"
+      },
+      {
+        "name": "candidate/reconciliation-worker.ts",
+        "matches": true,
+        "sha256": "ac82651ec9c415b75650734d9240214caaff64a145cb879d3d3b1eaa226b032a"
+      },
+      {
+        "name": "candidate/billing-grace-policy.ts",
+        "matches": true,
+        "sha256": "bfd32c19169d2047a11936037e33523825d90647a5b83d82528d71a4e5a7eba9"
+      },
+      {
+        "name": "candidate/apple-server-adapter.ts",
+        "matches": true,
+        "sha256": "603067990f8b835c0a4622b3e1cd768ae458246e4839c787b59ad8aca1c67859"
+      },
+      {
+        "name": "candidate/appleRoot.ts",
+        "matches": true,
+        "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a"
+      },
+      {
+        "name": "deno.json",
+        "matches": true,
+        "sha256": "0cf68ad4d6094dd2da40bd511914e102119127cd04b25c55fbc866bd6bc8e425"
+      }
+    ],
+    "unreturnedInputFiles": [
+      "candidate/notification-policy.ts",
+      "deno.lock"
+    ]
+  },
+  "postRunDatabaseSnapshot": {
+    "checked_at_utc": "2026-12-12 00:28:52.834075+00",
+    "auth_users": 1,
+    "auth_identities": 1,
+    "auth_sessions": 1,
+    "refresh_tokens": 1,
+    "mfa_factors": 0,
+    "profiles": 0,
+    "app_admins": 0,
+    "purchase_binding_enabled": false,
+    "feature_enforcement_enabled": false,
+    "grace_enabled": false,
+    "lineages": 0,
+    "observations": 0,
+    "transaction_owners": 0,
+    "refresh_jobs": 0,
+    "family_seats": 0,
+    "review_requests": 0
+  },
+  "cleanup": {
+    "dashboardUserDeletionVerified": false,
+    "githubTemporarySecretDeletionVerified": false,
+    "status": "pending_exact_disposable_resource_cleanup",
+    "temporarySecretName": "SOLAPATH_STAGING_EXPIRY_CONFIG",
+    "disposableAuthAccountCount": 1
+  },
+  "diagnosticsUpdate": {
+    "scope": "offline_runner_only",
+    "gatewayErrorCodes": "five fixed documented authentication classifications, blocked Edge receipts only",
+    "rawHeaderCapture": false,
+    "passCriteriaChanged": false,
+    "liveRerun": false,
+    "hostedRedeployment": false,
+    "checks": {
+      "command": "npx --yes --package=node@22 node --test scripts/test-staging-expired-token-ci.mjs",
+      "nodeVersion": "22.24.0",
+      "tests": 42,
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "offline mocks only; not a hosted qualification"
+    }
+  },
+  "constraints": {
+    "productionCheckoutEnabled": false,
+    "productionEntitlementsModified": false,
+    "applePurchaseInitiated": false,
+    "newWorkflowDispatched": false
+  },
+  "sourceReferences": [
+    "https://supabase.com/docs/guides/functions/error-codes",
+    "https://github.com/supabase/supabase/blob/master/docker/volumes/functions/main/index.ts"
+  ]
+}

@@ -94,6 +94,22 @@ test('response boundary rejects missing bodies, non-JSON, and oversized content'
   await assert.rejects(()=>readLimitedJson(new Response('x'.repeat(17000))));
 });
 
+test('response boundary preserves only fixed gateway codes, never arbitrary headers', async () => {
+  for (const code of ['UNAUTHORIZED_ASYMMETRIC_JWT', 'UNAUTHORIZED_LEGACY_JWT',
+    'UNAUTHORIZED_NO_AUTH_HEADER', 'UNAUTHORIZED_INVALID_JWT_FORMAT',
+    'UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM', 'private sentinel', 'JWT_EXPIRED',
+    'UNAUTHORIZED_ASYMMETRIC_JWT, private sentinel']) {
+    const response = await readLimitedJson(Response.json({message:'Invalid JWT'}, {
+      status:401, headers:{'sb-error-code':code, authorization:'private sentinel',
+        'set-cookie':'private sentinel', 'x-provider-detail':'private sentinel'},
+    }));
+    const allowed = code.startsWith('UNAUTHORIZED_') && !code.includes(',');
+    assert.deepEqual(response, {status:401,body:{message:'Invalid JWT'},
+      ...(allowed ? {gatewayErrorCode:code} : {})});
+    assert.ok(!JSON.stringify(response).includes('private sentinel'));
+  }
+});
+
 test('expiry guard waits for actual exp without modifying a bearer',async()=>{
   let time=NOW;
   await pauseUntilExpired(NOW+10000,()=>time,async(ms)=>{time+=ms;});
@@ -175,6 +191,9 @@ for (const [label,index,fault,reason] of [
   ['network failure',3,()=>{ throw Error('private sentinel'); },'request_failed'],
   ['invalid JSON',3,()=>new Response('private sentinel',{status:403}),'malformed_response'],
   ['handler denial',4,()=>Response.json({status:'unauthorized'},{status:401}),'unclassified_denial'],
+  ['asymmetric gateway denial',4,()=>Response.json({code:'UNAUTHORIZED_ASYMMETRIC_JWT',
+    message:'Invalid JWT'},{status:401,headers:{'sb-error-code':'UNAUTHORIZED_ASYMMETRIC_JWT',
+      'x-provider-detail':'private sentinel'}}),'unclassified_denial'],
   ['accepted expired RPC',5,()=>Response.json({data:'private sentinel'}),'unexpected_success'],
   ['accepted expired Auth',3,()=>Response.json({id:ID}),'unexpected_success'],
   ['accepted expired Edge',4,()=>Response.json({status:'disabled'}),'unexpected_success'],
@@ -229,6 +248,11 @@ for (const [label,index,fault,reason] of [
   assert.equal(report.fullA03Qualified,false);
   assert.equal(report.cases.length,5);
   if (index >= 0) assert.equal(report.cases[index-1].reason,reason);
+  if (label === 'asymmetric gateway denial') {
+    assert.equal(report.cases[3].gatewayErrorCode,'UNAUTHORIZED_ASYMMETRIC_JWT');
+    assert.equal(report.cases[3].pass,false);
+    assert.equal(report.genuineExpiredBearerQualified,false);
+  }
   assert.deepEqual(report.cases.slice(2).map(c=>c.pass),[3,4,5].map(i=>i !== index));
 });
 

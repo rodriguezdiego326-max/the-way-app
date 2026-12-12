@@ -1,4 +1,13 @@
-// Only fixed reason labels and numeric HTTP statuses may enter the receipt.
+// Only fixed reason labels, allowlisted gateway codes and numeric HTTP statuses
+// may enter the receipt. Gateway codes add diagnostics, never expiry proof.
+const gatewayCodes = new Set([
+  'UNAUTHORIZED_NO_AUTH_HEADER',
+  'UNAUTHORIZED_ASYMMETRIC_JWT',
+  'UNAUTHORIZED_LEGACY_JWT',
+  'UNAUTHORIZED_UNSUPPORTED_TOKEN_ALGORITHM',
+  'UNAUTHORIZED_INVALID_JWT_FORMAT',
+]);
+export const fixedGatewayCode = value => gatewayCodes.has(value) ? value : undefined;
 const authExpiry = /^(?:invalid JWT: unable to parse or verify signature, )?(?:token has invalid claims: )?token is expired$/i;
 const failure = reason => ({ pass:false, reason });
 const success = reason => ({ pass:true, reason });
@@ -58,7 +67,11 @@ export async function collectExpiryChecks(checks, now, expMs, marginMs = 1) {
         cases.push({ ...entry, ...failure('malformed_response') });
         continue;
       }
-      cases.push({ ...entry, httpStatus:status, ...classifyExpiry(layer,response) });
+      const result = classifyExpiry(layer,response);
+      const gatewayErrorCode = layer === 'edge' && !result.pass
+        ? fixedGatewayCode(response.gatewayErrorCode) : undefined;
+      cases.push({ ...entry, httpStatus:status, ...result,
+        ...(gatewayErrorCode ? { gatewayErrorCode } : {}) });
     } catch (error) {
       const malformed = ['response_not_json','response_unreadable','response_too_large'].includes(error?.fixedCode);
       cases.push({ ...entry, ...failure(malformed ? 'malformed_response' : 'request_failed') });
