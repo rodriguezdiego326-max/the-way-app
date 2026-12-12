@@ -1,5 +1,7 @@
 # Prepared Supabase inquiry — unsent
 
+Status on December 11, 2026 Central: prepared in the Supabase dashboard for SOLAPATH Staging V2, with additional support project access OFF. Automatic approval review rejected submission because the continuation request did not explicitly authorize sending project identifiers and GitHub evidence links to Supabase Support. Nothing was sent. Explicit destination/payload approval is pending; see the [current readiness record](A14-READINESS-2026-12-11.md).
+
 Subject: Expiration-specific diagnostic for Edge gateway JWT rejection
 
 We are qualifying the existing protected Edge Function `subscription-staging-api` on isolated project `axlfbhiedcrefyffmfvs` (SOLAPATH Staging V2), version 1, with JWT verification enabled.

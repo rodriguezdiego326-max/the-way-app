@@ -1,0 +1,672 @@
+{
+  "schemaVersion": 1,
+  "purpose": "a14_readonly_preparation_not_live_qualification",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "reviewedSourceCommit": "eb276dde7f415ffa0c374ea9b51b8a7c9ae9df6c",
+  "qualification": {
+    "a03": "blocked",
+    "a14": "blocked",
+    "genuineA14Qualified": false,
+    "fullStageAQualified": false,
+    "productionReleaseReady": false
+  },
+  "observation": {
+    "functions": [
+      {
+        "name": "check_active_session",
+        "owner": "postgres",
+        "schema": "billing_candidate",
+        "signature": "billing_candidate.check_active_session(uuid,uuid)",
+        "volatility": "s",
+        "body_sha256": "a011c9b92fcbabbdbe88dfb20ffeb7e96aa1df93bf8c62c23483e27d52461998",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": false
+      },
+      {
+        "name": "billing_my_adult_review",
+        "owner": "postgres",
+        "schema": "private",
+        "signature": "private.billing_my_adult_review()",
+        "volatility": "s",
+        "body_sha256": "4b2010ef5be87b01f744cad92770b789b854d2b932bd2eb09ae52f188adeae14",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "billing_pending_adult_reviews",
+        "owner": "postgres",
+        "schema": "private",
+        "signature": "private.billing_pending_adult_reviews()",
+        "volatility": "s",
+        "body_sha256": "89ddc2362f9566bc5686784a3019d3452fa1685d26fac40b4ac09db07f1cf3cd",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "billing_request_adult_review",
+        "owner": "postgres",
+        "schema": "private",
+        "signature": "private.billing_request_adult_review(uuid)",
+        "volatility": "v",
+        "body_sha256": "0e42e9dad7ed214fb5419472b9aabea3cbff5dd93926498b9757e79634ccc612",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "billing_require_active_actor",
+        "owner": "postgres",
+        "schema": "private",
+        "signature": "private.billing_require_active_actor()",
+        "volatility": "s",
+        "body_sha256": "34c7241a1379ba89b149f4080fd08f982678fbbd5a22f0989d19d541e890555e",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": true,
+        "authenticated_execute": false
+      },
+      {
+        "name": "billing_review_adult",
+        "owner": "postgres",
+        "schema": "private",
+        "signature": "private.billing_review_adult(uuid,text,boolean)",
+        "volatility": "v",
+        "body_sha256": "13699829f720954773cd83ff8166effc133d7218fc19d32c94ddb9db3e7da3c6",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "billing_withdraw_adult_review",
+        "owner": "postgres",
+        "schema": "private",
+        "signature": "private.billing_withdraw_adult_review(uuid)",
+        "volatility": "v",
+        "body_sha256": "cb24a98f4ff067dcc948ae4b6424c43821ac4b2485130cb4292b17192e47bbae",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "require_app_owner",
+        "owner": "postgres",
+        "schema": "private",
+        "signature": "private.require_app_owner()",
+        "volatility": "v",
+        "body_sha256": "4070e440fe4527bfbcbffff1d05720253ab37c3e629bdb69ce7ef398c3b529c7",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": true,
+        "authenticated_execute": false
+      },
+      {
+        "name": "accept_family_invitation",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "accept_family_invitation(text)",
+        "volatility": "v",
+        "body_sha256": "436699594d41c9be19ceeb1b173d06f1b6800fa8c0f21b7c5d3c5a0a55a851b9",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "billing_check_active_session",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "billing_check_active_session(uuid,uuid)",
+        "volatility": "s",
+        "body_sha256": "61941c32fcc12dc5bccdb72a7a0bc8132867d708a44a8bdf0fa48a9f4fe93f03",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": false,
+        "authenticated_execute": false
+      },
+      {
+        "name": "create_family_invitation",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "create_family_invitation(uuid,integer)",
+        "volatility": "v",
+        "body_sha256": "f419df39b61f2ffc3057517b502185df6fb33029dde10ec392fbe6df5113e730",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "create_family_profile",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "create_family_profile(text)",
+        "volatility": "v",
+        "body_sha256": "b166526cf1820777121606b5a375795c0b400dec5cee4171da8cbc65237644fd",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "get_app_admin_role",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "get_app_admin_role()",
+        "volatility": "s",
+        "body_sha256": "7030db3c2366096ff88f1b74a17010d6be06d988992e1a54cf3391a4cdf66817",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "get_family_account_summaries",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "get_family_account_summaries(uuid)",
+        "volatility": "s",
+        "body_sha256": "5a21cca8dd23f3fdfe290ba94073a824d0c8e9e712ae6ebeaf506b0662cda80f",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "get_my_family_adult_review",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "get_my_family_adult_review()",
+        "volatility": "s",
+        "body_sha256": "eb96a6853bf19f318bb751d48c8747cfc23ec5b3d29522a4735eaf7f2cfd4376",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": false,
+        "authenticated_execute": true
+      },
+      {
+        "name": "leave_family",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "leave_family(uuid)",
+        "volatility": "v",
+        "body_sha256": "fe1cd29421c272c9fd214bcd64b16c155e7aa5a5ce7dde9ffbb536cffa053c02",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "list_pending_family_adult_reviews",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "list_pending_family_adult_reviews()",
+        "volatility": "s",
+        "body_sha256": "9c4c46fb9d76301295e81b92583a231be8bee3f272f617bedb1335fd33740e6a",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": false,
+        "authenticated_execute": true
+      },
+      {
+        "name": "preview_family_invitation",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "preview_family_invitation(text)",
+        "volatility": "v",
+        "body_sha256": "cf5e10ba4aa54b403924dfe68cdc7b1862c0337b3a96ead301eca61817b50754",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "remove_family_adult",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "remove_family_adult(uuid,uuid)",
+        "volatility": "v",
+        "body_sha256": "37db25bc273edad003d33b153fcb0448dba3446dcb2886681d1414646c1daa27",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "request_family_adult_review",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "request_family_adult_review(uuid)",
+        "volatility": "v",
+        "body_sha256": "6743582d1d8da9e4e017750afed160ab12586d65159eb0fc4239266f67994fdd",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": false,
+        "authenticated_execute": true
+      },
+      {
+        "name": "review_family_adult_eligibility",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "review_family_adult_eligibility(uuid,text,boolean)",
+        "volatility": "v",
+        "body_sha256": "b212cf99d583a4c8a5e4174ca79da2d5df11a36eb678c4a886f899869ad51209",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": false,
+        "authenticated_execute": true
+      },
+      {
+        "name": "revoke_family_invitation",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "revoke_family_invitation(uuid)",
+        "volatility": "v",
+        "body_sha256": "2d0e5a94c93ab89cebed9cc69765329f92f021eae425919d720cfd5f6af71d4b",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": true,
+        "security_definer": true,
+        "authenticated_execute": true
+      },
+      {
+        "name": "withdraw_family_adult_review",
+        "owner": "postgres",
+        "schema": "public",
+        "signature": "withdraw_family_adult_review(uuid)",
+        "volatility": "v",
+        "body_sha256": "d02d30b4cd9cd37cb3f52bea9485887b5820d33e395336c86921c14d64838bdf",
+        "anon_execute": false,
+        "configuration": [
+          "search_path=\"\""
+        ],
+        "public_execute": false,
+        "service_execute": false,
+        "security_definer": false,
+        "authenticated_execute": true
+      }
+    ],
+    "inventory": {
+      "auth_users": 0,
+      "mfa_factors": 0,
+      "auth_sessions": 0,
+      "review_audits": 0,
+      "auth_identities": 0,
+      "review_requests": 0,
+      "eligibility_rows": 0,
+      "active_app_owners": 0,
+      "app_administrators": 0,
+      "auth_refresh_tokens": 0,
+      "household_memberships": 0,
+      "verified_totp_factors": 0
+    },
+    "checked_at_utc": "2026-12-12T00:52:05.999602+00:00",
+    "protected_tables": [
+      {
+        "name": "adult_review_audit",
+        "schema": "billing_candidate",
+        "rls_enabled": true,
+        "anon_data_access": false,
+        "service_data_access": false,
+        "authenticated_data_access": false
+      },
+      {
+        "name": "adult_review_requests",
+        "schema": "billing_candidate",
+        "rls_enabled": true,
+        "anon_data_access": false,
+        "service_data_access": false,
+        "authenticated_data_access": false
+      },
+      {
+        "name": "family_adult_eligibility",
+        "schema": "billing_candidate",
+        "rls_enabled": true,
+        "anon_data_access": false,
+        "service_data_access": false,
+        "authenticated_data_access": false
+      },
+      {
+        "name": "app_admins",
+        "schema": "private",
+        "rls_enabled": true,
+        "anon_data_access": false,
+        "service_data_access": false,
+        "authenticated_data_access": false
+      }
+    ],
+    "release_controls": {
+      "grace": false,
+      "billing": false,
+      "purchase_binding": false,
+      "feature_enforcement": false
+    }
+  },
+  "sourceComparison": {
+    "method": "SHA-256 of UTF-8 function body after trimming leading/trailing ASCII whitespace; last CREATE OR REPLACE in pinned bootstrap wins",
+    "sources": [
+      "scripts/assemble-subscription-staging-bootstrap.mjs",
+      "tests/subscriptions/release-host/session.sql",
+      "tests/subscriptions/release-host/feature-adult-review.sql"
+    ],
+    "functions": [
+      {
+        "signature": "billing_candidate.check_active_session(uuid,uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "private.billing_my_adult_review()",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "private.billing_pending_adult_reviews()",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "private.billing_request_adult_review(uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "private.billing_require_active_actor()",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "private.billing_review_adult(uuid,text,boolean)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "private.billing_withdraw_adult_review(uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "private.require_app_owner()",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "accept_family_invitation(text)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "billing_check_active_session(uuid,uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "create_family_invitation(uuid,integer)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "create_family_profile(text)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "get_app_admin_role()",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "get_family_account_summaries(uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "get_my_family_adult_review()",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "leave_family(uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "list_pending_family_adult_reviews()",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "preview_family_invitation(text)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "remove_family_adult(uuid,uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "request_family_adult_review(uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "review_family_adult_eligibility(uuid,text,boolean)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "revoke_family_invitation(uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      },
+      {
+        "signature": "withdraw_family_adult_review(uuid)",
+        "bodyMatches": true,
+        "securityModeMatches": true,
+        "searchPathEmpty": true,
+        "postgresOwner": true,
+        "noAnonymousExecute": true
+      }
+    ]
+  },
+  "securityAdvisor": {
+    "checkStatus": "complete",
+    "severityThreshold": "warning",
+    "finding": "authenticated_security_definer_function_executable",
+    "affectedFunctions": 9,
+    "unresolvedWarning": true,
+    "remediationUrl": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
+  },
+  "offlineTests": {
+    "nodeVersion": "22.24.0",
+    "expiryTests": 54,
+    "databaseTests": 14,
+    "passed": 68,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "syntaxChecks": 1,
+    "diffCheck": "passed"
+  },
+  "supportInquiry": {
+    "status": "prepared_unsent",
+    "submissionBlockedByAutomaticApprovalReview": true,
+    "reason": "Explicit authorization required for Supabase Support destination and project identifiers/evidence links",
+    "additionalProjectAccessGranted": false
+  },
+  "actions": {
+    "hostedMutations": 0,
+    "newWorkflowRuns": 0,
+    "newDeployments": 0,
+    "accountsDeleted": 0,
+    "secretsDeleted": 0,
+    "productionChanges": 0
+  },
+  "cleanup": {
+    "stagingAuthInventoryEmpty": true,
+    "performedByThisWork": false,
+    "githubSecretCleanupVerified": false
+  }
+}

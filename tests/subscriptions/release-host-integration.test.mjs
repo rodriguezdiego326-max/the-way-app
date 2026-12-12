@@ -144,8 +144,8 @@ test('family management bridges list only actor seats and prohibit unrelated rev
  assert.equal((await list(owner)).length,0);
 });
 
-async function asUser(actor,sid,sql,args=[],aal='aal1'){
- await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)",[actor,JSON.stringify({session_id:sid,aal})]);
+async function asUser(actor,sid,sql,args=[],aal='aal1',extraClaims={}){
+ await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)",[actor,JSON.stringify({session_id:sid,aal,...extraClaims})]);
  try{return await rpc(sql,args,'authenticated')}finally{await db.exec("reset request.jwt.claim.sub; reset request.jwt.claims")}
 }
 test('new family content gates preserve legacy and existing data access without bypassing household checks',async()=>{
@@ -267,6 +267,66 @@ test('AAL2 owner review still requires a current matching session and cannot wri
  assert.deepEqual(await snapshot(),before);
  await db.query('delete from auth.sessions where id=$1',[reviewSession]);
  await denied(reviewSession);
+});
+
+test('A-14 registry authority and exact AAL2 are not replaced by metadata or authentication-method claims',async()=>{
+ const regular=id(920),reviewer=id(921),regularSession=id(922),reviewSession=id(923);
+ await db.query('insert into auth.users(id) values($1),($2)',[regular,reviewer]);
+ await db.query('insert into public.profiles values($1),($2)',[regular,reviewer]);
+ await db.query('insert into auth.sessions(id,user_id) values($1,$2),($3,$4)',[regularSession,regular,reviewSession,reviewer]);
+ await db.query("insert into private.app_admins(profile_id,role) values($1,'APP_OWNER')",[reviewer]);
+ const snapshot=async()=>({
+  requests:(await db.query('select * from billing_candidate.adult_review_requests order by membership_id')).rows,
+  grants:(await db.query('select * from billing_candidate.family_adult_eligibility order by membership_id')).rows,
+  audit:(await db.query('select * from billing_candidate.adult_review_audit order by event_id')).rows,
+ });
+ const before=await snapshot();
+ const spoof={role:'APP_OWNER',user_metadata:{role:'APP_OWNER',aal:'aal2'},app_metadata:{role:'APP_OWNER'},amr:[{method:'totp',timestamp:Math.floor(Date.now()/1000)}]};
+ const calls=[['select * from public.list_pending_family_adult_reviews()',[]],
+  ['select public.review_family_adult_eligibility($1,$2,$3)',[id(904),'approved',true]]];
+ for(const aal of ['aal1','aal2']){
+  assert.equal((await asUser(regular,regularSession,'select public.get_app_admin_role() role',[],aal,spoof))[0].role,null);
+  for(const [query,args] of calls){
+   await assert.rejects(asUser(regular,regularSession,query,args,aal,spoof),{code:'42501',message:'app_owner_required'});
+   assert.deepEqual(await snapshot(),before);
+  }
+ }
+ for(const aal of [undefined,null,'','aal1','aal0','aal3','AAL2',['aal2'],{aal:'aal2'}]){
+  for(const [query,args] of calls){
+   await assert.rejects(asUser(reviewer,reviewSession,query,args,'aal1',{...spoof,aal}),{code:'42501',message:'mfa_required'});
+   assert.deepEqual(await snapshot(),before);
+  }
+ }
+ assert.equal((await asUser(reviewer,reviewSession,'select public.get_app_admin_role() role',[],'aal2'))[0].role,'APP_OWNER');
+ assert.ok((await asUser(reviewer,reviewSession,calls[0][0],[],'aal2')).some(row=>row.membership_id===id(904)));
+ assert.deepEqual(await snapshot(),before);
+});
+
+test('A-14 review RPCs deny anonymous and service-role shortcuts without changing review state',async()=>{
+ const snapshot=async()=>({
+  requests:(await db.query('select * from billing_candidate.adult_review_requests order by membership_id')).rows,
+  grants:(await db.query('select * from billing_candidate.family_adult_eligibility order by membership_id')).rows,
+  audit:(await db.query('select * from billing_candidate.adult_review_audit order by event_id')).rows,
+ });
+ const before=await snapshot();
+ for(const role of ['anon','service_role']){
+  for(const [query,args] of [
+   ['select public.request_family_adult_review($1)',[id(904)]],
+   ['select public.review_family_adult_eligibility($1,$2,$3)',[id(904),'approved',true]],
+   ['select public.withdraw_family_adult_review($1)',[id(904)]],
+   ['select public.get_my_family_adult_review()',[]],
+   ['select * from public.list_pending_family_adult_reviews()',[]],
+  ]){
+   await assert.rejects(rpc(query,args,role),{code:'42501'});
+   assert.deepEqual(await snapshot(),before);
+  }
+ }
+ for(const role of ['anon','authenticated','service_role']){
+  for(const name of ['private.require_app_owner','private.billing_require_active_actor']){
+   await assert.rejects(rpc('select '+name+'()',[],role),{code:'42501'});
+  }
+ }
+ assert.deepEqual(await snapshot(),before);
 });
 
 test('emergency disable is non-destructive and idempotent',async()=>{
