@@ -32,6 +32,15 @@ test('empty permitted tables are valid; no owned household skips child queries',
  for(const [key,count] of Object.entries(result.export_manifest.table_counts))if(key!=='profile')assert.equal(count,0);
  assert.equal(state.queries.length,17);
 });
+for(const language of ['en','es'])test('exports '+language+' profile language and guide completion without Auth metadata',async()=>{
+ Object.assign(state.rows.profiles[0],{app_language:language,guide_completed_at:'2026-12-11T12:00:00Z',
+  raw_user_meta_data:{private:PRIVATE},app_metadata:{private:PRIVATE}});
+ const result=await exportUserData(A);
+ assert.equal(result.profile[0].app_language,language);
+ assert.equal(result.profile[0].guide_completed_at,'2026-12-11T12:00:00Z');
+ assert.ok(!JSON.stringify(result).includes(PRIVATE));
+ assert.ok(!Object.hasOwn(result.profile[0],'app_metadata'));
+});
 test('paginates beyond 1000 rows and follows a lower provider row cap without truncating',async()=>{
  state.pageCap=37;
  state.rows.memories=Array.from({length:1005},(_,i)=>({id:id(1000+i),user_id:A,content:'row '+i}));

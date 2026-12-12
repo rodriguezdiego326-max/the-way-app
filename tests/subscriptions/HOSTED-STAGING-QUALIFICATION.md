@@ -1,5 +1,7 @@
 # SOLAPATH hosted staging qualification packet
 
+**Current A-17 preparation:** the [inventory and staging/iPhone packet](STAGING-EXPORT-RUNBOOK.md) is complete for offline review. Read-only V2 metadata found only four of the 20 export dependencies present; 16 are missing. Do not launch a genuine export qualification until the schema/RLS package, independently seeded expectations and V2 device build are reviewed. Source inventory and artifact matching do not establish a hosted PASS.
+
 **Current Staging V2 update — December 11, 2026:**
 [A-14 is qualified PASS](evidence/A14-CLOSURE-2026-12-11.md) for its defined
 role/MFA scenario: 30/30 original receipt cases, artifact digest, independent

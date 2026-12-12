@@ -1,0 +1,1631 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "observation": "catalog_metadata_only",
+  "tables": [
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "adult_review_audit",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "event_id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "account_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "membership_id",
+          "target_table": "family_account_memberships",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "reviewer_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "adult_review_requests",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "membership_id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "account_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "membership_id",
+          "target_table": "family_account_memberships",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "reviewer_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "daily_usage",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "day_utc",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "feature",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "used",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "account_id",
+        "day_utc",
+        "feature"
+      ],
+      "foreign_keys": [
+        {
+          "column": "account_id",
+          "target_table": "users",
+          "target_column": "id",
+          "target_schema": "auth"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "family_adult_eligibility",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "membership_id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "account_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "membership_id",
+          "target_table": "family_account_memberships",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": false,
+      "kind": "v",
+      "table": "family_membership_authoritative",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "family_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "adult_eligible",
+          "type": "boolean",
+          "nullable": true
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [],
+      "foreign_keys": [],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "family_seats",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "invitation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "family_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "purchaser_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "purchaser_membership_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "recipient_membership_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "invitation_id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "purchaser_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "recipient_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "feature_enforcement_config",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "singleton",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "singleton"
+      ],
+      "foreign_keys": [],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "grace_config",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "singleton",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "paid_only",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "singleton"
+      ],
+      "foreign_keys": [],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "grace_evidence",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "original_transaction_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "renewal_signed_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "grace_expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "paid_renewal",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "original_transaction_id",
+        "observed_at"
+      ],
+      "foreign_keys": [
+        {
+          "column": "observed_at",
+          "target_table": "observations",
+          "target_column": "observed_at",
+          "target_schema": "billing_candidate"
+        },
+        {
+          "column": "original_transaction_id",
+          "target_table": "observations",
+          "target_column": "original_transaction_id",
+          "target_schema": "billing_candidate"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "lineages",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "original_transaction_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "original_transaction_id"
+      ],
+      "foreign_keys": [],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "notification_inbox",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "environment",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "notification_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "payload_hash",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "notification_type",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "original_transaction_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "transaction_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "available_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "lease_token",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "environment",
+        "notification_id"
+      ],
+      "foreign_keys": [],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "notification_review",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "notification_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "environment",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "notification_id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "environment",
+          "target_table": "notification_inbox",
+          "target_column": "environment",
+          "target_schema": "billing_candidate"
+        },
+        {
+          "column": "notification_id",
+          "target_table": "notification_inbox",
+          "target_column": "notification_id",
+          "target_schema": "billing_candidate"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "observations",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "original_transaction_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "transaction_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "product_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "apple_status",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "eligible",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "environment",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "original_transaction_id",
+        "observed_at"
+      ],
+      "foreign_keys": [
+        {
+          "column": "account_id",
+          "target_table": "lineages",
+          "target_column": "account_id",
+          "target_schema": "billing_candidate"
+        },
+        {
+          "column": "original_transaction_id",
+          "target_table": "lineages",
+          "target_column": "original_transaction_id",
+          "target_schema": "billing_candidate"
+        },
+        {
+          "column": "original_transaction_id",
+          "target_table": "transaction_owners",
+          "target_column": "original_transaction_id",
+          "target_schema": "billing_candidate"
+        },
+        {
+          "column": "transaction_id",
+          "target_table": "transaction_owners",
+          "target_column": "transaction_id",
+          "target_schema": "billing_candidate"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "purchase_binding_config",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "singleton",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "singleton"
+      ],
+      "foreign_keys": [],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "refresh_jobs",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "original_transaction_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "available_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "lease_token",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "original_transaction_id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "original_transaction_id",
+          "target_table": "lineages",
+          "target_column": "original_transaction_id",
+          "target_schema": "billing_candidate"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "transaction_owners",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "transaction_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "original_transaction_id",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "transaction_id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "original_transaction_id",
+          "target_table": "lineages",
+          "target_column": "original_transaction_id",
+          "target_schema": "billing_candidate"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "usage_limits",
+      "schema": "billing_candidate",
+      "columns": [
+        {
+          "name": "plan",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "daily_ask",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "plan"
+      ],
+      "foreign_keys": [],
+      "authenticated_select": false,
+      "authenticated_schema_usage": false
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "app_admins",
+      "schema": "private",
+      "columns": [
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "policies": [],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "profile_id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "profile_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": false,
+      "authenticated_schema_usage": true
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "family_account_memberships",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "family_profile_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "invited_by_profile_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "joined_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "policies": [
+        {
+          "name": "family_memberships_select_household",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "r",
+          "permissive": true,
+          "using_expression": "((profile_id = auth.uid()) OR private.is_family_account_member(family_profile_id))"
+        }
+      ],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "family_profile_id",
+          "target_table": "family_profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "invited_by_profile_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "profile_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": true,
+      "authenticated_schema_usage": true
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "family_invitations",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "family_profile_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_by_profile_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "invite_code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "accepted_by_profile_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        }
+      ],
+      "policies": [
+        {
+          "name": "family_invitations_select_owner",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "r",
+          "permissive": true,
+          "using_expression": "private.is_family_owner(family_profile_id)"
+        }
+      ],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "accepted_by_profile_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "created_by_profile_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        },
+        {
+          "column": "family_profile_id",
+          "target_table": "family_profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": true,
+      "authenticated_schema_usage": true
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "family_members",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "family_profile_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "nickname",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "age_range",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "relationship",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "learning_preferences",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "discussion_level",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "current_topics",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "policies": [
+        {
+          "name": "billing_family_new_child",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "a",
+          "permissive": false,
+          "using_expression": null
+        },
+        {
+          "name": "household_delete_family_members",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "d",
+          "permissive": true,
+          "using_expression": "private.is_family_account_member(family_profile_id)"
+        },
+        {
+          "name": "household_insert_family_members",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "a",
+          "permissive": true,
+          "using_expression": null
+        },
+        {
+          "name": "household_select_family_members",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "r",
+          "permissive": true,
+          "using_expression": "private.is_family_account_member(family_profile_id)"
+        },
+        {
+          "name": "household_update_family_members",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "w",
+          "permissive": true,
+          "using_expression": "private.is_family_account_member(family_profile_id)"
+        }
+      ],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "family_profile_id",
+          "target_table": "family_profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": true,
+      "authenticated_schema_usage": true
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "family_profiles",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "family_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "current_study",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "memory_enabled",
+          "type": "boolean",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "policies": [
+        {
+          "name": "family_profiles_select_household",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "r",
+          "permissive": true,
+          "using_expression": "private.is_family_account_member(id)"
+        },
+        {
+          "name": "family_profiles_update_owner",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "w",
+          "permissive": true,
+          "using_expression": "private.is_family_owner(id)"
+        }
+      ],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "profile_id",
+          "target_table": "profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": true,
+      "authenticated_schema_usage": true
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "family_walks",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "family_profile_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "topic",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "passage_reference",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reading_instruction",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "parent_prep",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "main_truth",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "biblical_context",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "reformed_foundation",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "words_children_may_ask",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "common_misunderstanding",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "one_thing_to_emphasize",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "age_questions",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "application",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "prayer_guide",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "estimated_minutes",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "policies": [
+        {
+          "name": "billing_family_new_walk",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "a",
+          "permissive": false,
+          "using_expression": null
+        },
+        {
+          "name": "household_delete_family_walks",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "d",
+          "permissive": true,
+          "using_expression": "private.is_family_account_member(family_profile_id)"
+        },
+        {
+          "name": "household_insert_family_walks",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "a",
+          "permissive": true,
+          "using_expression": null
+        },
+        {
+          "name": "household_select_family_walks",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "r",
+          "permissive": true,
+          "using_expression": "private.is_family_account_member(family_profile_id)"
+        },
+        {
+          "name": "household_update_family_walks",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "w",
+          "permissive": true,
+          "using_expression": "private.is_family_account_member(family_profile_id)"
+        }
+      ],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "family_profile_id",
+          "target_table": "family_profiles",
+          "target_column": "id",
+          "target_schema": "public"
+        }
+      ],
+      "authenticated_select": true,
+      "authenticated_schema_usage": true
+    },
+    {
+      "rls": true,
+      "kind": "r",
+      "table": "profiles",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "life_stage",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "season",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "preferred_translation",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "theological_depth",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "learning_style",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "available_time_minutes",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "bible_familiarity",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "theological_familiarity",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "memory_enabled",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "onboarding_completed",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "current_study",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "reformed_familiarity",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "ai_processing_consent",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "ai_processing_consent_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "ai_processing_consent_version",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "app_language",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "guide_completed_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "policies": [
+        {
+          "name": "delete_own_profile",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "d",
+          "permissive": true,
+          "using_expression": "(auth.uid() = id)"
+        },
+        {
+          "name": "insert_own_profile",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "a",
+          "permissive": true,
+          "using_expression": null
+        },
+        {
+          "name": "select_own_profile",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "r",
+          "permissive": true,
+          "using_expression": "(auth.uid() = id)"
+        },
+        {
+          "name": "update_own_profile",
+          "roles": [
+            "authenticated"
+          ],
+          "command": "w",
+          "permissive": true,
+          "using_expression": "(auth.uid() = id)"
+        }
+      ],
+      "force_rls": false,
+      "anon_select": false,
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "column": "id",
+          "target_table": "users",
+          "target_column": "id",
+          "target_schema": "auth"
+        }
+      ],
+      "authenticated_select": true,
+      "authenticated_schema_usage": true
+    }
+  ],
+  "observed_at_utc": "2026-12-12T03:53:41.336766+00:00"
+}

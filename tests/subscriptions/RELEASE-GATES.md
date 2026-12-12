@@ -1,5 +1,7 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**A-17 inventory follow-up:** [the source/V2 inventory](evidence/A17-PRIVACY-INVENTORY-2026-12-11.json) classifies 182 source relations and all 24 observed V2 application relations. Sixteen of the 20 export dependencies are absent from V2. The [staging/iPhone packet](STAGING-EXPORT-RUNBOOK.md) is prepared offline; no hosted run or device build was launched. Profile language and guide completion now have explicit export coverage. Complete-account export, hosted actor isolation, device delivery and retention remain BLOCKED.
+
 **Current Staging V2 update — December 11, 2026:**
 [A-14 is qualified PASS](evidence/A14-CLOSURE-2026-12-11.md) for the defined
 privileged-role/MFA scenario: Run 16's 30 original cases, independent inventory

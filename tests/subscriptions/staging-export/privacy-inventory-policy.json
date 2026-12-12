@@ -1,0 +1,344 @@
+{
+  "schemaVersion": 1,
+  "status": "reviewed_engineering_inventory_not_legal_retention_policy",
+  "relationGroups": {
+    "current_export": {
+      "disposition": "Existing 20-category export only. Preserve per-field allowlist, owned-household boundary and fail-closed collection; hosted actor isolation remains unverified.",
+      "relations": [
+        "public.ask_conversations",
+        "public.ask_messages",
+        "public.family_members",
+        "public.family_prayers",
+        "public.family_profiles",
+        "public.family_walks",
+        "public.legacy_events",
+        "public.legacy_letters",
+        "public.legacy_life_seasons",
+        "public.legacy_milestones",
+        "public.legacy_scripture_refs",
+        "public.legacy_testimony",
+        "public.legacy_year_reviews",
+        "public.memories",
+        "public.prayers",
+        "public.profiles",
+        "public.reach_conversations",
+        "public.reach_people",
+        "public.sermon_notes",
+        "public.walk_reflections"
+      ]
+    },
+    "reference_content": {
+      "disposition": "Reference/catalog content rather than the account export. User-linked annotations, contribution attribution and moderation metadata require separate subject review; do not bulk-export licensed source bodies.",
+      "relations": [
+        "public.bible_translations",
+        "public.confessional_documents",
+        "public.doctrine_taxonomy",
+        "public.doctrines",
+        "public.library_authors",
+        "public.library_confessions",
+        "public.library_creeds",
+        "public.library_sources",
+        "public.scripture_references",
+        "public.source_batches",
+        "public.source_chunks",
+        "public.source_doctrines",
+        "public.sources",
+        "public.theological_authors"
+      ]
+    },
+    "absent_diagnostic_probe": {
+      "disposition": "Names queried only by development diagnostics to test absence; no table declaration found. Do not create these tables or count errors as proof of privacy.",
+      "relations": [
+        "public.faith_scores",
+        "public.followers",
+        "public.prayer_rankings",
+        "public.public_feeds",
+        "public.spiritual_leaderboards",
+        "public.trending_posts"
+      ]
+    },
+    "offline_fixture": {
+      "disposition": "Offline/sandbox qualification fixture definition. Not an end-user export category or evidence that it is deployed.",
+      "relations": [
+        "apple_sandbox_diagnostics.receipts",
+        "billing_candidate.family_membership_fixture",
+        "private.deletion_rehearsal",
+        "sandbox_notification_candidate.receipts"
+      ]
+    },
+    "billing_control": {
+      "disposition": "Restricted operational configuration. No client table access, no export of credentials or release-control internals; retain current disabled state.",
+      "relations": [
+        "billing_candidate.feature_enforcement_config",
+        "billing_candidate.grace_config",
+        "billing_candidate.library_rights_config",
+        "billing_candidate.purchase_binding_config",
+        "billing_candidate.usage_limits"
+      ]
+    },
+    "billing_subject_records": {
+      "disposition": "Not in current export. Design a separately authorized subject projection for usage, purchases, entitlements, household seats and review outcomes. Never expose other participants, reviewer identifiers, lease tokens, signed payloads or anti-fraud internals. Retention decision remains open.",
+      "relations": [
+        "billing_candidate.adult_review_audit",
+        "billing_candidate.adult_review_requests",
+        "billing_candidate.daily_usage",
+        "billing_candidate.family_adult_eligibility",
+        "billing_candidate.family_membership_authoritative",
+        "billing_candidate.family_seats",
+        "billing_candidate.grace_evidence",
+        "billing_candidate.library_read_clearances",
+        "billing_candidate.lineages",
+        "billing_candidate.notification_inbox",
+        "billing_candidate.notification_review",
+        "billing_candidate.observations",
+        "billing_candidate.refresh_jobs",
+        "billing_candidate.transaction_owners"
+      ]
+    },
+    "communication_records": {
+      "disposition": "Not in current export. Subject preferences/enrollment/delivery history need an approved projection; campaign controls, audience snapshots, unsubscribe tokens, recipient lists and provider internals stay protected. No email/push send or purge is authorized here.",
+      "relations": [
+        "private.communication_audit_events",
+        "private.communication_branded_owner_attempts",
+        "private.communication_branded_owner_control",
+        "private.communication_campaign_plans",
+        "private.communication_campaign_previews",
+        "private.communication_drafts",
+        "private.communication_email_enrollments",
+        "private.communication_email_unsubscribe_tests",
+        "private.communication_external_control",
+        "private.communication_external_tests",
+        "private.communication_global_control",
+        "private.communication_in_app_pilot_control",
+        "private.communication_in_app_pilot_receipts",
+        "private.communication_in_app_publication_control",
+        "private.communication_in_app_publication_previews",
+        "private.communication_in_app_publications",
+        "private.communication_in_app_receipts",
+        "private.communication_owner_test_guard",
+        "private.communication_preferences",
+        "private.communication_push_rehearsals",
+        "private.communication_push_reviews",
+        "private.communication_reconciliation_reviews",
+        "private.communication_test_control",
+        "private.communication_test_inbox",
+        "private.onboarding_reminder_deliveries",
+        "private.onboarding_reminder_devices",
+        "private.onboarding_reminder_rollout",
+        "private.onboarding_reminder_state",
+        "private.onboarding_reminder_test_accounts",
+        "private.welcome_email_jobs",
+        "private.welcome_email_scheduler_state",
+        "private.welcome_email_settings"
+      ]
+    },
+    "protected_operations": {
+      "disposition": "Not in current export. Review requester-linked roles, invitations, church participation, complimentary access and audit outcomes through a purpose-limited subject view. Pairing secrets, encoder credentials, other accounts and administrative evidence stay protected.",
+      "relations": [
+        "private.app_admins",
+        "private.apple_sandbox_transactions",
+        "private.church_admin_audit_log",
+        "private.church_audio_pairings",
+        "private.church_consolidation_audit",
+        "private.church_group_invites",
+        "private.church_list_hidden",
+        "private.church_live_provider_config",
+        "private.church_member_invitations",
+        "private.church_stream_sources",
+        "private.church_study_delete_audit",
+        "private.complimentary_access",
+        "private.complimentary_access_audit",
+        "private.founding_church_slots",
+        "private.push_dispatch_tickets",
+        "private.translation_connections",
+        "private.translation_observations"
+      ]
+    },
+    "operations_telemetry": {
+      "disposition": "Not in current export. Separate account-linked audit/usage/support records from configuration/reference telemetry. No raw logs, prompts from other people, provider secrets or bulk audit access; define purpose-specific retention.",
+      "relations": [
+        "public.account_deletion_audit",
+        "public.ai_usage_log",
+        "public.app_settings",
+        "public.audit_trail",
+        "public.feature_flags",
+        "public.rate_limit_buckets",
+        "public.regression_tests",
+        "public.release_gate",
+        "public.retrieval_cache",
+        "public.retrieval_log",
+        "public.system_versions",
+        "public.theological_concern_reports",
+        "public.theological_reviews"
+      ]
+    },
+    "shared_community": {
+      "disposition": "Not in current export. Define authored/participant/household scope separately. Membership does not authorize all other members' data; redact invite codes, participant identifiers and private third-party records. Preserve server RLS; no widening grants for export.",
+      "relations": [
+        "public.accountability_relationships",
+        "public.church_admin_claims",
+        "public.church_group_memberships",
+        "public.church_groups",
+        "public.church_live_translation_settings",
+        "public.church_memberships",
+        "public.church_prayer_items",
+        "public.church_profiles",
+        "public.church_studies",
+        "public.church_study_assignments",
+        "public.circle_check_ins",
+        "public.circle_invitations",
+        "public.circle_members",
+        "public.circle_sermon_discussions",
+        "public.circles",
+        "public.encouragements",
+        "public.family_account_memberships",
+        "public.family_invitations",
+        "public.family_journey_progress",
+        "public.family_prayer_updates",
+        "public.family_sermon_discussions",
+        "public.group_discussions",
+        "public.prayer_acknowledgements",
+        "public.sermons",
+        "public.shared_prayers",
+        "public.shared_reflections",
+        "public.shared_scripture_studies"
+      ]
+    },
+    "additional_personal_records": {
+      "disposition": "Not in current export. Add source-backed ownership and explicit field projection for the requester before full coverage can pass. Includes preferences, Bible annotations/progress, personal Walk/Prayer/REACH updates, devices and server transcripts. Device/third-party identifiers require minimization; access does not imply deletion authorization.",
+      "relations": [
+        "public.activity_notifications",
+        "public.activity_preferences",
+        "public.beta_feedback",
+        "public.bible_bookmarks",
+        "public.bible_chapter_notes",
+        "public.bible_highlights",
+        "public.bible_keyword_marks",
+        "public.bible_keywords",
+        "public.bible_notes",
+        "public.bible_reading_history",
+        "public.catechism_progress",
+        "public.conversation_practice",
+        "public.current_studies",
+        "public.daily_checkins",
+        "public.growth_areas",
+        "public.legacy_designated_persons",
+        "public.life_areas",
+        "public.life_stages",
+        "public.notification_preferences",
+        "public.prayer_sessions",
+        "public.prayer_updates",
+        "public.prodigal_journey",
+        "public.prodigal_updates",
+        "public.push_deliveries",
+        "public.push_devices",
+        "public.push_preferences",
+        "public.reach_prayer_updates",
+        "public.sermon_transcript_parts",
+        "public.sermon_transcripts",
+        "public.walks"
+      ]
+    }
+  },
+  "nonRelationalStores": [
+    {
+      "id": "provider_auth",
+      "classification": "protected_credentials_and_account_metadata",
+      "sources": [
+        "src/lib/supabase.ts",
+        "src/lib/secureStorage.ts"
+      ],
+      "status": "outside_current_export",
+      "requiredAction": "Separate identity/consent/session metadata access from credential material. Never export passwords, JWTs, refresh tokens, MFA secrets, recovery factors or provider credentials. Hosted Auth rows were not read."
+    },
+    {
+      "id": "device_recordings",
+      "classification": "user_media",
+      "sources": [
+        "src/lib/sermonRecordingStore.ts",
+        "plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonRecorderPlugin.swift"
+      ],
+      "status": "outside_current_export",
+      "requiredAction": "Inventory IndexedDB recordings/audio/transcripts/insights and native Documents/SermonRecordings. Resolve local account ownership, legacy audio, consent and explicit media delivery. Verify on a physical iPhone; do not infer device retention from database counts."
+    },
+    {
+      "id": "temporary_transcription",
+      "classification": "temporary_user_media",
+      "sources": [
+        "src/lib/sermonTranscription.ts",
+        "plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonTranscriptionParts.swift",
+        "supabase/functions/cleanup-sermon-transcription-temp/index.ts",
+        "supabase/functions/transcribe-sermon-part/index.ts"
+      ],
+      "status": "outside_current_export",
+      "requiredAction": "Track sermon-transcription-temp objects and native Caches/SermonTranscription jobs. Reconcile in-flight artifacts, abandoned-job disposal and transcript linkage; no object listing, download, transcription or deletion performed."
+    },
+    {
+      "id": "local_drafts_preferences",
+      "classification": "local_personal_records",
+      "sources": [
+        "src/lib/productionEngine.ts",
+        "src/lib/i18n.tsx",
+        "src/lib/inviteRouter.ts",
+        "src/lib/offlineBible.ts",
+        "src/lib/sermonInsights.ts"
+      ],
+      "status": "outside_current_export",
+      "requiredAction": "Review user-scoped drafts, language/translation, consent, pending invitations and offline Bible caches. Separate personal annotations from licensed reference cache. Do not export invite codes or secure Auth storage."
+    },
+    {
+      "id": "export_cache_and_shares",
+      "classification": "exported_personal_copy",
+      "sources": [
+        "src/lib/dataExportFile.ts",
+        "src/screens/PrivacyCenterScreen.tsx"
+      ],
+      "status": "delivery_not_qualified",
+      "requiredAction": "Verify native Cache export retention, OS share cancellation, Files save, overlapping account changes and externally saved copies. App sign-out cannot recall a share already delivered; establish cache disposal independently."
+    },
+    {
+      "id": "provider_logs_backups_support",
+      "classification": "operational_external_records",
+      "sources": [
+        "tests/subscriptions/BILLING-PRIVACY-RETENTION-DRAFT.md"
+      ],
+      "status": "scope_retention_decision_open",
+      "requiredAction": "Inventory provider/processor logs, backups and support attachments through approved administrative processes. This source and staging catalog inventory does not observe external retention or production data."
+    }
+  ],
+  "dynamicReferenceReview": [
+    {
+      "source": "src/components/ProfileEditor.tsx",
+      "resolution": "life_stages, life_areas and growth_areas; same profile_id filter; omitted from current export"
+    },
+    {
+      "source": "src/lib/dataExport.ts",
+      "resolution": "20 declared export tables; independently mapped in the export fixture and category coverage"
+    },
+    {
+      "source": "src/lib/legacyEngine.ts",
+      "resolution": "seven current Legacy tables plus legacy_designated_persons; no hosted operation invoked"
+    },
+    {
+      "source": "src/lib/sermonTranscription.ts and two transcription Edge functions",
+      "resolution": "constant bucket sermon-transcription-temp; media inventory separate"
+    },
+    {
+      "source": "src/screens/Phase10TestScreen.tsx",
+      "resolution": "development diagnostic table loop; not authoritative policy evidence"
+    },
+    {
+      "source": "ChurchMembershipCard, onboardingReminders and apple-subscription-sandbox",
+      "resolution": "RPC name dispatch; returned data and effects require endpoint-specific scope, not a table-export assumption"
+    }
+  ],
+  "openScopeDecisions": [
+    "complete_subject_projection_for_omitted_records",
+    "shared_adult_household_scope",
+    "third_party_authored_content",
+    "device_media_delivery",
+    "billing_and_audit_retention",
+    "external_processor_records",
+    "native_export_cache_retention"
+  ]
+}
