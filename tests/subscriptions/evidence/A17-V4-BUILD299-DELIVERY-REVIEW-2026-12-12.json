@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "status": "ENCRYPTED_TRANSFER_APPROVAL_REQUIRED",
+  "sourceCommit": "68c6aca610e4ccddbb2ac6fe9d92e4e25168683e",
+  "buildNumber": 299,
+  "signedIpaSha256": "4468db3316e09bda0461ba0dad33c748f972df627892aa8a1bbad30bbbbc43c7",
+  "inspectionRun": "6b1daf33dbc5e115447963d3",
+  "deliveryAttempt1": "6b1dafc8dbc5e115447963fc",
+  "deliveryAttempt1StopStage": "artifact",
+  "deliveryAttempt1StopReason": "artifact_download_failed",
+  "appleUploads": 0,
+  "newSignedBuilds": 0,
+  "publishedDeliveryCommit": "3afb54c8c2a86f6237666f3116855eb7addfa69e",
+  "preparedUnpublishedCommit": "7b0a5effdaae3b59d09f59d27555c02470c154cc",
+  "correctedLocalChecks": 21,
+  "exactOriginalIpaRecovered": true,
+  "transferKeyInRepository": false,
+  "automaticReviewRejected": "Publishing the encrypted IPA to GitHub was outside the authorized TestFlight delivery scope.",
+  "deviceQualified": false,
+  "releaseReady": false
+}

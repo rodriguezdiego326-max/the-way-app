@@ -45,4 +45,13 @@ The downloaded 7,906,891-byte IPA matches the receipt's SHA-256 `4468db3316e09bd
 
 The signed receipt is `tests/subscriptions/evidence/A17-V4-SIGNED-BUILD299-RECEIPT-2026-12-12.json`, SHA-256 `57382f4ddafb516165a0812b62cce9bcf3daf871170a9d0c8ff349aebec750ee`. The separate review record captures the downloaded artifact and local comparisons. The IPA is retained privately and is not committed to this repository.
 
-The evidence and file-checker changes are published separately on `codex/a17-v4-native-evidence`, leaving the runnable candidate branch at the exact simulator-tested and signed commit. The next delivery step is an owner-only TestFlight upload of the verified Build 299 IPA, followed by physical-device checks. Upload and distribution were not authorized by this single-build approval and were not performed. A-03 expiration evidence, A-17 retention closure and Apple purchase readiness remain separate gates.
+The evidence and file-checker changes are published separately on `codex/a17-v4-native-evidence`, leaving the runnable candidate branch at the exact simulator-tested and signed commit. The next delivery step is an owner-only TestFlight upload of the verified Build 299 IPA, followed by physical-device checks. That approval covered signing only; follow-up delivery work is recorded below. A-03 expiration evidence, A-17 retention closure and Apple purchase readiness remain separate gates.
+
+
+## Owner-only delivery follow-up
+
+The subsequent owner request to continue to the next milestone advanced the exact existing IPA to delivery preparation. Read-only Codemagic inventory run `6b1daf33dbc5e115447963d3` passed at `3afb54c8c2a86f6237666f3116855eb7addfa69e`: Build 299 was absent, the existing internal owner group had one pinned tester, and automatic distribution was disabled. Twenty delivery checks passed.
+
+Delivery run `6b1dafc8dbc5e115447963fc` stopped at the artifact transfer before signature re-verification or upload. Its retained receipts contain the successful owner preflight and `artifact_download_failed`; no upload was started. The corrected local control commit `7b0a5effdaae3b59d09f59d27555c02470c154cc` instead transfers an AES-256-GCM encrypted copy, with the one-use key outside Git. Its 21 checks passed, and decryption recovered the original 7,906,891 bytes and signed IPA hash exactly.
+
+Automatic approval review rejected publishing the encrypted IPA to GitHub because the TestFlight scope did not authorize repository publication of the binary. The ciphertext would remain in repository history. The corrected control commit is unpublished, no retry was launched, and the remote delivery branch remains at `3afb54c`. Approval of that specific transfer is pending. No additional signed build, Apple upload, owner assignment or physical-device qualification occurred. The inventory, first-attempt failure and delivery-review receipts are retained alongside this evidence.
