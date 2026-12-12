@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "status": "OFFLINE_VALIDATED",
+  "sourceCommit": "e6bf244f1942bb928b107de7a5b46d5220374e73",
+  "nodeVersion": "v22.24.0",
+  "regression": {
+    "command": [
+      "/home/agent/.npm/_npx/21784b25f44bd496/node_modules/node/bin/node",
+      "--test",
+      "--test-reporter=spec",
+      "--test-concurrency=2",
+      "scripts/assemble-build220-security-fixture.test.mjs",
+      "scripts/assemble-subscription-staging-bootstrap.test.mjs",
+      "scripts/assemble-subscription-staging-host.test.mjs",
+      "scripts/test-apple-sandbox-notification-delivery.test.mjs",
+      "scripts/test-apple-sandbox.mjs",
+      "scripts/test-customer-apple-release.mjs",
+      "scripts/test-expired-bearer-evidence.mjs",
+      "scripts/test-membership-status.mjs",
+      "scripts/test-membership-ui.mjs",
+      "scripts/test-offline-network-guard.mjs",
+      "scripts/test-probe-apple-sandbox-api.mjs",
+      "scripts/test-reset-subscription-staging-auth-sessions-ci.mjs",
+      "scripts/test-staging-a14-ci.mjs",
+      "scripts/test-staging-a14-cleanup.mjs",
+      "scripts/test-staging-a14-fixtures.mjs",
+      "scripts/test-staging-expired-token-ci.mjs",
+      "scripts/test-staging-ios.mjs",
+      "scripts/test-staging-receipt-files.mjs",
+      "scripts/test-subscription-staging-auth-ci.mjs",
+      "scripts/test-subscription-staging-auth.mjs",
+      "scripts/test-subscription-staging-bootstrap.test.mjs",
+      "scripts/test-subscription-staging-session-ci.mjs",
+      "tests/subscriptions/apple-server-adapter.test.mjs",
+      "tests/subscriptions/ask-subscription-gate.test.mjs",
+      "tests/subscriptions/authenticated-subscription-api.test.mjs",
+      "tests/subscriptions/billing-grace-ledger.test.mjs",
+      "tests/subscriptions/billing-grace-policy.test.mjs",
+      "tests/subscriptions/commercial-reader-policy.test.mjs",
+      "tests/subscriptions/data-export-delivery.test.mjs",
+      "tests/subscriptions/data-export-schema.test.mjs",
+      "tests/subscriptions/data-export-ui.test.mjs",
+      "tests/subscriptions/data-export.test.mjs",
+      "tests/subscriptions/delete-account-edge.test.mjs",
+      "tests/subscriptions/deletion-extension.test.mjs",
+      "tests/subscriptions/deletion-family-cascade.test.mjs",
+      "tests/subscriptions/deletion-handler-db.test.mjs",
+      "tests/subscriptions/deletion-live-translation-blocker.test.mjs",
+      "tests/subscriptions/deletion-recovery-ui.test.mjs",
+      "tests/subscriptions/deletion-session-guard.test.mjs",
+      "tests/subscriptions/entitlement-policy.test.mjs",
+      "tests/subscriptions/entitlement-refresh-planning.test.mjs",
+      "tests/subscriptions/entitlement-refresh-queue.test.mjs",
+      "tests/subscriptions/entitlement-refresh-worker.test.mjs",
+      "tests/subscriptions/entitlement-storage.test.mjs",
+      "tests/subscriptions/family-seats.test.mjs",
+      "tests/subscriptions/feature-access-policy.test.mjs",
+      "tests/subscriptions/full-deletion-rpc.test.mjs",
+      "tests/subscriptions/hosted-sandbox.test.mjs",
+      "tests/subscriptions/ledger-recovery.test.mjs",
+      "tests/subscriptions/notification-inbox.test.mjs",
+      "tests/subscriptions/notification-policy.test.mjs",
+      "tests/subscriptions/production-notification-worker.test.mjs",
+      "tests/subscriptions/purchase-ownership-binding.test.mjs",
+      "tests/subscriptions/reconciliation-worker.test.mjs",
+      "tests/subscriptions/release-feature-access.test.mjs",
+      "tests/subscriptions/release-host-integration.test.mjs",
+      "tests/subscriptions/sandbox-test-receiver.test.mjs",
+      "tests/subscriptions/staging-deletion/credentials.test.mjs",
+      "tests/subscriptions/staging-deletion/guardrails.test.mjs",
+      "tests/subscriptions/staging-deletion/households.test.mjs",
+      "scripts/test-privacy-data-inventory.mjs",
+      "scripts/test-staging-export-file.mjs",
+      "scripts/test-staging-export-schema.mjs",
+      "scripts/test-staging-export-install.mjs",
+      "scripts/test-staging-export-hosted.mjs",
+      "scripts/test-staging-export-ci.mjs",
+      "tests/subscriptions/data-export-shared.test.mjs",
+      "scripts/test-staging-personal-export-schema.mjs",
+      "tests/subscriptions/data-export-personal.test.mjs",
+      "tests/subscriptions/staging-export-device.test.mjs",
+      "scripts/test-staging-personal-hosted.mjs",
+      "scripts/test-staging-personal-export-file.mjs",
+      "scripts/test-staging-personal-ci.mjs"
+    ],
+    "exitCode": 0,
+    "durationSeconds": 107.7,
+    "logSha256": "66b90f8211e3bb9e8e06662cb5cf6f4a3386ce38243f6613dfd36244769b6fa9",
+    "testFiles": 73,
+    "passed": 1165,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0
+  },
+  "python": {
+    "passed": 17,
+    "failed": 0,
+    "commands": [
+      "python scripts/test-staging-ios.py",
+      "python scripts/test-allocate-ios-build.py"
+    ],
+    "logSha256": "022ac9e9d25f8e9b36108ef15a268fa1a4263eae8b267d35087ff3875adb4870"
+  },
+  "additionalValidation": {
+    "typecheck": {
+      "status": "PASS",
+      "logSha256": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a"
+    },
+    "language": {
+      "status": "PASS",
+      "logSha256": "4946e2201c09dcdfbaecec2b1b0559d650361ae02d23b270f91619ea49faf277"
+    },
+    "webBuild": {
+      "status": "PASS",
+      "logSha256": "8a2c2bacf838f20c3dbddb3423adb7844c6714bbf591ef65e8883307f2b2cc53"
+    }
+  },
+  "lint": {
+    "errors": 0,
+    "existingWarnings": 7,
+    "logSha256": "70b892cb47232d5f403f0ad0786f4ae920b3e8d659e445d84ced8b9671a56ee4",
+    "newMjs": {
+      "files": 14,
+      "errors": 0,
+      "warnings": 0,
+      "syntax": "PASS"
+    }
+  },
+  "exactPacketRehearsal": {
+    "status": "EXACT_PRIVATE_PACKET_LOCAL_POSTGRES_PASS",
+    "sourceCommit": "e6bf244f1942bb928b107de7a5b46d5220374e73",
+    "applySqlSha256": "5da614ccb297b5efad48fcd58d49f4414630d03af8908c04dbbca2035671299a",
+    "verifySqlSha256": "40980f375d8f47daf5a83a069ab9d90d02fdd4bfa0d4c45c5b7e60f85f887446",
+    "originalRowsPreserved": 1072,
+    "addedSyntheticRows": 80,
+    "disabledRecoveryRehearsals": 2,
+    "hostedAuthSimulated": true,
+    "hostedOrDevicePass": false
+  },
+  "sourceFiles": [
+    {
+      "path": ".github/workflows/staging-expired-token.yml",
+      "sha256": "2025fec2d52e2ba977a9bbdff982eabab0786f7617fd4beb52d73e6f85e30056"
+    },
+    {
+      "path": "scripts/check-staging-personal-ci-receipt.mjs",
+      "sha256": "63fbe0bad596bcc7e19fa9d83228a68cc786830248c0df810db187434a62db83"
+    },
+    {
+      "path": "scripts/check-staging-personal-export-file.mjs",
+      "sha256": "2fe1449bbdf962799aff5a3ec74da202fb26363d6b8a6755c784cb370ea3cade"
+    },
+    {
+      "path": "scripts/prepare-staging-personal-hosted.mjs",
+      "sha256": "193fe4cb696db6d282be28bea7e0ca9e692ee5ccd188fd298be7cc13b7f27ce6"
+    },
+    {
+      "path": "scripts/run-staging-personal-ci.mjs",
+      "sha256": "b7ecb88d4acc9678489a11b99911c71ab314f6a73be1f389f3b1cd0b5eaad366"
+    },
+    {
+      "path": "scripts/run-staging-personal-hosted.mjs",
+      "sha256": "2a6ff24264da837f620729bf87c0bf2a82fb7f991e044557abc32ffcae2a5dda"
+    },
+    {
+      "path": "scripts/test-staging-personal-ci.mjs",
+      "sha256": "47b9acaf68a4b56443a17925d880ff7f6bbbb80146ce1fd4ef94fec32dca6c48"
+    },
+    {
+      "path": "scripts/test-staging-personal-export-file.mjs",
+      "sha256": "7f761af2f1705da5ee3f5a1c33d39cfd8343738af9b9190c1ce8be89a65c1041"
+    },
+    {
+      "path": "scripts/test-staging-personal-hosted.mjs",
+      "sha256": "2144a00571dabf2f54e62874d0c33c43318aec7b86fc010a97bc074a28b75f47"
+    },
+    {
+      "path": "tests/subscriptions/STAGING-EXPORT-PERSONAL-CI.md",
+      "sha256": "2d86aa58959d9d85cc61eb397c47efd757479bab78af7992e565f91500c49163"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/collector.mjs",
+      "sha256": "cc8ed78ee961d41de4adf41b9b61f4281eb0e75ffc48d902868feda7aafeb333"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/execution-context.mjs",
+      "sha256": "f2056468d7f4eb3bae65f2698fc953b9460dfa8a88d6e154eaa7c06528b9ad49"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/expected-catalog.json",
+      "sha256": "200309f0faadb9574713a6752389bc65dd45a144f36dfa8b07c7ea1bc536405b"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/hosted-model.mjs",
+      "sha256": "8a4c939b7897176ded80c7ec888dd027a7b7cb545f84473be9fc929195c32935"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/hosted-offline-fixture.mjs",
+      "sha256": "8c08049e58fcfed7c8f734410d50e0532a23a37e988728f2ea828cb9ffd20551"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/offline-provider.mjs",
+      "sha256": "cbb5b6e31e4928eba6de4ac464e9ffcb544faf14ca3154abd30da91f2acfe806"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/transport.mjs",
+      "sha256": "b03727ccd7f311d386eba9d9c510485fcd25fbc1452d63a1b4e9cf17c8294e73"
+    }
+  ],
+  "corrections": [
+    "Exact v3 projections reject unexpected provider fields before collection.",
+    "Atomic extension rejects schema, identity, session, permission or original-data drift.",
+    "Independent checks and local signout continue after safe category failures; any failed required case blocks qualification.",
+    "V1 and A14 workflow checks remain unchanged and green; the new manual job is mutually exclusive and default OFF."
+  ],
+  "limitations": [
+    "PGlite uses synthetic Auth; no genuine provider session or physical iPhone behavior is established.",
+    "Node network guard is not an OS network sandbox.",
+    "Native Xcode/Deno and a live package-registry vulnerability scan were not run.",
+    "Full account-data scope, protected-service retention and native export delivery remain open."
+  ]
+}

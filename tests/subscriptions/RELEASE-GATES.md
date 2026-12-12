@@ -1,6 +1,9 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
-**December 12, 2026 — version 3 offline candidate:** The [personal-record and
+**December 12 — current V2 extension and disabled operations:** [Verified work](evidence/RELEASE-PROGRESS-2026-12-12.md) installs the v3 schema plus 80 synthetic rows while preserving the original 1,072. Its 71-relation catalog, whole-row fingerprints and exact migration bytes pass independent verification. A-08/A-23/A-24 now have fresh, scoped V2 disabled-operation evidence. The expanded 288-check runner is prepared; **no new Actions run or signed build was started**. Offline validation: 1,165 Node and 17 Python tests pass. A-14 retains PASS for its defined scope. A-03, full A-17, StoreKit and production membership release remain BLOCKED. Installed Staging 285 targets the deleted original project and cannot qualify V2; original SOLAPATH 281 also predates the v3 candidate.
+
+
+**Earlier December 12 snapshot — version 3 offline candidate (installation status superseded above):** The [personal-record and
 export-device preparation](STAGING-EXPORT-PERSONAL-V3.md) adds 28 explicitly
 projected categories (48 total), parent-ownership checks, a guarded schema package
 and a separate memory-only export device entry. It has not been installed in

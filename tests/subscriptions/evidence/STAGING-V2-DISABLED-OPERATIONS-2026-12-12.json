@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "sourceCommit": "e6bf244f1942bb928b107de7a5b46d5220374e73",
+  "scope": "Current V2, billing disabled, empty billing queues, existing synthetic export fixture preserved",
+  "A08": {
+    "status": "PASS_DISABLED_SERVICE_BRIDGES",
+    "checksPerObservation": 7,
+    "before": {
+      "reserve": "disabled",
+      "enqueued": 0,
+      "readOnly": "on",
+      "purchaser": null,
+      "checkedAtUtc": "2026-12-12T09:24:22.092Z",
+      "operatorRole": "service_role",
+      "refreshClaims": 0,
+      "billingEnabled": false,
+      "notificationClaims": 0,
+      "notificationResult": "unknown"
+    },
+    "after": {
+      "reserve": "disabled",
+      "enqueued": 0,
+      "readOnly": "on",
+      "purchaser": null,
+      "checkedAtUtc": "2026-12-12T09:27:37.301Z",
+      "operatorRole": "service_role",
+      "refreshClaims": 0,
+      "billingEnabled": false,
+      "notificationClaims": 0,
+      "notificationResult": "unknown"
+    },
+    "method": "SET LOCAL ROLE service_role inside READ ONLY management SQL; no service credential or client API request"
+  },
+  "A23": {
+    "status": "PASS_DISABLED_TO_DISABLED_RECOVERY",
+    "bodyPath": "tests/subscriptions/release-host/emergency-disable.sql",
+    "bodySha256": "da6cd609039ee2a51a03141a2c08ed1d25e06d7cf1ab39a4ee90006924652d80",
+    "guardedSqlSha256": "9491bf686297d8fd53c6f68cbd821c0e69e4fa70420af50de5156e0e166bca47",
+    "first": {
+      "checkedAtUtc": "2026-12-12T09:27:28.460Z",
+      "graceEnabled": false,
+      "billingEnabled": false,
+      "bindingEnabled": false,
+      "featuresEnabled": false
+    },
+    "second": {
+      "checkedAtUtc": "2026-12-12T09:27:32.142Z",
+      "graceEnabled": false,
+      "billingEnabled": false,
+      "bindingEnabled": false,
+      "featuresEnabled": false
+    },
+    "localRehearsals": 2,
+    "scope": "Two separately committed guarded executions. Controls started OFF and stayed OFF; no active-service shutdown was tested."
+  },
+  "A24": {
+    "status": "PASS_DISABLED_OPERATIONS_BASELINE",
+    "queryPath": "tests/subscriptions/release-host/operations-health.sql",
+    "querySha256": "2ce8010794f0f4f99f4d90ada3ec3ab1023087031e60369d69cf41cab05380a4",
+    "before": {
+      "refresh_ready": 0,
+      "refresh_review": 0,
+      "billing_enabled": false,
+      "notification_ready": 0,
+      "stale_active_lineages": 0,
+      "refresh_expired_leases": 0,
+      "notification_quarantine": 0,
+      "notification_expired_leases": 0
+    },
+    "after": {
+      "refresh_ready": 0,
+      "refresh_review": 0,
+      "billing_enabled": false,
+      "notification_ready": 0,
+      "stale_active_lineages": 0,
+      "refresh_expired_leases": 0,
+      "notification_quarantine": 0,
+      "notification_expired_leases": 0
+    },
+    "scope": "Two read-only observations with all seven counters zero; no provider backup restoration or active queue monitoring qualification."
+  },
+  "fixtureAfter": {
+    "classification": "a17_v3_original_and_extended_values_verified",
+    "original_rows": 1072,
+    "added_rows": 80,
+    "categories": 48
+  },
+  "applicationTriggers": 0,
+  "providerManagedTriggersPreserved": {
+    "storage": 11,
+    "realtime": 1
+  },
+  "fullStageAQualified": false,
+  "productionReleaseReady": false
+}

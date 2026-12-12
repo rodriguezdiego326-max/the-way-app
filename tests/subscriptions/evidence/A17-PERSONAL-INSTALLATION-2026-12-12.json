@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 3,
+  "status": "SCHEMA_AND_FIXTURE_VERIFIED_CLIENT_NOT_RUN",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "sourceCommit": "e6bf244f1942bb928b107de7a5b46d5220374e73",
+  "appliedAtUtc": "2026-12-12T09:26:23.684Z",
+  "scope": "48 listed categories; synthetic application fixtures only; not complete-account export",
+  "packetReview": {
+    "baselineSha256": "4d7f8e25fa3e89c63e7e103ac9c7384a951113f33e358dbed893660f539da71e",
+    "catalogSha256": "200309f0faadb9574713a6752389bc65dd45a144f36dfa8b07c7ea1bc536405b",
+    "sourceIdentity": {
+      "src/lib/dataExport.ts": "d3412b56de2fb95bd4b02ba2a951a86502c080af26acae7a04899f7cdc6fc5ae",
+      "src/lib/dataExportSanitizer.ts": "e54b526e1879e7ecbd4aaecce47a9ad9555ab5284a6b4f7ca661a15fc4a63b75",
+      "src/lib/dataExportPersonal.ts": "e4584db54923de4f0dc1916210a28779cecf89a45300aeda5105d43edce75740",
+      "tests/subscriptions/staging-export/personal/hosted-model.mjs": "8a4c939b7897176ded80c7ec888dd027a7b7cb545f84473be9fc929195c32935",
+      "tests/subscriptions/staging-export/personal/projection-contract.json": "e4df152f11419a287b62d65accf48ccf584e966d12e434d78a48bd62cdcbb4c1",
+      "tests/subscriptions/staging-export/personal/synthetic-fixture.mjs": "ff62df500421d463dbfa20b874e86a05d386c9d5fb3d0f97cf0d1ee71fb3c275",
+      "tests/subscriptions/staging-export/hosted/row-specs.json": "f40f749986d1b421af102fc266eb27ad10c12ca0f254441c68a055f3cf0209c0"
+    },
+    "schemaSqlSha256": "d4eb13583ea68534e8995f33ac155ed50d52bc8d815cf9c93c3bacce5aedc79a",
+    "applySqlSha256": "5da614ccb297b5efad48fcd58d49f4414630d03af8908c04dbbca2035671299a",
+    "verifySqlSha256": "40980f375d8f47daf5a83a069ab9d90d02fdd4bfa0d4c45c5b7e60f85f887446",
+    "expectedSha256": "058e46f33c29bda838f87fb60642a441302ab154474c6d6a5af0b96634904439",
+    "originalRows": 1072,
+    "newRows": 80,
+    "totalRows": 1152,
+    "categories": 48,
+    "newTables": 28,
+    "newSeedTables": 27,
+    "counts": {
+      "A": 1052,
+      "B": 48,
+      "C": 48
+    }
+  },
+  "migration": {
+    "name": "a17_personal_export_v3_fixture_extension",
+    "version": "20261212092623",
+    "statements": 1,
+    "statement_bytes": 410801,
+    "statement_sha256": "5da614ccb297b5efad48fcd58d49f4414630d03af8908c04dbbca2035671299a"
+  },
+  "preflight": {
+    "classification": "a17_fixture_values_verified",
+    "users": 3,
+    "sessions": 0,
+    "refresh_token_rows": 0,
+    "mfa_factors": 0
+  },
+  "verification": {
+    "classification": "a17_v3_original_and_extended_values_verified",
+    "original_rows": 1072,
+    "added_rows": 80,
+    "categories": 48
+  },
+  "inventory": {
+    "users": 3,
+    "sessions": 0,
+    "appAdmins": 0,
+    "mfaFactors": 0,
+    "cronPresent": false,
+    "checkedAtUtc": "2026-12-12T09:26:41.456Z",
+    "graceEnabled": false,
+    "userTriggers": 12,
+    "billingEnabled": false,
+    "bindingEnabled": false,
+    "featuresEnabled": false,
+    "adultEligibility": 0,
+    "refreshTokenRows": 0
+  },
+  "triggerInventory": {
+    "applicationTriggers": 0,
+    "providerManagedTriggers": {
+      "storage": 11,
+      "realtime": 1
+    }
+  },
+  "originalFixturePreserved": true,
+  "authRowsWritten": false,
+  "genuineClientRunStarted": false,
+  "fullA17Pass": false,
+  "deviceQualified": false,
+  "fullStageAQualified": false,
+  "productionReleaseReady": false
+}

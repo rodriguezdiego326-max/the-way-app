@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "dateCentral": "2026-12-12",
+  "A03": {
+    "status": "BLOCKED",
+    "case": "SU-592932",
+    "supportResponse": "Automatic acknowledgment only; no technical resolution found in connected mailbox search.",
+    "run15": {
+      "id": "48897827768",
+      "validEdgeAtUtc": "2026-12-11T23:26:44.747000Z",
+      "validEdgeStatus": 200,
+      "expiredEdgeAtUtc": "2026-12-12T00:27:48.557000Z",
+      "expiredEdgeStatus": 401,
+      "sanitizedGatewayClassification": "asymmetric_jwt_rejected",
+      "expirationSpecific": false
+    },
+    "requirement": "Provider expiration-specific diagnostic tied to the original unchanged genuine bearer; generic invalid-JWT/403 evidence is insufficient."
+  },
+  "Apple": {
+    "status": "BLOCKED",
+    "dtsCase": "24014448",
+    "feedback": [
+      "FB25926960",
+      "FB25926088"
+    ],
+    "previousStoreKitFeedback": "FB25797217",
+    "latestDtsMessageAtUtc": "2026-12-10T20:17:30Z",
+    "messageMeaning": "Acknowledges filing and directs checking Feedback Assistant Resolution; does not confirm a fix.",
+    "liveResolution": "UNOBSERVED: automatic approval review rejected Apple identity-origin observation without explicit sign-in authorization.",
+    "physicalDevice": {
+      "basis": "Owner-confirmed in this session",
+      "originalApp": {
+        "name": "SOLAPATH",
+        "build": 281
+      },
+      "stagingApp": {
+        "name": "SOLAPATH Staging",
+        "build": 285,
+        "sourceCommit": "488c76f6224777773622788c81bcf20f8458b1fb",
+        "compiledProjectRef": "ovtkhdsvbkvqjbkujrqw",
+        "currentV2Compatible": false
+      },
+      "available": true,
+      "newV3DeviceResult": "NOT_RUN: neither installed build contains the current v3 export candidate"
+    }
+  },
+  "A14": "PASS_DEFINED_ROLE_MFA_SCENARIO",
+  "A17": "BLOCKED_FULL_SCOPE_AND_GENUINE_V3_DEVICE_QUALIFICATION",
+  "membershipRelease": "NOT_READY",
+  "productionReleaseReady": false
+}

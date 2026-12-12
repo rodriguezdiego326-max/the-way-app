@@ -1,0 +1,356 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "checkedAtUtc": "2026-12-12T09:26:41.456Z",
+  "provider": {
+    "issues": [
+      {
+        "id": "auth_leaked_password_protection",
+        "title": "Leaked Password Protection Disabled",
+        "description": "Leaked password protection is currently disabled.",
+        "severity": "warning",
+        "category": "security",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection",
+        "affected_count": 1,
+        "affected": [
+          {
+            "id": "auth_leaked_password_protection",
+            "resource": {
+              "type": "auth",
+              "name": "Auth",
+              "schema": null
+            },
+            "detail": "Supabase Auth prevents the use of compromised passwords by checking against HaveIBeenPwned.org. Enable this feature to enhance security.",
+            "severity": "warning"
+          }
+        ]
+      },
+      {
+        "id": "authenticated_security_definer_function_executable",
+        "title": "Signed-In Users Can Execute SECURITY DEFINER Function",
+        "description": "Detects `SECURITY DEFINER` functions that are callable by signed-in users. Revoke `EXECUTE`, switch the function to `SECURITY INVOKER`, or move it out of your exposed API schema if signed-in users should not call it.",
+        "severity": "warning",
+        "category": "security",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable",
+        "affected_count": 9,
+        "affected": [
+          {
+            "id": "authenticated_security_definer_function_executable_public_accept_family_invitation_p_code text",
+            "resource": {
+              "type": "function",
+              "name": "accept_family_invitation(p_code text)",
+              "schema": "public"
+            },
+            "detail": "Function `public.accept_family_invitation(p_code text)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/accept_family_invitation`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_create_family_invitation_p_family_profile_id uuid, p_expires_in_hours integer",
+            "resource": {
+              "type": "function",
+              "name": "create_family_invitation(p_family_profile_id uuid, p_expires_in_hours integer)",
+              "schema": "public"
+            },
+            "detail": "Function `public.create_family_invitation(p_family_profile_id uuid, p_expires_in_hours integer)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/create_family_invitation`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_create_family_profile_p_family_name text",
+            "resource": {
+              "type": "function",
+              "name": "create_family_profile(p_family_name text)",
+              "schema": "public"
+            },
+            "detail": "Function `public.create_family_profile(p_family_name text)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/create_family_profile`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_get_app_admin_role_",
+            "resource": {
+              "type": "function",
+              "name": "get_app_admin_role()",
+              "schema": "public"
+            },
+            "detail": "Function `public.get_app_admin_role()` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/get_app_admin_role`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_get_family_account_summaries_p_family_profile_id uuid",
+            "resource": {
+              "type": "function",
+              "name": "get_family_account_summaries(p_family_profile_id uuid)",
+              "schema": "public"
+            },
+            "detail": "Function `public.get_family_account_summaries(p_family_profile_id uuid)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/get_family_account_summaries`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_leave_family_p_family_profile_id uuid",
+            "resource": {
+              "type": "function",
+              "name": "leave_family(p_family_profile_id uuid)",
+              "schema": "public"
+            },
+            "detail": "Function `public.leave_family(p_family_profile_id uuid)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/leave_family`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_preview_family_invitation_p_code text",
+            "resource": {
+              "type": "function",
+              "name": "preview_family_invitation(p_code text)",
+              "schema": "public"
+            },
+            "detail": "Function `public.preview_family_invitation(p_code text)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/preview_family_invitation`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_remove_family_adult_p_family_profile_id uuid, p_target_profile_id uuid",
+            "resource": {
+              "type": "function",
+              "name": "remove_family_adult(p_family_profile_id uuid, p_target_profile_id uuid)",
+              "schema": "public"
+            },
+            "detail": "Function `public.remove_family_adult(p_family_profile_id uuid, p_target_profile_id uuid)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/remove_family_adult`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          },
+          {
+            "id": "authenticated_security_definer_function_executable_public_revoke_family_invitation_p_invitation_id uuid",
+            "resource": {
+              "type": "function",
+              "name": "revoke_family_invitation(p_invitation_id uuid)",
+              "schema": "public"
+            },
+            "detail": "Function `public.revoke_family_invitation(p_invitation_id uuid)` can be executed by the `authenticated` role as a `SECURITY DEFINER` function via `/rest/v1/rpc/revoke_family_invitation`. Revoke `EXECUTE` or switch it to `SECURITY INVOKER` if that is not intentional.",
+            "severity": "warning"
+          }
+        ]
+      },
+      {
+        "id": "rls_enabled_no_policy",
+        "title": "RLS Enabled No Policy",
+        "description": "Detects cases where row level security (RLS) has been enabled on a table but no RLS policies have been created.",
+        "severity": "info",
+        "category": "security",
+        "source": "lint",
+        "docs_url": "https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy",
+        "affected_count": 20,
+        "affected": [
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_adult_review_audit",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_audit",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_audit` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_adult_review_requests",
+            "resource": {
+              "type": "table",
+              "name": "adult_review_requests",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.adult_review_requests` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_daily_usage",
+            "resource": {
+              "type": "table",
+              "name": "daily_usage",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.daily_usage` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_family_adult_eligibility",
+            "resource": {
+              "type": "table",
+              "name": "family_adult_eligibility",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.family_adult_eligibility` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_family_seats",
+            "resource": {
+              "type": "table",
+              "name": "family_seats",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.family_seats` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_feature_enforcement_config",
+            "resource": {
+              "type": "table",
+              "name": "feature_enforcement_config",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.feature_enforcement_config` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_grace_config",
+            "resource": {
+              "type": "table",
+              "name": "grace_config",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.grace_config` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_grace_evidence",
+            "resource": {
+              "type": "table",
+              "name": "grace_evidence",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.grace_evidence` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_lineages",
+            "resource": {
+              "type": "table",
+              "name": "lineages",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.lineages` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_notification_inbox",
+            "resource": {
+              "type": "table",
+              "name": "notification_inbox",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.notification_inbox` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_notification_review",
+            "resource": {
+              "type": "table",
+              "name": "notification_review",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.notification_review` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_observations",
+            "resource": {
+              "type": "table",
+              "name": "observations",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.observations` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_purchase_binding_config",
+            "resource": {
+              "type": "table",
+              "name": "purchase_binding_config",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.purchase_binding_config` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_refresh_jobs",
+            "resource": {
+              "type": "table",
+              "name": "refresh_jobs",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.refresh_jobs` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_transaction_owners",
+            "resource": {
+              "type": "table",
+              "name": "transaction_owners",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.transaction_owners` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_billing_candidate_usage_limits",
+            "resource": {
+              "type": "table",
+              "name": "usage_limits",
+              "schema": "billing_candidate"
+            },
+            "detail": "Table `billing_candidate.usage_limits` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_private_app_admins",
+            "resource": {
+              "type": "table",
+              "name": "app_admins",
+              "schema": "private"
+            },
+            "detail": "Table `private.app_admins` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_public_church_profiles",
+            "resource": {
+              "type": "table",
+              "name": "church_profiles",
+              "schema": "public"
+            },
+            "detail": "Table `public.church_profiles` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_public_circles",
+            "resource": {
+              "type": "table",
+              "name": "circles",
+              "schema": "public"
+            },
+            "detail": "Table `public.circles` has RLS enabled, but no policies exist",
+            "severity": "info"
+          },
+          {
+            "id": "rls_enabled_no_policy_public_sermons",
+            "resource": {
+              "type": "table",
+              "name": "sermons",
+              "schema": "public"
+            },
+            "detail": "Table `public.sermons` has RLS enabled, but no policies exist",
+            "severity": "info"
+          }
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "type": "security",
+        "status": "complete"
+      }
+    ]
+  },
+  "disposition": {
+    "auth_leaked_password_protection": "OPEN: provider setting disabled; no setting change or zero-findings claim.",
+    "authenticated_security_definer_function_executable": "REVIEWED_INTENDED: nine existing authenticated authority/household entry points; definitions/grants preserved and security regressions retained.",
+    "rls_enabled_no_policy": "REVIEWED_DENY_ACCESS: protected billing/private/dependency tables intentionally expose no policies; no grant expansion."
+  }
+}

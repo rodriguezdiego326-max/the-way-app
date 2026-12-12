@@ -1,6 +1,7 @@
 # A-17 personal-record extension and separate export device candidate
 
-Status: **offline candidate only; no hosted installation, native package or device qualification.**
+Status: **schema and synthetic fixture installed and independently verified in Staging V2; genuine v3 client, native package and device qualification remain pending.**
+See the [installation evidence](evidence/A17-PERSONAL-INSTALLATION-2026-12-12.json) and [controlled 288-check CI handoff](STAGING-EXPORT-PERSONAL-CI.md).
 The v3 collector adds 28 explicitly projected categories to the 20 existing categories.
 It preserves the current OWNER/ADULT household boundary and the final membership/Auth
 recheck. The app download screen now invokes v3. The original v1 runner and Run 17
@@ -32,7 +33,7 @@ The exact new fields and parent relationships are independently recorded in
 The underlying SQL is selected from the repository's pinned migrations, without
 replaying backfills, Auth definitions, trigger installers or privileged RPCs.
 
-## Schema package — prepared, not applied
+## Source-locked schema and fixture package
 
 `node scripts/prepare-staging-personal-export.mjs /absolute/new/directory`
 assembles an owner-readable review package outside the repository. It creates no
@@ -67,7 +68,7 @@ request policy. It uses the actual Privacy export screen with `exportOnly`, the
 actual collector/sanitizers and the existing temporary-file disposal implementation.
 Destructive screens and consent/link modules are replaced with disabled modules
 only for this candidate. The original recovery builder, Codemagic configuration,
-workflows, ordinary Supabase client and production settings are unchanged.
+ordinary Supabase client and production settings are unchanged. The separately reviewed GitHub workflow now contains a default-OFF v3 client job; no workflow has run.
 
 The candidate permits only:
 
@@ -107,13 +108,11 @@ uploaded or represented as a signed staging release.
 
 ## Qualification still required
 
-Before live work, prepare a new versioned expectation/fixture/provenance packet
-for the existing three accounts, preserving the original 1,072 rows and Run 17
-installation evidence. Add reviewed synthetic rows for the 27 new export tables
-without reseeding or resetting existing users' sign-in history. Independently
-review and freeze preflight, application, verification and rollback expectations.
-Then obtain specific approval for the staging change. No such operation is
-performed or authorized by this document.
+The versioned expectation/fixture/provenance packet is now installed: all 1,072
+original rows remain unchanged and 80 synthetic rows cover the 27 new export
+tables. The original Run 17 evidence and provider sign-in history are preserved.
+The independent 71-relation/value verification and migration-byte comparison pass.
+No genuine v3 client run or native device result has been obtained.
 
 Subsequent hosted checks must verify all 48 categories, child/parent isolation,
 A/B isolation, shared C household data without A personal data, membership revocation,

@@ -1,0 +1,160 @@
+{
+  "walks": {
+    "A": {
+      "status": "pending",
+      "walk_date": null,
+      "created_at": "2026-12-12T05:49:23.498456+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "estimated_minutes": 7,
+      "passage_reference": "Psalm 23",
+      "reading_objective": null,
+      "observation_prompt": null
+    },
+    "B": {
+      "status": "pending",
+      "walk_date": null,
+      "created_at": "2026-12-12T05:49:23.498456+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "estimated_minutes": 7,
+      "passage_reference": "Psalm 23",
+      "reading_objective": null,
+      "observation_prompt": null
+    },
+    "C": {
+      "status": "pending",
+      "walk_date": null,
+      "created_at": "2026-12-12T05:49:23.498456+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "estimated_minutes": 7,
+      "passage_reference": "Psalm 23",
+      "reading_objective": null,
+      "observation_prompt": null
+    }
+  },
+  "fingerprints": [
+    {
+      "rows": 3,
+      "sha256": "e1ff4d6ae23458c8f9aea21a780eddeca046c4d2c97e49fea342d551bd33f508",
+      "table_name": "profiles"
+    },
+    {
+      "rows": 1007,
+      "sha256": "dcc57fd2d34906687e78df6b8c5b9ad2dd3721a39e195c3d49bc84f6fa6f6896",
+      "table_name": "memories"
+    },
+    {
+      "rows": 3,
+      "sha256": "72f17250875e41773fdbc65056b4471ed6dc0c0a7204cb7defc800ad880a5801",
+      "table_name": "prayers"
+    },
+    {
+      "rows": 3,
+      "sha256": "32be401d7ebfd8c05b090e0ce001a5550df9bdefe72a19b9f11be96cdf631fdc",
+      "table_name": "walk_reflections"
+    },
+    {
+      "rows": 3,
+      "sha256": "686aa80232706e1f595e90e50b69c090fe997863e3b1c8f87ed538ae5db984ab",
+      "table_name": "ask_conversations"
+    },
+    {
+      "rows": 3,
+      "sha256": "06e4c457ff53ca8fe00b20b64a78ef7d1980527995f8297af0d4dbb05a9606a5",
+      "table_name": "ask_messages"
+    },
+    {
+      "rows": 2,
+      "sha256": "25e417e19a3ee8df56c119bf49f8a53746b7a376ab94bc899355a3f233838848",
+      "table_name": "family_profiles"
+    },
+    {
+      "rows": 2,
+      "sha256": "6cd8c9ac29253411169fdf505a8bd79b7096f6f44bb5f97de6e19a168356573e",
+      "table_name": "family_members"
+    },
+    {
+      "rows": 2,
+      "sha256": "bcbc016188b289ddba01e6ce4fc0a7e766df568ebf10fc7da275254987caa494",
+      "table_name": "family_walks"
+    },
+    {
+      "rows": 2,
+      "sha256": "02f2f89ed78786f5b6fac7ec7cf8b9b9a6f30dc85cd3c0beb2d93c94af5337fb",
+      "table_name": "family_prayers"
+    },
+    {
+      "rows": 3,
+      "sha256": "e064f35c7996d1d411b6cd9663af18547c649352b04c3f8270c31ed538cfb324",
+      "table_name": "reach_people"
+    },
+    {
+      "rows": 3,
+      "sha256": "5d392e5e1b5b4380e82bfdae876fa6fd689e3430947b69a93cfa46b17b41202b",
+      "table_name": "reach_conversations"
+    },
+    {
+      "rows": 3,
+      "sha256": "331b94ace95312cda80088adc5c085a3ce9212b9755af339bf328d5c9b263f94",
+      "table_name": "sermon_notes"
+    },
+    {
+      "rows": 3,
+      "sha256": "93d4eaa18f4bd36ee3b837398c64a613d67605f56a7f1c49b117e57248ff0f06",
+      "table_name": "legacy_events"
+    },
+    {
+      "rows": 3,
+      "sha256": "502fcc5c0dc89623c7e60cbe2699b2782682f92453fe9762086a7c9a50984471",
+      "table_name": "legacy_life_seasons"
+    },
+    {
+      "rows": 3,
+      "sha256": "d90fbc874c0fbdc4679cf0744934ab3354c72a75d7358ce82641d972d412ac48",
+      "table_name": "legacy_letters"
+    },
+    {
+      "rows": 3,
+      "sha256": "a4197f863cb3289afb5de81ebc6e413763c80f96881ae4ce7545b3bd57d9dfc8",
+      "table_name": "legacy_milestones"
+    },
+    {
+      "rows": 3,
+      "sha256": "c039fd399035aff7bb7e27a007eba9bb6bdd4a5767a9b46696e7b603a6dcbc32",
+      "table_name": "legacy_testimony"
+    },
+    {
+      "rows": 3,
+      "sha256": "dd34f31afa8aabada4c29ce61af566e12a38b1a863de1d30418c9e37e563e803",
+      "table_name": "legacy_scripture_refs"
+    },
+    {
+      "rows": 3,
+      "sha256": "a713108c216f4b491bb3fcb7b5232d1d399dff7e5d9cc7f978575ffc278a2aca",
+      "table_name": "legacy_year_reviews"
+    },
+    {
+      "rows": 3,
+      "sha256": "63671ad4feb2b804ed3b93abe8ce06533e185cbfa732372d027da5b18c112d7e",
+      "table_name": "walks"
+    },
+    {
+      "rows": 3,
+      "sha256": "9017c2cc85523f4fc806e14f68f1eb44f3ed0349d0ff79afba4ef8fed9848266",
+      "table_name": "church_profiles"
+    },
+    {
+      "rows": 3,
+      "sha256": "fee7b00c5b761e5d8a5b6b1dcb4049f303fab87e2f7a9968fe6a806d4a569fb2",
+      "table_name": "sermons"
+    },
+    {
+      "rows": 3,
+      "sha256": "5cece8ab8972246a3c488ded814c23c2c057a4e4eb6288e3fd50ccce7bfc0f82",
+      "table_name": "family_account_memberships"
+    }
+  ],
+  "capturedAtUtc": "2026-12-12T09:12:44.035Z"
+}
