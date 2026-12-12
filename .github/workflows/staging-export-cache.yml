@@ -1,0 +1,60 @@
+name: SOLAPATH offline native export cache verification
+on:
+  push:
+    branches: [codex/staging-export-native-v3]
+    paths:
+      - '.github/workflows/staging-export-cache.yml'
+      - 'scripts/audit-staging-export-cache.mjs'
+      - 'scripts/test-staging-export-cache.mjs'
+      - 'tests/subscriptions/native-cache-audit/**'
+permissions:
+  contents: read
+jobs:
+  native-cache:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install locked dependencies and validate offline boundaries
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test scripts/test-staging-export-cache.mjs tests/subscriptions/data-export-delivery.test.mjs
+          python3 scripts/test-staging-export-ios.py
+      - name: Prepare unchanged export app and isolated filesystem audit
+        run: node scripts/audit-staging-export-cache.mjs --prepare
+      - name: Compile unsigned simulator application
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json,sys
+          choices=[(tuple(map(int,r.split(".iOS-")[1].split("-"))),d["name"],d["udid"]) for r,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone") and d["isAvailable"]]
+          if not choices: sys.exit("No available iPhone simulator")
+          version,model,udid=max(choices)
+          print(model,"iOS",".".join(map(str,version)),file=sys.stderr)
+          print(udid)')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          echo "APP=$RUNNER_TEMP/CacheDerivedData/Build/Products/Release-iphonesimulator/App.app" >> "$GITHUB_ENV"
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/CacheDerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= build
+      - name: Inspect actual native cache through lifecycle and fault checks
+        timeout-minutes: 10
+        run: node scripts/audit-staging-export-cache.mjs --run "$APP" "$DEVICE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: staging-native-cache-${{ github.run_id }}
+          path: |
+            out/staging-cache/verification.json
+            out/staging-cache/web-manifest.json
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,54 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,writeFileSync,mkdirSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {validateContext,verifyUnchangedCleanup,buildAuditWeb,exportFiles,checkSource,CSP} from './audit-staging-export-cache.mjs';
+
+test('CI context rejects wrong repository, event, ref, source, job and credential-bearing environments',()=>{
+ const sha='a'.repeat(40),root=resolve('.');
+ const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/staging-export-native-v3',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
+ validateContext(env,sha,root);
+ for(const [key,value] of Object.entries({GITHUB_REPOSITORY:'other/repo',GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/heads/main',GITHUB_SHA:'b'.repeat(40),GITHUB_JOB:'other',GITHUB_WORKSPACE:'/different',SUPABASE_URL:'synthetic',CM_ENV:'synthetic',APP_STORE_CONNECT_KEY_IDENTIFIER:'synthetic',SOLAPATH_EXPORT_CONFIG_B64:'synthetic'})){
+  assert.throws(()=>validateContext({...env,[key]:value},sha,root),key);
+ }
+});
+test('cleanup implementation, app lifecycle and lockfile must match the signed 296 source',()=>{
+ assert.equal(verifyUnchangedCleanup().length,3);
+ assert.throws(()=>verifyUnchangedCleanup(()=>Buffer.from('changed-source')));
+});
+test('independent host inspection distinguishes exact files, wrong payloads, directories and nested data',()=>{
+ const root=mkdtempSync(join(tmpdir(),'native-cache-host-'));
+ try{
+  const name='solapath-data-export-2026-12-12-'+'a'.repeat(32)+'.json';
+  const data={schema:'offline-native-cache-audit',records:[{value:'SYNTHETIC_EXPORT_ONLY'}]};
+  writeFileSync(join(root,name),JSON.stringify(data,null,2));
+  mkdirSync(join(root,'solapath-data-export-2026-12-11.json'));mkdirSync(join(root,'nested'));
+  writeFileSync(join(root,'nested',name),'unrelated');writeFileSync(join(root,'other.txt'),'unrelated');
+  assert.deepEqual(exportFiles(root),[name]);checkSource(root,name);
+  assert.throws(()=>checkSource(root,'../'+name));
+  writeFileSync(join(root,name),'wrong-payload');assert.throws(()=>checkSource(root,name));
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
+test('bundled harness uses actual native Filesystem and unchanged cleanup with explicitly isolated Share callbacks',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'native-cache-bundle-'));
+ try{
+  const destination=join(root,'web'),manifest=await buildAuditWeb(destination);
+  assert.equal(manifest.shareBoundary,'SIMULATED_CALLBACKS');
+  assert.ok(manifest.inputs.some(x=>x.path.includes('@capacitor/filesystem/dist/esm/index.js')));
+  assert.ok(manifest.inputs.some(x=>x.path==='src/lib/dataExportFile.ts'));
+  assert.ok(manifest.inputs.some(x=>x.path==='tests/subscriptions/native-cache-audit/share.ts'));
+  assert.ok(!manifest.inputs.some(x=>x.path.includes('@capacitor/share/dist')||x.path.includes('supabase')));
+  assert.ok(readFileSync(join(destination,'index.html'),'utf8').includes(CSP));
+  const js=readFileSync(join(destination,'audit.js'),'utf8');
+  assert.ok(!js.includes('axlfbhiedcrefyffmfvs')&&!js.includes('signInWithPassword')&&!js.includes('sb_publishable_'));
+  await assert.rejects(buildAuditWeb(destination));
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
+test('workflow cannot sign, upload an app, obtain secrets, or target production',()=>{
+ const workflow=readFileSync('.github/workflows/staging-export-cache.yml','utf8');
+ for(const forbidden of ['secrets.','id-token: write','app-store-connect','codemagic','workflow_dispatch','pull_request_target','iphoneos','--upload'])assert.ok(!workflow.includes(forbidden),forbidden);
+ assert.ok(workflow.includes('CODE_SIGNING_ALLOWED=NO'));
+ assert.ok(workflow.includes('persist-credentials: false'));
+ assert.ok(!workflow.includes('out/staging-cache/CacheAudit.app'));
+});
