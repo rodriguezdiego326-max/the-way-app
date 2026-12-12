@@ -66,7 +66,11 @@ async function until(check,ms=30000){
  while(Date.now()<end){try{const result=check();if(result)return result;}catch(error){last=error;}await sleep(200);}
  throw last??Error('native_cache_audit_timeout');
 }
-function sim(...args){console.log(JSON.stringify({simulatorOperation:args[0]}));return execFileSync('xcrun',['simctl',...args],{encoding:'utf8',timeout:120000}).trim();}
+function sim(...args){
+ const timeout=['bootstatus','install'].includes(args[0])?300000:120000;
+ console.log(JSON.stringify({simulatorOperation:args[0]}));
+ return execFileSync('xcrun',['simctl',...args],{encoding:'utf8',timeout}).trim();
+}
 function copyHarness(app,manifest){
  const target=resolve(AUDIT+'/CacheAudit.app');assert.ok(!existsSync(target));cpSync(app,target,{recursive:true});
  rmSync(join(target,'public'),{recursive:true});cpSync(AUDIT+'/web',join(target,'public'),{recursive:true});

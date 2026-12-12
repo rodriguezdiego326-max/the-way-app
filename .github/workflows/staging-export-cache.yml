@@ -47,7 +47,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/CacheDerivedData" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= build
       - name: Inspect actual native cache through lifecycle and fault checks
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: node scripts/audit-staging-export-cache.mjs --run "$APP" "$DEVICE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
