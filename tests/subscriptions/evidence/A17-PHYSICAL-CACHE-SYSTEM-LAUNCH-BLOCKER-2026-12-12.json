@@ -39,8 +39,11 @@
     "sha256ReportedByGitHub": "24d14e62e4f49acc347313f84200dc20656325d9d8b3c3345dbf37ac3317c79e",
     "bytes": 12531,
     "fetchSucceeded": true,
-    "binaryInspectionComplete": false,
-    "inspectionBlocker": "The execution environment disconnected and became offline."
+    "binaryInspectionComplete": true,
+    "independentArchiveSha256Verified": true,
+    "receiptSha256": "3b024176332d3be8b149093e297076a72442aeb8b00a31d020c6ebb13c4e5dd4",
+    "harnessInputHashesVerified": 24,
+    "inspectionCompletedAtUtc": "2026-12-12T22:52:14.094592+00:00"
   },
   "independentOfflineWebBuild": {
     "assetsVerified": 7,

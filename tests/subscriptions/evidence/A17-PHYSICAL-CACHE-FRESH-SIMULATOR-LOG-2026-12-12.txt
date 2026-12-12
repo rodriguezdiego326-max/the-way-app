@@ -1,0 +1,41 @@
+2026-12-12T22:51:56.2198900Z # tests 156
+2026-12-12T22:51:56.2199630Z # pass 156
+2026-12-12T22:51:56.2199910Z # fail 0
+2026-12-12T22:51:56.7289920Z Ran 5 tests in 0.024s
+2026-12-12T22:51:56.7290870Z OK
+2026-12-12T22:52:30.3303800Z Xcode 16.4
+2026-12-12T22:53:17.5971190Z {"schemaVersion": 1, "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd", "provisioning": "FRESH_DISPOSABLE_DEVICE", "name": "SOLAPATH-Cache-49036707657-1", "deviceId": "9BE07EB5-955A-4FF1-8338-94E752081033", "templateDeviceId": "9D39DA08-3FFF-4766-BBDA-E978A907991C", "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation", "model": "iPhone SE (3rd generation)", "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-2"}
+2026-12-12T22:54:28.0012810Z   DEVICE: 9BE07EB5-955A-4FF1-8338-94E752081033
+2026-12-12T22:54:31.3878270Z {"simulatorOperation":"bootstatus"}
+2026-12-12T22:56:54.0261240Z {"simulatorOperation":"launch","target":"com.apple.Preferences"}
+2026-12-12T22:58:09.1781450Z {"simulatorOperation":"terminate","target":"com.apple.Preferences"}
+2026-12-12T22:58:25.7848340Z {"simulatorOperation":"install"}
+2026-12-12T22:58:56.8311510Z {"simulatorOperation":"get_app_container"}
+2026-12-12T22:59:03.2820960Z {"simulatorOperation":"get_app_container"}
+2026-12-12T22:59:05.2109440Z {"simulatorOperation":"launch","target":"com.rfgforge.solapath.staging"}
+2026-12-12T22:59:23.0088540Z {"case":"actual_startup_sweeps_legacy_and_nonce_files","pass":true}
+2026-12-12T22:59:23.0231030Z {"simulatorOperation":"launch","target":"com.apple.Preferences"}
+2026-12-12T22:59:49.5484680Z {"simulatorOperation":"launch","target":"com.rfgforge.solapath.staging"}
+2026-12-12T22:59:57.0756850Z {"case":"actual_foreground_resume_sweeps_without_relaunch","pass":true}
+2026-12-12T22:59:57.0900390Z {"simulatorOperation":"terminate","target":"com.rfgforge.solapath.staging"}
+2026-12-12T22:59:59.3418720Z {"simulatorOperation":"launch","target":"com.rfgforge.solapath.staging"}
+2026-12-12T23:00:04.7603260Z {"case":"actual_relaunch_sweeps_orphan","pass":true}
+2026-12-12T23:00:04.7605400Z {"simulatorOperation":"terminate","target":"com.rfgforge.solapath.staging"}
+2026-12-12T23:00:07.3462330Z {"simulatorOperation":"launch","target":"com.rfgforge.solapath.staging"}
+2026-12-12T23:00:11.0891070Z {"case":"completion","pass":true}
+2026-12-12T23:00:11.5092300Z {"case":"cancel","pass":true}
+2026-12-12T23:00:11.9190240Z {"case":"share_error","pass":true}
+2026-12-12T23:00:12.3522260Z {"case":"partial_write","pass":true}
+2026-12-12T23:00:12.7658030Z {"case":"stat_error","pass":true}
+2026-12-12T23:00:13.1758320Z {"case":"abort_share","pass":true}
+2026-12-12T23:00:13.5864490Z {"case":"active_sweep","pass":true}
+2026-12-12T23:00:14.0185180Z {"case":"cleanup_failure","pass":true}
+2026-12-12T23:00:14.2180590Z {"case":"cleanup_failure_retry_removes_retained_source","pass":true}
+2026-12-12T23:00:14.4233060Z {"simulatorOperation":"terminate","target":"com.rfgforge.solapath.staging"}
+2026-12-12T23:00:15.9812680Z {"simulatorOperation":"launch","target":"com.rfgforge.solapath.staging"}
+2026-12-12T23:00:19.2525460Z {"case":"interrupted_native_write_removed_by_actual_app_relaunch","pass":true}
+2026-12-12T23:00:19.2773820Z {"case":"unrelated_nested_directory_and_saved_copies_preserved","pass":true}
+2026-12-12T23:00:19.2797100Z {"simulatorOperation":"terminate","target":"com.rfgforge.solapath.staging"}
+2026-12-12T23:00:23.3187280Z {"status":"NATIVE_SIMULATOR_CACHE_CHECKS_PASSED","cases":14}
+2026-12-12T23:00:23.6542220Z   DEVICE: 9BE07EB5-955A-4FF1-8338-94E752081033
+2026-12-12T23:00:26.3350900Z SHA256 digest of uploaded artifact zip is 0f1b128c6c091423070489c7634e4cdf821901b52efdb742a34ee1bf84c59454

@@ -2,7 +2,7 @@
 
 December 12, 2026 · America/Chicago
 
-Candidate `e1a9a573a8ee0196e5c310e502b2cf49f099b37c` on `codex/a17-device-cache-check` adds a staging-only native observation screen for foreground and relaunch cleanup. Build 299's six owner-reported functional passes and five independently matched saved files remain recorded at `90155f6a7341903494088950f4ad895186850d8c`.
+Candidate `ac7e1f5c416e9909aca063e5e93d0da455bbc7fd` on `codex/a17-device-cache-check` adds a staging-only native observation screen for foreground and relaunch cleanup. Build 299's six owner-reported functional passes and five independently matched saved files remain recorded at `90155f6a7341903494088950f4ad895186850d8c`.
 
 The diagnostic plants and independently reads two synthetic export-shaped files while signed out. Separate Cache and Documents controls must survive. Resume requires an inactive-to-active event in the same WebView; relaunch requires a different WebView and the stored preparation record. The observer never invokes the cleanup function being measured. Interrupted preparation and invalid lifecycle sequences fail closed. The report contains no account data, credentials or filesystem paths.
 
@@ -12,21 +12,41 @@ The diagnostic plants and independently reads two synthetic export-shaped files 
 - Five Python packaging checks and TypeScript verification.
 - Changed-source lint: zero errors and warnings. Repository-wide lint: zero errors and seven existing warnings.
 - Independent offline web build: seven assets and 21 reviewed input hashes verified at this exact candidate. No hosted requests were made.
-- GitHub run [49034256651](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49034256651) compiles an unsigned iOS simulator app and checks 14 existing native filesystem/lifecycle cases. The preceding source `2ef6d43` passed the 156 Node checks, five Python checks, TypeScript and compilation on both attempts of run 49032116389, but both first app-launch commands timed out at 120 seconds before any native case. Both failure artifacts, all 24 harness input hashes and the independent web build were verified. The current candidate adds a Settings-app launch/termination preflight before installation or fixture creation, plus bounded simctl failure details. The diagnostic run failed at the independent system-app launch. All operation timeouts and the 14 cleanup criteria remain unchanged.
+- GitHub run [49036707657](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49036707657), attempt 1, passed the same 156 Node checks, five Python checks, TypeScript, unsigned iOS compilation and all 14 native filesystem/lifecycle cases at the exact candidate. CI repetitions are not added to the distinct test count.
+- The downloaded archive digest, complete success receipt, all 24 harness input hashes, three signed-cleanup identities, four qualified collector identities and the independent web manifest were verified. All seven locally built web assets match their manifest hashes.
 
 The delivery cleanup source, startup/resume entry and dependency lockfile remain byte-identical to signed Build 296. All four export collector files remain byte-identical to qualified Run 19. The simulator uses the real Capacitor filesystem and application lifecycle, with simulated Share callbacks and synthetic remote data. Its results do not establish physical-device execution of the new observation screen.
 
-The earlier candidate `f3291f4` completed the same 14 native cases on the same Xcode/runtime combination. That supports a single unchanged retry, but does not establish the underlying cause of the launch timeout or qualify the corrected candidate. Both failed receipts and selected log lines are retained under `tests/subscriptions/evidence/A17-PHYSICAL-CACHE-ATTEMPT1-*` and `A17-PHYSICAL-CACHE-ATTEMPT2-*` and are not overwritten by a later pass.
+The earlier candidate `f3291f4` also completed these 14 native cases, but was superseded by the lifecycle-timing correction in `2ef6d43`. Both attempts of run 49032116389 at that corrected source passed the code, packaging and compilation checks, then timed out at the first candidate launch before completing any native case. Both failed receipts and selected log lines remain under `tests/subscriptions/evidence/A17-PHYSICAL-CACHE-ATTEMPT1-*` and `A17-PHYSICAL-CACHE-ATTEMPT2-*`. Later success does not replace those failures.
 
-## Current blocker
+## Previous simulator blocker
 
-At 4:33 p.m. Central, run 49034256651 confirmed the simulator could not launch `com.apple.Preferences` (Apple Settings): `ETIMEDOUT`, 121,464 ms elapsed against the unchanged 120,000 ms limit, empty stdout/stderr. This occurred before the candidate-install step and before any export fixture was created. The 156 Node checks, five Python checks, TypeScript and unsigned compilation passed. The current candidate has **zero completed native cleanup cases** and is not device-qualified. This isolates the current run's blocker to simulator/system-app launch; it does not establish the underlying host/service cause or turn earlier failures into passes.
+At 4:33 p.m. Central, run [49034256651](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49034256651) at `e1a9a573a8ee0196e5c310e502b2cf49f099b37c` confirmed the simulator could not launch `com.apple.Preferences` (Apple Settings): `ETIMEDOUT`, 121,464 ms elapsed against the unchanged 120,000 ms limit, empty stdout/stderr. This occurred before candidate installation and before any export fixture was created. The 156 Node checks, five Python checks, TypeScript and unsigned compilation passed, with zero completed native cleanup cases. This isolates that run's blocker to simulator/system-app launch; it does not establish the underlying host/service cause.
 
-The completed job log and published artifact metadata are recorded in `evidence/A17-PHYSICAL-CACHE-SYSTEM-LAUNCH-BLOCKER-2026-12-12.json`. GitHub reports artifact 16642239403 with SHA-256 `24d14e62e4f49acc347313f84200dc20656325d9d8b3c3345dbf37ac3317c79e`. Artifact retrieval succeeded, but its binary contents have not been independently inspected: the execution environment disconnected and became offline. The independently built web manifest at this source was already verified locally, with seven assets and 21 input hashes (SHA-256 `3254b11df6f6097172c7cc3ce517e5ea04c7c75b96df676deba95c550c042376`).
+The completed job log and published artifact metadata are recorded in `evidence/A17-PHYSICAL-CACHE-SYSTEM-LAUNCH-BLOCKER-2026-12-12.json`. GitHub reports artifact 16642239403 with SHA-256 `24d14e62e4f49acc347313f84200dc20656325d9d8b3c3345dbf37ac3317c79e`. After the execution environment recovered, the archive digest, complete failed receipt and all 24 harness input hashes were independently verified. The raw failure receipt is retained as `evidence/A17-PHYSICAL-CACHE-SYSTEM-LAUNCH-FAILED-2026-12-12.json`. The independently built web manifest at this source was already verified locally, with seven assets and 21 input hashes (SHA-256 `3254b11df6f6097172c7cc3ce517e5ea04c7c75b96df676deba95c550c042376`).
+
+## Fresh simulator verification
+
+At **5:00 p.m. Central**, run 49036707657 completed successfully at `ac7e1f5c416e9909aca063e5e93d0da455bbc7fd`. It created a new disposable iPhone SE (3rd generation) simulator on the same iOS 26.2 runtime, using Xcode 16.4. Its identifier differs from the preconfigured template and matches the native-test step's `DEVICE` value in the job log. Settings launched and terminated successfully before the candidate was installed. All 14 cleanup cases then passed without changing operation timeouts or cleanup criteria.
+
+This run demonstrates that a fresh simulator completed the verification. It does not prove why the earlier simulator launches timed out. No app source changed between the system-app probe and the fresh-device investigation; only simulator provisioning and candidate documentation changed.
+
+| Evidence | Verified value |
+| --- | --- |
+| GitHub job | `150833173369` |
+| Artifact | `16643771504`, 13,181 bytes |
+| Archive SHA-256 | `0f1b128c6c091423070489c7634e4cdf821901b52efdb742a34ee1bf84c59454` |
+| Raw success receipt SHA-256 | `0669559f3cb898d2b6b9f8aaed1d59f12e4e66f63f70e427189d95d56f951c1b` |
+| Selection receipt SHA-256 | `9b9431c82f4ba8ac91beb3f381177063fcc0d41ab16b051e7739022e5a45bd29` |
+| Independent web-manifest SHA-256 | `3f446b61a2b07d90599b48b05ed81f6a8fc02b43abb7c016b81a1600a3a300c9` |
+| Harness manifest SHA-256 | `944645530a3f02fa78351b6df21d135cb23441caef2e51b595d373c2c54fac92` |
+| Synthetic export payload SHA-256 | `0a100908ea0459588e23a91cf78f6cb4591bc042ec1b5da69cd745c1f88e2d28` |
+
+The raw receipt, selection receipt, independent verification summary and selected job-log lines are retained under `evidence/A17-PHYSICAL-CACHE-FRESH-SIMULATOR-*`. The payload covered 50 categories, 1,005 push registrations and 1,005 deliveries. The intentional cleanup-failure case correctly retained one temporary source until its retry removed it; the receipt records both outcomes. Unrelated files, the nested directory and saved copies survived. Hosted sessions started: zero. Apple uploads: zero. Physical-device verification, full A-17 and release readiness remain false.
 
 ## Next execution
 
-Restore the work environment and complete the native simulator investigation/verification before declaring this candidate qualified. Keep the candidate pinned at `e1a9a573a8ee0196e5c310e502b2cf49f099b37c`. A subsequent signed staging IPA export uses the existing manual `solapath-ios-staging-export` workflow. The earlier one-build signing approval was consumed by Build 299. No additional signing run, Apple upload or owner-group assignment has occurred for this candidate. Automatic approval review also blocked opening Codemagic to prepare a new signing request because the Build 299 approval was already consumed; no alternate signing route was attempted.
+The exact candidate is ready for a **single signed staging IPA export** through the existing manual `solapath-ios-staging-export` workflow. That workflow exports an IPA only; Apple upload and owner-only TestFlight delivery are separate actions. The earlier one-build signing approval was consumed by Build 299. No additional signing run, Apple upload or owner-group assignment has occurred for this candidate. Automatic approval review blocked opening Codemagic to prepare a new signing request because the Build 299 approval was already consumed; no alternate signing route was attempted. Fresh explicit approval for this candidate is pending.
 
 After delivery and installation, leave Staging signed out. Select **Prepare resume check**, go to the Home Screen and return without closing. Select **Prepare restart check**, close Staging in the app switcher and reopen. Select **Save check report**, return the saved report, and select **Finish check**. Correlate the returned report with the verified signed build and the owner's iPhone observations; the report is not a cryptographic device attestation.
 

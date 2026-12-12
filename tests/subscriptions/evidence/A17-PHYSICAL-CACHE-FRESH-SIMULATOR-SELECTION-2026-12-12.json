@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "provisioning": "FRESH_DISPOSABLE_DEVICE",
+  "name": "SOLAPATH-Cache-49036707657-1",
+  "deviceId": "9BE07EB5-955A-4FF1-8338-94E752081033",
+  "templateDeviceId": "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+  "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+  "model": "iPhone SE (3rd generation)",
+  "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
+}

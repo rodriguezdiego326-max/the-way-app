@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 2,
+  "status": "FAILED",
+  "sourceCommit": "e1a9a573a8ee0196e5c310e502b2cf49f099b37c",
+  "signedSourceCommit": "52037ad4b5586e74b3685237d557dadb653f14df",
+  "exportVersion": 4,
+  "categories": 50,
+  "pushRegistrations": 1005,
+  "pushDeliveries": 1005,
+  "exportPayloadSha256": "0a100908ea0459588e23a91cf78f6cb4591bc042ec1b5da69cd745c1f88e2d28",
+  "signedCleanupIdentity": [
+    {
+      "path": "src/lib/dataExportFile.ts",
+      "sha256": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+    },
+    {
+      "path": "src/stagingExport/main.tsx",
+      "sha256": "6ec97df91c810493fc974cc8bd63345579a5b2665d0aacc31d23d6b59a8a8b0d"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "d5c207306d6090566f14b5b32f845c12865d898c0f2b1969fad53fe03d07db68"
+    }
+  ],
+  "bundleId": "com.rfgforge.solapath.staging",
+  "platform": "ios-simulator",
+  "configuration": "OFFLINE_SYNTHETIC_ONLY",
+  "nativeFilesystem": "REAL_CAPACITOR_IOS_PLUGIN",
+  "shareBoundary": "SIMULATED_CALLBACKS",
+  "actualApplicationLifecycle": "V4_ENTRY_WITH_UNCHANGED_CLEANUP",
+  "executableSha256": "16f41167c47afd0f1deeb2a4f904937f1959a93e0d1314bd8aaad8eecd200563",
+  "actualWebManifestSha256": "3254b11df6f6097172c7cc3ce517e5ea04c7c75b96df676deba95c550c042376",
+  "harnessManifestSha256": "944645530a3f02fa78351b6df21d135cb23441caef2e51b595d373c2c54fac92",
+  "cases": [],
+  "auditResourceSwaps": 0,
+  "simulatorSystemAppLaunchVerified": false,
+  "hostedSessionsStarted": 0,
+  "appleUploadPerformed": false,
+  "physicalDeviceCacheVerified": false,
+  "fullA17Pass": false,
+  "releaseReady": false,
+  "completedAtUtc": "2026-12-12T22:33:45.094Z",
+  "simulatorFailure": {
+    "operation": "launch",
+    "target": "com.apple.Preferences",
+    "elapsedMs": 121464,
+    "timeoutMs": 120000,
+    "code": "ETIMEDOUT",
+    "signal": "SIGTERM",
+    "status": null,
+    "stdout": "",
+    "stderr": ""
+  }
+}
