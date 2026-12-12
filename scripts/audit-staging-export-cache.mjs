@@ -76,8 +76,19 @@ async function until(check,ms=30000){
 }
 function sim(...args){
  const timeout=['bootstatus','install'].includes(args[0])?300000:120000;
- console.log(JSON.stringify({simulatorOperation:args[0]}));
- return execFileSync('xcrun',['simctl',...args],{encoding:'utf8',timeout}).trim();
+ const target=['launch','terminate'].includes(args[0])?args[2]:undefined;
+ console.log(JSON.stringify({simulatorOperation:args[0],target}));
+ const started=Date.now();
+ try{return execFileSync('xcrun',['simctl',...args],{encoding:'utf8',timeout}).trim();}
+ catch(error){
+  // These commands control a disposable, synthetic-only simulator. Preserve
+  // bounded simctl diagnostics instead of discarding the underlying failure.
+  const clipped=value=>String(value??'').replace(/\u001b\[[0-9;]*m/g,'').slice(0,4000);
+  error.simulatorFailure={operation:args[0],target:target??null,elapsedMs:Date.now()-started,
+   timeoutMs:timeout,code:error.code??null,signal:error.signal??null,status:error.status??null,
+   stdout:clipped(error.stdout),stderr:clipped(error.stderr)};
+  console.error(JSON.stringify({simulatorFailure:error.simulatorFailure}));throw error;
+ }
 }
 function copyHarness(app,manifest){
  const target=resolve(AUDIT+'/CacheAudit.app');assert.ok(!existsSync(target));cpSync(app,target,{recursive:true});
@@ -102,10 +113,16 @@ async function run(app,device,config,record,manifest){
   configuration:'OFFLINE_SYNTHETIC_ONLY',nativeFilesystem:'REAL_CAPACITOR_IOS_PLUGIN',shareBoundary:'SIMULATED_CALLBACKS',
   actualApplicationLifecycle:'V4_ENTRY_WITH_UNCHANGED_CLEANUP',executableSha256:digest(readFileSync(join(app,'App'))),
   actualWebManifestSha256:record.webManifestSha256,harnessManifestSha256:digest(readFileSync(AUDIT+'/web-manifest.json')),
-  cases:[],auditResourceSwaps:0,hostedSessionsStarted:0,appleUploadPerformed:false,physicalDeviceCacheVerified:false,fullA17Pass:false,releaseReady:false};
+  cases:[],auditResourceSwaps:0,simulatorSystemAppLaunchVerified:false,hostedSessionsStarted:0,appleUploadPerformed:false,physicalDeviceCacheVerified:false,fullA17Pass:false,releaseReady:false};
  const recordCase=(name,details={})=>{receipt.cases.push({name,pass:true,...details});save(AUDIT+'/verification.json',receipt);console.log(JSON.stringify({case:name,pass:true}));};
  try{
-  sim('bootstatus',device,'-b');sim('install',device,app);
+  sim('bootstatus',device,'-b');
+  // Verify SpringBoard can launch an unrelated system app before installing the
+  // candidate or creating any cleanup fixture. This is not a cleanup test pass.
+  const systemPid=Number(sim('launch',device,'com.apple.Preferences').split(':').at(-1).trim());
+  assert.ok(Number.isSafeInteger(systemPid)&&systemPid>0);
+  receipt.simulatorSystemAppLaunchVerified=true;save(AUDIT+'/verification.json',receipt);
+  sim('terminate',device,'com.apple.Preferences');sim('install',device,app);
   const container=sim('get_app_container',device,BUNDLE,'data'),cache=join(container,'Library/Caches'),documents=join(container,'Documents');
   const installed=sim('get_app_container',device,BUNDLE,'app');
   assert.equal(digest(readFileSync(join(installed,'App'))),receipt.executableSha256);
@@ -162,7 +179,9 @@ async function run(app,device,config,record,manifest){
   preserved();recordCase('unrelated_nested_directory_and_saved_copies_preserved');
   sim('terminate',device,BUNDLE);receipt.status='NATIVE_SIMULATOR_CACHE_CHECKS_PASSED';receipt.completedAtUtc=new Date().toISOString();
   assert.equal(receipt.cases.length,14);save(AUDIT+'/verification.json',receipt);
- }catch(error){receipt.status='FAILED';receipt.completedAtUtc=new Date().toISOString();save(AUDIT+'/verification.json',receipt);throw error;}
+ }catch(error){receipt.status='FAILED';receipt.completedAtUtc=new Date().toISOString();
+  if(error.simulatorFailure)receipt.simulatorFailure=error.simulatorFailure;
+  save(AUDIT+'/verification.json',receipt);throw error;}
  return receipt;
 }
 async function main(){
