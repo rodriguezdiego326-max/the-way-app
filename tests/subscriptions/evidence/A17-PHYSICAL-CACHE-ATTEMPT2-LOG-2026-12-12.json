@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "runId": 49032116389,
+  "runAttempt": 2,
+  "jobId": 150821538372,
+  "sourceCommit": "2ef6d43f8c6c46fc7c519dbd859943fb29ea22ce",
+  "artifactId": 16641967689,
+  "artifactSha256": "bda4e71d4ef9579d7fe279332ff2606208b1ca3eeeb1841680e558ac44f5e48e",
+  "artifactReceiptVerified": true,
+  "webManifestMatchedIndependentBuild": true,
+  "harnessInputsVerified": 24,
+  "nativeCasesRecorded": 0,
+  "failure": "xcrun simctl launch timed out at 120 seconds before the first native case",
+  "rootCauseBeyondCommandTimeout": "Not established",
+  "selectedLogLines": [
+    "2026-12-12T22:15:10.1861400Z # tests 156",
+    "2026-12-12T22:15:10.1862990Z # pass 156",
+    "2026-12-12T22:15:10.7207120Z Ran 5 tests in 0.030s",
+    "2026-12-12T22:15:44.3358590Z Xcode 16.4",
+    "2026-12-12T22:16:18.1708450Z iPhone SE (3rd generation) iOS 26.2",
+    "2026-12-12T22:17:26.4707410Z {\"simulatorOperation\":\"bootstatus\"}",
+    "2026-12-12T22:19:13.5862740Z {\"simulatorOperation\":\"install\"}",
+    "2026-12-12T22:20:16.4401240Z {\"simulatorOperation\":\"get_app_container\"}",
+    "2026-12-12T22:20:23.0821090Z {\"simulatorOperation\":\"get_app_container\"}",
+    "2026-12-12T22:20:24.7188910Z {\"simulatorOperation\":\"launch\"}",
+    "2026-12-12T22:22:24.8139540Z Offline native cache verification failed: spawnSync xcrun ETIMEDOUT"
+  ]
+}
