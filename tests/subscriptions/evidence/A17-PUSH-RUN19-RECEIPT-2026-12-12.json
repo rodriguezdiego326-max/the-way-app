@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 4,
+  "kind": "a17_push_manual_ci",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "status": "client_checks_passed",
+  "sourceCommit": "0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c",
+  "runId": "49017746200",
+  "startedAtUtc": "2026-12-12T19:42:46.102Z",
+  "completedAtUtc": "2026-12-12T19:42:59.844Z",
+  "installationSha256": "da6d1b9a6c1e0afd4f964b4752ff9562f40a9b8c3adbb41b55c267cdc4a61e56",
+  "code": null,
+  "cases": [
+    {
+      "name": "anonymous_rpc_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_issued_bearer",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_export_exact_50",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_push_over_1000",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_push_devices_direct_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_push_deliveries_direct_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_B_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_C_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_local_signout",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_revoked_bearer_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_issued_bearer",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_export_exact_50",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_push_devices_direct_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_push_deliveries_direct_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_A_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_C_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_local_signout",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_revoked_bearer_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_issued_bearer",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_export_exact_50",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_push_devices_direct_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_push_deliveries_direct_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_A_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_B_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_local_signout",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_revoked_bearer_denied",
+      "pass": true,
+      "reason": "matched"
+    }
+  ],
+  "counts": {
+    "requests": 188,
+    "passwordSignins": 3,
+    "authReads": 9,
+    "tableReads": 154,
+    "localSignouts": 3,
+    "refreshRequests": 0,
+    "privilegedRequests": 0,
+    "pushRequests": 19
+  },
+  "genuineAuthEvidence": "provider_issued_and_auth_accepted",
+  "independentInventoryRequired": true,
+  "fullA17Pass": false,
+  "deviceQualified": false,
+  "productionReleaseReady": false
+}

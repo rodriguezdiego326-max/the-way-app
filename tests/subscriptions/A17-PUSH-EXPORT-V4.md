@@ -1,5 +1,7 @@
 # A-17 requester push export — version 4 candidate
 
+Follow-up: [staging installation and Run #19](A17-PUSH-STAGING-QUALIFICATION.md) now pass 26/26 genuine client checks. The implementation and original offline snapshot below describe the candidate commit; v4 device integration remains pending.
+
 This implements the next bounded A-17 scope after commit `5b7e24965d859afd7e3e05884eaf604217290e51`: two requester-only push history sections. **The candidate has 50 categories and 442 allowed top-level fields.** The installed and previously qualified version 3 remains 48 categories and 429 fields.
 
 `exportAccountDataWithPush()` is a separate opt-in entry point. Existing UI, staging transport, native build scripts and v1–v3 entry points keep their existing contracts. Enabling v4 in a device build requires a subsequent staging integration and qualification milestone; this commit does not make the installed app use it.
@@ -35,9 +37,9 @@ node scripts/prepare-staging-push-export.mjs /new/directory/outside/repository
 
 The last command creates a review packet; it does not install it. Installation requires the exact V2 target and purpose settings, an unchanged 71-relation baseline, unchanged authority helpers, exactly the three known synthetic users, no active sessions/refresh tokens/MFA factors, and disabled release controls. Drift or duplicate installation rolls the transaction back.
 
-## Remaining qualification
+## Original candidate milestone snapshot
 
-No hosted schema change, real sign-in, push send, workflow run, signed build or iPhone test was performed in this milestone. Source changes are isolated on `codex/a17-push-export-v4`. Earlier Run 18 and Build 296 results do not qualify version 4. The next step is staging installation plus nonempty synthetic push fixtures and genuine Auth isolation/denial qualification, followed by v4 staging transport/device integration.
+No hosted schema change, real sign-in, push send, workflow run, signed build or iPhone test was performed in this milestone. Source changes are isolated on `codex/a17-push-export-v4`. Earlier Run 18 and Build 296 results do not qualify version 4. The subsequent staging installation and genuine Auth qualification are now recorded in the follow-up above. The remaining next step is v4 staging transport/device integration.
 
 The two relations stay pending in the installed-v3 inventory. The 15 retention decisions, other community/service projections, physical-iPhone cache inspection, A-03 Edge attribution, StoreKit lifecycle and full release readiness remain open. This scope sets no retention schedule and performs no disposal.
 
