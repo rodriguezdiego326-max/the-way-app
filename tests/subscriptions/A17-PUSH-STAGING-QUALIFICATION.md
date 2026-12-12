@@ -20,6 +20,6 @@ Local synthetic Auth is test-harness evidence only. Hosted evidence requires an 
 
 ## Current status
 
-Prepared and locally verified. Hosted installation and genuine Auth checks are pending. The preinstallation baseline is recorded in `evidence/A17-PUSH-PREINSTALL-BASELINE-2026-12-12.json`.
+Installed in staging by migration `20261212193849_a17_push_export_v4_fixture_extension`, from source `3cfdb56ecf879f7284003e0db63a9cfd54f88f14`. The independent read-only verifier passed; all existing rows, catalog, and authority functions matched. At 19:39:21 UTC on December 12, 2026, the server had three users and zero sessions, refresh-token rows, MFA factors, or app administrators. All 1,007 registrations were disabled. The preinstallation baseline and source-bound installation record are in `evidence/A17-PUSH-PREINSTALL-BASELINE-2026-12-12.json` and `evidence/A17-PUSH-INSTALLATION-2026-12-12.json`. Genuine Auth qualification remains pending.
 
 The 15 retention decisions, physical-device cache verification, A-03 expiration attribution, and any other previously open release gates remain separate. This milestone does not close them.
