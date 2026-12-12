@@ -2,7 +2,13 @@
 
 Status: **SUBMITTED; provider diagnostic response pending.** The owner explicitly authorized sending the staging project ID, Run 15 timestamps, sanitized diagnostics and GitHub evidence links to Supabase Support. After submission, the dashboard displayed **“Support request sent”** and confirmed the ticket was logged for **SOLAPATH Staging V2**. The confirmation was recorded at 2026-12-12T01:01:52Z (December 11, 7:01 p.m. Central). This is the recording time, not a provider-issued ticket timestamp.
 
-The dashboard showed no ticket number or case-specific URL. Additional support project access was OFF before submission. No attachments or credentials were included. The earlier automatic approval rejection is resolved by the owner's explicit instruction and this verified submission; no alternate sending route was used.
+The dashboard showed no ticket number or case-specific URL. A later independent
+mail review found Supabase's automatic acknowledgment: **ticket SU-592932**, sent
+`2026-12-12T01:03:21Z` (December 11, 7:03 p.m. Central). The inspected thread
+contains only that acknowledgment, not an expiration diagnostic. A-03 remains
+blocked. No duplicate ticket or reply was sent.
+
+Additional support project access was OFF before submission. No attachments or credentials were included. The earlier automatic approval rejection is resolved by the owner's explicit instruction and this verified submission; no alternate sending route was used.
 
 Subject: Expiration-specific diagnostic for Edge gateway JWT rejection
 

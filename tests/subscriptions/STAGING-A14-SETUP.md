@@ -127,6 +127,11 @@ Receipts are created with mode 0600 outside checkout; artifacts expire in 7 days
 
 ## Owner-controlled cleanup and remaining gates
 
+The [reviewed cleanup transaction and 147-test validation](STAGING-A14-CLEANUP.md)
+are prepared. The hosted read-only preconditions passed; no deletion has run.
+The proposed first step removes exactly seven application rows after explicit
+approval and leaves both Auth accounts and profiles for owner-controlled cleanup.
+
 Preserve and inspect evidence first. Do not automatically delete anything. With
 specific owner approval, remove only these two synthetic households/memberships
 and the reviewer registry entry, then remove their Auth accounts through the

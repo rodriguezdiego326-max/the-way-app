@@ -1,0 +1,427 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "scope": "a14_cleanup_preparation",
+  "status": "READY_FOR_EXPLICIT_APPLICATION_FIXTURE_CLEANUP_APPROVAL",
+  "applicationRowsProposedForDeletion": {
+    "adultReviewRequests": 2,
+    "reviewerAppOwnerRegistry": 1,
+    "ownedMemberships": 2,
+    "syntheticHouseholds": 2,
+    "total": 7
+  },
+  "resourcesExcludedFromSql": {
+    "authUsers": 2,
+    "profiles": 2,
+    "verifiedTotpFactors": 2,
+    "githubSecret": "SOLAPATH_STAGING_A14_CONFIG",
+    "stagingProject": true,
+    "otherAuthWorkflowSecret": true
+  },
+  "inventory": {
+    "scope": "read_only_a14_inventory",
+    "counts": {
+      "profiles": 2,
+      "auth_users": 2,
+      "households": 2,
+      "memberships": 2,
+      "mfa_factors": 2,
+      "family_seats": 0,
+      "auth_sessions": 0,
+      "registry_rows": 1,
+      "review_audits": 0,
+      "review_requests": 2,
+      "eligibility_rows": 0,
+      "active_app_owners": 1,
+      "verified_totp_factors": 2,
+      "unrevoked_refresh_tokens": 0
+    },
+    "fixtures": [
+      {
+        "alias": "applicant",
+        "active": true,
+        "exists": true,
+        "sessions": 0,
+        "confirmed": true,
+        "registry_rows": 0,
+        "verified_totp": 1,
+        "never_signed_in": false,
+        "own_memberships": 1,
+        "private_profiles": 1,
+        "active_owner_rows": 0,
+        "private_households": 1,
+        "own_pending_requests": 1
+      },
+      {
+        "alias": "reviewer",
+        "active": true,
+        "exists": true,
+        "sessions": 0,
+        "confirmed": true,
+        "registry_rows": 1,
+        "verified_totp": 1,
+        "never_signed_in": false,
+        "own_memberships": 1,
+        "private_profiles": 1,
+        "active_owner_rows": 1,
+        "private_households": 1,
+        "own_pending_requests": 1
+      }
+    ],
+    "checked_at_utc": "2026-12-12T02:28:28.173684+00:00",
+    "schema_version": 1,
+    "release_controls": {
+      "grace": false,
+      "billing": false,
+      "purchase_binding": false,
+      "feature_enforcement": false
+    }
+  },
+  "catalog": {
+    "foreignKeys": [
+      {
+        "name": "identities_user_id_fkey",
+        "table": "auth.identities",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "mfa_factors_user_id_fkey",
+        "table": "auth.mfa_factors",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "mfa_recovery_code_sets_user_id_fkey",
+        "table": "auth.mfa_recovery_code_sets",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "oauth_authorizations_user_id_fkey",
+        "table": "auth.oauth_authorizations",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "oauth_consents_user_id_fkey",
+        "table": "auth.oauth_consents",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "one_time_tokens_user_id_fkey",
+        "table": "auth.one_time_tokens",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "scim_users_user_id_fkey",
+        "table": "auth.scim_users",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "sessions_user_id_fkey",
+        "table": "auth.sessions",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "webauthn_challenges_user_id_fkey",
+        "table": "auth.webauthn_challenges",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "webauthn_credentials_user_id_fkey",
+        "table": "auth.webauthn_credentials",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "adult_review_audit_account_id_fkey",
+        "table": "billing_candidate.adult_review_audit",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (account_id) REFERENCES profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "adult_review_audit_membership_id_fkey",
+        "table": "billing_candidate.adult_review_audit",
+        "target": "family_account_memberships",
+        "definition": "FOREIGN KEY (membership_id) REFERENCES family_account_memberships(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "adult_review_audit_reviewer_id_fkey",
+        "table": "billing_candidate.adult_review_audit",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (reviewer_id) REFERENCES profiles(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "adult_review_requests_account_id_fkey",
+        "table": "billing_candidate.adult_review_requests",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (account_id) REFERENCES profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "adult_review_requests_membership_id_fkey",
+        "table": "billing_candidate.adult_review_requests",
+        "target": "family_account_memberships",
+        "definition": "FOREIGN KEY (membership_id) REFERENCES family_account_memberships(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "adult_review_requests_reviewer_id_fkey",
+        "table": "billing_candidate.adult_review_requests",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (reviewer_id) REFERENCES profiles(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "daily_usage_account_id_fkey",
+        "table": "billing_candidate.daily_usage",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_adult_eligibility_account_id_fkey",
+        "table": "billing_candidate.family_adult_eligibility",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (account_id) REFERENCES profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_adult_eligibility_membership_id_fkey",
+        "table": "billing_candidate.family_adult_eligibility",
+        "target": "family_account_memberships",
+        "definition": "FOREIGN KEY (membership_id) REFERENCES family_account_memberships(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_seats_purchaser_id_fkey",
+        "table": "billing_candidate.family_seats",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (purchaser_id) REFERENCES profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_seats_recipient_id_fkey",
+        "table": "billing_candidate.family_seats",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (recipient_id) REFERENCES profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_account_memberships_family_profile_id_fkey",
+        "table": "family_account_memberships",
+        "target": "family_profiles",
+        "definition": "FOREIGN KEY (family_profile_id) REFERENCES family_profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_account_memberships_invited_by_profile_id_fkey",
+        "table": "family_account_memberships",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (invited_by_profile_id) REFERENCES profiles(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "family_account_memberships_profile_id_fkey",
+        "table": "family_account_memberships",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_invitations_accepted_by_profile_id_fkey",
+        "table": "family_invitations",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (accepted_by_profile_id) REFERENCES profiles(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "family_invitations_created_by_profile_id_fkey",
+        "table": "family_invitations",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (created_by_profile_id) REFERENCES profiles(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "family_invitations_family_profile_id_fkey",
+        "table": "family_invitations",
+        "target": "family_profiles",
+        "definition": "FOREIGN KEY (family_profile_id) REFERENCES family_profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_members_family_profile_id_fkey",
+        "table": "family_members",
+        "target": "family_profiles",
+        "definition": "FOREIGN KEY (family_profile_id) REFERENCES family_profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "family_profiles_profile_id_fkey",
+        "table": "family_profiles",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE RESTRICT"
+      },
+      {
+        "name": "family_walks_family_profile_id_fkey",
+        "table": "family_walks",
+        "target": "family_profiles",
+        "definition": "FOREIGN KEY (family_profile_id) REFERENCES family_profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "app_admins_profile_id_fkey",
+        "table": "private.app_admins",
+        "target": "profiles",
+        "definition": "FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "profiles_id_auth_users_fkey",
+        "table": "profiles",
+        "target": "auth.users",
+        "definition": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      }
+    ],
+    "checkedAtUtc": "2026-12-12T02:28:54.625132+00:00",
+    "userTriggers": [],
+    "storageObjects": 0,
+    "fixtureStorageObjects": 0
+  },
+  "dependentData": {
+    "seats": 0,
+    "daily_usage": 0,
+    "eligibility": 0,
+    "checkedAtUtc": "2026-12-12T02:34:12.651635+00:00",
+    "family_walks": 0,
+    "review_audits": 0,
+    "family_members": 0,
+    "storage_objects": 0,
+    "family_invitations": 0,
+    "application_rewrite_rules": 0,
+    "refresh_tokens_not_confirmed_revoked": 0
+  },
+  "readOnlyPreconditions": {
+    "scope": "read_only_a14_cleanup_preconditions",
+    "checkedAtUtc": "2026-12-12T02:36:33.317616+00:00",
+    "auth_rows_to_delete": 0,
+    "profile_rows_to_delete": 0,
+    "hosted_cleanup_executed": false,
+    "all_preconditions_matched": true,
+    "expected_application_rows": 7
+  },
+  "validation": {
+    "runtime": "Node 22.24.0",
+    "tests": {
+      "cleanup": 41,
+      "fixture": 4,
+      "a14Runner": 34,
+      "expiry": 54,
+      "releaseHostIntegration": 14,
+      "total": 147,
+      "passed": 147,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0
+    },
+    "nodeSyntaxCheck": "passed",
+    "sourceTableDefinitionsUsed": true,
+    "fullApplicationTypecheckAndLint": "not_repeated_no_application_changes",
+    "liveCleanup": "NOT_RUN",
+    "localCommitVariant": "passed",
+    "localRollbackDefault": "passed",
+    "initialHarnessIssue": "grace_config required days and paid_only; fixed by using repository source seed statements",
+    "targetedNodeEslint": {
+      "rules": "@eslint/js recommended with Node globals, explicit .mjs configuration",
+      "errors": 0,
+      "warnings": 0
+    },
+    "testLog": "tests/subscriptions/evidence/A14-CLEANUP-OFFLINE-TESTS.txt",
+    "testCommand": "npx --offline --package=node@22 node --test --test-reporter=spec --test-concurrency=1 scripts/test-staging-a14-cleanup.mjs scripts/test-staging-a14-fixtures.mjs scripts/test-staging-a14-ci.mjs scripts/test-staging-expired-token-ci.mjs tests/subscriptions/release-host-integration.test.mjs",
+    "durationMs": 75436.953057
+  },
+  "guardFindings": {
+    "refreshRevocationUnknownFailsClosed": true,
+    "householdStudyContentBlocksDeletion": true,
+    "foreignKeyEdgesMatched": 22,
+    "unexpectedTriggersOrRulesBlock": true,
+    "strictRowCountsAndAtomicRollback": true,
+    "defaultTransaction": "ROLLBACK",
+    "explicitReviewContextRequired": true,
+    "reviewContextMaxAgeMinutes": 15,
+    "statementTimeoutSeconds": 15,
+    "lockTimeoutSeconds": 3,
+    "targetContextIsNotIndependentProjectProof": true
+  },
+  "providerSupport": {
+    "ticket": "SU-592932",
+    "acknowledgementSentAtUtc": "2026-12-12T01:03:21Z",
+    "messageType": "automatic_acknowledgement",
+    "diagnosticResponseSeen": false,
+    "newMessagesSent": 0
+  },
+  "disposition": {
+    "a14NegativeBoundaries": "PASS",
+    "a14OperationalClosure": "CLEANUP_PENDING",
+    "a03": "BLOCKED_AWAITING_PROVIDER_DIAGNOSTIC",
+    "fullStageAQualified": false,
+    "productionReleaseReady": false,
+    "cleanupVerified": false,
+    "hostedDeletionsPerformed": false,
+    "authUsersDeleted": false,
+    "secretsDeleted": false,
+    "additionalWorkflowsLaunched": false
+  },
+  "nextAction": "Owner approval for the exact seven-row application fixture transaction, followed by owner-controlled Auth account and secret cleanup and independent verification.",
+  "reviewedParentCommit": "2cbcd444a593b3a184a50dcea5286a8625b33d8d",
+  "fileIntegrity": {
+    "tests/subscriptions/staging-a14-cleanup.sql": {
+      "bytes": 14558,
+      "sha256": "1f1eea027bf65e9803693b1080b8e66d143544472ee7030b12ab2b2fc58c9c2b"
+    },
+    "scripts/test-staging-a14-cleanup.mjs": {
+      "bytes": 12657,
+      "sha256": "9599b0a227bad71ab87b94fdeeaf066f3517eac196578e9b63244b1fa0b651f8"
+    },
+    "tests/subscriptions/evidence/A14-CLEANUP-PREFLIGHT.sql": {
+      "bytes": 10766,
+      "sha256": "e1bb97d5ab0c0ada06177eca785d96c8a26c54091f7376a7712e6229d6e04771"
+    },
+    "tests/subscriptions/evidence/A14-CLEANUP-OFFLINE-TESTS.txt": {
+      "bytes": 13790,
+      "sha256": "3f0a33154d653ee35dbc261ceddab100f7ed0cc0e50c2d552958019228fbb420"
+    }
+  },
+  "synchronizationPreconditions": {
+    "targetBranch": "codex/staging-v2-security",
+    "targetBranchOpenPullRequests": 0,
+    "openPullRequestCheck": "GitHub REST read-only connector",
+    "auditedRefs": [
+      {
+        "ref": "origin/codex/staging-v2-security",
+        "sha": "2cbcd444a593b3a184a50dcea5286a8625b33d8d",
+        "workflows": 19,
+        "events": {
+          "push": 19,
+          "workflow_dispatch": 15,
+          "pull_request": 1
+        },
+        "matchingPushWorkflows": []
+      },
+      {
+        "ref": "origin/codex/ios-subscription-release-integration",
+        "sha": "f62f596f3a9a198309e7d545ea69c907ec4cebc7",
+        "workflows": 19,
+        "events": {
+          "push": 19,
+          "workflow_dispatch": 15,
+          "pull_request": 1
+        },
+        "matchingPushWorkflows": []
+      },
+      {
+        "ref": "origin/main",
+        "sha": "9ea0da0aef120d82c5c5bc82d32981506206c7f3",
+        "workflows": 11,
+        "events": {
+          "push": 11,
+          "workflow_dispatch": 8,
+          "pull_request": 1
+        },
+        "matchingPushWorkflows": []
+      }
+    ],
+    "workflowFilesModified": false,
+    "mainOrIntegrationMutationAllowed": false
+  }
+}
