@@ -1,0 +1,12 @@
+{
+  "status": "APPROVED_ENCRYPTED_TRANSFER_PUBLISHED",
+  "approvedLocalCommit": "bfd5c27c6b56c8c22bf3c8e7881a3551fb57a7e6",
+  "publishedCommit": "78ab15acbce99e74df6920939bd87e0b275b605a",
+  "approvedTree": "0e7bf4e80d37e54fcd84bbc3d21e5be2fa3b2ddf",
+  "publishedTreeMatched": true,
+  "ciphertextGitBlob": "2e8baeaecf280e8a79809fb06665e41afd213e5f",
+  "ciphertextSha256": "5ab62be0eb538d5c81ea10c43c00679e5364932be9172027f5d14074b899b930",
+  "keyPublished": false,
+  "appleUploads": 0,
+  "ownerAssignments": 0
+}

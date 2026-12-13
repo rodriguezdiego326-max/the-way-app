@@ -1,0 +1,13 @@
+{
+  "status": "ONE_APPROVED_DELIVERY_RUN_ACCEPTED",
+  "runId": "6b1de679dbc5e11544797857",
+  "url": "https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1de679dbc5e11544797857",
+  "workflow": "solapath-staging-305-owner-delivery",
+  "commit": "78ab15acbce99e74df6920939bd87e0b275b605a",
+  "approvedLocalCommit": "bfd5c27c6b56c8c22bf3c8e7881a3551fb57a7e6",
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "buildNumber": 305,
+  "runsStarted": 1,
+  "newSignedBuilds": 0,
+  "deliveryVerified": false
+}

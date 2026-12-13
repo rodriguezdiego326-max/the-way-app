@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "status": "OWNER_ONLY_TESTFLIGHT_RECEIPTS_VERIFIED",
+  "buildNumber": 305,
+  "buildId": "7c6d5a32-cf27-418b-a1da-1834a43e766a",
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "deliveryCommit": "78ab15acbce99e74df6920939bd87e0b275b605a",
+  "approvedLocalCommit": "bfd5c27c6b56c8c22bf3c8e7881a3551fb57a7e6",
+  "approvedTree": "0e7bf4e80d37e54fcd84bbc3d21e5be2fa3b2ddf",
+  "treeVerified": true,
+  "inspectionRun": "6b1de5f9dbc5e1154479782f",
+  "deliveryRun": "6b1de679dbc5e11544797857",
+  "deliveryDuration": "4m40s",
+  "completedAt": "2026-12-13T00:32:22.925Z",
+  "offlineChecksPassed": 25,
+  "inspectionCiChecksPassed": 25,
+  "deliveryCiChecksPassed": 25,
+  "distinctDeliveryChecks": 25,
+  "temporaryAppleReadRetryObserved": true,
+  "readRetryCause": "not retained in sanitized log",
+  "appleUploads": 1,
+  "ownerAssignments": 1,
+  "newSignedBuilds": 0,
+  "ownerCount": 1,
+  "automaticDistribution": false,
+  "individualTesters": 0,
+  "deviceInstalled": "not yet confirmed",
+  "deviceQualified": false,
+  "releaseReady": false,
+  "artifactSha256": {
+    "inspectionArchive": "09df9e75e848c22a93e47fefa59f828039dce8b585142e30cede78ba9b5d20ca",
+    "deliveryArchive": "16e4fb57efb588880c8fcc9aff1f8e90a672bf161a08f8744aab9ad3c7b4eb2b"
+  },
+  "receiptSha256": {
+    "delivery.json": "c53c2aa35b06f8132c1cd29bd7e7e1a9abc879ae6736c5bfccfc8a9c161636ae",
+    "preflight.json": "02bef9f51f83ccebf220a902581da57fc9ac23f44adedbe4a7c8c0057013ef8d",
+    "progress.json": "550f9036b9ab3571f8c8275fa7b3103e6f7f216bed1e0a18144b74accaebb8c8",
+    "inspection.json": "81b0ee50173296fa0eaa04c66c1b37beb65798de8638522339579e4be9085dad"
+  },
+  "temporaryControllerFilesRemoved": [
+    "scripts/deliver-staging-305.mjs",
+    "scripts/test-deliver-staging-305.mjs",
+    "scripts/verify-staging-305-artifact.py",
+    "scripts/staging-apple-api-auth.mjs",
+    "tests/subscriptions/encrypted-artifacts/Build305.ipa.enc"
+  ],
+  "existingCodemagicConfigurationRestored": true,
+  "localTransferKeyFilesRemoved": true,
+  "ciphertextRemainsInApprovedGitHistory": true
+}
