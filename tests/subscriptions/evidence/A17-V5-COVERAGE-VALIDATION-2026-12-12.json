@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS_ENGINEERING_REVIEW_VALIDATION",
+  "testFiles": [
+    "scripts/test-a17-v5-review.mjs",
+    "scripts/test-a17-coverage.mjs",
+    "scripts/test-privacy-data-inventory.mjs"
+  ],
+  "tests": 99,
+  "passed": 99,
+  "failed": 0,
+  "skipped": 0,
+  "cancelled": 0,
+  "todo": 0,
+  "lint": "PASS_CHANGED_JAVASCRIPT",
+  "whitespace": "PASS",
+  "normalReviewExitCode": 0,
+  "strictCompletionExitCode": 1,
+  "strictCompletionReason": "Full A17 intentionally remains open for implementation, provider evidence and approvals",
+  "newHostedTests": 0,
+  "newBuilds": 0,
+  "metadataReadOnly": true,
+  "dataMutations": 0,
+  "automaticPurgeEnabled": false,
+  "fullA17Pass": false,
+  "releaseReady": false
+}

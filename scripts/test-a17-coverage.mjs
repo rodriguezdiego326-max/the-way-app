@@ -175,13 +175,15 @@ test('push contract cannot add tokens or drift from its independent field review
  const review=json('tests/subscriptions/staging-export/push/projection-contract.json');review.excludedFields=[];
  assert.throws(()=>currentContract(p=>p.endsWith('push/projection-contract.json')?JSON.stringify(review):read(p)),/coverage_push_exclusions_missing/);
 });
-test('retained v4 and physical evidence remove only their scoped blockers',()=>{
+test('v4 evidence does not inherit the changed v5 native source or close full-account gates',()=>{
  const report=buildCurrentCoverage(catalog,policy,ledger),q=report.retainedQualification;
- assert.equal(q.status,'RETAINED_SCOPED_EVIDENCE_RECOGNIZED');
- assert.equal(q.v4FunctionalEvidenceRecognized,true);assert.equal(q.physicalCacheMilestoneComplete,true);
+ // Build 308 changed App/transport/package inputs. Preserve the historical
+ // manifest and rejection; the separate v5 verifier recognizes its own receipt.
+ assert.equal(q.status,'RETAINED_EVIDENCE_PARTIALLY_UNVERIFIED');
+ assert.equal(q.v4FunctionalEvidenceRecognized,true);assert.equal(q.physicalCacheMilestoneComplete,false);
+ assert.deepEqual(q.issues,['physicalCache_evidence_or_source_changed']);
  assert.equal(q.functional.hostedChecks,26);assert.equal(q.functional.independentlyMatchedReturnedFiles,5);
- assert.equal(q.physicalCache.postFinishNativeFilesystemIndependentlyInspected,false);
- assert.equal(report.completionBlockers.includes('physical_iphone_cache_inspection'),false);
+ assert.equal(report.completionBlockers.includes('physical_iphone_cache_inspection'),true);
  assert.equal(report.completionBlockers.includes('v4_functional_qualification_evidence'),false);
  assert.ok(report.completionBlockers.includes('external_processor_inventory'));
  assert.ok(report.completionBlockers.includes('full_account_hosted_and_device_qualification'));

@@ -1,0 +1,1316 @@
+{
+  "schemaVersion": 5,
+  "status": "ENGINEERING_REVIEW_COMPLETE_IMPLEMENTATION_AND_APPROVAL_OPEN",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "catalogObservedAtUtc": "2026-12-13T05:23:23.518523+00:00",
+  "counts": {
+    "inventoriedRelations": 182,
+    "sourceFiles": 537,
+    "hostedRelations": 73,
+    "exportCategories": 62,
+    "allowedFields": 488,
+    "billingRelationsPreviouslyReviewed": 14,
+    "remainingRelationsReviewed": 89,
+    "reviewedRelationsHosted": 6,
+    "unreviewedRemainingRelations": 0,
+    "requester_projection": 45,
+    "restricted_subject_summary": 22,
+    "subject_resolution_required": 8,
+    "operational_exclusion": 14,
+    "remainingSubjectImplementationRelations": 75,
+    "referenceAttributionReviewed": 14,
+    "contributorResolutionActions": 4,
+    "nonRelationalStoresReviewed": 6,
+    "retentionProposals": 15,
+    "retentionApprovalsOpen": 15
+  },
+  "currentCatalogChecks": "PASS_METADATA_ONLY",
+  "retainedQualification": {
+    "status": "RETAINED_BOUNDED_V5_EVIDENCE_RECOGNIZED",
+    "sourceCommit": "93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66",
+    "manifestSha256": "2f8040748e1737136ed97fb896070514e91f99adfe4eadc50b2626025d630d5e",
+    "hostedChecks": 23,
+    "exportFiles": 3,
+    "controlledCacheObservations": 2,
+    "build": 308,
+    "ownerOnlyDeliveryRecognized": true,
+    "historicalFinalSessionObservation": {
+      "checked_at_utc": "2026-12-13 05:13:39.66113+00",
+      "users": 3,
+      "sessions": 0,
+      "refresh_token_rows": 0,
+      "mfa_factors": 0
+    },
+    "newHostedRuns": 0,
+    "newDeviceRuns": 0,
+    "cryptographicDeviceAttestation": false,
+    "fullA17Pass": false,
+    "releaseReady": false
+  },
+  "exportCategories": [
+    {
+      "category": "profile",
+      "relation": "profiles",
+      "fields": [
+        "display_name",
+        "life_stage",
+        "season",
+        "preferred_translation",
+        "theological_depth",
+        "learning_style",
+        "available_time_minutes",
+        "bible_familiarity",
+        "theological_familiarity",
+        "reformed_familiarity",
+        "memory_enabled",
+        "onboarding_completed",
+        "current_study",
+        "ai_processing_consent",
+        "ai_processing_consent_at",
+        "ai_processing_consent_version",
+        "app_language",
+        "guide_completed_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "memories",
+      "relation": "memories",
+      "fields": [
+        "id",
+        "category",
+        "content",
+        "source",
+        "active",
+        "user_confirmed",
+        "sensitivity",
+        "expiration",
+        "confidence",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "prayers",
+      "relation": "prayers",
+      "fields": [
+        "id",
+        "title",
+        "description",
+        "related_scripture",
+        "status",
+        "started_at",
+        "closed_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "walk_reflections",
+      "relation": "walk_reflections",
+      "fields": [
+        "id",
+        "walk_id",
+        "body",
+        "input_mode",
+        "created_at",
+        "ai_response"
+      ]
+    },
+    {
+      "category": "ask_conversations",
+      "relation": "ask_conversations",
+      "fields": [
+        "id",
+        "title",
+        "language",
+        "created_at",
+        "updated_at",
+        "archived_at"
+      ]
+    },
+    {
+      "category": "ask_messages",
+      "relation": "ask_messages",
+      "fields": [
+        "id",
+        "conversation_id",
+        "role",
+        "body",
+        "created_at",
+        "response_language",
+        "structured_payload"
+      ]
+    },
+    {
+      "category": "family_profiles",
+      "relation": "family_profiles",
+      "fields": [
+        "id",
+        "family_name",
+        "current_study",
+        "memory_enabled",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "family_members",
+      "relation": "family_members",
+      "fields": [
+        "id",
+        "family_profile_id",
+        "nickname",
+        "age_range",
+        "relationship",
+        "learning_preferences",
+        "discussion_level",
+        "current_topics",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "family_walks",
+      "relation": "family_walks",
+      "fields": [
+        "id",
+        "family_profile_id",
+        "topic",
+        "passage_reference",
+        "reading_instruction",
+        "parent_prep",
+        "main_truth",
+        "biblical_context",
+        "reformed_foundation",
+        "words_children_may_ask",
+        "common_misunderstanding",
+        "one_thing_to_emphasize",
+        "age_questions",
+        "application",
+        "prayer_guide",
+        "estimated_minutes",
+        "status",
+        "started_at",
+        "finished_at",
+        "created_at"
+      ]
+    },
+    {
+      "category": "family_prayers",
+      "relation": "family_prayers",
+      "fields": [
+        "id",
+        "family_profile_id",
+        "title",
+        "description",
+        "related_scripture",
+        "status",
+        "started_at",
+        "closed_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "reach_people",
+      "relation": "reach_people",
+      "fields": [
+        "id",
+        "nickname",
+        "relationship",
+        "spiritual_context",
+        "prayer_notes",
+        "related_scripture",
+        "active",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "reach_conversations",
+      "relation": "reach_conversations",
+      "fields": [
+        "id",
+        "reach_person_id",
+        "conversation_date",
+        "main_topic",
+        "questions_asked",
+        "user_reflection",
+        "possible_followup",
+        "prayer",
+        "created_at"
+      ]
+    },
+    {
+      "category": "sermon_notes",
+      "relation": "sermon_notes",
+      "fields": [
+        "id",
+        "sermon_id",
+        "notes",
+        "main_point",
+        "questions",
+        "application",
+        "prayer",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "legacy_events",
+      "relation": "legacy_events",
+      "fields": [
+        "id",
+        "event_type",
+        "title",
+        "event_date",
+        "source_type",
+        "summary",
+        "user_text",
+        "ai_summary",
+        "scripture_references",
+        "prayer_id",
+        "life_season_id",
+        "family_member_reference",
+        "church_reference",
+        "visibility",
+        "share_status",
+        "user_verified",
+        "in_vault",
+        "archived",
+        "deleted_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "legacy_life_seasons",
+      "relation": "legacy_life_seasons",
+      "fields": [
+        "id",
+        "title",
+        "description",
+        "start_date",
+        "end_date",
+        "scripture",
+        "prayer",
+        "what_im_learning",
+        "people_involved",
+        "season_reflection",
+        "archived",
+        "deleted_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "legacy_letters",
+      "relation": "legacy_letters",
+      "fields": [
+        "id",
+        "letter_type",
+        "recipient_label",
+        "body",
+        "ai_organized_body",
+        "scripture_reference",
+        "target_date",
+        "visibility",
+        "archived",
+        "deleted_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "legacy_milestones",
+      "relation": "legacy_milestones",
+      "fields": [
+        "id",
+        "milestone_type",
+        "title",
+        "milestone_date",
+        "church_name",
+        "pastor_name",
+        "scripture",
+        "reflection",
+        "in_vault",
+        "archived",
+        "deleted_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "legacy_testimony",
+      "relation": "legacy_testimony",
+      "fields": [
+        "id",
+        "before_christ",
+        "how_i_came_to_understand",
+        "repentance_and_faith",
+        "how_christ_changed_my_life",
+        "what_im_still_learning",
+        "scripture_that_matters",
+        "ai_organized_version",
+        "deleted_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "legacy_scripture_refs",
+      "relation": "legacy_scripture_refs",
+      "fields": [
+        "id",
+        "passage_reference",
+        "book",
+        "date_marked",
+        "life_season_id",
+        "why_it_mattered",
+        "user_reflection",
+        "related_prayer_id",
+        "related_sermon_id",
+        "related_family_walk_id",
+        "in_vault",
+        "archived",
+        "deleted_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "legacy_year_reviews",
+      "relation": "legacy_year_reviews",
+      "fields": [
+        "id",
+        "year",
+        "scripture_summary",
+        "prayer_summary",
+        "seasons_summary",
+        "family_summary",
+        "church_summary",
+        "growth_summary",
+        "faithfulness_summary",
+        "looking_ahead",
+        "ai_year_summary",
+        "records_used",
+        "deleted_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "activity_notifications",
+      "relation": "activity_notifications",
+      "fields": [
+        "id",
+        "event_type",
+        "source_kind",
+        "read_at",
+        "created_at"
+      ]
+    },
+    {
+      "category": "activity_preferences",
+      "relation": "activity_preferences",
+      "fields": [
+        "family_activity",
+        "circle_activity",
+        "prayer_activity",
+        "encouragement_activity",
+        "sermon_activity",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "beta_feedback",
+      "relation": "beta_feedback",
+      "fields": [
+        "id",
+        "feedback_type",
+        "description",
+        "screen_context",
+        "include_history",
+        "status",
+        "created_at"
+      ]
+    },
+    {
+      "category": "bible_bookmarks",
+      "relation": "bible_bookmarks",
+      "fields": [
+        "id",
+        "translation",
+        "book",
+        "chapter",
+        "verse_start",
+        "verse_end",
+        "label",
+        "created_at"
+      ]
+    },
+    {
+      "category": "bible_chapter_notes",
+      "relation": "bible_chapter_notes",
+      "fields": [
+        "id",
+        "translation",
+        "book",
+        "chapter",
+        "theme",
+        "key_people",
+        "repeated_words",
+        "commands",
+        "promises",
+        "questions",
+        "observations",
+        "application",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "bible_highlights",
+      "relation": "bible_highlights",
+      "fields": [
+        "id",
+        "translation",
+        "book",
+        "chapter",
+        "verse_start",
+        "verse_end",
+        "color_key",
+        "selected_text",
+        "token_start",
+        "token_end",
+        "start_offset",
+        "end_offset",
+        "created_at"
+      ]
+    },
+    {
+      "category": "bible_keywords",
+      "relation": "bible_keywords",
+      "fields": [
+        "id",
+        "name",
+        "color_key",
+        "mark_style",
+        "symbol",
+        "description",
+        "created_at"
+      ]
+    },
+    {
+      "category": "bible_keyword_marks",
+      "relation": "bible_keyword_marks",
+      "fields": [
+        "id",
+        "keyword_id",
+        "translation",
+        "book",
+        "chapter",
+        "verse",
+        "start_offset",
+        "end_offset",
+        "selected_text",
+        "token_start",
+        "token_end",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "bible_notes",
+      "relation": "bible_notes",
+      "fields": [
+        "id",
+        "translation",
+        "book",
+        "chapter",
+        "verse_start",
+        "verse_end",
+        "note_type",
+        "title",
+        "content",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "bible_reading_history",
+      "relation": "bible_reading_history",
+      "fields": [
+        "id",
+        "translation",
+        "book",
+        "chapter",
+        "verse",
+        "scroll_position",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "catechism_progress",
+      "relation": "catechism_progress",
+      "fields": [
+        "id",
+        "family_profile_id",
+        "catechism_type",
+        "question_number",
+        "question",
+        "answer",
+        "scripture_basis",
+        "explanation",
+        "discussion_question",
+        "family_application",
+        "prayer",
+        "completed",
+        "completed_at",
+        "created_at"
+      ]
+    },
+    {
+      "category": "conversation_practice",
+      "relation": "conversation_practice",
+      "fields": [
+        "id",
+        "scenario",
+        "objection",
+        "user_response",
+        "coaching",
+        "created_at"
+      ]
+    },
+    {
+      "category": "current_studies",
+      "relation": "current_studies",
+      "fields": [
+        "id",
+        "study_name",
+        "created_at"
+      ]
+    },
+    {
+      "category": "daily_checkins",
+      "relation": "daily_checkins",
+      "fields": [
+        "id",
+        "mood",
+        "context_text",
+        "remember_context",
+        "created_at"
+      ]
+    },
+    {
+      "category": "growth_areas",
+      "relation": "growth_areas",
+      "fields": [
+        "id",
+        "area",
+        "created_at"
+      ]
+    },
+    {
+      "category": "legacy_designated_persons",
+      "relation": "legacy_designated_persons",
+      "fields": [
+        "id",
+        "person_label",
+        "person_email",
+        "relationship",
+        "selected_record_ids",
+        "conditions",
+        "status",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "life_areas",
+      "relation": "life_areas",
+      "fields": [
+        "id",
+        "area",
+        "created_at"
+      ]
+    },
+    {
+      "category": "life_stages",
+      "relation": "life_stages",
+      "fields": [
+        "id",
+        "stage",
+        "created_at"
+      ]
+    },
+    {
+      "category": "notification_preferences",
+      "relation": "notification_preferences",
+      "fields": [
+        "id",
+        "together_notifications",
+        "church_notifications",
+        "quiet_hours_start",
+        "quiet_hours_end",
+        "sunday_mode",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "prayer_sessions",
+      "relation": "prayer_sessions",
+      "fields": [
+        "id",
+        "prayer_id",
+        "prayed_at",
+        "created_at"
+      ]
+    },
+    {
+      "category": "prayer_updates",
+      "relation": "prayer_updates",
+      "fields": [
+        "id",
+        "prayer_id",
+        "body",
+        "update_type",
+        "created_at"
+      ]
+    },
+    {
+      "category": "prodigal_journey",
+      "relation": "prodigal_journey",
+      "fields": [
+        "id",
+        "nickname",
+        "relationship",
+        "current_situation",
+        "past_conversations",
+        "related_scripture",
+        "reflection",
+        "active",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "prodigal_updates",
+      "relation": "prodigal_updates",
+      "fields": [
+        "id",
+        "prodigal_id",
+        "body",
+        "created_at"
+      ]
+    },
+    {
+      "category": "push_preferences",
+      "relation": "push_preferences",
+      "fields": [
+        "push_enabled",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "reach_prayer_updates",
+      "relation": "reach_prayer_updates",
+      "fields": [
+        "id",
+        "reach_person_id",
+        "body",
+        "created_at"
+      ]
+    },
+    {
+      "category": "sermon_transcripts",
+      "relation": "sermon_transcripts",
+      "fields": [
+        "id",
+        "recording_id",
+        "status",
+        "transcript",
+        "part_count",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "sermon_transcript_parts",
+      "relation": "sermon_transcript_parts",
+      "fields": [
+        "id",
+        "recording_id",
+        "part_index",
+        "text",
+        "created_at"
+      ]
+    },
+    {
+      "category": "walks",
+      "relation": "walks",
+      "fields": [
+        "id",
+        "passage_reference",
+        "reading_objective",
+        "observation_prompt",
+        "estimated_minutes",
+        "status",
+        "started_at",
+        "finished_at",
+        "created_at",
+        "walk_date"
+      ]
+    },
+    {
+      "category": "push_devices",
+      "relation": "push_devices",
+      "fields": [
+        "platform",
+        "environment",
+        "enabled",
+        "app_build",
+        "created_at",
+        "updated_at",
+        "last_registered_at",
+        "invalidated_at"
+      ]
+    },
+    {
+      "category": "push_deliveries",
+      "relation": "push_deliveries",
+      "fields": [
+        "status",
+        "attempt_count",
+        "last_attempt_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "category": "billing_adult_review_requests",
+      "relation": "billing_candidate.adult_review_requests",
+      "fields": [
+        "requested_at",
+        "state",
+        "reviewed_at"
+      ]
+    },
+    {
+      "category": "billing_adult_review_audit",
+      "relation": "billing_candidate.adult_review_audit",
+      "fields": [
+        "action",
+        "recorded_at"
+      ]
+    },
+    {
+      "category": "billing_adult_eligibility",
+      "relation": "billing_candidate.family_adult_eligibility",
+      "fields": [
+        "verified_at",
+        "expires_at"
+      ]
+    },
+    {
+      "category": "billing_daily_usage",
+      "relation": "billing_candidate.daily_usage",
+      "fields": [
+        "day_utc",
+        "feature",
+        "used"
+      ]
+    },
+    {
+      "category": "billing_family_seats",
+      "relation": "billing_candidate.family_seats",
+      "fields": [
+        "participant_role",
+        "state",
+        "created_at",
+        "expires_at",
+        "accepted_at",
+        "revoked_at"
+      ]
+    },
+    {
+      "category": "billing_purchase_lineages",
+      "relation": "billing_candidate.lineages",
+      "fields": [
+        "original_transaction_id"
+      ]
+    },
+    {
+      "category": "billing_transaction_ownership",
+      "relation": "billing_candidate.transaction_owners",
+      "fields": [
+        "original_transaction_id",
+        "transaction_id"
+      ]
+    },
+    {
+      "category": "billing_observations",
+      "relation": "billing_candidate.observations",
+      "fields": [
+        "original_transaction_id",
+        "transaction_id",
+        "observed_at",
+        "signed_at",
+        "product_id",
+        "apple_status",
+        "expires_at",
+        "eligible",
+        "environment"
+      ]
+    },
+    {
+      "category": "billing_grace_evidence",
+      "relation": "billing_candidate.grace_evidence",
+      "fields": [
+        "original_transaction_id",
+        "observed_at",
+        "renewal_signed_at",
+        "grace_expires_at",
+        "paid_renewal"
+      ]
+    },
+    {
+      "category": "billing_notifications",
+      "relation": "billing_candidate.notification_inbox",
+      "fields": [
+        "original_transaction_id",
+        "transaction_id",
+        "environment",
+        "notification_type",
+        "signed_at",
+        "received_at",
+        "state"
+      ]
+    },
+    {
+      "category": "billing_notification_reviews",
+      "relation": "billing_candidate.notification_review",
+      "fields": [
+        "original_transaction_id",
+        "transaction_id",
+        "reason",
+        "recorded_at"
+      ]
+    },
+    {
+      "category": "billing_refresh_jobs",
+      "relation": "billing_candidate.refresh_jobs",
+      "fields": [
+        "original_transaction_id",
+        "state"
+      ]
+    }
+  ],
+  "reviewIdentity": {
+    "tests/subscriptions/staging-export/remaining-relation-review-v5.json": "5e19f1a1c072f1608847eeb66cee33befb6722dbd53ba11ba15bcde523658a47",
+    "tests/subscriptions/staging-export/nonrelational-review-v5.json": "2d9d852fc561bf4d4ebee87ef9755a88b714eb0dfd953c91107dc4471ddf6fde",
+    "tests/subscriptions/staging-export/retention-proposals-v5.json": "bb15412354f37d8afc1c754ede6cf5d4a87bc264f853e1a34326e3ef1c146800",
+    "tests/subscriptions/evidence/A17-V5-COVERAGE-CATALOG-2026-12-12.json": "bc5de9877e47042cf9e5a531ab38214de6f67142364cd94c87328aef3060cd60",
+    "tests/subscriptions/staging-export/v5-reviewed-evidence.json": "2f8040748e1737136ed97fb896070514e91f99adfe4eadc50b2626025d630d5e"
+  },
+  "auditIdentity": {
+    "scripts/verify-a17-v5-review.mjs": "f752cb6a6c065f9ca5ed72a5dca8212ef01abc714dc11908418d41109d894fc0",
+    "scripts/test-a17-v5-review.mjs": "18891fe29bae09ef43035d9c3e9bd39cfc970883f75a642729d44bf9046e400a",
+    "scripts/test-a17-coverage.mjs": "a19b03202077d93382714069a5c5351f08775d239989b82f08300edc9c78c56f",
+    "scripts/privacy-data-inventory.mjs": "5a7016c11e932068db11c5636cd2248347e5979f4ce649914881f4aead3160fc"
+  },
+  "remainingImplementation": [
+    {
+      "relation": "private.app_admins",
+      "action": "requester_projection",
+      "hostedInV2": true
+    },
+    {
+      "relation": "private.apple_sandbox_transactions",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.church_admin_audit_log",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.church_audio_pairings",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.church_consolidation_audit",
+      "action": "subject_resolution_required",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.church_list_hidden",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.church_member_invitations",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.church_stream_sources",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.church_study_delete_audit",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_audit_events",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_branded_owner_attempts",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_branded_owner_control",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_campaign_plans",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_campaign_previews",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_drafts",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_email_enrollments",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_email_unsubscribe_tests",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_external_tests",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_in_app_pilot_receipts",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_in_app_publication_control",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_in_app_publication_previews",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_in_app_publications",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_in_app_receipts",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_owner_test_guard",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_preferences",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_push_rehearsals",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_push_reviews",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_reconciliation_reviews",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.communication_test_inbox",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.complimentary_access",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.complimentary_access_audit",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.founding_church_slots",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.onboarding_reminder_deliveries",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.onboarding_reminder_devices",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.onboarding_reminder_state",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.onboarding_reminder_test_accounts",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.push_dispatch_tickets",
+      "action": "subject_resolution_required",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.translation_connections",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.translation_observations",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.welcome_email_jobs",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "private.welcome_email_settings",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.accountability_relationships",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.ai_usage_log",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.audit_trail",
+      "action": "subject_resolution_required",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.church_admin_claims",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.church_group_memberships",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.church_groups",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.church_live_translation_settings",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.church_memberships",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.church_prayer_items",
+      "action": "subject_resolution_required",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.church_profiles",
+      "action": "requester_projection",
+      "hostedInV2": true
+    },
+    {
+      "relation": "public.church_studies",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.church_study_assignments",
+      "action": "subject_resolution_required",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.circle_check_ins",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.circle_invitations",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.circle_members",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.circle_sermon_discussions",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.circles",
+      "action": "requester_projection",
+      "hostedInV2": true
+    },
+    {
+      "relation": "public.encouragements",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.family_account_memberships",
+      "action": "requester_projection",
+      "hostedInV2": true
+    },
+    {
+      "relation": "public.family_invitations",
+      "action": "requester_projection",
+      "hostedInV2": true
+    },
+    {
+      "relation": "public.family_journey_progress",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.family_prayer_updates",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.family_sermon_discussions",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.group_discussions",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.prayer_acknowledgements",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.rate_limit_buckets",
+      "action": "restricted_subject_summary",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.retrieval_cache",
+      "action": "subject_resolution_required",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.retrieval_log",
+      "action": "subject_resolution_required",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.sermons",
+      "action": "requester_projection",
+      "hostedInV2": true
+    },
+    {
+      "relation": "public.shared_prayers",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.shared_reflections",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.shared_scripture_studies",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.theological_concern_reports",
+      "action": "requester_projection",
+      "hostedInV2": false
+    },
+    {
+      "relation": "public.theological_reviews",
+      "action": "subject_resolution_required",
+      "hostedInV2": false
+    }
+  ],
+  "completionBlockers": [
+    "75_relation_subject_responses_not_implemented_or_resolved",
+    "4_reference_contributor_resolution_actions",
+    "6_nonrelational_scopes_need_implementation_or_provider_evidence",
+    "15_retention_schedules_unapproved_and_disposal_unverified",
+    "production_scope_not_observed",
+    "full_account_hosted_and_device_qualification"
+  ],
+  "automaticPurgeEnabled": false,
+  "newHostedRuns": 0,
+  "newBuilds": 0,
+  "dataMutations": 0,
+  "fullA17Pass": false,
+  "releaseReady": false
+}

@@ -1,7 +1,11 @@
 # Billing privacy and retention — candidate decision record
 Status: provisional; not a published privacy policy or approved deletion schedule.
 
-## Billing review update — December 12, 2026
+## Current v5 review — December 12, 2026
+
+Build 308 now has bounded signed-package, owner-only delivery, hosted and phone evidence for 62 categories / 488 fields. The [current coverage review](A17-COVERAGE-AND-RETENTION.md) completes all remaining 89 relation dispositions, six store reviews and 15 concrete retention proposals. The [proposal register](staging-export/retention-proposals-v5.json) is not approved policy: purchase-ownership maximums and provider settings remain explicit decisions, and no new purge is enabled. Earlier v4/offline descriptions below are historical context, not current qualification status.
+
+## Historical billing review update — December 12, 2026 (before hosted/device qualification)
 The [offline billing candidate](staging-export/billing/README.md) now documents all 14 billing relation dispositions and implements 12 requester projections with 46 fields. The [retention/deletion map](staging-export/billing/RETENTION-DELETION-MAP.md) records actual cascade and queue behavior, preserved ownership records and missing disposal decisions. Its v5 collector and guarded installer are not hosted or device-qualified. The installed v4 inventory and all 15 open retention decisions below remain unchanged; no period, approval or purge job is inferred from this implementation.
 
 ## Current coverage and decision register — December 12, 2026
