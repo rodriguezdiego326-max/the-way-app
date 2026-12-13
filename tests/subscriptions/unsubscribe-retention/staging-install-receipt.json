@@ -1,0 +1,263 @@
+{
+  "targetProject": "axlfbhiedcrefyffmfvs",
+  "migrationName": "a17_disabled_retention_staging_integration",
+  "installSha256": "85e0967e778aea9c6d49941177eb61fec06a231a5440d6592bf696cf88852376",
+  "approved": true,
+  "applied": true,
+  "productionTouched": false,
+  "cleanupActivated": false,
+  "physicalRestoreVerified": false,
+  "operatorLoginCreated": false,
+  "postconditions": [
+    {
+      "check_name": "controls",
+      "result": {
+        "rows": 1,
+        "all_disabled": true
+      }
+    },
+    {
+      "check_name": "roles",
+      "result": [
+        {
+          "name": "retention_operator",
+          "login": false,
+          "bypassrls": false,
+          "superuser": false
+        },
+        {
+          "name": "retention_executor",
+          "login": false,
+          "bypassrls": false,
+          "superuser": false
+        }
+      ]
+    },
+    {
+      "check_name": "wrapper_owner",
+      "result": [
+        {
+          "name": "preview_batch",
+          "owner": "retention_executor",
+          "config": [
+            "search_path=pg_catalog"
+          ],
+          "definer": true
+        },
+        {
+          "name": "run_batch",
+          "owner": "retention_executor",
+          "config": [
+            "search_path=pg_catalog"
+          ],
+          "definer": true
+        }
+      ]
+    },
+    {
+      "check_name": "unsubscribe_execute",
+      "result": {
+        "anon": false,
+        "service_role": true,
+        "authenticated": false
+      }
+    },
+    {
+      "check_name": "new_table_rls",
+      "result": [
+        {
+          "rls": true,
+          "table": "communication_owner_test_guard",
+          "schema": "private"
+        },
+        {
+          "rls": true,
+          "table": "controls",
+          "schema": "unsubscribe_retention_candidate"
+        },
+        {
+          "rls": true,
+          "table": "holds",
+          "schema": "unsubscribe_retention_candidate"
+        },
+        {
+          "rls": true,
+          "table": "communication_branded_owner_attempts",
+          "schema": "private"
+        },
+        {
+          "rls": true,
+          "table": "communication_audit_events",
+          "schema": "private"
+        },
+        {
+          "rls": true,
+          "table": "communication_drafts",
+          "schema": "private"
+        }
+      ]
+    }
+  ],
+  "gateCheck": [
+    {
+      "result": "disabled_gate_rejected_empty_plan"
+    }
+  ],
+  "accessChecks": [
+    {
+      "check_name": "new_rows",
+      "result": {
+        "audit": 0,
+        "holds": 0,
+        "drafts": 0,
+        "guards": 0,
+        "attempts": 0
+      }
+    },
+    {
+      "check_name": "memberships",
+      "result": [
+        {
+          "set": false,
+          "role": "retention_operator",
+          "admin": true,
+          "member": "postgres",
+          "inherit": false
+        },
+        {
+          "set": false,
+          "role": "retention_executor",
+          "admin": false,
+          "member": "postgres",
+          "inherit": false
+        },
+        {
+          "set": false,
+          "role": "retention_executor",
+          "admin": true,
+          "member": "postgres",
+          "inherit": false
+        }
+      ]
+    },
+    {
+      "check_name": "app_table_access",
+      "result": [
+        {
+          "role": "anon",
+          "table": "private.communication_drafts",
+          "any_access": false
+        },
+        {
+          "role": "anon",
+          "table": "private.communication_branded_owner_attempts",
+          "any_access": false
+        },
+        {
+          "role": "anon",
+          "table": "private.communication_audit_events",
+          "any_access": false
+        },
+        {
+          "role": "anon",
+          "table": "private.communication_owner_test_guard",
+          "any_access": false
+        },
+        {
+          "role": "anon",
+          "table": "unsubscribe_retention_candidate.controls",
+          "any_access": false
+        },
+        {
+          "role": "anon",
+          "table": "unsubscribe_retention_candidate.holds",
+          "any_access": false
+        },
+        {
+          "role": "authenticated",
+          "table": "private.communication_drafts",
+          "any_access": false
+        },
+        {
+          "role": "authenticated",
+          "table": "private.communication_branded_owner_attempts",
+          "any_access": false
+        },
+        {
+          "role": "authenticated",
+          "table": "private.communication_audit_events",
+          "any_access": false
+        },
+        {
+          "role": "authenticated",
+          "table": "private.communication_owner_test_guard",
+          "any_access": false
+        },
+        {
+          "role": "authenticated",
+          "table": "unsubscribe_retention_candidate.controls",
+          "any_access": false
+        },
+        {
+          "role": "authenticated",
+          "table": "unsubscribe_retention_candidate.holds",
+          "any_access": false
+        },
+        {
+          "role": "service_role",
+          "table": "private.communication_drafts",
+          "any_access": false
+        },
+        {
+          "role": "service_role",
+          "table": "private.communication_branded_owner_attempts",
+          "any_access": false
+        },
+        {
+          "role": "service_role",
+          "table": "private.communication_audit_events",
+          "any_access": false
+        },
+        {
+          "role": "service_role",
+          "table": "private.communication_owner_test_guard",
+          "any_access": false
+        },
+        {
+          "role": "service_role",
+          "table": "unsubscribe_retention_candidate.controls",
+          "any_access": false
+        },
+        {
+          "role": "service_role",
+          "table": "unsubscribe_retention_candidate.holds",
+          "any_access": false
+        }
+      ]
+    },
+    {
+      "check_name": "triggers",
+      "result": [
+        {
+          "name": "communication_email_revoke_preference",
+          "definition": "CREATE TRIGGER communication_email_revoke_preference AFTER DELETE OR UPDATE OF opted_in ON private.communication_preferences FOR EACH ROW EXECUTE FUNCTION private.communication_email_revoke_preference()"
+        },
+        {
+          "name": "communication_audit_branded_tests",
+          "definition": "CREATE TRIGGER communication_audit_branded_tests AFTER INSERT OR UPDATE ON private.communication_branded_owner_attempts FOR EACH ROW EXECUTE FUNCTION private.communication_capture_audit()"
+        },
+        {
+          "name": "communication_owner_test_guard_branded",
+          "definition": "CREATE TRIGGER communication_owner_test_guard_branded AFTER INSERT OR UPDATE ON private.communication_branded_owner_attempts FOR EACH ROW EXECUTE FUNCTION private.communication_owner_test_guard_transition()"
+        }
+      ]
+    }
+  ],
+  "advisorSummary": {
+    "informationalNoPolicy": 27,
+    "authenticatedDefinerWarnings": 11,
+    "newUnsubscribeFunctionFlagged": false
+  },
+  "verifiedAt": "2026-12-13T20:30:43.554637+00:00",
+  "migrationVersion": "20261213202945"
+}
