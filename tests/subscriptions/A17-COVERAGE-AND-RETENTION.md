@@ -1,65 +1,80 @@
-# Current A-17 coverage and retention review
+# A-17 export coverage and retention — refreshed v4 audit
 
-Follow-up: [push export v4 staging qualification](A17-PUSH-STAGING-QUALIFICATION.md) passes installation verification and 26/26 genuine client checks for 50 categories. The owner reports Build 299 installed and all six functional device checks passed, with independently matched A/B/C files and zero remaining staging sessions or refresh-token rows; see [v4 native verification](A17-V4-NATIVE-QUALIFICATION.md). Build 305 subsequently completed the controlled physical-iPhone resume/relaunch cache observations, with a validated report and owner-confirmed Finish check; see [physical-cache verification](A17-PHYSICAL-CACHE-VERIFICATION.md). The observation and source ledger below preserve the earlier installed-v3 review at commit `5b7e249`; they are not a refreshed v4 audit or production coverage.
+The audit covers **50 export categories and 442 allowed top-level fields**. It recognizes the completed Build 305 controlled physical-cache milestone and preserves **103 relation-scope reviews and 15 open retention decisions**. Full A-17 and release readiness remain blocked.
 
-The retained v3 audit accounts for **48 export categories and 429 top-level allowed fields**. Version 4 implements 50 categories; its two push projections and current qualification evidence must be incorporated into a refreshed audit before new completion counts are asserted. The previous inventory counted only the 20 base categories and assumed every readable table had a table-wide SELECT grant. Version 3 adds 28 explicit projections; two preference tables use `profile_id` as their primary key, and the new tables intentionally use column grants.
+## Current observation
 
-`verify-a17-coverage.mjs` parses the real base allowlist and personal projection literals, checks the independently reviewed personal contract, and records the correct ownership, stable-key, parent and household scopes. It treats `family_account_memberships` as an access prerequisite, never as an exported roster. Historical version 1 inventory and schema tests retain their original 20-category meaning.
+The [v4 catalog snapshot](evidence/A17-V4-COVERAGE-CATALOG-2026-12-12.json) was read from SOLAPATH Staging V2 (`axlfbhiedcrefyffmfvs`) on **December 12, 2026, at 7:05 p.m. Central** (`2026-12-13T01:05:06.384286Z`). One system-catalog query read table/column metadata, privileges, policies, keys and five function definitions' hashes and security attributes. No account/application rows were read, and no export/Auth functions or hosted tests were invoked.
 
-## Current result
+The [generated v4 ledger](evidence/A17-V4-CURRENT-COVERAGE-2026-12-12.json) inventories 535 source files and all 182 declared/referenced relations. Declarations and client references are not proof of production deployment. Dynamic SQL, dynamic client names and external processors retain explicit limitations.
 
-The [fresh metadata observation](evidence/A17-COVERAGE-CATALOG-2026-12-12.json) is from **December 12, 2026, 7:34 a.m. Central** (`13:34:27.486057Z`) on SOLAPATH Staging V2, `axlfbhiedcrefyffmfvs`. It contains 71 application relations. Both metadata reads in this milestone used only system catalogs. No account/application rows, Storage objects, credentials or production records were read.
-
-| Source scope | Count | Meaning |
+| Scope | Count | Interpretation |
 | --- | ---: | --- |
-| Declared/referenced source relations | 182 | Scanned source and staging catalog; not a production inventory |
-| Export categories | 48 | 20 base plus 28 personal projections |
-| Allowed top-level fields across categories | 429 | Repeated names in different categories are counted separately |
-| Membership prerequisite | 1 | Read for access, not exported |
-| Unexported relations requiring scope review | 105 | Includes the membership prerequisite; not automatically 105 missing user-data categories |
-| Reference/control/test relations | 29 | Excluded from bulk export; reference contribution attribution still has an open decision |
-| Non-relational stores | 6 | Auth metadata, recordings, temporary transcription, local drafts/preferences, export copies, provider records |
-| Retention decision scopes | 18 | 15 open; three non-account control/test/probe scopes |
+| Declared/referenced relations | 182 | Scanned sources plus the staging catalog |
+| Observed staging relations | 73 | Previously 71; two push tables were added in the earlier v4 milestone |
+| Export categories | 50 | 20 base, 28 personal and 2 push projections |
+| Allowed top-level fields | 442 | 429 existing plus 13 push fields; repeated names count per category |
+| Membership access prerequisite | 1 | Read for access, not exported as a roster |
+| Unexported relations needing scope review | 103 | 19 present in staging; 84 source-only here |
+| Reference/control/test relations | 29 | Bulk exclusions; reference contribution attribution still needs review |
+| Non-relational stores with unresolved scope | 6 | Includes saved-copy/backup scope despite completed cache checks |
+| Retention scopes | 18 | 15 open and 3 non-account control/test/probe exclusions |
 
-All 48 export tables and the membership prerequisite pass the observed metadata checks: required columns and UUID keys exist, RLS and relevant SELECT policies are present, selected-column or table grants are available, and anonymous column access is absent. The 28 personal projections also reject newly accessible omitted columns. Metadata does not prove row-policy semantics or rerun genuine Auth qualification.
+All 50 categories and the membership prerequisite satisfy the observed catalog checks. The 48 direct-read categories use their actual ownership/key columns and required grants. The 28 personal projections require explicit column permissions and reject access to omitted fields.
 
-The [generated current report](evidence/A17-CURRENT-COVERAGE-2026-12-12.json) records fields, source digests, prerequisite results, remaining relations and completion blockers. The [retention register](staging-export/retention-decision-register.json) supplies a purpose, export action and required evidence for every relation group and non-relational store. It contains no approved schedule, disposal verification or enabled purge job.
+The two push categories use `export_my_push_records_v1()`. Both raw tables have RLS, no policies and no table or column privileges for `anon`, `authenticated` or `service_role`. Their ownership keys and links match the projection. The zero-argument RPC and four authority helpers match the reviewed body hashes, owners, execution permissions and security settings; PUBLIC/anonymous execution is absent. Tokens, routing/device IDs, provider diagnostics, payloads and other recipients are excluded. Metadata matching does not independently prove policy semantics or constitute a fresh actor-isolation run.
 
-## Remaining scope
+## Completed evidence recognized
 
-| Review group | Relations requiring export-scope review |
-| --- | ---: |
-| Billing subject records | 14 |
-| Communication records, including controls needing separation | 32 |
-| Protected operations | 17 |
-| Operational telemetry and controls | 13 |
-| Shared community, including membership access metadata | 27 |
-| Push registrations and delivery records | 2 |
+The [reviewed evidence manifest](staging-export/v4-reviewed-evidence.json) binds 18 historical receipts to exact SHA-256 digests and checks their relevant current source inputs. The manifest itself is pinned in the verifier. Missing receipts, changed sources or altered completion statements leave the corresponding gate open.
 
-Resolve requester data, configuration, credentials, other people's content and operational evidence before implementing new subject responses. The two requester push projections listed in this historical ledger have since been implemented and qualified in v4; their retention decisions remain open. The next bounded audit should reconcile those projections, refresh metadata and source digests, and record the completed physical-cache evidence without marking unrelated retention scopes complete. Requester-authored community content and protected-service projections still require their own authorization, scope and retention review.
+| Retained evidence | Accepted scope |
+| --- | --- |
+| [Run 19](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49017746200) | 26/26 genuine staging checks across three synthetic accounts, including exact 50-category output, cross-account denial and direct push-table denial |
+| Build 299 | Six owner-reported functional passes; five returned files independently matched for A/B/C, English/Spanish and retry; server cleanup last observed at `2026-12-12T21:40:36.188Z` |
+| Build 305 | Two controlled native lifecycle observations: two synthetic export files before and zero after resume/relaunch, with unrelated Cache and Documents controls preserved |
+| Final Build 305 completion | Owner reported “Finished — signed out”; final reset/sign-out is not an independent post-Finish filesystem inspection |
 
-Retention work must define purposes, deletion triggers, durations, exceptions/holds, provider and backup treatment, and tested disposal. No default period has been invented. The three non-account exclusions are development absence probes, synthetic fixture relations and global billing controls. Reference contribution metadata remains open even though licensed source bodies are excluded from bulk export.
+The Build 305 report is correlated with source `ac7e1f5`, the independently checked signed package and owner-only TestFlight delivery. The copied delivery receipt matches commit `1b03813` byte-for-byte. The original correlation record predates the Finish confirmation and remains unchanged; the separate completion record establishes the later scoped milestone.
 
-## Verification and use
+These are historical controlled observations, not cryptographic device attestation or proof of exclusive deletion cause. No current session count, secure erasure, saved-copy recall, backup deletion or new-device qualification is inferred. This audit recognizes evidence integrity; it does not rerun signed builds or physical tests.
 
-**230/230 relevant Node tests passed**, with zero failures, skips, cancellations or TODO cases, across six files: current coverage, historical inventory, schema/RLS assembly, base export, shared-household export and personal export. The 21 new coverage cases include selected-column/filter/key grants, unexpected private-column access, anonymous access, membership prerequisites, actual preference keys, source drift, malformed literals, parent links, missing/duplicate retention scopes and fabricated approval fields. Changed JavaScript lint and diff-whitespace checks pass.
+## Remaining export and retention work
 
-The regression run loaded Node's offline network guard; this is an in-process guard, not an OS sandbox. Local PostgreSQL actor tests use synthetic Auth fixtures. The strict completeness command writes a reviewable report and exits **1** while requirements remain open. That refusal is expected; inventory-generation success is not an A-17 PASS.
+| Review group | Relations | Next review |
+| --- | ---: | --- |
+| Billing subject records | 14 | Separate usage, ownership, entitlements and seats from signed payloads, reviewer identities and anti-fraud internals |
+| Communications | 32 | Separate requester preferences/history from campaign controls, recipient lists and unsubscribe secrets |
+| Protected operations | 17 | Define requester role, invitation and church responses without pairing/encoder secrets or administrative evidence |
+| Operational telemetry | 13 | Separate requester usage/support records from controls, provider diagnostics and other people's prompts |
+| Shared community | 27 | Resolve authored/participant records and third-party content; includes the membership access prerequisite |
+
+These 103 relations are a review queue, not 103 promised export categories. Some may warrant a documented exclusion or narrower response. Push registrations and deliveries are now covered categories, so their former two projection-review entries are removed; their retention decision remains open.
+
+The [retention register](staging-export/retention-decision-register.json) still has no approved periods, approval evidence or verified disposal schedules. Automatic purge remains false. Progress is recorded for the safe push projection and controlled export-cache lifecycle without closing either whole retention scope. Decisions still need purpose, deletion trigger, duration, exceptions/holds, provider and backup treatment, disclosure and tested disposal.
+
+Six non-relational stores remain: provider identity/session metadata, local recordings, temporary transcription, local drafts/preferences, saved export copies/backup scope, and provider logs/backups/support records. Build 305 does not establish recording deletion, transcription expiry, Auth-factor disposal or provider retention. Credentials and licensed reference bodies remain excluded. Requester contribution attribution still needs review.
+
+**Next bounded milestone:** review the 14 billing-subject relations and produce a field-by-field requester projection and retention/deletion map. Make those decisions concrete before any provider change, purge or new test build.
+
+## Verification and reproduction
+
+**202/202 targeted offline Node tests passed across five files**, with no failures, skips, cancellations or TODO cases: current coverage (50), historical inventory (17), push schema/actor behavior, push collector and staging-device transport (135 combined). Tests reject altered grants/functions, missing or overloaded helpers, projection drift, raw push access, missing/changed evidence and fabricated retention approvals. Changed JavaScript lint and whitespace checks pass.
+
+Tests use an in-process offline network guard, not an OS sandbox. SQL actor fixtures run locally. Strict mode writes its report and exits **1**, as expected, while coverage or retention remains open.
 
 ```sh
-node scripts/verify-a17-coverage.mjs \
-  tests/subscriptions/evidence/A17-COVERAGE-CATALOG-2026-12-12.json \
+mkdir -p out
+node --import ./tests/subscriptions/offline-network-guard.mjs \
+  scripts/verify-a17-coverage.mjs \
+  tests/subscriptions/evidence/A17-V4-COVERAGE-CATALOG-2026-12-12.json \
   tests/subscriptions/staging-export/privacy-inventory-policy.json \
   tests/subscriptions/staging-export/retention-decision-register.json \
-  out/a17-current-coverage.json --require-complete
+  out/a17-v4-current-coverage.json --require-complete
 ```
 
-Create the output directory first. Use `current-catalog-query.sql` for new metadata observations, including per-column privileges. The historical `catalog-query.sql` and original receipts are unchanged. Omitting `--require-complete` runs the inventory generator only. Neither mode changes hosted state or activates release flags.
+Use `staging-export/v4-catalog-query.sql` for the current metadata shape. Historical queries, v3 catalog/report, installation receipts and source locks remain unchanged. Commit `5b7e249` preserves the original 48-category audit.
 
-## Preserved evidence and limits
+This refresh changes audit code, review documents and metadata evidence. No app code, hosted schema/data/permissions, retention jobs, build workflows or installed apps changed. A-03 expiration attribution and Apple purchase readiness remain separate unresolved gates.
 
-Earlier evidence remains distinct: Run 18's 288 hosted checks, Build 296's seven functional iPhone checks and exact saved-file comparisons, and native-cache run 48977332160's 14 simulator filesystem cases. Share callbacks were simulated in the cache audit. The later Build 305 physical-cache evidence is recorded separately and does not change the historical scope of these receipts.
-
-Full A-17, A-03 expiration-specific Edge attribution, Apple StoreKit lifecycle and production release readiness remain open. The correction changes audit code, metadata evidence and review records. Application source, database grants/policies, account rows, installed builds, workflows and Codemagic configuration remain unchanged.
-
-Provider references checked December 12: [explicit Data API grants](https://supabase.com/docs/guides/api/securing-your-api), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), and the [explicit-grants change](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically). Project results come from the timestamped catalog, not documentation alone.
+Provider documentation checked December 12: [Data API security and grants](https://supabase.com/docs/guides/api/securing-your-api) and [Supabase changelog](https://supabase.com/changelog). Project findings come from timestamped metadata and retained evidence, not documentation alone.

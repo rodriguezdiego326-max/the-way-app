@@ -3,7 +3,7 @@
   "status": "reviewed_engineering_inventory_not_legal_retention_policy",
   "relationGroups": {
     "current_export": {
-      "disposition": "20 base allowlisted categories in the 48-category version 3 export. Run 18 passed its bounded 288-check hosted scope; Build 296 passed seven functional iPhone checks. Shared Family access follows current OWNER/ADULT membership and a final membership recheck. Complete-account scope and physical cache inspection remain open.",
+      "disposition": "20 base allowlisted categories in the 50-category version 4 export. Current-household access uses OWNER/ADULT membership and a final membership recheck. Retained Run 19 and Build 299 evidence cover the bounded functional scope; Build 305 completes two controlled physical-cache lifecycle observations. Complete-account coverage and retention remain open.",
       "relations": [
         "public.ask_conversations",
         "public.ask_messages",
@@ -173,7 +173,7 @@
       ]
     },
     "shared_community": {
-      "disposition": "Not exported as categories. Version 3 reads only id/profile_id/family_profile_id/role from the requester's own family_account_memberships as an access prerequisite, then rechecks it. Membership as access evidence is not export coverage. Other authored/participant/community projections require explicit ownership and third-party-content review.",
+      "disposition": "Not exported as categories. Version 4 reads only id/profile_id/family_profile_id/role from the requester's own family_account_memberships as an access prerequisite, then rechecks it. Membership as access evidence is not export coverage. Other authored/participant/community projections require explicit ownership and third-party-content review.",
       "relations": [
         "public.accountability_relationships",
         "public.church_admin_claims",
@@ -205,14 +205,14 @@
       ]
     },
     "additional_personal_records": {
-      "disposition": "Push registrations and delivery records remain outside the installed v3 export. A separate opt-in v4 candidate implements 13 requester-only fields and passes local isolation checks; hosted installation and genuine Auth/device qualification are pending. Raw push tokens, device identifiers, routing credentials, payload internals and other recipients are excluded. No provider send or disposal operation is included.",
+      "disposition": "Two version 4 requester-only push projections, with 13 allowed fields, qualified in Run 19 and the Build 299 returned files. Only an argument-free restricted RPC can read them; raw tables deny client and service-role privileges. Tokens, device/routing identifiers, payload internals and other recipients remain excluded. Registration and delivery-history retention and provider disposal decisions remain open.",
       "relations": [
         "public.push_deliveries",
         "public.push_devices"
       ]
     },
     "personal_export_v3": {
-      "disposition": "28 additional explicitly projected version 3 categories, including current-household catechism. Their collector and projection contract are checked independently for drift. Covered by bounded Run 18 and Build 296 evidence; this is not complete-account coverage.",
+      "disposition": "28 explicit personal projections introduced in version 3 and retained in version 4, including current-household catechism. The collector and reviewed contract must match. Retained Run 19 and Build 299 evidence qualify their bounded export scope; cross-store retention and full-account coverage remain open.",
       "relations": [
         "public.activity_notifications",
         "public.activity_preferences",
@@ -297,10 +297,13 @@
       "sources": [
         "src/lib/dataExportFile.ts",
         "src/screens/PrivacyCenterScreen.tsx",
-        "src/lib/nativeInit.ts"
+        "src/lib/nativeInit.ts",
+        "src/stagingExport/cacheCheck.ts",
+        "src/stagingExport/cacheCheckRuntime.ts",
+        "src/stagingExport/cacheCheckNative.ts"
       ],
-      "status": "simulator_filesystem_verified_physical_cache_unverified",
-      "requiredAction": "Build 296 passed functional iPhone export/save/cancel checks. Offline native simulator run 48977332160 passed 14 real-Filesystem cases with simulated Share callbacks. Preserve those distinct evidence scopes; direct physical-iPhone cache inspection remains open. No secure erasure, backup disposal or recall of saved/shared copies is established."
+      "status": "controlled_physical_lifecycle_verified_retention_scope_open",
+      "requiredAction": "Retain Build 305 controlled synthetic-file observations: two export files before and zero after resume/relaunch, with unrelated cache and Documents controls preserved. Signed-build correlation and owner-reported actions support this bounded result; final diagnostic reset/sign-out is owner-reported. Resolve saved-copy and backup disclosure and retention scope. No secure erasure, saved/shared-copy recall or backup disposal is established."
     },
     {
       "id": "provider_logs_backups_support",

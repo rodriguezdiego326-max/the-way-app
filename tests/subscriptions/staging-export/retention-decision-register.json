@@ -136,11 +136,11 @@
       "scope": "relation_group:additional_personal_records",
       "status": "open",
       "purpose": "Push registrations and delivery history include routing and device secrets.",
-      "exportAction": "Prepare a minimal requester projection; exclude raw tokens, device fingerprints, private payloads and other recipients.",
+      "exportAction": "Keep the qualified v4 requester projection and token/identifier exclusions; decide registration and delivery-history retention and provider disposal.",
       "requiredEvidence": [
-        "Reviewed safe fields and subject binding",
-        "Token/identifier exclusion tests",
-        "Provider registration and delivery-history disposal decision"
+        "Retain reviewed safe fields, subject binding and token/identifier exclusion evidence",
+        "Approved purpose, trigger, period, exceptions and provider/backup treatment",
+        "Provider registration and delivery-history disposal decision and verification"
       ],
       "approvedSchedule": null,
       "approvalEvidence": null,
@@ -222,9 +222,9 @@
       "purpose": "Temporary app export files and copies saved or shared by the user have different lifecycles.",
       "exportAction": "Keep verified app-cache cleanup; explain that already saved/shared copies remain under user or recipient control.",
       "requiredEvidence": [
-        "Direct physical-iPhone cache-removal evidence",
-        "Interruption and recovery on the physical device",
-        "Clear saved-copy/backup scope disclosure"
+        "Retain source-bound Build 305 controlled resume/relaunch observations and owner Finish confirmation",
+        "Clear saved-copy and backup scope disclosure",
+        "Explicit retention/disposal scope decision; do not generalize app-cache results to secure erasure or backups"
       ],
       "approvedSchedule": null,
       "approvalEvidence": null,

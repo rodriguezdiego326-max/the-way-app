@@ -101,11 +101,23 @@ export function assessCatalog(catalog,fields=exportFields(),descriptors={}){
   if(t.kind!=='r'||t.rls!==true)blockers.push('table_rls_missing');
   if(t.anon_select!==false)blockers.push('anonymous_select');
   if(t.columns.some(c=>c.anon_select===true))blockers.push('anonymous_column_select');
+  const viaRpc=descriptors[category]?.accessPath==='restricted_rpc';
+  if(viaRpc){
+   // These tables are deliberately inaccessible directly. Their separate RPC
+   // body, actor helpers and EXECUTE grants are assessed by the v4 audit.
+   if(t.owner!=='postgres'||t.force_rls!==false)blockers.push('rpc_table_authority_changed');
+   if(t.authenticated_select!==false||t.columns.some(c=>c.authenticated_select===true)||
+      !['anon','authenticated','service_role'].every(r=>t.direct_privileges?.[r]===false))blockers.push('rpc_raw_table_access');
+   if(t.policies.length!==0)blockers.push('rpc_unexpected_table_policy');
+   for(const fk of descriptors[category].requiredForeignKeys??[]){
+    if(!t.foreign_keys?.some(actual=>Object.entries(fk).every(([k,v])=>actual[k]===v)))blockers.push('rpc_ownership_link_missing');
+   }
+  }
   const readColumns=selectedFields??(descriptors[category]?t.columns.map(c=>c.name):null);
   const columnAccess=readColumns?.every(name=>t.columns.some(c=>c.name===name&&c.authenticated_select===true));
-  if((t.authenticated_select!==true&&!columnAccess)||t.authenticated_schema_usage!==true)blockers.push('authenticated_read_grant_missing');
+  if(!viaRpc&&((t.authenticated_select!==true&&!columnAccess)||t.authenticated_schema_usage!==true))blockers.push('authenticated_read_grant_missing');
   if(descriptors[category]?.columnProjectionEnforced&&t.columns.some(c=>c.authenticated_select===true&&!selectedFields.includes(c.name)))blockers.push('unexpected_authenticated_column_access');
-  if(!t.policies.some(p=>['r','*'].includes(p.command)&&p.roles?.some(r=>['authenticated','public'].includes(r))))blockers.push('select_policy_missing');
+  if(!viaRpc&&!t.policies.some(p=>['r','*'].includes(p.command)&&p.roles?.some(r=>['authenticated','public'].includes(r))))blockers.push('select_policy_missing');
   if(!requiredUuidFields.every(name=>t.columns.some(c=>c.name===name&&c.type==='uuid'))||!isStableKey(t.primary_key,stableKey))blockers.push('owner_or_stable_key_missing');
   const missingFields=allowedFields.filter(c=>!t.columns.some(x=>x.name===c));
   if(missingFields.length)blockers.push('export_field_missing');
