@@ -1,6 +1,6 @@
 # A-17 billing export v5 — hosted qualification package
 
-December 12, 2026. **Prepared for Staging V2 only.** Installation and genuine-client results must be recorded separately; this document does not assert they occurred. Build 305 remains the qualified v4/cache result, and full A-17 remains open.
+December 12, 2026. **Installed and independently verified in Staging V2; genuine client qualification is pending.** The [installation receipt](evidence/A17-BILLING-INSTALLATION-2026-12-12.json) records the exact source, submitted SQL, 560-test GitHub pass, unchanged existing rows, disabled controls and zero sessions. It does not claim client or device qualification. Build 305 remains the qualified v4/cache result, and full A-17 remains open.
 
 ## Candidate scope
 
