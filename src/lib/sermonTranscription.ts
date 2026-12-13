@@ -46,6 +46,7 @@ export type TranscriptionProgress =
 export interface TranscriptionJob {
   recordingId: string;
   jobId: string;
+  ownerId: string | null;
   token: string | null;
   parts: TranscriptionAudioPart[];
   texts: string[];
@@ -56,6 +57,7 @@ export function createTranscriptionJob(recordingId: string): TranscriptionJob {
   return {
     recordingId,
     jobId: crypto.randomUUID(),
+    ownerId: null,
     token: null,
     parts: [],
     texts: [],
@@ -101,7 +103,13 @@ async function getSignedInUserId(): Promise<{ userId: string; accessToken: strin
   return { userId: session.user.id, accessToken: session.access_token };
 }
 
+async function assertJobOwner(job: TranscriptionJob): Promise<void> {
+  const { userId } = await getSignedInUserId();
+  if (!job.ownerId || job.ownerId !== userId) throw new TranscriptionError(SIGN_IN_MESSAGE);
+}
+
 async function saveServerState(job: TranscriptionJob, userId: string, status: 'processing' | 'failed', failureCode: string | null = null) {
+  await assertJobOwner(job);
   const { error } = await supabase.from('sermon_transcripts').upsert(
     {
       user_id: userId,
@@ -122,9 +130,11 @@ async function saveServerState(job: TranscriptionJob, userId: string, status: 'p
 }
 
 async function deleteServerRows(job: TranscriptionJob) {
-  const { error: partsError } = await supabase.from('sermon_transcript_parts').delete().eq('job_id', job.jobId);
+  await assertJobOwner(job);
+  const { error: partsError } = await supabase.from('sermon_transcript_parts').delete().eq('job_id', job.jobId).eq('user_id', job.ownerId);
   if (partsError) console.warn('Transcript part rows could not be removed', partsError.message);
-  const { error: rowError } = await supabase.from('sermon_transcripts').delete().eq('recording_id', job.recordingId).eq('current_job_id', job.jobId);
+  await assertJobOwner(job);
+  const { error: rowError } = await supabase.from('sermon_transcripts').delete().eq('recording_id', job.recordingId).eq('current_job_id', job.jobId).eq('user_id', job.ownerId);
   if (rowError) console.warn('Transcript job row could not be removed', rowError.message);
 }
 
@@ -148,6 +158,8 @@ function delay(ms: number) {
 async function uploadPart(job: TranscriptionJob, token: string, userId: string, accessToken: string, partIndex: number) {
   const uploadUrl = `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${userId}/${job.jobId}/part-${partIndex}.m4a`;
   for (let attempt = 0; ; attempt++) {
+    await assertJobOwner(job);
+    assertActive(job);
     try {
       const result = await sermonRecorderNative.uploadTranscriptionPart({
         jobId: job.jobId,
@@ -214,6 +226,7 @@ async function transcribeParts(job: TranscriptionJob, userId: string, onProgress
   for (let index = 0; index < partCount; index++) {
     if (job.texts[index] !== undefined) continue;
     assertActive(job);
+    await assertJobOwner(job);
     onProgress({ stage: 'transcribing', partIndex: index + 1, partCount });
     const previousTail = stitchTranscriptParts(job.texts.slice(0, index)).slice(-PREVIOUS_TAIL_CHARS);
     const { data, error } = await supabase.functions.invoke<{ partIndex: number; text: string }>('transcribe-sermon-part', {
@@ -236,6 +249,7 @@ async function transcribeParts(job: TranscriptionJob, userId: string, onProgress
 
 async function finalizeJob(job: TranscriptionJob, userId: string): Promise<SermonTranscript> {
   assertActive(job);
+  await assertJobOwner(job);
   const text = stitchTranscriptParts(job.texts);
   if (!text) throw new NoSpeechError(NO_SPEECH_MESSAGE);
   const transcript: SermonTranscript = {
@@ -244,6 +258,7 @@ async function finalizeJob(job: TranscriptionJob, userId: string): Promise<Sermo
     createdAt: new Date().toISOString(),
   };
   await saveSermonTranscript(transcript);
+  await assertJobOwner(job);
   if (job.cancelled) {
     await deleteSermonTranscript(job.recordingId);
     throw new TranscriptionCancelledError();
@@ -282,6 +297,9 @@ export async function runTranscriptionJob(
   onProgress: (p: TranscriptionProgress) => void,
 ): Promise<SermonTranscript> {
   const { userId, accessToken } = await getSignedInUserId();
+  if (job.ownerId && job.ownerId !== userId) throw new TranscriptionError(SIGN_IN_MESSAGE);
+  job.ownerId = userId;
+  assertActive(job);
   let phase: TranscriptionFailureStage = 'native_prepare_failed';
   try {
     await saveServerState(job, userId, 'processing');
@@ -304,6 +322,7 @@ export async function runTranscriptionJob(
 }
 
 async function failJob(job: TranscriptionJob, userId: string, failureCode: string) {
+  await assertJobOwner(job);
   try {
     await removeCloudAudio(userId, job.jobId);
   } catch (cause) {
@@ -319,17 +338,20 @@ export async function cancelTranscriptionJob(job: TranscriptionJob) {
   } catch (cause) {
     console.warn('Native transcription uploads could not be cancelled', cause);
   }
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user.id;
-  if (userId) {
-    try {
-      await removeCloudAudio(userId, job.jobId);
-    } catch (cause) {
-      console.warn('Temporary cloud audio could not be removed after cancel', cause);
+  try {
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user.id;
+    if (job.ownerId && userId === job.ownerId) {
+      try {
+        await removeCloudAudio(job.ownerId, job.jobId);
+      } catch (cause) {
+        console.warn('Temporary cloud audio could not be removed after cancel', cause);
+      }
+      await deleteServerRows(job);
     }
+  } finally {
+    await removeLocalParts(job);
   }
-  await deleteServerRows(job);
-  await removeLocalParts(job);
 }
 
 export function hasTranscriptionConsent(profileId: string): boolean {

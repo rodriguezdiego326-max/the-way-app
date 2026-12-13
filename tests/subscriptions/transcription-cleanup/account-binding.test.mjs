@@ -1,0 +1,28 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import ts from 'typescript';
+const source=ts.transpileModule(readFileSync('src/lib/sermonTranscription.ts','utf8').replaceAll('import.meta.env','({})'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+function fixture(){
+ let account='A';let switchDuringPrepare=false;
+ const calls={state:0,deletes:0,uploads:0,cloud:[],localCleanup:0,localSave:0,functions:0};
+ const query=()=>{const q={eq:()=>q,then:resolve=>Promise.resolve(resolve({error:null}))};return q;};
+ const supabase={auth:{getSession:async()=>({data:{session:account?{user:{id:account},access_token:'synthetic'}:null}})},storage:{from:()=>({})},from:()=>({upsert:async()=>{calls.state++;return{error:null};},delete:()=>{calls.deletes++;return query();}}),functions:{invoke:async()=>{calls.functions++;return{data:{partIndex:0,text:'Synthetic transcript'},error:null};}}};
+ const native={cancelTranscriptionUploads:async()=>{},cleanupTranscriptionParts:async()=>{calls.localCleanup++;},prepareTranscriptionParts:async()=>{if(switchDuringPrepare)account='B';return{token:'synthetic-local-token',parts:[{}]};},uploadTranscriptionPart:async()=>{calls.uploads++;return{success:true};}};
+ const exports={};const require=name=>{
+  if(name==='@/lib/supabase')return{supabase};
+  if(name==='@/lib/transcriptionTempCleanup')return{removeTemporaryCloudAudio:async(_store,user,job)=>{calls.cloud.push({user,job});}};
+  if(name==='@/lib/sermonRecorderNative')return{sermonRecorderNative:native};
+  if(name==='@/lib/sermonRecordingStore')return{saveSermonTranscript:async()=>{calls.localSave++;},deleteSermonTranscript:async()=>{}};
+  throw Error(name);
+ };
+ vm.runInNewContext(source,{exports,require,crypto:{randomUUID},console:{warn:()=>{}},Error,Response,setTimeout});
+ const job=exports.createTranscriptionJob('recording');
+ return{job,calls,account:v=>{account=v;},switchOnPrepare:()=>{switchDuringPrepare=true;},run:()=>exports.runTranscriptionJob(job,'synthetic.m4a',()=>{}),cancel:()=>exports.cancelTranscriptionJob(job)};
+}
+test('retry under a different account cannot rebind or touch remote state',async()=>{const f=fixture();f.job.ownerId='A';f.account('B');await assert.rejects(f.run(),/sign in again/);assert.equal(f.job.ownerId,'A');assert.equal(f.calls.state,0);assert.equal(f.calls.uploads,0);assert.equal(f.calls.deletes,0);assert.equal(f.calls.cloud.length,0);});
+test('cancel after account switch or sign-out cleans local parts without touching cloud or server rows',async()=>{for(const account of ['B',null]){const f=fixture();f.job.ownerId='A';f.job.token='synthetic-local-token';f.account(account);await f.cancel();assert.equal(f.calls.localCleanup,1);assert.equal(f.calls.cloud.length,0);assert.equal(f.calls.deletes,0);}});
+test('account switch during native preparation stops before upload and failure-state writes',async()=>{const f=fixture();f.switchOnPrepare();await assert.rejects(f.run(),/sign in again/);assert.equal(f.job.ownerId,'A');assert.equal(f.calls.state,1);assert.equal(f.calls.uploads,0);assert.equal(f.calls.functions,0);assert.equal(f.calls.localSave,0);assert.equal(f.calls.cloud.length,0);});
+test('same-account job completes normally with owner-scoped cleanup',async()=>{const f=fixture();const result=await f.run();assert.equal(result.text,'Synthetic transcript');assert.equal(f.job.ownerId,'A');assert.equal(f.calls.uploads,1);assert.equal(f.calls.functions,1);assert.equal(f.calls.localSave,1);assert.equal(f.calls.localCleanup,1);assert.equal(f.calls.cloud[0].user,'A');assert.equal(f.calls.deletes,2);});
