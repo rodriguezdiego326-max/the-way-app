@@ -124,7 +124,7 @@ async function saveServerState(job: TranscriptionJob, userId: string, status: 'p
 async function deleteServerRows(job: TranscriptionJob) {
   const { error: partsError } = await supabase.from('sermon_transcript_parts').delete().eq('job_id', job.jobId);
   if (partsError) console.warn('Transcript part rows could not be removed', partsError.message);
-  const { error: rowError } = await supabase.from('sermon_transcripts').delete().eq('recording_id', job.recordingId);
+  const { error: rowError } = await supabase.from('sermon_transcripts').delete().eq('recording_id', job.recordingId).eq('current_job_id', job.jobId);
   if (rowError) console.warn('Transcript job row could not be removed', rowError.message);
 }
 
