@@ -25,7 +25,7 @@ The trusted provisioning adapter remains unimplemented: it must verify the accou
 
 Current reviewer Boolean and account registry are synthetic test adapters. Do not map every church leader or bibliographic author to a contributor reviewer. The production role source and revocation policy require explicit verification against the actual administrative authorization implementation.
 
-Evidence revocation is implemented in the fixture; a production adapter must enforce immutable bindings and irreversible revocation (or audited replacement). Raw evidence retention remains undecided. No automatic evidence collection, deletion or new retention period is enabled.
+Evidence and decision binding immutability, irreversible revocation and audited replacement are implemented by lifecycle.sql in the fixture. Reviewer deactivation revokes existing evidence; reactivation does not restore it. Audit row DELETE/TRUNCATE is denied. These protections require verification under actual deployment roles and do not constrain a database owner who can disable triggers. A retention-approved disposal path is still needed; this fixture does not authorize indefinite retention. Raw evidence retention remains undecided. No automatic evidence collection, deletion or new retention period is enabled.
 
 ## Remaining gates
 
@@ -34,4 +34,4 @@ Evidence revocation is implemented in the fixture; a production adapter must enf
 3. Implemented offline: account-bound generation tokens, a shared lock during each page, invalidation on all fixture writes, private collector buffering and a final token/count recheck. Tests inject writes between pages and before final validation. Actual simultaneous writers, transaction isolation settings, final authenticated delivery and resource/timeout limits require hosted qualification.
 4. Qualify hosted authenticated access, revoked sessions/reviewer/MFA, account isolation, source-parent mutation/deletion, evidence lifecycle and exact exported files. Then qualify device behavior if app export integration changes.
 
-All four contributor cases remain open. Dependency invalidation and optimistic consistent collection now pass offline tests. The next offline milestone is trusted evidence/reviewer lifecycle enforcement; hosted target evidence remains unavailable. No trigger or collector has been deployed.
+All four contributor cases remain open. Dependency invalidation and optimistic consistent collection now pass offline tests. Evidence/reviewer lifecycle enforcement now passes offline tests. Next: consolidate the complete candidate against hosted integration gates and advance remaining export coverage on relations that actually exist; hosted contributor target evidence remains unavailable. No trigger or collector has been deployed.

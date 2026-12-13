@@ -10,7 +10,8 @@ async function fixture() {
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  GRANT USAGE ON SCHEMA auth TO authenticated;
  ${await readFile(new URL('./candidate.sql',import.meta.url),'utf8')}
- ${await readFile(new URL('./consistency.sql',import.meta.url),'utf8')}`);
+ ${await readFile(new URL('./consistency.sql',import.meta.url),'utf8')}
+ ${await readFile(new URL('./lifecycle.sql',import.meta.url),'utf8')}`);
  await db.query('INSERT INTO contributor_candidate.accounts VALUES ($1),($2)',[A,B]);
  await db.query('INSERT INTO contributor_candidate.reviewers VALUES ($1,true)',[R]);
  await db.query("INSERT INTO contributor_candidate.source_records VALUES ('sources',$1,$2,null)",[S,{licensed_body:'SECRET BODY',license_notes:'SECRET NOTES',reviewer:'SECRET PEER'}]);
@@ -21,7 +22,7 @@ async function fixture() {
   try { await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[actor??'']); return await db.query(sql,args); }
   finally { await db.exec('RESET ROLE'); }
  }
- const resolve=(actor=R,subject=A,fingerprint=fp)=>as(actor,"SELECT contributor_candidate.resolve($1,'sources',$2,$3,'contributed','2026-01-01',$4) AS id",[subject,S,E,fingerprint]);
+ const resolve=(actor=R,subject=A,fingerprint=fp,evidence=E)=>as(actor,"SELECT contributor_candidate.resolve($1,'sources',$2,$3,'contributed','2026-01-01',$4) AS id",[subject,S,evidence,fingerprint]);
  const checked=async(actor=A,offset=0,size=250,token=null)=>(await as(actor,'SELECT contributor_candidate.export_checked_page($1,$2,$3) AS result',[offset,size,token])).rows[0].result;
  const page=async(actor=A,offset=0,size=250)=>{
   const token=offset>0?(await checked(actor)).snapshot_id:null;
@@ -97,16 +98,18 @@ test('all four relation kinds and 1005 records have exact deterministic paginati
 
 test('evidence subject, source, reviewer, action, time and digest must match',()=>withFixture(async({db,resolve})=>{
  await db.query("INSERT INTO contributor_candidate.source_records VALUES ('sources',$1,'{}',null)",[uid(90)]);
- await db.exec('CREATE TEMP TABLE saved_evidence AS SELECT * FROM contributor_candidate.evidence');
- const mutations=["record_id='"+uid(90)+"'","subject='"+B+"'", "reviewer='"+B+"'", "action='verified'", "occurred_at=occurred_at+interval '1 second'", "fingerprint=decode('00','hex')", "revoked_at=now()"];
  await db.query('INSERT INTO contributor_candidate.reviewers VALUES ($1,true)',[B]);
- for(const mutation of mutations) {
-  await db.exec('UPDATE contributor_candidate.evidence SET '+mutation);
-  await assert.rejects(resolve(),/evidence_binding_invalid/);
-  await db.exec('DELETE FROM contributor_candidate.evidence; INSERT INTO contributor_candidate.evidence SELECT * FROM saved_evidence');
+ const overrides=[{record_id:uid(90)},{subject:B},{reviewer:B},{action:'verified'},
+ {occurred_at:'2026-01-02'},{fingerprint:'\\x00'},{revoked_at:'2026-01-01'}];
+ let n=100;
+ for(const override of overrides) {
+  const id=uid(n++);
+  await db.query(`INSERT INTO contributor_candidate.evidence
+   SELECT (jsonb_populate_record(NULL::contributor_candidate.evidence,to_jsonb(e)||$1::jsonb)).*
+   FROM contributor_candidate.evidence e WHERE id=$2`,[JSON.stringify({...override,id}),E]);
+  await assert.rejects(resolve(R,A,undefined,id),/evidence_binding_invalid/);
  }
- await db.exec('DELETE FROM contributor_candidate.evidence');
- await assert.rejects(resolve(),/evidence_binding_invalid/);
+ await assert.rejects(resolve(R,A,undefined,uid(999)),/evidence_binding_invalid/);
 }));
 test('evidence revocation removes an already approved export without exposing evidence',()=>withFixture(async({db,resolve,page})=>{
  await resolve(); assert.equal((await page()).total,1);
@@ -120,7 +123,7 @@ test('source restoration cannot revive old evidence',()=>withFixture(async({db,r
  assert.equal((await page()).total,0); await assert.rejects(resolve(),/evidence_binding_invalid/);
 }));
 test('chunk requires parent and parent mutation/restoration permanently invalidates evidence',()=>withFixture(async({db,as,page})=>{
- const child=uid(20),parent=uid(21),ev=uid(22);
+ const child=uid(20),parent=uid(21); let ev=uid(22);
  await db.query("INSERT INTO contributor_candidate.source_records VALUES ('source_chunks',$1,'{}',null),('library_sources',$2,'{}',null)",[child,parent]);
  const fp=(await db.query("SELECT sha256(convert_to('{}'::jsonb::text,'UTF8')) AS fp")).rows[0].fp;
  await db.query("INSERT INTO contributor_candidate.evidence VALUES ($1,$2,'source_chunks',$3,$4,$5,'verified','2026-01-01',null)",[ev,A,child,fp,R]);
@@ -129,7 +132,7 @@ test('chunk requires parent and parent mutation/restoration permanently invalida
  await db.query("INSERT INTO contributor_candidate.source_parents VALUES ('source_chunks',$1,'library_sources',$2)",[child,parent]);
  // New parent association requires newly provisioned evidence, not reused evidence.
  await assert.rejects(approve(),/evidence_binding_invalid/);
- await db.query('DELETE FROM contributor_candidate.evidence WHERE id=$1',[ev]);
+ ev=uid(23);
  await db.query("INSERT INTO contributor_candidate.evidence VALUES ($1,$2,'source_chunks',$3,$4,$5,'verified','2026-01-01',null)",[ev,A,child,fp,R]);
  await approve(); assert.equal((await page()).total,1);
  await db.query("UPDATE contributor_candidate.source_records SET deleted_at=now() WHERE id=$1",[parent]);
@@ -161,3 +164,41 @@ test('collector detects truncated pages and unexpected content',async()=>{
  await assert.rejects(collectContributorExport(async()=>({snapshot_id:token,total:2,rows:[]})),/incomplete/);
  await assert.rejects(collectContributorExport(async()=>({snapshot_id:token,total:1,rows:[{source_kind:'sources',action:'verified',occurred_at:'2026-01-01',licensed_body:'secret'}]})),/invalid_export_row/);
 });
+
+test('evidence and decision bindings resist edits, deletion, truncation and un-revocation',()=>withFixture(async({db,as,resolve})=>{
+ const id=(await resolve()).rows[0].id;
+ for(const [table,changes,error] of [
+  ['evidence',["subject='"+B+"'","action='verified'","occurred_at=occurred_at+interval '1 second'","fingerprint=decode('00','hex')"],'evidence_binding_immutable'],
+  ['decisions',["subject='"+B+"'","action='verified'","decided_at=decided_at+interval '1 second'"],'decision_binding_immutable']
+ ]) {
+  for(const change of changes) await assert.rejects(db.exec(`UPDATE contributor_candidate.${table} SET ${change}`),new RegExp(error));
+  await assert.rejects(db.exec(`DELETE FROM contributor_candidate.${table}`),/audit_removal_denied/);
+  await assert.rejects(db.exec(`TRUNCATE contributor_candidate.${table} CASCADE`),/audit_removal_denied/);
+ }
+ await db.exec('UPDATE contributor_candidate.evidence SET revoked_at=clock_timestamp()');
+ await as(R,'SELECT contributor_candidate.revoke($1)',[id]);
+ for(const table of ['evidence','decisions']) {
+  await assert.rejects(db.exec(`UPDATE contributor_candidate.${table} SET revoked_at=NULL`),/revocation_immutable/);
+  await assert.rejects(db.exec(`UPDATE contributor_candidate.${table} SET revoked_at=revoked_at+interval '1 second'`),/revocation_immutable/);
+ }
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM contributor_candidate.decisions')).rows[0].n,1);
+}));
+test('reviewer reactivation requires new evidence and explicit replacement decision',()=>withFixture(async({db,as,resolve,page,checked})=>{
+ const id=(await resolve()).rows[0].id; const token=(await checked()).snapshot_id;
+ await db.exec('UPDATE contributor_candidate.reviewers SET active=false');
+ assert.equal((await page()).total,0);
+ await assert.rejects(resolve(),/denied/);
+ await db.exec('UPDATE contributor_candidate.reviewers SET active=true');
+ assert.equal((await page()).total,0); await assert.rejects(resolve(),/evidence_binding_invalid/);
+ await assert.rejects(checked(A,0,1,token),/export_snapshot_changed/);
+ await assert.rejects(db.query('UPDATE contributor_candidate.reviewers SET id=$1',[B]),/reviewer_identity_immutable/);
+ const replacement=uid(500);
+ await db.query(`INSERT INTO contributor_candidate.evidence
+ SELECT $1,subject,relation,record_id,fingerprint,reviewer,action,occurred_at,NULL FROM contributor_candidate.evidence WHERE id=$2`,[replacement,E]);
+ await assert.rejects(resolve(R,A,undefined,replacement),/unique/);
+ await as(R,'SELECT contributor_candidate.revoke($1)',[id]);
+ await resolve(R,A,undefined,replacement);
+ assert.equal((await page()).total,1); assert.equal((await page(B)).total,0);
+ const history=(await db.query('SELECT count(*)::int AS total,count(revoked_at)::int AS revoked FROM contributor_candidate.decisions')).rows[0];
+ assert.deepEqual(history,{total:2,revoked:1});
+}));
