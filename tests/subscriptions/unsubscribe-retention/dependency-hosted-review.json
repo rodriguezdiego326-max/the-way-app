@@ -1,0 +1,147 @@
+{
+  "helpers": [
+    {
+      "name": "communication_email_address_hash",
+      "bodyMatches": true,
+      "repositoryBodySha256": "0ccf3ea77c5aea9aa0202bf32de77f4ac5809ed773fe863a1e5b24ededb96c69",
+      "hostedBodySha256": "0ccf3ea77c5aea9aa0202bf32de77f4ac5809ed773fe863a1e5b24ededb96c69",
+      "securityDefiner": false,
+      "config": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "name": "communication_email_eligible",
+      "bodyMatches": true,
+      "repositoryBodySha256": "32a2300b1d9c17a1b01948d5cdc1f69644cf70956d21fccc2f54b45c5507df98",
+      "hostedBodySha256": "32a2300b1d9c17a1b01948d5cdc1f69644cf70956d21fccc2f54b45c5507df98",
+      "securityDefiner": true,
+      "config": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "name": "communication_email_revoke_preference",
+      "bodyMatches": true,
+      "repositoryBodySha256": "c9e475e5dcae2cd073f8ca5ad3631ece6ae6e506e506679295b805bb9b76c5e0",
+      "hostedBodySha256": "c9e475e5dcae2cd073f8ca5ad3631ece6ae6e506e506679295b805bb9b76c5e0",
+      "securityDefiner": true,
+      "config": [
+        "search_path=\"\""
+      ]
+    }
+  ],
+  "stagingTriggers": [],
+  "stagingColumns": [
+    {
+      "schema": "auth",
+      "name": "users",
+      "column": "id",
+      "type": "uuid"
+    },
+    {
+      "schema": "auth",
+      "name": "users",
+      "column": "email",
+      "type": "character varying(255)"
+    },
+    {
+      "schema": "auth",
+      "name": "users",
+      "column": "email_confirmed_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "schema": "auth",
+      "name": "users",
+      "column": "banned_until",
+      "type": "timestamp with time zone"
+    },
+    {
+      "schema": "auth",
+      "name": "users",
+      "column": "deleted_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "schema": "auth",
+      "name": "users",
+      "column": "is_anonymous",
+      "type": "boolean"
+    },
+    {
+      "schema": "private",
+      "name": "communication_email_enrollments",
+      "column": "profile_id",
+      "type": "uuid"
+    },
+    {
+      "schema": "private",
+      "name": "communication_email_enrollments",
+      "column": "generation",
+      "type": "uuid"
+    },
+    {
+      "schema": "private",
+      "name": "communication_email_enrollments",
+      "column": "address_hash",
+      "type": "text"
+    },
+    {
+      "schema": "private",
+      "name": "communication_email_enrollments",
+      "column": "enrolled_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "schema": "private",
+      "name": "communication_email_enrollments",
+      "column": "revoked_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "schema": "private",
+      "name": "communication_preferences",
+      "column": "profile_id",
+      "type": "uuid"
+    },
+    {
+      "schema": "private",
+      "name": "communication_preferences",
+      "column": "channel",
+      "type": "text"
+    },
+    {
+      "schema": "private",
+      "name": "communication_preferences",
+      "column": "opted_in",
+      "type": "boolean"
+    },
+    {
+      "schema": "private",
+      "name": "communication_preferences",
+      "column": "updated_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "schema": "public",
+      "name": "profiles",
+      "column": "id",
+      "type": "uuid"
+    },
+    {
+      "schema": "public",
+      "name": "profiles",
+      "column": "onboarding_completed",
+      "type": "boolean"
+    },
+    {
+      "schema": "public",
+      "name": "profiles",
+      "column": "app_language",
+      "type": "text"
+    }
+  ],
+  "observedAt": "2026-12-13T20:12:16.096116+00:00",
+  "metadataOnly": true
+}

@@ -1,0 +1,10 @@
+{
+  "status": "isolated_postgres_checks_passed",
+  "serverVersion": "17.6 (Debian 17.6-2.pgdg13+1)",
+  "cases": 11,
+  "simultaneousWriters": 4,
+  "hostedProjectTouched": false,
+  "timeoutRollbackCases": 2,
+  "physicalRestoreVerified": false,
+  "productionActivation": false
+}
