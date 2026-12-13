@@ -6,6 +6,7 @@ import { useLanguage } from '@/lib/i18n';
 import { grantAiConsent, withdrawAiConsent, hasCurrentAiConsent } from '@/lib/aiConsent';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import AIProcessingConsentDialog from '@/components/AIProcessingConsentDialog';
+import { exportWithCleanupQueue } from '@/lib/dataExportCleanup';
 import { exportPersonalAccountData } from '@/lib/dataExport';
 import { supabase } from '@/lib/supabase';
 import { deliverDataExport, ExportFileError } from '@/lib/dataExportFile';
@@ -70,7 +71,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     setExportError(null);
     setDownloadError(null);
     try {
-      const data = await exportCollector(profile.id, task.signal);
+      const data = await exportWithCleanupQueue(exportCollector, profile.id, task.signal);
       if (mounted.current && !task.signal.aborted) {
         setExportData(data);
         vibrate(10);

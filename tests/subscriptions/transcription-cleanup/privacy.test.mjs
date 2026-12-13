@@ -1,0 +1,55 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const owner=id(1),peer=id(2),key=o=>`solapath.transcriptionCleanup.v1.${o}`;
+function fixture(){
+ const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ let current=owner,listener,unsubscribed=0;
+ class DataExportError extends Error{constructor(){super('data_export_unavailable');}}
+ const api={auth:{getUser:async()=>({data:{user:{id:current}}}),onAuthStateChange:fn=>{listener=fn;return{data:{subscription:{unsubscribe:()=>unsubscribed++}}};}}};
+ const modules={'@/lib/supabase':{supabase:api},'@/lib/dataExport':{DataExportError}};
+ const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(modules[n],n);return modules[n];},localStorage:storage,AbortController,TextEncoder,Map,Set,Promise,JSON,console});return exports;};
+ const queue=load('src/lib/transcriptionCleanupQueue.ts');modules['@/lib/transcriptionCleanupQueue']=queue;
+ return {queue,storage,values,load,exporter:load('src/lib/dataExportCleanup.ts'),switchTo:who=>{current=who;listener?.('SIGNED_IN',{user:{id:who}});},get unsubscribed(){return unsubscribed;}};
+}
+test('export contains only original-account local IDs and preserves hosted manifest',async()=>{
+ const f=fixture();f.queue.rememberTerminalCleanup(f.storage,owner,id(3));f.queue.rememberTerminalCleanup(f.storage,peer,id(4));
+ const base={export_manifest:{schema_version:9,table_counts:{profiles:1}},profiles:[{id:owner}]};
+ const result=await f.exporter.exportWithCleanupQueue(async()=>base,owner);
+ assert.deepEqual(JSON.parse(JSON.stringify(result.local_device_data)),{schema_version:1,scope:'this_device_only',pending_completed_transcription_cleanup:[{job_id:id(3)}]});
+ assert.equal(result.export_manifest,base.export_manifest);assert.equal(f.unsubscribed,1);assert.equal(f.values.size,2);
+});
+test('export rejects cancellation, account switching, corrupt state and extension collision without partial return',async()=>{
+ for(const mode of ['cancel','switch','corrupt','collision']){
+  const f=fixture(),controller=new AbortController();
+  if(mode==='corrupt')f.storage.setItem(key(owner),'broken');
+  await assert.rejects(f.exporter.exportWithCleanupQueue(async()=>{if(mode==='cancel')controller.abort();if(mode==='switch')f.switchTo(peer);return mode==='collision'?{local_device_data:{}}:{};},owner,controller.signal),/data_export_unavailable/);
+  assert.equal(f.unsubscribed,1);if(mode==='corrupt')assert.equal(f.storage.getItem(key(owner)),'broken');
+ }
+});
+test('confirmed closure clears only original queue, blocks late enqueue and stops drain continuation',async()=>{
+ const f=fixture();for(const n of [3,4])f.queue.rememberTerminalCleanup(f.storage,owner,id(n));f.queue.rememberTerminalCleanup(f.storage,peer,id(5));
+ let release,started;const gate=new Promise(r=>release=r),ready=new Promise(r=>started=r);let removals=0;
+ const drain=f.queue.retryTerminalCleanup(f.storage,owner,async()=>owner,async()=>{removals++;started();await gate;});await ready;
+ f.queue.clearClosedAccountCleanup(f.storage,owner);release();await assert.rejects(drain,/account changed/);
+ assert.equal(removals,1);assert.equal(f.storage.getItem(key(owner)),null);assert.deepEqual(JSON.parse(f.storage.getItem(key(peer))),[id(5)]);
+ assert.throws(()=>f.queue.rememberTerminalCleanup(f.storage,owner,id(6)),/closed/);
+});
+test('actual finishDeletedSession clears corrupted original queue after account switch and preserves peer',async()=>{
+ const f=fixture();f.storage.setItem(key(owner),'corrupt');f.queue.rememberTerminalCleanup(f.storage,peer,id(4));
+ // Load actual engine with a separate session adapter; no remote deletion is invoked.
+ const source=ts.transpileModule(readFileSync('src/lib/productionEngine.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@/lib/transcriptionCleanupQueue'?f.queue:n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:peer}}}})}}}:{},localStorage:f.storage,console});
+ assert.equal(await exports.finishDeletedSession(owner),'changed');assert.equal(f.storage.getItem(key(owner)),null);assert.deepEqual(JSON.parse(f.storage.getItem(key(peer))),[id(4)]);
+});
+test('confirmed closure reports local cleanup failure and retry succeeds without remote resubmission',async()=>{
+ const f=fixture();f.queue.rememberTerminalCleanup(f.storage,owner,id(3));let fail=true;
+ const original=f.storage.removeItem;f.storage.removeItem=k=>{if(fail)throw Error('storage unavailable');return original(k);};
+ const source=ts.transpileModule(readFileSync('src/lib/productionEngine.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@/lib/transcriptionCleanupQueue'?f.queue:n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:null}})}}}:{},localStorage:f.storage,console});
+ assert.equal(await exports.finishDeletedSession(owner),'retry');assert.notEqual(f.storage.getItem(key(owner)),null);
+ fail=false;assert.equal(await exports.finishDeletedSession(owner),'exited');assert.equal(f.storage.getItem(key(owner)),null);
+});

@@ -33,3 +33,11 @@ New local metadata key: solapath.transcriptionCleanup.v1.<owner UUID>, JSON arra
 Twenty-two focused tests, typecheck and focused lint passed. New coverage includes restart/retry, account changes, partial failures, overlapping drains, bounded/corrupt queues and an account switch between list and remove. Full release verification is tracked separately.
 
 Release Run 22 (49162683221), source 09314277d984c6b0b41ec211fac4fe82cae4b9a7, passed all 1,040 tests with zero failures, zero dependency vulnerabilities, typecheck, lint, language/scripture checks and web build. The nine new regressions are registered in the release suite. No deployment, signed build or device verification occurred.
+
+## Cleanup queue privacy integration candidate
+
+PrivacyCenter wraps its selected hosted collector with an additive local_device_data extension, schema_version 1, scope this_device_only, pending_completed_transcription_cleanup records containing job_id only. The hosted manifest and its counts/version remain unchanged. The extension does not claim other-device coverage or a single-time snapshot. It checks the account before/after collection, rejects abort/account changes, corrupted queues and extension collisions, and enforces the final 25 MiB limit. It is integrated into this candidate's default and staging PrivacyCenter; the separate qualified v9 branch remains untouched pending merge/qualification.
+
+After confirmed server account deletion, finishDeletedSession removes the exact original-account queue even if signed out or switched to another account. Corrupt state can be discarded at this confirmed-deletion boundary. Storage failure returns retry rather than reporting successful local exit. A process-local closed-account guard prevents late finalizers from recreating the queue and stops remaining drain work; it cannot revoke an already in-flight request or coordinate another WebView/device. Ordinary sign-out retains the queue. This local metadata removal is not proof of hosted object deletion; provider disposal remains open.
+
+Regression coverage executes the real export wrapper, queue and deletion-session code: owner/peer isolation, preserved hosted schema, cancel/account-switch/corruption/collision rejection, late enqueue/drain after closure, switched-account cleanup and storage failure/retry without resubmitting deletion.

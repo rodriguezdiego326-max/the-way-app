@@ -1,0 +1,35 @@
+import { supabase } from '@/lib/supabase';
+import { DataExportError } from '@/lib/dataExport';
+import { exportCleanupQueue } from '@/lib/transcriptionCleanupQueue';
+
+type Collector = (owner: string, signal?: AbortSignal) => Promise<Record<string, unknown>>;
+// Additive, versioned local-device extension; hosted schema/category counts are unchanged.
+export async function exportWithCleanupQueue(collect: Collector, owner: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  let unsubscribe: (() => void) | undefined;
+  const identity = async () => {
+    if (controller.signal.aborted) throw new DataExportError();
+    const { data, error } = await supabase.auth.getUser();
+    if (controller.signal.aborted || error || data?.user?.id !== owner) throw new DataExportError();
+  };
+  try {
+    if (signal?.aborted) throw new DataExportError();
+    signal?.addEventListener('abort', cancel, { once: true });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user.id !== owner) cancel();
+    });
+    unsubscribe = () => subscription.unsubscribe();
+    await identity();
+    const base = await collect(owner, controller.signal);
+    await identity();
+    if (Object.prototype.hasOwnProperty.call(base, 'local_device_data')) throw new DataExportError();
+    const jobs = exportCleanupQueue(localStorage, owner);
+    const result = { ...base, local_device_data: { schema_version: 1, scope: 'this_device_only',
+      pending_completed_transcription_cleanup: jobs } };
+    if (new TextEncoder().encode(JSON.stringify(result)).length > 25 * 1024 * 1024) throw new DataExportError();
+    await identity();
+    return result;
+  } catch { throw new DataExportError(); }
+  finally { signal?.removeEventListener('abort', cancel); try { unsubscribe?.(); } catch { /* sanitized */ } }
+}

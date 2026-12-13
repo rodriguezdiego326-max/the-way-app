@@ -7,9 +7,9 @@
   "containsAudioOrText": false,
   "containsCredentials": false,
   "automaticTTL": null,
-  "removal": "after successful owner-scoped cleanup and empty confirmation",
-  "exportIntegration": "pending",
-  "accountClosureIntegration": "pending",
+  "removal": "successful owner-scoped cleanup or confirmed account deletion local exit; no hosted disposal claim",
+  "exportIntegration": "candidate PrivacyCenter additive local_device_data v1; this device only; separate v9 merge pending",
+  "accountClosureIntegration": "candidate confirmed-deletion local exit removes only original account queue; process-local guard prevents late reinsertion",
   "cancelledJobsIncluded": false,
   "resumableFailedJobsIncluded": false,
   "productionShipped": false

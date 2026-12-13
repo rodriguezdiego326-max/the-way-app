@@ -1,6 +1,7 @@
 // Phase 10 — Production Hardening Engine
 // Feature flags, beta feedback, AI usage tracking, system health, data export, account deletion
 
+import { clearClosedAccountCleanup } from '@/lib/transcriptionCleanupQueue';
 import { supabase } from '@/lib/supabase';
 import type {
   FeatureFlag, BetaFeedback, AiUsageRecord, SystemVersion,
@@ -249,6 +250,7 @@ export async function deleteAccount(expectedUserId: string): Promise<DeleteAccou
 }
 
 function removeDeletedAccountCache(userId: string, sameAccount: boolean): void {
+  clearClosedAccountCleanup(localStorage, userId);
   try {
     for (const key of Object.keys(localStorage)) {
       if (key === `solapath.transcriptionConsent.${userId}` ||
