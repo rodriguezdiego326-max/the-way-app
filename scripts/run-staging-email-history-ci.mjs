@@ -1,9 +1,10 @@
+import {buildFormerHouseholdFixture} from '../tests/subscriptions/staging-export/former-household/hosted-model.mjs';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-import {runQualification} from '../tests/subscriptions/email-history/runner.mjs';
+import {runQualification} from '../tests/subscriptions/email-history/combined-runner.mjs';
 export const REPO='rodriguezdiego326-max/the-way-app',BRANCH='refs/heads/codex/a17-email-history-export',WORKFLOW='.github/workflows/validate-solapath.yml';
 const fail=()=>{throw Error('email_history_ci_blocked');};
 export function validateExecution(env,event,source,clean) {
@@ -34,7 +35,10 @@ export async function main(env=process.env) {
  ||preflight.installationSha256!==createHash('sha256').update(JSON.stringify(installation)).digest('hex'))fail();
  const input=JSON.parse(secrets.fixture);secrets.fixture=undefined;
  const accounts=Object.fromEntries(['A','B','C'].map(a=>[a,{id:input.actorIds[a],email:`solapath-qualification-v2-a17-${a.toLowerCase()}@example.invalid`,password:secrets.passwords[a]}]));
- receipt=await runQualification({config:{projectRef:installation.projectRef,installationVerified:true,packetSha256:installation.packetSha256,sourceCommit:source,reviewedCommit:source,branch:BRANCH.slice(11),allowLive:env.SOLAPATH_A17_ALLOW_LIVE,checkedAt:preflight.checkedAt,sessions:preflight.sessions},accounts});
+ const expectedRecords=buildFormerHouseholdFixture(input,JSON.parse(readFileSync('tests/subscriptions/evidence/A17-COMMUNITY-PREINSTALL-BASELINE-2026-12-12.json','utf8'))).expected;
+ const formerInstallation=JSON.parse(readFileSync('tests/subscriptions/evidence/A17-FORMER-HOUSEHOLD-CLIENT-PLAN-2026-12-13.json','utf8'));
+ if(createHash('sha256').update(JSON.stringify(expectedRecords)).digest('hex')!==formerInstallation.packetReview.expectedSha256)fail();
+ receipt=await runQualification({expectedRecords,config:{projectRef:installation.projectRef,installationVerified:true,packetSha256:installation.packetSha256,sourceCommit:source,reviewedCommit:source,branch:BRANCH.slice(11),allowLive:env.SOLAPATH_A17_ALLOW_LIVE,checkedAt:preflight.checkedAt,sessions:preflight.sessions},accounts});
  for(const a of ['A','B','C'])accounts[a].password=undefined;
  receipt.runId=env.GITHUB_RUN_ID;
  if(receipt.status==='client_checks_passed_postcheck_pending')receipt.hostedAuthEstablished=true;

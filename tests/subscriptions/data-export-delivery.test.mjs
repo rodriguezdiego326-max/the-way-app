@@ -153,3 +153,17 @@ test('combined preference export serializes exactly, cancels, retries and clears
   assert.notEqual(writes[0][1].path,writes[1][1].path);assert.deepEqual(files(),[]);
  }finally{await f.client.auth.signOut({scope:'local'});}
 });
+
+// Real v9 collector output, exercised through the existing native delivery boundary.
+test('combined email history export serializes exactly, cancels, retries and clears cache',async()=>{
+ const {fixtureFor,CONFIG}=await import('./email-history/app-fixture.mjs');
+ const f=fixtureFor();try{
+  await f.login();const value=await f.collect(CONFIG.actorIds.A);
+  state.share=()=>{throw Error('Share canceled');};
+  assert.equal(await deliverDataExport(value,()=>{}),'cancelled');assert.deepEqual(files(),[]);
+  state.share=null;assert.equal(await deliverDataExport(value,()=>{}),'completed');
+  const writes=state.calls.filter(([name])=>name==='write');assert.equal(writes.length,2);
+  for(const [,o] of writes)assert.deepEqual(JSON.parse(o.data),value);
+  assert.notEqual(writes[0][1].path,writes[1][1].path);assert.deepEqual(files(),[]);
+ }finally{await f.client.auth.signOut({scope:'local'});}
+});
