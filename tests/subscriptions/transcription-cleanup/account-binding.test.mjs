@@ -5,16 +5,23 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import ts from 'typescript';
 const source=ts.transpileModule(readFileSync('src/lib/sermonTranscription.ts','utf8').replaceAll('import.meta.env','({})'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function fixture(){
+function fixture({replaced=false,closeError=false}={}){
  let account='A';let switchDuringPrepare=false;let cancelFails=false;let cancelReply={settled:true};
- const calls={queued:0,state:0,deletes:0,uploads:0,cloud:[],localCleanup:0,localSave:0,functions:0};
- const query=()=>{const q={eq:()=>q,then:resolve=>Promise.resolve(resolve({error:null}))};return q;};
- const supabase={auth:{getSession:async()=>({data:{session:account?{user:{id:account},access_token:'synthetic'}:null}})},storage:{from:()=>({})},from:()=>({upsert:async()=>{calls.state++;return{error:null};},delete:()=>{calls.deletes++;return query();}}),functions:{invoke:async()=>{calls.functions++;return{data:{partIndex:0,text:'Synthetic transcript'},error:null};}}};
+ const calls={events:[],queued:0,state:0,deletes:0,uploads:0,cloud:[],localCleanup:0,localSave:0,functions:0};
+ const query=()=>{const q={eq:()=>q,then:resolve=>{calls.events.push("delete");return Promise.resolve(resolve({error:closeError?{message:"offline"}:null}));}};return q;};
+ const supabase={auth:{getSession:async()=>({data:{session:account?{user:{id:account},access_token:'synthetic'}:null}})},storage:{from:()=>({})},from:()=>({update:()=>{
+   const filters={};
+   const q={eq:(k,v)=>{filters[k]=v;return q;},in:()=>q,select:()=>q,single:async()=>{
+     calls.events.push(filters);
+     return {data:replaced?null:{current_job_id:filters.current_job_id},error:null};
+   }};
+   return q;
+ },upsert:async()=>{calls.state++;return{error:null};},delete:()=>{calls.deletes++;return query();}}),functions:{invoke:async()=>{calls.functions++;return{data:{partIndex:0,text:'Synthetic transcript'},error:null};}}};
  const native={cancelTranscriptionUploads:async()=>{if(cancelFails)throw Error("native cancellation failed");return cancelReply;},cleanupTranscriptionParts:async()=>{calls.localCleanup++;},prepareTranscriptionParts:async()=>{if(switchDuringPrepare)account='B';return{token:'synthetic-local-token',parts:[{}]};},uploadTranscriptionPart:async()=>{calls.uploads++;return{success:true};}};
  const exports={};const require=name=>{
-  if(name==='@/lib/transcriptionCleanupRetry')return{queueTerminalAudioCleanup:()=>{calls.queued++;},retryTerminalAudioCleanup:async user=>{calls.cloud.push({user});}};
+  if(name==='@/lib/transcriptionCleanupRetry')return{queueTerminalAudioCleanup:()=>{calls.queued++;},retryTerminalAudioCleanup:async user=>{calls.events.push("cloud");calls.cloud.push({user});}};
   if(name==='@/lib/supabase')return{supabase};
-  if(name==='@/lib/transcriptionTempCleanup')return{removeTemporaryCloudAudio:async(_store,user,job)=>{calls.cloud.push({user,job});}};
+  if(name==='@/lib/transcriptionTempCleanup')return{removeTemporaryCloudAudio:async(_store,user,job)=>{calls.events.push("cloud");calls.cloud.push({user,job});}};
   if(name==='@/lib/sermonRecorderNative')return{sermonRecorderNative:native};
   if(name==='@/lib/sermonRecordingStore')return{saveSermonTranscript:async()=>{calls.localSave++;},deleteSermonTranscript:async()=>{}};
   throw Error(name);
@@ -31,3 +38,23 @@ test('same-account job completes normally with owner-scoped cleanup',async()=>{c
 test('failed native cancellation does not enqueue or remotely delete a possibly active job',async()=>{const f=fixture();f.job.ownerId='A';f.job.token='synthetic-local-token';f.failCancel();await f.cancel();assert.equal(f.calls.queued,0);assert.equal(f.calls.cloud.length,0);assert.equal(f.calls.deletes,0);assert.equal(f.calls.localCleanup,0);});
 
 test('legacy, malformed and explicitly unsettled cancellation responses cannot clean local or remote parts',async()=>{for(const reply of [undefined,{}, {cancelledCount:1},{settled:false},{settled:'true'}]){const f=fixture();f.job.ownerId='A';f.job.token='synthetic-local-token';f.cancelReply(reply);await f.cancel();assert.equal(f.calls.cloud.length,0);assert.equal(f.calls.deletes,0);assert.equal(f.calls.localCleanup,0);}});
+
+test('cancel closes server job before cloud cleanup and skips sweep on close error',async()=>{
+  for(const closeError of [true,false]){
+    const f=fixture({closeError});
+    f.job.ownerId='A';
+    await f.cancel();
+    assert.deepEqual(f.calls.events,closeError?['delete','delete']:['delete','delete','cloud']);
+  }
+});
+
+test('a replaced job cannot upsert again on progress, failure or retry',async()=>{
+  const f=fixture({replaced:true});
+  await assert.rejects(f.run());
+  await assert.rejects(f.run());
+  assert.equal(f.calls.state,1);
+  assert.equal(f.calls.uploads,0);
+  assert.equal(f.calls.events.length,4);
+  for(const filters of f.calls.events)
+    assert.deepEqual(filters,{user_id:'A',recording_id:'recording',current_job_id:f.job.jobId});
+});

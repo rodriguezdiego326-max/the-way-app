@@ -52,6 +52,7 @@ export interface TranscriptionJob {
   parts: TranscriptionAudioPart[];
   texts: string[];
   cancelled: boolean;
+  registered?: boolean;
 }
 
 export function createTranscriptionJob(recordingId: string): TranscriptionJob {
@@ -111,19 +112,29 @@ async function assertJobOwner(job: TranscriptionJob): Promise<void> {
 
 async function saveServerState(job: TranscriptionJob, userId: string, status: 'processing' | 'failed', failureCode: string | null = null) {
   await assertJobOwner(job);
-  const { error } = await supabase.from('sermon_transcripts').upsert(
-    {
-      user_id: userId,
-      recording_id: job.recordingId,
-      status,
-      current_job_id: job.jobId,
-      part_count: job.parts.length || null,
-      failure_code: failureCode,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id,recording_id' },
-  );
-  if (error) throw new TranscriptionError(TRANSCRIPT_FAILURE_MESSAGE);
+  assertActive(job);
+  const state = {
+    status,
+    part_count: job.parts.length || null,
+    failure_code: failureCode,
+    updated_at: new Date().toISOString(),
+  };
+  const table = supabase.from('sermon_transcripts');
+  if (!job.registered) {
+    if (status !== 'processing') throw new TranscriptionError(TRANSCRIPT_FAILURE_MESSAGE);
+    const { error } = await table.upsert(
+      { ...state, user_id: userId, recording_id: job.recordingId, current_job_id: job.jobId },
+      { onConflict: 'user_id,recording_id' },
+    );
+    if (error) throw new TranscriptionError(TRANSCRIPT_FAILURE_MESSAGE);
+    job.registered = true;
+  } else {
+    // A delayed progress callback or retry must never recreate a closed or replaced job.
+    const { data, error } = await table.update(state)
+      .eq('user_id', userId).eq('recording_id', job.recordingId).eq('current_job_id', job.jobId)
+      .in('status', ['processing', 'failed']).select('current_job_id').single();
+    if (error || data?.current_job_id !== job.jobId) throw new TranscriptionError(TRANSCRIPT_FAILURE_MESSAGE);
+  }
   if (job.cancelled) {
     await deleteServerRows(job);
     throw new TranscriptionCancelledError();
@@ -137,6 +148,7 @@ async function deleteServerRows(job: TranscriptionJob) {
   await assertJobOwner(job);
   const { error: rowError } = await supabase.from('sermon_transcripts').delete().eq('recording_id', job.recordingId).eq('current_job_id', job.jobId).eq('user_id', job.ownerId);
   if (rowError) console.warn('Transcript job row could not be removed', rowError.message);
+  return !rowError;
 }
 
 async function removeCloudAudio(userId: string, jobId: string) {
@@ -265,8 +277,9 @@ async function finalizeJob(job: TranscriptionJob, userId: string): Promise<Sermo
     throw new TranscriptionCancelledError();
   }
 
-  await deleteServerRows(job);
+  const closed = await deleteServerRows(job);
   try {
+    if (!closed) throw new Error('Transcript job closure failed');
     queueTerminalAudioCleanup(userId, job.jobId);
     await retryTerminalAudioCleanup(userId);
   } catch (cause) {
@@ -324,13 +337,13 @@ export async function runTranscriptionJob(
 }
 
 async function failJob(job: TranscriptionJob, userId: string, failureCode: string) {
+  await saveServerState(job, userId, 'failed', failureCode);
   await assertJobOwner(job);
   try {
     await removeCloudAudio(userId, job.jobId);
   } catch (cause) {
     console.warn('Temporary cloud audio could not be removed after failure', cause);
   }
-  await saveServerState(job, userId, 'failed', failureCode);
 }
 
 export async function cancelTranscriptionJob(job: TranscriptionJob) {
@@ -346,12 +359,14 @@ export async function cancelTranscriptionJob(job: TranscriptionJob) {
     const { data } = await supabase.auth.getSession();
     const userId = data.session?.user.id;
     if (cancellationSettled && job.ownerId && userId === job.ownerId) {
+      // Close the write window before inspecting the bucket.
+      if (!await deleteServerRows(job)) return;
+      await assertJobOwner(job);
       try {
         await removeCloudAudio(job.ownerId, job.jobId);
       } catch (cause) {
         console.warn('Temporary cloud audio could not be removed after cancel', cause);
       }
-      await deleteServerRows(job);
     }
   } finally {
     if (cancellationSettled) await removeLocalParts(job);

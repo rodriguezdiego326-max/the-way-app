@@ -64,3 +64,13 @@ After the real API test, independent database verification showed zero bucket ob
 
 Release Run 26 (49167262600) passed all 1,046 tests, zero dependency vulnerabilities, typecheck, lint, language/scripture checks and web build. This closes bounded API cleanup/account-isolation evidence only. It does not test a live native cancellation against the server, server-side late-write exclusion, cross-device leases, provider/backups disposal, signed delivery or physical-device behavior. Next: server job-state/late-write protection and a bounded native-to-hosted cancellation test; combined v9 integration and release gates remain open.
 
+
+## Job-state and late-write candidate
+
+The client closes a settled cancellation before sweeping Storage, marks failure before cleanup and scopes subsequent state updates to the registered job. A close error skips the sweep. An initial registration still uses the existing recording upsert. Lost registration responses, competing first registrations, and other clients explicitly reopening jobs remain outside this guarantee. Failed closures may leave objects requiring recovery.
+
+The adjacent job-guard.sql is a **review candidate outside the migration directory**. It adds restrictive authenticated Storage insert/update checks and a transcript part trigger for delayed worker results. A shared row lock ties each database check to the current processing row until transaction end. Existing owner policies are required. Cleanup remains possible after the job closes. No new retention table, timer or grant on application tables is introduced.
+
+Run node --test tests/subscriptions/transcription-cleanup/*.test.mjs from the repository root. The isolated test loads the original transcript migration on synthetic auth and Storage tables in PGlite. It covers sequential transitions, replacement, retry, owner isolation, path and part bounds, a role bypassing RLS, and cleanup. It does not simulate concurrent PostgreSQL connections, Storage service internals or object bytes.
+
+Before rollout, verify two-session lock ordering, Storage API insert/upsert behavior including any privileged paths, and a native cancellation during a real synthetic transfer on isolated staging. Recheck both immediate and delayed object listings and the peer control. This does not provide a cross-device lease or durable revocation of reused job IDs.

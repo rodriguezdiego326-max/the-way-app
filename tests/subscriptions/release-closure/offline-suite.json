@@ -61,6 +61,7 @@
     "tests/subscriptions/local-drafts/privacy.test.mjs",
     "tests/subscriptions/transcription-cleanup/cleanup.test.mjs",
     "tests/subscriptions/transcription-cleanup/job-race.test.mjs",
+    "tests/subscriptions/transcription-cleanup/job-guard.test.mjs",
     "tests/subscriptions/transcription-cleanup/account-binding.test.mjs",
     "tests/subscriptions/transcription-cleanup/retry-queue.test.mjs",
     "tests/subscriptions/transcription-cleanup/retry-adapter.test.mjs",
