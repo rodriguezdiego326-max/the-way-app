@@ -288,10 +288,9 @@ export async function finishDeletedSession(userId: string): Promise<'exited' | '
 //
 // Drafts are scoped per-user so User B cannot see User A's drafts on the
 // same device. Each draft stores a timestamp and expires after 7 days.
-// Sensitive long-form content (testimony, letters, reflections) is only
-// saved when the user explicitly opts in via the `sensitive` flag —
-// otherwise we keep just a non-sensitive placeholder so the user doesn't
-// lose work unexpectedly but nothing private persists in the browser.
+// Sensitive content is never persisted by this localStorage helper.
+// The sensitive flag is a restriction, not consent to store private text.
+// Existing sensitive prefixes are discarded when that draft is accessed.
 
 const DRAFT_EXPIRY_DAYS = 7;
 
@@ -310,18 +309,8 @@ export function saveDraft(key: string, content: string, options?: { profileId?: 
   try {
     const pid = options?.profileId || 'global';
     const sensitive = options?.sensitive ?? false;
-    // For sensitive content, only persist if the caller explicitly opts in
-    if (sensitive && content.length > 0) {
-      // Store a non-sensitive truncated placeholder so the user sees they had a draft
-      // but the actual sensitive text is not left in localStorage long-term.
-      const placeholder = content.slice(0, 50) + (content.length > 50 ? '…' : '');
-      const envelope: DraftEnvelope = {
-        content: placeholder,
-        saved_at: new Date().toISOString(),
-        profile_id: pid,
-        sensitive: true,
-      };
-      localStorage.setItem(draftKey(pid, key), JSON.stringify(envelope));
+    if (sensitive) {
+      localStorage.removeItem(draftKey(pid, key));
       return;
     }
     const envelope: DraftEnvelope = {
@@ -339,17 +328,21 @@ export function loadDraft(key: string, options?: { profileId?: string }): string
     const pid = options?.profileId || 'global';
     const raw = localStorage.getItem(draftKey(pid, key));
     if (!raw) return null;
-    const envelope = JSON.parse(raw) as DraftEnvelope;
-    // Check expiration
-    const savedAt = new Date(envelope.saved_at).getTime();
-    const ageDays = (Date.now() - savedAt) / (1000 * 60 * 60 * 24);
-    if (ageDays > DRAFT_EXPIRY_DAYS) {
+    const envelope: unknown = JSON.parse(raw);
+    if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
       localStorage.removeItem(draftKey(pid, key));
       return null;
     }
-    // Verify user scope — prevent cross-user leakage
-    if (envelope.profile_id !== pid) return null;
-    return envelope.content;
+    const draft = envelope as Partial<DraftEnvelope>;
+    const savedAt = typeof draft.saved_at === 'string' ? Date.parse(draft.saved_at) : NaN;
+    const age = Date.now() - savedAt;
+    if (draft.profile_id !== pid || typeof draft.content !== 'string' ||
+        draft.sensitive !== false || !Number.isFinite(savedAt) || age < 0 ||
+        age >= DRAFT_EXPIRY_DAYS * 24 * 60 * 60 * 1000) {
+      localStorage.removeItem(draftKey(pid, key));
+      return null;
+    }
+    return draft.content;
   } catch { return null; }
 }
 
