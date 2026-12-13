@@ -30,8 +30,14 @@ CREATE POLICY retention_executor_delete_tests ON private.communication_email_uns
 CREATE POLICY retention_executor_read_controls ON unsubscribe_retention_candidate.controls FOR SELECT TO retention_executor USING(true);
 CREATE POLICY retention_executor_read_holds ON unsubscribe_retention_candidate.holds FOR SELECT TO retention_executor USING(true);
 CREATE POLICY retention_executor_read_attempts ON private.communication_branded_owner_attempts FOR SELECT TO retention_executor USING(true);
+-- Scoped, transactional owner handoff for a CREATEROLE non-superuser installer.
+-- Candidate role names must be new; no existing membership is overwritten.
+DO $$BEGIN EXECUTE format('GRANT retention_executor TO %I WITH INHERIT FALSE, SET TRUE',current_user);END$$;
+GRANT CREATE ON SCHEMA retention_operator_api TO retention_executor;
 ALTER FUNCTION retention_operator_api.preview_batch(integer) OWNER TO retention_executor;
 ALTER FUNCTION retention_operator_api.run_batch(integer) OWNER TO retention_executor;
+REVOKE CREATE ON SCHEMA retention_operator_api FROM retention_executor;
+DO $$BEGIN EXECUTE format('GRANT retention_executor TO %I WITH INHERIT FALSE, SET FALSE',current_user);END$$;
 -- FOR UPDATE row locking needs UPDATE privilege and a visible UPDATE policy.
 -- WITH CHECK(false) prohibits writing a replacement row through that policy.
 GRANT UPDATE ON private.communication_email_unsubscribe_tests TO retention_executor;

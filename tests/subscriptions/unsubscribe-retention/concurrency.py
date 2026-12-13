@@ -9,6 +9,7 @@ def sql(q):
  return r.stdout.strip()
 def file(name): sql((root/name).read_text()+';')
 subprocess.run(['python3',str(root/'migration-smoke.py')],check=True,timeout=120)
+subprocess.run(['python3',str(root/'migration-smoke.py')],check=True,timeout=120,env={**os.environ,'MIGRATION_LIMITED_PRINCIPAL':'true'})
 for n in ['fixture.sql','communication_branded_owner_unsubscribe.sql','communication_email_test_unsubscribe.sql','candidate.sql','operator.sql']: file(n)
 actor='00000000-0000-4000-8000-000000000001'; gen='00000000-0000-4000-8000-000000000900'
 sql(f"INSERT INTO auth.users VALUES('{actor}');UPDATE unsubscribe_retention_candidate.controls SET enabled=true,restore_ready=true")
@@ -125,5 +126,5 @@ assert sql('SET SESSION AUTHORIZATION retention_executor;UPDATE unsubscribe_rete
 try:sql("SET SESSION AUTHORIZATION retention_executor;UPDATE private.communication_email_unsubscribe_tests SET token_hash=repeat('f',64)")
 except RuntimeError as e:assert 'row-level security' in str(e)
 else:raise AssertionError('executor replacement update bypassed RLS')
-receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':12,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'migrationInstallRollbackVerified':True,'physicalRestoreVerified':False,'productionActivation':False}
+receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':13,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'migrationInstallRollbackVerified':True,'physicalRestoreVerified':False,'productionActivation':False}
 pathlib.Path('retention-concurrency-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
