@@ -1,0 +1,36 @@
+{
+  "verifiedAt": "2026-12-13T20:37:22.919605+00:00",
+  "project": "axlfbhiedcrefyffmfvs",
+  "hostedDatabaseLifecycle": "passed",
+  "actorScope": "existing A17 synthetic A; A/B/C preference and enrollment baseline compared internally",
+  "checks": [
+    "eligibility",
+    "reserved-attempting-accepted lifecycle",
+    "duplicate reservation rejection and audit rollback",
+    "guard release",
+    "invalid token",
+    "address mismatch preserves consent",
+    "valid unsubscribe revokes consent and enrollment",
+    "repeat unsubscribe",
+    "disabled cleanup gate",
+    "baseline restoration",
+    "operator raw-plan denial",
+    "operator control-write denial"
+  ],
+  "postcheck": {
+    "newDataTablesEmpty": true,
+    "syntheticSessions": 0,
+    "cleanupEnabled": false,
+    "persistedOperatorSetGrants": 0
+  },
+  "syntheticRowChangesRolledBack": true,
+  "auditSequenceMayAdvance": true,
+  "authenticatedHttpClientQualified": false,
+  "dedicatedOperatorLoginQualified": false,
+  "providerRestoreQualified": false,
+  "productionTouched": false,
+  "scriptHashes": {
+    "hosted-synthetic-lifecycle.sql": "15d7ce72482ac24723e5a6534f3593fa8479eb320a36f1cf19dd2ba59feec221",
+    "hosted-operator-verification.sql": "4ea2fdb6832606e386300b6a66a3979a8cfc600f1172f67485bf9eb7f6aa80eb"
+  }
+}
