@@ -61,3 +61,10 @@ Production changes, public release and unresolved policy decisions are not impli
 - Run 120 (49116285014), source 86669f1: all 26 offline groups and 19 hosted checks passed, including exact 72-category exports for A/B/C. Original receipt and archive digest retained. Independent 13:40:49 UTC postcheck passed with zero sessions/refresh tokens and preserved baseline.
 - v9 native preparation binds nine collector modules to the qualified source, validates 72 categories/528 allowed fields, and preserves the previously qualified cleanup code. 343 guarded tests, five packaging tests and typecheck passed locally. Hosted simulator and broad release checks are next.
 - Build 312 remains the installed phone-qualified app. Signing remains blocked by the observed Codemagic branch-loader failure; no further automatic retry this turn.
+
+## Independent follow-on checks and next policy decision
+
+- Release Run 17 (49116810191) completed successfully at source d668eee: 1,012 tests plus audit, TypeScript, lint, language/scripture checks and web build passed.
+- Separate cleanup source d48ffb14c97877900f7ea294ccca0d00af8f1282 passed all 1,025 tests and every release step in Run 18 (49117044708). This includes the six draft tests and seven temporary-audio tests. No hosted audio deletion or deployment.
+- Native Run 16 (49116810180) passed all 14 filesystem/lifecycle cases at 13:50:40 UTC. Original receipts and verified archive digest are retained; see docs/staging-v9-native-qualification.md. Real native Filesystem, simulated Share callbacks; no signed/device qualification.
+- Next retention decision is scoped in docs/retained-unsubscribe-test-policy-proposal.md. Policy remains unapproved and no purge is enabled.
