@@ -9,9 +9,9 @@ import {createRequire} from 'node:module';
 import {buildDeviceWeb,validateConfig,policy} from './build-staging-export-device.mjs';
 import {checkKey,checkBytes} from './build-staging-ios.mjs';
 
-export const BRANCH='codex/a17-communication-preference-export';
-export const QUALIFIED_SOURCE='6d9b09496b98ccc17c3353b0ba87368e0f13f7e7';
-export const QUALIFIED_INPUTS=['src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts','src/lib/dataExportCommunity.ts','src/lib/dataExportFormerHousehold.ts','src/lib/dataExportPreferences.ts'];
+export const BRANCH='codex/a17-v9-cleanup-integration';
+export const QUALIFIED_SOURCE='86669f1ebafa500bf10f5140a540c95be55090ec';
+export const QUALIFIED_INPUTS=['src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts','src/lib/dataExportCommunity.ts','src/lib/dataExportFormerHousehold.ts','src/lib/dataExportPreferences.ts','src/lib/dataExportEmailHistory.ts'];
 export const CLEANUP_SOURCE='52037ad4b5586e74b3685237d557dadb653f14df';
 export const CLEANUP_INPUTS=['src/lib/dataExportFile.ts','src/stagingExport/main.tsx'];
 // The dependency override was retained unchanged through Run 115; native packaging is checked again.
@@ -90,9 +90,9 @@ export function paths(root,prefix=''){
 }
 export function verifyInputs(manifest,commit,lookup=(ref,path)=>git('show',ref+':'+path)){
  assert.equal(manifest.sourceCommitClaim,commit);assert.equal(manifest.status,'OFFLINE_WEB_CANDIDATE_NOT_SIGNED');
- assert.equal(manifest.exportVersion,8);assert.equal(manifest.categories,70);assert.equal(manifest.allowedFields,523);assert.ok(manifest.inputs.length>10);
+ assert.equal(manifest.exportVersion,9);assert.equal(manifest.categories,72);assert.equal(manifest.allowedFields,528);assert.ok(manifest.inputs.length>10);
  assert.equal(new Set(manifest.inputs.map(x=>x.path)).size,manifest.inputs.length);
- for(const path of [...QUALIFIED_INPUTS,...CLEANUP_INPUTS,...TOOLCHAIN_INPUTS,'src/screens/PrivacyCenterScreen.tsx','src/stagingExport/App.tsx','src/stagingExport/transport.ts',
+ for(const path of [...QUALIFIED_INPUTS,...CLEANUP_INPUTS,...TOOLCHAIN_INPUTS,'src/lib/dataExportCleanup.ts','src/lib/transcriptionCleanupQueue.ts','src/screens/PrivacyCenterScreen.tsx','src/stagingExport/App.tsx','src/stagingExport/transport.ts',
   'src/stagingExport/cacheCheck.ts','src/stagingExport/cacheCheckNative.ts','src/stagingExport/cacheCheckRuntime.ts','src/stagingExport/CacheVerification.tsx'])
   assert.ok(manifest.inputs.some(x=>x.path===path),'Required reviewed input is absent');
  for(const input of manifest.inputs){

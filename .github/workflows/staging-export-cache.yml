@@ -1,7 +1,7 @@
 name: SOLAPATH offline native export cache verification
 on:
   push:
-    branches: [codex/a17-communication-preference-export]
+    branches: [codex/a17-v9-cleanup-integration]
     paths:
       - '.github/workflows/staging-export-cache.yml'
       - 'scripts/audit-staging-export-cache.mjs'
@@ -31,6 +31,7 @@ on:
       - 'tests/subscriptions/staging-export-former-household-device.test.mjs'
       - 'scripts/*staging-former-household-export-file.mjs'
       - 'tests/subscriptions/communication-preferences/**'
+      - 'tests/subscriptions/email-history/**'
       - 'package.json'
       - 'package-lock.json'
 permissions:
@@ -52,10 +53,10 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --ignore-scripts --no-audit --no-fund
-          NODE_OPTIONS="--import=$PWD/tests/subscriptions/offline-network-guard.mjs" node --test --test-concurrency=2 tests/subscriptions/communication-preferences/app-export-test.mjs scripts/test-staging-export-cache.mjs scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-export-push-device.test.mjs tests/subscriptions/staging-export-billing-device.test.mjs scripts/test-staging-billing-export-file.mjs tests/subscriptions/staging-export-community-device.test.mjs scripts/test-staging-community-export-file.mjs tests/subscriptions/staging-export-former-household-device.test.mjs scripts/test-staging-former-household-export-file.mjs tests/subscriptions/data-export-ui.test.mjs tests/subscriptions/data-export-delivery.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
+          NODE_OPTIONS="--import=$PWD/tests/subscriptions/offline-network-guard.mjs" node --test --test-concurrency=2 tests/subscriptions/email-history/app-export-test.mjs tests/subscriptions/communication-preferences/app-export-test.mjs scripts/test-staging-export-cache.mjs scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-export-push-device.test.mjs tests/subscriptions/staging-export-billing-device.test.mjs scripts/test-staging-billing-export-file.mjs tests/subscriptions/staging-export-community-device.test.mjs scripts/test-staging-community-export-file.mjs tests/subscriptions/staging-export-former-household-device.test.mjs scripts/test-staging-former-household-export-file.mjs tests/subscriptions/data-export-ui.test.mjs tests/subscriptions/data-export-delivery.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
           python3 scripts/test-staging-export-ios.py
           npm run typecheck
-      - name: Prepare v8 preference export app and isolated filesystem audit
+      - name: Prepare v9 email history export app and isolated filesystem audit
         run: node scripts/audit-staging-export-cache.mjs --prepare
       - name: Compile unsigned simulator application
         run: |

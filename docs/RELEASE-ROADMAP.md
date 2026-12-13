@@ -10,7 +10,7 @@ Updated December 13, 2026 (Central). Continue authorized work without milestone 
 | Standalone preference RPC | Complete, bounded staging scope | Run 117: 16 live checks; independent cleanup |
 | Full v8 app export integration | Complete in staging source | 70 categories / 523 fields; offline collection/delivery checks |
 | Combined v8 hosted export | Complete, bounded staging scope | Run 118: 19 live checks; 24 offline groups; zero sessions afterward |
-| Native v8 packaging and cache | In progress | Run 14 compiled; cache preflight found stale v7 assertion. Corrected and regression-covered; rerun pending |
+| Native v8 packaging and cache | Complete within simulator scope | Run 15: 14 native cases passed; verified immutable receipt; unsigned build only |
 | Signed v8 package | Blocked by signing UI | Codemagic branch loader errors after one reload/retry; no signing job submitted |
 | Owner-only v8 TestFlight | Pending verified package | Existing one-person owner group only; no public release |
 | Local draft privacy | Source candidate verified | Sensitive prefixes removed; account/visibility sweep; six tests, typecheck, lint and build pass; hosted offline suite next |
@@ -50,3 +50,29 @@ Branch `codex/a17-draft-privacy`: commits 8744b3b and 932cdef prevent sensitive 
 ## Temporary transcription pagination candidate
 
 Separate source follow-on: terminal/cancel/failure cleanup now drains bounded pages instead of listing only the first page. Seven isolated tests cover 1,005 parts, failure/retry, invalid paths and progress limits. No hosted deletion or retention changes. Active-job concurrency, retry scheduling, account binding and native/device evidence remain open.
+## Latest independent progress
+
+- Native Run 15 (`49113927038`) passed 14 cases at source b30cd35; original receipt retained. Release Run 15 also passed.
+- Local draft branch `codex/a17-draft-privacy`, source 3022c8c: sensitive prefix fix and current-account lifecycle sweep; six targeted tests and all 1,018 hosted release tests passed (Run 16, 49114440018). Not merged, deployed or phone-qualified.
+- Email enrollment/unsubscribe candidate branch `codex/a17-email-history-export`, source 321cb1e: read-only main/staging schema review, five-field requester projection and five offline database groups passed. No hosted writes. At most one retained record per table/account; no complete-history claim. Next: bounded staging installation/independent verification/genuine client checks, then full integration.
+- Codemagic branch loader remains blocked; no signing submitted. No newer matching support-email resolution found. The 69 prior delivery-scope candidates remain open: preference hosted/source progress and two new offline projections do not substitute for final delivery evidence.
+
+## Email-history follow-on
+
+- Installed staging-only packet 6bb40121c0dd5ac0a99096f39ce6e8a7748a0ed7c6178160205d5586a672dd80; two inert private tables/four synthetic rows and a scoped RPC. No dispatch or production mutation. Independent install verification passed.
+- Standalone Run 119 (49115640607), source 261329c: all 16 offline and 16 genuine-client checks passed; original sanitized receipt retained. Independent 13:31:01 UTC postcheck confirmed zero sessions/refresh tokens and unchanged v8 baseline.
+- Full v9 integration: 72 categories / 528 allowed fields. 26 offline groups and 30 UI/delivery checks passed; full combined hosted run is next. Native source binding and a signed/device delivery remain open.
+- Keep signing v8 source and follow-on v9/draft candidates separately reviewable. Prefer one latest qualified owner-only build once signing is available; do not claim an installed v9 app.
+
+## Combined v9 qualification — December 13, 2026
+
+- Run 120 (49116285014), source 86669f1: all 26 offline groups and 19 hosted checks passed, including exact 72-category exports for A/B/C. Original receipt and archive digest retained. Independent 13:40:49 UTC postcheck passed with zero sessions/refresh tokens and preserved baseline.
+- v9 native preparation binds nine collector modules to the qualified source, validates 72 categories/528 allowed fields, and preserves the previously qualified cleanup code. 343 guarded tests, five packaging tests and typecheck passed locally. Hosted simulator and broad release checks are next.
+- Build 312 remains the installed phone-qualified app. Signing remains blocked by the observed Codemagic branch-loader failure; no further automatic retry this turn.
+
+## Independent follow-on checks and next policy decision
+
+- Release Run 17 (49116810191) completed successfully at source d668eee: 1,012 tests plus audit, TypeScript, lint, language/scripture checks and web build passed.
+- Separate cleanup source d48ffb14c97877900f7ea294ccca0d00af8f1282 passed all 1,025 tests and every release step in Run 18 (49117044708). This includes the six draft tests and seven temporary-audio tests. No hosted audio deletion or deployment.
+- Native Run 16 (49116810180) passed all 14 filesystem/lifecycle cases at 13:50:40 UTC. Original receipts and verified archive digest are retained; see docs/staging-v9-native-qualification.md. Real native Filesystem, simulated Share callbacks; no signed/device qualification.
+- Next retention decision is scoped in docs/retained-unsubscribe-test-policy-proposal.md. Policy remains unapproved and no purge is enabled.

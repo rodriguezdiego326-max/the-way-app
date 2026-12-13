@@ -13,7 +13,7 @@ import {formerHouseholdEnvelope,CATEGORY} from './staging-export/former-househol
 const errors=[];
 const channel=new VirtualConsole();channel.on('jsdomError',error=>errors.push(error));
 const dom=new JSDOM('<div id="root"></div>',{url:'https://offline.invalid',virtualConsole:channel});
-for(const key of ['window','document','HTMLElement','Node'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});
+for(const key of ['window','document','HTMLElement','Node','localStorage'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true});
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createElement,act}=await import('react');const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url),host=document.getElementById('root');
@@ -181,7 +181,7 @@ test('rapid export clicks create only one collection and copy states the limited
  assert.match(host.textContent,/owner or adult member/);assert.match(host.textContent,/device-only recordings are not included/);
  assert.match(host.textContent,/temporary file/);assert.match(host.textContent,/signing out cannot remove those copies/);
  const b=button('Request Data Export');await act(async()=>{b.click();b.click();});
- assert.equal(state.queries.length,50);assert.equal(state.authReads,2);
+ assert.equal(state.queries.length,50);assert.equal(state.authReads,5); // Two collector checks plus three owner checks around local data.
 }));
 test('unmount aborts the pending collection and removes Auth subscriptions',async()=>{
  let finish;state.onQuery=q=>q.table==='memories'?new Promise(resolve=>{finish=resolve;}):undefined;

@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "readOnly": true,
+  "userRowsRead": false,
+  "hostedWrites": false,
+  "mainProject": "tmdozaxdvammarxsxjai",
+  "stagingProject": "axlfbhiedcrefyffmfvs",
+  "observedAt": "2026-12-13T13:18:40Z",
+  "main": [
+    {
+      "observed_at": "2026-12-13 13:18:40.555282+00",
+      "schema": "private",
+      "relname": "communication_email_enrollments",
+      "rls": true,
+      "columns": [
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "generation",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "address_hash",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "enrolled_at",
+          "type": "timestamp with time zone",
+          "not_null": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        }
+      ],
+      "constraints": [
+        "CHECK ((length(address_hash) = 64))",
+        "PRIMARY KEY (profile_id)",
+        "FOREIGN KEY (profile_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      ],
+      "grants": [
+        {
+          "role": "postgres",
+          "privilege": "INSERT"
+        },
+        {
+          "role": "postgres",
+          "privilege": "SELECT"
+        },
+        {
+          "role": "postgres",
+          "privilege": "UPDATE"
+        },
+        {
+          "role": "postgres",
+          "privilege": "DELETE"
+        },
+        {
+          "role": "postgres",
+          "privilege": "TRUNCATE"
+        },
+        {
+          "role": "postgres",
+          "privilege": "REFERENCES"
+        },
+        {
+          "role": "postgres",
+          "privilege": "TRIGGER"
+        }
+      ],
+      "policy_count": 0,
+      "triggers": null
+    },
+    {
+      "observed_at": "2026-12-13 13:18:40.578607+00",
+      "schema": "private",
+      "relname": "communication_email_unsubscribe_tests",
+      "rls": true,
+      "columns": [
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "token_hash",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "generation",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "issued_at",
+          "type": "timestamp with time zone",
+          "not_null": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "not_null": true
+        },
+        {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        }
+      ],
+      "constraints": [
+        "PRIMARY KEY (profile_id)",
+        "FOREIGN KEY (profile_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+        "CHECK ((length(token_hash) = 64))",
+        "UNIQUE (token_hash)"
+      ],
+      "grants": [
+        {
+          "role": "postgres",
+          "privilege": "INSERT"
+        },
+        {
+          "role": "postgres",
+          "privilege": "SELECT"
+        },
+        {
+          "role": "postgres",
+          "privilege": "UPDATE"
+        },
+        {
+          "role": "postgres",
+          "privilege": "DELETE"
+        },
+        {
+          "role": "postgres",
+          "privilege": "TRUNCATE"
+        },
+        {
+          "role": "postgres",
+          "privilege": "REFERENCES"
+        },
+        {
+          "role": "postgres",
+          "privilege": "TRIGGER"
+        }
+      ],
+      "policy_count": 0,
+      "triggers": null
+    }
+  ],
+  "staging": []
+}

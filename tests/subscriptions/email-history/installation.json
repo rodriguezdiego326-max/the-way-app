@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "status": "INDEPENDENTLY_VERIFIED",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "packetSha256": "6bb40121c0dd5ac0a99096f39ce6e8a7748a0ed7c6178160205d5586a672dd80",
+  "reviewedSourceCommit": "57551eb2744d4bfc1befebc4382ccbb45c872b8a",
+  "preflightAt": "2026-12-13T13:27:38.467138Z",
+  "verifiedAt": "2026-12-13T13:28:15.147461Z",
+  "classification": "email_history_install_independently_verified",
+  "retainedTables": 57,
+  "newTables": 2,
+  "newSyntheticRows": 4,
+  "sessions": 0,
+  "refreshTokens": 0,
+  "authWrites": false,
+  "dispatchInstalled": false,
+  "hostedAuthEstablished": false,
+  "productionChanged": false
+}

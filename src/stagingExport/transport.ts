@@ -58,6 +58,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       const community = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_community_records_v1' && !u.search;
       const formerHousehold = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_former_household_invitations_v1' && !u.search;
       const preferences = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_communication_preferences_v1' && !u.search;
+      const emailHistory = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_communication_email_history_v1' && !u.search;
       let table = '', label: Label | undefined;
       if (login) {
         if (busy || token || ++attempts > 5 || req.headers.get('authorization') !== 'Bearer ' + key) deny();
@@ -69,7 +70,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       } else {
         if (!token || req.headers.get('authorization') !== 'Bearer ' + token || (!logout && now() >= expiry)) deny();
         if (logout) { if (await req.clone().text()) deny(); }
-        else if (push || billing || community || formerHousehold || preferences) {
+        else if (push || billing || community || formerHousehold || preferences || emailHistory) {
           if (!verified || ![null, 'public'].includes(req.headers.get('content-profile')) ||
               ![null, 'public'].includes(req.headers.get('accept-profile'))) deny();
           const body: unknown = await req.clone().json();
@@ -107,7 +108,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
           return new Response('{"message":"staging_export_request_failed"}', { status: 400, headers: { 'content-type': 'application/json' } });
         }
         if (logout) { if (![200, 204].includes(response.status)) deny(); await response.body?.cancel(); clear(); return new Response(null, { status: 204 }); }
-        const data = await readJson(response, preferences ? 16384 : login || user ? 65536 : 26 * 1024 * 1024);
+        const data = await readJson(response, preferences || emailHistory ? 16384 : login || user ? 65536 : 26 * 1024 * 1024);
         if (login) {
           if (response.status !== 200 || !object(data) || typeof data.access_token !== 'string' || data.access_token.length > 16384 ||
               !object(data.user) || data.user.id !== actors[label!] || data.user.email !== emailFor(label!)) deny();
@@ -129,6 +130,13 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
           if (response.status !== 200 || !object(data) || data.id !== actor || data.email !== emailFor(LABELS.find(a => actors[a] === actor)!)) deny();
           verified = true;
           return new Response(JSON.stringify({ id: actor, email: data.email }), { headers: { 'content-type': 'application/json' } });
+        }
+        if (emailHistory) {
+          const names = ['communication_email_enrollments', 'communication_email_unsubscribe_tests'];
+          if (response.status !== 200 || !object(data) || data.schema_version !== 1 ||
+              Object.keys(data).sort().join() !== [...names, 'schema_version'].sort().join() ||
+              names.some(name => !Array.isArray(data[name]) || data[name].length > 1)) deny();
+          return new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
         }
         if (preferences) {
           if (response.status !== 200 || !object(data) || data.schema_version !== 1 ||

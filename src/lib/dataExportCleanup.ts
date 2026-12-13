@@ -6,8 +6,16 @@ type Collector = (owner: string, signal?: AbortSignal) => Promise<Record<string,
 // Additive, versioned local-device extension; hosted schema/category counts are unchanged.
 export async function exportWithCleanupQueue(collect: Collector, owner: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const controller = new AbortController();
-  const cancel = () => controller.abort();
   let unsubscribe: (() => void) | undefined;
+  const detach = () => {
+    const release = unsubscribe;
+    unsubscribe = undefined;
+    try { release?.(); } catch { /* sanitized */ }
+  };
+  const cancel = () => {
+    controller.abort();
+    detach();
+  };
   const identity = async () => {
     if (controller.signal.aborted) throw new DataExportError();
     const { data, error } = await supabase.auth.getUser();
@@ -31,5 +39,5 @@ export async function exportWithCleanupQueue(collect: Collector, owner: string, 
     await identity();
     return result;
   } catch { throw new DataExportError(); }
-  finally { signal?.removeEventListener('abort', cancel); try { unsubscribe?.(); } catch { /* sanitized */ } }
+  finally { signal?.removeEventListener('abort', cancel); detach(); }
 }
