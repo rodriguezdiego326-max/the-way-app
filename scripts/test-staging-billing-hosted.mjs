@@ -75,6 +75,7 @@ test('fixture is bounded inactive history and preserves all 3176 preexisting row
 for(const [name,change] of [
  ['automatic push',e=>{e.GITHUB_EVENT_NAME='push';}],['rerun',e=>{e.GITHUB_RUN_ATTEMPT='2';}],['production branch',e=>{e.GITHUB_REF='refs/heads/main';}],
  ['wrong source',e=>{e.GITHUB_SHA='a'.repeat(40);}],['debug logging',e=>{e.ACTIONS_STEP_DEBUG='true';}],['wrong job',e=>{e.GITHUB_JOB='offline';}],
+ ['retired launcher',e=>{e.GITHUB_WORKFLOW_REF=REPOSITORY+'/.github/workflows/release-four-areas-offline.yml@'+BRANCH;}],
  ['unapproved dispatch',(_,e)=>{e.inputs.run_billing_export=false;}],['extra dispatch key',(_,e)=>{e.inputs.run_staging_a14=true;}],
  ['missing password',e=>{delete e[PASSWORD_ENV.B];}],['duplicate passwords',e=>{e[PASSWORD_ENV.B]=e[PASSWORD_ENV.A];}],['placeholder password',e=>{e[PASSWORD_ENV.A]='REPLACE_'+canary;}],
  ['wrong fixture',e=>{e[FIXTURE_ENV]='{"projectRef":"production"}';}],['duplicate JSON key',e=>{e[FIXTURE_ENV]='{"nonce":"a","nonce":"b"}';}],
@@ -132,4 +133,5 @@ test('workflow exposes only existing test secrets after offline checks and seria
  for(const p of [/needs: offline/,/inputs.reviewed_sha == github.sha/,/github.run_attempt == 1/,/cancel-in-progress: false/,/solapath-staging-auth-axlfbhiedcrefyffmfvs/,/persist-credentials: false/,/run-staging-billing-ci.mjs/,/if: always\(\)/])assert.match(job,p);
  assert.doesNotMatch(job,/service_role|refresh_token|apply_migration|workflow_run/);assert.ok(job.indexOf('npm ci --ignore-scripts')<job.indexOf('secrets.SOLAPATH_STAGING_A17_PASSWORD_A'));
  assert.ok(JSON.parse(readFileSync('tests/subscriptions/release-closure/offline-suite.json')).testFiles.includes('scripts/test-staging-billing-hosted.mjs'));
+ assert.doesNotMatch(readFileSync('.github/workflows/release-four-areas-offline.yml','utf8'),/secrets\.|run-staging-billing-ci/);
 });

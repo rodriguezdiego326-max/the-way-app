@@ -20,7 +20,7 @@ Use the generated `body` with the migration tool's transaction; record the exact
 
 ## Bounded client run
 
-The existing `Release areas offline checks` workflow has an additional manual-only `billing-export` job. It requires this repository and branch, exact reviewed SHA, first run attempt, a clean checkout, completed offline checks and a fresh independent preflight. It shares the staging Auth concurrency lock with previous qualification workflows and never cancels an active run.
+The existing `Validate SOLAPATH` workflow has an additional manual-only `billing-export` job on `codex/release-four-area-closure`. The default branch is unchanged. The branch-only offline workflow has no credential-bearing jobs. A separate [client source plan](evidence/A17-BILLING-CLIENT-PLAN-2026-12-12.json) rebinds the launcher while preserving the immutable installation receipt and all six reviewed packet hashes. It requires this repository and branch, exact reviewed SHA, first run attempt, a clean checkout, completed offline checks and a fresh independent preflight. It shares the staging Auth concurrency lock with previous qualification workflows and never cancels an active run.
 
 The existing three password secrets and fixture binding enter only the client-check step. The runner consumes them from memory, retains no refresh token and writes only a validated sanitized receipt. It makes no application writes, admin requests, token refresh, purchase, message or provider-hook calls. It checks 23 bounded cases:
 
@@ -35,7 +35,7 @@ Fixture history is retained for later staging/device qualification; cleanup here
 
 ## Offline validation
 
-The focused suite has 56 tests. It executes the actual installer, projection and opt-in collector against PGlite and tests failure cleanup, identity/dispatch/source drift, canonical fixture ordering, extra/private fields, cross-account substitution, pagination, schema exposure, output bounds, credential redaction and unchanged data. The local provider models PostgREST routing; real provider issuance and API behavior remain hosted checks. The common offline suite includes this file and runs under the network guard.
+The focused suite has 57 tests. It executes the actual installer, projection and opt-in collector against PGlite and tests failure cleanup, identity/dispatch/source drift, canonical fixture ordering, extra/private fields, cross-account substitution, pagination, schema exposure, output bounds, credential redaction and unchanged data. The local provider models PostgREST routing; real provider issuance and API behavior remain hosted checks. The common offline suite includes this file and runs under the network guard.
 
 The preflight dashboard review confirmed seven security email-notification switches off, no Auth hooks, only public/graphql_public exposed and a 1,000-row API limit. Leaked-password protection remains enabled. No dashboard setting was changed in this milestone.
 

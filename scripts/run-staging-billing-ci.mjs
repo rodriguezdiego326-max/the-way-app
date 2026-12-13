@@ -12,8 +12,8 @@ import {collectorFor} from '../tests/subscriptions/staging-export/billing/collec
 import {matchBillingExport} from '../tests/subscriptions/staging-export/billing/hosted-model.mjs';
 import {transport,billingClient,inspectBearer,reasonOf,RPC,PRIVATE_PROBE} from '../tests/subscriptions/staging-export/billing/transport.mjs';
 import {SOURCE_FILES as V4_FILES} from './run-staging-push-ci.mjs';
-export const REPOSITORY='rodriguezdiego326-max/the-way-app',BRANCH='refs/heads/codex/release-four-area-closure',WORKFLOW='.github/workflows/release-four-areas-offline.yml';
-export const INSTALLATION='tests/subscriptions/evidence/A17-BILLING-INSTALLATION-2026-12-12.json';
+export const REPOSITORY='rodriguezdiego326-max/the-way-app',BRANCH='refs/heads/codex/release-four-area-closure',WORKFLOW='.github/workflows/validate-solapath.yml';
+export const INSTALLATION='tests/subscriptions/evidence/A17-BILLING-CLIENT-PLAN-2026-12-12.json';
 export const BASELINE='tests/subscriptions/evidence/A17-BILLING-PREINSTALL-BASELINE-2026-12-12.json';
 export const PASSWORD_ENV=Object.fromEntries(LABELS.map(a=>[a,'SOLAPATH_STAGING_A17_PASSWORD_'+a]));
 export const FIXTURE_ENV='SOLAPATH_STAGING_A17_FIXTURE',PREFLIGHT_ENV='SOLAPATH_A17_BILLING_PREFLIGHT_JSON';
