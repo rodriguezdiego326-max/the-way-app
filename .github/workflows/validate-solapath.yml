@@ -357,6 +357,6 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: staging-a17-preference-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/solapath-staging-a17-preference-evidence/receipt.json
+          path: ${{ runner.temp }}/solapath-staging-preference-evidence/receipt.json
           retention-days: 7
           if-no-files-found: error
