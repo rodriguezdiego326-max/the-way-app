@@ -1,6 +1,6 @@
 # A-17 community export v6 candidate
 
-Status: **hosted, native and bounded Build 310 phone qualification complete.** [Run 114](HOSTED-QUALIFICATION.md) passed all 26 genuine-client checks. The [app integration handoff](../../A17-V6-APP-INTEGRATION.md) and [Build 310 device evidence](../../A17-V6-BUILD310-DEVICE-QUALIFICATION.md) record the qualified v6 baseline. The separate [v7 former-household export](../former-household/HOSTED-QUALIFICATION.md) is now installed and hosted-qualified; v7 staging UI/native/device qualification remains pending.
+Status: **hosted, native and bounded Build 310 phone qualification complete.** [Run 114](HOSTED-QUALIFICATION.md) passed all 26 genuine-client checks. The [app integration handoff](../../A17-V6-APP-INTEGRATION.md) and [Build 310 device evidence](../../A17-V6-BUILD310-DEVICE-QUALIFICATION.md) record the qualified v6 baseline. The separate [v7 former-household export](../former-household/HOSTED-QUALIFICATION.md) is now installed and hosted-qualified; [v7 staging integration and native simulator qualification](../../A17-V7-NATIVE-QUALIFICATION.md) are also complete. V7 signing and phone qualification remain pending.
 
 This opt-in candidate adds six categories and 29 allowed fields to the unchanged v5 collector: **68 categories / 517 fields** in total. Build 308 remains qualified for its existing 62-category / 488-field export. The candidate does not establish full account coverage or approve retention periods.
 

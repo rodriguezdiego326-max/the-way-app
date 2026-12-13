@@ -1,6 +1,6 @@
 # Former-household invitation export v7
 
-Status: **hosted qualification complete: 29/29 genuine-client checks and independent post-run verification pass.** [Run 115 and its evidence](HOSTED-QUALIFICATION.md) cover exact A/B/C output, account isolation, revoked-bearer denial and zero remaining sessions. All 954 offline release tests pass. The installed phone app still uses the qualified v6 collector. This extends invitation coverage; it does not complete A-17 or release readiness.
+Status: **hosted, staging integration and native simulator qualification complete.** [Run 115](HOSTED-QUALIFICATION.md) passed 29 genuine-client checks and independent post-run verification. [Release/Native Run 13 and the independent review](../../A17-V7-NATIVE-QUALIFICATION.md) passed 1,012 release tests, 325 focused checks and 14 native cases. Counts overlap. Build 310 still uses v6; a signed v7 package and phone qualification are next. Full A-17 and release readiness remain open.
 
 The candidate adds one category and three allowed fields to v6: **69 categories / 520 allowed fields** in total. It extends the already-reviewed invitation relation, so the other **69 subject-response candidates** remain unchanged. Build 310 remains the qualified device baseline for 68 categories / 517 fields.
 
@@ -57,6 +57,6 @@ npm run build:web
 
 ## Next execution gate
 
-Independent v7 hosted expectations, guarded installation, all 29 genuine-client checks and independent post-run verification are complete. Next, integrate the opt-in collector into the staging app, qualify native delivery/cache behavior, and obtain a new signed staging build for phone validation. Build 310's existing source and evidence remain intact.
+Hosted qualification, staging integration, native compilation and the 14 simulator cache cases are complete at candidate `8a850ce83c7bde010fb92a16fc297e8fda48d100`. Follow the [signed-build handoff](../../A17-V7-NATIVE-QUALIFICATION.md) to produce and independently verify a new staging IPA, deliver it to the existing owner group, and perform bounded phone validation. Build 310's existing source and evidence remain intact.
 
 No retention/deletion policy is approved here. The [community lifecycle map](../community/RETENTION-DELETION-MAP.md), four contributor resolutions, six store/provider scopes and all 15 retention decisions remain open.

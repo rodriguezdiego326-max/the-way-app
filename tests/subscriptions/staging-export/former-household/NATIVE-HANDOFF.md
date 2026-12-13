@@ -1,5 +1,7 @@
 # V7 staging integration and native qualification handoff
 
+**Completed:** [Native Run 13 and independent qualification](../../A17-V7-NATIVE-QUALIFICATION.md) passed at candidate `8a850ce83c7bde010fb92a16fc297e8fda48d100`. The description below records the prepared integration and test design; the linked qualification provides the final results and signed-build handoff.
+
 The isolated staging entry now selects `exportAccountDataWithFormerHousehold` and explains the additional own-action scope in English and Spanish. The ordinary production entry is unchanged. The device transport permits only the new zero-argument public RPC, requires a verified bearer, and checks its account, membership scope, envelope and counts before the hosted-qualified collector checks every row and completes the 69-category / 520-field file.
 
 All seven collector modules are byte-identical to [Run 115's qualified source](https://github.com/rodriguezdiego326-max/the-way-app/commit/6a09c2dd9becdd1d77fd4ce2f2f25e2e2b89f54d). Delivery, lifecycle cleanup, Privacy Center, native initialization and the dependency lock are also unchanged. The packaging guard requires that exact qualified source for the collector and toolchain inputs, retains the signed cleanup baseline, and separately binds all integration inputs to the new reviewed candidate commit.

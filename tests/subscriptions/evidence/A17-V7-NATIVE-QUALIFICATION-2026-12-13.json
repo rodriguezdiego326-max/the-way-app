@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 1,
+  "status": "V7_STAGING_INTEGRATION_AND_NATIVE_SIMULATOR_QUALIFIED",
+  "sourceCommit": "8a850ce83c7bde010fb92a16fc297e8fda48d100",
+  "sourceTree": "463e60f176026c7c608027a9911ee4325f9c2325",
+  "candidateBranch": "codex/a17-former-household-export-v7",
+  "hostedQualifiedSource": "6a09c2dd9becdd1d77fd4ce2f2f25e2e2b89f54d",
+  "hostedQualificationRun": 49096898377,
+  "hostedChecks": 29,
+  "exportVersion": 7,
+  "categories": 69,
+  "allowedFields": 520,
+  "changes": [
+    "staging entry selects hosted-qualified v7 collector",
+    "English and Spanish retained own-action scope",
+    "restricted device transport RPC and envelope binding",
+    "v7 package/source guards",
+    "exact synthetic phone-export verifier",
+    "five large collections in the native cache payload"
+  ],
+  "localChecks": {
+    "releaseTests": 1012,
+    "releaseFiles": 56,
+    "focusedIntegrationTests": 106,
+    "typecheck": true,
+    "lintErrors": 0,
+    "existingLintWarnings": 7,
+    "languageContract": true,
+    "scriptureAssets": 134,
+    "pythonNativeGuardTests": 5,
+    "webBuild": true,
+    "countsOverlap": true
+  },
+  "ciRelease": {
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49099226345",
+    "runId": 49099226345,
+    "runNumber": 13,
+    "status": "completed",
+    "conclusion": "success",
+    "tests": 1012,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "dependencyVulnerabilities": 0,
+    "logEvidence": {
+      "sourceCommit": "8a850ce83c7bde010fb92a16fc297e8fda48d100",
+      "runId": 49099226345,
+      "jobId": 151033264652,
+      "matchedLines": [
+        "2026-12-13T10:37:26.2682037Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +8a850ce83c7bde010fb92a16fc297e8fda48d100:refs/remotes/origin/codex/a17-former-household-export-v7",
+        "2026-12-13T10:37:27.9561920Z  * [new ref]         8a850ce83c7bde010fb92a16fc297e8fda48d100 -> origin/codex/a17-former-household-export-v7",
+        "2026-12-13T10:37:28.3034249Z 8a850ce83c7bde010fb92a16fc297e8fda48d100",
+        "2026-12-13T10:37:38.9883926Z found 0 vulnerabilities",
+        "2026-12-13T10:37:39.4388098Z found 0 vulnerabilities",
+        "2026-12-13T10:38:09.0056673Z \u2716 7 problems (0 errors, 7 warnings)",
+        "2026-12-13T10:38:09.4790852Z Language contract: PASS",
+        "2026-12-13T10:38:09.5760879Z Verified 134 reviewed Scripture assets: SHA-256, Git blob, byte count, translation, and complete file set.",
+        "2026-12-13T10:39:59.6012373Z \u2139 tests 1012",
+        "2026-12-13T10:39:59.6012883Z \u2139 pass 1012",
+        "2026-12-13T10:39:59.6013063Z \u2139 fail 0",
+        "2026-12-13T10:39:59.6013259Z \u2139 cancelled 0",
+        "2026-12-13T10:39:59.6013454Z \u2139 skipped 0",
+        "2026-12-13T10:39:59.6013894Z \u2139 duration_ms 109954.869116",
+        "2026-12-13T10:40:05.2807293Z \u001b[32m\u2713 built in 5.38s\u001b[39m"
+      ]
+    }
+  },
+  "ciNative": {
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49099226360",
+    "runId": 49099226360,
+    "runNumber": 13,
+    "attempt": 1,
+    "status": "completed",
+    "conclusion": "success",
+    "nodeTests": 325,
+    "pythonNativeGuardTests": 5,
+    "nativeCases": 14,
+    "shareBoundary": "SIMULATED_CALLBACKS",
+    "filesystem": "REAL_CAPACITOR_IOS_PLUGIN",
+    "xcode": "16.4",
+    "xcodeBuild": "16F6",
+    "completedAtUtc": "2026-12-13T10:47:21.977Z",
+    "completedAtCentral": "2026-12-13T04:47:21.977000-06:00",
+    "logEvidence": {
+      "sourceCommit": "8a850ce83c7bde010fb92a16fc297e8fda48d100",
+      "runId": 49099226360,
+      "jobId": 151033264601,
+      "matchedLines": [
+        "2026-12-13T10:37:28.3037940Z   ref: 8a850ce83c7bde010fb92a16fc297e8fda48d100",
+        "2026-12-13T10:37:38.3571820Z [command]/opt/homebrew/bin/git rev-parse --verify --quiet 8a850ce83c7bde010fb92a16fc297e8fda48d100^{object}",
+        "2026-12-13T10:37:38.3573410Z 8a850ce83c7bde010fb92a16fc297e8fda48d100",
+        "2026-12-13T10:37:38.3863790Z [command]/opt/homebrew/bin/git checkout --progress --force 8a850ce83c7bde010fb92a16fc297e8fda48d100",
+        "2026-12-13T10:37:39.9800850Z 8a850ce83c7bde010fb92a16fc297e8fda48d100",
+        "2026-12-13T10:38:31.5780970Z \u2139 tests 325",
+        "2026-12-13T10:38:31.5781640Z \u2139 pass 325",
+        "2026-12-13T10:38:31.5782080Z \u2139 fail 0",
+        "2026-12-13T10:38:31.5783240Z \u2139 cancelled 0",
+        "2026-12-13T10:38:31.5783580Z \u2139 skipped 0",
+        "2026-12-13T10:38:31.5784320Z \u2139 duration_ms 32752.536042",
+        "2026-12-13T10:39:06.5029190Z Xcode 16.4",
+        "2026-12-13T10:39:06.5132630Z Build version 16F6",
+        "2026-12-13T10:40:00.4374820Z {\"schemaVersion\": 1, \"sourceCommit\": \"8a850ce83c7bde010fb92a16fc297e8fda48d100\", \"provisioning\": \"FRESH_DISPOSABLE_DEVICE\", \"name\": \"SOLAPATH-Cache-49099226360-1\", \"deviceId\": \"F008F4B0-D257-4162-8295-CC054801106E\", \"templateDeviceId\": \"9D39DA08-3FFF-4766-BBDA-E978A907991C\", \"deviceType\": \"com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation\", \"model\": \"iPhone SE (3rd generation)\", \"runtime\": \"com.apple.CoreSimulator.SimRuntime.iOS-26-2\"}",
+        "2026-12-13T10:46:40.1056000Z {\"case\":\"actual_startup_sweeps_legacy_and_nonce_files\",\"pass\":true}",
+        "2026-12-13T10:46:55.4248940Z {\"case\":\"actual_foreground_resume_sweeps_without_relaunch\",\"pass\":true}",
+        "2026-12-13T10:47:01.3010140Z {\"case\":\"actual_relaunch_sweeps_orphan\",\"pass\":true}",
+        "2026-12-13T10:47:09.2811420Z {\"case\":\"completion\",\"pass\":true}",
+        "2026-12-13T10:47:09.6936840Z {\"case\":\"cancel\",\"pass\":true}",
+        "2026-12-13T10:47:10.1045380Z {\"case\":\"share_error\",\"pass\":true}",
+        "2026-12-13T10:47:10.5202560Z {\"case\":\"partial_write\",\"pass\":true}",
+        "2026-12-13T10:47:10.9421670Z {\"case\":\"stat_error\",\"pass\":true}",
+        "2026-12-13T10:47:11.3595060Z {\"case\":\"abort_share\",\"pass\":true}",
+        "2026-12-13T10:47:11.7690290Z {\"case\":\"active_sweep\",\"pass\":true}",
+        "2026-12-13T10:47:12.2135910Z {\"case\":\"cleanup_failure\",\"pass\":true}",
+        "2026-12-13T10:47:12.4015090Z {\"case\":\"cleanup_failure_retry_removes_retained_source\",\"pass\":true}",
+        "2026-12-13T10:47:19.2517530Z {\"case\":\"interrupted_native_write_removed_by_actual_app_relaunch\",\"pass\":true}",
+        "2026-12-13T10:47:19.3737530Z {\"case\":\"unrelated_nested_directory_and_saved_copies_preserved\",\"pass\":true}",
+        "2026-12-13T10:47:22.0653670Z {\"status\":\"NATIVE_SIMULATOR_CACHE_CHECKS_PASSED\",\"cases\":14}",
+        "2026-12-13T10:47:24.9859820Z SHA256 digest of uploaded artifact zip is 618d0deda6c91dc70dab89598a8a2b54b004fcf244c39438ebcb5c47edcc68ec",
+        "2026-12-13T10:47:25.3627180Z Artifact staging-native-cache-49099226360.zip successfully finalized. Artifact ID 16670501394",
+        "2026-12-13T10:47:25.3664330Z Artifact staging-native-cache-49099226360 has been successfully uploaded! Final size is 26942 bytes. Artifact ID is 16670501394"
+      ]
+    }
+  },
+  "artifact": {
+    "id": 16670501394,
+    "name": "staging-native-cache-49099226360",
+    "zipBytes": 26942,
+    "zipSha256": "618d0deda6c91dc70dab89598a8a2b54b004fcf244c39438ebcb5c47edcc68ec",
+    "entries": {
+      "simulator-selection.json": {
+        "bytes": 473,
+        "sha256": "4be4f18141185affa64203975fb7925d9e370b02cd929eeb160a845c6334ff37"
+      },
+      "verification.json": {
+        "bytes": 3797,
+        "sha256": "090800398554509c138a3960eebecb2492967c56250a362b937a9a2cf082dff8"
+      },
+      "web-manifest.json": {
+        "bytes": 1066116,
+        "sha256": "25c0f90964bdfd2322ffb31cd578aff25116bc620f437bf8f9245090f81abd70"
+      }
+    }
+  },
+  "independentReview": {
+    "status": "SOURCE_PAYLOAD_AND_ASSET_BINDINGS_VERIFIED",
+    "sourceCommit": "8a850ce83c7bde010fb92a16fc297e8fda48d100",
+    "workflowRun": 49099226360,
+    "workflowAttempt": 1,
+    "nativeCases": 14,
+    "applicationInputs": 25,
+    "applicationFiles": 7,
+    "harnessInputs": 34,
+    "harnessFiles": 2,
+    "receiptSha256": "090800398554509c138a3960eebecb2492967c56250a362b937a9a2cf082dff8",
+    "harnessManifestSha256": "25c0f90964bdfd2322ffb31cd578aff25116bc620f437bf8f9245090f81abd70",
+    "applicationManifestSha256": "91f927dc901a73be8c616b746468e9e6ea5df339b6a662c33623fab245434015",
+    "exportPayloadSha256": "d5c014449c005e8bc30aab53d09f30e1487e57f796ce8d93aa897fb9ea292945",
+    "completedAtUtc": "2026-12-13T10:47:21.977Z",
+    "completedAtCentral": "2026-12-13T04:47:21.977000-06:00",
+    "nativeExecutableIndependentlyDownloaded": false,
+    "nativeExecutionEvidence": "GitHub job logs and source-bound receipt; local reconstruction verifies web inputs, assets and complete synthetic payload",
+    "physicalDeviceCacheVerified": false,
+    "fullA17Pass": false,
+    "releaseReady": false
+  },
+  "simulatorSelection": {
+    "schemaVersion": 1,
+    "sourceCommit": "8a850ce83c7bde010fb92a16fc297e8fda48d100",
+    "provisioning": "FRESH_DISPOSABLE_DEVICE",
+    "name": "SOLAPATH-Cache-49099226360-1",
+    "deviceId": "F008F4B0-D257-4162-8295-CC054801106E",
+    "templateDeviceId": "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+    "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+    "model": "iPhone SE (3rd generation)",
+    "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
+  },
+  "retainedSourceIdentity": {
+    "src/lib/dataExport.ts": "b6d5167a0372b0c5852dcc0d6141d79c0b331c98ddf040270a361eacd604f1d4",
+    "src/lib/dataExportSanitizer.ts": "e54b526e1879e7ecbd4aaecce47a9ad9555ab5284a6b4f7ca661a15fc4a63b75",
+    "src/lib/dataExportPersonal.ts": "e4584db54923de4f0dc1916210a28779cecf89a45300aeda5105d43edce75740",
+    "src/lib/dataExportPush.ts": "deb31bb64e23f814a62d3fd9b5cafe12ca88a7fa83fc0ec98eb0dc5409c20ac0",
+    "src/lib/dataExportBilling.ts": "4668369806d9c92316cd16914b4037d2bc450f0a6d2ac797bb53789ad95f1d2f",
+    "src/lib/dataExportCommunity.ts": "8f09b4e7840844d9ffc200b68172fde31108e46a29d6d82855684c5650eb9f31",
+    "src/lib/dataExportFormerHousehold.ts": "c54e3417de9fbb2af95946e4851411169da7a5b00406fce51f67e82b7aa30c37",
+    "src/lib/dataExportFile.ts": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f",
+    "src/stagingExport/main.tsx": "6ec97df91c810493fc974cc8bd63345579a5b2665d0aacc31d23d6b59a8a8b0d",
+    "src/screens/PrivacyCenterScreen.tsx": "058cf5dc85f99076f37a0a8d349c62d8877bf98d64bdd754dcd7ed40cd1dd41f",
+    "src/lib/nativeInit.ts": "5b55517df6dac7b2f6dcd7aadfe3a4da03dff310ed4a1eec729c37809f3808db",
+    "package.json": "7f395842f42a4d7913951dfc2570d5828b594f96c848d15f5c053f737008264f",
+    "package-lock.json": "1b69dc81675c41401f5f0c73464daee77f3e340fcecbfb4402b4d379a09592cd"
+  },
+  "applicationInputs": [
+    {
+      "path": "package-lock.json",
+      "sha256": "1b69dc81675c41401f5f0c73464daee77f3e340fcecbfb4402b4d379a09592cd"
+    },
+    {
+      "path": "package.json",
+      "sha256": "7f395842f42a4d7913951dfc2570d5828b594f96c848d15f5c053f737008264f"
+    },
+    {
+      "path": "scripts/build-staging-export-device.mjs",
+      "sha256": "61a262a1bfb6be7b2326bec510c504f7bdb04439c5c4fb64737cebd9c217625e"
+    },
+    {
+      "path": "scripts/build-staging-ios.mjs",
+      "sha256": "e20bd5fdfc1399a715cd164b482e306f04f4d416375427da0dd89126d934d51f"
+    },
+    {
+      "path": "src/index.css",
+      "sha256": "6fcb44869db93a543059b5ecd80b7973a23d8cffad96cd5d6e868bb84765f789"
+    },
+    {
+      "path": "src/lib/dataExport.ts",
+      "sha256": "b6d5167a0372b0c5852dcc0d6141d79c0b331c98ddf040270a361eacd604f1d4"
+    },
+    {
+      "path": "src/lib/dataExportBilling.ts",
+      "sha256": "4668369806d9c92316cd16914b4037d2bc450f0a6d2ac797bb53789ad95f1d2f"
+    },
+    {
+      "path": "src/lib/dataExportCommunity.ts",
+      "sha256": "8f09b4e7840844d9ffc200b68172fde31108e46a29d6d82855684c5650eb9f31"
+    },
+    {
+      "path": "src/lib/dataExportFile.ts",
+      "sha256": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+    },
+    {
+      "path": "src/lib/dataExportFormerHousehold.ts",
+      "sha256": "c54e3417de9fbb2af95946e4851411169da7a5b00406fce51f67e82b7aa30c37"
+    },
+    {
+      "path": "src/lib/dataExportPersonal.ts",
+      "sha256": "e4584db54923de4f0dc1916210a28779cecf89a45300aeda5105d43edce75740"
+    },
+    {
+      "path": "src/lib/dataExportPush.ts",
+      "sha256": "deb31bb64e23f814a62d3fd9b5cafe12ca88a7fa83fc0ec98eb0dc5409c20ac0"
+    },
+    {
+      "path": "src/lib/dataExportSanitizer.ts",
+      "sha256": "e54b526e1879e7ecbd4aaecce47a9ad9555ab5284a6b4f7ca661a15fc4a63b75"
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "05d2c24b1daf6309c5a9829f2fcae19db8ef277feb1133f91d1f45571ca50590"
+    },
+    {
+      "path": "src/lib/utils.ts",
+      "sha256": "02573bb7ab166da6f7f67ce1da3bffbfcd17acb1665ace956668dfe2179b35af"
+    },
+    {
+      "path": "src/screens/PrivacyCenterScreen.tsx",
+      "sha256": "058cf5dc85f99076f37a0a8d349c62d8877bf98d64bdd754dcd7ed40cd1dd41f"
+    },
+    {
+      "path": "src/stagingExport/App.tsx",
+      "sha256": "b54b783f86b7dd44b2f82ba5392223e8c1019cb06d761d646daf33f979153e69"
+    },
+    {
+      "path": "src/stagingExport/CacheVerification.tsx",
+      "sha256": "305aea035ddc002913696da55aeea452e6b8da3ea301f742aa217da10019b904"
+    },
+    {
+      "path": "src/stagingExport/cacheCheck.ts",
+      "sha256": "5ee1efd4c1113b62644e598b60c4eed881ba0015b3b36d4b3c251be691e63e23"
+    },
+    {
+      "path": "src/stagingExport/cacheCheckNative.ts",
+      "sha256": "d0a4c8ef6cc4c9baabf8f107dacc26e81d2420a7776cf14024378472ddcb3229"
+    },
+    {
+      "path": "src/stagingExport/cacheCheckRuntime.ts",
+      "sha256": "447bef7baaa9a18c5a62763f8a1c9fc9a17b693860b46c8b747c55e43a3ff1b0"
+    },
+    {
+      "path": "src/stagingExport/client.ts",
+      "sha256": "b0d5073e5b5f511346d8dc67299f12a695724467230f5f8f74a6a89dbcfee1bf"
+    },
+    {
+      "path": "src/stagingExport/index.html",
+      "sha256": "9e7f05dfa77f524122938860b92deb47ae18f2557ef17773ef9afda2102fe91e"
+    },
+    {
+      "path": "src/stagingExport/main.tsx",
+      "sha256": "6ec97df91c810493fc974cc8bd63345579a5b2665d0aacc31d23d6b59a8a8b0d"
+    },
+    {
+      "path": "src/stagingExport/transport.ts",
+      "sha256": "514ff9564da325e2474ab244551356f1319b7b4e1109cd82100c9afd14c3b401"
+    }
+  ],
+  "applicationAssets": [
+    {
+      "path": "assets/index-DR16gtx-.css",
+      "sha256": "4efc61d72bffefb677cbbed97267f9b8d5c382617ba5b707461645297cd03f98"
+    },
+    {
+      "path": "assets/index-uKu0SLRZ.js",
+      "sha256": "d7cae0c245fa5f1657f99a9ad42d76e6623130e69e024aceea8ea58c000e0c79"
+    },
+    {
+      "path": "assets/web-B208vsji.js",
+      "sha256": "5e5307f7014d977ca69eaed3ac76603ac669d3b066eb8e492c95f2b7f42514c3"
+    },
+    {
+      "path": "assets/web-BPYXjtpL.js",
+      "sha256": "ed627f953c216ed1c3df614619a687b57139ba1d7d8ba2e6767b924e0770f71f"
+    },
+    {
+      "path": "assets/web-CyiVsX9B.js",
+      "sha256": "c50b1dc8df738e48f7f370c046610f98f9d0c190be72a2feabde42625c2cbff5"
+    },
+    {
+      "path": "assets/web-D_MRDScD.js",
+      "sha256": "28c97c663db2418dc2edd8dfe558feeeea70ca13979b8e67fbbde7a23e950edc"
+    },
+    {
+      "path": "index.html",
+      "sha256": "19b014c8c51a6822a0c3cc22b4c0b553950977b36417216aa0927c488580cd35"
+    }
+  ],
+  "harnessInputs": [
+    {
+      "path": "node_modules/@capacitor/core/dist/index.js",
+      "sha256": "b752d9e8c8a9943f3410c464a74a194deaa3665ba0e111979b68f00d4ce6daa8"
+    },
+    {
+      "path": "node_modules/@capacitor/filesystem/dist/esm/definitions.js",
+      "sha256": "9b3527433e74cf3f6e5ddeec1f017122216da5cad01ba279c92aa761065048e4"
+    },
+    {
+      "path": "node_modules/@capacitor/filesystem/dist/esm/index.js",
+      "sha256": "5389deeff8a5762e28285d5051fac2c01c3275f4f2719a9ae22280143bb5095d"
+    },
+    {
+      "path": "node_modules/@capacitor/filesystem/dist/esm/web.js",
+      "sha256": "038cfd655a54eafcc7efd6566c4ade942558d69135b4e5f01a58e5da87446685"
+    },
+    {
+      "path": "node_modules/@capacitor/splash-screen/dist/esm/definitions.js",
+      "sha256": "2fb6129e52b5eb443053d25ffdc481b07d1e75104952efdb103f6486bb89ddae"
+    },
+    {
+      "path": "node_modules/@capacitor/splash-screen/dist/esm/index.js",
+      "sha256": "268be9a67f2e62c34462f4ce4b117060ec6e2542892ed2307a532293ba91da7f"
+    },
+    {
+      "path": "node_modules/@capacitor/splash-screen/dist/esm/web.js",
+      "sha256": "5fab6b88cd099932decdf73daa8f78a03b8e2f5a862b8318d0605c4a64288f8b"
+    },
+    {
+      "path": "node_modules/@capacitor/synapse/dist/synapse.mjs",
+      "sha256": "28fc2e358867013ea6812da3136112d952637ff62f215fd1f476cc16133dd1ea"
+    },
+    {
+      "path": "src/lib/dataExport.ts",
+      "sha256": "b6d5167a0372b0c5852dcc0d6141d79c0b331c98ddf040270a361eacd604f1d4"
+    },
+    {
+      "path": "src/lib/dataExportBilling.ts",
+      "sha256": "4668369806d9c92316cd16914b4037d2bc450f0a6d2ac797bb53789ad95f1d2f"
+    },
+    {
+      "path": "src/lib/dataExportCommunity.ts",
+      "sha256": "8f09b4e7840844d9ffc200b68172fde31108e46a29d6d82855684c5650eb9f31"
+    },
+    {
+      "path": "src/lib/dataExportFile.ts",
+      "sha256": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+    },
+    {
+      "path": "src/lib/dataExportFormerHousehold.ts",
+      "sha256": "c54e3417de9fbb2af95946e4851411169da7a5b00406fce51f67e82b7aa30c37"
+    },
+    {
+      "path": "src/lib/dataExportPersonal.ts",
+      "sha256": "e4584db54923de4f0dc1916210a28779cecf89a45300aeda5105d43edce75740"
+    },
+    {
+      "path": "src/lib/dataExportPush.ts",
+      "sha256": "deb31bb64e23f814a62d3fd9b5cafe12ca88a7fa83fc0ec98eb0dc5409c20ac0"
+    },
+    {
+      "path": "src/lib/dataExportSanitizer.ts",
+      "sha256": "e54b526e1879e7ecbd4aaecce47a9ad9555ab5284a6b4f7ca661a15fc4a63b75"
+    },
+    {
+      "path": "src/stagingExport/transport.ts",
+      "sha256": "514ff9564da325e2474ab244551356f1319b7b4e1109cd82100c9afd14c3b401"
+    },
+    {
+      "path": "tests/subscriptions/data-export-fixture.mjs",
+      "sha256": "4239a0d18af1dac8f8a4e85393169c0355fd7eb627b3e8b4a8674669f553820b"
+    },
+    {
+      "path": "tests/subscriptions/native-cache-audit/control.ts",
+      "sha256": "bbe80e35ee75889628923f2b5726aea44938bb517bde170c68df5a7595d89103"
+    },
+    {
+      "path": "tests/subscriptions/native-cache-audit/entry.ts",
+      "sha256": "b6ddd0e2e265d6efb967cd9b14937f2f65c541c54d00ffcd0b3b46329f670143"
+    },
+    {
+      "path": "tests/subscriptions/native-cache-audit/filesystem.ts",
+      "sha256": "3ee0eacc1fca4c42931eed68e88f9cdb31b264be1c18011437b76058bd956217"
+    },
+    {
+      "path": "tests/subscriptions/native-cache-audit/share.ts",
+      "sha256": "a93df6f2e6a40d6b3579abf7d8e0600cd57f9adfddd3f2ea5401bf7b572ceb91"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/billing/collector.mjs",
+      "sha256": "221e9fdd8b5e7318905e0943562ac906616708dfb79e7e330d4c2b2327f3dcc5"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/billing/device-offline.mjs",
+      "sha256": "52329dc6991b191f17d48c933de6fb96a0193c57a833f7f87a24a0be09e9858f"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/community/collector.mjs",
+      "sha256": "ffcca48202a8fede3b4c39a4b1bd80344fa7716a2ec7aaf870842d8d1d993fde"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/community/device-offline.mjs",
+      "sha256": "be0f854267a6006c3d1a9946b94388d378177860a276099ef09d4650d832bed8"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/former-household/collector.mjs",
+      "sha256": "a27aa8abcea10fa4d165af7f740c1a493b7ad9332491381f0fb9a09ae934503d"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/former-household/device-offline.mjs",
+      "sha256": "f2bb99e6f5e45dd7cb63c5fa961bbb99c26e486249b5927a6152dccf614ec841"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/hosted/model.mjs",
+      "sha256": "eb6e9191d2d65a96f2ae66cf30fea0816bf47ebe160fa181616f14f2d70d660a"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/hosted/offline-fixture.mjs",
+      "sha256": "751b61ba83894ca51bd8652674cce82dea10bd3cb887d0dee0691c2abc75a9bd"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/projection-contract.json",
+      "sha256": "e4df152f11419a287b62d65accf48ccf584e966d12e434d78a48bd62cdcbb4c1"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/synthetic-fixture.mjs",
+      "sha256": "ff62df500421d463dbfa20b874e86a05d386c9d5fb3d0f97cf0d1ee71fb3c275"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/push/collector.mjs",
+      "sha256": "7e196f5379c6bc0377e2b5c24b28de37f53c84800bb8a022a2d2a56fa25c71f5"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/push/device-offline.mjs",
+      "sha256": "89d1a4c744bee48191e54dd7f53a902f0c472e0c9b687785aff3b384bfc7974b"
+    }
+  ],
+  "harnessAssets": [
+    {
+      "path": "audit.js",
+      "sha256": "b1a91dfd3b66444b711746d21e6a3fce51a1558f2debd00bec751d399cabd6b9"
+    },
+    {
+      "path": "index.html",
+      "sha256": "a07056e717c76dae1666317f25fffbfbd4b2c6b1ea943603211d43cc5f8e96c5"
+    }
+  ],
+  "limitations": [
+    "Native executable was not independently downloaded; native execution is supported by CI logs and receipt",
+    "Real native filesystem with simulated Share callbacks does not qualify physical-device Share sheet or cache behavior",
+    "Earlier live staging inventory at 2026-12-13T10:15:53.715706+00:00 was not repeated in this milestone",
+    "Sequential export is not an atomic account-wide snapshot"
+  ],
+  "nativeCompileVerified": true,
+  "nativeCacheSimulatorVerified": true,
+  "signedV7PackageVerified": false,
+  "appleUploadPerformed": false,
+  "physicalDeviceCacheVerified": false,
+  "hostedSessionsStartedThisMilestone": 0,
+  "fullA17Pass": false,
+  "releaseReady": false,
+  "nextGate": "One reviewed signed v7 staging package, independent IPA/source verification, existing owner-group TestFlight delivery, then bounded phone qualification",
+  "openWork": {
+    "otherSubjectResponseCandidates": 69,
+    "contributorCases": 4,
+    "storeProviderScopes": 6,
+    "retentionDecisions": 15
+  }
+}
