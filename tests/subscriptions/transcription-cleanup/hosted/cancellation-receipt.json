@@ -1,0 +1,33 @@
+{
+  "kind": "bounded_staging_storage_api",
+  "passed": true,
+  "cases": [
+    "active_upserts",
+    "peer_cannot_close_or_list",
+    "swift_upload_progress_cancel_settled",
+    "own_close",
+    "late_overwrite_denied",
+    "late_insert_denied",
+    "delayed_empty_peer_active"
+  ],
+  "signedOut": 2,
+  "nativeCancellationTested": true,
+  "productionAccessed": false,
+  "source": "128c7ad6b1ea334974ee69e091484bcad45f9313",
+  "run": 49170696656,
+  "platform": "macos-15",
+  "device": false,
+  "delayedCheckSeconds": 10,
+  "releaseRun": 49170696659,
+  "offlinePassed": 1049,
+  "postcheck": {
+    "objects": 0,
+    "probeRows": 0,
+    "sessions": 0,
+    "tokens": 0,
+    "storagePolicies": 0,
+    "probeTranscriptPolicies": 0,
+    "deleteGrant": false,
+    "temporaryGuard": false
+  }
+}
