@@ -1,8 +1,8 @@
-# Build 310 v6 phone qualification — prepared, not executed
+# Build 310 v6 phone qualification — completed
 
 December 13, 2026 · Central time
 
-The next bounded milestone is the physical-device sequence for **SOLAPATH Staging 0.3.1 (310)**, signed from `255215cf770d0d21333559c685870fa0330ba5c8`. Installation, phone actions, export-file comparison and final server inventory have not yet been performed for this build. Build 308 remains the last owner-reported installed version.
+**The bounded phone sequence below is now complete for SOLAPATH Staging 0.3.1 (310)**, signed from `255215cf770d0d21333559c685870fa0330ba5c8`. See the [completed qualification](A17-V6-BUILD310-DEVICE-QUALIFICATION.md) for exact file comparisons, owner observations, signed-build correlation and the final read-only server check. This table preserves the original acceptance criteria; it is not an outstanding installation request. Full A-17 and release readiness remain open.
 
 ## Evidence required
 
