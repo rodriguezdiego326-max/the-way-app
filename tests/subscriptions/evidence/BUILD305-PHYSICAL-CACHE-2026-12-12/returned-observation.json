@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "solapath_native_cache_observation",
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "app": {
+    "id": "com.rfgforge.solapath.staging",
+    "version": "0.3.1",
+    "build": "305"
+  },
+  "runId": "60c7223c67c6c4a6b62c0d98c96778d4",
+  "startedAt": "2026-12-13T00:47:39.751Z",
+  "savedAt": "2026-12-13T00:50:31.729Z",
+  "nativePlatform": "ios",
+  "observations": [
+    {
+      "kind": "foreground",
+      "armedAt": "2026-12-13T00:47:39.786Z",
+      "observedAt": "2026-12-13T00:47:55.306Z",
+      "before": 2,
+      "after": 0,
+      "sameWebView": true,
+      "backgroundObserved": true,
+      "cacheControlPreserved": true,
+      "documentControlPreserved": true
+    },
+    {
+      "kind": "relaunch",
+      "armedAt": "2026-12-13T00:49:07.189Z",
+      "observedAt": "2026-12-13T00:49:17.543Z",
+      "before": 2,
+      "after": 0,
+      "sameWebView": false,
+      "backgroundObserved": false,
+      "cacheControlPreserved": true,
+      "documentControlPreserved": true
+    }
+  ],
+  "syntheticFilesOnly": true,
+  "accountDataIncluded": false,
+  "diagnosticInvokedCleanup": false,
+  "cryptographicDeviceAttestation": false,
+  "fullA17Pass": false,
+  "releaseReady": false
+}

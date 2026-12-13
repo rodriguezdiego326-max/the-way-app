@@ -1,4 +1,4 @@
-# A-17 physical cache observation — preflight verification
+# A-17 physical cache observation — verification
 
 December 12, 2026 · America/Chicago
 
@@ -59,12 +59,25 @@ The earlier direct app URL displayed a blank page. On continuation, the main Cod
 - Raw receipt SHA-256: `283135573573856ee488168f86d850479cdd40d3a897161d23dcd991503a62e2`. Downloaded receipt ZIP SHA-256: `57dff856570e2d052e219164c685cbc34e5982b722a7b893b4dff5e4e076e690`.
 - Independent local inspection matched all seven packaged web files to the separate build and verified all 21 reviewed source input hashes, native configuration, permitted capabilities, privacy declarations, staging identity and distribution-profile identity/validity. OpenSSL verified the profile's CMS content signature. Apple signature trust was verified in the Mac CI run and was not repeated on the Linux host.
 
-The raw receipt, independent inspection and completion record are retained under `evidence/A17-PHYSICAL-CACHE-BUILD305-*`. The workflow's Publishing stage stored its artifacts only. **No Apple upload, TestFlight assignment or physical installation occurred.**
+The raw receipt, independent inspection and completion record are retained under `evidence/A17-PHYSICAL-CACHE-BUILD305-*`. That signing workflow stored its artifacts only and performed no Apple upload or TestFlight assignment. The subsequent approved delivery and physical observations are recorded below.
 
-## Next execution
+## Owner-only delivery and returned iPhone observations
 
-The next milestone is owner-only TestFlight delivery of this exact verified Build 305 IPA, followed by the physical-iPhone cleanup observations. Delivery approval is separate from the consumed signing approval. Preserve the signed package and its hash; do not rebuild it for delivery.
+The separately approved encrypted transfer and one owner-only TestFlight delivery completed at 6:32 p.m. Central on December 12, 2026. Apple build `7c6d5a32-cf27-418b-a1da-1834a43e766a` is valid, internal-only and available to the existing one-person owner group, with automatic distribution off and zero individual testers. One upload and one assignment occurred; no additional app was signed. [Delivery receipts and temporary-control cleanup](https://github.com/rodriguezdiego326-max/the-way-app/commit/1b03813aff82246778b6ae254827a4292abe8af3) retain those results.
 
-After delivery and installation, leave Staging signed out. Select **Prepare resume check**, go to the Home Screen and return without closing. Select **Prepare restart check**, close Staging in the app switcher and reopen. Select **Save check report**, return the saved report, and select **Finish check**. Correlate the returned report with the verified signed build and the owner's iPhone observations; the report is not a cryptographic device attestation.
+The owner confirmed **305 installed**, **Test 1 pass**, and **Test 2 pass**, then returned `solapath-cache-check-report-60c7223c67c6c4a6b62c0d98c96778d4.json`. The unchanged 1,224-byte file has SHA-256 `47a2521021522bd9556c64eeb1ed5982013e84d705f397b65c5c1f28420d74f9`. It passed the reviewed file checker with the network guard enabled at exact source `ac7e1f5c416e9909aca063e5e93d0da455bbc7fd` and build 305. Canonical bytes, exact schema, ordered observations, source/build identity, timestamp order and freshness, file counts and both controls passed. Negative checks rejected the wrong source, wrong build, a remaining export file and a lost Documents control.
 
-Physical cache qualification, full A-17 and release readiness remain open. A-03 expiration attribution, broader export coverage/retention and Apple purchase readiness are separate requirements.
+| Observation | Reported time, Central | Files before → after | Lifecycle | Controls |
+| --- | --- | --- | --- | --- |
+| Resume | December 12, 6:47:55 p.m. | 2 → 0 | Same WebView; background transition observed | Cache and Documents preserved |
+| Relaunch | December 12, 6:49:17 p.m. | 2 → 0 | Different WebView | Cache and Documents preserved |
+
+The report was saved at 6:50:31 p.m. Central. Its source, bundle, version and build match the independently verified signed IPA and final Apple delivery receipt. The retained IPA bytes and both reference receipt hashes were rechecked, and the five diagnostic/verifier source files match the signed source. Both observations follow the verified delivery. The observer does not invoke the cleanup routine being measured.
+
+These are controlled synthetic-file observations correlated with the owner's physical-iPhone actions and the verified delivered build. The report is not cryptographic hardware attestation and does not establish the exclusive cause of every deletion. The returned file, validator receipt and correlation record are under `evidence/BUILD305-PHYSICAL-CACHE-2026-12-12`. No hosted request, app change, new build or Apple upload was needed to validate them.
+
+## Next owner action
+
+Tap **Finish check**, wait for **Prepare resume check** to appear again, and confirm SOLAPATH Staging remains signed out. This removes the known synthetic controls and clears the diagnostic journal. Owner confirmation of that completion is pending; do not infer it from the saved report.
+
+The two observation results are accepted within the scope above. Full physical-check completion awaits the final owner confirmation. Full A-17 and release readiness remain open. A-03 expiration attribution, broader export coverage/retention and Apple purchase readiness are separate requirements.

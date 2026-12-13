@@ -30,6 +30,6 @@ The returned file checker is `node scripts/check-staging-cache-check-file.mjs <r
 
 Leave Staging signed out. Tap **Prepare resume check**, go to the Home Screen and return. After the resume pass, tap **Prepare restart check**, close Staging from the app switcher and reopen it. Tap **Save check report**, save it to Files and return that report, then tap **Finish check**. English and Spanish instructions are included.
 
-This candidate is not yet installed or physically verified. A-03 expiration attribution, broader A-17 export coverage/retention and Apple purchase readiness remain separate requirements. The ordinary app and all Build 299 receipts retain their existing status.
+At candidate preparation, installation and physical verification were pending. Build 305 has since been delivered to the owner, who reported both physical-iPhone checks passed and returned a matching diagnostic report. Current evidence and the pending Finish check confirmation are recorded in `A17-PHYSICAL-CACHE-VERIFICATION.md`. A-03 expiration attribution, broader A-17 export coverage/retention and Apple purchase readiness remain separate requirements. The ordinary app and all Build 299 receipts retain their existing status.
 
 API references checked against the installed Capacitor 8 declarations and the [v8 Filesystem documentation](https://capacitorjs.com/docs/v8/apis/filesystem) and [v8 App documentation](https://capacitorjs.com/docs/v8/apis/app) on December 12, 2026.

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "status": "CORRELATED_CACHE_OBSERVATIONS_PASSED_AWAITING_OWNER_FINISH",
+  "checkedAtUtc": "2026-12-13T00:53:49.683036+00:00",
+  "reportSha256": "47a2521021522bd9556c64eeb1ed5982013e84d705f397b65c5c1f28420d74f9",
+  "reportBytes": 1224,
+  "runId": "60c7223c67c6c4a6b62c0d98c96778d4",
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "app": {
+    "id": "com.rfgforge.solapath.staging",
+    "version": "0.3.1",
+    "build": "305"
+  },
+  "signedIpaSha256": "969b7474c8f27e14b8e866a584e43e6ed5260a4eb636e8d67d3df4214a8a7a14",
+  "signedReceiptSha256": "283135573573856ee488168f86d850479cdd40d3a897161d23dcd991503a62e2",
+  "deliveryReceiptSha256": "c53c2aa35b06f8132c1cd29bd7e7e1a9abc879ae6736c5bfccfc8a9c161636ae",
+  "deliveredAppleBuildId": "7c6d5a32-cf27-418b-a1da-1834a43e766a",
+  "deliveryEvidenceCommit": "1b03813aff82246778b6ae254827a4292abe8af3",
+  "ownerReportedInstallation": true,
+  "ownerReportedResumePass": true,
+  "ownerReportedRestartPass": true,
+  "canonicalFileAndSchemaVerified": true,
+  "sourceAndBuildMatched": true,
+  "signedArtifactBytesRehashed": true,
+  "sourceAndVerifierFilesMatched": 5,
+  "observationOrderAndFreshnessVerified": true,
+  "observationsFollowVerifiedDelivery": true,
+  "foreground": {
+    "filesBefore": 2,
+    "filesAfter": 0,
+    "sameWebView": true,
+    "backgroundObserved": true,
+    "cacheControlPreserved": true,
+    "documentControlPreserved": true
+  },
+  "relaunch": {
+    "filesBefore": 2,
+    "filesAfter": 0,
+    "sameWebView": false,
+    "backgroundObserved": false,
+    "cacheControlPreserved": true,
+    "documentControlPreserved": true
+  },
+  "negativeControls": {
+    "wrongSourceRejected": true,
+    "wrongBuildRejected": true,
+    "remainingExportRejected": true,
+    "lostDocumentControlRejected": true,
+    "passed": 4
+  },
+  "hostedRequestsDuringValidation": 0,
+  "newBuildsDuringValidation": 0,
+  "appleUploadsDuringValidation": 0,
+  "diagnosticInvokedCleanup": false,
+  "finishCheckOwnerConfirmed": false,
+  "postFinishSignedOutOwnerConfirmed": false,
+  "evidenceScope": "Controlled synthetic-file observations, correlated with owner-reported iPhone actions and the verified signed and delivered build; not hardware attestation or proof of exclusive deletion cause.",
+  "deviceQualified": false,
+  "cryptographicDeviceAttestation": false,
+  "fullA17Pass": false,
+  "releaseReady": false
+}

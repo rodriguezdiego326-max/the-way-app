@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "status": "NATIVE_CACHE_OBSERVATION_CONSISTENT",
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "buildNumber": "305",
+  "sha256": "47a2521021522bd9556c64eeb1ed5982013e84d705f397b65c5c1f28420d74f9",
+  "cases": 2,
+  "expectedFilesBeforeEach": 2,
+  "exportFilesAfterEach": 0,
+  "cacheControlsPreserved": true,
+  "documentControlsPreserved": true,
+  "deviceIdentity": "REQUIRES_OWNER_AND_SIGNED_BUILD_CORRELATION",
+  "cryptographicDeviceAttestation": false,
+  "fullA17Pass": false,
+  "releaseReady": false
+}
