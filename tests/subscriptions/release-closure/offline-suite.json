@@ -55,6 +55,8 @@
     "scripts/test-staging-community-export-file.mjs",
     "tests/subscriptions/former-household-export.test.mjs",
     "tests/subscriptions/data-export-former-household.test.mjs",
-    "scripts/test-staging-former-household-hosted.mjs"
+    "scripts/test-staging-former-household-hosted.mjs",
+    "tests/subscriptions/staging-export-former-household-device.test.mjs",
+    "scripts/test-staging-former-household-export-file.mjs"
   ]
 }

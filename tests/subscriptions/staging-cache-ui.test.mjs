@@ -11,15 +11,15 @@ for(const k of ['window','document','HTMLElement','Node'])Object.defineProperty(
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createElement,act}=await import('react');const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url),host=document.getElementById('root');
-async function component(es,listenerFails=false){
- const s=globalThis.__cacheUi={es,listenerFails,events:[],raw:null,count:0,control:false,ids:0,auth:0};
+async function component(es,listenerFails=false,allowLogin=false){
+ const s=globalThis.__cacheUi={es,listenerFails,allowLogin,events:[],raw:null,count:0,control:false,ids:0,auth:0,collected:[]};
  const mocks={
-  './client':'export const config={actorIds:{A:"A",B:"B",C:"C"}};export const supabase={auth:{signInWithPassword:async()=>{globalThis.__cacheUi.auth++;throw Error("no auth allowed");},signOut:async()=>({error:null})}};',
+  './client':'export const config={actorIds:{A:"A",B:"B",C:"C"}};export const supabase={auth:{signInWithPassword:async()=>{const s=globalThis.__cacheUi;s.auth++;if(!s.allowLogin)throw Error("no auth allowed");return{error:null};},getUser:async()=>({data:{user:{id:"A"}},error:null}),signOut:async()=>({error:null})},from:()=>{const q={select:()=>q,eq:()=>q,order:()=>q,range:async()=>({data:[{id:"A"}],count:1,error:null})};return q;}};',
   './transport':'export const LABELS=["A","B","C"];export const emailFor=x=>x;',
   '@/lib/i18n':'import {useState} from "react";export const useLanguage=()=>{const [language,setLanguage]=useState(globalThis.__cacheUi.es?"es":"en");return{language,setLanguage};};',
-  '@/screens/PrivacyCenterScreen':'export default()=>null;',
+  '@/screens/PrivacyCenterScreen':'import {createElement} from "react";export default props=>createElement("button",{onClick:()=>props.exportCollector(props.profile.id)},"Collect fixture");',
   '@/lib/dataExportFile':'export const cleanupDataExportCache=async()=>{};',
-  '@/lib/dataExportCommunity':'export const exportAccountDataWithCommunity=async()=>{};',
+  '@/lib/dataExportFormerHousehold':'export const exportAccountDataWithFormerHousehold=async actor=>{globalThis.__cacheUi.collected.push({version:7,actor});};',
   'virtual:staging-export-config':'export default {sourceCommit:"'+'a'.repeat(40)+'"};',
   '@capacitor/app':'export const App={addListener:async(_n,fn)=>{const s=globalThis.__cacheUi;if(s.listenerFails)throw Error("PRIVATE_LISTENER_ERROR");s.events.push(fn);return{remove:async()=>{}};}};',
   './cacheCheckNative':`const s=globalThis.__cacheUi;export const nativeCachePort={nativeIos:()=>true,appInfo:async()=>({id:'com.rfgforge.solapath.staging',version:'0.3.1',build:'300'}),load:()=>s.raw,store:v=>{s.raw=v;},clear:()=>{s.raw=null;},plant:async()=>{s.count=2;s.control=true;},seedCount:async()=>s.count,observe:async()=>({exports:s.count,cacheControl:s.control,documentControl:s.control}),discard:async()=>{s.count=0;s.control=false;},invalidate:async()=>{s.control=false;},saveReport:async()=>{},now:()=>new Date().toISOString(),randomId:()=>String(++s.ids).padStart(32,'0'),pause:async()=>{}};`,
@@ -32,6 +32,16 @@ async function component(es,listenerFails=false){
  return {s,Component:(await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64')+'#'+Math.random())).default};
 }
 const button=label=>[...host.querySelectorAll('button')].find(b=>b.textContent===label);
+for(const es of [false,true])test((es?'Spanish':'English')+' actual staging entry selects v7 and explains retained own-action scope',async()=>{
+ const {s,Component}=await component(es,false,true),root=createRoot(host);
+ try{
+  await act(async()=>root.render(createElement(Component)));
+  await act(async()=>host.querySelector('form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})));
+  assert.equal(s.auth,1);assert.ok(button('Collect fixture'));
+  assert.ok(host.textContent.includes(es?'tus propias acciones de invitación fuera de tu hogar actual que siguen vinculadas a tu cuenta':'your own invitation actions outside your current household that remain linked to your account'));
+  await act(async()=>button('Collect fixture').click());assert.deepEqual(s.collected,[{version:7,actor:'A'}]);
+ }finally{await act(async()=>root.unmount());}
+});
 for(const es of [false,true])test((es?'Spanish':'English')+' staging screen locks account sign-in during cache observation and supports reset',async()=>{
  const {s,Component}=await component(es),root=createRoot(host);
  try{

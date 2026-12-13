@@ -22,7 +22,7 @@ export function pushEnvelope(actor=A,n=1005){
   push_devices:Array.from({length:n},(_,i)=>({platform:'ios',environment:'sandbox',enabled:false,app_build:296,created_at:stamp,updated_at:stamp,last_registered_at:stamp,invalidated_at:i%2?stamp:null})),
   push_deliveries:Array.from({length:n},(_,i)=>({status:'suppressed',attempt_count:i,last_attempt_at:null,created_at:stamp,updated_at:stamp}))};
 }
-export function createDeviceFixture({mutate,payload=pushEnvelope(),billingPayload,communityPayload,pageCap=37}={}){
+export function createDeviceFixture({mutate,payload=pushEnvelope(),billingPayload,communityPayload,formerHouseholdPayload,pageCap=37}={}){
  const {state}=fixture();addPersonalRows(state);const calls=[];const issuedAt=Date.now();let clock=issuedAt,actor=A,label='A',loggedIn=false;
  const token=()=>fakeToken(label,issuedAt,{sub:actor});
  const send=async req=>{
@@ -36,6 +36,7 @@ export function createDeviceFixture({mutate,payload=pushEnvelope(),billingPayloa
   else if(u.pathname===RPC)response=json(payload);
   else if(u.pathname==='/rest/v1/rpc/export_my_billing_records_v1'&&billingPayload)response=json(billingPayload);
   else if(u.pathname==='/rest/v1/rpc/export_my_community_records_v1'&&communityPayload)response=json(communityPayload);
+  else if(u.pathname==='/rest/v1/rpc/export_my_former_household_invitations_v1'&&formerHouseholdPayload)response=json(formerHouseholdPayload);
   else{
    const table=u.pathname.split('/').at(-1),owner=[...u.searchParams.keys()].find(k=>!['select','order','offset','limit'].includes(k));
    const order=u.searchParams.get('order').split('.')[0];

@@ -56,6 +56,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       const push = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_push_records_v1' && !u.search;
       const billing = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_billing_records_v1' && !u.search;
       const community = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_community_records_v1' && !u.search;
+      const formerHousehold = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_former_household_invitations_v1' && !u.search;
       let table = '', label: Label | undefined;
       if (login) {
         if (busy || token || ++attempts > 5 || req.headers.get('authorization') !== 'Bearer ' + key) deny();
@@ -67,7 +68,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       } else {
         if (!token || req.headers.get('authorization') !== 'Bearer ' + token || (!logout && now() >= expiry)) deny();
         if (logout) { if (await req.clone().text()) deny(); }
-        else if (push || billing || community) {
+        else if (push || billing || community || formerHousehold) {
           if (!verified || ![null, 'public'].includes(req.headers.get('content-profile')) ||
               ![null, 'public'].includes(req.headers.get('accept-profile'))) deny();
           const body: unknown = await req.clone().json();
@@ -128,10 +129,11 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
           verified = true;
           return new Response(JSON.stringify({ id: actor, email: data.email }), { headers: { 'content-type': 'application/json' } });
         }
-        if (community) {
+        if (community || formerHousehold) {
+          const categories = formerHousehold ? ['former_household_invitation_history'] : communityCategories;
           if (response.status !== 200 || !object(data) || data.schema_version !== 1 || data.profile_id !== actor ||
-              Object.keys(data).sort().join() !== [...communityCategories, 'profile_id', 'schema_version', 'scope_memberships', 'table_counts'].sort().join() ||
-              !object(data.table_counts) || Object.keys(data.table_counts).sort().join() !== [...communityCategories].sort().join() ||
+              Object.keys(data).sort().join() !== [...categories, 'profile_id', 'schema_version', 'scope_memberships', 'table_counts'].sort().join() ||
+              !object(data.table_counts) || Object.keys(data.table_counts).sort().join() !== [...categories].sort().join() ||
               !Array.isArray(data.scope_memberships) || data.scope_memberships.length > 1) deny();
           for (const membership of data.scope_memberships) {
             if (!object(membership) || Object.keys(membership).sort().join() !== 'family_profile_id,id,role' ||
@@ -140,14 +142,14 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
                 !['OWNER', 'ADULT'].includes(String(membership.role))) deny();
           }
           let total = 0;
-          for (const category of communityCategories) {
+          for (const category of categories) {
             const rows = data[category], count = data.table_counts[category];
             if (!Array.isArray(rows) || !Number.isSafeInteger(count) || count !== rows.length) deny();
             total += (rows as unknown[]).length;
             if (total > 50000) deny();
           }
           // The unchanged hosted-qualified collector checks every field, binds
-          // the exact membership, and rechecks authority before completing v6.
+          // the exact membership, and rechecks authority before completing the file.
           return new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
         }
         if (billing) {

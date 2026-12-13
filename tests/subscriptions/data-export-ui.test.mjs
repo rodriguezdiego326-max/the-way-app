@@ -8,6 +8,7 @@ import {fixture,A,B,PRIVATE} from './data-export-fixture.mjs';
 import {addPersonalRows} from './staging-export/personal/synthetic-fixture.mjs';
 import {billingEnvelope} from './staging-export/billing/device-offline.mjs';
 import {communityEnvelope} from './staging-export/community/device-offline.mjs';
+import {formerHouseholdEnvelope,CATEGORY} from './staging-export/former-household/device-offline.mjs';
 
 const errors=[];
 const channel=new VirtualConsole();channel.on('jsdomError',error=>errors.push(error));
@@ -16,7 +17,7 @@ for(const key of ['window','document','HTMLElement','Node'])Object.definePropert
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createElement,act}=await import('react');const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url),host=document.getElementById('root');
-let state,Screen,collectPush,collectBilling,collectCommunity;
+let state,Screen,collectPush,collectBilling,collectCommunity,collectFormerHousehold;
 beforeEach(async()=>{
  ({state}=fixture());
  addPersonalRows(state);
@@ -31,14 +32,34 @@ beforeEach(async()=>{
   '@/components/DeleteAllMemoriesDialog':'export default ()=>null',
   '@/screens/AccountDeletionScreen':'export default ()=>null',
  };
- const bundle=await build({stdin:{contents:"export {default} from './src/screens/PrivacyCenterScreen.tsx'; export {exportAccountDataWithPush} from './src/lib/dataExport.ts'; export {exportAccountDataWithBilling} from './src/lib/dataExportBilling.ts'; export {exportAccountDataWithCommunity} from './src/lib/dataExportCommunity.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
+ const bundle=await build({stdin:{contents:"export {default} from './src/screens/PrivacyCenterScreen.tsx'; export {exportAccountDataWithPush} from './src/lib/dataExport.ts'; export {exportAccountDataWithBilling} from './src/lib/dataExportBilling.ts'; export {exportAccountDataWithCommunity} from './src/lib/dataExportCommunity.ts'; export {exportAccountDataWithFormerHousehold} from './src/lib/dataExportFormerHousehold.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
   b.onResolve({filter:/^(react(?:\/|$)|lucide-react$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
   b.onResolve({filter:/^@\//},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);
   b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path]}));
  }}]});
- ({default:Screen,exportAccountDataWithPush:collectPush,exportAccountDataWithBilling:collectBilling,exportAccountDataWithCommunity:collectCommunity}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
+ ({default:Screen,exportAccountDataWithPush:collectPush,exportAccountDataWithBilling:collectBilling,exportAccountDataWithCommunity:collectCommunity,exportAccountDataWithFormerHousehold:collectFormerHousehold}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
 });
 after(()=>{dom.window.close();assert.deepEqual(errors,[]);});
+for(const es of [false,true])for(const corrupt of [false,true])test((es?'Spanish':'English')+' v7 '+(corrupt?'rejects peer invitation data without a partial file':'delivers own invitation history and clears it on account switch'),async()=>{
+ state.language=es?'es':'en';const history=formerHouseholdEnvelope(A),community=communityEnvelope(A),billing=billingEnvelope(A);
+ state.rows.family_account_memberships=state.rows.family_account_memberships.map(({id,profile_id,family_profile_id,role})=>({id,profile_id,family_profile_id,role}));
+ if(corrupt)history[CATEGORY][0].invite_code=PRIVATE;
+ const calls=[];
+ globalThis.__exportApi.rpc=(name,args)=>({abortSignal:async signal=>{
+  assert.deepEqual(args,{});assert.ok(!signal.aborted);calls.push(name);
+  return {data:name==='export_my_former_household_invitations_v1'?history:name==='export_my_community_records_v1'?community:name==='export_my_billing_records_v1'?billing:
+   {schema_version:1,profile_id:A,table_counts:{push_devices:0,push_deliveries:0},push_devices:[],push_deliveries:[]},error:null};
+ }});
+ await mount(async()=>{
+  await click(es?'Solicitar exportación de datos':'Request Data Export');
+  if(corrupt){assert.equal(state.deliveries.length,0);assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));assert.ok(host.querySelector('[role=alert]'));assert.ok(!host.textContent.includes(PRIVATE));return;}
+  await click(es?'Descargar archivo JSON':'Download JSON File');assert.equal(state.deliveries.length,1);
+  const value=state.deliveries[0];assert.equal(value.export_manifest.schema_version,7);assert.equal(Object.keys(value.export_manifest.table_counts).length,69);
+  assert.deepEqual(calls,['export_my_former_household_invitations_v1','export_my_community_records_v1','export_my_billing_records_v1','export_my_push_records_v1']);
+  assert.deepEqual(value[CATEGORY],history[CATEGORY]);assert.ok(!JSON.stringify(value).includes('scope_memberships'));
+  await act(async()=>state.emitAuth(B));assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));
+ },{exportOnly:true,exportCollector:collectFormerHousehold});
+});
 for(const es of [false,true])for(const corrupt of [false,true])test((es?'Spanish':'English')+' v6 '+(corrupt?'rejects invitation codes without offering a partial file':'delivers community history and clears it on account switch'),async()=>{
  state.language=es?'es':'en';const community=communityEnvelope(A),billing=billingEnvelope(A);
  if(corrupt)community.community_family_invitations[0].invite_code=PRIVATE;

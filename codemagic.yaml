@@ -2,7 +2,7 @@ workflows:
   # Manual local IPA export only. No automatic trigger, upload or distribution.
   # Inputs contain a public client key and synthetic actor IDs, never passwords.
   solapath-ios-staging-export:
-    name: SOLAPATH — V6 community export candidate (internal IPA only)
+    name: SOLAPATH — V7 former-household export candidate (internal IPA only)
     instance_type: mac_mini_m2
     max_build_duration: 60
     inputs:
@@ -34,11 +34,11 @@ workflows:
           set -eu
           set +x
           node scripts/build-staging-export-ios.mjs --check-context
-          git fetch --no-tags origin 4757fea46d148690483f87f1140170baf5b14774 52037ad4b5586e74b3685237d557dadb653f14df
+          git fetch --no-tags origin 6a09c2dd9becdd1d77fd4ce2f2f25e2e2b89f54d 52037ad4b5586e74b3685237d557dadb653f14df
           npm ci --ignore-scripts --no-audit --no-fund
           python3 scripts/test-staging-ios.py
           python3 scripts/test-staging-export-ios.py
-          NODE_OPTIONS="--import=$PWD/tests/subscriptions/offline-network-guard.mjs" node --test --test-concurrency=2 scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-export-push-device.test.mjs tests/subscriptions/staging-export-billing-device.test.mjs scripts/test-staging-billing-export-file.mjs tests/subscriptions/staging-export-community-device.test.mjs scripts/test-staging-community-export-file.mjs tests/subscriptions/data-export-ui.test.mjs tests/subscriptions/data-export-delivery.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
+          NODE_OPTIONS="--import=$PWD/tests/subscriptions/offline-network-guard.mjs" node --test --test-concurrency=2 scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-export-push-device.test.mjs tests/subscriptions/staging-export-billing-device.test.mjs scripts/test-staging-billing-export-file.mjs tests/subscriptions/staging-export-community-device.test.mjs scripts/test-staging-community-export-file.mjs tests/subscriptions/staging-export-former-household-device.test.mjs scripts/test-staging-former-household-export-file.mjs tests/subscriptions/data-export-ui.test.mjs tests/subscriptions/data-export-delivery.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
           npm run typecheck
           npm run lint
       - name: Verify the V2 public key and prepare export-only native resources
