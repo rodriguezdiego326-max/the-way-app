@@ -1,6 +1,6 @@
 # A-17 community export v6 candidate
 
-Status: **hosted qualification complete; staging app integration prepared for native verification.** [Run 114](HOSTED-QUALIFICATION.md) passed all 26 genuine-client checks. The [app integration handoff](../../A17-V6-APP-INTEGRATION.md) records the current candidate. Build 308 remains the installed v5 app; v6 phone qualification is pending.
+Status: **hosted qualification, staging app integration and native simulator verification complete.** [Run 114](HOSTED-QUALIFICATION.md) passed all 26 genuine-client checks. The [app integration handoff](../../A17-V6-APP-INTEGRATION.md) records the current candidate. Build 308 remains the installed v5 app; v6 phone qualification is pending.
 
 This opt-in candidate adds six categories and 29 allowed fields to the unchanged v5 collector: **68 categories / 517 fields** in total. Build 308 remains qualified for its existing 62-category / 488-field export. The candidate does not establish full account coverage or approve retention periods.
 
@@ -55,6 +55,6 @@ The [offline evidence](../../evidence/A17-COMMUNITY-V6-OFFLINE-2026-12-12.json) 
 
 ## Remaining scope
 
-Six of the 75 reviewed subject-response candidates have hosted-qualified implementations; the other 69 are not implemented by this change. Native and phone qualification remain separate, and the limited invitation history is not complete historical coverage. Four reference-contributor resolutions, six store/provider scopes and all 15 retention decisions remain open. The immutable v5 ledger and signed Build 308 receipts remain historical evidence of their own source and scope.
+Six of the 75 reviewed subject-response candidates have hosted-qualified implementations; the other 69 are not implemented by this change. Native qualification is complete; phone qualification remains separate, and the limited invitation history is not complete historical coverage. Four reference-contributor resolutions, six store/provider scopes and all 15 retention decisions remain open. The immutable v5 ledger and signed Build 308 receipts remain historical evidence of their own source and scope.
 
-The hosted fixture, independently expected outputs, genuine-client checks and final session cleanup are complete in Run 114. Next: complete native verification of the integrated staging candidate, then review a signed package for owner-only delivery and bounded phone qualification. The [retention/deletion map](RETENTION-DELETION-MAP.md) records unresolved lifecycle work. No production change, retention job, signed build or TestFlight delivery occurs in this milestone.
+The hosted fixture, independently expected outputs, genuine-client checks and final session cleanup are complete in Run 114. [Native verification](../../A17-V6-NATIVE-QUALIFICATION.md) is complete. Next: produce and review the signed v6 package for owner-only delivery and bounded phone qualification. The [retention/deletion map](RETENTION-DELETION-MAP.md) records unresolved lifecycle work. No production change, retention job, signed build or TestFlight delivery occurs in this milestone.

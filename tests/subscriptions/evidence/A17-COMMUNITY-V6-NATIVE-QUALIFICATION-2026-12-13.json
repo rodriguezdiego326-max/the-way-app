@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 6,
+  "classification": "V6_APP_INTEGRATED_NATIVE_SIMULATOR_QUALIFIED_SIGNING_PENDING",
+  "sourceCommit": "255215cf770d0d21333559c685870fa0330ba5c8",
+  "sourceTree": "8557158fdc24892fbf1c09f191ffefe563bb3d5a",
+  "qualifiedCollectorSource": "4757fea46d148690483f87f1140170baf5b14774",
+  "exportCategories": 68,
+  "allowedFields": 517,
+  "releaseCi": {
+    "id": 49077301158,
+    "runNumber": 9,
+    "attempt": 1,
+    "headSha": "255215cf770d0d21333559c685870fa0330ba5c8",
+    "status": "completed",
+    "conclusion": "success",
+    "completedAtUtc": "2026-12-13T06:36:24Z"
+  },
+  "nativeCi": {
+    "id": 49077301135,
+    "runNumber": 12,
+    "attempt": 2,
+    "headSha": "255215cf770d0d21333559c685870fa0330ba5c8",
+    "status": "completed",
+    "conclusion": "success",
+    "completedAtUtc": "2026-12-13T06:47:31Z"
+  },
+  "offlineTests": {
+    "total": 795,
+    "pass": 795,
+    "fail": 0
+  },
+  "focusedNodeTests": {
+    "total": 261,
+    "pass": 261,
+    "fail": 0
+  },
+  "nativePackagingPythonTests": {
+    "total": 5,
+    "pass": 5,
+    "fail": 0
+  },
+  "nativeFilesystemLifecycleCases": {
+    "total": 14,
+    "pass": 14,
+    "fail": 0
+  },
+  "testCountsOverlap": true,
+  "dependencyVulnerabilities": 0,
+  "typecheck": "PASS",
+  "languageContract": "PASS",
+  "reviewedScriptureAssets": 134,
+  "webBuild": "PASS",
+  "lint": {
+    "errors": 0,
+    "existingWarnings": 7
+  },
+  "artifact": {
+    "id": 16660679915,
+    "bytes": 25550,
+    "sha256": "853a2e5332a23d52adbe0f5222229943042ecaa770a0c7f14e2fa656ccd2f8c1",
+    "receiptSha256": "c945af71bb7ffa54f8d487edae46f73b752d6e202ea1fa15ddf67f7013ddcb25"
+  },
+  "independentReview": {
+    "schemaVersion": 1,
+    "status": "PASS",
+    "sourceCommit": "255215cf770d0d21333559c685870fa0330ba5c8",
+    "artifactSha256": "853a2e5332a23d52adbe0f5222229943042ecaa770a0c7f14e2fa656ccd2f8c1",
+    "receiptSha256": "c945af71bb7ffa54f8d487edae46f73b752d6e202ea1fa15ddf67f7013ddcb25",
+    "harnessManifestSha256": "2dbf718f7d092fa28b20fef729e19035f69e3320aa1407b61d46e3454660c5bf",
+    "simulatorSelectionSha256": "6246b713b67959f12f666cc1f6de7ad21babde0612428efda7c4456ee311240e",
+    "harnessInputsMatched": 31,
+    "harnessFilesByteMatched": 2,
+    "qualifiedCollectorFilesMatched": 6,
+    "cleanupFilesMatched": 2,
+    "toolchainFilesMatched": 2,
+    "applicationInputsMatched": 24,
+    "applicationOutputFilesMatched": 7,
+    "actualApplicationManifestMatched": true,
+    "syntheticPayloadMatched": true,
+    "all14CasesPassed": true,
+    "newNativeRunPerformed": false,
+    "hostedRequestsPerformed": 0,
+    "signedBuildPerformed": false,
+    "appleUploadPerformed": false,
+    "physicalDeviceQualified": false,
+    "releaseReady": false
+  },
+  "firstNativeAttempt": {
+    "schemaVersion": 1,
+    "sourceCommit": "255215cf770d0d21333559c685870fa0330ba5c8",
+    "runId": 49077301135,
+    "attempt": 1,
+    "status": "FAILED",
+    "nativeCasesCompleted": 0,
+    "simulatorSystemAppLaunchVerified": false,
+    "failure": {
+      "operation": "launch",
+      "target": "com.apple.Preferences",
+      "elapsedMs": 121190,
+      "timeoutMs": 120000,
+      "code": "ETIMEDOUT",
+      "signal": "SIGTERM",
+      "status": null,
+      "stdout": "",
+      "stderr": ""
+    },
+    "artifactId": 16661131184,
+    "artifactSha256": "e4b3c687d2ebcd3a46baeb6e5209b6f87d8fe8a6b07fe5e2b0105b01632e6724",
+    "receiptSha256": "19f6ec257774c80cdc0f9ae70f270d913301a90fad3334ea99214e983c53bb52",
+    "applicationLaunchReached": false,
+    "rootCauseOfSimulatorStall": "NOT_ESTABLISHED",
+    "retry": "UNCHANGED_SOURCE_FRESH_DISPOSABLE_SIMULATOR"
+  },
+  "nativeExecutableDownloaded": false,
+  "nativeExecutableExecutionEvidence": "CI_LOGS_AND_RECEIPT",
+  "newHostedSignIns": 0,
+  "hostedDataChanged": false,
+  "signedBuildPerformed": false,
+  "appleUploadPerformed": false,
+  "installedBuild": 308,
+  "installedExportVersion": 5,
+  "v6PhysicalDeviceQualified": false,
+  "retentionPolicyApproved": false,
+  "retentionJobCreated": false,
+  "fullA17Pass": false,
+  "releaseReady": false
+}

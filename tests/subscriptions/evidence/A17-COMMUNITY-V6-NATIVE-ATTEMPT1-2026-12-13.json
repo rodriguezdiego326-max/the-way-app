@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "255215cf770d0d21333559c685870fa0330ba5c8",
+  "runId": 49077301135,
+  "attempt": 1,
+  "status": "FAILED",
+  "nativeCasesCompleted": 0,
+  "simulatorSystemAppLaunchVerified": false,
+  "failure": {
+    "operation": "launch",
+    "target": "com.apple.Preferences",
+    "elapsedMs": 121190,
+    "timeoutMs": 120000,
+    "code": "ETIMEDOUT",
+    "signal": "SIGTERM",
+    "status": null,
+    "stdout": "",
+    "stderr": ""
+  },
+  "artifactId": 16661131184,
+  "artifactSha256": "e4b3c687d2ebcd3a46baeb6e5209b6f87d8fe8a6b07fe5e2b0105b01632e6724",
+  "receiptSha256": "19f6ec257774c80cdc0f9ae70f270d913301a90fad3334ea99214e983c53bb52",
+  "applicationLaunchReached": false,
+  "rootCauseOfSimulatorStall": "NOT_ESTABLISHED",
+  "retry": "UNCHANGED_SOURCE_FRESH_DISPOSABLE_SIMULATOR"
+}
