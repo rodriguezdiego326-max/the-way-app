@@ -2,8 +2,9 @@
 import os, pathlib, subprocess, time, json
 root=pathlib.Path(__file__).parent
 assert os.environ.get('PGHOST')=='127.0.0.1' and os.environ.get('PGDATABASE')=='retention_test'
+os.environ['PGOPTIONS']='-c statement_timeout=30000 -c lock_timeout=5000 -c idle_in_transaction_session_timeout=30000'
 def sql(q):
- r=subprocess.run(['psql','-X','-A','-t','-v','ON_ERROR_STOP=1','-c',q],capture_output=True,text=True)
+ r=subprocess.run(['psql','-X','-A','-t','-v','ON_ERROR_STOP=1','-c',q],capture_output=True,text=True,timeout=40)
  if r.returncode: raise RuntimeError(r.stderr)
  return r.stdout.strip()
 def file(name): sql((root/name).read_text()+';')
@@ -42,5 +43,36 @@ plan=seed();snapshot=sql('SELECT row_to_json(t) FROM private.communication_email
 assert apply(plan)=='1'
 sql("INSERT INTO private.communication_email_unsubscribe_tests SELECT * FROM json_populate_record(NULL::private.communication_email_unsubscribe_tests,$row$"+snapshot+"$row$::json)")
 assert apply(sql('SELECT unsubscribe_retention_candidate.plan()'))=='1'
-receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':5,'simultaneousWriters':3,'hostedProjectTouched':False,'physicalRestoreVerified':False,'productionActivation':False}
+
+# Row-lock timeout after the first deletion must roll back the complete batch.
+plan=seed()
+second='00000000-0000-4000-8000-000000000002'
+sql(f"INSERT INTO auth.users VALUES('{second}');INSERT INTO private.communication_email_unsubscribe_tests VALUES('{second}',repeat('b',64),'{gen}',now()-interval '100 days',now()-interval '91 days',null)")
+plan=sql('SELECT unsubscribe_retention_candidate.plan()')
+p=subprocess.Popen(['psql','-X','-A','-t','-v','ON_ERROR_STOP=1','-c',f"BEGIN;SELECT 1 FROM private.communication_email_unsubscribe_tests WHERE profile_id='{second}' FOR UPDATE;SELECT pg_sleep(2);COMMIT;"],env={**os.environ,'PGAPPNAME':'retention-timeout-writer'},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+try:
+ end=time.monotonic()+10
+ while sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='retention-timeout-writer' AND wait_event='PgSleep'")!='1':
+  if p.poll() is not None or time.monotonic()>end:raise RuntimeError('timeout writer synchronization failed')
+  time.sleep(.05)
+ old=os.environ['PGOPTIONS'];os.environ['PGOPTIONS']=old.replace('lock_timeout=5000','lock_timeout=100')
+ try:
+  try:apply(plan)
+  except RuntimeError as e:assert 'lock timeout' in str(e)
+  else:raise AssertionError('lock timeout did not occur')
+ finally:os.environ['PGOPTIONS']=old
+ out,err=p.communicate(timeout=10);assert p.returncode==0,err
+ assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')=='2'
+finally:
+ if p.poll() is None:p.kill();p.communicate()
+# Statement timeout inside a deletion trigger must roll back every row.
+sql("CREATE FUNCTION private.slow_delete() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN PERFORM pg_sleep(1);RETURN OLD;END$$;CREATE TRIGGER slow_delete BEFORE DELETE ON private.communication_email_unsubscribe_tests FOR EACH ROW EXECUTE FUNCTION private.slow_delete()")
+old=os.environ['PGOPTIONS'];os.environ['PGOPTIONS']=old.replace('statement_timeout=30000','statement_timeout=100')
+try:
+ try:apply(plan)
+ except RuntimeError as e:assert 'statement timeout' in str(e)
+ else:raise AssertionError('statement timeout did not occur')
+finally:os.environ['PGOPTIONS']=old
+assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')=='2'
+receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':7,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
 pathlib.Path('retention-concurrency-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))

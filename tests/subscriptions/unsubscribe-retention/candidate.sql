@@ -16,11 +16,29 @@ RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  AND expiry>=issued AND (used IS NULL OR (isfinite(used) AND used>=issued))
  AND greatest(expiry,used)<=at_time-interval '2160 hours',false)
 $$;
+-- Require caller-established deadlines before the statement starts.
+CREATE FUNCTION unsubscribe_retention_candidate.require_bounded_context()
+RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE statement_ms bigint; lock_ms bigint; idle_ms bigint;
+BEGIN
+ SELECT setting::bigint INTO statement_ms FROM pg_settings WHERE name='statement_timeout';
+ SELECT setting::bigint INTO lock_ms FROM pg_settings WHERE name='lock_timeout';
+ SELECT setting::bigint INTO idle_ms FROM pg_settings WHERE name='idle_in_transaction_session_timeout';
+ IF statement_ms IS NULL OR statement_ms NOT BETWEEN 1 AND 30000
+ OR lock_ms IS NULL OR lock_ms NOT BETWEEN 1 AND 5000
+ OR idle_ms IS NULL OR idle_ms NOT BETWEEN 1 AND 30000 THEN
+  RAISE EXCEPTION 'retention_deadline_required';
+ END IF;
+ IF current_setting('transaction_isolation')<>'read committed' THEN
+  RAISE EXCEPTION 'retention_read_committed_required';
+ END IF;
+END $$;
 -- Private plan snapshots contain sensitive internal fields; never publish or expose them.
 CREATE FUNCTION unsubscribe_retention_candidate.plan(batch_size integer DEFAULT 100)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE result jsonb;
 BEGIN
+ PERFORM unsubscribe_retention_candidate.require_bounded_context();
  IF batch_size IS NULL OR batch_size<1 OR batch_size>100 THEN RAISE EXCEPTION 'invalid_batch_size'; END IF;
  SELECT coalesce(jsonb_agg(row_data ORDER BY profile_id),'[]'::jsonb) INTO result FROM (
  SELECT t.profile_id,to_jsonb(t) row_data FROM private.communication_email_unsubscribe_tests t
@@ -34,6 +52,7 @@ CREATE FUNCTION unsubscribe_retention_candidate.apply_plan(plan jsonb)
 RETURNS integer LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE item jsonb; current_row private.communication_email_unsubscribe_tests%rowtype; removed integer:=0;
 BEGIN
+ PERFORM unsubscribe_retention_candidate.require_bounded_context();
  LOCK TABLE unsubscribe_retention_candidate.controls IN SHARE MODE;
  IF (SELECT count(*) FROM unsubscribe_retention_candidate.controls WHERE enabled AND restore_ready)<>1
  OR (SELECT count(*) FROM unsubscribe_retention_candidate.controls)<>1 THEN RAISE EXCEPTION 'retention_activation_blocked'; END IF;

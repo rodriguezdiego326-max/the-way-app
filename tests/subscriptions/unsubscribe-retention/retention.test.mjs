@@ -68,3 +68,21 @@ test('actual hosted handlers preserve opt-out after expired test disposal and mi
  await db.query('SELECT public.communication_email_test_unsubscribe($1)',['e'.repeat(64)]);
  assert.equal((await db.query('SELECT opted_in FROM private.communication_preferences WHERE profile_id=$1',[id(2)])).rows[0].opted_in,false);
 }));
+
+test('unbounded deadlines and stale-snapshot isolation are refused before mutation',()=>fixture(async({db,seed,plan,apply,enable})=>{
+ await seed(1);await enable();const p=await plan();
+ for(const name of ['statement_timeout','lock_timeout','idle_in_transaction_session_timeout']){
+  for(const val of ['0','60s']){
+   await db.exec("SET "+name+"='"+val+"'");
+   await assert.rejects(plan(),/retention_deadline_required/);await assert.rejects(apply(p),/retention_deadline_required/);
+   await db.exec("SET "+name+"='"+(name==='lock_timeout'?'5s':'30s')+"'");
+  }
+ }
+ for(const isolation of ['REPEATABLE READ','SERIALIZABLE']){
+  await assert.rejects(db.transaction(async tx=>{
+   await tx.exec('SET TRANSACTION ISOLATION LEVEL '+isolation);
+   await tx.query('SELECT unsubscribe_retention_candidate.apply_plan($1::jsonb)',[JSON.stringify(p)]);
+  }),/retention_read_committed_required/);
+ }
+ assert.equal((await plan()).length,1);
+}));

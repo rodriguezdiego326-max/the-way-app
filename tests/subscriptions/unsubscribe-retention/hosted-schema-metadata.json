@@ -1,0 +1,195 @@
+[
+  {
+    "checked_at": "2026-12-13 19:31:50.886172+00",
+    "nspname": "private",
+    "relname": "communication_branded_owner_attempts",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "owner_id",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "session_id",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "draft_id",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "draft_revision",
+        "type": "integer",
+        "notNull": true
+      },
+      {
+        "name": "language",
+        "type": "text",
+        "notNull": true
+      },
+      {
+        "name": "generation",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "address_hash",
+        "type": "text",
+        "notNull": true
+      },
+      {
+        "name": "footer_hash",
+        "type": "text",
+        "notNull": true
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "notNull": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "notNull": true
+      },
+      {
+        "name": "finished_at",
+        "type": "timestamp with time zone",
+        "notNull": false
+      },
+      {
+        "name": "token_hash",
+        "type": "text",
+        "notNull": false
+      },
+      {
+        "name": "token_expires_at",
+        "type": "timestamp with time zone",
+        "notNull": false
+      },
+      {
+        "name": "unsubscribed_at",
+        "type": "timestamp with time zone",
+        "notNull": false
+      }
+    ],
+    "constraints": [
+      "UNIQUE (owner_id, draft_id, draft_revision, language)",
+      "CHECK ((length(address_hash) = 64))",
+      "FOREIGN KEY (draft_id) REFERENCES private.communication_drafts(id)",
+      "CHECK ((draft_revision > 0))",
+      "CHECK ((length(footer_hash) = 64))",
+      "CHECK ((language = ANY (ARRAY['en'::text, 'es'::text])))",
+      "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+      "PRIMARY KEY (id)",
+      "CHECK ((status = ANY (ARRAY['reserved'::text, 'attempting'::text, 'accepted'::text, 'failed'::text, 'unknown'::text, 'blocked'::text])))",
+      "CHECK (((token_hash IS NULL) OR (length(token_hash) = 64)))",
+      "UNIQUE (token_hash)"
+    ],
+    "incoming_fks": [],
+    "user_triggers": [
+      "CREATE TRIGGER communication_audit_branded_tests AFTER INSERT OR UPDATE ON private.communication_branded_owner_attempts FOR EACH ROW EXECUTE FUNCTION private.communication_capture_audit()",
+      "CREATE TRIGGER communication_owner_test_guard_branded AFTER INSERT OR UPDATE ON private.communication_branded_owner_attempts FOR EACH ROW EXECUTE FUNCTION private.communication_owner_test_guard_transition()"
+    ],
+    "grants": "{postgres=arwdDxtm/postgres}"
+  },
+  {
+    "checked_at": "2026-12-13 19:31:50.978265+00",
+    "nspname": "private",
+    "relname": "communication_email_enrollments",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "columns": [
+      {
+        "name": "profile_id",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "generation",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "address_hash",
+        "type": "text",
+        "notNull": true
+      },
+      {
+        "name": "enrolled_at",
+        "type": "timestamp with time zone",
+        "notNull": true
+      },
+      {
+        "name": "revoked_at",
+        "type": "timestamp with time zone",
+        "notNull": false
+      }
+    ],
+    "constraints": [
+      "CHECK ((length(address_hash) = 64))",
+      "PRIMARY KEY (profile_id)",
+      "FOREIGN KEY (profile_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    ],
+    "incoming_fks": [],
+    "user_triggers": [],
+    "grants": "{postgres=arwdDxtm/postgres}"
+  },
+  {
+    "checked_at": "2026-12-13 19:31:50.981139+00",
+    "nspname": "private",
+    "relname": "communication_email_unsubscribe_tests",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "columns": [
+      {
+        "name": "profile_id",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "token_hash",
+        "type": "text",
+        "notNull": true
+      },
+      {
+        "name": "generation",
+        "type": "uuid",
+        "notNull": true
+      },
+      {
+        "name": "issued_at",
+        "type": "timestamp with time zone",
+        "notNull": true
+      },
+      {
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "notNull": true
+      },
+      {
+        "name": "used_at",
+        "type": "timestamp with time zone",
+        "notNull": false
+      }
+    ],
+    "constraints": [
+      "PRIMARY KEY (profile_id)",
+      "FOREIGN KEY (profile_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+      "CHECK ((length(token_hash) = 64))",
+      "UNIQUE (token_hash)"
+    ],
+    "incoming_fks": [],
+    "user_triggers": [],
+    "grants": "{postgres=arwdDxtm/postgres}"
+  }
+]

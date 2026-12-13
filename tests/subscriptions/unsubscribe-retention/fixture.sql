@@ -1,3 +1,4 @@
+SET statement_timeout='30s'; SET lock_timeout='5s'; SET idle_in_transaction_session_timeout='30s';
 -- Synthetic dependencies only; no production schema claim.
 CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY);
  -- Isolated synthetic adapter; no email worker, scheduler, token issuing or send behavior.

@@ -13,3 +13,9 @@ This is an offline prototype, not a migration or scheduler. Restore-readiness is
 ## Isolated PostgreSQL result
 
 Run 1 (49151665534), source 673defe8a6335f51ae44a2ceebdce7829742be91: all nine PGlite groups and all five PostgreSQL checks passed. Three writers overlapped cleanup: expiry renewal, hold insertion and branded-token insertion; cleanup waited and preserved the row. Transaction rollback and logical restore/reapply checks also passed. Original sanitized receipt is retained unchanged. Artifact 16692106145 archive SHA-256 ff99bb1493d336f005b5d2577211684cef07d00bfe23e35678dd97a5744ed0d1 was independently verified after download. No hosted Supabase rows were accessed by this workflow.
+
+## Deadline and isolation hardening
+
+The caller must establish positive statement/idle transaction timeouts <=30 seconds and lock timeout <=5 seconds before starting a statement. Planning and applying both reject missing/unbounded settings. Only READ COMMITTED is accepted: a stale repeatable-read snapshot could miss a concurrently committed hold even after waiting for its table lock. Ten PGlite groups now pass, including rejected timeout settings/isolation modes. Separate PostgreSQL timeout rollback cases are added and pending CI.
+
+Metadata-only main-project review at 2026-12-13T19:31:50Z confirmed the six-column target, private RLS, postgres-only grants, no incoming foreign keys and no custom triggers. Enrollment also has no custom triggers. Branded attempts has 15 columns, a draft parent, and two INSERT/UPDATE triggers (audit and owner-test guard); the minimal fixture does not reproduce that graph. No row data was queried. Full hosted adapter, those fallback trigger dependencies and current hold/restore integration remain open.

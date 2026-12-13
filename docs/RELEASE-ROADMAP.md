@@ -80,3 +80,7 @@ Owner continuation accepts the proposed 90-day expiry/last-use period for retain
 ## Codemagic support submitted — December 13, 2026
 
 Owner authorized the prepared report. Submitted once through Contact us; ticket #25282 was visibly confirmed with the full report and account email. No credentials, attachments or customer exports were sent. No configuration, billing, signing or distribution change authorized. Signing remains pending provider resolution; no new build submitted.
+
+## Retention timeout and isolation hardening
+
+Planning/apply now require caller-established bounded deadlines and READ COMMITTED; stale snapshot modes are rejected. Ten local groups pass. PostgreSQL timeout rollback checks are added for verification. Main-project metadata confirmed no custom delete triggers/incoming FKs on the target; branded fallback has audit/guard dependencies still outside the minimal fixture. No production or staging writes.
