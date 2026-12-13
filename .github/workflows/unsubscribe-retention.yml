@@ -25,7 +25,7 @@ jobs:
           node-version: '24.24.0'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/unsubscribe-retention/retention.test.mjs tests/subscriptions/unsubscribe-retention/dependency.test.mjs
+      - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/unsubscribe-retention/retention.test.mjs tests/subscriptions/unsubscribe-retention/dependency.test.mjs tests/subscriptions/unsubscribe-retention/migration.test.mjs
       - name: Exercise simultaneous writers and logical restore
         env:
           PGHOST: 127.0.0.1

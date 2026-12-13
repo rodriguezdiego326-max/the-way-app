@@ -1,0 +1,16 @@
+{
+  "targetProject": "axlfbhiedcrefyffmfvs",
+  "approved": false,
+  "applied": false,
+  "installSha256": "5915085073ebad4aea009e721edaeff348b293270ea103b2944e79769eb722c3",
+  "sourceFiles": [
+    "dependency-adapter.sql",
+    "dependency-hosted-review.json",
+    "communication_capture_audit.sql",
+    "communication_owner_test_guard_transition.sql",
+    "communication_branded_owner_unsubscribe.sql",
+    "communication_email_test_unsubscribe.sql",
+    "candidate.sql",
+    "operator.sql"
+  ]
+}
