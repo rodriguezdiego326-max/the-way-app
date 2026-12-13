@@ -4,6 +4,7 @@ import {mkdtempSync,rmSync,writeFileSync,mkdirSync,readFileSync,renameSync} from
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
+import {createRequire} from 'node:module';
 import {validateContext,verifyUnchangedCleanup,verifyToolchain,buildAuditWeb,exportFiles,checkSource,checkPreservedFiles,CSP} from './audit-staging-export-cache.mjs';
 
 test('CI context rejects wrong repository, event, ref, source, job and credential-bearing environments',()=>{
@@ -62,9 +63,26 @@ test('a moved simulator data container must preserve the same files and bytes at
  }finally{rmSync(root,{recursive:true,force:true});}
 });
 test('workflow cannot sign, upload an app, obtain secrets, or target production',()=>{
- const workflow=readFileSync('.github/workflows/staging-export-cache.yml','utf8');
- for(const forbidden of ['secrets.','id-token: write','app-store-connect','codemagic','workflow_dispatch','pull_request_target','iphoneos','--upload'])assert.ok(!workflow.includes(forbidden),forbidden);
- assert.ok(workflow.includes('CODE_SIGNING_ALLOWED=NO'));
- assert.ok(workflow.includes('persist-credentials: false'));
- assert.ok(!workflow.includes('out/staging-cache/CacheAudit.app'));
+ const require=createRequire(import.meta.url),yaml=createRequire(require.resolve('eslint/package.json'))('js-yaml');
+ const workflow=yaml.load(readFileSync('.github/workflows/staging-export-cache.yml','utf8'));
+ const verify=w=>{
+  assert.deepEqual(w.permissions,{contents:'read'});assert.deepEqual(Object.keys(w.on),['push']);
+  assert.deepEqual(w.on.push.branches,['codex/a17-community-export-v6']);
+  assert.deepEqual(Object.keys(w.jobs),['native-cache']);
+  // Inspect executable jobs; watching codemagic.yaml is not a signing command.
+  const execution=JSON.stringify(w.jobs);
+  for(const forbidden of ['secrets.','id-token','app-store-connect','codemagic','iphoneos','--upload'])assert.ok(!execution.includes(forbidden),forbidden);
+  const steps=w.jobs['native-cache'].steps;
+  assert.equal(steps[0].with['persist-credentials'],false);
+  const compile=steps.find(s=>s.name==='Compile unsigned simulator application').run;
+  assert.ok(compile.includes('CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO'));
+  const artifact=steps.find(s=>s.uses?.startsWith('actions/upload-artifact@'));
+  assert.ok(!artifact.with.path.includes('.app'));
+ };
+ verify(workflow);
+ for(const change of [w=>w.jobs['native-cache'].steps.push({run:'codemagic build'}),
+  w=>w.jobs['native-cache'].env={TOKEN:'${{ secrets.TOKEN }}'},w=>w.on.push.branches=['main'],
+  w=>w.permissions['id-token']='write',w=>w.jobs['native-cache'].steps.find(s=>s.name==='Compile unsigned simulator application').run='xcodebuild CODE_SIGNING_ALLOWED=YES']){
+  const altered=structuredClone(workflow);change(altered);assert.throws(()=>verify(altered));
+ }
 });
