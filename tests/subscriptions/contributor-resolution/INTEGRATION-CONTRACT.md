@@ -30,8 +30,8 @@ Evidence revocation is implemented in the fixture; a production adapter must enf
 ## Remaining gates
 
 1. Verify actual target schema and private account/reviewer/evidence adapters. The four absent staging relations prevent hosted integration now; do not create invented tables to mark coverage complete.
-2. Implement source-parent dependency revisions, permanent invalidation policy and tests for mutation then restoration. Current synthetic body fingerprint may regain eligibility after exact restoration.
-3. Implement a single consistent export snapshot across pages, with authorization recheck and all-or-nothing delivery. Current pagination test uses a stable dataset.
+2. Implemented offline: source changes, soft deletion and chunk-parent rebinding revoke affected evidence. Restoration does not restore that evidence. Exact parent topology and trigger coverage still require target verification. Physical deletion remains restricted by audit/dependency foreign keys.
+3. Implemented offline: account-bound generation tokens, a shared lock during each page, invalidation on all fixture writes, private collector buffering and a final token/count recheck. Tests inject writes between pages and before final validation. Actual simultaneous writers, transaction isolation settings, final authenticated delivery and resource/timeout limits require hosted qualification.
 4. Qualify hosted authenticated access, revoked sessions/reviewer/MFA, account isolation, source-parent mutation/deletion, evidence lifecycle and exact exported files. Then qualify device behavior if app export integration changes.
 
-All four contributor cases remain open. The next implementable offline milestone is dependency revision invalidation and consistent export collection; it can proceed while hosted target evidence remains unavailable.
+All four contributor cases remain open. Dependency invalidation and optimistic consistent collection now pass offline tests. The next offline milestone is trusted evidence/reviewer lifecycle enforcement; hosted target evidence remains unavailable. No trigger or collector has been deployed.

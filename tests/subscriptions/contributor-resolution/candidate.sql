@@ -44,6 +44,11 @@ BEGIN
  FROM contributor_candidate.source_records WHERE relation=source_relation AND id=source_id AND deleted_at IS NULL FOR SHARE;
  IF source_digest IS NULL OR expected_fingerprint IS NULL OR source_digest<>expected_fingerprint
  THEN RAISE EXCEPTION 'source_changed_or_missing'; END IF;
+ IF source_relation='source_chunks' AND NOT EXISTS (
+ SELECT 1 FROM contributor_candidate.source_parents p
+ JOIN contributor_candidate.source_records r ON r.relation=p.parent_relation AND r.id=p.parent_id
+ WHERE p.child_relation=source_relation AND p.child_id=source_id AND r.deleted_at IS NULL)
+ THEN RAISE EXCEPTION 'source_parent_missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM contributor_candidate.evidence e
  WHERE e.id=evidence AND e.subject=subject_id AND e.relation=source_relation AND e.record_id=source_id
  AND e.fingerprint=source_digest AND e.reviewer=actor AND e.action=contribution_action
@@ -80,7 +85,11 @@ BEGIN
    AND e.fingerprint=d.fingerprint AND e.reviewer=d.reviewer AND e.action=d.action
    AND e.occurred_at=d.occurred_at AND e.revoked_at IS NULL
   JOIN contributor_candidate.reviewers v ON v.id=d.reviewer AND v.active
-  WHERE d.subject=actor AND d.revoked_at IS NULL AND r.deleted_at IS NULL AND d.fingerprint=sha256(convert_to(r.body::text,'UTF8'))
+  WHERE (d.relation<>'source_chunks' OR EXISTS (
+   SELECT 1 FROM contributor_candidate.source_parents p
+   JOIN contributor_candidate.source_records parent ON parent.relation=p.parent_relation AND parent.id=p.parent_id
+   WHERE p.child_relation=d.relation AND p.child_id=d.record_id AND parent.deleted_at IS NULL))
+  AND d.subject=actor AND d.revoked_at IS NULL AND r.deleted_at IS NULL AND d.fingerprint=sha256(convert_to(r.body::text,'UTF8'))
  ), page AS (SELECT * FROM valid ORDER BY id OFFSET page_offset LIMIT page_size)
  SELECT jsonb_build_object('total',(SELECT count(*) FROM valid),'rows',coalesce(
  (SELECT jsonb_agg(jsonb_build_object('source_kind',relation,'action',action,'occurred_at',occurred_at) ORDER BY id) FROM page),'[]'::jsonb)) INTO result;

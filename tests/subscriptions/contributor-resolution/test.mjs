@@ -9,7 +9,8 @@ async function fixture() {
  await db.exec(`CREATE ROLE authenticated; CREATE ROLE anon; CREATE SCHEMA auth;
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  GRANT USAGE ON SCHEMA auth TO authenticated;
- ${await readFile(new URL('./candidate.sql',import.meta.url),'utf8')}`);
+ ${await readFile(new URL('./candidate.sql',import.meta.url),'utf8')}
+ ${await readFile(new URL('./consistency.sql',import.meta.url),'utf8')}`);
  await db.query('INSERT INTO contributor_candidate.accounts VALUES ($1),($2)',[A,B]);
  await db.query('INSERT INTO contributor_candidate.reviewers VALUES ($1,true)',[R]);
  await db.query("INSERT INTO contributor_candidate.source_records VALUES ('sources',$1,$2,null)",[S,{licensed_body:'SECRET BODY',license_notes:'SECRET NOTES',reviewer:'SECRET PEER'}]);
@@ -21,8 +22,12 @@ async function fixture() {
   finally { await db.exec('RESET ROLE'); }
  }
  const resolve=(actor=R,subject=A,fingerprint=fp)=>as(actor,"SELECT contributor_candidate.resolve($1,'sources',$2,$3,'contributed','2026-01-01',$4) AS id",[subject,S,E,fingerprint]);
- const page=async(actor=A,offset=0,size=250)=>(await as(actor,'SELECT contributor_candidate.export_page($1,$2) AS result',[offset,size])).rows[0].result;
- return {db,as,resolve,page};
+ const checked=async(actor=A,offset=0,size=250,token=null)=>(await as(actor,'SELECT contributor_candidate.export_checked_page($1,$2,$3) AS result',[offset,size,token])).rows[0].result;
+ const page=async(actor=A,offset=0,size=250)=>{
+  const token=offset>0?(await checked(actor)).snapshot_id:null;
+  const {snapshot_id: _snapshot,...data}=await checked(actor,offset,size,token); return data;
+ };
+ return {db,as,resolve,page,checked};
 }
 async function withFixture(run) { const f=await fixture(); try {await run(f);} finally {await f.db.close();} }
 test('requester isolation, strict projection, audit attribution and duplicate rejection',()=>withFixture(async({db,resolve,page})=>{
@@ -35,7 +40,7 @@ test('requester isolation, strict projection, audit attribution and duplicate re
 test('ordinary accounts cannot resolve, revoke or directly access private data',()=>withFixture(async({as,resolve})=>{
  for(const actor of [A,B,null]) await assert.rejects(resolve(actor),/denied/);
  await assert.rejects(as(A,'SELECT contributor_candidate.revoke(1)'),/denied/);
- for(const table of ['accounts','reviewers','source_records','evidence','decisions']) {
+ for(const table of ['accounts','reviewers','source_records','evidence','decisions','source_parents','export_generation']) {
   await assert.rejects(as(A,`SELECT * FROM contributor_candidate.${table}`),/permission denied/);
   await assert.rejects(as(A,`DELETE FROM contributor_candidate.${table}`),/permission denied/);
  }
@@ -63,10 +68,13 @@ test('decision revocation and reviewer deactivation remove export eligibility',(
  await db.exec('UPDATE contributor_candidate.reviewers SET active=false');
  assert.equal((await page()).total,0); await assert.rejects(resolve(),/denied/);
 }));
-test('all four relation kinds and 1005 records have exact deterministic pagination',()=>withFixture(async({db,page})=>{
+test('all four relation kinds and 1005 records have exact deterministic pagination',()=>withFixture(async({db,page,checked})=>{
  await db.query(`INSERT INTO contributor_candidate.source_records
  SELECT (ARRAY['library_sources','source_batches','source_chunks','sources'])[1+(n%4)],
  ('10000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,jsonb_build_object('private',n),null FROM generate_series(1,1005)n`);
+ await db.exec(`INSERT INTO contributor_candidate.source_parents
+ SELECT relation,id,'library_sources',(SELECT id FROM contributor_candidate.source_records WHERE relation='library_sources' ORDER BY id LIMIT 1)
+ FROM contributor_candidate.source_records WHERE relation='source_chunks'`);
  await db.query(`INSERT INTO contributor_candidate.evidence
  SELECT id,$1,relation,id,sha256(convert_to(body::text,'UTF8')),$2,'verified',
  '2026-01-01'::timestamptz+(row_number() OVER(ORDER BY relation,id))*interval '1 second',null
@@ -78,6 +86,13 @@ test('all four relation kinds and 1005 records have exact deterministic paginati
  assert.equal(rows.length,1005); assert.equal(new Set(rows.map(r=>r.occurred_at)).size,1005);
  assert.equal(new Set(rows.map(r=>r.source_kind)).size,4); assert.deepEqual((await page(A,1005)).rows,[]);
  assert.deepEqual((await page()).rows,rows.slice(0,250)); assert.equal((await page(B)).total,0);
+ const {collectContributorExport}=await import('./collect.mjs');
+ assert.deepEqual(await collectContributorExport((o,s,t)=>checked(A,o,s,t)),{total:1005,rows});
+ let calls=0;
+ await assert.rejects(collectContributorExport(async(o,s,t)=>{
+  if(++calls===2) await db.exec('UPDATE contributor_candidate.evidence SET revoked_at=now()');
+  return checked(A,o,s,t);
+ }),/export_snapshot_changed/);
 }));
 
 test('evidence subject, source, reviewer, action, time and digest must match',()=>withFixture(async({db,resolve})=>{
@@ -99,3 +114,50 @@ test('evidence revocation removes an already approved export without exposing ev
  assert.deepEqual(await page(),{total:0,rows:[]});
  assert.equal((await db.query('SELECT count(*)::int AS n FROM contributor_candidate.decisions')).rows[0].n,1);
 }));
+
+test('source restoration cannot revive old evidence',()=>withFixture(async({db,resolve,page})=>{
+ await resolve(); await db.exec("UPDATE contributor_candidate.source_records SET body=body||'{\"changed\":true}'; UPDATE contributor_candidate.source_records SET body=body-'changed'");
+ assert.equal((await page()).total,0); await assert.rejects(resolve(),/evidence_binding_invalid/);
+}));
+test('chunk requires parent and parent mutation/restoration permanently invalidates evidence',()=>withFixture(async({db,as,page})=>{
+ const child=uid(20),parent=uid(21),ev=uid(22);
+ await db.query("INSERT INTO contributor_candidate.source_records VALUES ('source_chunks',$1,'{}',null),('library_sources',$2,'{}',null)",[child,parent]);
+ const fp=(await db.query("SELECT sha256(convert_to('{}'::jsonb::text,'UTF8')) AS fp")).rows[0].fp;
+ await db.query("INSERT INTO contributor_candidate.evidence VALUES ($1,$2,'source_chunks',$3,$4,$5,'verified','2026-01-01',null)",[ev,A,child,fp,R]);
+ const approve=()=>as(R,"SELECT contributor_candidate.resolve($1,'source_chunks',$2,$3,'verified','2026-01-01',$4)",[A,child,ev,fp]);
+ await assert.rejects(approve(),/source_parent_missing/);
+ await db.query("INSERT INTO contributor_candidate.source_parents VALUES ('source_chunks',$1,'library_sources',$2)",[child,parent]);
+ // New parent association requires newly provisioned evidence, not reused evidence.
+ await assert.rejects(approve(),/evidence_binding_invalid/);
+ await db.query('DELETE FROM contributor_candidate.evidence WHERE id=$1',[ev]);
+ await db.query("INSERT INTO contributor_candidate.evidence VALUES ($1,$2,'source_chunks',$3,$4,$5,'verified','2026-01-01',null)",[ev,A,child,fp,R]);
+ await approve(); assert.equal((await page()).total,1);
+ await db.query("UPDATE contributor_candidate.source_records SET deleted_at=now() WHERE id=$1",[parent]);
+ assert.equal((await page()).total,0);
+ await db.query('UPDATE contributor_candidate.source_records SET deleted_at=null WHERE id=$1',[parent]);
+ assert.equal((await page()).total,0); await assert.rejects(approve(),/evidence_binding_invalid/);
+}));
+test('snapshot tokens reject account switches, missing continuation and intervening writes',()=>withFixture(async({db,as,resolve,checked})=>{
+ await resolve(); const first=await checked();
+ await assert.rejects(checked(B,0,250,first.snapshot_id),/export_snapshot_changed/);
+ await assert.rejects(checked(A,1),/export_snapshot_changed/);
+ await assert.rejects(as(A,'SELECT contributor_candidate.export_page()'),/permission denied/);
+ await db.exec('UPDATE contributor_candidate.evidence SET revoked_at=now()');
+ await assert.rejects(checked(A,1,250,first.snapshot_id),/export_snapshot_changed/);
+ await assert.rejects(checked(A,0,1,first.snapshot_id),/export_snapshot_changed/);
+}));
+test('collector returns complete rows only after final recheck and rejects revoked final page',()=>withFixture(async({db,resolve,checked})=>{
+ const {collectContributorExport}=await import('./collect.mjs');
+ await resolve(); const result=await collectContributorExport((o,s,t)=>checked(A,o,s,t)); assert.equal(result.total,1);
+ let calls=0;
+ await assert.rejects(collectContributorExport(async(o,s,t)=>{
+  if(++calls===2) await db.exec('UPDATE contributor_candidate.reviewers SET active=false');
+  return checked(A,o,s,t);
+ }),/export_snapshot_changed/);
+}));
+test('collector detects truncated pages and unexpected content',async()=>{
+ const {collectContributorExport}=await import('./collect.mjs');
+ const token='a'.repeat(64);
+ await assert.rejects(collectContributorExport(async()=>({snapshot_id:token,total:2,rows:[]})),/incomplete/);
+ await assert.rejects(collectContributorExport(async()=>({snapshot_id:token,total:1,rows:[{source_kind:'sources',action:'verified',occurred_at:'2026-01-01',licensed_body:'secret'}]})),/invalid_export_row/);
+});
