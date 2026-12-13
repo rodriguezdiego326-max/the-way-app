@@ -1,0 +1,40 @@
+{"status":"WAITING_FOR_APPLE_PROCESSING","buildNumber":305,"attempt":1}
+{"status":"RETRYING_APPLE_READ","attempt":1}
+{"status":"RETRYING_APPLE_READ","attempt":2}
+{"status":"RETRYING_APPLE_READ","attempt":1}
+{"status":"RETRYING_APPLE_READ","attempt":2}
+{"status":"RETRYING_APPLE_READ","attempt":1}
+{"status":"RETRYING_APPLE_READ","attempt":2}
+✔ only exact reviewed control checkout, branch and staging app can run (2.811978ms)
+✔ encrypted transfer authenticates payload, nonce, tag, key and context (2.474492ms)
+✔ transfer only accepts the pinned encrypted IPA and private key binding (66.499458ms)
+✔ changed signed receipt or IPA bytes are rejected before upload (6.548244ms)
+✔ audience accepts only the existing internal owner group and pinned tester (0.698017ms)
+✔ tester normalization retains only a cryptographic identity binding (0.690867ms)
+✔ local build selection handles other builds and refuses existing or newer targets (0.443806ms)
+✔ processed target requires correct app, version, internal audience and no individual testers (0.835573ms)
+✔ only the exact owner build relationship mutation and scoped reads are permitted (3.178649ms)
+✔ pagination stops inventory and denied requests never reach the network boundary (0.595734ms)
+✔ delivery uploads once, assigns only the accepted target, and preserves prior builds (2.809205ms)
+✔ already accepted build prevents a duplicate upload (0.581432ms)
+✔ owner audience drift before upload fails closed (0.331537ms)
+✔ artifact or native signature failure prevents upload (0.331077ms)
+✔ uncertain upload response is never retried or followed by owner assignment (0.383365ms)
+✔ invalid Apple processing prevents assignment without uploading again (0.535213ms)
+✔ processing waits are read-only and do not repeat upload (1.466049ms)
+✔ external audience or added individual tester prevents owner assignment (1.171468ms)
+✔ changed owner identity after assignment cannot produce a delivery pass (4.250256ms)
+✔ temporary workflows contain no compilation, signing setup, automatic trigger or broad publishing (0.419349ms)
+✔ Apple credential resolution and token signing use synthetic local credentials (6.470722ms)
+✔ temporary Apple read failures retry within a fixed limit without changing the request (1.227421ms)
+✔ Apple read transport failures retry but persistent failures stop after three attempts (0.531827ms)
+✔ Apple authorization and response validation failures do not retry (3.720266ms)
+✔ uncertain Apple mutations are never retried by the transport (0.358688ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 276.354346

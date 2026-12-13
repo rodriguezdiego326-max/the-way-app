@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "status": "PREPARED_LOCALLY_AWAITING_ENCRYPTED_TRANSFER_AND_OWNER_DELIVERY_APPROVAL",
+  "buildNumber": 305,
+  "version": "0.3.1",
+  "sourceCommit": "ac7e1f5c416e9909aca063e5e93d0da455bbc7fd",
+  "controllerParent": "b1d3e9c2c022775138c4efed0fde0b593ec1e10b",
+  "controllerBranch": "codex/staging-305-delivery",
+  "ipaSha256": "969b7474c8f27e14b8e866a584e43e6ed5260a4eb636e8d67d3df4214a8a7a14",
+  "ciphertextSha256": "5ab62be0eb538d5c81ea10c43c00679e5364932be9172027f5d14074b899b930",
+  "offlineChecks": {
+    "passed": 25,
+    "failed": 0,
+    "skipped": 0,
+    "networkGuardEnabled": true
+  },
+  "actualEnvelopeRoundTripVerified": true,
+  "existingWorkflowsByteIdentical": true,
+  "yamlParse": "PASS",
+  "pythonSyntax": "PASS",
+  "runtimeSignatureVerification": "PENDING",
+  "currentAppleInventory": "PENDING",
+  "encryptedTransfers": 0,
+  "appleUploads": 0,
+  "ownerAssignments": 0,
+  "newSignedBuilds": 0,
+  "deviceQualified": false,
+  "releaseReady": false,
+  "reviewedFileSha256": {
+    "codemagic.yaml": "d494661f0c3da9a446e503ab529223ba9ff050e6a62b6b82b5b705ebeeadb640",
+    "scripts/deliver-staging-305.mjs": "af8c31e983af62f1faf8f061905bcd32e21052595843cc59d77253d29c6be8a5",
+    "scripts/test-deliver-staging-305.mjs": "80e91776bfe61c3b0d4d8ac02fb2952a35de1731dc9b0636766b44c83077acc5",
+    "scripts/verify-staging-305-artifact.py": "93dc099f3ba364761001bf0171cb5b58db31e4e6afa04d579f49f0f16ba459da",
+    "scripts/staging-apple-api-auth.mjs": "546a6a3116771bc4799905f5d05ad241f1c664ccf44f984d30611e9aec5ad1ac",
+    "tests/subscriptions/encrypted-artifacts/Build305.ipa.enc": "5ab62be0eb538d5c81ea10c43c00679e5364932be9172027f5d14074b899b930"
+  },
+  "codemagicPrimarySourceBlobs": {
+    "publish_action.py": "ea1ffbad7de8424805aa6300785b4747cd79983f",
+    "altool.py": "4d37cb91113cbf13c615033a1f90989313590004"
+  }
+}
