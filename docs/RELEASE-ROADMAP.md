@@ -72,3 +72,7 @@ Production changes, public release and unresolved policy decisions are not impli
 ## Approved retention period and isolated implementation — December 13, 2026
 
 Owner continuation accepts the proposed 90-day expiry/last-use period for retained unsubscribe-test detail. It does not close the broader communications retention scope or enable production deletion. A disabled private candidate now checks exact age, row identity, holds, branded-token overlap and batch atomicity. Nine local groups pass; a separate PostgreSQL concurrency/restore rehearsal is being run. Main-project access was function metadata only. Production and staging data remain unchanged.
+
+- Isolated retention Run 1 (49151665534), source 673defe8: nine local/CI groups plus five PostgreSQL checks passed. Receipt retained and archive hash independently verified. No production activation or physical backup recovery claim.
+- Codemagic rechecked around 1:14 p.m. Central: same branch-loader error; dialog cancelled, no job submitted. Prepared docs/codemagic-branch-loader-support-draft.md for the in-app support channel. Sending requires the owner’s explicit authorization for external communication.
+- Next technical work remains the private hosted adapter, authoritative holds and real restore proof, then reviewed dry-run and activation. The period approval alone does not close the communications retention scope.
