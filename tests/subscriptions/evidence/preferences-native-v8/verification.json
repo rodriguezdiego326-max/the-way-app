@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 2,
+  "status": "NATIVE_SIMULATOR_CACHE_CHECKS_PASSED",
+  "sourceCommit": "b30cd354675ec3573c1e403a183d72d07685a76b",
+  "signedSourceCommit": "52037ad4b5586e74b3685237d557dadb653f14df",
+  "exportVersion": 8,
+  "categories": 70,
+  "allowedFields": 523,
+  "formerHouseholdInvitations": 1005,
+  "communityCircles": 1005,
+  "billingDailyUsage": 1005,
+  "pushRegistrations": 1005,
+  "pushDeliveries": 1005,
+  "exportPayloadSha256": "4156d604f0a51e5e9207c5cd81b993a0d59c6ecc1ea6f812f3b60505b8f90893",
+  "signedCleanupIdentity": [
+    {
+      "path": "src/lib/dataExportFile.ts",
+      "sha256": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+    },
+    {
+      "path": "src/stagingExport/main.tsx",
+      "sha256": "6ec97df91c810493fc974cc8bd63345579a5b2665d0aacc31d23d6b59a8a8b0d"
+    }
+  ],
+  "qualifiedExportSource": "6d9b09496b98ccc17c3353b0ba87368e0f13f7e7",
+  "qualifiedToolchainIdentity": [
+    {
+      "path": "package.json",
+      "sha256": "7f395842f42a4d7913951dfc2570d5828b594f96c848d15f5c053f737008264f"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "1b69dc81675c41401f5f0c73464daee77f3e340fcecbfb4402b4d379a09592cd"
+    }
+  ],
+  "bundleId": "com.rfgforge.solapath.staging",
+  "platform": "ios-simulator",
+  "configuration": "OFFLINE_SYNTHETIC_ONLY",
+  "nativeFilesystem": "REAL_CAPACITOR_IOS_PLUGIN",
+  "shareBoundary": "SIMULATED_CALLBACKS",
+  "actualApplicationLifecycle": "V7_ENTRY_WITH_UNCHANGED_CLEANUP",
+  "executableSha256": "16f41167c47afd0f1deeb2a4f904937f1959a93e0d1314bd8aaad8eecd200563",
+  "actualWebManifestSha256": "64e44a7a667dbbcc11d5780d24ce04eae0cfc8b03d07e1476c1e283871cb81fe",
+  "harnessManifestSha256": "fe6706447f1c30777fe68171a5eccec9858fc5e5415a5d643a55358c077ecec6",
+  "cases": [
+    {
+      "name": "actual_startup_sweeps_legacy_and_nonce_files",
+      "pass": true
+    },
+    {
+      "name": "actual_foreground_resume_sweeps_without_relaunch",
+      "pass": true
+    },
+    {
+      "name": "actual_relaunch_sweeps_orphan",
+      "pass": true
+    },
+    {
+      "name": "completion",
+      "pass": true,
+      "sourcePresentBeforeCallback": true,
+      "rootExportFilesAfterSettlement": 0
+    },
+    {
+      "name": "cancel",
+      "pass": true,
+      "sourcePresentBeforeCallback": true,
+      "rootExportFilesAfterSettlement": 0
+    },
+    {
+      "name": "share_error",
+      "pass": true,
+      "sourcePresentBeforeCallback": true,
+      "rootExportFilesAfterSettlement": 0
+    },
+    {
+      "name": "partial_write",
+      "pass": true,
+      "sourcePresentBeforeCallback": true,
+      "rootExportFilesAfterSettlement": 0
+    },
+    {
+      "name": "stat_error",
+      "pass": true,
+      "sourcePresentBeforeCallback": true,
+      "rootExportFilesAfterSettlement": 0
+    },
+    {
+      "name": "abort_share",
+      "pass": true,
+      "sourcePresentBeforeCallback": true,
+      "rootExportFilesAfterSettlement": 0
+    },
+    {
+      "name": "active_sweep",
+      "pass": true,
+      "sourcePresentBeforeCallback": true,
+      "rootExportFilesAfterSettlement": 0
+    },
+    {
+      "name": "cleanup_failure",
+      "pass": true,
+      "sourcePresentBeforeCallback": true,
+      "rootExportFilesAfterSettlement": 1
+    },
+    {
+      "name": "cleanup_failure_retry_removes_retained_source",
+      "pass": true
+    },
+    {
+      "name": "interrupted_native_write_removed_by_actual_app_relaunch",
+      "pass": true
+    },
+    {
+      "name": "unrelated_nested_directory_and_saved_copies_preserved",
+      "pass": true
+    }
+  ],
+  "auditResourceSwaps": 2,
+  "simulatorSystemAppLaunchVerified": true,
+  "hostedSessionsStarted": 0,
+  "appleUploadPerformed": false,
+  "physicalDeviceCacheVerified": false,
+  "fullA17Pass": false,
+  "releaseReady": false,
+  "completedAtUtc": "2026-12-13T13:21:37.472Z"
+}

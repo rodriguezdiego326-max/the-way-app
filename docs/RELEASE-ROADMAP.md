@@ -10,7 +10,7 @@ Updated December 13, 2026 (Central). Continue authorized work without milestone 
 | Standalone preference RPC | Complete, bounded staging scope | Run 117: 16 live checks; independent cleanup |
 | Full v8 app export integration | Complete in staging source | 70 categories / 523 fields; offline collection/delivery checks |
 | Combined v8 hosted export | Complete, bounded staging scope | Run 118: 19 live checks; 24 offline groups; zero sessions afterward |
-| Native v8 packaging and cache | In progress | Run 14 compiled; cache preflight found stale v7 assertion. Corrected and regression-covered; rerun pending |
+| Native v8 packaging and cache | Complete within simulator scope | Run 15: 14 native cases passed; verified immutable receipt; unsigned build only |
 | Signed v8 package | Blocked by signing UI | Codemagic branch loader errors after one reload/retry; no signing job submitted |
 | Owner-only v8 TestFlight | Pending verified package | Existing one-person owner group only; no public release |
 | v8 physical iPhone | Pending owner device | Focused exports/cancel/retry/cleanup after installation |
@@ -41,3 +41,10 @@ These are practical work sections, not a fixed test/build count or completion pe
 ## Source and approval boundaries
 
 Production changes, public release and unresolved policy decisions are not implied by staging evidence. Existing staging-only build/distribution scope is retained. Credentials stay in protected workers; sanitized evidence is committed. User device checks remain user-only. Keep dated updates here and detailed records in the coverage/release checkpoints.
+
+## Latest independent progress
+
+- Native Run 15 (`49113927038`) passed 14 cases at source b30cd35; original receipt retained. Release Run 15 also passed.
+- Local draft branch `codex/a17-draft-privacy`, source 3022c8c: sensitive prefix fix and current-account lifecycle sweep; six targeted tests and all 1,018 hosted release tests passed (Run 16, 49114440018). Not merged, deployed or phone-qualified.
+- Email enrollment/unsubscribe candidate branch `codex/a17-email-history-export`, source 321cb1e: read-only main/staging schema review, five-field requester projection and five offline database groups passed. No hosted writes. At most one retained record per table/account; no complete-history claim. Next: bounded staging installation/independent verification/genuine client checks, then full integration.
+- Codemagic branch loader remains blocked; no signing submitted. No newer matching support-email resolution found. The 69 prior delivery-scope candidates remain open: preference hosted/source progress and two new offline projections do not substitute for final delivery evidence.
