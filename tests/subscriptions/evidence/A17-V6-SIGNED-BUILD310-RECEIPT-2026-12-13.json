@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "status": "SIGNED_INTERNAL_IPA_VERIFIED_NOT_UPLOADED",
+  "sourceCommit": "255215cf770d0d21333559c685870fa0330ba5c8",
+  "qualifiedExportSource": "4757fea46d148690483f87f1140170baf5b14774",
+  "bundleId": "com.rfgforge.solapath.staging",
+  "buildNumber": 310,
+  "keyAcceptanceVerified": true,
+  "ipaSha256": "af62f14372fc62b89eeb27f2378f1504c0e9da04a3e4fd123631f4ebd7e4a8f6",
+  "preparationSha256": "9b717c6cc8f03e8ae0122280b14f35c7fe62367cf748797fef6a54625715bf6e",
+  "nativeCompileVerified": true,
+  "signedIpaVerified": true,
+  "deviceQualified": false,
+  "releaseReady": false
+}
