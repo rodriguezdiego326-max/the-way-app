@@ -46,3 +46,7 @@ Production changes, public release and unresolved policy decisions are not impli
 ## Independent draft-privacy work
 
 Branch `codex/a17-draft-privacy`: commits 8744b3b and 932cdef prevent sensitive draft content writes and sweep dormant own-account entries at launch/account switch/visible resume. Six focused tests pass; TypeScript, focused lint and web build pass. Server, signed app and phone are unchanged. The existing helper has development-screen callers only; do not infer a prior production disclosure. Full local-storage export, secure-storage/backup evidence and phone lifecycle qualification remain open.
+
+## Temporary transcription pagination candidate
+
+Separate source follow-on: terminal/cancel/failure cleanup now drains bounded pages instead of listing only the first page. Seven isolated tests cover 1,005 parts, failure/retry, invalid paths and progress limits. No hosted deletion or retention changes. Active-job concurrency, retry scheduling, account binding and native/device evidence remain open.

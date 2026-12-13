@@ -1,3 +1,4 @@
+import { removeTemporaryCloudAudio } from '@/lib/transcriptionTempCleanup';
 import { supabase } from '@/lib/supabase';
 import { sermonRecorderNative, type TranscriptionAudioPart } from '@/lib/sermonRecorderNative';
 import { saveSermonTranscript, deleteSermonTranscript, type SermonTranscript } from '@/lib/sermonRecordingStore';
@@ -128,14 +129,7 @@ async function deleteServerRows(job: TranscriptionJob) {
 }
 
 async function removeCloudAudio(userId: string, jobId: string) {
-  const folder = `${userId}/${jobId}`;
-  const { data, error } = await supabase.storage.from(BUCKET).list(folder);
-  if (error) throw error;
-  const paths = (data ?? []).map((file) => `${folder}/${file.name}`);
-  if (paths.length > 0) {
-    const { error: removeError } = await supabase.storage.from(BUCKET).remove(paths);
-    if (removeError) throw removeError;
-  }
+  await removeTemporaryCloudAudio(supabase.storage.from(BUCKET), userId, jobId);
 }
 
 async function removeLocalParts(job: TranscriptionJob) {
