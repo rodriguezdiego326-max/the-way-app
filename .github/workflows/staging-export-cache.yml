@@ -11,6 +11,8 @@ on:
       - 'src/screens/PrivacyCenterScreen.tsx'
       - 'src/lib/dataExport*.ts'
       - 'scripts/build-staging-export*.mjs'
+      - 'scripts/test-staging-export-ios.mjs'
+      - 'codemagic.yaml'
       - 'scripts/verify-staging-export-ios.py'
       - 'tests/subscriptions/staging-export-push-device.test.mjs'
       - 'tests/subscriptions/staging-cache-check.test.mjs'

@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,mkdtempSync,rmSync,symlinkSync} from 'node:fs
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {createRequire} from 'node:module';
-import {BRANCH,BUNDLE,CLASSES,PLUGINS,QUALIFIED_SOURCE,capConfig,validateCI,readBuildInput,
+import {BRANCH,BUNDLE,CLASSES,PLUGINS,QUALIFIED_SOURCE,CLEANUP_SOURCE,capConfig,validateCI,readBuildInput,
  digest,paths,verifyWeb,verifyConfig,verifyPackages,verifyInputs,projectDigest} from './build-staging-export-ios.mjs';
 import {policy} from './build-staging-export-device.mjs';
 import {INPUT} from '../tests/subscriptions/staging-export/hosted/offline-fixture.mjs';
@@ -119,6 +119,7 @@ test('workflow is manual, isolated, uses bound inputs, and has no publishing or 
  assert.deepEqual(w.artifacts,['verified-staging-export/SOLAPATH-Staging-Export.ipa','verified-staging-export/verification.json']);
  assert.equal(w.inputs.reviewed_commit.default,undefined);assert.equal(w.inputs.export_config_base64.default,undefined);
  const scripts=w.scripts.map(s=>s.script).join('\n');
+ assert.ok(scripts.includes('git fetch --no-tags origin '+QUALIFIED_SOURCE+' '+CLEANUP_SOURCE));
  assert.ok(scripts.includes('build-staging-export-ios.mjs --prepare-ci'));
  assert.ok(scripts.includes('verify-staging-export-ios.py --verify'));
  assert.ok(!/enable-internal-checkout|app-store-connect publish|--upload|build-staging-ios.mjs --build/.test(scripts));

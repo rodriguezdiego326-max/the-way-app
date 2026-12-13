@@ -34,7 +34,7 @@ workflows:
           set -eu
           set +x
           node scripts/build-staging-export-ios.mjs --check-context
-          git fetch --no-tags origin 02fe3179256d5b431a48a383039aab3326dc910b 52037ad4b5586e74b3685237d557dadb653f14df
+          git fetch --no-tags origin 4757fea46d148690483f87f1140170baf5b14774 52037ad4b5586e74b3685237d557dadb653f14df
           npm ci --ignore-scripts --no-audit --no-fund
           python3 scripts/test-staging-ios.py
           python3 scripts/test-staging-export-ios.py
