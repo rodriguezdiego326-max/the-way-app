@@ -2,7 +2,11 @@
 
 December 13, 2026. Status: source declaration mapping reviewed; hosted adapters blocked by absent target relations. Offline evidence binding implemented. This is not a migration approval, complete production inventory or release qualification.
 
-## Target observation
+## Latest integration review
+
+See ../A17-INTEGRATION-READINESS-REVIEW.md. Main-project metadata now verifies that all four source relations exist while staging lacks them. The reviewed main chunk cascade and absence of synthetic deleted_at fields require actual adapter work; the fixture must not be deployed directly. The next bounded implementation is requester communication-preference export.
+
+## Earlier target observation
 
 Read-only staging metadata at 2026-12-13T12:01:55.376655Z (6:01:55 a.m. Central), project axlfbhiedcrefyffmfvs, returned NULL from to_regclass for all four public relations below. No row contents were queried. Their absence cannot establish that no contributor information exists in production or external storage.
 

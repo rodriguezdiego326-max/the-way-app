@@ -1,0 +1,1750 @@
+{
+  "schemaVersion": 1,
+  "readOnly": true,
+  "rowContentsRead": false,
+  "mainProject": "tmdozaxdvammarxsxjai",
+  "stagingProject": "axlfbhiedcrefyffmfvs",
+  "mainCatalog": [
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "app_admins",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "apple_sandbox_transactions",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_admin_audit_log",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_audio_pairings",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_consolidation_audit",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_group_invites",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_list_hidden",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_live_provider_config",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_member_invitations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_stream_sources",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "church_study_delete_audit",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_audit_events",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_branded_owner_attempts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_branded_owner_control",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_campaign_plans",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_campaign_previews",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_drafts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_email_enrollments",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_email_unsubscribe_tests",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_external_control",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_external_tests",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_global_control",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_in_app_pilot_control",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_in_app_pilot_receipts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_in_app_publication_control",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_in_app_publication_previews",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_in_app_publications",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_in_app_receipts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_owner_test_guard",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_preferences",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_push_rehearsals",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_push_reviews",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_reconciliation_reviews",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_test_control",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "communication_test_inbox",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "complimentary_access",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "complimentary_access_audit",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "founding_church_slots",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "onboarding_reminder_deliveries",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "onboarding_reminder_devices",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "onboarding_reminder_rollout",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "onboarding_reminder_state",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "onboarding_reminder_test_accounts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "owner_onboarding_reminder_requests",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "push_dispatch_tickets",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "translation_connections",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "translation_observations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "welcome_email_jobs",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "welcome_email_scheduler_state",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "private",
+      "relation": "welcome_email_settings",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "account_deletion_audit",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "accountability_relationships",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "activity_notifications",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "activity_preferences",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "ai_usage_log",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "app_settings",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "ask_conversations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "ask_messages",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "audit_trail",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "beta_feedback",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "bible_bookmarks",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "bible_chapter_notes",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "bible_highlights",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "bible_keyword_marks",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "bible_keywords",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "bible_notes",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "bible_reading_history",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "bible_translations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "catechism_progress",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_admin_claims",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_group_memberships",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_groups",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_live_translation_settings",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_memberships",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_prayer_items",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_profiles",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_studies",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "church_study_assignments",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "circle_check_ins",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "circle_invitations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "circle_members",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "circle_sermon_discussions",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "circles",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "confessional_documents",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "conversation_practice",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "current_studies",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "daily_checkins",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "doctrine_taxonomy",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "doctrines",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "encouragements",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_account_memberships",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_invitations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_journey_progress",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_members",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_prayer_updates",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_prayers",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_profiles",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_sermon_discussions",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "family_walks",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "feature_flags",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "group_discussions",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "growth_areas",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "legacy_designated_persons",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "legacy_events",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "legacy_letters",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "legacy_life_seasons",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "legacy_milestones",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "legacy_scripture_refs",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "legacy_testimony",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "legacy_year_reviews",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "library_authors",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "library_confessions",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "library_creeds",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "library_sources",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "life_areas",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "life_stages",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "memories",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "notification_preferences",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "prayer_acknowledgements",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "prayer_sessions",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "prayer_updates",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "prayers",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "prodigal_journey",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "prodigal_updates",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "profiles",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "push_deliveries",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "push_devices",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "push_preferences",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "rate_limit_buckets",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "reach_conversations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "reach_people",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "reach_prayer_updates",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "regression_tests",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "release_gate",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "retrieval_cache",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "retrieval_log",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "scripture_references",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "sermon_notes",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "sermon_transcript_parts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "sermon_transcripts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "sermons",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "shared_prayers",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "shared_reflections",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "shared_scripture_studies",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "source_batches",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "source_chunks",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "source_doctrines",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "sources",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "system_versions",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "theological_authors",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "theological_concern_reports",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "theological_reviews",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "walk_reflections",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:12:42.34956+00",
+      "schema_name": "public",
+      "relation": "walks",
+      "rls": true
+    }
+  ],
+  "stagingCatalog": [
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "private",
+      "relation": "app_admins",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "activity_notifications",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "activity_preferences",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "ask_conversations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "ask_messages",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "beta_feedback",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "bible_bookmarks",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "bible_chapter_notes",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "bible_highlights",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "bible_keyword_marks",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "bible_keywords",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "bible_notes",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "bible_reading_history",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "catechism_progress",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "church_profiles",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "circles",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "conversation_practice",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "current_studies",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "daily_checkins",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "family_account_memberships",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "family_invitations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "family_members",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "family_prayers",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "family_profiles",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "family_walks",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "growth_areas",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "legacy_designated_persons",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "legacy_events",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "legacy_letters",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "legacy_life_seasons",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "legacy_milestones",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "legacy_scripture_refs",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "legacy_testimony",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "legacy_year_reviews",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "life_areas",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "life_stages",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "memories",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "notification_preferences",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "prayer_sessions",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "prayer_updates",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "prayers",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "prodigal_journey",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "prodigal_updates",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "profiles",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "push_deliveries",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "push_devices",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "push_preferences",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "reach_conversations",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "reach_people",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "reach_prayer_updates",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "sermon_notes",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "sermon_transcript_parts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "sermon_transcripts",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "sermons",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "walk_reflections",
+      "rls": true
+    },
+    {
+      "observed_at": "2026-12-13 12:13:06.547247+00",
+      "schema_name": "public",
+      "relation": "walks",
+      "rls": true
+    }
+  ],
+  "selectedColumns": [
+    {
+      "observed_at": "2026-12-13 12:12:53.686744+00",
+      "relation": "private.communication_preferences",
+      "columns": [
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "opted_in",
+          "type": "boolean",
+          "not_null": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true
+        }
+      ]
+    },
+    {
+      "observed_at": "2026-12-13 12:12:53.686744+00",
+      "relation": "public.library_sources",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "source_type",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "authority_level",
+          "type": "integer",
+          "not_null": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "not_null": false
+        },
+        {
+          "name": "publisher",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "publication_year",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "edition",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "translator",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "volume",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "chapter",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "section",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "page_start",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "page_end",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "source_url",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "canonical_url",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "language",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "copyright_status",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "license_type",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "license_notes",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "public_domain",
+          "type": "boolean",
+          "not_null": false
+        },
+        {
+          "name": "verified",
+          "type": "boolean",
+          "not_null": false
+        },
+        {
+          "name": "verified_by",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "verification_date",
+          "type": "date",
+          "not_null": false
+        },
+        {
+          "name": "theological_tradition",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "content_status",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "perspective_profile",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        }
+      ]
+    },
+    {
+      "observed_at": "2026-12-13 12:12:53.686744+00",
+      "relation": "public.source_batches",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "batch_label",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "batch_type",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "sources_added",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "sources_verified",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "sources_rejected",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "chunks_created",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "doctrines_covered",
+          "type": "text[]",
+          "not_null": false
+        },
+        {
+          "name": "tests_run",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "retrieval_failures",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "attribution_failures",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "release_ready",
+          "type": "boolean",
+          "not_null": false
+        },
+        {
+          "name": "reviewer_notes",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        }
+      ]
+    },
+    {
+      "observed_at": "2026-12-13 12:12:53.686744+00",
+      "relation": "public.source_chunks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "chunk_index",
+          "type": "integer",
+          "not_null": true
+        },
+        {
+          "name": "heading",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "scripture_references",
+          "type": "text[]",
+          "not_null": false
+        },
+        {
+          "name": "doctrine_tags",
+          "type": "text[]",
+          "not_null": false
+        },
+        {
+          "name": "theological_tags",
+          "type": "text[]",
+          "not_null": false
+        },
+        {
+          "name": "historical_period",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "token_count",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "citation_metadata",
+          "type": "jsonb",
+          "not_null": false
+        },
+        {
+          "name": "verified",
+          "type": "boolean",
+          "not_null": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        }
+      ]
+    },
+    {
+      "observed_at": "2026-12-13 12:12:53.686744+00",
+      "relation": "public.sources",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "not_null": true
+        },
+        {
+          "name": "source_type",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "author",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "work",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "chapter_section",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "page",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "publication_info",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "license_status",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "verification_status",
+          "type": "text",
+          "not_null": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": false
+        },
+        {
+          "name": "work_title",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "chapter",
+          "type": "text",
+          "not_null": false
+        },
+        {
+          "name": "year",
+          "type": "integer",
+          "not_null": false
+        },
+        {
+          "name": "verified",
+          "type": "boolean",
+          "not_null": true
+        },
+        {
+          "name": "verification_notes",
+          "type": "text",
+          "not_null": false
+        }
+      ]
+    }
+  ],
+  "selectedConstraints": [
+    {
+      "relation": "library_sources",
+      "name": "library_sources_author_id_fkey",
+      "definition": "FOREIGN KEY (author_id) REFERENCES library_authors(id) ON DELETE SET NULL"
+    },
+    {
+      "relation": "library_sources",
+      "name": "library_sources_authority_level_check",
+      "definition": "CHECK (((authority_level >= 1) AND (authority_level <= 6)))"
+    },
+    {
+      "relation": "library_sources",
+      "name": "library_sources_content_status_check",
+      "definition": "CHECK ((content_status = ANY (ARRAY['draft'::text, 'pending_verification'::text, 'verified'::text, 'rejected'::text, 'archived'::text])))"
+    },
+    {
+      "relation": "library_sources",
+      "name": "library_sources_copyright_status_check",
+      "definition": "CHECK ((copyright_status = ANY (ARRAY['public_domain'::text, 'copyrighted'::text, 'mixed'::text, 'pending_review'::text, 'licensed'::text])))"
+    },
+    {
+      "relation": "library_sources",
+      "name": "library_sources_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "relation": "library_sources",
+      "name": "library_sources_source_type_check",
+      "definition": "CHECK ((source_type = ANY (ARRAY['scripture'::text, 'creed'::text, 'confession'::text, 'catechism'::text, 'historic_theologian'::text, 'modern_teacher'::text, 'editorial'::text, 'family_discipleship'::text, 'apologetics'::text, 'church_history'::text, 'biblical_theology'::text])))"
+    },
+    {
+      "relation": "private.communication_preferences",
+      "name": "communication_preferences_channel_check",
+      "definition": "CHECK ((channel = ANY (ARRAY['in_app'::text, 'email'::text, 'push'::text])))"
+    },
+    {
+      "relation": "private.communication_preferences",
+      "name": "communication_preferences_pkey",
+      "definition": "PRIMARY KEY (profile_id, channel)"
+    },
+    {
+      "relation": "private.communication_preferences",
+      "name": "communication_preferences_profile_id_fkey",
+      "definition": "FOREIGN KEY (profile_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+    },
+    {
+      "relation": "source_chunks",
+      "name": "source_chunks_pkey",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "relation": "source_chunks",
+      "name": "source_chunks_source_id_fkey",
+      "definition": "FOREIGN KEY (source_id) REFERENCES library_sources(id) ON DELETE CASCADE"
+    }
+  ]
+}

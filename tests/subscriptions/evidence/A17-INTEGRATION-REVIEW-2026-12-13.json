@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "status": "REVIEW_COMPLETE_HOSTED_INTEGRATION_BLOCKED",
+  "sourceLedgerSha256": "5e19f1a1c072f1608847eeb66cee33befb6722dbd53ba11ba15bcde523658a47",
+  "readOnly": true,
+  "mainMutationAllowed": false,
+  "mainTableCount": 154,
+  "stagingTableCount": 56,
+  "existingBoundedCandidates": [
+    "private.app_admins",
+    "public.church_profiles",
+    "public.circles",
+    "public.family_account_memberships",
+    "public.family_invitations",
+    "public.sermons"
+  ],
+  "remaining69": [
+    "private.apple_sandbox_transactions",
+    "private.church_admin_audit_log",
+    "private.church_audio_pairings",
+    "private.church_consolidation_audit",
+    "private.church_list_hidden",
+    "private.church_member_invitations",
+    "private.church_stream_sources",
+    "private.church_study_delete_audit",
+    "private.communication_audit_events",
+    "private.communication_branded_owner_attempts",
+    "private.communication_branded_owner_control",
+    "private.communication_campaign_plans",
+    "private.communication_campaign_previews",
+    "private.communication_drafts",
+    "private.communication_email_enrollments",
+    "private.communication_email_unsubscribe_tests",
+    "private.communication_external_tests",
+    "private.communication_in_app_pilot_receipts",
+    "private.communication_in_app_publication_control",
+    "private.communication_in_app_publication_previews",
+    "private.communication_in_app_publications",
+    "private.communication_in_app_receipts",
+    "private.communication_owner_test_guard",
+    "private.communication_preferences",
+    "private.communication_push_rehearsals",
+    "private.communication_push_reviews",
+    "private.communication_reconciliation_reviews",
+    "private.communication_test_inbox",
+    "private.complimentary_access",
+    "private.complimentary_access_audit",
+    "private.founding_church_slots",
+    "private.onboarding_reminder_deliveries",
+    "private.onboarding_reminder_devices",
+    "private.onboarding_reminder_state",
+    "private.onboarding_reminder_test_accounts",
+    "private.push_dispatch_tickets",
+    "private.translation_connections",
+    "private.translation_observations",
+    "private.welcome_email_jobs",
+    "private.welcome_email_settings",
+    "public.accountability_relationships",
+    "public.ai_usage_log",
+    "public.audit_trail",
+    "public.church_admin_claims",
+    "public.church_group_memberships",
+    "public.church_groups",
+    "public.church_live_translation_settings",
+    "public.church_memberships",
+    "public.church_prayer_items",
+    "public.church_studies",
+    "public.church_study_assignments",
+    "public.circle_check_ins",
+    "public.circle_invitations",
+    "public.circle_members",
+    "public.circle_sermon_discussions",
+    "public.encouragements",
+    "public.family_journey_progress",
+    "public.family_prayer_updates",
+    "public.family_sermon_discussions",
+    "public.group_discussions",
+    "public.prayer_acknowledgements",
+    "public.rate_limit_buckets",
+    "public.retrieval_cache",
+    "public.retrieval_log",
+    "public.shared_prayers",
+    "public.shared_reflections",
+    "public.shared_scripture_studies",
+    "public.theological_concern_reports",
+    "public.theological_reviews"
+  ],
+  "additionalUnreviewedRelations": [
+    "private.owner_onboarding_reminder_requests"
+  ],
+  "contributorRelations": [
+    {
+      "relation": "public.library_sources",
+      "mainPresent": true,
+      "stagingPresent": false
+    },
+    {
+      "relation": "public.source_batches",
+      "mainPresent": true,
+      "stagingPresent": false
+    },
+    {
+      "relation": "public.source_chunks",
+      "mainPresent": true,
+      "stagingPresent": false
+    },
+    {
+      "relation": "public.sources",
+      "mainPresent": true,
+      "stagingPresent": false
+    }
+  ],
+  "nextCandidate": {
+    "relation": "private.communication_preferences",
+    "ownerKey": "profile_id",
+    "fields": [
+      "channel",
+      "opted_in",
+      "updated_at"
+    ],
+    "channels": [
+      "in_app",
+      "email",
+      "push"
+    ],
+    "missingRowSemantics": "Do not fabricate consent or timestamps for absent rows",
+    "status": "CONTRACT_PREPARED_NOT_IMPLEMENTED"
+  },
+  "fullA17Pass": false,
+  "releaseReady": false
+}
