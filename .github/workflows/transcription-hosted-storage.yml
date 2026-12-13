@@ -1,0 +1,29 @@
+name: Bounded staging transcription Storage check
+on:
+  push:
+    branches: [codex/a17-transcription-cleanup]
+    paths: ['tests/subscriptions/transcription-cleanup/hosted/run.mjs']
+permissions:
+  contents: read
+concurrency:
+  group: staging-transcription-storage
+  cancel-in-progress: false
+jobs:
+  synthetic-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test tests/subscriptions/transcription-cleanup/hosted/exercise.test.mjs
+      - name: Three synthetic objects with existing staging accounts only
+        env:
+          SOLAPATH_STAGING_A17_PASSWORD_A: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_A }}
+          SOLAPATH_STAGING_A17_PASSWORD_B: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_B }}
+        run: node tests/subscriptions/transcription-cleanup/hosted/run.mjs

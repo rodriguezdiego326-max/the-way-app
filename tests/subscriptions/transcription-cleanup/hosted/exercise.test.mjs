@@ -1,0 +1,8 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {exercise,folder,ACTORS} from './exercise.mjs';
+function fixture({leak=false,existing=false}={}){const files=new Map(existing?[[folder('A')+'/old.m4a',true]]:[]);let uploads=0;
+const clients=Object.fromEntries(['A','B'].map(a=>[a,{storage:{from:()=>({list:async p=>({error:null,data:[...files.keys()].filter(k=>k.startsWith(p+'/')&&(leak||p.startsWith(ACTORS[a]))).map(k=>({name:k.slice(p.length+1)}))}),upload:async p=>{uploads++;if(!p.startsWith(ACTORS[a]))return{error:{}};files.set(p,true);return{error:null};},download:async p=>({error:files.has(p)&&p.startsWith(ACTORS[a])?null:{}}),remove:async ps=>{for(const p of ps)if(p.startsWith(ACTORS[a]))files.delete(p);return{error:null};}})}}]));
+return{clients,files,get uploads(){return uploads;}};}
+const cleanup=async(store,owner,job)=>{const r=await store.list(`${owner}/${job}`);await store.remove(r.data.map(x=>`${owner}/${job}/${x.name}`));};
+test('bounded exercise isolates accounts, cleans objects and repeats safely',async()=>{const f=fixture();assert.equal((await exercise(f.clients,cleanup)).length,7);assert.equal(f.uploads,4);assert.equal(f.files.size,0);});
+test('pre-existing objects stop before writes or cleanup',async()=>{const f=fixture({existing:true});await assert.rejects(exercise(f.clients,cleanup));assert.equal(f.uploads,0);assert.equal(f.files.size,1);});
+test('peer visibility failure is detected and synthetic own files are cleaned',async()=>{const f=fixture({leak:true});await assert.rejects(exercise(f.clients,cleanup));assert.equal(f.files.size,0);});
