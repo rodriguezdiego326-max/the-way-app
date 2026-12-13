@@ -11,7 +11,11 @@ DO $$BEGIN
  OR EXISTS(SELECT 1 FROM private.communication_owner_test_guard)
  THEN RAISE EXCEPTION 'rollback_requires_unused_disabled_state';END IF;
 END$$;
+DO $$BEGIN EXECUTE format('GRANT retention_executor TO %I WITH INHERIT FALSE, SET TRUE',current_user);END$$;
+SET LOCAL ROLE retention_executor;
 DROP FUNCTION retention_operator_api.preview_batch(integer),retention_operator_api.run_batch(integer);
+RESET ROLE;
+DO $$BEGIN EXECUTE format('GRANT retention_executor TO %I WITH INHERIT FALSE, SET FALSE',current_user);END$$;
 DROP SCHEMA retention_operator_api;
 DROP POLICY retention_executor_read_tests ON private.communication_email_unsubscribe_tests;
 DROP POLICY retention_executor_delete_tests ON private.communication_email_unsubscribe_tests;
