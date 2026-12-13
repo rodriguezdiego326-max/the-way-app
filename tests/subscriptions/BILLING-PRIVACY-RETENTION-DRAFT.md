@@ -2,7 +2,7 @@
 Status: provisional; not a published privacy policy or approved deletion schedule.
 
 ## Current coverage and decision register — December 12, 2026
-The [current review](A17-COVERAGE-AND-RETENTION.md) supersedes the older export counts and delivery status below. Version 3 exports 48 reviewed categories. Run 18, Build 296's seven functional iPhone checks and the 14 native simulator cache cases retain separate evidence scopes; physical-iPhone cache inspection remains open.
+The [current review](A17-COVERAGE-AND-RETENTION.md) supersedes the older export counts and delivery status below. The retained version 3 ledger covers 48 categories; implemented version 4 covers 50 and awaits a refreshed aggregate audit. Run 18, Build 296's seven functional iPhone checks and the 14 native simulator cache cases retain separate evidence scopes. Build 305 has since completed two controlled physical-iPhone cache observations and owner-confirmed diagnostic completion; see `A17-PHYSICAL-CACHE-VERIFICATION.md`. That bounded evidence does not approve a retention schedule or verify provider/backup disposal.
 
 The [retention decision register](staging-export/retention-decision-register.json) maps 18 relation-group/store scopes, with 15 open decisions. Every open entry records its purpose, export action and required evidence. Approved schedules, approval evidence and disposal verification are explicitly null; automatic purge is false. The current coverage checker rejects missing scopes, invented approvals and inappropriate exclusions, and its strict completion mode exits nonzero while requirements remain open. This is an engineering decision register, not authorization to retain data indefinitely or deploy deletion jobs.
 

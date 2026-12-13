@@ -76,8 +76,10 @@ The report was saved at 6:50:31 p.m. Central. Its source, bundle, version and bu
 
 These are controlled synthetic-file observations correlated with the owner's physical-iPhone actions and the verified delivered build. The report is not cryptographic hardware attestation and does not establish the exclusive cause of every deletion. The returned file, validator receipt and correlation record are under `evidence/BUILD305-PHYSICAL-CACHE-2026-12-12`. No hosted request, app change, new build or Apple upload was needed to validate them.
 
-## Next owner action
+## Physical-cache milestone completed
 
-Tap **Finish check**, wait for **Prepare resume check** to appear again, and confirm SOLAPATH Staging remains signed out. This removes the known synthetic controls and clears the diagnostic journal. Owner confirmation of that completion is pending; do not infer it from the saved report.
+The owner confirmed **“Finished — signed out”** after the saved report was validated. The instructed Finish check reset and final signed-out screen are now recorded as owner-reported. No separate native filesystem read was made after that reset. The original report and validation/correlation receipts remain unchanged; `evidence/BUILD305-PHYSICAL-CACHE-2026-12-12/completion.json` closes the formerly pending completion step.
 
-The two observation results are accepted within the scope above. Full physical-check completion awaits the final owner confirmation. Full A-17 and release readiness remain open. A-03 expiration attribution, broader export coverage/retention and Apple purchase readiness are separate requirements.
+Both controlled resume and relaunch observations, signed-build correlation and owner completion are accepted within the scope above. The physical-cache milestone is complete, and no additional iPhone action is needed for it. This does not approve a retention schedule or establish provider/backup disposal. Full A-17 and release readiness remain open.
+
+The next bounded review is to refresh the broader export/retention audit for the implemented 50-category v4 collector and this completed cache evidence. The existing 48-category v3 catalog ledger remains historical evidence; it must not be relabeled as a current v4 audit. A-03 expiration attribution and Apple purchase readiness remain separate requirements.
