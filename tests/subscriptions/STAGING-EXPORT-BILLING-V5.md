@@ -1,0 +1,42 @@
+# A-17 billing export v5 — hosted qualification package
+
+December 12, 2026. **Prepared for Staging V2 only.** Installation and genuine-client results must be recorded separately; this document does not assert they occurred. Build 305 remains the qualified v4/cache result, and full A-17 remains open.
+
+## Candidate scope
+
+The [reviewed billing projection](staging-export/billing/README.md) adds 12 categories and 46 fields to the existing v4 collector. The opt-in v5 response contains 62 categories and 488 allowed fields. The installed app has not been changed. The [deletion map](staging-export/billing/RETENTION-DELETION-MAP.md) remains an engineering review, with all 15 retention decisions open.
+
+`prepare-staging-billing-hosted.mjs` combines the reviewed one-function installer with 1,045 deterministic synthetic rows in 12 existing private billing tables. It preserves every one of the 3,176 existing application records across 60 unaffected tables. The preinstallation snapshot fingerprints all 72 tables; the 73rd relation is a view. Its metadata must match the reviewed v4 catalog, including the five authority functions and permissions.
+
+All fixture eligibility is expired, review requests are declined, the shared seat is revoked, observations are ineligible, inbox rows are completed/review and refresh jobs are in review. The fixed January 2026 history is required to be expired at application time. Release, purchase-binding, grace and enforcement controls remain disabled. No cron or administrators may exist. These synthetic rows use the Production enum only to exercise the isolated schema's contract; they are not Apple transactions, receipts or commercial entitlement evidence.
+
+Account foreign keys are resolved from the three existing synthetic email accounts and their memberships inside the transaction. Nonce-derived IDs identify only new fixture records. Crossed lineage/transaction pairs, a matching Sandbox identifier and an unbound notification deliberately exercise exclusion. Account A has 1,005 old daily counters to expose truncation at the provider's 1,000-row limit.
+
+## Installation and verification
+
+The packet locks the existing tables and Auth inventory, requires zero sessions/refresh tokens/MFA, verifies all baseline row fingerprints and rejects unreviewed billing triggers. It creates one zero-argument RPC and grants authenticated execution only. It adds no tables, credentials, users, active eligibility, new recipients, schedules or raw-table grants. Every inserted value and every unaffected row is checked before commit. A repeat install refuses to overwrite the fixture.
+
+Use the generated `body` with the migration tool's transaction; record the exact submitted byte hash in the installation receipt. The separately generated repeatable-read, read-only verifier confirms the data, unchanged schema/authority, disabled controls, inactive history, exact RPC and zero sessions. It must run before client qualification and again after sign-out. A successful HTTP logout response is not a substitute for the independent server inventory.
+
+## Bounded client run
+
+The existing `Release areas offline checks` workflow has an additional manual-only `billing-export` job. It requires this repository and branch, exact reviewed SHA, first run attempt, a clean checkout, completed offline checks and a fresh independent preflight. It shares the staging Auth concurrency lock with previous qualification workflows and never cancels an active run.
+
+The existing three password secrets and fixture binding enter only the client-check step. The runner consumes them from memory, retains no refresh token and writes only a validated sanitized receipt. It makes no application writes, admin requests, token refresh, purchase, message or provider-hook calls. It checks 23 bounded cases:
+
+- Anonymous billing RPC denial.
+- Three provider-issued/accepted bearers and exact 62-category exports: 4,078 rows for A, 61 for B and 62 for C.
+- A's 1,005 billing counters, push registrations and memories without truncation.
+- The private billing schema remains excluded from the Data API for each account.
+- Both foreign-account argument attempts for each account fail; the RPC takes no caller-selected account.
+- Current-session sign-out for each account, followed by denial of the same bearer at the billing RPC.
+
+Fixture history is retained for later staging/device qualification; cleanup here means closing issued test sessions and proving data preservation. No test user or historical evidence is deleted. The runner always requires independent server verification and never sets device, full A-17 or release-ready flags.
+
+## Offline validation
+
+The focused suite has 56 tests. It executes the actual installer, projection and opt-in collector against PGlite and tests failure cleanup, identity/dispatch/source drift, canonical fixture ordering, extra/private fields, cross-account substitution, pagination, schema exposure, output bounds, credential redaction and unchanged data. The local provider models PostgREST routing; real provider issuance and API behavior remain hosted checks. The common offline suite includes this file and runs under the network guard.
+
+The preflight dashboard review confirmed seven security email-notification switches off, no Auth hooks, only public/graphql_public exposed and a 1,000-row API limit. Leaked-password protection remains enabled. No dashboard setting was changed in this milestone.
+
+Provider references: [current-session sign-out](https://supabase.com/docs/guides/auth/signout) and [Data API access boundaries](https://supabase.com/docs/guides/api/securing-your-api). The RPC also checks the active session server-side; sign-out is not treated as cryptographic JWT revocation.
