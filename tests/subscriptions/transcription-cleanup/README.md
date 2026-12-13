@@ -11,3 +11,5 @@ Caller ownership and server RLS remain existing controls; UUID validation is not
 ## Replacement-job protection
 
 Cleanup now matches both recording_id and current_job_id before deleting a transcript job row. A late cancel/finalization from an older job therefore cannot delete the replacement row for the same recording. Two tests execute the actual cancel path with a stateful query adapter and verify both stale-job preservation and current-job removal. All nine focused cleanup tests, typecheck and focused lint passed locally. The new cases are included in the release suite. This does not establish a cross-device active-upload lease or close the account-switch/retry/hosted-storage/native gates.
+
+Release Run 20 (49160714184), source a69851de49576d810ecad60e5711170a19ebedc9, passed all workflow steps including the explicitly registered race regressions, dependency audit, typecheck, lint, language/scripture checks and web build. This is a qualified source candidate, not a signed/device release.
