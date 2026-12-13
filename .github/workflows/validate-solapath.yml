@@ -231,3 +231,68 @@ jobs:
           path: ${{ runner.temp }}/solapath-staging-a17-community-evidence/receipt.json
           retention-days: 7
           if-no-files-found: error
+  former-household-offline:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'rodriguezdiego326-max/the-way-app' &&
+      github.ref == 'refs/heads/codex/a17-former-household-export-v7' &&
+      inputs.run_billing_export == true && inputs.reviewed_sha == github.sha && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm audit --audit-level=low
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: node scripts/test-release-closure-offline.mjs
+      - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/former-household-export.test.mjs tests/subscriptions/data-export-former-household.test.mjs scripts/test-staging-former-household-hosted.mjs
+  former-household-export:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'rodriguezdiego326-max/the-way-app' &&
+      github.ref == 'refs/heads/codex/a17-former-household-export-v7' &&
+      inputs.run_billing_export == true && inputs.reviewed_sha == github.sha && github.run_attempt == 1
+    needs: former-household-offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: solapath-staging-auth-axlfbhiedcrefyffmfvs
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run the exact v7 former-household export qualification
+        env:
+          SOLAPATH_RUN_FORMER_HOUSEHOLD_EXPORT: ${{ inputs.run_billing_export }}
+          SOLAPATH_A17_REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          SOLAPATH_A17_FORMER_HOUSEHOLD_PREFLIGHT_JSON: ${{ inputs.preflight_json }}
+          SOLAPATH_A17_ALLOW_LIVE: I_APPROVE_STAGING_FORMER_HOUSEHOLD_EXPORT_CHECKS
+          SOLAPATH_STAGING_A17_FIXTURE: ${{ secrets.SOLAPATH_STAGING_A17_FIXTURE }}
+          SOLAPATH_STAGING_A17_PASSWORD_A: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_A }}
+          SOLAPATH_STAGING_A17_PASSWORD_B: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_B }}
+          SOLAPATH_STAGING_A17_PASSWORD_C: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_C }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          node scripts/run-staging-former-household-ci.mjs
+      - name: Retain only the sanitized v7 receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: staging-a17-former-household-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/solapath-staging-a17-former-household-evidence/receipt.json
+          retention-days: 7
+          if-no-files-found: error
