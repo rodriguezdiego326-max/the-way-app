@@ -1,0 +1,22 @@
+{
+  "status": "BOUNDED_STAGING_RPC_QUALIFIED",
+  "runId": "49111127722",
+  "runAttempt": 1,
+  "sourceCommit": "37b83bf271b4eaf86a038386147cc1ce7d2c4477",
+  "artifactId": 16674254350,
+  "artifactSha256": "c28bfb0f7e71af2bf0a6ded1c49a7aa9cc87d6fcc732fcb4353b599c516a8bbf",
+  "clientChecksPassed": 16,
+  "offlineTestGroupsPassed": 14,
+  "independentPostcheck": {
+    "classification": "preference_install_independently_verified",
+    "checkedAt": "2026-12-13T12:45:38.420509Z",
+    "sessions": 0,
+    "refreshTokenRows": 0,
+    "retainedTables": 56,
+    "retainedFunctions": 51,
+    "preferenceRows": 4
+  },
+  "build312Changed": false,
+  "fullExportIntegrationQualified": false,
+  "productionQualified": false
+}

@@ -1,5 +1,9 @@
 # Preference runner and independent verifier
 
+Current status: **bounded staging RPC qualified**. See [HOSTED-QUALIFICATION.md](HOSTED-QUALIFICATION.md), the original hosted receipt and independent postcheck record. The following sections preserve the earlier preparation/offline milestone.
+
+## Historical milestone record
+
 December 13, 2026. Implemented and tested offline; not connected to a live workflow. No installation, hosted sign-in or new build occurred.
 
 runner.mjs provides a callable qualification core and a constrained transport. It requires exact staging identity, branch, matching reviewed source, matching prepared packet hash, fresh installation verification (15 minutes), zero initial sessions and three distinct synthetic account bindings. It permits password sign-in, Auth identity lookup, local sign-out and only the preference RPC. It blocks admin, refresh-token and general table routes before networking. RPC responses are capped at 16 KiB, reject redirects and have a 20-second timeout; inherited Auth transport has its existing request/deadline limits.

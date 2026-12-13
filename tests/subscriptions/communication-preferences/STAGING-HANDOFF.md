@@ -1,5 +1,9 @@
 # Communication preferences — staging preparation
 
+Current status: **bounded staging RPC qualified**. See [HOSTED-QUALIFICATION.md](HOSTED-QUALIFICATION.md), the original hosted receipt and independent postcheck record. The following sections preserve the earlier preparation/offline milestone.
+
+## Historical milestone record
+
 December 13, 2026. **Prepared, not applied.** No schema, preference, Auth session, application or TestFlight change occurred during this milestone.
 
 ## Current verified baseline

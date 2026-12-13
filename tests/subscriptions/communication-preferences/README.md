@@ -1,5 +1,9 @@
 # A-17 communication preference export candidate
 
+Current status: **bounded staging RPC qualified**. See [HOSTED-QUALIFICATION.md](HOSTED-QUALIFICATION.md), the original hosted receipt and independent postcheck record. The following sections preserve the earlier preparation/offline milestone.
+
+## Historical milestone record
+
 December 13, 2026. Offline implementation only; no installed RPC, app category, hosted fixture write or new TestFlight build. Build 312 remains unchanged.
 
 ## Implemented projection
