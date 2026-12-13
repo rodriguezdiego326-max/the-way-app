@@ -1,0 +1,10 @@
+[
+  {
+    "name": "communication_capture_audit",
+    "definitionSha256": "ebbf820fce60a36be17f3f18f96b8dd75cf68beeb17a82681f38102d6a37f775"
+  },
+  {
+    "name": "communication_owner_test_guard_transition",
+    "definitionSha256": "a6e04be36e3327f85eeef5046d3c543cb222864b18dfc5c9b9f33ad1135c1bd7"
+  }
+]

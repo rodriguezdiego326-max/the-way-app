@@ -86,3 +86,18 @@ test('unbounded deadlines and stale-snapshot isolation are refused before mutati
  }
  assert.equal((await plan()).length,1);
 }));
+
+test('branded unsubscribe passes actual hosted audit and guard triggers without changing attempt status',()=>fixture(async({db,seed})=>{
+ await seed(1);
+ await db.query("INSERT INTO private.communication_preferences VALUES($1,'email',true,now())",[id(1)]);
+ await db.query("INSERT INTO private.communication_email_enrollments(profile_id,generation,address_hash) VALUES($1,$2,repeat('a',64))",[id(1),id(900)]);
+ await db.exec("CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT NULL::uuid$$; ALTER TABLE private.communication_branded_owner_attempts ADD COLUMN status text DEFAULT 'accepted',ADD COLUMN draft_id uuid,ADD COLUMN draft_revision integer DEFAULT 1,ADD COLUMN language text DEFAULT 'en'");
+ await db.query("INSERT INTO private.communication_branded_owner_attempts(id,owner_id,token_hash,generation,token_expires_at,draft_id) VALUES($1,$1,$2,$3,now()+interval '1 hour',$4)",[id(1),'e'.repeat(64),id(900),id(800)]);
+ await db.exec((await sql('communication_capture_audit.sql'))+';'+(await sql('communication_owner_test_guard_transition.sql'))+';'+
+ 'CREATE TRIGGER communication_audit_branded_tests AFTER INSERT OR UPDATE ON private.communication_branded_owner_attempts FOR EACH ROW EXECUTE FUNCTION private.communication_capture_audit();'+
+ 'CREATE TRIGGER communication_owner_test_guard_branded AFTER INSERT OR UPDATE ON private.communication_branded_owner_attempts FOR EACH ROW EXECUTE FUNCTION private.communication_owner_test_guard_transition();');
+ assert.equal((await db.query('SELECT public.communication_email_test_unsubscribe($1) ok',['e'.repeat(64)])).rows[0].ok,true);
+ const row=(await db.query('SELECT status,unsubscribed_at IS NOT NULL done FROM private.communication_branded_owner_attempts')).rows[0];
+ assert.deepEqual(row,{status:'accepted',done:true});
+ assert.equal((await db.query('SELECT opted_in FROM private.communication_preferences')).rows[0].opted_in,false);
+}));
