@@ -2,7 +2,7 @@ workflows:
   # Manual local IPA export only. No automatic trigger, upload or distribution.
   # Inputs contain a public client key and synthetic actor IDs, never passwords.
   solapath-ios-staging-export:
-    name: SOLAPATH — V4 export candidate (internal IPA only)
+    name: SOLAPATH — V5 billing export candidate (internal IPA only)
     instance_type: mac_mini_m2
     max_build_duration: 60
     inputs:
@@ -34,11 +34,11 @@ workflows:
           set -eu
           set +x
           node scripts/build-staging-export-ios.mjs --check-context
-          git fetch --no-tags origin 0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c 52037ad4b5586e74b3685237d557dadb653f14df
+          git fetch --no-tags origin 02fe3179256d5b431a48a383039aab3326dc910b 52037ad4b5586e74b3685237d557dadb653f14df
           npm ci --ignore-scripts --no-audit --no-fund
           python3 scripts/test-staging-ios.py
           python3 scripts/test-staging-export-ios.py
-          node --test scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
+          NODE_OPTIONS="--import=$PWD/tests/subscriptions/offline-network-guard.mjs" node --test --test-concurrency=2 scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-export-push-device.test.mjs tests/subscriptions/staging-export-billing-device.test.mjs scripts/test-staging-billing-export-file.mjs tests/subscriptions/data-export-ui.test.mjs tests/subscriptions/data-export-delivery.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
           npm run typecheck
           npm run lint
       - name: Verify the V2 public key and prepare export-only native resources

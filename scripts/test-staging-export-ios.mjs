@@ -66,16 +66,16 @@ test('packaged assets reject stale extras, symlinks, altered bytes and nonempty 
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 test('source binding rejects changes since qualification even when current source matches the claimed commit',()=>{
- const names=['scripts/build-staging-export-device.mjs','scripts/build-staging-ios.mjs','package-lock.json',
+ const names=['scripts/build-staging-export-device.mjs','scripts/build-staging-ios.mjs','package.json','package-lock.json',
   'src/stagingExport/main.tsx','src/stagingExport/App.tsx','src/stagingExport/client.ts','src/stagingExport/transport.ts',
-  'src/stagingExport/cacheCheck.ts','src/stagingExport/cacheCheckNative.ts','src/stagingExport/cacheCheckRuntime.ts','src/stagingExport/CacheVerification.tsx','src/stagingExport/index.html','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportFile.ts','src/screens/PrivacyCenterScreen.tsx'];
+  'src/stagingExport/cacheCheck.ts','src/stagingExport/cacheCheckNative.ts','src/stagingExport/cacheCheckRuntime.ts','src/stagingExport/CacheVerification.tsx','src/stagingExport/index.html','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts','src/lib/dataExportFile.ts','src/screens/PrivacyCenterScreen.tsx'];
  const inputs=names.map(path=>({path,sha256:digest(readFileSync(path))}));
- const manifest={sourceCommitClaim:commit,status:'OFFLINE_WEB_CANDIDATE_NOT_SIGNED',exportVersion:4,categories:50,inputs};
+ const manifest={sourceCommitClaim:commit,status:'OFFLINE_WEB_CANDIDATE_NOT_SIGNED',exportVersion:5,categories:62,inputs};
  verifyInputs(manifest,commit,(_ref,path)=>readFileSync(path));
  assert.throws(()=>verifyInputs(manifest,commit,(ref,path)=>ref===QUALIFIED_SOURCE?Buffer.from('changed'):readFileSync(path)));
  assert.throws(()=>verifyInputs({...manifest,sourceCommitClaim:'b'.repeat(40)},commit));
  assert.throws(()=>verifyInputs({...manifest,inputs:[...inputs,inputs[0]]},commit));
- assert.throws(()=>verifyInputs({...manifest,inputs:inputs.filter(x=>x.path!=='src/lib/dataExportPush.ts')},commit,(_ref,path)=>readFileSync(path)));
+ assert.throws(()=>verifyInputs({...manifest,inputs:inputs.filter(x=>x.path!=='src/lib/dataExportBilling.ts')},commit,(_ref,path)=>readFileSync(path)));
  assert.throws(()=>verifyInputs(manifest,commit,(ref,path)=>ref===commit&&path==='src/stagingExport/transport.ts'?Buffer.from('unreviewed transport'):readFileSync(path)));
 });
 test('post-profile project comparison ignores signing assignments and rejects build source or identity changes',()=>{

@@ -19,7 +19,7 @@ async function component(es,listenerFails=false){
   '@/lib/i18n':'import {useState} from "react";export const useLanguage=()=>{const [language,setLanguage]=useState(globalThis.__cacheUi.es?"es":"en");return{language,setLanguage};};',
   '@/screens/PrivacyCenterScreen':'export default()=>null;',
   '@/lib/dataExportFile':'export const cleanupDataExportCache=async()=>{};',
-  '@/lib/dataExport':'export const exportAccountDataWithPush=async()=>{};',
+  '@/lib/dataExportBilling':'export const exportAccountDataWithBilling=async()=>{};',
   'virtual:staging-export-config':'export default {sourceCommit:"'+'a'.repeat(40)+'"};',
   '@capacitor/app':'export const App={addListener:async(_n,fn)=>{const s=globalThis.__cacheUi;if(s.listenerFails)throw Error("PRIVATE_LISTENER_ERROR");s.events.push(fn);return{remove:async()=>{}};}};',
   './cacheCheckNative':`const s=globalThis.__cacheUi;export const nativeCachePort={nativeIos:()=>true,appInfo:async()=>({id:'com.rfgforge.solapath.staging',version:'0.3.1',build:'300'}),load:()=>s.raw,store:v=>{s.raw=v;},clear:()=>{s.raw=null;},plant:async()=>{s.count=2;s.control=true;},seedCount:async()=>s.count,observe:async()=>({exports:s.count,cacheControl:s.control,documentControl:s.control}),discard:async()=>{s.count=0;s.control=false;},invalidate:async()=>{s.control=false;},saveReport:async()=>{},now:()=>new Date().toISOString(),randomId:()=>String(++s.ids).padStart(32,'0'),pause:async()=>{}};`,

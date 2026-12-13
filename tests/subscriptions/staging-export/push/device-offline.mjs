@@ -22,7 +22,7 @@ export function pushEnvelope(actor=A,n=1005){
   push_devices:Array.from({length:n},(_,i)=>({platform:'ios',environment:'sandbox',enabled:false,app_build:296,created_at:stamp,updated_at:stamp,last_registered_at:stamp,invalidated_at:i%2?stamp:null})),
   push_deliveries:Array.from({length:n},(_,i)=>({status:'suppressed',attempt_count:i,last_attempt_at:null,created_at:stamp,updated_at:stamp}))};
 }
-export function createDeviceFixture({mutate,payload=pushEnvelope(),pageCap=37}={}){
+export function createDeviceFixture({mutate,payload=pushEnvelope(),billingPayload,pageCap=37}={}){
  const {state}=fixture();addPersonalRows(state);const calls=[];const issuedAt=Date.now();let clock=issuedAt,actor=A,label='A',loggedIn=false;
  const token=()=>fakeToken(label,issuedAt,{sub:actor});
  const send=async req=>{
@@ -34,6 +34,7 @@ export function createDeviceFixture({mutate,payload=pushEnvelope(),pageCap=37}={
   else if(!loggedIn)response=json({message:'PRIVATE_PROVIDER_CANARY'},401);
   else if(u.pathname==='/auth/v1/user')response=json({id:actor,email:emailFor(label)});
   else if(u.pathname===RPC)response=json(payload);
+  else if(u.pathname==='/rest/v1/rpc/export_my_billing_records_v1'&&billingPayload)response=json(billingPayload);
   else{
    const table=u.pathname.split('/').at(-1),owner=[...u.searchParams.keys()].find(k=>!['select','order','offset','limit'].includes(k));
    const order=u.searchParams.get('order').split('.')[0];
@@ -46,7 +47,7 @@ export function createDeviceFixture({mutate,payload=pushEnvelope(),pageCap=37}={
  const request=transport.createExportTransport(CONFIG,send,()=>clock);
  const client=createClient(ORIGIN,CONFIG.publishableKey,{global:{fetch:request},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'offline_v4_device'}});
  const raw=(path=RPC,options={})=>request(ORIGIN+path,{method:'POST',body:'{}',...options,headers:{apikey:CONFIG.publishableKey,authorization:'Bearer '+token(),...options.headers}});
- const login=async()=>{const r=await client.auth.signInWithPassword({email:emailFor('A'),password:PASSWORD});assert.equal(r.error,null);return r;};
+ const login=async(selected='A')=>{const r=await client.auth.signInWithPassword({email:emailFor(selected),password:PASSWORD});assert.equal(r.error,null);return r;};
  return {client,collect:collectorFor(client),login,raw,calls,payload,state,expire:()=>clock+=4000000};
 }
 export async function buildNativePayload(){

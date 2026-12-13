@@ -6,8 +6,8 @@ import {resolve,join,basename} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {INPUT} from '../tests/subscriptions/staging-export/hosted/offline-fixture.mjs';
-import {BRANCH,BUNDLE,OUT,prepare,verifiedRecord,inspectNative,verifyInputs,digest,paths} from './build-staging-export-ios.mjs';
-import {buildNativePayload} from '../tests/subscriptions/staging-export/push/device-offline.mjs';
+import {BRANCH,BUNDLE,OUT,prepare,verifiedRecord,inspectNative,verifyInputs,digest,paths,QUALIFIED_SOURCE} from './build-staging-export-ios.mjs';
+import {buildNativePayload} from '../tests/subscriptions/staging-export/billing/device-offline.mjs';
 
 export const AUDIT='out/staging-cache';
 export const SIGNED_SOURCE='52037ad4b5586e74b3685237d557dadb653f14df';
@@ -26,8 +26,11 @@ export function validateContext(env,commit,root){
  assert.ok(!Object.keys(env).some(k=>/^(CM_|VITE_|SUPABASE_|APP_STORE_CONNECT_|SOLAPATH_STAGING_APPLE_ID$|SOLAPATH_EXPORT_CONFIG_B64$)/.test(k)));
 }
 export function verifyUnchangedCleanup(lookup=(ref,path)=>execFileSync('git',['show',ref+':'+path])){
- const names=['src/lib/dataExportFile.ts','src/stagingExport/main.tsx','package-lock.json'];
+ const names=['src/lib/dataExportFile.ts','src/stagingExport/main.tsx'];
  return names.map(path=>{const sha256=digest(readFileSync(path));assert.equal(sha256,digest(lookup(SIGNED_SOURCE,path)));return{path,sha256};});
+}
+export function verifyToolchain(lookup=(ref,path)=>execFileSync('git',['show',ref+':'+path])){
+ return ['package.json','package-lock.json'].map(path=>{const sha256=digest(readFileSync(path));assert.equal(sha256,digest(lookup(QUALIFIED_SOURCE,path)));return{path,sha256};});
 }
 export async function buildAuditWeb(destination){
  assert.equal(existsSync(destination),false);mkdirSync(destination,{recursive:true});
@@ -42,18 +45,19 @@ export async function buildAuditWeb(destination){
    b.onResolve({filter:/^@capacitor\/share$/},()=>({path:join(base,'share.ts')}));
   }}]});
  const inputNames=Object.keys(result.metafile.inputs).filter(p=>!p.startsWith('audit-payload:'));
- inputNames.push('src/stagingExport/transport.ts','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts',
+ inputNames.push('src/stagingExport/transport.ts','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts',
+  'tests/subscriptions/staging-export/billing/device-offline.mjs','tests/subscriptions/staging-export/billing/collector.mjs',
   'tests/subscriptions/staging-export/push/device-offline.mjs','tests/subscriptions/staging-export/push/collector.mjs',
   'tests/subscriptions/data-export-fixture.mjs','tests/subscriptions/staging-export/personal/synthetic-fixture.mjs',
-  'tests/subscriptions/staging-export/personal/projection-contract.json','tests/subscriptions/staging-export/hosted/offline-fixture.mjs');
+  'tests/subscriptions/staging-export/personal/projection-contract.json','tests/subscriptions/staging-export/hosted/offline-fixture.mjs','tests/subscriptions/staging-export/hosted/model.mjs');
  assert.ok(inputNames.includes('src/lib/dataExportFile.ts'));
  assert.ok(!inputNames.some(p=>p.includes('supabase')||p.includes('stagingExport/client')||p.includes('apple-subscriptions')));
  const html='<!doctype html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'"></head><body><p>Offline native cache audit</p><script type="module" src="audit.js"></script></body></html>';
  writeFileSync(join(destination,'index.html'),html);
  const files=paths(destination).map(path=>({path,sha256:digest(readFileSync(join(destination,path)))}));
  return{schemaVersion:2,configuration:'OFFLINE_SYNTHETIC_NATIVE_FILESYSTEM',shareBoundary:'SIMULATED_CALLBACKS',
-  exportVersion:4,categories:50,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:digest(payloadText),exportPayload:payload,
-  signedCleanupIdentity:verifyUnchangedCleanup(),inputs:inputNames.sort().map(path=>({path,sha256:digest(readFileSync(path))})),files};
+  exportVersion:5,categories:62,billingDailyUsage:1005,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:digest(payloadText),exportPayload:payload,
+  signedCleanupIdentity:verifyUnchangedCleanup(),qualifiedToolchainIdentity:verifyToolchain(),inputs:inputNames.sort().map(path=>({path,sha256:digest(readFileSync(path))})),files};
 }
 export function exportFiles(cache){
  return readdirSync(cache).filter(n=>EXPORT_NAME.test(n)&&statSync(join(cache,n)).isFile()).sort();
@@ -101,17 +105,17 @@ function copyHarness(app,manifest){
 async function run(app,device,config,record,manifest){
  assert.ok(app.endsWith('.app'));assert.match(device,/^[0-9A-F-]{36}$/i);
  const DATA=manifest.exportPayload;assert.equal(digest(JSON.stringify(DATA,null,2)),manifest.exportPayloadSha256);
- assert.equal(DATA.export_manifest.schema_version,4);assert.equal(Object.keys(DATA.export_manifest.table_counts).length,50);
- assert.equal(DATA.push_devices.length,1005);assert.equal(DATA.push_deliveries.length,1005);
+ assert.equal(DATA.export_manifest.schema_version,5);assert.equal(Object.keys(DATA.export_manifest.table_counts).length,62);
+ assert.equal(DATA.billing_daily_usage.length,1005);assert.equal(DATA.push_devices.length,1005);assert.equal(DATA.push_deliveries.length,1005);
  const web=json(OUT+'/web-manifest.json');verifyInputs(web,config.sourceCommit);
  inspectNative(app,config,web);inspectNative('ios/App/App',config,web);
  execFileSync('python3',['scripts/verify-staging-export-ios.py','--check-simulator',app,'286'],{stdio:'inherit'});
  assert.equal(existsSync(join(app,'embedded.mobileprovision')),false);
  const receipt={schemaVersion:2,status:'RUNNING',sourceCommit:config.sourceCommit,signedSourceCommit:SIGNED_SOURCE,
-  exportVersion:4,categories:50,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:manifest.exportPayloadSha256,
-  signedCleanupIdentity:manifest.signedCleanupIdentity,bundleId:BUNDLE,platform:'ios-simulator',
+  exportVersion:5,categories:62,billingDailyUsage:1005,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:manifest.exportPayloadSha256,
+  signedCleanupIdentity:manifest.signedCleanupIdentity,qualifiedExportSource:QUALIFIED_SOURCE,qualifiedToolchainIdentity:manifest.qualifiedToolchainIdentity,bundleId:BUNDLE,platform:'ios-simulator',
   configuration:'OFFLINE_SYNTHETIC_ONLY',nativeFilesystem:'REAL_CAPACITOR_IOS_PLUGIN',shareBoundary:'SIMULATED_CALLBACKS',
-  actualApplicationLifecycle:'V4_ENTRY_WITH_UNCHANGED_CLEANUP',executableSha256:digest(readFileSync(join(app,'App'))),
+  actualApplicationLifecycle:'V5_ENTRY_WITH_UNCHANGED_CLEANUP',executableSha256:digest(readFileSync(join(app,'App'))),
   actualWebManifestSha256:record.webManifestSha256,harnessManifestSha256:digest(readFileSync(AUDIT+'/web-manifest.json')),
   cases:[],auditResourceSwaps:0,simulatorSystemAppLaunchVerified:false,hostedSessionsStarted:0,appleUploadPerformed:false,physicalDeviceCacheVerified:false,fullA17Pass:false,releaseReady:false};
  const recordCase=(name,details={})=>{receipt.cases.push({name,pass:true,...details});save(AUDIT+'/verification.json',receipt);console.log(JSON.stringify({case:name,pass:true}));};
@@ -189,12 +193,12 @@ async function main(){
  const config={publishableKey:'sb_publishable_OFFLINE_SYNTHETIC_VALUE',actorIds:INPUT.actorIds,sourceCommit:commit};
  const [mode,app,device]=process.argv.slice(2);
  if(mode==='--prepare'){
-  assert.equal(app,undefined);verifyUnchangedCleanup();await prepare(config,286,false);
+  assert.equal(app,undefined);verifyUnchangedCleanup();verifyToolchain();await prepare(config,286,false);
   mkdirSync(AUDIT,{recursive:true});const manifest=await buildAuditWeb(AUDIT+'/web');save(AUDIT+'/web-manifest.json',manifest);return;
  }
  assert.equal(mode,'--run');const record=verifiedRecord();assert.equal(record.keyAcceptanceVerified,false);
  assert.equal(record.configurationSha256,digest(JSON.stringify(config)));
- const manifest=json(AUDIT+'/web-manifest.json');assert.deepEqual(manifest.signedCleanupIdentity,verifyUnchangedCleanup());
+ const manifest=json(AUDIT+'/web-manifest.json');assert.deepEqual(manifest.signedCleanupIdentity,verifyUnchangedCleanup());assert.deepEqual(manifest.qualifiedToolchainIdentity,verifyToolchain());
  const receipt=await run(app,device,config,record,manifest);console.log(JSON.stringify({status:receipt.status,cases:receipt.cases.length}));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){main().catch(error=>{console.error('Offline native cache verification failed:',error.message);process.exitCode=1;});}

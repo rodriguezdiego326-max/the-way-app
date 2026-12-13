@@ -6,6 +6,7 @@ import {build} from 'esbuild';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {fixture,A,B,PRIVATE} from './data-export-fixture.mjs';
 import {addPersonalRows} from './staging-export/personal/synthetic-fixture.mjs';
+import {billingEnvelope} from './staging-export/billing/device-offline.mjs';
 
 const errors=[];
 const channel=new VirtualConsole();channel.on('jsdomError',error=>errors.push(error));
@@ -14,7 +15,7 @@ for(const key of ['window','document','HTMLElement','Node'])Object.definePropert
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createElement,act}=await import('react');const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url),host=document.getElementById('root');
-let state,Screen,collectPush;
+let state,Screen,collectPush,collectBilling;
 beforeEach(async()=>{
  ({state}=fixture());
  addPersonalRows(state);
@@ -29,14 +30,31 @@ beforeEach(async()=>{
   '@/components/DeleteAllMemoriesDialog':'export default ()=>null',
   '@/screens/AccountDeletionScreen':'export default ()=>null',
  };
- const bundle=await build({stdin:{contents:"export {default} from './src/screens/PrivacyCenterScreen.tsx'; export {exportAccountDataWithPush} from './src/lib/dataExport.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
+ const bundle=await build({stdin:{contents:"export {default} from './src/screens/PrivacyCenterScreen.tsx'; export {exportAccountDataWithPush} from './src/lib/dataExport.ts'; export {exportAccountDataWithBilling} from './src/lib/dataExportBilling.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
   b.onResolve({filter:/^(react(?:\/|$)|lucide-react$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
   b.onResolve({filter:/^@\//},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);
   b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path]}));
  }}]});
- ({default:Screen,exportAccountDataWithPush:collectPush}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
+ ({default:Screen,exportAccountDataWithPush:collectPush,exportAccountDataWithBilling:collectBilling}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
 });
 after(()=>{dom.window.close();assert.deepEqual(errors,[]);});
+for(const es of [false,true])for(const corrupt of [false,true])test((es?'Spanish':'English')+' v5 '+(corrupt?'rejects private billing fields without a partial download':'delivers all billing history and clears ready data on signout'),async()=>{
+ state.language=es?'es':'en';const billing=billingEnvelope(A);if(corrupt)billing.billing_observations[0].signedPayload=PRIVATE;
+ const calls=[];
+ globalThis.__exportApi.rpc=(name,args)=>({abortSignal:async signal=>{
+  assert.deepEqual(args,{});assert.ok(!signal.aborted);calls.push(name);
+  return{data:name==='export_my_billing_records_v1'?billing:{schema_version:1,profile_id:A,table_counts:{push_devices:0,push_deliveries:0},push_devices:[],push_deliveries:[]},error:null};
+ }});
+ await mount(async()=>{
+  await click(es?'Solicitar exportación de datos':'Request Data Export');
+  if(corrupt){assert.equal(state.deliveries.length,0);assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));assert.ok(host.querySelector('[role=alert]'));assert.ok(!host.textContent.includes(PRIVATE));return;}
+  await click(es?'Descargar archivo JSON':'Download JSON File');assert.equal(state.deliveries.length,1);
+  const value=state.deliveries[0];assert.equal(value.export_manifest.schema_version,5);assert.equal(Object.keys(value.export_manifest.table_counts).length,62);
+  assert.deepEqual(calls,['export_my_billing_records_v1','export_my_push_records_v1']);
+  for(const name of Object.keys(billing.table_counts))assert.deepEqual(value[name],billing[name]);
+  await act(async()=>state.emitAuth(null));assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));
+ },{exportOnly:true,exportCollector:collectBilling});
+});
 for(const es of [false,true])test((es?'Spanish':'English')+' staging v4 collector is delivered intact and revoked on signout',async()=>{
  state.language=es?'es':'en';let rpcCalls=0;
  const stamp='2026-12-12T19:00:00+00:00';

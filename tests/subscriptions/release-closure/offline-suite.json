@@ -45,6 +45,8 @@
     "scripts/test-membership-ui.mjs",
     "tests/subscriptions/data-export-push.test.mjs",
     "scripts/test-staging-push-export-schema.mjs",
-    "scripts/test-staging-billing-hosted.mjs"
+    "scripts/test-staging-billing-hosted.mjs",
+    "tests/subscriptions/staging-export-billing-device.test.mjs",
+    "scripts/test-staging-billing-export-file.mjs"
   ]
 }

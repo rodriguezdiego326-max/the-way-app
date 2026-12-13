@@ -9,11 +9,13 @@ import {createRequire} from 'node:module';
 import {buildDeviceWeb,validateConfig,policy} from './build-staging-export-device.mjs';
 import {checkKey,checkBytes} from './build-staging-ios.mjs';
 
-export const BRANCH='codex/a17-device-cache-check';
-export const QUALIFIED_SOURCE='0b1ed4e0eaa689b1accf7424322fe9cb700b3b9c';
-export const QUALIFIED_INPUTS=['src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts'];
+export const BRANCH='codex/a17-billing-export-v5';
+export const QUALIFIED_SOURCE='02fe3179256d5b431a48a383039aab3326dc910b';
+export const QUALIFIED_INPUTS=['src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts'];
 export const CLEANUP_SOURCE='52037ad4b5586e74b3685237d557dadb653f14df';
-export const CLEANUP_INPUTS=['src/lib/dataExportFile.ts','src/stagingExport/main.tsx','package-lock.json'];
+export const CLEANUP_INPUTS=['src/lib/dataExportFile.ts','src/stagingExport/main.tsx'];
+// The dependency override was separately qualified with Run 113; native packaging is checked again.
+export const TOOLCHAIN_INPUTS=['package.json','package-lock.json'];
 export const BUNDLE='com.rfgforge.solapath.staging';
 export const OUT='out/staging-export';
 export const PLUGINS=['@capacitor/app','@capacitor/filesystem','@capacitor/share','@capacitor/splash-screen'];
@@ -88,16 +90,16 @@ export function paths(root,prefix=''){
 }
 export function verifyInputs(manifest,commit,lookup=(ref,path)=>git('show',ref+':'+path)){
  assert.equal(manifest.sourceCommitClaim,commit);assert.equal(manifest.status,'OFFLINE_WEB_CANDIDATE_NOT_SIGNED');
- assert.equal(manifest.exportVersion,4);assert.equal(manifest.categories,50);assert.ok(manifest.inputs.length>10);
+ assert.equal(manifest.exportVersion,5);assert.equal(manifest.categories,62);assert.ok(manifest.inputs.length>10);
  assert.equal(new Set(manifest.inputs.map(x=>x.path)).size,manifest.inputs.length);
- for(const path of [...QUALIFIED_INPUTS,...CLEANUP_INPUTS,'src/screens/PrivacyCenterScreen.tsx','src/stagingExport/App.tsx','src/stagingExport/transport.ts',
+ for(const path of [...QUALIFIED_INPUTS,...CLEANUP_INPUTS,...TOOLCHAIN_INPUTS,'src/screens/PrivacyCenterScreen.tsx','src/stagingExport/App.tsx','src/stagingExport/transport.ts',
   'src/stagingExport/cacheCheck.ts','src/stagingExport/cacheCheckNative.ts','src/stagingExport/cacheCheckRuntime.ts','src/stagingExport/CacheVerification.tsx'])
   assert.ok(manifest.inputs.some(x=>x.path===path),'Required reviewed input is absent');
  for(const input of manifest.inputs){
-  assert.match(input.path,/^(src\/|scripts\/|package-lock\.json$)/);assert.ok(!input.path.includes('..'));
+  assert.match(input.path,/^(src\/|scripts\/|package(?:-lock)?\.json$)/);assert.ok(!input.path.includes('..'));
   assert.equal(digest(readFileSync(input.path)),input.sha256,'Input changed after web build');
   assert.equal(digest(lookup(commit,input.path)),input.sha256,'Input is not in reviewed commit');
-  if(QUALIFIED_INPUTS.includes(input.path))assert.equal(digest(lookup(QUALIFIED_SOURCE,input.path)),input.sha256,'Export source changed since qualification');
+  if(QUALIFIED_INPUTS.includes(input.path)||TOOLCHAIN_INPUTS.includes(input.path))assert.equal(digest(lookup(QUALIFIED_SOURCE,input.path)),input.sha256,'Export source changed since qualification');
   if(CLEANUP_INPUTS.includes(input.path))assert.equal(digest(lookup(CLEANUP_SOURCE,input.path)),input.sha256,'Delivery or lifecycle changed since Build 296');
  }
 }

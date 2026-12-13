@@ -5,6 +5,10 @@ export const LABELS = ['A', 'B', 'C'] as const;
 type Label = typeof LABELS[number];
 export interface Configuration { publishableKey: string; actorIds: Record<Label, string>; sourceCommit: string }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Only envelope names belong here; the qualified collector validates every field.
+const billingCategories = ['billing_adult_review_requests', 'billing_adult_review_audit', 'billing_adult_eligibility',
+  'billing_daily_usage', 'billing_family_seats', 'billing_purchase_lineages', 'billing_transaction_ownership',
+  'billing_observations', 'billing_grace_evidence', 'billing_notifications', 'billing_notification_reviews', 'billing_refresh_jobs'];
 export const emailFor = (label: Label) => `solapath-qualification-v2-a17-${label.toLowerCase()}@example.invalid`;
 function deny(): never { throw new Error('staging_export_request_denied'); }
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -48,6 +52,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       const logout = req.method === 'POST' && u.pathname === '/auth/v1/logout' && u.search === '?scope=local';
       const user = req.method === 'GET' && u.pathname === '/auth/v1/user' && !u.search;
       const push = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_push_records_v1' && !u.search;
+      const billing = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_billing_records_v1' && !u.search;
       let table = '', label: Label | undefined;
       if (login) {
         if (busy || token || ++attempts > 5 || req.headers.get('authorization') !== 'Bearer ' + key) deny();
@@ -59,7 +64,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       } else {
         if (!token || req.headers.get('authorization') !== 'Bearer ' + token || (!logout && now() >= expiry)) deny();
         if (logout) { if (await req.clone().text()) deny(); }
-        else if (push) {
+        else if (push || billing) {
           if (!verified || ![null, 'public'].includes(req.headers.get('content-profile')) ||
               ![null, 'public'].includes(req.headers.get('accept-profile'))) deny();
           const body: unknown = await req.clone().json();
@@ -119,6 +124,19 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
           if (response.status !== 200 || !object(data) || data.id !== actor || data.email !== emailFor(LABELS.find(a => actors[a] === actor)!)) deny();
           verified = true;
           return new Response(JSON.stringify({ id: actor, email: data.email }), { headers: { 'content-type': 'application/json' } });
+        }
+        if (billing) {
+          if (response.status !== 200 || !object(data) || data.schema_version !== 1 || data.profile_id !== actor ||
+              Object.keys(data).sort().join() !== [...billingCategories, 'profile_id', 'schema_version', 'table_counts'].sort().join() ||
+              !object(data.table_counts) || Object.keys(data.table_counts).sort().join() !== [...billingCategories].sort().join()) deny();
+          let total = 0;
+          for (const category of billingCategories) {
+            const rows = data[category], count = data.table_counts[category];
+            if (!Array.isArray(rows) || !Number.isSafeInteger(count) || count !== rows.length) deny();
+            total += (rows as unknown[]).length;
+            if (total > 50000) deny();
+          }
+          return new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
         }
         if (push) {
           // The qualified collector validates every projected field. This transport
