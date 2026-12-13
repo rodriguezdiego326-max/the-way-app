@@ -76,3 +76,7 @@ Owner continuation accepts the proposed 90-day expiry/last-use period for retain
 - Isolated retention Run 1 (49151665534), source 673defe8: nine local/CI groups plus five PostgreSQL checks passed. Receipt retained and archive hash independently verified. No production activation or physical backup recovery claim.
 - Codemagic rechecked around 1:14 p.m. Central: same branch-loader error; dialog cancelled, no job submitted. Prepared docs/codemagic-branch-loader-support-draft.md for the in-app support channel. Sending requires the owner’s explicit authorization for external communication.
 - Next technical work remains the private hosted adapter, authoritative holds and real restore proof, then reviewed dry-run and activation. The period approval alone does not close the communications retention scope.
+
+## Codemagic support submitted — December 13, 2026
+
+Owner authorized the prepared report. Submitted once through Contact us; ticket #25282 was visibly confirmed with the full report and account email. No credentials, attachments or customer exports were sent. No configuration, billing, signing or distribution change authorized. Signing remains pending provider resolution; no new build submitted.

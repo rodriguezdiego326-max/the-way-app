@@ -1,6 +1,6 @@
-# Codemagic support report — prepared, not sent
+# Codemagic support report — submitted as ticket #25282
 
-Destination: Codemagic in-app support (Contact us). User authorization to send is pending.
+Destination: Codemagic in-app support (Contact us). The owner explicitly authorized sending with “Yes” on December 13, 2026. Submitted once; the UI confirmed “Your request form has been received” and Ticket #25282. Follow-up goes to the existing account email. Signing remains blocked pending resolution.
 
 Subject: Branch loader prevents starting an internal SOLAPATH iOS build
 
