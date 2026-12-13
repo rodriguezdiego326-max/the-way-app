@@ -2,9 +2,9 @@
 
 December 12, 2026 · Central time
 
-**The v5 staging integration and native simulator milestone passes. Build 308 is signed, independently package-verified and delivered to owner-only TestFlight. Physical-iPhone qualification remains pending.** The candidate is commit `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66` on `codex/a17-billing-export-v5`. Evidence is recorded separately so the runnable candidate stays pinned.
+**The v5 staging integration and native simulator milestone passes. Build 308 is signed, independently package-verified and delivered to owner-only TestFlight. The bounded physical-iPhone export/cache sequence is complete; full A-17 remains open.** The candidate is commit `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66` on `codex/a17-billing-export-v5`. Evidence is recorded separately so the runnable candidate stays pinned.
 
-The isolated staging app now exports 62 categories and 488 allowed fields, including 12 billing categories. Its five collector files match the hosted-qualified Run 113 source `02fe3179256d5b431a48a383039aab3326dc910b`. Cleanup and lifecycle files match signed Build 296 source `52037ad4b5586e74b3685237d557dadb653f14df`; the two package files match the separately qualified Run 113 toolchain. Installed Build 305 retains its completed v4/cache qualification.
+The isolated staging app now exports 62 categories and 488 allowed fields, including 12 billing categories. Its five collector files match the hosted-qualified Run 113 source `02fe3179256d5b431a48a383039aab3326dc910b`. Cleanup and lifecycle files match signed Build 296 source `52037ad4b5586e74b3685237d557dadb653f14df`; the two package files match the separately qualified Run 113 toolchain. Earlier Build 305 retains its completed v4/cache qualification.
 
 | Verification | Result |
 | --- | --- |
@@ -30,6 +30,6 @@ No simulator executable was downloaded; native execution is supported by CI logs
 
 The single signed v5 package is **0.3.1 (308)**, produced from exact candidate `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66`. Independent review matched all 23 source inputs and seven packaged web files. The delivery worker repeated native package verification and uploaded the same IPA once. Apple confirmed `VALID`, `INTERNAL_ONLY` and `IN_BETA_TESTING` for the unchanged one-person owner group at 10:38 p.m. Central. The [delivery record](../../docs/staging-build308-owner-delivery.md) retains the original signed, independent, preflight, accepted-upload and final-delivery receipts.
 
-The next step is owner installation and exact A/B/C exports, English/Spanish sharing, cancellation/retry, cache foreground/relaunch cleanup, and final sign-out with independent server cleanup. Use the existing strict billing-file checker; exported files alone do not establish device or Auth qualification. Build 305's cache evidence remains valid for its own source and does not qualify v5 automatically.
+The owner completed the bounded Build 308 export/cache sequence. All three account exports matched, English/Spanish cancellation and account resets passed as owner-reported observations, the controlled cache report matched the signed build, and the final independent server check found unchanged data and zero sessions. The [device record](A17-V5-BUILD308-DEVICE-QUALIFICATION.md) preserves evidence boundaries. Build 305's prior v4 evidence remains historical.
 
 The other 89 relation dispositions, six non-relational scopes, 15 retention decisions, A-03 expiration attribution, genuine StoreKit purchase/restore/lifecycle testing, recovery proof and product/rights/privacy decisions remain open. This milestone does not establish full A-17 or release readiness.

@@ -2,7 +2,7 @@
 
 December 12, 2026 · Central time · Completed at 10:38 p.m.
 
-**SOLAPATH Staging 0.3.1 (308) is available to the existing one-person owner group.** Apple reports `VALID`, `INTERNAL_ONLY` and `IN_BETA_TESTING`. Physical-device qualification and full release readiness remain pending.
+**SOLAPATH Staging 0.3.1 (308) is available to the existing one-person owner group.** Apple reports `VALID`, `INTERNAL_ONLY` and `IN_BETA_TESTING`. The bounded export/cache phone sequence is complete; full release readiness remains pending.
 
 ## Verified result
 
@@ -28,8 +28,8 @@ The [signed receipt](../tests/subscriptions/evidence/A17-V5-SIGNED-BUILD308-RECE
 
 Delivery completed at `2026-12-13T04:38:18.645Z` (December 12, 10:38 p.m. Central). A transient Apple read was retried; upload and assignment were not retried. The final inventory confirmed the unchanged owner audience and preservation of all prior group assignments.
 
-## Next device milestone
+## Completed device milestone
 
-Install SOLAPATH Staging 0.3.1 (308) from TestFlight, then qualify exact A/B/C exports with 62 categories and 488 allowed fields, English/Spanish sharing, cancellation and retry, cache foreground/relaunch cleanup, and final sign-out with independent server cleanup. Use the existing strict billing-file checker. Build 305 retains its earlier v4/cache evidence; it does not qualify v5 automatically.
+The owner installed Build 308 and completed the bounded English/Spanish export and controlled cache sequence. A/B/C exports independently matched all 62 categories with 4,078 / 61 / 62 records. The cache report matched this signed package and passed both resume and restart observations with controls preserved. The owner confirmed Finish check and signed-out status; final read-only server verification found unchanged data and zero sessions or refresh-token rows. The [device qualification record](../tests/subscriptions/A17-V5-BUILD308-DEVICE-QUALIFICATION.md) distinguishes independent comparisons, owner reports and remaining limits. Build 305's prior v4 evidence remains historical.
 
 The remaining relation reviews, store scopes, retention decisions, A-03 expiration attribution, genuine StoreKit purchase/restore/lifecycle checks, recovery proof and product/rights/privacy decisions remain open.
