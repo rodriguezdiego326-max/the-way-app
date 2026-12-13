@@ -1,0 +1,32 @@
+{
+  "status": "CONTRIBUTOR_PREFLIGHT_COMPLETE_CASES_OPEN",
+  "results": [
+    {
+      "relation": "public.library_sources",
+      "deployed": false,
+      "status": "TARGET_SCHEMA_AND_PROVENANCE_REQUIRED",
+      "automaticExportAllowed": false
+    },
+    {
+      "relation": "public.source_batches",
+      "deployed": false,
+      "status": "TARGET_SCHEMA_AND_PROVENANCE_REQUIRED",
+      "automaticExportAllowed": false
+    },
+    {
+      "relation": "public.source_chunks",
+      "deployed": false,
+      "status": "TARGET_SCHEMA_AND_PROVENANCE_REQUIRED",
+      "automaticExportAllowed": false
+    },
+    {
+      "relation": "public.sources",
+      "deployed": false,
+      "status": "TARGET_SCHEMA_AND_PROVENANCE_REQUIRED",
+      "automaticExportAllowed": false
+    }
+  ],
+  "openCases": 4,
+  "fullA17Pass": false,
+  "releaseReady": false
+}
