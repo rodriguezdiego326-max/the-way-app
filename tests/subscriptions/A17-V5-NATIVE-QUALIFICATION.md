@@ -2,7 +2,7 @@
 
 December 12, 2026 · Central time
 
-**The v5 staging integration and unsigned native simulator milestone passes. A signed v5 build and physical-iPhone qualification remain pending.** The candidate is commit `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66` on `codex/a17-billing-export-v5`. Evidence is recorded separately so the runnable candidate stays pinned.
+**The v5 staging integration and native simulator milestone passes. Build 308 is signed, independently package-verified and delivered to owner-only TestFlight. Physical-iPhone qualification remains pending.** The candidate is commit `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66` on `codex/a17-billing-export-v5`. Evidence is recorded separately so the runnable candidate stays pinned.
 
 The isolated staging app now exports 62 categories and 488 allowed fields, including 12 billing categories. Its five collector files match the hosted-qualified Run 113 source `02fe3179256d5b431a48a383039aab3326dc910b`. Cleanup and lifecycle files match signed Build 296 source `52037ad4b5586e74b3685237d557dadb653f14df`; the two package files match the separately qualified Run 113 toolchain. Installed Build 305 retains its completed v4/cache qualification.
 
@@ -26,10 +26,10 @@ The [qualification record](evidence/A17-V5-NATIVE-QUALIFICATION-2026-12-12.json)
 
 No simulator executable was downloaded; native execution is supported by CI logs and the receipt. Independent reconstruction checks the source, payload and asset bindings, rather than claiming a second native execution. No new workflow, hosted sign-in, migration, signed build, Apple upload, purchase or production change was performed to complete this evidence review.
 
-## Prepared next step
+## Signed package and owner-only delivery
 
-Use Codemagic app `6a873baf8b77c8db0eea5054`, workflow `solapath-ios-staging-export`, branch `codex/a17-billing-export-v5`, and reviewed commit `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66`. The private build input contains only the V2 publishable key, the three existing synthetic actor IDs and that source commit. The workflow allocates a fresh build number from Apple inventory, creates one internal-only IPA, and checks the signature, provisioning, entitlements, bundle, source and packaged resources. It does not upload or distribute the app.
+The single signed v5 package is **0.3.1 (308)**, produced from exact candidate `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66`. Independent review matched all 23 source inputs and seven packaged web files. The delivery worker repeated native package verification and uploaded the same IPA once. Apple confirmed `VALID`, `INTERNAL_ONLY` and `IN_BETA_TESTING` for the unchanged one-person owner group at 10:38 p.m. Central. The [delivery record](../../docs/staging-build308-owner-delivery.md) retains the original signed, independent, preflight, accepted-upload and final-delivery receipts.
 
-After signed-package verification, owner-only TestFlight delivery and the phone checks remain: exact A/B/C exports, English/Spanish sharing, cancellation/retry, cache resume/restart, and final sign-out with independent server cleanup. Use the existing strict billing-file checker; exported files alone do not establish device or Auth qualification. Build 305's cache evidence remains valid for its own source and does not qualify v5 automatically.
+The next step is owner installation and exact A/B/C exports, English/Spanish sharing, cancellation/retry, cache foreground/relaunch cleanup, and final sign-out with independent server cleanup. Use the existing strict billing-file checker; exported files alone do not establish device or Auth qualification. Build 305's cache evidence remains valid for its own source and does not qualify v5 automatically.
 
 The other 89 relation dispositions, six non-relational scopes, 15 retention decisions, A-03 expiration attribution, genuine StoreKit purchase/restore/lifecycle testing, recovery proof and product/rights/privacy decisions remain open. This milestone does not establish full A-17 or release readiness.

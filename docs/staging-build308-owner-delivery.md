@@ -1,21 +1,35 @@
 # Build 308 owner-only TestFlight delivery
 
-December 12, 2026 · Central time
+December 12, 2026 · Central time · Completed at 10:38 p.m.
 
-The owner approved one new signed v5 staging build and owner-only TestFlight delivery after package verification. The single signed run completed successfully: [Codemagic 6b1e1c70dbc5e1154479872d](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1e1c70dbc5e1154479872d), duration 1 minute 58 seconds. Version 0.3.1 (308) uses exact candidate `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66`. This delivery workflow reuses that IPA and performs no compilation or signing.
+**SOLAPATH Staging 0.3.1 (308) is available to the existing one-person owner group.** Apple reports `VALID`, `INTERNAL_ONLY` and `IN_BETA_TESTING`. Physical-device qualification and full release readiness remain pending.
 
-## Package verification
+## Verified result
 
-The signed receipt records successful native compile, signing, provisioning and packaged-source verification. The downloaded IPA is 7,912,306 bytes with SHA-256 `b628a5c976ff342cc4339f5521118dba37d39df53566d15469aa61ced571dc5c`, exactly matching that receipt. Independent inspection matched all 23 source inputs and all seven packaged web files to a locally reproduced build with the V2 public configuration. Bundle, version and distribution profile identity also match. The native codesign check runs again on the delivery worker before upload.
+[Codemagic delivery 6b1e200ddbc5e11544798837](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1e200ddbc5e11544798837) completed successfully in 4 minutes 57 seconds at reviewed delivery commit `9cc24f525ef369f121558db30210beb9b1ef65c4`.
 
-The [signed receipt](../tests/subscriptions/evidence/A17-V5-SIGNED-BUILD308-RECEIPT-2026-12-12.json) and [independent comparison](../tests/subscriptions/evidence/A17-V5-SIGNED-BUILD308-INDEPENDENT-2026-12-12.json) retain the hashes and verification boundaries. Physical-device qualification and full release readiness remain pending.
+| Check | Result |
+| --- | --- |
+| Signed candidate | `93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66` |
+| App | SOLAPATH Staging, `6845691284`, `com.rfgforge.solapath.staging` |
+| Apple build | `990eaf7e-a330-4f13-b7b4-92452daf1478`, version 0.3.1, build 308 |
+| Audience | Existing SOLAPATH Staging - Owner group; one retained tester; zero individual testers |
+| Distribution | Internal only; automatic distribution disabled; no public link; prior group assignments preserved |
+| Operations | One accepted upload and one owner-group assignment; no new compilation or signing in delivery |
+| Delivery safeguards | 25/25 checks passed on the worker |
 
-## Delivery scope
+The owner explicitly approved publishing this encrypted transfer file to the existing public repository, keeping its key outside Git and providing it only to Codemagic. The published encrypted blob matched the locally verified envelope. Neither the key nor plaintext IPA was committed. After successful delivery, the temporary workflows, delivery helpers and encrypted artifact were removed from the branch tip; the approved encrypted artifact remains in Git history. Existing workflows were restored byte-for-byte to the prior baseline.
 
-The manual controls run only from `codex/staging-v5-owner-delivery`, at the exact reviewed commit whose parent is `b66d1869e5918283b080e894bc3620308776ce27`. Existing Codemagic workflows are unchanged. The helper is adapted from the verified Build 305 delivery implementation; tests exercise the new pinned artifact and build bindings.
+## Package and receipt verification
 
-An AES-256-GCM envelope carries only this IPA. The random decryption key stays outside Git and is supplied to the authorized Codemagic worker. Both ciphertext and plaintext hashes are pinned. The worker checks staging app `6845691284`, the existing one-person internal owner group `2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7`, the retained tester identity, automatic distribution disabled and no public link. The target build and any newer build must be absent before upload. Prior group assignments must be preserved.
+The single [signed run](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1e1c70dbc5e1154479872d) completed in 1 minute 58 seconds. The exact 7,912,306-byte IPA has SHA-256 `b628a5c976ff342cc4339f5521118dba37d39df53566d15469aa61ced571dc5c`. Independent inspection matched all 23 source inputs, seven packaged web files, staging configuration, bundle and profile identity. The delivery worker verified the authenticated envelope and IPA hash, then repeated native signature, provisioning, entitlement and resource checks before upload.
 
-One upload attempt is permitted, followed by read-only processing checks. Owner assignment is one POST for the accepted build ID. Final evidence must establish `VALID`, `INTERNAL_ONLY`, `IN_BETA_TESTING`, zero individual testers and the unchanged owner audience. Neither upload nor assignment is retried after an uncertain response; inspect Apple first and complete the accepted build without uploading again if needed.
+The [signed receipt](../tests/subscriptions/evidence/A17-V5-SIGNED-BUILD308-RECEIPT-2026-12-12.json), [independent package comparison](../tests/subscriptions/evidence/A17-V5-SIGNED-BUILD308-INDEPENDENT-2026-12-12.json), [owner preflight](../tests/subscriptions/evidence/A17-V5-BUILD308-PREFLIGHT-2026-12-12.json), [accepted-upload record](../tests/subscriptions/evidence/A17-V5-BUILD308-UPLOAD-PROGRESS-2026-12-12.json) and [final delivery receipt](../tests/subscriptions/evidence/A17-V5-BUILD308-DELIVERY-2026-12-12.json) are retained unaltered. Downloaded receipt ZIP SHA-256: `934e9c1a7ecb69373e4100add494471aadfddff3f607afb9dad705416684ffb7`; final receipt SHA-256: `4fa1dc60faff0cc4b5e96590f18a3dad3b1c63fbb7ee791f7b471c4f076c71bc`.
 
-Temporary workflows and transfer controls are removed after successful delivery. No new users, public release, production changes or additional signed build are part of delivery. After owner installation, qualify the 62-category / 488-field v5 export on the phone; Build 305's earlier v4/cache passes remain separate evidence.
+Delivery completed at `2026-12-13T04:38:18.645Z` (December 12, 10:38 p.m. Central). A transient Apple read was retried; upload and assignment were not retried. The final inventory confirmed the unchanged owner audience and preservation of all prior group assignments.
+
+## Next device milestone
+
+Install SOLAPATH Staging 0.3.1 (308) from TestFlight, then qualify exact A/B/C exports with 62 categories and 488 allowed fields, English/Spanish sharing, cancellation and retry, cache foreground/relaunch cleanup, and final sign-out with independent server cleanup. Use the existing strict billing-file checker. Build 305 retains its earlier v4/cache evidence; it does not qualify v5 automatically.
+
+The remaining relation reviews, store scopes, retention decisions, A-03 expiration attribution, genuine StoreKit purchase/restore/lifecycle checks, recovery proof and product/rights/privacy decisions remain open.
