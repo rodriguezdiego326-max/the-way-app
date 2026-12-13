@@ -1,0 +1,48 @@
+{
+  "project": "axlfbhiedcrefyffmfvs",
+  "metadataOnly": true,
+  "hostedMutations": false,
+  "tables": [
+    {
+      "relname": "communication_email_unsubscribe_tests",
+      "relrowsecurity": true,
+      "owner": "postgres",
+      "columns": [
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "notnull": true
+        },
+        {
+          "name": "token_hash",
+          "type": "text",
+          "notnull": true
+        },
+        {
+          "name": "generation",
+          "type": "uuid",
+          "notnull": true
+        },
+        {
+          "name": "issued_at",
+          "type": "timestamp with time zone",
+          "notnull": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "notnull": true
+        },
+        {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "notnull": false
+        }
+      ]
+    }
+  ],
+  "collisions": [],
+  "dependencyMatches": [],
+  "ownerTestGuard": [],
+  "observedAt": "2026-12-13T19:56:43.047994+00:00"
+}
