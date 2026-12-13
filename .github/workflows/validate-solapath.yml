@@ -296,3 +296,67 @@ jobs:
           path: ${{ runner.temp }}/solapath-staging-a17-former-household-evidence/receipt.json
           retention-days: 7
           if-no-files-found: error
+
+  preference-offline:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'rodriguezdiego326-max/the-way-app' &&
+      github.ref == 'refs/heads/codex/a17-communication-preference-export' &&
+      inputs.run_billing_export == true && inputs.reviewed_sha == github.sha && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/subscriptions/communication-preferences/*test.mjs
+
+  preference-export:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'rodriguezdiego326-max/the-way-app' &&
+      github.ref == 'refs/heads/codex/a17-communication-preference-export' &&
+      inputs.run_billing_export == true && inputs.reviewed_sha == github.sha && github.run_attempt == 1
+    needs: preference-offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: solapath-staging-auth-axlfbhiedcrefyffmfvs
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run the exact preference export qualification
+        env:
+          SOLAPATH_RUN_PREFERENCE_EXPORT: ${{ inputs.run_billing_export }}
+          SOLAPATH_A17_REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          SOLAPATH_A17_PREFERENCE_PREFLIGHT_JSON: ${{ inputs.preflight_json }}
+          SOLAPATH_A17_ALLOW_LIVE: STAGING_PREFERENCE_QUALIFICATION
+          SOLAPATH_STAGING_A17_FIXTURE: ${{ secrets.SOLAPATH_STAGING_A17_FIXTURE }}
+          SOLAPATH_STAGING_A17_PASSWORD_A: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_A }}
+          SOLAPATH_STAGING_A17_PASSWORD_B: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_B }}
+          SOLAPATH_STAGING_A17_PASSWORD_C: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_C }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          node scripts/run-staging-preferences-ci.mjs
+      - name: Retain only the sanitized preference receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: staging-a17-preference-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/solapath-staging-a17-preference-evidence/receipt.json
+          retention-days: 7
+          if-no-files-found: error
