@@ -64,9 +64,9 @@ const bundle = await build({
   }}],
 });
 const {App, Setup, Privacy} = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
-const account = {id: 'fixture-A', email: 'fixture@example.invalid'};
+const account = {id: '00000000-0000-4000-8000-000000000001', email: 'fixture@example.invalid'};
 const current = {user: account, access_token: 'synthetic-a'};
-const other = {user: {id:'fixture-B'}, access_token: 'synthetic-b'};
+const other = {user: {id:'00000000-0000-4000-8000-000000000002'}, access_token: 'synthetic-b'};
 const ok = {data:{ok:true},error:null};
 const failure = step => ({error:{context:Response.json({step},{status:500})}});
 let state;
@@ -219,14 +219,14 @@ test('duplicate taps are blocked and a failed device sign-out retries only the l
   assert.equal(reloads,1);
 }));
 test('account switch after sending preserves the next session and other local drafts',()=>mount(async()=>{
-  const mine='theway_draft_fixture-A_note', theirs='theway_draft_fixture-B_note';
-  for (const key of [mine,theirs,'solapath_active_ask_conv','solapath.transcriptionConsent.fixture-A'])localStorage.setItem(key,'synthetic');
+  const mine='theway_draft_00000000-0000-4000-8000-000000000001_note', theirs='theway_draft_00000000-0000-4000-8000-000000000002_note';
+  for (const key of [mine,theirs,'solapath_active_ask_conv','solapath.transcriptionConsent.00000000-0000-4000-8000-000000000001'])localStorage.setItem(key,'synthetic');
   state.send=async()=>{state.session=other;return ok};
   await confirm();
   assert.equal(state.calls.length,1);
   assert.equal(state.signouts.length,0);
   assert.equal(localStorage.getItem(mine),null);
-  assert.equal(localStorage.getItem('solapath.transcriptionConsent.fixture-A'),null);
+  assert.equal(localStorage.getItem('solapath.transcriptionConsent.00000000-0000-4000-8000-000000000001'),null);
   assert.equal(localStorage.getItem(theirs),'synthetic');
   assert.equal(localStorage.getItem('solapath_active_ask_conv'),'synthetic');
   assert.equal(reloads,0);
