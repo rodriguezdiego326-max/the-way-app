@@ -2,7 +2,7 @@ name: Release areas offline checks
 on:
   workflow_dispatch:
   push:
-    branches: [codex/release-four-area-closure, codex/a17-billing-export-v5, codex/a17-community-export-v6]
+    branches: [codex/release-four-area-closure, codex/a17-billing-export-v5, codex/a17-community-export-v6, codex/a17-former-household-export-v7]
 permissions:
   contents: read
 concurrency:

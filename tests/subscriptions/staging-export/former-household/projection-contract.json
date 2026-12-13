@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "exportVersion": 7,
+  "rpc": "export_my_former_household_invitations_v1",
+  "categories": {
+    "former_household_invitation_history": {
+      "participant_role": "invitation_role",
+      "issued_at": "nullable_timestamp",
+      "accepted_at": "nullable_timestamp"
+    }
+  },
+  "subjectRule": "Only stored creator or acceptor equals the authenticated requester. Parent must exist and have a different non-null owner; no current requester membership in that household.",
+  "actionRule": "issued_at is populated only for the requester's own issuance; accepted_at only for their own acceptance. Both requires both actions; all other action fields are null.",
+  "excludedFields": ["id", "invite_code", "family_profile_id", "family_reference", "created_by_profile_id", "accepted_by_profile_id", "owner_profile_id", "created_at", "expires_at", "revoked_at", "household_name", "token", "session"],
+  "scope": "Persisted directly attributed invitation participation outside the current household. Does not reconstruct membership history, departure dates, deleted rows, or erased subject links.",
+  "candidateCategories": 69,
+  "candidateAllowedFields": 520,
+  "hostedQualified": false,
+  "deviceQualified": false,
+  "fullA17Pass": false
+}
