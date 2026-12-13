@@ -43,3 +43,13 @@ After confirmed server account deletion, finishDeletedSession removes the exact 
 Regression coverage executes the real export wrapper, queue and deletion-session code: owner/peer isolation, preserved hosted schema, cancel/account-switch/corruption/collision rejection, late enqueue/drain after closure, switched-account cleanup and storage failure/retry without resubmitting deletion.
 
 Release Run 24 (49163799152), source 033e93b3bbabf35e2cf1a442efe7d2c954d9c81e, passed all 1,045 tests with zero failures, zero dependency vulnerabilities, typecheck, lint, language/scripture checks and web build. The preceding Run 23 had four non-UUID fixture failures; the correction retains the same deletion assertions and uses realistic synthetic UUID accounts. No deployed or device-qualified behavior is claimed.
+
+## Native cancellation settlement candidate
+
+Source ef1687d1faf7a55389b5b832d553011983bcc64e makes cancellation wait for every tracked URLSession completion callback. Registration/start is serialized with cancellation; cancelled job IDs reject later starts for the registry lifetime. Concurrent cancel callers each settle once, duplicate callbacks are ignored, and teardown blocks new starts. A 15-second timeout rejects without discarding task tracking. A subsequent cancel can wait for remaining callbacks. Task callbacks run outside the registry lock.
+
+The JavaScript bridge requires settled === true before local or remote cleanup. Native errors, legacy responses and malformed/unsettled replies preserve temporary parts and skip server deletion. A failed cancellation therefore no longer removes local files that an upload may still be using. Cancelled/resumable jobs remain outside the durable cleanup queue. Process-local cancellation markers are in-memory metadata, discarded with the registry; no new persistent native metadata is introduced. This does not establish server-write settlement, durable cancelled-job recovery or other-device leases.
+
+All 28 focused JavaScript tests and typecheck passed locally. Native Run 1 (49164865774) passed five scenario groups, including 200 concurrent registration/cancellation races, and an unsigned iOS simulator build of the recorder plugin. This is plugin compilation, not a signed app, full-app native build or physical-device run. Full release result is recorded in native-checkpoint.json. No real hosted objects were accessed or deleted.
+
+Native Run 1 (49164865774) passed all five scenario groups, including 200 concurrent registration/cancellation races, and the unsigned recorder-plugin simulator compile. Release Run 25 (49164865668) passed all 1,046 tests with zero failures, zero dependency vulnerabilities, typecheck, lint, language/scripture checks and web build.

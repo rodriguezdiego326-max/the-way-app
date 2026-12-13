@@ -1,0 +1,38 @@
+{
+  "sourceCommit": "ef1687d1faf7a55389b5b832d553011983bcc64e",
+  "localFocusedTests": 28,
+  "localTypecheck": "passed",
+  "nativeRun": 49164865774,
+  "nativeStatus": "success",
+  "nativeRaceIterations": 200,
+  "nativeScenarioGroups": 5,
+  "unsignedSimulatorPluginBuild": "passed",
+  "fullAppNativeBuild": false,
+  "releaseRun": 49164865668,
+  "releaseStatus": "success",
+  "physicalDeviceVerified": false,
+  "productionDeployed": false,
+  "signedBuild": false,
+  "hostedStorageAccessed": false,
+  "cancelledJobsDurablyQueued": false,
+  "cancellationTimeoutSeconds": 15,
+  "nativeClosedJobMarkers": "memory only, registry lifetime; no cross-process or server lease",
+  "remaining": [
+    "server accepted-write settlement and hosted disposal",
+    "timeout/orphan recovery UX",
+    "cross-device/other-WebView lifecycle",
+    "combined v9 integration and signed/device qualification"
+  ],
+  "releaseTests": 1046,
+  "releasePassed": 1046,
+  "releaseFailed": 0,
+  "dependencyVulnerabilities": 0,
+  "releaseChecks": [
+    "typecheck",
+    "lint",
+    "language contract",
+    "scripture assets",
+    "offline suite",
+    "web build"
+  ]
+}
