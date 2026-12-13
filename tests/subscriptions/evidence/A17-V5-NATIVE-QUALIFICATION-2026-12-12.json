@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "status": "V5_NATIVE_INTEGRATION_AND_SIMULATOR_PASSED_SIGNING_AND_DEVICE_PENDING",
+  "sourceCommit": "93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66",
+  "candidateBranch": "codex/a17-billing-export-v5",
+  "evidenceBranch": "codex/a17-v5-native-evidence",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "bundleId": "com.rfgforge.solapath.staging",
+  "exportVersion": 5,
+  "categories": 62,
+  "allowedFields": 488,
+  "qualifiedCollectorCommit": "02fe3179256d5b431a48a383039aab3326dc910b",
+  "cleanupBaselineCommit": "52037ad4b5586e74b3685237d557dadb653f14df",
+  "offlineValidation": {
+    "runId": 49062026934,
+    "runNumber": 6,
+    "jobId": 150915610755,
+    "conclusion": "success",
+    "tests": 605,
+    "passed": 605,
+    "failed": 0,
+    "manifestFiles": 46,
+    "dependencyVulnerabilities": 0,
+    "typecheckPassed": true,
+    "lintErrors": 0,
+    "lintWarnings": 7,
+    "languagePassed": true,
+    "scriptureAssetsVerified": 134,
+    "webBuildPassed": true,
+    "knownBuildChunkWarning": true,
+    "logSha256": "5aeeae0742b72f96cef267b66fcd3d686a1c3a8cd0a65b17e1dea88d7c7d9c77"
+  },
+  "nativeValidation": {
+    "runId": 49062026929,
+    "runNumber": 9,
+    "attempt": 2,
+    "jobId": 150916689390,
+    "conclusion": "success",
+    "nodeTests": 204,
+    "nodePassed": 204,
+    "nativeCases": 14,
+    "nativePassed": 14,
+    "completedAtUtc": "2026-12-13T03:45:05.617Z",
+    "artifactId": 16655250093,
+    "artifactSha256": "db15e8298e037a4584d0251445485a7ffd7f315d6d620786ac94db3093fc2d53",
+    "receiptSha256": "9c243c340117ab865c04cb1ff80020c378bb9c4edfba27bfa4393e08ed06f970",
+    "logSha256": "404d57725658e6a815a3157aae1201872be422a47c3a3f034e2b9bbb054b4352",
+    "simulatorSelection": {
+      "schemaVersion": 1,
+      "sourceCommit": "93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66",
+      "provisioning": "FRESH_DISPOSABLE_DEVICE",
+      "name": "SOLAPATH-Cache-49062026929-2",
+      "deviceId": "27E57728-0001-4859-A377-71BE70257E14",
+      "templateDeviceId": "9D39DA08-3FFF-4766-BBDA-E978A907991C",
+      "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+      "model": "iPhone SE (3rd generation)",
+      "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
+    },
+    "actualWebManifestSha256": "eaa37877424dc223b587ff9b42e6ad75df3e233a710647f92346358384018a01",
+    "shareBoundary": "SIMULATED_CALLBACKS",
+    "filesystem": "REAL_CAPACITOR_IOS_PLUGIN"
+  },
+  "earlierAttempt": {
+    "attempt": 1,
+    "jobId": 150915610945,
+    "conclusion": "failure",
+    "artifactId": 16653883259,
+    "artifactDigestFromGitHub": "befe429e81086fabc75bbe1c87703ce9c1d586835ee9b08e4fda7a8b4f184d82",
+    "logSha256": "41d7048348d2aa22bba0300b100c9d8bd710f6d195ea38d71375c410a98e3ef5",
+    "observedFailure": "xcrun simctl list --json timed out after 120 seconds, before simulator selection and before xcodebuild compilation",
+    "nativeCasesExecuted": 0,
+    "rootCauseEstablished": false,
+    "retrySourceUnchanged": true
+  },
+  "independentVerification": {
+    "schemaVersion": 1,
+    "status": "PASS",
+    "sourceCommit": "93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66",
+    "artifactSha256": "db15e8298e037a4584d0251445485a7ffd7f315d6d620786ac94db3093fc2d53",
+    "receiptSha256": "9c243c340117ab865c04cb1ff80020c378bb9c4edfba27bfa4393e08ed06f970",
+    "harnessManifestSha256": "3ed9088155bf18bd5c2cbe5befe49f81c9a3cc9da6f13442618ae9443a2db6e9",
+    "simulatorSelectionSha256": "883d65b8bbca66f9c15c23d5a29f17e9276fe05b96f24cf6fdfacb89d4c0f8b7",
+    "harnessInputsMatched": 28,
+    "harnessFilesByteMatched": 2,
+    "qualifiedCollectorFilesMatched": 5,
+    "cleanupFilesMatched": 2,
+    "toolchainFilesMatched": 2,
+    "applicationInputsMatched": 23,
+    "applicationOutputFilesMatched": 7,
+    "actualApplicationManifestMatched": true,
+    "syntheticPayloadMatched": true,
+    "all14CasesPassed": true,
+    "newNativeRunPerformed": false,
+    "hostedRequestsPerformed": 0,
+    "signedBuildPerformed": false,
+    "appleUploadPerformed": false,
+    "physicalDeviceQualified": false,
+    "releaseReady": false
+  },
+  "harnessInputs": [
+    {
+      "path": "node_modules/@capacitor/core/dist/index.js",
+      "sha256": "b752d9e8c8a9943f3410c464a74a194deaa3665ba0e111979b68f00d4ce6daa8"
+    },
+    {
+      "path": "node_modules/@capacitor/filesystem/dist/esm/definitions.js",
+      "sha256": "9b3527433e74cf3f6e5ddeec1f017122216da5cad01ba279c92aa761065048e4"
+    },
+    {
+      "path": "node_modules/@capacitor/filesystem/dist/esm/index.js",
+      "sha256": "5389deeff8a5762e28285d5051fac2c01c3275f4f2719a9ae22280143bb5095d"
+    },
+    {
+      "path": "node_modules/@capacitor/filesystem/dist/esm/web.js",
+      "sha256": "038cfd655a54eafcc7efd6566c4ade942558d69135b4e5f01a58e5da87446685"
+    },
+    {
+      "path": "node_modules/@capacitor/splash-screen/dist/esm/definitions.js",
+      "sha256": "2fb6129e52b5eb443053d25ffdc481b07d1e75104952efdb103f6486bb89ddae"
+    },
+    {
+      "path": "node_modules/@capacitor/splash-screen/dist/esm/index.js",
+      "sha256": "268be9a67f2e62c34462f4ce4b117060ec6e2542892ed2307a532293ba91da7f"
+    },
+    {
+      "path": "node_modules/@capacitor/splash-screen/dist/esm/web.js",
+      "sha256": "5fab6b88cd099932decdf73daa8f78a03b8e2f5a862b8318d0605c4a64288f8b"
+    },
+    {
+      "path": "node_modules/@capacitor/synapse/dist/synapse.mjs",
+      "sha256": "28fc2e358867013ea6812da3136112d952637ff62f215fd1f476cc16133dd1ea"
+    },
+    {
+      "path": "src/lib/dataExport.ts",
+      "sha256": "b6d5167a0372b0c5852dcc0d6141d79c0b331c98ddf040270a361eacd604f1d4"
+    },
+    {
+      "path": "src/lib/dataExportBilling.ts",
+      "sha256": "4668369806d9c92316cd16914b4037d2bc450f0a6d2ac797bb53789ad95f1d2f"
+    },
+    {
+      "path": "src/lib/dataExportFile.ts",
+      "sha256": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+    },
+    {
+      "path": "src/lib/dataExportPersonal.ts",
+      "sha256": "e4584db54923de4f0dc1916210a28779cecf89a45300aeda5105d43edce75740"
+    },
+    {
+      "path": "src/lib/dataExportPush.ts",
+      "sha256": "deb31bb64e23f814a62d3fd9b5cafe12ca88a7fa83fc0ec98eb0dc5409c20ac0"
+    },
+    {
+      "path": "src/lib/dataExportSanitizer.ts",
+      "sha256": "e54b526e1879e7ecbd4aaecce47a9ad9555ab5284a6b4f7ca661a15fc4a63b75"
+    },
+    {
+      "path": "src/stagingExport/transport.ts",
+      "sha256": "e4e2c5de2a2d246ae6f093d62d45c3c803eb7fc599e4d60b81031d661a8ec548"
+    },
+    {
+      "path": "tests/subscriptions/data-export-fixture.mjs",
+      "sha256": "4239a0d18af1dac8f8a4e85393169c0355fd7eb627b3e8b4a8674669f553820b"
+    },
+    {
+      "path": "tests/subscriptions/native-cache-audit/control.ts",
+      "sha256": "bbe80e35ee75889628923f2b5726aea44938bb517bde170c68df5a7595d89103"
+    },
+    {
+      "path": "tests/subscriptions/native-cache-audit/entry.ts",
+      "sha256": "b6ddd0e2e265d6efb967cd9b14937f2f65c541c54d00ffcd0b3b46329f670143"
+    },
+    {
+      "path": "tests/subscriptions/native-cache-audit/filesystem.ts",
+      "sha256": "3ee0eacc1fca4c42931eed68e88f9cdb31b264be1c18011437b76058bd956217"
+    },
+    {
+      "path": "tests/subscriptions/native-cache-audit/share.ts",
+      "sha256": "a93df6f2e6a40d6b3579abf7d8e0600cd57f9adfddd3f2ea5401bf7b572ceb91"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/billing/collector.mjs",
+      "sha256": "221e9fdd8b5e7318905e0943562ac906616708dfb79e7e330d4c2b2327f3dcc5"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/billing/device-offline.mjs",
+      "sha256": "52329dc6991b191f17d48c933de6fb96a0193c57a833f7f87a24a0be09e9858f"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/hosted/model.mjs",
+      "sha256": "eb6e9191d2d65a96f2ae66cf30fea0816bf47ebe160fa181616f14f2d70d660a"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/hosted/offline-fixture.mjs",
+      "sha256": "751b61ba83894ca51bd8652674cce82dea10bd3cb887d0dee0691c2abc75a9bd"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/projection-contract.json",
+      "sha256": "e4df152f11419a287b62d65accf48ccf584e966d12e434d78a48bd62cdcbb4c1"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/personal/synthetic-fixture.mjs",
+      "sha256": "ff62df500421d463dbfa20b874e86a05d386c9d5fb3d0f97cf0d1ee71fb3c275"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/push/collector.mjs",
+      "sha256": "7e196f5379c6bc0377e2b5c24b28de37f53c84800bb8a022a2d2a56fa25c71f5"
+    },
+    {
+      "path": "tests/subscriptions/staging-export/push/device-offline.mjs",
+      "sha256": "6c433a44e9f165e32fac938fa87e70ddb1acb72d9e5a20741cbd2dd303b797f2"
+    }
+  ],
+  "harnessOutputFiles": [
+    {
+      "path": "audit.js",
+      "sha256": "8ce42fd11c9966ab8c79ba9c28e730633491fcf5cc0e32742a2e9146759ab3b7"
+    },
+    {
+      "path": "index.html",
+      "sha256": "a07056e717c76dae1666317f25fffbfbd4b2c6b1ea943603211d43cc5f8e96c5"
+    }
+  ],
+  "syntheticPayloadSha256": "105b39d0efe0bf5ee578b43a103b143fb5a20e5d6265b2e2e079ec2fd005dbcf",
+  "evidenceLimitations": [
+    "No simulator executable was downloaded; native execution is supported by the CI receipt and logs.",
+    "The seven independently reproduced application asset hashes match the native receipt through its canonical web manifest.",
+    "Share callbacks are simulated; UIKit gestures and a physical iPhone require separate qualification.",
+    "Hosted billing qualification remains pinned to Run 113; no hosted request was repeated."
+  ],
+  "signedBuildPerformed": false,
+  "appleUploadPerformed": false,
+  "physicalDeviceQualified": false,
+  "fullA17Pass": false,
+  "releaseReady": false,
+  "nextStep": {
+    "action": "Create one signed internal-only staging v5 IPA from the pinned candidate, then verify before owner-only delivery.",
+    "codemagicAppId": "6a873baf8b77c8db0eea5054",
+    "workflowId": "solapath-ios-staging-export",
+    "sourceCommit": "93cac4561d0fcbd3a71dd4c75bc8abc2aeb07f66",
+    "branch": "codex/a17-billing-export-v5",
+    "marketingVersion": "0.3.1",
+    "buildNumber": "Allocate above current Apple inventory and CI counter; not reserved yet.",
+    "uploadInBuildWorkflow": false,
+    "existingInstalledQualification": "Build 305 remains v4/cache only."
+  }
+}
