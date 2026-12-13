@@ -45,3 +45,7 @@ Access tests exercise read/mutation denial, disabled execution, bounded deadline
 ## Recovery quarantine rehearsal
 
 recovery-quarantine.sql is an administrator-only offline script that resets restored activation/restore-readiness controls to exactly one false/false row in a bounded transaction. It preserves target rows, current holds and consent. Tests cover enabled, missing and duplicated restored control rows. Operator access must be blocked before restoring and remain blocked until this reset succeeds; the script alone does not isolate a running app, establish an external recovery authority or stop a cleanup transaction that already committed. No automatic release of quarantine is included. Hosted restore orchestration and its access barrier remain unimplemented.
+
+Run 5 (49155799277), source 6ccfd252d4802a32e7f0364a15a3cf1f544cece3: all sixteen PGlite groups and nine PostgreSQL checks passed, including separate-session role escalation denial. Original receipt: isolated-access-receipt.json. Artifact 16693353625 archive sha256:99d9b1389d13c676600f08d75ecf76319dfb00990ec2e32943548208bd8bc1da independently verified.
+
+Run 6 (49155918670), source d7b85af259e0270628c1605fd3fe01b8519e138e: all seventeen PGlite groups and ten PostgreSQL checks passed. Original receipt: isolated-quarantine-receipt.json. Artifact 16693124894 archive sha256:19471a2952ee5eaecc328a3043e2b130d15c818a771f3083b89b6b14bd89afc3 independently verified. Hosted restore/access isolation remains unverified.
