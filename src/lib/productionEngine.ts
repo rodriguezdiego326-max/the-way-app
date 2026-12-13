@@ -328,7 +328,12 @@ export function loadDraft(key: string, options?: { profileId?: string }): string
     const pid = options?.profileId || 'global';
     const raw = localStorage.getItem(draftKey(pid, key));
     if (!raw) return null;
-    const envelope: unknown = JSON.parse(raw);
+    let envelope: unknown;
+    try { envelope = JSON.parse(raw); }
+    catch {
+      localStorage.removeItem(draftKey(pid, key));
+      return null;
+    }
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
       localStorage.removeItem(draftKey(pid, key));
       return null;
@@ -344,6 +349,21 @@ export function loadDraft(key: string, options?: { profileId?: string }): string
     }
     return draft.content;
   } catch { return null; }
+}
+
+// Only the recovered account's canonical UUID may select a lifecycle sweep.
+// Global/legacy and other-account keys remain untouched.
+export function sweepUserDrafts(profileId: string): void {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profileId)) return;
+  try {
+    const prefix = `theway_draft_${profileId}_`;
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix)) keys.push(key.slice(prefix.length));
+    }
+    for (const key of keys) loadDraft(key, { profileId });
+  } catch { /* Retry on the next account/visibility lifecycle event. */ }
 }
 
 export function clearDraft(key: string, options?: { profileId?: string }): void {

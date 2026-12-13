@@ -41,3 +41,18 @@ test('storage failures never return sensitive legacy content or throw to caller'
  f.storage.getItem=()=>{throw new Error('unavailable');};assert.equal(f.api.loadDraft('letter',opts),null);
  f.storage.setItem=()=>{throw new Error('quota');};assert.doesNotThrow(()=>f.api.saveDraft('letter','ordinary',opts));
 });
+
+test('lifecycle sweep expires dormant own drafts and removes sensitive/corrupt entries without touching peers or global keys',()=>{
+ const f=fixture(),a='10000000-0000-4000-8000-000000000001',b='10000000-0000-4000-8000-000000000002';
+ const prefix=`theway_draft_${a}_`;
+ const value={content:'OWN',profile_id:a,sensitive:false,saved_at:new Date().toISOString()};
+ f.entries.set(prefix+'fresh',JSON.stringify(value));
+ f.entries.set(prefix+'expired',JSON.stringify({...value,saved_at:new Date(Date.now()-7*86400000).toISOString()}));
+ f.entries.set(prefix+'sensitive',JSON.stringify({...value,sensitive:true}));
+ f.entries.set(prefix+'corrupt','{');
+ f.entries.set(`theway_draft_${b}_letter`,'PEER');f.entries.set('theway_draft_global_letter','GLOBAL');f.entries.set('auth-token','UNRELATED');
+ f.api.sweepUserDrafts(a);
+ assert.deepEqual([...f.entries.keys()].sort(),[prefix+'fresh',`theway_draft_${b}_letter`,'theway_draft_global_letter','auth-token'].sort());
+ const before=[...f.entries];for(const bad of ['', 'global', a+'_', '1000'])f.api.sweepUserDrafts(bad);
+ assert.deepEqual([...f.entries],before);
+});

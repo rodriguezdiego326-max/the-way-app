@@ -1,3 +1,4 @@
+import { sweepUserDrafts } from '@/lib/productionEngine';
 import { useOnboardingReminders } from '@/hooks/useOnboardingReminders';
 import { cancelOnboardingReminderWork, releaseOnboardingRemindersForSignOut } from '@/lib/onboardingReminders';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -405,6 +406,15 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   }, []);
 
   const signedInUserId = session?.user?.id ?? null;
+  useEffect(() => {
+    if (!signedInUserId) return;
+    const sweep = () => sweepUserDrafts(signedInUserId);
+    const onVisible = () => { if (document.visibilityState === 'visible') sweep(); };
+    sweep();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [signedInUserId]);
+
   const ownerLibraryScope = overlay.type === 'library_search' ? 'search' : overlay.type === 'none' && activeTab === 'explore' ? 'explore' : null;
   const ownerLibraryAccess = useOwnerLibraryAccess(signedInUserId, ownerLibraryScope);
   const reminders = useOnboardingReminders(signedInUserId, appState === 'onboarding', setupLanguage ?? language);
