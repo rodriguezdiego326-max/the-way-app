@@ -19,7 +19,7 @@ async function component(es,listenerFails=false,allowLogin=false){
   '@/lib/i18n':'import {useState} from "react";export const useLanguage=()=>{const [language,setLanguage]=useState(globalThis.__cacheUi.es?"es":"en");return{language,setLanguage};};',
   '@/screens/PrivacyCenterScreen':'import {createElement} from "react";export default props=>createElement("button",{onClick:()=>props.exportCollector(props.profile.id)},"Collect fixture");',
   '@/lib/dataExportFile':'export const cleanupDataExportCache=async()=>{};',
-  '@/lib/dataExportFormerHousehold':'export const exportAccountDataWithFormerHousehold=async actor=>{globalThis.__cacheUi.collected.push({version:7,actor});};',
+  '@/lib/dataExportPreferences':'export const exportAccountDataWithPreferences=async actor=>{globalThis.__cacheUi.collected.push({version:8,actor});};',
   'virtual:staging-export-config':'export default {sourceCommit:"'+'a'.repeat(40)+'"};',
   '@capacitor/app':'export const App={addListener:async(_n,fn)=>{const s=globalThis.__cacheUi;if(s.listenerFails)throw Error("PRIVATE_LISTENER_ERROR");s.events.push(fn);return{remove:async()=>{}};}};',
   './cacheCheckNative':`const s=globalThis.__cacheUi;export const nativeCachePort={nativeIos:()=>true,appInfo:async()=>({id:'com.rfgforge.solapath.staging',version:'0.3.1',build:'300'}),load:()=>s.raw,store:v=>{s.raw=v;},clear:()=>{s.raw=null;},plant:async()=>{s.count=2;s.control=true;},seedCount:async()=>s.count,observe:async()=>({exports:s.count,cacheControl:s.control,documentControl:s.control}),discard:async()=>{s.count=0;s.control=false;},invalidate:async()=>{s.control=false;},saveReport:async()=>{},now:()=>new Date().toISOString(),randomId:()=>String(++s.ids).padStart(32,'0'),pause:async()=>{}};`,
@@ -32,14 +32,15 @@ async function component(es,listenerFails=false,allowLogin=false){
  return {s,Component:(await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64')+'#'+Math.random())).default};
 }
 const button=label=>[...host.querySelectorAll('button')].find(b=>b.textContent===label);
-for(const es of [false,true])test((es?'Spanish':'English')+' actual staging entry selects v7 and explains retained own-action scope',async()=>{
+for(const es of [false,true])test((es?'Spanish':'English')+' actual staging entry selects v8 and explains retained own-action scope',async()=>{
  const {s,Component}=await component(es,false,true),root=createRoot(host);
  try{
   await act(async()=>root.render(createElement(Component)));
   await act(async()=>host.querySelector('form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})));
   assert.equal(s.auth,1);assert.ok(button('Collect fixture'));
   assert.ok(host.textContent.includes(es?'tus propias acciones de invitación fuera de tu hogar actual que siguen vinculadas a tu cuenta':'your own invitation actions outside your current household that remain linked to your account'));
-  await act(async()=>button('Collect fixture').click());assert.deepEqual(s.collected,[{version:7,actor:'A'}]);
+  assert.ok(host.textContent.includes(es?'tus preferencias de comunicación guardadas':'your saved communication preferences'));
+  await act(async()=>button('Collect fixture').click());assert.deepEqual(s.collected,[{version:8,actor:'A'}]);
  }finally{await act(async()=>root.unmount());}
 });
 for(const es of [false,true])test((es?'Spanish':'English')+' staging screen locks account sign-in during cache observation and supports reset',async()=>{

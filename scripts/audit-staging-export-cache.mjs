@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {INPUT} from '../tests/subscriptions/staging-export/hosted/offline-fixture.mjs';
 import {BRANCH,BUNDLE,OUT,prepare,verifiedRecord,inspectNative,verifyInputs,digest,paths,QUALIFIED_SOURCE} from './build-staging-export-ios.mjs';
-import {buildNativePayload} from '../tests/subscriptions/staging-export/former-household/device-offline.mjs';
+import {buildNativePayload} from '../tests/subscriptions/communication-preferences/app-fixture.mjs';
 
 export const AUDIT='out/staging-cache';
 export const SIGNED_SOURCE='52037ad4b5586e74b3685237d557dadb653f14df';
@@ -45,7 +45,8 @@ export async function buildAuditWeb(destination){
    b.onResolve({filter:/^@capacitor\/share$/},()=>({path:join(base,'share.ts')}));
   }}]});
  const inputNames=Object.keys(result.metafile.inputs).filter(p=>!p.startsWith('audit-payload:'));
- inputNames.push('src/stagingExport/transport.ts','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts','src/lib/dataExportCommunity.ts','src/lib/dataExportFormerHousehold.ts',
+ inputNames.push('src/stagingExport/transport.ts','src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts','src/lib/dataExportCommunity.ts','src/lib/dataExportFormerHousehold.ts','src/lib/dataExportPreferences.ts',
+  'tests/subscriptions/communication-preferences/app-fixture.mjs','tests/subscriptions/communication-preferences/collector.mjs',
   'tests/subscriptions/staging-export/community/device-offline.mjs','tests/subscriptions/staging-export/community/collector.mjs',
   'tests/subscriptions/staging-export/former-household/device-offline.mjs','tests/subscriptions/staging-export/former-household/collector.mjs',
   'tests/subscriptions/staging-export/billing/device-offline.mjs','tests/subscriptions/staging-export/billing/collector.mjs',
@@ -58,7 +59,7 @@ export async function buildAuditWeb(destination){
  writeFileSync(join(destination,'index.html'),html);
  const files=paths(destination).map(path=>({path,sha256:digest(readFileSync(join(destination,path)))}));
  return{schemaVersion:2,configuration:'OFFLINE_SYNTHETIC_NATIVE_FILESYSTEM',shareBoundary:'SIMULATED_CALLBACKS',
-  exportVersion:7,categories:69,allowedFields:520,formerHouseholdInvitations:1005,communityCircles:1005,billingDailyUsage:1005,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:digest(payloadText),exportPayload:payload,
+  exportVersion:8,categories:70,allowedFields:523,formerHouseholdInvitations:1005,communityCircles:1005,billingDailyUsage:1005,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:digest(payloadText),exportPayload:payload,
   signedCleanupIdentity:verifyUnchangedCleanup(),qualifiedToolchainIdentity:verifyToolchain(),inputs:inputNames.sort().map(path=>({path,sha256:digest(readFileSync(path))})),files};
 }
 export function exportFiles(cache){
@@ -108,14 +109,14 @@ async function run(app,device,config,record,manifest){
  assert.ok(app.endsWith('.app'));assert.match(device,/^[0-9A-F-]{36}$/i);
  const DATA=manifest.exportPayload;assert.equal(digest(JSON.stringify(DATA,null,2)),manifest.exportPayloadSha256);
  assert.equal(DATA.export_manifest.schema_version,7);assert.equal(Object.keys(DATA.export_manifest.table_counts).length,69);
- assert.equal(DATA.community_circles.length,1005);assert.equal(DATA.former_household_invitation_history.length,1005);
+ assert.equal(DATA.communication_preferences.length,3);assert.equal(DATA.export_manifest.schema_version,8);assert.equal(DATA.community_circles.length,1005);assert.equal(DATA.former_household_invitation_history.length,1005);
  assert.equal(DATA.billing_daily_usage.length,1005);assert.equal(DATA.push_devices.length,1005);assert.equal(DATA.push_deliveries.length,1005);
  const web=json(OUT+'/web-manifest.json');verifyInputs(web,config.sourceCommit);
  inspectNative(app,config,web);inspectNative('ios/App/App',config,web);
  execFileSync('python3',['scripts/verify-staging-export-ios.py','--check-simulator',app,'286'],{stdio:'inherit'});
  assert.equal(existsSync(join(app,'embedded.mobileprovision')),false);
  const receipt={schemaVersion:2,status:'RUNNING',sourceCommit:config.sourceCommit,signedSourceCommit:SIGNED_SOURCE,
-  exportVersion:7,categories:69,allowedFields:520,formerHouseholdInvitations:1005,communityCircles:1005,billingDailyUsage:1005,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:manifest.exportPayloadSha256,
+  exportVersion:8,categories:70,allowedFields:523,formerHouseholdInvitations:1005,communityCircles:1005,billingDailyUsage:1005,pushRegistrations:1005,pushDeliveries:1005,exportPayloadSha256:manifest.exportPayloadSha256,
   signedCleanupIdentity:manifest.signedCleanupIdentity,qualifiedExportSource:QUALIFIED_SOURCE,qualifiedToolchainIdentity:manifest.qualifiedToolchainIdentity,bundleId:BUNDLE,platform:'ios-simulator',
   configuration:'OFFLINE_SYNTHETIC_ONLY',nativeFilesystem:'REAL_CAPACITOR_IOS_PLUGIN',shareBoundary:'SIMULATED_CALLBACKS',
   actualApplicationLifecycle:'V7_ENTRY_WITH_UNCHANGED_CLEANUP',executableSha256:digest(readFileSync(join(app,'App'))),
