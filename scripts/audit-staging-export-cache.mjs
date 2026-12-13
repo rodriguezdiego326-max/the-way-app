@@ -105,12 +105,16 @@ function copyHarness(app,manifest){
  assert.deepEqual(after,before);for(const name of before)assert.equal(digest(readFileSync(join(target,name))),digest(readFileSync(join(app,name))));
  return target;
 }
+export function verifyAuditPayload(manifest){
+ const DATA=manifest.exportPayload;assert.equal(digest(JSON.stringify(DATA,null,2)),manifest.exportPayloadSha256);
+ assert.equal(DATA.export_manifest.schema_version,8);assert.equal(Object.keys(DATA.export_manifest.table_counts).length,70);
+ assert.equal(DATA.communication_preferences.length,3);assert.equal(DATA.community_circles.length,1005);assert.equal(DATA.former_household_invitation_history.length,1005);
+ assert.equal(DATA.billing_daily_usage.length,1005);assert.equal(DATA.push_devices.length,1005);assert.equal(DATA.push_deliveries.length,1005);
+ return DATA;
+}
 async function run(app,device,config,record,manifest){
  assert.ok(app.endsWith('.app'));assert.match(device,/^[0-9A-F-]{36}$/i);
- const DATA=manifest.exportPayload;assert.equal(digest(JSON.stringify(DATA,null,2)),manifest.exportPayloadSha256);
- assert.equal(DATA.export_manifest.schema_version,7);assert.equal(Object.keys(DATA.export_manifest.table_counts).length,69);
- assert.equal(DATA.communication_preferences.length,3);assert.equal(DATA.export_manifest.schema_version,8);assert.equal(DATA.community_circles.length,1005);assert.equal(DATA.former_household_invitation_history.length,1005);
- assert.equal(DATA.billing_daily_usage.length,1005);assert.equal(DATA.push_devices.length,1005);assert.equal(DATA.push_deliveries.length,1005);
+ const DATA=verifyAuditPayload(manifest);
  const web=json(OUT+'/web-manifest.json');verifyInputs(web,config.sourceCommit);
  inspectNative(app,config,web);inspectNative('ios/App/App',config,web);
  execFileSync('python3',['scripts/verify-staging-export-ios.py','--check-simulator',app,'286'],{stdio:'inherit'});

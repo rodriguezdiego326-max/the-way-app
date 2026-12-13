@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {createRequire} from 'node:module';
-import {validateContext,verifyUnchangedCleanup,verifyToolchain,buildAuditWeb,exportFiles,checkSource,checkPreservedFiles,CSP} from './audit-staging-export-cache.mjs';
+import {verifyAuditPayload,validateContext,verifyUnchangedCleanup,verifyToolchain,buildAuditWeb,exportFiles,checkSource,checkPreservedFiles,CSP} from './audit-staging-export-cache.mjs';
 
 test('CI context rejects wrong repository, event, ref, source, job and credential-bearing environments',()=>{
  const sha='a'.repeat(40),root=resolve('.');
@@ -38,6 +38,12 @@ test('bundled harness uses actual native Filesystem and unchanged cleanup with e
  try{
   const destination=join(root,'web'),manifest=await buildAuditWeb(destination);
   assert.equal(manifest.shareBoundary,'SIMULATED_CALLBACKS');
+  verifyAuditPayload(manifest);
+  for(const mutate of [d=>d.export_manifest.schema_version=7,d=>delete d.export_manifest.table_counts.communication_preferences,d=>d.communication_preferences.pop()]){
+   const changed=structuredClone(manifest);mutate(changed.exportPayload);
+   changed.exportPayloadSha256=createHash('sha256').update(JSON.stringify(changed.exportPayload,null,2)).digest('hex');
+   assert.throws(()=>verifyAuditPayload(changed));
+  }
   assert.equal(manifest.exportVersion,8);assert.equal(manifest.categories,70);assert.equal(manifest.allowedFields,523);
   assert.equal(manifest.formerHouseholdInvitations,1005);assert.equal(manifest.exportPayload.former_household_invitation_history.length,1005);
   assert.equal(manifest.communityCircles,1005);assert.equal(manifest.exportPayload.community_circles.length,1005);assert.equal(manifest.billingDailyUsage,1005);

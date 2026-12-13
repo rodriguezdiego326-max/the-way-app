@@ -10,8 +10,8 @@ Updated December 13, 2026 (Central). Continue authorized work without milestone 
 | Standalone preference RPC | Complete, bounded staging scope | Run 117: 16 live checks; independent cleanup |
 | Full v8 app export integration | Complete in staging source | 70 categories / 523 fields; offline collection/delivery checks |
 | Combined v8 hosted export | Complete, bounded staging scope | Run 118: 19 live checks; 24 offline groups; zero sessions afterward |
-| Native v8 packaging and cache | In progress | Bind eight collector modules to Run 118 source; unsigned simulator compilation and cache audit |
-| Signed v8 package | Pending native evidence | Sign isolated staging target, inspect signature/resources, independently compare artifact |
+| Native v8 packaging and cache | In progress | Run 14 compiled; cache preflight found stale v7 assertion. Corrected and regression-covered; rerun pending |
+| Signed v8 package | Blocked by signing UI | Codemagic branch loader errors after one reload/retry; no signing job submitted |
 | Owner-only v8 TestFlight | Pending verified package | Existing one-person owner group only; no public release |
 | v8 physical iPhone | Pending owner device | Focused exports/cancel/retry/cleanup after installation |
 
@@ -33,7 +33,10 @@ These are practical work sections, not a fixed test/build count or completion pe
 - Run 117: standalone preference qualification and receipt retention passed; independent cleanup verified.
 - v8 integration: full staging app export gained existing preferences with explicit false/empty handling, exact fields and cancellation/isolation protections.
 - Run 118: exact A/B/C 70-category hosted exports passed; immutable sanitized receipt and separate postcheck retained.
-- Native v8: source binding, native fixture and simulator workflow preparation underway. No new signed build or delivery claimed yet.
+- Native Run 14 (49113390404): 334 tests and five packaging tests passed; unsigned app compiled. Cache inspection stopped before simulator execution because a stale v7/69 assertion rejected v8/70. Shared preflight validator now tested locally before hosted rerun.
+- Release offline Run 14 (49113390393): dependency audit, typecheck, lint, language/scripture checks, release closure and web build all passed.
+- Codemagic: branch-loading dialog failed again after one reload/retry. No signing submitted; Build 312 remains installed.
+- Support inbox review: exact-case searches found the existing Supabase acknowledgement and Apple DTS response, no newer matching resolution.
 
 ## Source and approval boundaries
 
