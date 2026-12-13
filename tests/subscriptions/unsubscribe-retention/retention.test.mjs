@@ -101,3 +101,35 @@ test('branded unsubscribe passes actual hosted audit and guard triggers without 
  assert.deepEqual(row,{status:'accepted',done:true});
  assert.equal((await db.query('SELECT opted_in FROM private.communication_preferences')).rows[0].opted_in,false);
 }));
+
+
+test('count-only operator stays private, bounded, disabled by default and exposes no row snapshots',()=>fixture(async({db,seed,enable})=>{
+ for(let n=1;n<=3;n++)await seed(n);
+ const call=async(name,n=2)=>(await db.query(`SELECT unsubscribe_retention_candidate.${name}($1) count`,[n])).rows;
+ assert.deepEqual(await call('preview_batch'),[{count:2}]);
+ await assert.rejects(call('run_batch'),/retention_activation_blocked/);
+ for(const n of [0,101,null])await assert.rejects(call('preview_batch',n),/invalid_batch_size/);
+ for(const role of ['anon','authenticated','service_role'])for(const name of ['preview_batch','run_batch']){
+  await assert.rejects(db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE '+role);await tx.exec(`SELECT unsubscribe_retention_candidate.${name}()`);}),/permission denied/);
+ }
+ await enable();assert.deepEqual(await call('run_batch'),[{count:2}]);assert.deepEqual(await call('run_batch'),[{count:1}]);assert.deepEqual(await call('run_batch'),[{count:0}]);
+}));
+test('operator failure rolls back its entire batch and retries after the fault is removed',()=>fixture(async({db,seed,enable})=>{
+ await seed(1);await seed(2);await enable();
+ await db.exec(`CREATE FUNCTION private.operator_fault() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF OLD.profile_id='${id(2)}' THEN RAISE EXCEPTION 'operator_fault'; END IF; RETURN OLD; END$$; CREATE TRIGGER operator_fault BEFORE DELETE ON private.communication_email_unsubscribe_tests FOR EACH ROW EXECUTE FUNCTION private.operator_fault()`);
+ await assert.rejects(db.exec('SELECT unsubscribe_retention_candidate.run_batch()'),/operator_fault/);
+ assert.equal((await db.query('SELECT unsubscribe_retention_candidate.preview_batch() n')).rows[0].n,2);
+ await db.exec('DROP TRIGGER operator_fault ON private.communication_email_unsubscribe_tests');
+ assert.equal((await db.query('SELECT unsubscribe_retention_candidate.run_batch() n')).rows[0].n,2);
+}));
+test('logical recovery refuses execution until gate opens and preserves a newer unreleased hold',()=>fixture(async({db,seed,enable,plan})=>{
+ await seed(1);await seed(2);const snapshot=await plan();await enable();
+ await db.exec('SELECT unsubscribe_retention_candidate.run_batch();UPDATE unsubscribe_retention_candidate.controls SET restore_ready=false');
+ await db.query("INSERT INTO unsubscribe_retention_candidate.holds VALUES($1,'current-authority',now()-interval '1 day',null)",[id(1)]);
+ await db.query('INSERT INTO private.communication_email_unsubscribe_tests SELECT * FROM jsonb_populate_recordset(NULL::private.communication_email_unsubscribe_tests,$1::jsonb)',[JSON.stringify(snapshot)]);
+ await assert.rejects(db.exec('SELECT unsubscribe_retention_candidate.run_batch()'),/retention_activation_blocked/);
+ assert.equal((await db.query('SELECT count(*)::int n FROM private.communication_email_unsubscribe_tests')).rows[0].n,2);
+ await db.exec('UPDATE unsubscribe_retention_candidate.controls SET restore_ready=true');
+ assert.equal((await db.query('SELECT unsubscribe_retention_candidate.run_batch() n')).rows[0].n,1);
+ assert.deepEqual((await db.query('SELECT profile_id FROM private.communication_email_unsubscribe_tests')).rows,[{profile_id:id(1)}]);
+}));

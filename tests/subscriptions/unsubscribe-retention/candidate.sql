@@ -71,4 +71,18 @@ BEGIN
  END LOOP;
  RETURN removed;
 END $$;
+-- Count-only operator boundary. Plans never leave this database call.
+-- This remains an invoker-only offline candidate; no hosted role is granted access.
+CREATE FUNCTION unsubscribe_retention_candidate.preview_batch(batch_size integer DEFAULT 100)
+RETURNS integer LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+ RETURN jsonb_array_length(unsubscribe_retention_candidate.plan(batch_size));
+END $$;
+CREATE FUNCTION unsubscribe_retention_candidate.run_batch(batch_size integer DEFAULT 100)
+RETURNS integer LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE private_plan jsonb;
+BEGIN
+ private_plan:=unsubscribe_retention_candidate.plan(batch_size);
+ RETURN unsubscribe_retention_candidate.apply_plan(private_plan);
+END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA unsubscribe_retention_candidate FROM PUBLIC,anon,authenticated,service_role;

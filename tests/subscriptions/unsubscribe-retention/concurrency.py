@@ -74,5 +74,22 @@ try:
  else:raise AssertionError('statement timeout did not occur')
 finally:os.environ['PGOPTIONS']=old
 assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')=='2'
-receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':7,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
+# Count-only operator and recovery gating with a hold newer than the snapshot.
+sql('DROP TRIGGER slow_delete ON private.communication_email_unsubscribe_tests')
+plan=seed()
+assert sql('SELECT unsubscribe_retention_candidate.preview_batch()')=='1'
+assert sql('SELECT unsubscribe_retention_candidate.run_batch()')=='1'
+sql("UPDATE unsubscribe_retention_candidate.controls SET restore_ready=false")
+sql("INSERT INTO private.communication_email_unsubscribe_tests SELECT * FROM jsonb_populate_recordset(NULL::private.communication_email_unsubscribe_tests,$plan$"+plan+"$plan$::jsonb)")
+sql(f"INSERT INTO unsubscribe_retention_candidate.holds VALUES('{actor}','current-authority',now()-interval '1 day',null)")
+try:sql('SELECT unsubscribe_retention_candidate.run_batch()')
+except RuntimeError as e:assert 'retention_activation_blocked' in str(e)
+else:raise AssertionError('recovery gate bypassed')
+sql('UPDATE unsubscribe_retention_candidate.controls SET restore_ready=true')
+assert sql('SELECT unsubscribe_retention_candidate.run_batch()')=='0'
+assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')=='1'
+# Synthetic release is explicit; a past review date alone never releases the hold.
+sql('UPDATE unsubscribe_retention_candidate.holds SET released_at=now()')
+assert sql('SELECT unsubscribe_retention_candidate.run_batch()')=='1'
+receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':8,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
 pathlib.Path('retention-concurrency-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
