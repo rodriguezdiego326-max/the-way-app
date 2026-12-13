@@ -59,6 +59,7 @@
     "tests/subscriptions/staging-export-former-household-device.test.mjs",
     "scripts/test-staging-former-household-export-file.mjs",
     "tests/subscriptions/local-drafts/privacy.test.mjs",
-    "tests/subscriptions/transcription-cleanup/cleanup.test.mjs"
+    "tests/subscriptions/transcription-cleanup/cleanup.test.mjs",
+    "tests/subscriptions/transcription-cleanup/job-race.test.mjs"
   ]
 }

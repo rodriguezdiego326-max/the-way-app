@@ -7,3 +7,7 @@ The existing cleanup requested only the default first page of Storage objects. I
 Seven tests execute the actual TypeScript helper: 1,005 objects; empty/exact-page boundaries; invalid scopes; malformed/unsafe names; partial removal and listing failures; no-progress detection; resource bound. Typecheck and focused lint are tracked separately in the execution record.
 
 Caller ownership and server RLS remain existing controls; UUID validation is not authorization. This helper does not establish active-job leases, concurrent-writer exclusion, account-switch identity binding, crash recovery, provider disposal, native orphan cleanup or backups. The existing caller catches cleanup failures and may leave objects for later cleanup. No real objects were listed or deleted. Further hosted synthetic verification and a complete job lifecycle review are required before claiming the temporary-store scope closed.
+
+## Replacement-job protection
+
+Cleanup now matches both recording_id and current_job_id before deleting a transcript job row. A late cancel/finalization from an older job therefore cannot delete the replacement row for the same recording. Two tests execute the actual cancel path with a stateful query adapter and verify both stale-job preservation and current-job removal. All nine focused cleanup tests, typecheck and focused lint passed locally. The new cases are included in the release suite. This does not establish a cross-device active-upload lease or close the account-switch/retry/hosted-storage/native gates.
