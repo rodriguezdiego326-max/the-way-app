@@ -8,7 +8,8 @@ async function fixture(run){const db=new PGlite();try{
  await db.exec(`${await sql('fixture.sql')}
  ${await sql('communication_branded_owner_unsubscribe.sql')};
  ${await sql('communication_email_test_unsubscribe.sql')};
- ${await sql('candidate.sql')}`);
+ ${await sql('candidate.sql')}
+ ${await sql('operator.sql')}`);
  const seed=async(n,age=91)=>{await db.query('INSERT INTO auth.users VALUES($1)',[id(n)]);await db.query(`INSERT INTO private.communication_email_unsubscribe_tests VALUES($1,$2,$3,now()-($4+1)*interval '24 hours',now()-$4*interval '24 hours',null)`,[id(n),n.toString(16).padStart(64,'0'),id(900),age]);};
  const plan=async()=> (await db.query('SELECT unsubscribe_retention_candidate.plan() p')).rows[0].p;
  const apply=async p=>(await db.query('SELECT unsubscribe_retention_candidate.apply_plan($1::jsonb) n',[JSON.stringify(p)])).rows[0].n;
@@ -132,4 +133,29 @@ test('logical recovery refuses execution until gate opens and preserves a newer 
  await db.exec('UPDATE unsubscribe_retention_candidate.controls SET restore_ready=true');
  assert.equal((await db.query('SELECT unsubscribe_retention_candidate.run_batch() n')).rows[0].n,1);
  assert.deepEqual((await db.query('SELECT profile_id FROM private.communication_email_unsubscribe_tests')).rows,[{profile_id:id(1)}]);
+}));
+
+
+test('execute-only operator cannot inspect plans, change gates, release holds or mutate consent',()=>fixture(async({db,seed,enable})=>{
+ await seed(1);
+ const asOperator=fn=>db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE retention_operator');return fn(tx);});
+ assert.deepEqual((await asOperator(tx=>tx.query('SELECT retention_operator_api.preview_batch() n'))).rows,[{n:1}]);
+ await assert.rejects(asOperator(tx=>tx.exec('SELECT retention_operator_api.run_batch()')),/retention_activation_blocked/);
+ for(const q of [
+  'SELECT unsubscribe_retention_candidate.plan()',
+  'SELECT * FROM private.communication_email_unsubscribe_tests',
+  'UPDATE unsubscribe_retention_candidate.controls SET enabled=true,restore_ready=true',
+  'UPDATE unsubscribe_retention_candidate.holds SET released_at=now()',
+  'DELETE FROM private.communication_preferences',
+  'CREATE FUNCTION retention_operator_api.inject() RETURNS int LANGUAGE sql AS $$SELECT 1$$'
+ ])await assert.rejects(asOperator(tx=>tx.exec(q)),/permission denied|must be|not permitted/);
+ await enable();assert.deepEqual((await asOperator(tx=>tx.query('SELECT retention_operator_api.run_batch() n'))).rows,[{n:1}]);
+ for(const role of ['anon','authenticated','service_role'])await assert.rejects(db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE '+role);await tx.exec('SELECT retention_operator_api.preview_batch()');}),/permission denied/);
+}));
+test('operator fixed search path ignores caller objects and cannot bypass bounded deadlines',()=>fixture(async({db,seed,enable})=>{
+ await seed(1);await enable();
+ await db.exec("CREATE SCHEMA attacker;CREATE FUNCTION attacker.preview_batch(integer) RETURNS integer LANGUAGE sql AS $$SELECT 999$$;SET search_path=attacker,public;SET statement_timeout=0");
+ await assert.rejects(db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE retention_operator');await tx.exec('SELECT retention_operator_api.run_batch()');}),/retention_deadline_required/);
+ await db.exec("SET statement_timeout='30s'");
+ assert.equal((await db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE retention_operator');return tx.query('SELECT retention_operator_api.preview_batch() n');})).rows[0].n,1);
 }));

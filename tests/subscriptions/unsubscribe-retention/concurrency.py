@@ -8,7 +8,7 @@ def sql(q):
  if r.returncode: raise RuntimeError(r.stderr)
  return r.stdout.strip()
 def file(name): sql((root/name).read_text()+';')
-for n in ['fixture.sql','communication_branded_owner_unsubscribe.sql','communication_email_test_unsubscribe.sql','candidate.sql']: file(n)
+for n in ['fixture.sql','communication_branded_owner_unsubscribe.sql','communication_email_test_unsubscribe.sql','candidate.sql','operator.sql']: file(n)
 actor='00000000-0000-4000-8000-000000000001'; gen='00000000-0000-4000-8000-000000000900'
 sql(f"INSERT INTO auth.users VALUES('{actor}');UPDATE unsubscribe_retention_candidate.controls SET enabled=true,restore_ready=true")
 def seed():
@@ -91,5 +91,18 @@ assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')
 # Synthetic release is explicit; a past review date alone never releases the hold.
 sql('UPDATE unsubscribe_retention_candidate.holds SET released_at=now()')
 assert sql('SELECT unsubscribe_retention_candidate.run_batch()')=='1'
-receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':8,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
+# A separate session identity receives only the two count-only entry points.
+plan=seed()
+assert sql('SET SESSION AUTHORIZATION retention_operator;SELECT retention_operator_api.preview_batch()').endswith('1')
+for q in ['SELECT unsubscribe_retention_candidate.plan()',
+          'SELECT * FROM private.communication_email_unsubscribe_tests',
+          'UPDATE unsubscribe_retention_candidate.controls SET enabled=true',
+          'UPDATE unsubscribe_retention_candidate.holds SET released_at=now()',
+          'DELETE FROM private.communication_preferences',
+          'SET ROLE postgres']:
+ try:sql('SET SESSION AUTHORIZATION retention_operator;'+q)
+ except RuntimeError as e:assert 'permission denied' in str(e)
+ else:raise AssertionError('operator access boundary bypassed')
+assert sql('SET SESSION AUTHORIZATION retention_operator;SELECT retention_operator_api.run_batch()').endswith('1')
+receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':9,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
 pathlib.Path('retention-concurrency-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
