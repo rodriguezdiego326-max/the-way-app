@@ -335,17 +335,17 @@ async function failJob(job: TranscriptionJob, userId: string, failureCode: strin
 
 export async function cancelTranscriptionJob(job: TranscriptionJob) {
   job.cancelled = true;
-  let cancellationRequested = false;
+  let cancellationSettled = false;
   try {
-    await sermonRecorderNative.cancelTranscriptionUploads({ jobId: job.jobId });
-    cancellationRequested = true;
+    const result = await sermonRecorderNative.cancelTranscriptionUploads({ jobId: job.jobId });
+    cancellationSettled = result?.settled === true;
   } catch (cause) {
     console.warn('Native transcription uploads could not be cancelled', cause);
   }
   try {
     const { data } = await supabase.auth.getSession();
     const userId = data.session?.user.id;
-    if (cancellationRequested && job.ownerId && userId === job.ownerId) {
+    if (cancellationSettled && job.ownerId && userId === job.ownerId) {
       try {
         await removeCloudAudio(job.ownerId, job.jobId);
       } catch (cause) {
@@ -354,7 +354,7 @@ export async function cancelTranscriptionJob(job: TranscriptionJob) {
       await deleteServerRows(job);
     }
   } finally {
-    await removeLocalParts(job);
+    if (cancellationSettled) await removeLocalParts(job);
   }
 }
 

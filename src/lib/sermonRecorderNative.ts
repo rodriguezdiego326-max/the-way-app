@@ -39,7 +39,7 @@ export interface SermonRecorderPlugin {
   prepareTranscriptionParts(options: { fileName: string }): Promise<PreparedTranscriptionParts>;
   cleanupTranscriptionParts(options: { token: string }): Promise<void>;
   uploadTranscriptionPart(options: TranscriptionPartUploadOptions): Promise<TranscriptionPartUploadResult>;
-  cancelTranscriptionUploads(options: { jobId: string }): Promise<{ cancelledCount: number }>;
+  cancelTranscriptionUploads(options: { jobId: string }): Promise<{ settled: boolean }>;
 }
 
 export interface TranscriptionAudioPart {

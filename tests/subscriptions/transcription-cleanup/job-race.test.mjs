@@ -14,7 +14,7 @@ function fixture(current){
   if(name==='@/lib/transcriptionCleanupRetry')return{queueTerminalAudioCleanup:()=>{},retryTerminalAudioCleanup:async()=>{}};
   if(name==='@/lib/supabase')return{supabase};
   if(name==='@/lib/transcriptionTempCleanup')return{removeTemporaryCloudAudio:async()=>{}};
-  if(name==='@/lib/sermonRecorderNative')return{sermonRecorderNative:{cancelTranscriptionUploads:async()=>{}}};
+  if(name==='@/lib/sermonRecorderNative')return{sermonRecorderNative:{cancelTranscriptionUploads:async()=>({settled:true})}};
   if(name==='@/lib/sermonRecordingStore')return{};
   throw Error('Unexpected import '+name);
  };

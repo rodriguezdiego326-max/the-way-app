@@ -6,11 +6,11 @@ import {randomUUID} from 'node:crypto';
 import ts from 'typescript';
 const source=ts.transpileModule(readFileSync('src/lib/sermonTranscription.ts','utf8').replaceAll('import.meta.env','({})'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function fixture(){
- let account='A';let switchDuringPrepare=false;let cancelFails=false;
+ let account='A';let switchDuringPrepare=false;let cancelFails=false;let cancelReply={settled:true};
  const calls={queued:0,state:0,deletes:0,uploads:0,cloud:[],localCleanup:0,localSave:0,functions:0};
  const query=()=>{const q={eq:()=>q,then:resolve=>Promise.resolve(resolve({error:null}))};return q;};
  const supabase={auth:{getSession:async()=>({data:{session:account?{user:{id:account},access_token:'synthetic'}:null}})},storage:{from:()=>({})},from:()=>({upsert:async()=>{calls.state++;return{error:null};},delete:()=>{calls.deletes++;return query();}}),functions:{invoke:async()=>{calls.functions++;return{data:{partIndex:0,text:'Synthetic transcript'},error:null};}}};
- const native={cancelTranscriptionUploads:async()=>{if(cancelFails)throw Error("native cancellation failed");},cleanupTranscriptionParts:async()=>{calls.localCleanup++;},prepareTranscriptionParts:async()=>{if(switchDuringPrepare)account='B';return{token:'synthetic-local-token',parts:[{}]};},uploadTranscriptionPart:async()=>{calls.uploads++;return{success:true};}};
+ const native={cancelTranscriptionUploads:async()=>{if(cancelFails)throw Error("native cancellation failed");return cancelReply;},cleanupTranscriptionParts:async()=>{calls.localCleanup++;},prepareTranscriptionParts:async()=>{if(switchDuringPrepare)account='B';return{token:'synthetic-local-token',parts:[{}]};},uploadTranscriptionPart:async()=>{calls.uploads++;return{success:true};}};
  const exports={};const require=name=>{
   if(name==='@/lib/transcriptionCleanupRetry')return{queueTerminalAudioCleanup:()=>{calls.queued++;},retryTerminalAudioCleanup:async user=>{calls.cloud.push({user});}};
   if(name==='@/lib/supabase')return{supabase};
@@ -21,11 +21,13 @@ function fixture(){
  };
  vm.runInNewContext(source,{exports,require,crypto:{randomUUID},console:{warn:()=>{}},Error,Response,setTimeout});
  const job=exports.createTranscriptionJob('recording');
- return{job,calls,failCancel:()=>{cancelFails=true;},account:v=>{account=v;},switchOnPrepare:()=>{switchDuringPrepare=true;},run:()=>exports.runTranscriptionJob(job,'synthetic.m4a',()=>{}),cancel:()=>exports.cancelTranscriptionJob(job)};
+ return{job,calls,cancelReply:v=>{cancelReply=v;},failCancel:()=>{cancelFails=true;},account:v=>{account=v;},switchOnPrepare:()=>{switchDuringPrepare=true;},run:()=>exports.runTranscriptionJob(job,'synthetic.m4a',()=>{}),cancel:()=>exports.cancelTranscriptionJob(job)};
 }
 test('retry under a different account cannot rebind or touch remote state',async()=>{const f=fixture();f.job.ownerId='A';f.account('B');await assert.rejects(f.run(),/sign in again/);assert.equal(f.job.ownerId,'A');assert.equal(f.calls.state,0);assert.equal(f.calls.uploads,0);assert.equal(f.calls.deletes,0);assert.equal(f.calls.cloud.length,0);});
 test('cancel after account switch or sign-out cleans local parts without touching cloud or server rows',async()=>{for(const account of ['B',null]){const f=fixture();f.job.ownerId='A';f.job.token='synthetic-local-token';f.account(account);await f.cancel();assert.equal(f.calls.localCleanup,1);assert.equal(f.calls.cloud.length,0);assert.equal(f.calls.deletes,0);}});
 test('account switch during native preparation stops before upload and failure-state writes',async()=>{const f=fixture();f.switchOnPrepare();await assert.rejects(f.run(),/sign in again/);assert.equal(f.job.ownerId,'A');assert.equal(f.calls.state,1);assert.equal(f.calls.uploads,0);assert.equal(f.calls.functions,0);assert.equal(f.calls.localSave,0);assert.equal(f.calls.cloud.length,0);});
 test('same-account job completes normally with owner-scoped cleanup',async()=>{const f=fixture();const result=await f.run();assert.equal(result.text,'Synthetic transcript');assert.equal(f.job.ownerId,'A');assert.equal(f.calls.uploads,1);assert.equal(f.calls.functions,1);assert.equal(f.calls.localSave,1);assert.equal(f.calls.localCleanup,1);assert.equal(f.calls.cloud[0].user,'A');assert.equal(f.calls.deletes,2);});
 
-test('failed native cancellation does not enqueue or remotely delete a possibly active job',async()=>{const f=fixture();f.job.ownerId='A';f.job.token='synthetic-local-token';f.failCancel();await f.cancel();assert.equal(f.calls.queued,0);assert.equal(f.calls.cloud.length,0);assert.equal(f.calls.deletes,0);assert.equal(f.calls.localCleanup,1);});
+test('failed native cancellation does not enqueue or remotely delete a possibly active job',async()=>{const f=fixture();f.job.ownerId='A';f.job.token='synthetic-local-token';f.failCancel();await f.cancel();assert.equal(f.calls.queued,0);assert.equal(f.calls.cloud.length,0);assert.equal(f.calls.deletes,0);assert.equal(f.calls.localCleanup,0);});
+
+test('legacy, malformed and explicitly unsettled cancellation responses cannot clean local or remote parts',async()=>{for(const reply of [undefined,{}, {cancelledCount:1},{settled:false},{settled:'true'}]){const f=fixture();f.job.ownerId='A';f.job.token='synthetic-local-token';f.cancelReply(reply);await f.cancel();assert.equal(f.calls.cloud.length,0);assert.equal(f.calls.deletes,0);assert.equal(f.calls.localCleanup,0);}});

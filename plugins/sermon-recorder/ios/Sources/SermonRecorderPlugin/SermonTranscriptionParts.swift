@@ -104,9 +104,15 @@ extension SermonRecorderPlugin {
             call.reject("Transcription could not be cancelled. Please try again.", "invalid_job")
             return
         }
-        let tasks = transcriptionUploads.takeAll(jobId: jobId)
-        tasks.forEach { $0.cancel() }
-        call.resolve(["cancelledCount": tasks.count])
+        transcriptionUploads.cancel(jobId: jobId) { settled in
+            DispatchQueue.main.async {
+                if settled {
+                    call.resolve(["settled": true])
+                } else {
+                    call.reject("Uploads have not finished stopping. Please try again.", "cancellation_unsettled")
+                }
+            }
+        }
     }
 
     @objc func uploadTranscriptionPart(_ call: CAPPluginCall) {
@@ -134,7 +140,7 @@ extension SermonRecorderPlugin {
         let registry = transcriptionUploads
         let uploadKey = UUID()
         let task = URLSession.shared.uploadTask(with: request, fromFile: file) { _, response, error in
-            registry.remove(key: uploadKey, jobId: jobId)
+            guard registry.remove(key: uploadKey, jobId: jobId) else { return }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             let wasCancelled = (error as? URLError)?.code == .cancelled
             DispatchQueue.main.async {
@@ -149,8 +155,9 @@ extension SermonRecorderPlugin {
                 call.resolve(["success": true, "httpStatus": status, "uploadedBytes": size])
             }
         }
-        registry.register(task, key: uploadKey, jobId: jobId)
-        task.resume()
+        if !registry.registerAndStart(task, key: uploadKey, jobId: jobId) {
+            call.reject("This upload was cancelled.", "upload_cancelled")
+        }
     }
 
     static func transcriptionPartFile(token: String, index: Int) -> URL? {

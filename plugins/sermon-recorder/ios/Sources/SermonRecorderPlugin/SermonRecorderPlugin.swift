@@ -53,7 +53,7 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
 
     deinit {
         NotificationCenter.default.removeObserver(self)
-        transcriptionUploads.takeEverything().forEach { $0.cancel() }
+        transcriptionUploads.cancelEverything()
     }
 
     @objc private func handleAudioInterruption(_ notification: Notification) {
