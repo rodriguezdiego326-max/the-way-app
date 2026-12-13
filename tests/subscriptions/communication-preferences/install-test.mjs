@@ -32,3 +32,23 @@ test('additive install produces exact fixtures, scoped grants and denies repeat 
  assert.equal((await db.query("SELECT has_function_privilege('authenticated','public.export_my_communication_preferences_v1()','EXECUTE') AS allowed")).rows[0].allowed,true);
  await assert.rejects(db.transaction(tx=>tx.exec(settings+additiveBody())),/preference_install_collision/);
 }));
+
+test('independent verifier accepts installed state and rejects row, privilege, function and schema drift',()=>fixture(async db=>{
+ const {retainedQuery,verificationSql}=await import('./verify.mjs');
+ const {readFile}=await import('node:fs/promises');
+ const inventory=JSON.parse(await readFile(new URL('../evidence/A17-INTEGRATION-INVENTORY-2026-12-13.json',import.meta.url),'utf8'));
+ await db.exec('CREATE SCHEMA private; CREATE TABLE auth.refresh_tokens(id integer);');
+ for(const t of inventory.stagingCatalog) await db.exec(`CREATE TABLE ${t.schema_name}.${t.relation}(id uuid)`);
+ const before=(await db.query(retainedQuery)).rows[0].retained_state;
+ await db.transaction(tx=>tx.exec(settings+additiveBody()));
+ const verify=verificationSql(before).replace(/^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n/,'').replace(/COMMIT;$/,'');
+ await db.exec(verify);
+ for(const [mutation,error] of [
+ ["UPDATE private.communication_preferences SET opted_in=NOT opted_in",'preference_fixture_changed'],
+ ["GRANT SELECT ON private.communication_preferences TO authenticated",'preference_permissions_changed'],
+ ["ALTER FUNCTION public.export_my_communication_preferences_v1() SECURITY DEFINER",'preference_function_changed'],
+ ["ALTER TABLE private.communication_preferences ADD COLUMN secret text",'preference_schema_changed'],
+ ["INSERT INTO public.profiles VALUES(gen_random_uuid())",'retained_v7_changed']
+ ]) await assert.rejects(db.transaction(async tx=>{await tx.exec(mutation);await tx.exec(verify);}),new RegExp(error));
+ await db.exec(verify);
+}));

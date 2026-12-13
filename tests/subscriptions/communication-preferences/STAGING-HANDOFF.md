@@ -29,3 +29,5 @@ Eight tests passed: five projection groups plus three preparation/installation g
 5. Only after hosted qualification integrate the category into the full collector and qualify app/native delivery. Build 312 remains unchanged until a separately qualified candidate is ready.
 
 No permission request is pending. Remaining work is implementation and verification of the runner and independent post-install verifier. No full A-17, new category, release or physical-device pass is claimed.
+
+Update: runner.mjs and verify.mjs now implement the client core and independent post-install checks. RUNNER-VERIFIER.md records 13 passing offline groups and the read-only retained-state capture. Protected workflow entry-point integration is still required; the packet remains unapplied.

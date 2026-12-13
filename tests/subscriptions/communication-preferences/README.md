@@ -31,3 +31,5 @@ Prepare a staging-only installation and test plan bound to axlfbhiedcrefyffmfvs,
 All 69 prior subject-response candidates remain open at hosted/delivery scope, plus the additional owner onboarding request relation, four contributor cases, six provider/storage scopes and 15 retention decisions. This implementation advances one candidate offline and does not close it.
 
 Staging preparation now exists in prepare.mjs, install-manifest.json and STAGING-HANDOFF.md. Eight combined offline tests pass and the real v7 baseline was verified read-only. The packet remains unapplied; the dedicated authenticated runner and independent post-install verifier are next.
+
+Runner/verifier milestone: 13 offline test groups pass, including 16 synthetic client checks within one test. Read RUNNER-VERIFIER.md for the configuration trust boundary and remaining protected-workflow integration. No genuine hosted Auth result is claimed.
