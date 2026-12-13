@@ -1,6 +1,6 @@
 # V7 former-household hosted validation
 
-The packet is **installed and independently verified** only on **SOLAPATH Staging V2** (`axlfbhiedcrefyffmfvs`). Installation and genuine-client execution are distinct steps; this handoff is not a passing client receipt.
+The packet is **installed and independently verified** only on **SOLAPATH Staging V2** (`axlfbhiedcrefyffmfvs`). [Run 115 subsequently passed all 29 genuine-client checks and independent post-run verification](HOSTED-QUALIFICATION.md). This handoff preserves the installation and runner design; the linked qualification contains the completed result.
 
 Installed source: `5fe3ddf458c36acec4777f1331cd9c6069b7ba30`. Migration: `a17_former_household_export_v7_and_expired_fixture`. The 736,663-byte packet has SHA-256 `945777f0fc2227963c30c263a648da72656096922337b28d3475285dd1e65212`. Independent read-only verification passed at **4:09:54 a.m. Central on December 13** with three users, zero sessions/refresh rows/MFA, zero active administrators/adult eligibility and the same two inactive role rows. Security advisor findings are unchanged. The [client plan](../../evidence/A17-FORMER-HOUSEHOLD-CLIENT-PLAN-2026-12-13.json) pins the installed source, all fixture expectations and the reviewed runner inputs.
 

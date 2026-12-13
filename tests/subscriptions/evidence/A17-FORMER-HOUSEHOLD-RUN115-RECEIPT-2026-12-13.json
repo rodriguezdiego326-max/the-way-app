@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 7,
+  "kind": "a17_former_household_manual_ci",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "status": "client_checks_passed",
+  "sourceCommit": "6a09c2dd9becdd1d77fd4ce2f2f25e2e2b89f54d",
+  "runId": "49096898377",
+  "startedAtUtc": "2026-12-13T10:14:54.785Z",
+  "completedAtUtc": "2026-12-13T10:15:09.218Z",
+  "installationSha256": "9ce2e660ee3ed2dfcfbafe5791b3568b7e951232fc8402244707163b5ca4d531",
+  "code": null,
+  "cases": [
+    {
+      "name": "anonymous_former_household_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_issued_bearer",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_export_exact_69",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_v6_unchanged",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_former_household_over_1000",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_inactive_role_no_authority",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_private_former_household_schema_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_B_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_C_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_local_signout",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "A_revoked_bearer_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_issued_bearer",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_export_exact_69",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_v6_unchanged",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_inactive_role_no_authority",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_private_former_household_schema_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_A_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_C_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_local_signout",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "B_revoked_bearer_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_issued_bearer",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_export_exact_69",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_v6_unchanged",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_inactive_role_no_authority",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_private_former_household_schema_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_A_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_B_argument_denied",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_local_signout",
+      "pass": true,
+      "reason": "matched"
+    },
+    {
+      "name": "C_revoked_bearer_denied",
+      "pass": true,
+      "reason": "matched"
+    }
+  ],
+  "counts": {
+    "requests": 224,
+    "passwordSignins": 3,
+    "authReads": 24,
+    "tableReads": 166,
+    "localSignouts": 3,
+    "refreshRequests": 0,
+    "privilegedRequests": 0,
+    "pushRequests": 3,
+    "billingRequests": 3,
+    "communityRequests": 3,
+    "formerHouseholdRequests": 19
+  },
+  "genuineAuthEvidence": "provider_issued_and_auth_accepted",
+  "independentInventoryRequired": true,
+  "fullA17Pass": false,
+  "deviceQualified": false,
+  "productionReleaseReady": false
+}
