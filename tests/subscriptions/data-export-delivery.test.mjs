@@ -139,3 +139,17 @@ test('web object URL is revoked if link creation fails before download starts',a
  try{await assert.rejects(()=>deliverDataExport({},()=>{}));assert.equal(revoked.length,1);assert.deepEqual(state.calls,[]);}
  finally{URL.revokeObjectURL=revoke;}
 });
+
+// Real v8 collector output, exercised through the existing native delivery boundary.
+test('combined preference export serializes exactly, cancels, retries and clears cache',async()=>{
+ const {fixtureFor,CONFIG}=await import('./communication-preferences/app-fixture.mjs');
+ const f=fixtureFor();try{
+  await f.login();const value=await f.collect(CONFIG.actorIds.A);
+  state.share=()=>{throw Error('Share canceled');};
+  assert.equal(await deliverDataExport(value,()=>{}),'cancelled');assert.deepEqual(files(),[]);
+  state.share=null;assert.equal(await deliverDataExport(value,()=>{}),'completed');
+  const writes=state.calls.filter(([name])=>name==='write');assert.equal(writes.length,2);
+  for(const [,o] of writes)assert.deepEqual(JSON.parse(o.data),value);
+  assert.notEqual(writes[0][1].path,writes[1][1].path);assert.deepEqual(files(),[]);
+ }finally{await f.client.auth.signOut({scope:'local'});}
+});
