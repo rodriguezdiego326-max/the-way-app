@@ -159,3 +159,19 @@ test('operator fixed search path ignores caller objects and cannot bypass bounde
  await db.exec("SET statement_timeout='30s'");
  assert.equal((await db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE retention_operator');return tx.query('SELECT retention_operator_api.preview_batch() n');})).rows[0].n,1);
 }));
+
+
+test('recovery quarantine resets restored activation flags and keeps rows, holds and consent intact',()=>fixture(async({db,seed,enable})=>{
+ await seed(1);await enable();
+ await db.query("INSERT INTO unsubscribe_retention_candidate.holds VALUES($1,'current-authority',now()-interval '1 day',null)",[id(1)]);
+ await db.query("INSERT INTO private.communication_preferences VALUES($1,'email',false,now())",[id(1)]);
+ const state=async()=>(await db.query('SELECT to_jsonb(t) v FROM private.communication_email_unsubscribe_tests t UNION ALL SELECT to_jsonb(h) FROM unsubscribe_retention_candidate.holds h UNION ALL SELECT to_jsonb(p) FROM private.communication_preferences p')).rows;
+ const before=await state();
+ for(const malformed of ['', 'DELETE FROM unsubscribe_retention_candidate.controls','INSERT INTO unsubscribe_retention_candidate.controls VALUES(true,true)']){
+  if(malformed)await db.exec(malformed);
+  await db.exec(await sql('recovery-quarantine.sql'));
+  assert.deepEqual((await db.query('SELECT * FROM unsubscribe_retention_candidate.controls')).rows,[{enabled:false,restore_ready:false}]);
+  await assert.rejects(db.transaction(async tx=>{await tx.exec('SET LOCAL ROLE retention_operator');await tx.exec('SELECT retention_operator_api.run_batch()');}),/retention_activation_blocked/);
+  assert.deepEqual(await state(),before);
+ }
+}));

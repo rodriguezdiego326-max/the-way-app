@@ -104,5 +104,17 @@ for q in ['SELECT unsubscribe_retention_candidate.plan()',
  except RuntimeError as e:assert 'permission denied' in str(e)
  else:raise AssertionError('operator access boundary bypassed')
 assert sql('SET SESSION AUTHORIZATION retention_operator;SELECT retention_operator_api.run_batch()').endswith('1')
-receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':9,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
+# A restored enabled snapshot must be quarantined before operator access.
+plan=seed()
+sql(f"INSERT INTO unsubscribe_retention_candidate.holds VALUES('{actor}','retained-authority',now()-interval '1 day',null)")
+sql('INSERT INTO unsubscribe_retention_candidate.controls VALUES(true,true)')
+file('recovery-quarantine.sql')
+assert sql("SELECT count(*) FROM unsubscribe_retention_candidate.controls WHERE NOT enabled AND NOT restore_ready")=='1'
+assert sql('SELECT count(*) FROM unsubscribe_retention_candidate.controls')=='1'
+try:sql('SET SESSION AUTHORIZATION retention_operator;SELECT retention_operator_api.run_batch()')
+except RuntimeError as e:assert 'retention_activation_blocked' in str(e)
+else:raise AssertionError('restored activation survived quarantine')
+assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')=='1'
+assert sql('SELECT count(*) FROM unsubscribe_retention_candidate.holds WHERE released_at IS NULL')=='1'
+receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':10,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
 pathlib.Path('retention-concurrency-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
