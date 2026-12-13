@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "status": "BUILD312_OWNER_DELIVERY_RECEIPTS_VERIFIED",
+  "deliveryCommit": "1372a9f8d72ccdfdd3feb064f699717a009841db",
+  "deliveryRun": "6b1e7d0cdbc5e1154479a6c5",
+  "sourceCommit": "8a850ce83c7bde010fb92a16fc297e8fda48d100",
+  "buildNumber": 312,
+  "appleBuildId": "6554ea0b-0438-4741-852c-f3038e65fc3f",
+  "archiveBytes": 2055,
+  "archiveSha256": "1cf2b03c398d19e50d4d4d37a7b1459e6ff06a349395fb1d9ff9c4883a9454c7",
+  "receiptHashes": {
+    "delivery": "c2adaf6eec62ea3a3968afe0308e2de3650eb2374d4c261ab642d6af1e5505d6",
+    "preflight": "c42285e0b689d141b0e8df8878eaafe818d7c3d6f0a25f6d92fbf437bc00a8c1",
+    "progress": "cd6dcaccbbd6d6ceae5cfafd0f2dc66bd7579eef436c92ffd664ea6d34e3be77"
+  },
+  "audienceMatched": true,
+  "oneAppleUpload": true,
+  "ownerAvailabilityVerified": true,
+  "completedAt": "2026-12-13T11:14:18.503Z",
+  "physicalDeviceQualified": false,
+  "releaseReady": false
+}
