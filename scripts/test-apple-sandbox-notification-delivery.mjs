@@ -27,10 +27,12 @@ export async function testDelivery(env,{makeClient=c=>new AppStoreServerAPIClien
    const attempts=Array.isArray(r?.sendAttempts)?r.sendAttempts:[];
    const result=attempts.at(-1)?.sendAttemptResult;
    if(outcomes.has(result)){
-    if(result!=='SUCCESS')return {status:'delivery_failed',environment:'Sandbox',result};
-    if(typeof r.signedPayload!=='string'||r.signedPayload.length>65536||! /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(r.signedPayload))return {status:'invalid_delivery_payload'};
+    const validPayload=typeof r.signedPayload==='string'&&r.signedPayload.length<=65536&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(r.signedPayload);
+    const correlation=validPayload?{receiptHash:createHash('sha256').update(r.signedPayload).digest('hex')}:{};
+    if(result!=='SUCCESS')return {status:'delivery_failed',environment:'Sandbox',result,...correlation};
+    if(!validPayload)return {status:'invalid_delivery_payload'};
     // A hash is used solely to correlate the independently verified private DB receipt.
-    return {status:'apple_reported_delivery',environment:'Sandbox',result,receiptHash:createHash('sha256').update(r.signedPayload).digest('hex')};
+    return {status:'apple_reported_delivery',environment:'Sandbox',result,...correlation};
    }
    if(result!=null)return {status:'unknown_delivery_result'};
   }catch(e){

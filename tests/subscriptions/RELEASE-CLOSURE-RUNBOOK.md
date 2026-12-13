@@ -1,5 +1,7 @@
 # SOLAPATH release closure runbook — 2026-12-09
 
+**December 12 update:** use the [four-area checkpoint](RELEASE-FOUR-AREAS-2026-12-12.md) for current status. Build 305 completes the bounded v4 cache milestone; the new billing export is offline only. Apple TEST delivery is verified fixed, while StoreKit and A-03 remain open. The scoped tar 8.0.2 override passes actual CLI extraction tests and the fresh audit is clean. Statements below about unresolved tar, unverified Apple attachments and the current installed build are historical, not requests to repeat completed work.
+
 Status: locked internal candidate. This runbook records required evidence; it does not authorize live migration, payment activation, external distribution, or expenditure. [RELEASE-GATES.md](RELEASE-GATES.md) is the current gate register.
 
 **Current checkpoint:** source 9f02905aa6150486e2f3b1a9fa34a1abca7763d6 passed its app/security and subscription workflows, produced signed internal 0.3.1 (281), and passed packaged-asset checks. Apple made it available in TestFlight; the owner confirms installation and 5A/5B/5C PASS. See [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md). The offline recovery milestone is closed. The build procedure below applies to future source changes; it is not a request to repeat the completed Build 281 workflow. Earlier Build 280 checks and conditional cases retain their recorded scope.

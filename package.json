@@ -50,6 +50,11 @@
     "react-dom": "^18.3.1",
     "sermon-recorder": "file:plugins/sermon-recorder"
   },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "8.0.2"
+    }
+  },
   "devDependencies": {
     "@apple/app-store-server-library": "3.1.0",
     "@capacitor/cli": "8.6.3",

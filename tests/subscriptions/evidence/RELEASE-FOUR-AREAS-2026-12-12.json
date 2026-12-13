@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "status": "DEVELOPMENT_CHECKPOINT_RELEASE_BLOCKED",
+  "recordedAtUtc": "2026-12-13T02:19:39.449833+00:00",
+  "reportDateCentral": "2026-12-12",
+  "repository": "rodriguezdiego326-max/the-way-app",
+  "branch": "codex/release-four-area-closure",
+  "baseCommit": "d822cffecd9bde0667925c0955d32b7684c30638",
+  "releaseReady": false,
+  "fullA17Pass": false,
+  "signedBuildStarted": false,
+  "productionMutated": false,
+  "validation": {
+    "runtime": "Node 22.24.0",
+    "manifest": "tests/subscriptions/release-closure/offline-suite.json",
+    "testFiles": 43,
+    "tests": 504,
+    "pass": 504,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "typecheck": "PASS",
+    "lint": {
+      "errors": 0,
+      "warnings": 7
+    },
+    "languageContract": "PASS",
+    "reviewedScriptureAssets": 134,
+    "webBuild": "PASS_WITH_LARGE_CHUNK_WARNING",
+    "completeRepositorySuite": false,
+    "logIdentities": {
+      "release-final-node22.tap": {
+        "sha256": "bae774104b3858fcc892fdde25446bf9246d5a30f48176d17a35ff657a674f48",
+        "bytes": 109318
+      },
+      "release-typecheck-final.log": {
+        "sha256": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a",
+        "bytes": 215
+      },
+      "release-lint-final.log": {
+        "sha256": "e538c2482504611943b38b1dcee7c22853df16525e0bf3a77c00d710d0df8b3b",
+        "bytes": 2343
+      },
+      "release-web-build.log": {
+        "sha256": "4c0527f4d1c83193d1419f8fc505cc9ec8deb8b40ee671a20a81e3f13f24fe7d",
+        "bytes": 16352
+      },
+      "release-language.log": {
+        "sha256": "f5465625dc9e8fd0c9dbccf1e21b3499a10f62458a92f9f917f6fe114365987d",
+        "bytes": 24
+      },
+      "release-scripture-assets.log": {
+        "sha256": "0ddd5f38b99033af57dce0ac88f1f239ba5e255785208c85453c0466866f1513",
+        "bytes": 107
+      }
+    }
+  },
+  "dependencyAudit": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "tar": "8.0.2",
+    "scopedOverride": "@capacitor/cli",
+    "outsideUpstreamTarRange": true,
+    "productionDependencyEntriesUnchanged": true,
+    "actualCliTemplateTests": 6,
+    "bundledTemplates": 5,
+    "nativeArtifactQualified": false
+  },
+  "a17": {
+    "installedBuild": 305,
+    "installedVersion": 4,
+    "installedCategories": 50,
+    "installedFields": 442,
+    "candidateVersion": 5,
+    "additionalCategories": 12,
+    "additionalFields": 46,
+    "candidateTotalCategories": 62,
+    "candidateTotalFields": 488,
+    "billingRelationsReviewed": 14,
+    "databaseTests": 25,
+    "collectorTests": 36,
+    "hostedApplied": false,
+    "appUiIntegrated": false,
+    "deviceQualified": false,
+    "currentV4UnexportedRelations": 103,
+    "retentionDecisionsOpen": 15,
+    "nonRelationalScopes": 6,
+    "automaticPurgeEnabled": false,
+    "installerManifest": {
+      "schemaVersion": 1,
+      "status": "OFFLINE_CANDIDATE_NOT_APPLIED",
+      "projectRef": "axlfbhiedcrefyffmfvs",
+      "purpose": "a17-billing-export-v1",
+      "sqlSha256": "2133470facc69788a55f14bbbce3a761bbb3b06cadf7b75c51227faedd7e31e4",
+      "projectionSha256": "bfc127592a7558cb401348ce8db64b62d21a2506d02e34f198bb388010294760",
+      "newTables": [],
+      "newFunctions": [
+        "public.export_my_billing_records_v1()"
+      ],
+      "candidateCategories": 12,
+      "candidateFields": 46,
+      "hostedApplied": false,
+      "collectorIntegrated": false,
+      "fullA17Pass": false,
+      "releaseReady": false
+    }
+  },
+  "a03": {
+    "supportCase": "SU-592932",
+    "state": "BLOCKED_EXPIRATION_ATTRIBUTION",
+    "sameBearerDenialPreviouslyVerified": true,
+    "expirationSpecificEdgeDiagnosticVerified": false,
+    "newExpiryWorkflowStarted": false
+  },
+  "apple": {
+    "notificationFeedback": "FB25926088",
+    "notificationResolution": "Investigation complete - Works as currently designed",
+    "storeKitFeedback": "FB25926960",
+    "storeKitResolution": "Open",
+    "storeKitAttachmentsVerified": [
+      "evidence ZIP",
+      "sysdiagnose"
+    ],
+    "newCaseOrMessageSent": false,
+    "newNotificationRequested": false,
+    "purchaseRestoreQualified": false,
+    "receiver": {
+      "version": 7,
+      "status": "ACTIVE",
+      "deployedAtUtc": "2026-12-11T20:17:33.339Z",
+      "sourceCommit": "027efb18a3574daa48ed0b2fcaecd33fa333ad27",
+      "bundleSha256": "54ef1cc90b806696d870d4096d130b05fbbe29fdcd9b70c6204488a17c4431b6",
+      "runtimeFilesByteIdentical": 7,
+      "runtimeFileIdentities": [
+        {
+          "path": "tests/subscriptions/hosted-sandbox/index.ts",
+          "sha256": "d9b66d7de22bbb28342075c8bf2ecfb4d8911642ed69440f13bb96e37361baec",
+          "liveExactMatch": true
+        },
+        {
+          "path": "tests/subscriptions/hosted-sandbox/apple-verifier.mjs",
+          "sha256": "e4bed14962ca514de6a2401c0fd29371f3ac6cb72b891a496af2698c07177a39",
+          "liveExactMatch": true
+        },
+        {
+          "path": "tests/subscriptions/hosted-sandbox/jwt-compat.ts",
+          "sha256": "ef0c5e5e33e54aecaf0af1a5c36948b0bb787be463b6c6147ef77317686801c3",
+          "liveExactMatch": true
+        },
+        {
+          "path": "tests/subscriptions/hosted-sandbox/crypto-compat.ts",
+          "sha256": "9e9edfe8f54ac20448a1344959f2ecabd0bf18bae75188071db6571590d8d08f",
+          "liveExactMatch": true
+        },
+        {
+          "path": "tests/subscriptions/hosted-sandbox/appleRoot.ts",
+          "sha256": "248aa046c7d22d0ec4f147234a6581080c5666dc0efa42d9fb60182a78101a1a",
+          "liveExactMatch": true
+        },
+        {
+          "path": "tests/subscriptions/hosted-sandbox/receiver.ts",
+          "sha256": "d4f5bb9a8a4546f8a76519d247289df05c414f8606fc79d607f8aa6d2e284b52",
+          "liveExactMatch": true
+        },
+        {
+          "path": "tests/subscriptions/hosted-sandbox/verifier-diagnostics.ts",
+          "sha256": "da312300f62e2cdd4f7adc819c116aa867715877fb83cbb0803e66908610e503",
+          "liveExactMatch": true
+        }
+      ],
+      "verifiedLogAtUtc": "2026-12-11T20:23:39.438Z",
+      "httpStatus": 200,
+      "reason": "receipt_stored",
+      "verified": true,
+      "matchingPrivateReceiptCount": 1,
+      "totalPrivateReceiptCount": 1,
+      "diagnosticOnly": true
+    }
+  },
+  "stagingSecurity": {
+    "projectRef": "axlfbhiedcrefyffmfvs",
+    "leakedPasswordProtection": "ENABLED",
+    "userAuthorized": true,
+    "savedDashboardStateVerified": true,
+    "warningRemovedInConnectedChecker": true,
+    "planUpgrade": false,
+    "criticalSecurityFindings": 0,
+    "remainingSecurityDefinerWarnings": 10
+  },
+  "recovery": {
+    "completedScheduledDatabaseBackupsUtc": [
+      "2026-12-12T06:08:50Z",
+      "2026-12-11T22:16:55Z"
+    ],
+    "storageObjectsIncluded": false,
+    "restorationPerformed": false,
+    "recoveryQualified": false,
+    "newPaidProjectCreated": false
+  },
+  "candidateSourceFiles": [
+    {
+      "path": ".github/workflows/release-four-areas-offline.yml",
+      "sha256": "3a21f9497b1a704b45a4a4d390cb0419f56aba4c37029d4920b6aad9bccfaaf3",
+      "bytes": 779
+    },
+    {
+      "path": "eslint.config.js",
+      "sha256": "86fcf7f51f291999cdee45b8e1dde95715315de47161d1dc96c10c3e80c7be81",
+      "bytes": 1321
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "1b69dc81675c41401f5f0c73464daee77f3e340fcecbfb4402b4d379a09592cd",
+      "bytes": 234825
+    },
+    {
+      "path": "package.json",
+      "sha256": "7f395842f42a4d7913951dfc2570d5828b594f96c848d15f5c053f737008264f",
+      "bytes": 3182
+    },
+    {
+      "path": "scripts/assemble-staging-billing-export.mjs",
+      "sha256": "775212eab946911ecbae4111aa7bfadc91d090ce0bd6065f44c4bd3053f03748",
+      "bytes": 4838
+    },
+    {
+      "path": "scripts/build-apple-edge-verifier.mjs",
+      "sha256": "f4766c9048642e01cfd5045068d3b1723e624dddb6ae89f1901eecdec5634b76",
+      "bytes": 2422
+    },
+    {
+      "path": "scripts/test-apple-sandbox-notification-delivery.mjs",
+      "sha256": "20cbafb1ed7a029cd308d313491d2a699fca00b94893219ca12ef0688bfcc203",
+      "bytes": 4146
+    },
+    {
+      "path": "scripts/test-apple-sandbox-notification-delivery.test.mjs",
+      "sha256": "23c522dff8345045b817c105c9ee55331a397d2cf2d0c7f25031f63d57ea3106",
+      "bytes": 8293
+    },
+    {
+      "path": "scripts/test-release-closure-offline.mjs",
+      "sha256": "e369b7702fefeae46ca538a876d0f548b40ba7fc424d84b38cfa2b1b82ac6582",
+      "bytes": 901
+    },
+    {
+      "path": "scripts/test-release-toolchain.mjs",
+      "sha256": "a8200a564e8dd3be03e255e0fa92eb246d12ec65cbb04097db306650640ef383",
+      "bytes": 1466
+    },
+    {
+      "path": "src/lib/dataExportBilling.ts",
+      "sha256": "4668369806d9c92316cd16914b4037d2bc450f0a6d2ac797bb53789ad95f1d2f",
+      "bytes": 8600
+    },
+    {
+      "path": "tests/subscriptions/billing-export.test.mjs",
+      "sha256": "51a939f6527c59d01ff767d22e70fa35ac8c4fd398acda4dae607b2c5b1c26cc",
+      "bytes": 9515
+    },
+    {
+      "path": "tests/subscriptions/data-export-billing.test.mjs",
+      "sha256": "e65a07693d6190b80155ff56cc0a5445bc6c4804c5bf213504bbaf773ddc49ad",
+      "bytes": 8443
+    },
+    {
+      "path": "tests/subscriptions/edge-verifier-compat.test.mjs",
+      "sha256": "a6d7f9d55bc9244c7231cd6e5b1c050a0dcc45490f9612a1cf4c9f8deb5a0f1e",
+      "bytes": 11558
+    },
+    {
+      "path": "tests/subscriptions/hosted-sandbox.test.mjs",
+      "sha256": "36fdba2ad5dd252f9c05b31f5b27d762bbb1ab133ce224e01eb2ff6a2b06ca62",
+      "bytes": 2768
+    },
+    {
+      "path": "tests/subscriptions/hosted-sandbox/apple-verifier.mjs",
+      "sha256": "e4bed14962ca514de6a2401c0fd29371f3ac6cb72b891a496af2698c07177a39",
+      "bytes": 22338
+    },
+    {
+      "path": "tests/subscriptions/hosted-sandbox/crypto-compat.ts",
+      "sha256": "9e9edfe8f54ac20448a1344959f2ecabd0bf18bae75188071db6571590d8d08f",
+      "bytes": 2528
+    },
+    {
+      "path": "tests/subscriptions/hosted-sandbox/index.ts",
+      "sha256": "d9b66d7de22bbb28342075c8bf2ecfb4d8911642ed69440f13bb96e37361baec",
+      "bytes": 2162
+    },
+    {
+      "path": "tests/subscriptions/hosted-sandbox/jwt-compat.ts",
+      "sha256": "ef0c5e5e33e54aecaf0af1a5c36948b0bb787be463b6c6147ef77317686801c3",
+      "bytes": 1351
+    },
+    {
+      "path": "tests/subscriptions/hosted-sandbox/receiver.ts",
+      "sha256": "d4f5bb9a8a4546f8a76519d247289df05c414f8606fc79d607f8aa6d2e284b52",
+      "bytes": 5458
+    },
+    {
+      "path": "tests/subscriptions/hosted-sandbox/verifier-diagnostics.ts",
+      "sha256": "da312300f62e2cdd4f7adc819c116aa867715877fb83cbb0803e66908610e503",
+      "bytes": 4149
+    },
+    {
+      "path": "tests/subscriptions/release-closure/offline-suite.json",
+      "sha256": "97731a2d176dd2b28c87363e74e0624cf2371fbb73291c6492d0330bee3039a0",
+      "bytes": 2515
+    },
+    {
+      "path": "tests/subscriptions/sandbox-test-receiver.test.mjs",
+      "sha256": "199c2a31178b0dc0edf8e1dc1e692afd6aada7dbdfacb7d31a9082d04b7a0d9a",
+      "bytes": 9206
+    },
+    {
+      "path": "tests/subscriptions/sandbox-test-receiver.ts",
+      "sha256": "d4f5bb9a8a4546f8a76519d247289df05c414f8606fc79d607f8aa6d2e284b52",
+      "bytes": 5458
+    },
+    {
+      "path": "tests/subscriptions/staging-export/billing/projection.mjs",
+      "sha256": "daff93c5bc4c3702ddbc9123dbe62a5782131801aba977a1a99b369731904a5e",
+      "bytes": 6639
+    },
+    {
+      "path": "tests/subscriptions/staging-export/billing/sql-fixture.mjs",
+      "sha256": "68fbb83e25f2253726c81d4a346b2064d4f604eedb4af3fba0ac40879e327e97",
+      "bytes": 4678
+    }
+  ]
+}

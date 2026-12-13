@@ -23,6 +23,15 @@ test('failed delivery cannot be reported as successful',async()=>{
  const result=await testDelivery(env,{makeClient:()=>({requestTestNotification:async()=>({testNotificationToken:'private-token'}),getTestNotificationStatus:async()=>({sendAttempts:[{sendAttemptResult:'TIMED_OUT'}]})})});
  assert.deepEqual(result,{status:'delivery_failed',environment:'Sandbox',result:'TIMED_OUT'});
 });
+test('failed Apple delivery includes only a bounded payload hash for rejection correlation',async()=>{
+ for(const signedPayload of [payload,undefined,'private-invalid-payload','a'.repeat(65537)+'.b.c']){
+  let sends=0;
+  const result=await testDelivery(env,{makeClient:()=>({requestTestNotification:async()=>{sends++;return {testNotificationToken:'private-token'};},getTestNotificationStatus:async()=>({sendAttempts:[{sendAttemptResult:'UNSUCCESSFUL_HTTP_RESPONSE_CODE'}],signedPayload})})});
+  assert.equal(sends,1);
+  assert.deepEqual(result,{status:'delivery_failed',environment:'Sandbox',result:'UNSUCCESSFUL_HTTP_RESPONSE_CODE',...(signedPayload===payload?{receiptHash:createHash('sha256').update(payload).digest('hex')}:{})});
+  assert.doesNotMatch(JSON.stringify(result),/private-|abc\.def\.ghi/);
+ }
+});
 test('no retry of notification POST and no secret disclosure on errors',async()=>{
  let count=0;
  const result=await testDelivery(env,{makeClient:()=>({requestTestNotification:async()=>{count++;throw {httpStatusCode:401,message:env.SOLAPATH_IAP_PRIVATE_KEY};}})});

@@ -1,5 +1,7 @@
 # Dependency audit — 2026-12-09
 
+**December 12 update:** the [four-area candidate](RELEASE-FOUR-AREAS-2026-12-12.md) resolves the development-only tar finding with a scoped `@capacitor/cli` override to tar 8.0.2. All production lock entries are unchanged. Six checks exercise the resolved package and actual CLI extraction of all five bundled templates under Node 22.24.0; the broader 504-test manifest, typecheck, lint and web build pass. The [fresh audit](evidence/DEPENDENCY-AUDIT-2026-12-12.json) reports zero findings at every severity. This tested override is outside the CLI's upstream tar 7 range and has no new signed/native artifact evidence. The December 9 results and file hashes below remain historical; they do not describe this changed lockfile.
+
 Status: the selected dependency files were included in the validated and signed Build 281; the owner reports its focused offline/reconnection retest PASS in [BUILD-281-VALIDATION.md](BUILD-281-VALIDATION.md). Their SHA-256 values still match this audit record. The development-only tar finding remains open. This update does not rerun the advisory audit, approve a release exception, or establish that any flagged package was exploited in the installed app.
 
 ## Evidence and result

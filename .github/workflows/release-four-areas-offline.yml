@@ -1,0 +1,28 @@
+name: Release areas offline checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/release-four-area-closure]
+permissions:
+  contents: read
+concurrency:
+  group: release-offline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=low
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: node scripts/test-language-contract.mjs
+      - run: node scripts/verify-scripture-assets.mjs
+      - run: node scripts/test-release-closure-offline.mjs
+      - run: npm run build:web

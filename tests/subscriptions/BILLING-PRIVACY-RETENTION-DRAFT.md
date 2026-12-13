@@ -1,6 +1,9 @@
 # Billing privacy and retention — candidate decision record
 Status: provisional; not a published privacy policy or approved deletion schedule.
 
+## Billing review update — December 12, 2026
+The [offline billing candidate](staging-export/billing/README.md) now documents all 14 billing relation dispositions and implements 12 requester projections with 46 fields. The [retention/deletion map](staging-export/billing/RETENTION-DELETION-MAP.md) records actual cascade and queue behavior, preserved ownership records and missing disposal decisions. Its v5 collector and guarded installer are not hosted or device-qualified. The installed v4 inventory and all 15 open retention decisions below remain unchanged; no period, approval or purge job is inferred from this implementation.
+
 ## Current coverage and decision register — December 12, 2026
 The [refreshed v4 review](A17-COVERAGE-AND-RETENTION.md) records **50 categories and 442 allowed top-level fields**, a catalog-only staging observation at **7:05 p.m. Central on December 12**, and 103 remaining relation-scope reviews. The historical v3 report keeps its original 48-category meaning. Retained Run 19 and Build 299 evidence cover the bounded v4 functional export. Build 305 completes two controlled physical-iPhone cache observations plus owner-confirmed diagnostic completion; see `A17-PHYSICAL-CACHE-VERIFICATION.md`. Integrity and source checks recognize these separate receipts without claiming a new hosted/device run. That evidence does not approve a retention schedule, verify secure erasure or establish provider/backup disposal.
 

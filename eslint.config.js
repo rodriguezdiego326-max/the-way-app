@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'out'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
@@ -24,5 +24,16 @@ export default tseslint.config(
         { allowConstantExport: true },
       ],
     },
+  },
+  {
+    // Keep the deployed diagnostic snapshot byte-identical. The receiver's
+    // early error closure reads the hash before its later single assignment.
+    files: ['tests/subscriptions/sandbox-test-receiver.ts', 'tests/subscriptions/hosted-sandbox/receiver.ts'],
+    rules: { 'prefer-const': ['error', { ignoreReadBeforeAssign: true }] },
+  },
+  {
+    // Scoped adapter around dynamic methods of the pinned JavaScript Apple SDK.
+    files: ['tests/subscriptions/hosted-sandbox/verifier-diagnostics.ts'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
   }
 );
