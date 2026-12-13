@@ -1,0 +1,38 @@
+{
+  "implementationCommit": "79da7cc310724813acb6a406867a8a0905f0f630",
+  "qualificationCommit": "033e93b3bbabf35e2cf1a442efe7d2c954d9c81e",
+  "scope": "completed-job local retry metadata export and confirmed-account-deletion cleanup",
+  "newPrivacyTests": 5,
+  "deletionRecoveryUiTests": 8,
+  "localTypecheck": "passed",
+  "localFocusedLint": "passed",
+  "localWebBuild": "passed",
+  "initialRun": 49163608958,
+  "initialResult": {
+    "tests": 1045,
+    "passed": 1041,
+    "failed": 4,
+    "cause": "deletion UI fixture account IDs were not UUIDs"
+  },
+  "correctedRun": 49163799152,
+  "correctedStatus": "success",
+  "exportExtension": {
+    "key": "local_device_data",
+    "schema_version": 1,
+    "scope": "this_device_only",
+    "recordFields": [
+      "job_id"
+    ],
+    "hostedManifestChanged": false
+  },
+  "productionDeployed": false,
+  "signedBuild": false,
+  "deviceVerified": false,
+  "separateV9Merged": false,
+  "hostedDisposalQualified": false,
+  "correctedTests": 1045,
+  "correctedPassed": 1045,
+  "correctedFailed": 0,
+  "dependencyVulnerabilities": 0,
+  "releaseChecks": "typecheck, lint, language/scripture, offline suite and web build passed"
+}
