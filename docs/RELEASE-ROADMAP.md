@@ -13,6 +13,7 @@ Updated December 13, 2026 (Central). Continue authorized work without milestone 
 | Native v8 packaging and cache | In progress | Run 14 compiled; cache preflight found stale v7 assertion. Corrected and regression-covered; rerun pending |
 | Signed v8 package | Blocked by signing UI | Codemagic branch loader errors after one reload/retry; no signing job submitted |
 | Owner-only v8 TestFlight | Pending verified package | Existing one-person owner group only; no public release |
+| Local draft privacy | Source candidate verified | Sensitive prefixes removed; account/visibility sweep; six tests, typecheck, lint and build pass; hosted offline suite next |
 | v8 physical iPhone | Pending owner device | Focused exports/cancel/retry/cleanup after installation |
 
 ## Remaining main areas
@@ -41,3 +42,7 @@ These are practical work sections, not a fixed test/build count or completion pe
 ## Source and approval boundaries
 
 Production changes, public release and unresolved policy decisions are not implied by staging evidence. Existing staging-only build/distribution scope is retained. Credentials stay in protected workers; sanitized evidence is committed. User device checks remain user-only. Keep dated updates here and detailed records in the coverage/release checkpoints.
+
+## Independent draft-privacy work
+
+Branch `codex/a17-draft-privacy`: commits 8744b3b and 932cdef prevent sensitive draft content writes and sweep dormant own-account entries at launch/account switch/visible resume. Six focused tests pass; TypeScript, focused lint and web build pass. Server, signed app and phone are unchanged. The existing helper has development-screen callers only; do not infer a prior production disclosure. Full local-storage export, secure-storage/backup evidence and phone lifecycle qualification remain open.

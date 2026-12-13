@@ -57,6 +57,7 @@
     "tests/subscriptions/data-export-former-household.test.mjs",
     "scripts/test-staging-former-household-hosted.mjs",
     "tests/subscriptions/staging-export-former-household-device.test.mjs",
-    "scripts/test-staging-former-household-export-file.mjs"
+    "scripts/test-staging-former-household-export-file.mjs",
+    "tests/subscriptions/local-drafts/privacy.test.mjs"
   ]
 }
