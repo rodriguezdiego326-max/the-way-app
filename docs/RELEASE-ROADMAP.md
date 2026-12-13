@@ -68,3 +68,7 @@ Production changes, public release and unresolved policy decisions are not impli
 - Separate cleanup source d48ffb14c97877900f7ea294ccca0d00af8f1282 passed all 1,025 tests and every release step in Run 18 (49117044708). This includes the six draft tests and seven temporary-audio tests. No hosted audio deletion or deployment.
 - Native Run 16 (49116810180) passed all 14 filesystem/lifecycle cases at 13:50:40 UTC. Original receipts and verified archive digest are retained; see docs/staging-v9-native-qualification.md. Real native Filesystem, simulated Share callbacks; no signed/device qualification.
 - Next retention decision is scoped in docs/retained-unsubscribe-test-policy-proposal.md. Policy remains unapproved and no purge is enabled.
+
+## Approved retention period and isolated implementation — December 13, 2026
+
+Owner continuation accepts the proposed 90-day expiry/last-use period for retained unsubscribe-test detail. It does not close the broader communications retention scope or enable production deletion. A disabled private candidate now checks exact age, row identity, holds, branded-token overlap and batch atomicity. Nine local groups pass; a separate PostgreSQL concurrency/restore rehearsal is being run. Main-project access was function metadata only. Production and staging data remain unchanged.

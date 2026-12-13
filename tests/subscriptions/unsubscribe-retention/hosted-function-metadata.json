@@ -1,0 +1,26 @@
+[
+  {
+    "checked_at": "2026-12-13 19:08:19.121854+00",
+    "nspname": "public",
+    "proname": "communication_email_test_unsubscribe",
+    "args": "p_token text",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "proacl": "{postgres=X/postgres,service_role=X/postgres}",
+    "definitionSha256": "fff1ab67e80d8c5d0d1a722b81f3322f3f612dc0b7156f5115d61fd278555719"
+  },
+  {
+    "checked_at": "2026-12-13 19:08:19.123829+00",
+    "nspname": "private",
+    "proname": "communication_branded_owner_unsubscribe",
+    "args": "p_token text",
+    "prosecdef": true,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "proacl": "{postgres=X/postgres}",
+    "definitionSha256": "d1607fdf8ddec4fb1b51e5974729d5fbf14b7fb07ce203b6ada74c2ebf6c27f1"
+  }
+]

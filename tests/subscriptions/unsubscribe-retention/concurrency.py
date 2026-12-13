@@ -1,0 +1,46 @@
+"""Disposable CI PostgreSQL only. No network destinations except loopback."""
+import os, pathlib, subprocess, time, json
+root=pathlib.Path(__file__).parent
+assert os.environ.get('PGHOST')=='127.0.0.1' and os.environ.get('PGDATABASE')=='retention_test'
+def sql(q):
+ r=subprocess.run(['psql','-X','-A','-t','-v','ON_ERROR_STOP=1','-c',q],capture_output=True,text=True)
+ if r.returncode: raise RuntimeError(r.stderr)
+ return r.stdout.strip()
+def file(name): sql((root/name).read_text()+';')
+for n in ['fixture.sql','communication_branded_owner_unsubscribe.sql','communication_email_test_unsubscribe.sql','candidate.sql']: file(n)
+actor='00000000-0000-4000-8000-000000000001'; gen='00000000-0000-4000-8000-000000000900'
+sql(f"INSERT INTO auth.users VALUES('{actor}');UPDATE unsubscribe_retention_candidate.controls SET enabled=true,restore_ready=true")
+def seed():
+ sql(f"DELETE FROM private.communication_email_unsubscribe_tests;DELETE FROM unsubscribe_retention_candidate.holds;DELETE FROM private.communication_branded_owner_attempts;INSERT INTO private.communication_email_unsubscribe_tests VALUES('{actor}',repeat('a',64),'{gen}',now()-interval '100 days',now()-interval '91 days',null)")
+ return sql('SELECT unsubscribe_retention_candidate.plan()')
+def apply(plan):return sql("SELECT unsubscribe_retention_candidate.apply_plan($plan$"+plan+"$plan$::jsonb)")
+def race(change):
+ plan=seed()
+ env={**os.environ,'PGAPPNAME':'retention-writer'}
+ p=subprocess.Popen(['psql','-X','-A','-t','-v','ON_ERROR_STOP=1','-c',"BEGIN;"+change+";SELECT pg_sleep(2);COMMIT;"],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+ try:
+  end=time.monotonic()+10
+  while sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='retention-writer' AND wait_event='PgSleep'")!='1':
+   if p.poll() is not None or time.monotonic()>end:raise RuntimeError('writer did not reach synchronization point')
+   time.sleep(.05)
+  assert apply(plan)=='0'
+  out,err=p.communicate(timeout=10);assert p.returncode==0,err
+  assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')=='1'
+ finally:
+  if p.poll() is None:p.kill();p.communicate()
+race(f"UPDATE private.communication_email_unsubscribe_tests SET expires_at=now()+interval '1 day' WHERE profile_id='{actor}'")
+race(f"INSERT INTO unsubscribe_retention_candidate.holds VALUES('{actor}','reviewer',now()+interval '1 day',null)")
+race(f"INSERT INTO private.communication_branded_owner_attempts(id,owner_id,token_hash,generation) VALUES('{actor}','{actor}',repeat('a',64),'{gen}')")
+# A failed enclosing transaction restores the earlier deletes.
+plan=seed()
+try:sql("BEGIN;SELECT unsubscribe_retention_candidate.apply_plan($plan$"+plan+"$plan$::jsonb);SELECT 1/0;COMMIT;")
+except RuntimeError:pass
+else:raise AssertionError('injected rollback did not fail')
+assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')=='1'
+# Logical restore rehearsal: recovered rows remain unserved until current policy is reapplied.
+plan=seed();snapshot=sql('SELECT row_to_json(t) FROM private.communication_email_unsubscribe_tests t')
+assert apply(plan)=='1'
+sql("INSERT INTO private.communication_email_unsubscribe_tests SELECT * FROM json_populate_record(NULL::private.communication_email_unsubscribe_tests,$row$"+snapshot+"$row$::json)")
+assert apply(sql('SELECT unsubscribe_retention_candidate.plan()'))=='1'
+receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':5,'simultaneousWriters':3,'hostedProjectTouched':False,'physicalRestoreVerified':False,'productionActivation':False}
+pathlib.Path('retention-concurrency-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))
