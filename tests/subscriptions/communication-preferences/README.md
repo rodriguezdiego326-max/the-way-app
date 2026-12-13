@@ -1,5 +1,7 @@
 # A-17 communication preference export candidate
 
+Current: combined v8 hosted qualification passed Run 118. See [COMBINED-HOSTED-QUALIFICATION.md](COMBINED-HOSTED-QUALIFICATION.md). Signed/native/device qualification remains pending; earlier status notes below are historical.
+
 Full v8 app integration is implemented and tested offline; see [APP-INTEGRATION.md](APP-INTEGRATION.md). Combined hosted/native/device qualification remains pending.
 
 Current status: **bounded staging RPC qualified**. See [HOSTED-QUALIFICATION.md](HOSTED-QUALIFICATION.md), the original hosted receipt and independent postcheck record. The following sections preserve the earlier preparation/offline milestone.
