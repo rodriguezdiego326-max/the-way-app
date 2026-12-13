@@ -55,3 +55,9 @@ Production changes, public release and unresolved policy decisions are not impli
 - Standalone Run 119 (49115640607), source 261329c: all 16 offline and 16 genuine-client checks passed; original sanitized receipt retained. Independent 13:31:01 UTC postcheck confirmed zero sessions/refresh tokens and unchanged v8 baseline.
 - Full v9 integration: 72 categories / 528 allowed fields. 26 offline groups and 30 UI/delivery checks passed; full combined hosted run is next. Native source binding and a signed/device delivery remain open.
 - Keep signing v8 source and follow-on v9/draft candidates separately reviewable. Prefer one latest qualified owner-only build once signing is available; do not claim an installed v9 app.
+
+## Combined v9 qualification — December 13, 2026
+
+- Run 120 (49116285014), source 86669f1: all 26 offline groups and 19 hosted checks passed, including exact 72-category exports for A/B/C. Original receipt and archive digest retained. Independent 13:40:49 UTC postcheck passed with zero sessions/refresh tokens and preserved baseline.
+- v9 native preparation binds nine collector modules to the qualified source, validates 72 categories/528 allowed fields, and preserves the previously qualified cleanup code. 343 guarded tests, five packaging tests and typecheck passed locally. Hosted simulator and broad release checks are next.
+- Build 312 remains the installed phone-qualified app. Signing remains blocked by the observed Codemagic branch-loader failure; no further automatic retry this turn.

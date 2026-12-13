@@ -9,13 +9,13 @@ import {verifyAuditPayload,validateContext,verifyUnchangedCleanup,verifyToolchai
 
 test('CI context rejects wrong repository, event, ref, source, job and credential-bearing environments',()=>{
  const sha='a'.repeat(40),root=resolve('.');
- const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/a17-communication-preference-export',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
+ const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/a17-email-history-export',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
  validateContext(env,sha,root);
  for(const [key,value] of Object.entries({GITHUB_REPOSITORY:'other/repo',GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/heads/main',GITHUB_SHA:'b'.repeat(40),GITHUB_JOB:'other',GITHUB_WORKSPACE:'/different',SUPABASE_URL:'synthetic',CM_ENV:'synthetic',APP_STORE_CONNECT_KEY_IDENTIFIER:'synthetic',SOLAPATH_EXPORT_CONFIG_B64:'synthetic'})){
   assert.throws(()=>validateContext({...env,[key]:value},sha,root),key);
  }
 });
-test('cleanup and lifecycle match signed 296; dependency lock matches the qualified v8 source',()=>{
+test('cleanup and lifecycle match signed 296; dependency lock matches the qualified v9 source',()=>{
  assert.equal(verifyUnchangedCleanup().length,2);
  assert.throws(()=>verifyUnchangedCleanup(()=>Buffer.from('changed-source')));
  assert.equal(verifyToolchain().length,2);assert.throws(()=>verifyToolchain(()=>Buffer.from('changed-lock')));
@@ -39,12 +39,12 @@ test('bundled harness uses actual native Filesystem and unchanged cleanup with e
   const destination=join(root,'web'),manifest=await buildAuditWeb(destination);
   assert.equal(manifest.shareBoundary,'SIMULATED_CALLBACKS');
   verifyAuditPayload(manifest);
-  for(const mutate of [d=>d.export_manifest.schema_version=7,d=>delete d.export_manifest.table_counts.communication_preferences,d=>d.communication_preferences.pop()]){
+  for(const mutate of [d=>d.export_manifest.schema_version=8,d=>delete d.export_manifest.table_counts.communication_preferences,d=>d.communication_preferences.pop(),d=>d.communication_email_enrollments.pop()]){
    const changed=structuredClone(manifest);mutate(changed.exportPayload);
    changed.exportPayloadSha256=createHash('sha256').update(JSON.stringify(changed.exportPayload,null,2)).digest('hex');
    assert.throws(()=>verifyAuditPayload(changed));
   }
-  assert.equal(manifest.exportVersion,8);assert.equal(manifest.categories,70);assert.equal(manifest.allowedFields,523);
+  assert.equal(manifest.exportVersion,9);assert.equal(manifest.categories,72);assert.equal(manifest.allowedFields,528);
   assert.equal(manifest.formerHouseholdInvitations,1005);assert.equal(manifest.exportPayload.former_household_invitation_history.length,1005);
   assert.equal(manifest.communityCircles,1005);assert.equal(manifest.exportPayload.community_circles.length,1005);assert.equal(manifest.billingDailyUsage,1005);
   assert.equal(manifest.exportPayload.billing_daily_usage.length,1005);
@@ -74,7 +74,7 @@ test('workflow cannot sign, upload an app, obtain secrets, or target production'
  const workflow=yaml.load(readFileSync('.github/workflows/staging-export-cache.yml','utf8'));
  const verify=w=>{
   assert.deepEqual(w.permissions,{contents:'read'});assert.deepEqual(Object.keys(w.on),['push']);
-  assert.deepEqual(w.on.push.branches,['codex/a17-communication-preference-export']);
+  assert.deepEqual(w.on.push.branches,['codex/a17-email-history-export']);
   assert.deepEqual(Object.keys(w.jobs),['native-cache']);
   // Inspect executable jobs; watching codemagic.yaml is not a signing command.
   const execution=JSON.stringify(w.jobs);
