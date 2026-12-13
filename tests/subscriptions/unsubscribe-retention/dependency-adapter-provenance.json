@@ -1,0 +1,37 @@
+[
+  {
+    "file": "supabase/migrations/20261204064110_communication_center_draft_foundation.sql",
+    "object": "communication_drafts",
+    "sha256": "adbde29acdef2befd4b88f0fe8b59960cbce89d6f3b44abc366168e835d6ce79"
+  },
+  {
+    "file": "supabase/migrations/20261205211755_communication_branded_owner_email_pilot.sql",
+    "object": "communication_branded_owner_attempts",
+    "sha256": "2a564be97169666a641c6bca50a024a10a2eeedda74f4f8c8857130f45acadf9"
+  },
+  {
+    "file": "supabase/migrations/20261206042120_communication_build215_security.sql",
+    "object": "communication_audit_events",
+    "sha256": "c61feaa72bdb3e5f881460c0fd90743b882278067e1f99ca19afc7e8c9814232"
+  },
+  {
+    "file": "supabase/migrations/20261206042120_communication_build215_security.sql",
+    "object": "communication_owner_test_guard",
+    "sha256": "a3c6de76865aede50a9b198d2f367287bf3fca3a5229de662dfa4f260a1dbc68"
+  },
+  {
+    "file": "supabase/migrations/20261205151257_communication_email_consent_unsubscribe_foundation.sql",
+    "object": "communication_email_address_hash",
+    "sha256": "f3ae4b0c16e8917ead0f3d8eb4918c64b18af9ab4be8f799eec393f283556006"
+  },
+  {
+    "file": "supabase/migrations/20261205151257_communication_email_consent_unsubscribe_foundation.sql",
+    "object": "communication_email_eligible",
+    "sha256": "31d0116b1cbac0162c42a7c7b7996cb5d33d8a3b96a7b16f4682a86dfefcf025"
+  },
+  {
+    "file": "supabase/migrations/20261205151257_communication_email_consent_unsubscribe_foundation.sql",
+    "object": "communication_email_revoke_preference",
+    "sha256": "efb07bcd7bb8391a11a1073b9e9ed086dd9b233a8fb86a08f79d56754f0de815"
+  }
+]
