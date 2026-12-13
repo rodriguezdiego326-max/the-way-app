@@ -11,6 +11,7 @@ function fixture(current){
   const filters=[];const q={eq:(key,value)=>{filters.push([key,value]);return q;},then:resolve=>{rows[table]=rows[table].filter(row=>!filters.every(([key,value])=>row[key]===value));return Promise.resolve(resolve({error:null}));}};return q;
  }})};
  const exports={};const require=name=>{
+  if(name==='@/lib/transcriptionCleanupRetry')return{queueTerminalAudioCleanup:()=>{},retryTerminalAudioCleanup:async()=>{}};
   if(name==='@/lib/supabase')return{supabase};
   if(name==='@/lib/transcriptionTempCleanup')return{removeTemporaryCloudAudio:async()=>{}};
   if(name==='@/lib/sermonRecorderNative')return{sermonRecorderNative:{cancelTranscriptionUploads:async()=>{}}};

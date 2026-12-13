@@ -1,0 +1,16 @@
+{
+  "storage": "localStorage",
+  "keyPattern": "solapath.transcriptionCleanup.v1.<owner UUID>",
+  "value": "array of completed-job UUIDs",
+  "maximumEntriesPerAccount": 100,
+  "maximumJobsPerForegroundEvent": 10,
+  "containsAudioOrText": false,
+  "containsCredentials": false,
+  "automaticTTL": null,
+  "removal": "after successful owner-scoped cleanup and empty confirmation",
+  "exportIntegration": "pending",
+  "accountClosureIntegration": "pending",
+  "cancelledJobsIncluded": false,
+  "resumableFailedJobsIncluded": false,
+  "productionShipped": false
+}

@@ -1,0 +1,19 @@
+import { supabase } from '@/lib/supabase';
+import { rememberTerminalCleanup, retryTerminalCleanup } from '@/lib/transcriptionCleanupQueue';
+import { removeTemporaryCloudAudio } from '@/lib/transcriptionTempCleanup';
+const BUCKET = 'sermon-transcription-temp';
+async function currentOwner(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+export function queueTerminalAudioCleanup(owner: string, job: string): void {
+  rememberTerminalCleanup(localStorage, owner, job);
+}
+export async function retryTerminalAudioCleanup(owner: string): Promise<void> {
+  const store = supabase.storage.from(BUCKET);
+  const check = async () => { if (await currentOwner() !== owner) throw new Error('Cleanup account changed'); };
+  await retryTerminalCleanup(localStorage, owner, currentOwner, job => removeTemporaryCloudAudio({
+    list: async (path, options) => { await check(); return store.list(path, options); },
+    remove: async paths => { await check(); return store.remove(paths); },
+  }, owner, job));
+}

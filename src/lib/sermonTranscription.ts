@@ -1,3 +1,4 @@
+import { queueTerminalAudioCleanup, retryTerminalAudioCleanup } from '@/lib/transcriptionCleanupRetry';
 import { removeTemporaryCloudAudio } from '@/lib/transcriptionTempCleanup';
 import { supabase } from '@/lib/supabase';
 import { sermonRecorderNative, type TranscriptionAudioPart } from '@/lib/sermonRecorderNative';
@@ -266,7 +267,8 @@ async function finalizeJob(job: TranscriptionJob, userId: string): Promise<Sermo
 
   await deleteServerRows(job);
   try {
-    await removeCloudAudio(userId, job.jobId);
+    queueTerminalAudioCleanup(userId, job.jobId);
+    await retryTerminalAudioCleanup(userId);
   } catch (cause) {
     console.warn('Temporary cloud audio could not be removed', cause);
   }
@@ -333,15 +335,17 @@ async function failJob(job: TranscriptionJob, userId: string, failureCode: strin
 
 export async function cancelTranscriptionJob(job: TranscriptionJob) {
   job.cancelled = true;
+  let cancellationRequested = false;
   try {
     await sermonRecorderNative.cancelTranscriptionUploads({ jobId: job.jobId });
+    cancellationRequested = true;
   } catch (cause) {
     console.warn('Native transcription uploads could not be cancelled', cause);
   }
   try {
     const { data } = await supabase.auth.getSession();
     const userId = data.session?.user.id;
-    if (job.ownerId && userId === job.ownerId) {
+    if (cancellationRequested && job.ownerId && userId === job.ownerId) {
       try {
         await removeCloudAudio(job.ownerId, job.jobId);
       } catch (cause) {
