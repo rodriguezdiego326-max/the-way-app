@@ -1,6 +1,6 @@
 # A-17 billing export v5 — hosted qualification package
 
-December 12, 2026. **Installed and independently verified in Staging V2; genuine client qualification is pending.** The [installation receipt](evidence/A17-BILLING-INSTALLATION-2026-12-12.json) records the exact source, submitted SQL, 560-test GitHub pass, unchanged existing rows, disabled controls and zero sessions. It does not claim client or device qualification. Build 305 remains the qualified v4/cache result, and full A-17 remains open.
+December 12, 2026. **Bounded hosted qualification PASS: 23/23 genuine-client checks and independent cleanup/data verification.** [Run 113](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49058637298) qualified commit `02fe3179256d5b431a48a383039aab3326dc910b`. The [qualification evidence](evidence/A17-BILLING-QUALIFICATION-2026-12-12.json) binds the original installation, reviewed client plan, sanitized receipt and independent inventory. Build 305 remains the qualified v4/cache result; v5 is not integrated into the device UI and full A-17 remains open.
 
 ## Candidate scope
 
@@ -40,3 +40,11 @@ The focused suite has 57 tests. It executes the actual installer, projection and
 The preflight dashboard review confirmed seven security email-notification switches off, no Auth hooks, only public/graphql_public exposed and a 1,000-row API limit. Leaked-password protection remains enabled. No dashboard setting was changed in this milestone.
 
 Provider references: [current-session sign-out](https://supabase.com/docs/guides/auth/signout) and [Data API access boundaries](https://supabase.com/docs/guides/api/securing-your-api). The RPC also checks the active session server-side; sign-out is not treated as cryptographic JWT revocation.
+
+## Completed hosted result
+
+At 8:55 p.m. Central, the three existing provider accounts passed all 23 checks. The run made 191 bounded requests, including three password sign-ins and three current-session sign-outs, with zero refresh or privileged requests. All expected values, fields and row counts matched; anonymous requests, foreign-account arguments, raw billing-schema access and the same bearers after sign-out were denied. The downloaded artifact digest and strict receipt validation matched the exact source and client plan.
+
+At 8:56 p.m. Central, the independent read-only verifier again proved all 3,176 original application rows and all 1,045 inactive billing fixture rows unchanged, with exact schema/function permissions and disabled controls. The server inventory had three users and zero sessions, refresh tokens, MFA factors, administrators or active adult eligibility. The fixture remains available for later device qualification.
+
+The same manual run passed all 561 tests in the 44-file offline manifest, audit, typecheck, lint, language, 134 Scripture assets and web build. Lint retains seven preexisting warnings and the build retains its chunk-size warning. The security advisor has no critical findings and eleven authenticated-definer warnings, including the reviewed billing projection. This scoped proof does not close the other A-17 relations, six store scopes, fifteen retention decisions or device/release gates.
