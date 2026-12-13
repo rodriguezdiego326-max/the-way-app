@@ -1,0 +1,40 @@
+{
+  "sourceCommit": "12561a79504136b44281188ed8c5348e1cbf032d",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "hostedRun": 49167262676,
+  "hostedStatus": "success",
+  "cases": [
+    "own_upload_list",
+    "peer_list_hidden",
+    "peer_download_denied",
+    "peer_upsert_denied",
+    "peer_delete_preserved",
+    "actual_helper_cleanup_peer_preserved",
+    "repeat_cleanup_empty_download_denied"
+  ],
+  "syntheticObjects": 3,
+  "bytesPerObject": 32,
+  "signedOut": 2,
+  "independentPostcheck": {
+    "objects": 0,
+    "sessions": 0,
+    "refreshTokens": 0,
+    "remainingStoragePolicies": 0
+  },
+  "bucketLeftPrivateEmpty": true,
+  "bucketVersioning": "DISABLED",
+  "bucketFileLimitBytes": 1024,
+  "retentionSchedulerChanged": false,
+  "productionAccessed": false,
+  "nativeCancellationTested": false,
+  "providerBackupDisposalQualified": false,
+  "releaseRun": 49167262600,
+  "releaseStatus": "success",
+  "releaseTests": 1046,
+  "releasePassed": 1046,
+  "releaseFailed": 0,
+  "dependencyVulnerabilities": 0,
+  "installMigration": "20261213213741",
+  "disableMigration": "20261213213941",
+  "liveJobDisabled": true
+}

@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   synthetic-storage:
+    # One bounded run completed. Requalification requires a fresh reviewed preflight.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
