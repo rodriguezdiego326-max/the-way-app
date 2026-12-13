@@ -1,7 +1,7 @@
 name: SOLAPATH offline native export cache verification
 on:
   push:
-    branches: [codex/a17-billing-export-v5]
+    branches: [codex/a17-community-export-v6]
     paths:
       - '.github/workflows/staging-export-cache.yml'
       - 'scripts/audit-staging-export-cache.mjs'
@@ -20,6 +20,10 @@ on:
       - 'tests/subscriptions/staging-export/billing/device-offline.mjs'
       - 'tests/subscriptions/staging-export-billing-device.test.mjs'
       - 'scripts/*staging-billing-export-file.mjs'
+      - 'tests/subscriptions/staging-export/community/device-offline.mjs'
+      - 'tests/subscriptions/staging-export/community/collector.mjs'
+      - 'tests/subscriptions/staging-export-community-device.test.mjs'
+      - 'scripts/*staging-community-export-file.mjs'
       - 'package.json'
       - 'package-lock.json'
 permissions:
@@ -36,15 +40,15 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22.24.0'
+          node-version: '24.24.0'
       - name: Install locked dependencies and validate offline boundaries
         run: |
           set -euo pipefail
           npm ci --ignore-scripts --no-audit --no-fund
-          NODE_OPTIONS="--import=$PWD/tests/subscriptions/offline-network-guard.mjs" node --test --test-concurrency=2 scripts/test-staging-export-cache.mjs scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-export-push-device.test.mjs tests/subscriptions/staging-export-billing-device.test.mjs scripts/test-staging-billing-export-file.mjs tests/subscriptions/data-export-ui.test.mjs tests/subscriptions/data-export-delivery.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
+          NODE_OPTIONS="--import=$PWD/tests/subscriptions/offline-network-guard.mjs" node --test --test-concurrency=2 scripts/test-staging-export-cache.mjs scripts/test-staging-export-ios.mjs tests/subscriptions/staging-export-device.test.mjs tests/subscriptions/staging-export-push-device.test.mjs tests/subscriptions/staging-export-billing-device.test.mjs scripts/test-staging-billing-export-file.mjs tests/subscriptions/staging-export-community-device.test.mjs scripts/test-staging-community-export-file.mjs tests/subscriptions/data-export-ui.test.mjs tests/subscriptions/data-export-delivery.test.mjs tests/subscriptions/staging-cache-check.test.mjs tests/subscriptions/staging-cache-ui.test.mjs
           python3 scripts/test-staging-export-ios.py
           npm run typecheck
-      - name: Prepare v5 billing export app and isolated filesystem audit
+      - name: Prepare v6 community export app and isolated filesystem audit
         run: node scripts/audit-staging-export-cache.mjs --prepare
       - name: Compile unsigned simulator application
         run: |

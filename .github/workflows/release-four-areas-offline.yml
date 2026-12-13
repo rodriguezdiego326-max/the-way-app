@@ -2,7 +2,7 @@ name: Release areas offline checks
 on:
   workflow_dispatch:
   push:
-    branches: [codex/release-four-area-closure, codex/a17-billing-export-v5]
+    branches: [codex/release-four-area-closure, codex/a17-billing-export-v5, codex/a17-community-export-v6]
 permissions:
   contents: read
 concurrency:
@@ -13,10 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          node-version: '22.24.0'
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=low

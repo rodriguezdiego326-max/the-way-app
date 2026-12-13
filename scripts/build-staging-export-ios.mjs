@@ -9,12 +9,12 @@ import {createRequire} from 'node:module';
 import {buildDeviceWeb,validateConfig,policy} from './build-staging-export-device.mjs';
 import {checkKey,checkBytes} from './build-staging-ios.mjs';
 
-export const BRANCH='codex/a17-billing-export-v5';
-export const QUALIFIED_SOURCE='02fe3179256d5b431a48a383039aab3326dc910b';
-export const QUALIFIED_INPUTS=['src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts'];
+export const BRANCH='codex/a17-community-export-v6';
+export const QUALIFIED_SOURCE='4757fea46d148690483f87f1140170baf5b14774';
+export const QUALIFIED_INPUTS=['src/lib/dataExport.ts','src/lib/dataExportSanitizer.ts','src/lib/dataExportPersonal.ts','src/lib/dataExportPush.ts','src/lib/dataExportBilling.ts','src/lib/dataExportCommunity.ts'];
 export const CLEANUP_SOURCE='52037ad4b5586e74b3685237d557dadb653f14df';
 export const CLEANUP_INPUTS=['src/lib/dataExportFile.ts','src/stagingExport/main.tsx'];
-// The dependency override was separately qualified with Run 113; native packaging is checked again.
+// The dependency override was retained unchanged through Run 114; native packaging is checked again.
 export const TOOLCHAIN_INPUTS=['package.json','package-lock.json'];
 export const BUNDLE='com.rfgforge.solapath.staging';
 export const OUT='out/staging-export';
@@ -90,7 +90,7 @@ export function paths(root,prefix=''){
 }
 export function verifyInputs(manifest,commit,lookup=(ref,path)=>git('show',ref+':'+path)){
  assert.equal(manifest.sourceCommitClaim,commit);assert.equal(manifest.status,'OFFLINE_WEB_CANDIDATE_NOT_SIGNED');
- assert.equal(manifest.exportVersion,5);assert.equal(manifest.categories,62);assert.ok(manifest.inputs.length>10);
+ assert.equal(manifest.exportVersion,6);assert.equal(manifest.categories,68);assert.equal(manifest.allowedFields,517);assert.ok(manifest.inputs.length>10);
  assert.equal(new Set(manifest.inputs.map(x=>x.path)).size,manifest.inputs.length);
  for(const path of [...QUALIFIED_INPUTS,...CLEANUP_INPUTS,...TOOLCHAIN_INPUTS,'src/screens/PrivacyCenterScreen.tsx','src/stagingExport/App.tsx','src/stagingExport/transport.ts',
   'src/stagingExport/cacheCheck.ts','src/stagingExport/cacheCheckNative.ts','src/stagingExport/cacheCheckRuntime.ts','src/stagingExport/CacheVerification.tsx'])

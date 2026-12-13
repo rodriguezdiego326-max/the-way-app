@@ -9,6 +9,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const billingCategories = ['billing_adult_review_requests', 'billing_adult_review_audit', 'billing_adult_eligibility',
   'billing_daily_usage', 'billing_family_seats', 'billing_purchase_lineages', 'billing_transaction_ownership',
   'billing_observations', 'billing_grace_evidence', 'billing_notifications', 'billing_notification_reviews', 'billing_refresh_jobs'];
+const communityCategories = ['community_app_roles', 'community_church_profiles', 'community_circles',
+  'community_family_memberships', 'community_family_invitations', 'community_sermons'];
 export const emailFor = (label: Label) => `solapath-qualification-v2-a17-${label.toLowerCase()}@example.invalid`;
 function deny(): never { throw new Error('staging_export_request_denied'); }
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -53,6 +55,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       const user = req.method === 'GET' && u.pathname === '/auth/v1/user' && !u.search;
       const push = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_push_records_v1' && !u.search;
       const billing = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_billing_records_v1' && !u.search;
+      const community = req.method === 'POST' && u.pathname === '/rest/v1/rpc/export_my_community_records_v1' && !u.search;
       let table = '', label: Label | undefined;
       if (login) {
         if (busy || token || ++attempts > 5 || req.headers.get('authorization') !== 'Bearer ' + key) deny();
@@ -64,7 +67,7 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
       } else {
         if (!token || req.headers.get('authorization') !== 'Bearer ' + token || (!logout && now() >= expiry)) deny();
         if (logout) { if (await req.clone().text()) deny(); }
-        else if (push || billing) {
+        else if (push || billing || community) {
           if (!verified || ![null, 'public'].includes(req.headers.get('content-profile')) ||
               ![null, 'public'].includes(req.headers.get('accept-profile'))) deny();
           const body: unknown = await req.clone().json();
@@ -124,6 +127,28 @@ export function createExportTransport(config: Configuration, send: typeof fetch,
           if (response.status !== 200 || !object(data) || data.id !== actor || data.email !== emailFor(LABELS.find(a => actors[a] === actor)!)) deny();
           verified = true;
           return new Response(JSON.stringify({ id: actor, email: data.email }), { headers: { 'content-type': 'application/json' } });
+        }
+        if (community) {
+          if (response.status !== 200 || !object(data) || data.schema_version !== 1 || data.profile_id !== actor ||
+              Object.keys(data).sort().join() !== [...communityCategories, 'profile_id', 'schema_version', 'scope_memberships', 'table_counts'].sort().join() ||
+              !object(data.table_counts) || Object.keys(data.table_counts).sort().join() !== [...communityCategories].sort().join() ||
+              !Array.isArray(data.scope_memberships) || data.scope_memberships.length > 1) deny();
+          for (const membership of data.scope_memberships) {
+            if (!object(membership) || Object.keys(membership).sort().join() !== 'family_profile_id,id,role' ||
+                typeof membership.id !== 'string' || !uuid.test(membership.id) ||
+                typeof membership.family_profile_id !== 'string' || !households.has(membership.family_profile_id) ||
+                !['OWNER', 'ADULT'].includes(String(membership.role))) deny();
+          }
+          let total = 0;
+          for (const category of communityCategories) {
+            const rows = data[category], count = data.table_counts[category];
+            if (!Array.isArray(rows) || !Number.isSafeInteger(count) || count !== rows.length) deny();
+            total += (rows as unknown[]).length;
+            if (total > 50000) deny();
+          }
+          // The unchanged hosted-qualified collector checks every field, binds
+          // the exact membership, and rechecks authority before completing v6.
+          return new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
         }
         if (billing) {
           if (response.status !== 200 || !object(data) || data.schema_version !== 1 || data.profile_id !== actor ||

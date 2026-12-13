@@ -4,7 +4,7 @@ import { emailFor, LABELS } from './transport';
 import { useLanguage } from '@/lib/i18n';
 import PrivacyCenterScreen from '@/screens/PrivacyCenterScreen';
 import { cleanupDataExportCache } from '@/lib/dataExportFile';
-import { exportAccountDataWithBilling } from '@/lib/dataExportBilling';
+import { exportAccountDataWithCommunity } from '@/lib/dataExportCommunity';
 import type { Profile } from '@/lib/types';
 import CacheVerification from './CacheVerification';
 import { cacheCheckLocked } from './cacheCheckRuntime';
@@ -41,8 +41,8 @@ export default function ExportCandidate() {
     <p>{es ? 'Solo cuentas de prueba. No es una versión de producción.' : 'Test accounts only. This is not a production release.'}</p>
     <button className="p-3 underline" onClick={() => setLanguage(es ? 'en' : 'es')}>{es ? 'English' : 'Español'}</button>
     {error && <p role="alert">{es ? 'No se pudo completar la acción. Cierra y vuelve a abrir esta app de prueba.' : 'The action could not be completed. Close and reopen this test app.'}</p>}
-    {profile && <p>{es ? 'La exportación incluye tu historial de notificaciones, facturación y uso.' : 'Your export includes your notification, billing and usage history.'}</p>}
-    {profile ? <PrivacyCenterScreen profile={profile} exportOnly exportCollector={exportAccountDataWithBilling} onBack={() => void leave()} /> : <form onSubmit={e => { e.preventDefault(); void signIn(); }} className="grid gap-4 max-w-md">
+    {profile && <p>{es ? 'La exportación incluye tu historial de notificaciones, facturación y uso, tus registros de comunidad y tu participación en el hogar actual.' : 'Your export includes notification, billing and usage history, your community records and participation in your current household.'}</p>}
+    {profile ? <PrivacyCenterScreen profile={profile} exportOnly exportCollector={exportAccountDataWithCommunity} onBack={() => void leave()} /> : <form onSubmit={e => { e.preventDefault(); void signIn(); }} className="grid gap-4 max-w-md">
       <label>{es ? 'Cuenta de prueba' : 'Test account'}<select disabled={busy} value={label} onChange={e => setLabel(e.target.value as typeof label)} className="text-black p-2 m-2">{LABELS.map(a => <option key={a}>{a}</option>)}</select></label>
       <label>{es ? 'Contraseña' : 'Password'}<input type="password" autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} minLength={20} maxLength={256} disabled={busy} required className="text-black p-2 block w-full" /></label>
       <button type="submit" disabled={busy || cacheLocked} className="bg-blue-700 p-3">{busy ? (es ? 'Espera…' : 'Please wait…') : (es ? 'Entrar' : 'Sign in')}</button>

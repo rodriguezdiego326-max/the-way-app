@@ -47,6 +47,11 @@
     "scripts/test-staging-push-export-schema.mjs",
     "scripts/test-staging-billing-hosted.mjs",
     "tests/subscriptions/staging-export-billing-device.test.mjs",
-    "scripts/test-staging-billing-export-file.mjs"
+    "scripts/test-staging-billing-export-file.mjs",
+    "tests/subscriptions/community-export.test.mjs",
+    "tests/subscriptions/data-export-community.test.mjs",
+    "scripts/test-staging-community-hosted.mjs",
+    "tests/subscriptions/staging-export-community-device.test.mjs",
+    "scripts/test-staging-community-export-file.mjs"
   ]
 }

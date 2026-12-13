@@ -8,13 +8,13 @@ import {validateContext,verifyUnchangedCleanup,verifyToolchain,buildAuditWeb,exp
 
 test('CI context rejects wrong repository, event, ref, source, job and credential-bearing environments',()=>{
  const sha='a'.repeat(40),root=resolve('.');
- const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/a17-billing-export-v5',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
+ const env={GITHUB_REPOSITORY:'rodriguezdiego326-max/the-way-app',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/codex/a17-community-export-v6',GITHUB_SHA:sha,GITHUB_WORKSPACE:root,GITHUB_JOB:'native-cache'};
  validateContext(env,sha,root);
  for(const [key,value] of Object.entries({GITHUB_REPOSITORY:'other/repo',GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/heads/main',GITHUB_SHA:'b'.repeat(40),GITHUB_JOB:'other',GITHUB_WORKSPACE:'/different',SUPABASE_URL:'synthetic',CM_ENV:'synthetic',APP_STORE_CONNECT_KEY_IDENTIFIER:'synthetic',SOLAPATH_EXPORT_CONFIG_B64:'synthetic'})){
   assert.throws(()=>validateContext({...env,[key]:value},sha,root),key);
  }
 });
-test('cleanup and lifecycle match signed 296; dependency lock matches the qualified v5 source',()=>{
+test('cleanup and lifecycle match signed 296; dependency lock matches the qualified v6 source',()=>{
  assert.equal(verifyUnchangedCleanup().length,2);
  assert.throws(()=>verifyUnchangedCleanup(()=>Buffer.from('changed-source')));
  assert.equal(verifyToolchain().length,2);assert.throws(()=>verifyToolchain(()=>Buffer.from('changed-lock')));
@@ -37,7 +37,8 @@ test('bundled harness uses actual native Filesystem and unchanged cleanup with e
  try{
   const destination=join(root,'web'),manifest=await buildAuditWeb(destination);
   assert.equal(manifest.shareBoundary,'SIMULATED_CALLBACKS');
-  assert.equal(manifest.exportVersion,5);assert.equal(manifest.categories,62);assert.equal(manifest.billingDailyUsage,1005);
+  assert.equal(manifest.exportVersion,6);assert.equal(manifest.categories,68);assert.equal(manifest.allowedFields,517);
+  assert.equal(manifest.communityCircles,1005);assert.equal(manifest.exportPayload.community_circles.length,1005);assert.equal(manifest.billingDailyUsage,1005);
   assert.equal(manifest.exportPayload.billing_daily_usage.length,1005);
   assert.ok(manifest.inputs.some(x=>x.path.includes('@capacitor/filesystem/dist/esm/index.js')));
   assert.ok(manifest.inputs.some(x=>x.path==='src/lib/dataExportFile.ts'));
