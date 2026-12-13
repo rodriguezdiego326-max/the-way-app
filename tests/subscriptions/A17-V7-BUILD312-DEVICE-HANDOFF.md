@@ -1,8 +1,10 @@
-# Build 312 v7 phone qualification — pending
+# Build 312 v7 phone qualification — completed
 
 December 13, 2026 · Central time
 
-Install **SOLAPATH Staging 0.3.1 (312)** from the existing owner TestFlight group. It is signed from `8a850ce83c7bde010fb92a16fc297e8fda48d100`. The [verified delivery](../../docs/staging-build312-owner-delivery.md) records its package and Apple identity. Build 310 remains the last completed phone baseline; simulator and earlier-build results do not establish a Build 312 device pass.
+The sequence below is complete; see [qualification](A17-V7-BUILD312-DEVICE-QUALIFICATION.md). The table preserves acceptance criteria.
+
+Original instruction: install **SOLAPATH Staging 0.3.1 (312)** from the existing owner TestFlight group. It is signed from `8a850ce83c7bde010fb92a16fc297e8fda48d100`. The [verified delivery](../../docs/staging-build312-owner-delivery.md) records its package and Apple identity. Build 310 remains the last completed phone baseline; simulator and earlier-build results do not establish a Build 312 device pass.
 
 | Check | Expected result | Evidence needed |
 | --- | --- | --- |
