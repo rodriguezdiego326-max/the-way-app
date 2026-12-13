@@ -116,5 +116,13 @@ except RuntimeError as e:assert 'retention_activation_blocked' in str(e)
 else:raise AssertionError('restored activation survived quarantine')
 assert sql('SELECT count(*) FROM private.communication_email_unsubscribe_tests')=='1'
 assert sql('SELECT count(*) FROM unsubscribe_retention_candidate.holds WHERE released_at IS NULL')=='1'
-receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':10,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
+# Non-login execution owner is not a table owner or RLS bypass identity.
+assert sql("SELECT rolsuper OR rolcanlogin OR rolbypassrls OR rolcreaterole FROM pg_roles WHERE rolname='retention_executor'")=='f'
+assert sql("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='retention_operator_api' AND r.rolname='retention_executor'")=='2'
+assert sql('SET SESSION AUTHORIZATION retention_executor;UPDATE unsubscribe_retention_candidate.controls SET enabled=true RETURNING enabled').endswith('UPDATE 0')
+assert sql('SET SESSION AUTHORIZATION retention_executor;UPDATE unsubscribe_retention_candidate.holds SET released_at=now() RETURNING profile_id').endswith('UPDATE 0')
+try:sql("SET SESSION AUTHORIZATION retention_executor;UPDATE private.communication_email_unsubscribe_tests SET token_hash=repeat('f',64)")
+except RuntimeError as e:assert 'row-level security' in str(e)
+else:raise AssertionError('executor replacement update bypassed RLS')
+receipt={'status':'isolated_postgres_checks_passed','serverVersion':sql('SHOW server_version'),'cases':11,'simultaneousWriters':4,'hostedProjectTouched':False,'timeoutRollbackCases':2,'physicalRestoreVerified':False,'productionActivation':False}
 pathlib.Path('retention-concurrency-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt))

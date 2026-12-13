@@ -175,3 +175,18 @@ test('recovery quarantine resets restored activation flags and keeps rows, holds
   assert.deepEqual(await state(),before);
  }
 }));
+
+
+test('dedicated definer is nonprivileged and RLS prevents gate, hold and branded row mutation',()=>fixture(async({db,seed,enable})=>{
+ await seed(1);await enable();
+ await db.query("INSERT INTO unsubscribe_retention_candidate.holds VALUES($1,'authority',now(),null)",[id(1)]);
+ await db.query("INSERT INTO private.communication_branded_owner_attempts(id,owner_id) VALUES($1,$1)",[id(1)]);
+ assert.deepEqual((await db.query("SELECT rolcanlogin,rolsuper,rolbypassrls,rolcreaterole FROM pg_roles WHERE rolname='retention_executor'")).rows,[{rolcanlogin:false,rolsuper:false,rolbypassrls:false,rolcreaterole:false}]);
+ const before=(await db.query('SELECT to_jsonb(c) v FROM unsubscribe_retention_candidate.controls c UNION ALL SELECT to_jsonb(h) FROM unsubscribe_retention_candidate.holds h UNION ALL SELECT to_jsonb(b) FROM private.communication_branded_owner_attempts b')).rows;
+ await db.transaction(async tx=>{
+  await tx.exec('SET LOCAL ROLE retention_executor');
+  await tx.exec('UPDATE unsubscribe_retention_candidate.controls SET enabled=false;UPDATE unsubscribe_retention_candidate.holds SET released_at=now();UPDATE private.communication_branded_owner_attempts SET unsubscribed_at=now()');
+ });
+ assert.deepEqual((await db.query('SELECT to_jsonb(c) v FROM unsubscribe_retention_candidate.controls c UNION ALL SELECT to_jsonb(h) FROM unsubscribe_retention_candidate.holds h UNION ALL SELECT to_jsonb(b) FROM private.communication_branded_owner_attempts b')).rows,before);
+ assert.equal((await db.query("SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='retention_operator_api' AND r.rolname='retention_executor'")).rows[0].n,2);
+}));

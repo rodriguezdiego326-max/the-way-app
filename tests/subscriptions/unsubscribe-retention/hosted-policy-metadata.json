@@ -1,0 +1,15 @@
+{
+  "observedAt": "2026-12-13T19:55:16.592343+00:00",
+  "project": "tmdozaxdvammarxsxjai",
+  "metadataOnly": true,
+  "queryScope": {
+    "schema": "private",
+    "tables": [
+      "communication_email_unsubscribe_tests",
+      "communication_branded_owner_attempts"
+    ],
+    "catalog": "pg_policies"
+  },
+  "policies": [],
+  "hostedMutations": false
+}
