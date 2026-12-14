@@ -14,7 +14,7 @@ env = os.environ
 commit = subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
 
 def context():
-    require(Path.cwd()==root==Path(env['CM_BUILD_DIR']).resolve() and env['CM_BRANCH']=='codex/a17-longform-device'
+    require(Path.cwd()==root==Path(env['CM_BUILD_DIR']).resolve() and env['CM_BRANCH']=='codex/a17-longform-device-v2'
             and commit==env['CM_COMMIT']==env['RECORDER_COMMIT'] and not env.get('CM_TAG')
             and not env.get('CM_PULL_REQUEST_NUMBER') and env['BUNDLE_ID']==base.BUNDLE, 'Wrong staging checkout')
 
