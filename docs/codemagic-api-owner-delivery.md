@@ -1,5 +1,7 @@
 # Codemagic API delivery for SOLAPATH Staging
 
+Verified December 14, 2026: [GitHub API verification run 49293500282](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49293500282) passed all 12 tests, authenticated with the saved repository secret, and read the completed Build 332 delivery through API v3. The recorded Apple result was VALID, INTERNAL_ONLY and IN_BETA_TESTING, with one existing owner and zero individual assignments. This verification created no Codemagic build and uploaded nothing to Apple. The sanitized record is in [codemagic-api-332-verification.json](evidence/codemagic-api-332-verification.json). Build triggering is configured and covered by offline request tests; this live check used only GET requests because delivery was already complete.
+
 The GitHub Actions workflow codemagic-api-332.yml bypasses Codemagic's browser branch picker. It uses the repository secret CODEMAGIC_API_TOKEN, available only to its two API steps. Put the token in repository Settings → Secrets and variables → Actions → New repository secret. Never put it in this repository, a workflow input, a repository variable, an artifact, or a chat message.
 
 Find the personal token at https://codemagic.io/settings under API token → Show. In the Codemagic menu, the email/avatar opens this account page. The separate Settings entry opens team integrations and does not contain this token. Keep the token in https://github.com/rodriguezdiego326-max/the-way-app/settings/secrets/actions as CODEMAGIC_API_TOKEN.

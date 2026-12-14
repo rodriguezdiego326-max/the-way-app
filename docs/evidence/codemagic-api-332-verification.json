@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "status": "CODEMAGIC_API_AND_EXISTING_DELIVERY_VERIFIED",
+  "repository": "rodriguezdiego326-max/the-way-app",
+  "validationRun": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49293500282",
+  "validationCommit": "6b98b0eea1992a9af4e19311cdcc89b3938e2578",
+  "secretName": "CODEMAGIC_API_TOKEN",
+  "apiOrigin": "https://codemagic.io",
+  "apiMethod": "Authenticated GET requests for the app, existing build, completed actions and logs",
+  "testsPassed": 12,
+  "newCodemagicBuilds": 0,
+  "newAppleUploads": 0,
+  "deliveryEvidence": {
+    "evidence": "delivery",
+    "status": "OWNER_ONLY_TESTFLIGHT_DELIVERED",
+    "buildNumber": 332,
+    "buildId": "a8bcb090-581e-4f1d-91e2-cbf9d713dc95",
+    "deliveryCommit": "023bbc3b1380f81d722f711fbf88e58bb9602c81",
+    "sourceCommit": "78e5f34fe93a9b786803ef415612c5a8010e983f",
+    "ipaSha256": "1ad4a3e246fd1d3f4a60c2ee8074643014fd180c0c106525b92d9a9e35b567e0",
+    "processingState": "VALID",
+    "internalBuildState": "IN_BETA_TESTING",
+    "buildAudienceType": "INTERNAL_ONLY",
+    "testerCount": 1,
+    "individualTesters": 0,
+    "appleUploads": 1,
+    "completedAt": "2026-12-14T12:40:52.330Z"
+  },
+  "codemagicBuild": {
+    "status": "CODEMAGIC_RUN_FINISHED",
+    "buildId": "6b1fdc196ec480f3788e8c57",
+    "operation": "deliver",
+    "buildStatus": "finished",
+    "reviewedCommit": "023bbc3b1380f81d722f711fbf88e58bb9602c81",
+    "evidence": [
+      "challenge",
+      "delivery"
+    ],
+    "finishedAt": "2026-12-14T12:40:57.630000Z"
+  }
+}
