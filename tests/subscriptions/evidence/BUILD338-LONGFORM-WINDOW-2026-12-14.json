@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "buildNumber": 338,
+  "sourceCommit": "4fd563679a65c2b5637dbf7cc9441f53d4600197",
+  "guardCommit": "d5adddcb4e8deea62621ed7e888fe428f3244309",
+  "userConfirmedInstalled": true,
+  "physicalIPhonePass": false,
+  "releaseReady": false,
+  "baseline": {
+    "buckets": [
+      {
+        "id": "sermon-transcription-temp",
+        "public": false,
+        "file_size_limit": 1024,
+        "allowed_mime_types": [
+          "audio/mp4"
+        ]
+      }
+    ],
+    "columns": [
+      {
+        "type": "uuid",
+        "table": "sermon_transcript_parts",
+        "column": "id"
+      },
+      {
+        "type": "uuid",
+        "table": "sermon_transcript_parts",
+        "column": "user_id"
+      },
+      {
+        "type": "text",
+        "table": "sermon_transcript_parts",
+        "column": "recording_id"
+      },
+      {
+        "type": "uuid",
+        "table": "sermon_transcript_parts",
+        "column": "job_id"
+      },
+      {
+        "type": "integer",
+        "table": "sermon_transcript_parts",
+        "column": "part_index"
+      },
+      {
+        "type": "text",
+        "table": "sermon_transcript_parts",
+        "column": "text"
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "sermon_transcript_parts",
+        "column": "created_at"
+      },
+      {
+        "type": "uuid",
+        "table": "sermon_transcripts",
+        "column": "id"
+      },
+      {
+        "type": "uuid",
+        "table": "sermon_transcripts",
+        "column": "user_id"
+      },
+      {
+        "type": "text",
+        "table": "sermon_transcripts",
+        "column": "recording_id"
+      },
+      {
+        "type": "text",
+        "table": "sermon_transcripts",
+        "column": "status"
+      },
+      {
+        "type": "uuid",
+        "table": "sermon_transcripts",
+        "column": "current_job_id"
+      },
+      {
+        "type": "text",
+        "table": "sermon_transcripts",
+        "column": "transcript"
+      },
+      {
+        "type": "integer",
+        "table": "sermon_transcripts",
+        "column": "part_count"
+      },
+      {
+        "type": "text",
+        "table": "sermon_transcripts",
+        "column": "failure_code"
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "sermon_transcripts",
+        "column": "created_at"
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "sermon_transcripts",
+        "column": "updated_at"
+      }
+    ],
+    "objects": 0,
+    "part_rows": 3,
+    "checked_at": "2026-12-14T20:33:03.364314+00:00",
+    "all_sessions": 0,
+    "actor_sessions": 0,
+    "refresh_tokens": 0,
+    "transcript_rows": 3,
+    "part_fingerprint": "31da0415a6a46fd4a15971520812df51",
+    "storage_policies": 0,
+    "temporary_tables": 0,
+    "transcript_fingerprint": "050c0a56b7d4a8883d3182dc65ec907e"
+  },
+  "advisoryBaseline": [
+    {
+      "id": "auth_rls_initplan",
+      "severity": "warning",
+      "count": 5
+    },
+    {
+      "id": "authenticated_security_definer_function_executable",
+      "severity": "warning",
+      "count": 11
+    },
+    {
+      "id": "auth_db_connections_absolute",
+      "severity": "info",
+      "count": 1
+    },
+    {
+      "id": "no_primary_key",
+      "severity": "info",
+      "count": 1
+    },
+    {
+      "id": "rls_enabled_no_policy",
+      "severity": "info",
+      "count": 27
+    },
+    {
+      "id": "unindexed_foreign_keys",
+      "severity": "info",
+      "count": 26
+    },
+    {
+      "id": "unused_index",
+      "severity": "info",
+      "count": 7
+    }
+  ],
+  "advisoryChecks": [
+    {
+      "type": "security",
+      "status": "complete"
+    },
+    {
+      "type": "performance",
+      "status": "complete"
+    },
+    {
+      "type": "health",
+      "status": "complete"
+    }
+  ],
+  "checks": {
+    "focusedOfflineGuardAndOrchestration": 14,
+    "passed": 14
+  },
+  "scope": {
+    "project": "axlfbhiedcrefyffmfvs",
+    "generatedAudioOnly": true,
+    "languages": [
+      "en",
+      "es"
+    ],
+    "secondsEach": 390,
+    "partSeconds": [
+      363,
+      33
+    ],
+    "maxProviderCalls": 4,
+    "totalProviderCapUsd": 1,
+    "productionChanged": false,
+    "androidChanged": false,
+    "encoderChanged": false
+  },
+  "estimatedCost": {
+    "rateUsdPerMinute": 0.0045,
+    "rateSource": "https://developers.openai.com/api/docs/models/gpt-transcribe",
+    "newWindowSeconds": 792,
+    "newWindowUsd": 0.0594,
+    "ceilEachPartToMinuteUsd": 0.072,
+    "priorKnownCalls": 10,
+    "priorConservativeUsd": 0.045,
+    "combinedConservativeUsd": 0.117,
+    "actualBillingRead": false
+  },
+  "status": "BUILD338_INSTALLED_WINDOW_OPEN_AWAITING_DEVICE_RESULT",
+  "window": {
+    "createdAt": "2026-12-14T20:34:45.759Z",
+    "expiresAt": "2026-12-14T21:04:43.757Z",
+    "migration": "20261214203454",
+    "edgeSourceSha256": "8a5b89f79bc4c622bec55d487084f7ace663e36f5906f42bc5dcf3754e4f9e67",
+    "deployedBundleSha256": "9c880441d96e494ef3b1b04576c115de96553dc3d220200d17b1c4eddbc86f92",
+    "edgeVersion": 7,
+    "exactDeployedSourceMatches": true,
+    "sqlSha256": "d210a2cf9f5f9d22cb3ea2a4b7d99411714e4495ee2edc9aff47b309cf1a6a41",
+    "retireSQLSha256": "26b17954416804c5a634b485424388234247562cd9de357bcbe68ade3ed2b346",
+    "unauthenticatedHttpStatus": 401
+  },
+  "serverAfterOpen": {
+    "rls": [
+      {
+        "table": "a17_probe_jobs",
+        "enabled": true
+      },
+      {
+        "table": "a17_probe_parts",
+        "enabled": true
+      },
+      {
+        "table": "a17_direct_slots",
+        "enabled": true
+      }
+    ],
+    "guard": "CREATE OR REPLACE FUNCTION private.a17_probe_allowed(actor uuid, job text)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n select now() < timestamptz '2026-12-14T21:04:43.757Z' and auth.uid()=actor\n and actor='86282b29-ff25-40d3-a971-19405976320d' and job in (\n '61248115-0a13-48d4-8df6-8a72a331e200','61248115-0a13-48d4-8df6-8a72a331e201')\n$function$\n",
+    "bucket": {
+      "id": "sermon-transcription-temp",
+      "public": false,
+      "file_size_limit": 5500000,
+      "allowed_mime_types": [
+        "audio/mp4"
+      ]
+    },
+    "sessions": 0,
+    "migration": "20261214203454",
+    "checked_at": "2026-12-14T20:35:23.999328+00:00",
+    "refresh_tokens": 0,
+    "temporary_jobs": 0,
+    "storage_objects": 0,
+    "temporary_parts": 0,
+    "slot_permissions": {
+      "anon_select": false,
+      "authenticated_delete": false,
+      "authenticated_select": true,
+      "authenticated_update": false,
+      "authenticated_insert_job": true,
+      "authenticated_insert_part_index": true
+    },
+    "original_part_rows": 3,
+    "provider_slots_used": 0,
+    "original_transcript_rows": 3,
+    "original_part_fingerprint": "31da0415a6a46fd4a15971520812df51",
+    "original_transcript_fingerprint": "050c0a56b7d4a8883d3182dc65ec907e"
+  },
+  "advisoryAfterOpen": [
+    {
+      "id": "auth_rls_initplan",
+      "count": 6,
+      "severity": "warning"
+    },
+    {
+      "id": "authenticated_security_definer_function_executable",
+      "count": 11,
+      "severity": "warning"
+    },
+    {
+      "id": "auth_db_connections_absolute",
+      "count": 1,
+      "severity": "info"
+    },
+    {
+      "id": "no_primary_key",
+      "count": 1,
+      "severity": "info"
+    },
+    {
+      "id": "rls_enabled_no_policy",
+      "count": 27,
+      "severity": "info"
+    },
+    {
+      "id": "unindexed_foreign_keys",
+      "count": 27,
+      "severity": "info"
+    },
+    {
+      "id": "unused_index",
+      "count": 8,
+      "severity": "info"
+    }
+  ],
+  "advisoryChange": "Only expected temporary-table/policy performance findings: one auth initplan, one unindexed foreign key and one unused index. Existing security finding counts unchanged.",
+  "cleanupFollowup": {
+    "id": "Automation_408abbaeeae48191832ed8da866ebfec",
+    "scheduledAt": "2026-12-14T21:08:59Z",
+    "oneTime": true
+  }
+}
