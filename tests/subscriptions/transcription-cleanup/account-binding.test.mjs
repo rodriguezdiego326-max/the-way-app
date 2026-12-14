@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import ts from 'typescript';
 const source=ts.transpileModule(readFileSync('src/lib/sermonTranscription.ts','utf8').replaceAll('import.meta.env','({})'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function fixture({replaced=false,closeError=false,partError=false,localError=false,cloudError=false,queueError=false,upload}={}){
+function fixture({replaced=false,closeError=false,partError=false,localError=false,cloudError=false,queueError=false,upload,save}={}){
  let account='A';let switchDuringPrepare=false;let cancelFails=false;let cancelReply={settled:true};
  const calls={events:[],prepares:0,queued:0,state:0,deletes:0,uploads:0,cloud:[],localCleanup:0,localSave:0,functions:0};
  const query=table=>{const q={eq:()=>q,then:resolve=>{calls.events.push("delete");return Promise.resolve(resolve({error:(closeError||(partError&&table==='sermon_transcript_parts'))?{message:"offline"}:null}));}};return q;};
@@ -22,7 +22,7 @@ function fixture({replaced=false,closeError=false,partError=false,localError=fal
   if(name==='@/lib/transcriptionCleanupRetry')return{removeCloudAudio:async(user,job)=>{calls.events.push("cloud");calls.cloud.push({user,job});if(cloudError)throw Error('cloud offline');},queueTerminalAudioCleanup:()=>{calls.queued++;if(queueError)throw Error('local quota');},retryTerminalAudioCleanup:async user=>{calls.events.push("cloud");calls.cloud.push({user});}};
   if(name==='@/lib/supabase')return{supabase};
   if(name==='@/lib/sermonRecorderNative')return{sermonRecorderNative:native};
-  if(name==='@/lib/sermonRecordingStore')return{saveSermonTranscript:async()=>{calls.localSave++;},deleteSermonTranscript:async()=>{}};
+  if(name==='@/lib/sermonRecordingStore')return{saveSermonTranscript:async()=>{calls.localSave++;await save?.();},deleteSermonTranscript:async()=>{}};
   throw Error(name);
  };
  vm.runInNewContext(source,{exports,require,crypto:{randomUUID},console:{warn:()=>{}},Error,Response,setTimeout});
@@ -132,4 +132,15 @@ test('completed transcript cleanup retry rejects a different account before touc
 test('cleanup can finish immediately even when durable intent storage is full',async()=>{
  const f=fixture({queueError:true});assert.equal((await f.run()).text,'Synthetic transcript');
  assert.ok(f.calls.cloud.some(c=>c.user==='A'&&c.job===f.job.jobId));assert.equal(f.calls.localCleanup,1);
+});
+test('session loss immediately after persistence keeps the saved result terminal',async()=>{
+ for(const account of [null,'B']){
+  const f=fixture({save:()=>f.account(account)});
+  await assert.rejects(f.run(),/sign in again/);
+  assert.equal(f.job.completedTranscript?.text,'Synthetic transcript');
+  assert.equal(f.calls.deletes,0);assert.equal(f.calls.cloud.length,0);
+  f.account('A');assert.equal((await f.run()).text,'Synthetic transcript');
+  assert.equal(f.calls.localSave,1);assert.equal(f.calls.functions,1);
+  assert.equal(f.calls.prepares,1);assert.equal(f.calls.uploads,1);assert.equal(f.calls.state,1);
+ }
 });

@@ -286,13 +286,15 @@ async function finalizeJob(job: TranscriptionJob, userId: string): Promise<Sermo
     createdAt: new Date().toISOString(),
   };
   await saveSermonTranscript(transcript);
+  // Persistence is terminal even if the session disappears at the next check.
+  job.completedTranscript = transcript;
   await assertJobOwner(job);
   if (job.cancelled) {
     await deleteSermonTranscript(job.recordingId);
+    delete job.completedTranscript;
     throw new TranscriptionCancelledError();
   }
 
-  job.completedTranscript = transcript;
   return cleanupCompletedTranscript(job, userId);
 }
 
