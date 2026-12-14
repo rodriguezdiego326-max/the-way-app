@@ -10,6 +10,8 @@ workflows:
     integrations:
       app_store_connect: SOLAPATH App Store Connect
     environment:
+      groups:
+        - solapath_staging_ios_client
       vars:
         BUNDLE_ID: com.rfgforge.solapath.staging
         RECORDER_COMMIT: ${{ inputs.reviewed_commit }}

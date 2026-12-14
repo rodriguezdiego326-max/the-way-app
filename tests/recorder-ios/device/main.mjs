@@ -16,8 +16,9 @@ async function ready(){
   const {token,parts}=await native.prepareTranscriptionParts({fileName:'probe.m4a'});
   try{if(parts.length!==1 || (await native.probe({token,comparison:'AA=='})).matches)throw Error();}
   finally{await native.cleanupTranscriptionParts({token});}
-  const after=await native.probe({token,stage:'device_ready'});
+  const after=await native.probe({token});
   if(!after.removed||!after.original)throw Error();
+  await native.probe({stage:'device_ready'});
   show('LIVE STORAGE','Check the recorder','Wait for the staging test window. Then enter the synthetic Account A password. Keep Staging open.');
   el('controls').hidden=false;
 }
