@@ -34,6 +34,11 @@ test('bounded native AAC header accepts both movie versions, rejects malformed a
  assert.equal(validAudio(mp4(33),2),false);
  const bad=mp4(363);new DataView(bad).setUint32(0,0);assert.equal(validAudio(bad,0),false);
  assert.equal(validAudio(new ArrayBuffer(5500001),0),false);
+ // AVFoundation can use a 64-bit media-data box even for a small recording.
+ const original=Buffer.from(mp4(363)),offset=original.indexOf('mdat')-4;
+ const extended=Buffer.concat([original.subarray(0,offset+8),Buffer.alloc(8),original.subarray(offset+8)]);
+ extended.writeUInt32BE(1,offset);extended.writeBigUInt64BE(BigInt(extended.length-offset),offset+8);
+ assert.ok(validAudio(extended.buffer.slice(extended.byteOffset,extended.byteOffset+extended.byteLength),0));
 });
 test('window binds signed long source, two jobs, four single-use calls and expiry',()=>{
  const commit='a'.repeat(40),receipt={signedInternalOnly:true,generatedAudioOnly:true,nativeSplitting:true,

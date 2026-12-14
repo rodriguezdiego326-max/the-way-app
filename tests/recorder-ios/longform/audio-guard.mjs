@@ -7,9 +7,13 @@ export function validAudio(bytes,partIndex){
   const result=[];
   for(let p=start;p<end;){
    if(p+8>end)throw Error();
-   const size=view.getUint32(p),type=kind(p+4);
-   if(size<8||p+size>end)throw Error();
-   result.push({type,start:p+8,end:p+size});p+=size;
+   let size=view.getUint32(p),header=8;const type=kind(p+4);
+   if(size===1){
+    if(p+16>end)throw Error();
+    size=Number(view.getBigUint64(p+8));header=16;
+   }else if(size===0&&type==='mdat')size=end-p;
+   if(!Number.isSafeInteger(size)||size<header||p+size>end)throw Error();
+   result.push({type,start:p+header,end:p+size});p+=size;
   }
   return result;
  };
