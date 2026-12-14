@@ -18,6 +18,7 @@ export function useSermonTranscription(recordingId: string, fileName: string | n
   const [error, setError] = useState<string | null>(null);
   const jobRef = useRef<TranscriptionJob | null>(null);
   const cancelPromiseRef = useRef<Promise<void> | null>(null);
+  const runningRef = useRef<TranscriptionJob | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -36,7 +37,8 @@ export function useSermonTranscription(recordingId: string, fileName: string | n
   }, [recordingId]);
 
   const run = useCallback(async (job: TranscriptionJob) => {
-    if (!fileName) return;
+    if (!fileName || runningRef.current === job || job.cancelled) return;
+    runningRef.current = job;
     jobRef.current = job;
     setStatus('running');
     setProgress({ stage: 'preparing' });
@@ -59,6 +61,8 @@ export function useSermonTranscription(recordingId: string, fileName: string | n
         setProgress(null);
         setError(cause instanceof TranscriptionError ? cause.message : TRANSCRIPT_FAILURE_MESSAGE);
       }
+    } finally {
+      if (runningRef.current === job) runningRef.current = null;
     }
   }, [fileName]);
 

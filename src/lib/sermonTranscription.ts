@@ -69,7 +69,7 @@ export function createTranscriptionJob(recordingId: string): TranscriptionJob {
 }
 
 function normalizeWord(word: string): string {
-  return word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return word.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 export function stitchTranscriptParts(parts: string[]): string {
@@ -88,7 +88,7 @@ export function stitchTranscriptParts(parts: string[]): string {
     for (let size = maxOverlap; size >= 3; size--) {
       const tail = resultWords.slice(-size).map(normalizeWord).join(' ');
       const head = partWords.slice(0, size).map(normalizeWord).join(' ');
-      if (tail === head) {
+      if (tail.trim() && tail === head) {
         overlap = size;
         break;
       }

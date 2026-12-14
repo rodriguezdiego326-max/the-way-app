@@ -1,3 +1,4 @@
+import { useLanguage } from '@/lib/i18n';
 import { useState } from 'react';
 import { FileText, ChevronRight } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function SermonTranscriptionPanel({ meta, transcription, onOpenTranscript }: Props) {
+  const { t } = useLanguage();
   const [consentOpen, setConsentOpen] = useState(false);
   const { transcript, loaded, status, progress, error, canRetry, start, retry, cancel } = transcription;
 
@@ -54,7 +56,7 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
             <FileText size={18} className="text-success shrink-0" />
             <span>
               <span className="block text-ivory-100 text-sm font-medium">Transcript ready</span>
-              <span className="block text-ivory-500 text-xs mt-0.5">Created {formatDate(transcript.createdAt)}</span>
+              <span className="block text-ivory-500 text-xs mt-0.5">{t('Created')} {formatDate(transcript.createdAt)}</span>
             </span>
           </span>
           <ChevronRight size={16} className="text-ivory-500 transition-transform group-hover:translate-x-0.5" />
@@ -68,7 +70,7 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
           </p>
           {meta.fileName ? (
             <button onClick={handleTranscribe} className="btn-primary w-full">
-              <FileText size={16} /> Transcribe Sermon
+              <FileText size={16} /> {t('Transcribe Sermon')}
             </button>
           ) : (
             <p className="text-ivory-500 text-xs leading-relaxed">
