@@ -1,0 +1,11 @@
+{
+  "sourceCommit": "aebe86a3e49ad01280f89e0311f475354a3b1530",
+  "buildNumber": 319,
+  "bundleId": "com.rfgforge.solapath.staging",
+  "ipaSha256": "22f59c30a93bebb5bf46bb690330b98b47401b6c970cdccfb01d93b4510bb985",
+  "signedInternalOnly": true,
+  "simulatedTransport": false,
+  "generatedAudioOnly": true,
+  "deviceQualified": false,
+  "releaseReady": false
+}
