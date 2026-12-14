@@ -6,9 +6,9 @@ import {pathToFileURL} from 'node:url';
 
 export const APP='6a873baf8b77c8db0eea5054';
 export const REPOSITORY='rodriguezdiego326-max/the-way-app';
-export const BRANCH='codex/a17-longform-device-v2';
+export const BRANCH='codex/a17-longform-device-v3';
 export const CONTROL_BRANCH='codex/codemagic-api-332';
-export const COMMIT='fb7a1c8d22a417341ecd916c02d619ccdfb9b812';
+export const COMMIT='b99ee9aeab7a5202ab0edb58379633f8c17fdd24';
 export const WORKFLOWS={sign:'solapath-ios-longform-device'};
 // API v3 server from https://codemagic.io/api/v3/schema/openapi.json.
 const ORIGIN='https://codemagic.io',OUT='out/codemagic-longform-sign',REQUEST='.github/codemagic-longform-request.json';
