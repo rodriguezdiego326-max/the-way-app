@@ -27,5 +27,6 @@ jobs:
       - run: node scripts/test-language-contract.mjs
       - run: node scripts/verify-scripture-assets.mjs
       - run: node scripts/test-release-closure-offline.mjs
+      - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-screen-device/rehearsal.test.mjs
       - run: python3 -B -m unittest discover -s tests/sermon-app-native -p 'test_*.py'
       - run: npm run build:web

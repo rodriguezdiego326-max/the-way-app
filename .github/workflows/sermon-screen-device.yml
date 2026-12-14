@@ -2,6 +2,14 @@ name: Sermon screen native qualification
 on:
   push:
     branches: [codex/a17-sermon-screen-device]
+    paths:
+      - "tests/sermon-screen-device/**"
+      - "tests/recorder-ios/**"
+      - "src/**"
+      - "plugins/**"
+      - "package.json"
+      - "package-lock.json"
+      - "codemagic.yaml"
 permissions:
   contents: read
 concurrency:
