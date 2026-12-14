@@ -1,22 +1,20 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {sermons,verifyJoin,verifyParts} from './fixtures.mjs';
 import {validAudio} from './audio-guard.mjs';
 import {deviceWindow} from './window.mjs';
-import {boundedRate,timingStep} from './synth.mjs';
+import {timingPlan} from './synth.mjs';
 
-test('speech timing adjustment remains inside supported macOS rate bounds',()=>{
- assert.equal(boundedRate(150,2,4.8),80);
- assert.equal(boundedRate(150,900,352),250);
- assert.equal(boundedRate(150,281.6,352),120);
- assert.throws(()=>boundedRate(150,Number.NaN,352));
-});
-test('speech timing search brackets oscillating measurements without relaxing the window',()=>{
- assert.deepEqual(timingStep(150,6,3,5.8),{done:false,rate:205,low:151,high:250});
- assert.deepEqual(timingStep(205,2.8,3,5.8,151,250),{done:false,rate:177,low:151,high:204});
- assert.equal(timingStep(151,2.8,3,5.8,151,151),null);
- assert.deepEqual(timingStep(120,4.8,3,5.8),{done:true,rate:120,low:80,high:250});
- assert.throws(()=>timingStep(79,4.8,3,5.8));
+test('complete generated utterances are scaled to the original strict timing windows',()=>{
+ assert.deepEqual(timingPlan,[['opening',352,345,356],['seam',4.8,3,5.8],['closing',25,20,26.8]]);
+ const compose=readFileSync(new URL('./Compose.swift',import.meta.url),'utf8');
+ assert.match(compose,/scaleTimeRange\(/);
+ assert.doesNotMatch(compose,/padding|truncate/i);
+ for(const [name,target,min,max] of timingPlan){
+  assert.ok(target>=min&&target<=max);
+  assert.match(compose,new RegExp('\\("'+name+'", [^,]+, '+target.toFixed(1).replace('.', '\\.')+'\\)'));
+ }
 });
 for(const f of sermons){
  test(f.lang+' long narration detects dropped paragraphs and repeated overlap',()=>{
