@@ -1,13 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {APP,BRANCH,COMMIT,IPA,WORKFLOWS,validateRequest,startPayload,validateApp,validateBuild,
+import {APP,BRANCH,CONTROL_BRANCH,REPOSITORY,COMMIT,IPA,WORKFLOWS,validateRequest,startPayload,validateApp,validateBuild,
  validateChallenge,extractEvidence,createApi,selectExisting,poll} from './codemagic-api-332.mjs';
 const ID='a'.repeat(24),TOKEN='synthetic-secret-not-a-real-token';
 const fixture=()=>({id:ID,app_id:APP,workflow:{id:WORKFLOWS.deliver,source:'file'},branch:BRANCH,
  commit:{hash:COMMIT},status:'finished',remote_access_enabled:false});
+test('the real CLI entry point executes and fails when a live request has no token',()=>{
+ const directory=mkdtempSync(join(tmpdir(),'codemagic-cli-'));
+ const request=join(directory,'.github','codemagic-332-request.json');
+ const options={cwd:directory,encoding:'utf8',timeout:5000,env:{GITHUB_ACTIONS:'true',
+  GITHUB_REPOSITORY:REPOSITORY,GITHUB_REF:'refs/heads/'+CONTROL_BRANCH,GITHUB_EVENT_NAME:'push'}};
+ const args=[fileURLToPath(new URL('./codemagic-api-332.mjs',import.meta.url)),'--launch'];
+ try{
+  mkdirSync(join(directory,'.github'));
+  writeFileSync(request,JSON.stringify({schemaVersion:1,operation:'offline',requestId:'cli-offline-check'}));
+  const offline=spawnSync(process.execPath,args,options);
+  assert.equal(offline.status,0);assert.match(offline.stdout,/OFFLINE_CONFIGURATION_ONLY/);
+  writeFileSync(request,JSON.stringify({schemaVersion:1,operation:'deliver',requestId:'cli-existing-check',existingBuildId:ID}));
+  const live=spawnSync(process.execPath,args,options);
+  assert.equal(live.status,1);assert.match(live.stdout,/missing_codemagic_api_token/);
+ }finally{rmSync(directory,{recursive:true,force:true})}
+});
 test('only the fixed app, branch, workflow and reviewed commit can be launched',()=>{
  const p=startPayload('deliver','build-332-test-request');
  assert.deepEqual(p.inputs,{reviewed_commit:COMMIT});assert.equal(p.branch,BRANCH);assert.equal(p.workflow_id,WORKFLOWS.deliver);

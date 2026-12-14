@@ -201,7 +201,7 @@ async function main(){
  }
  await poll(api,state,mode==='--launch'&&r.operation==='deliver');
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1]))){
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  main().catch(error=>{
   const reason=/^[a-z_]+(?:_\d{3})?$/.test(error.message)?error.message:'launcher_verification_failed';
   const result={status:'CODEMAGIC_AUTOMATION_STOPPED',reason,reviewedCommit:COMMIT};
