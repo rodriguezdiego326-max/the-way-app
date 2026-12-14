@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import ts from 'typescript';
 const source=ts.transpileModule(readFileSync('src/lib/sermonTranscription.ts','utf8').replaceAll('import.meta.env','({})'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function fixture({replaced=false,closeError=false}={}){
+function fixture({replaced=false,closeError=false,upload}={}){
  let account='A';let switchDuringPrepare=false;let cancelFails=false;let cancelReply={settled:true};
  const calls={events:[],queued:0,state:0,deletes:0,uploads:0,cloud:[],localCleanup:0,localSave:0,functions:0};
  const query=()=>{const q={eq:()=>q,then:resolve=>{calls.events.push("delete");return Promise.resolve(resolve({error:closeError?{message:"offline"}:null}));}};return q;};
@@ -17,11 +17,10 @@ function fixture({replaced=false,closeError=false}={}){
    }};
    return q;
  },upsert:async()=>{calls.state++;return{error:null};},delete:()=>{calls.deletes++;return query();}}),functions:{invoke:async()=>{calls.functions++;return{data:{partIndex:0,text:'Synthetic transcript'},error:null};}}};
- const native={cancelTranscriptionUploads:async()=>{if(cancelFails)throw Error("native cancellation failed");return cancelReply;},cleanupTranscriptionParts:async()=>{calls.localCleanup++;},prepareTranscriptionParts:async()=>{if(switchDuringPrepare)account='B';return{token:'synthetic-local-token',parts:[{}]};},uploadTranscriptionPart:async()=>{calls.uploads++;return{success:true};}};
+ const native={cancelTranscriptionUploads:async()=>{if(cancelFails)throw Error("native cancellation failed");return cancelReply;},cleanupTranscriptionParts:async()=>{calls.localCleanup++;},prepareTranscriptionParts:async()=>{if(switchDuringPrepare)account='B';return{token:'synthetic-local-token',parts:[{}]};},uploadTranscriptionPart:async()=>{calls.uploads++;return upload ? upload() : {success:true};}};
  const exports={};const require=name=>{
-  if(name==='@/lib/transcriptionCleanupRetry')return{queueTerminalAudioCleanup:()=>{calls.queued++;},retryTerminalAudioCleanup:async user=>{calls.events.push("cloud");calls.cloud.push({user});}};
+  if(name==='@/lib/transcriptionCleanupRetry')return{removeCloudAudio:async(user,job)=>{calls.events.push("cloud");calls.cloud.push({user,job});},queueTerminalAudioCleanup:()=>{calls.queued++;},retryTerminalAudioCleanup:async user=>{calls.events.push("cloud");calls.cloud.push({user});}};
   if(name==='@/lib/supabase')return{supabase};
-  if(name==='@/lib/transcriptionTempCleanup')return{removeTemporaryCloudAudio:async(_store,user,job)=>{calls.events.push("cloud");calls.cloud.push({user,job});}};
   if(name==='@/lib/sermonRecorderNative')return{sermonRecorderNative:native};
   if(name==='@/lib/sermonRecordingStore')return{saveSermonTranscript:async()=>{calls.localSave++;},deleteSermonTranscript:async()=>{}};
   throw Error(name);
@@ -57,4 +56,44 @@ test('a replaced job cannot upsert again on progress, failure or retry',async()=
   assert.equal(f.calls.events.length,4);
   for(const filters of f.calls.events)
     assert.deepEqual(filters,{user_id:'A',recording_id:'recording',current_job_id:f.job.jobId});
+});
+
+test('cancelling during an interrupted native upload stops retries and transcription', async () => {
+  const started = Promise.withResolvers();
+  const pending = Promise.withResolvers();
+  const f = fixture({upload: () => { started.resolve(); return pending.promise; }});
+  const running = f.run();
+  await started.promise;
+  const cancelling = f.cancel();
+  pending.reject(new Error('interrupted'));
+  await assert.rejects(running, error => error.constructor.name === 'TranscriptionCancelledError');
+  await cancelling;
+  assert.equal(f.calls.uploads, 1);
+  assert.equal(f.calls.functions, 0);
+  assert.equal(f.calls.localSave, 0);
+  assert.equal(f.calls.localCleanup, 1);
+  assert.equal(f.calls.queued, 0);
+  assert.equal(f.calls.cloud.length, 1);
+});
+
+test('interrupted upload cannot retry using a different session', async () => {
+  const f = fixture({upload: async () => { f.account('B'); throw new Error('offline'); }});
+  await assert.rejects(f.run(), /sign in again/);
+  assert.equal(f.calls.uploads, 1);
+  assert.equal(f.calls.functions, 0);
+  assert.equal(f.calls.deletes, 0);
+  assert.equal(f.calls.cloud.length, 0);
+  assert.equal(f.calls.queued, 0);
+});
+
+test('transient upload interruption recovers once for the original owner', async () => {
+  const f = fixture({upload: async () => {
+    if (f.calls.uploads === 1) throw new Error('offline');
+    return {success: true};
+  }});
+  await f.run();
+  assert.equal(f.calls.uploads, 2);
+  assert.equal(f.calls.functions, 1);
+  assert.equal(f.calls.localSave, 1);
+  assert.equal(f.calls.queued, 1);
 });

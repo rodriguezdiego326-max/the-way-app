@@ -1,4 +1,4 @@
-import { retryTerminalAudioCleanup } from '@/lib/transcriptionCleanupRetry';
+import { watchAudioCleanup } from '@/lib/watchAudioCleanup';
 import { sweepUserDrafts } from '@/lib/productionEngine';
 import { useOnboardingReminders } from '@/hooks/useOnboardingReminders';
 import { cancelOnboardingReminderWork, releaseOnboardingRemindersForSignOut } from '@/lib/onboardingReminders';
@@ -242,12 +242,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   useEffect(() => {
     const owner = session?.user?.id;
     if (!owner) return;
-    const retry = () => { void retryTerminalAudioCleanup(owner).catch(() => console.warn('Temporary audio cleanup remains pending')); };
-    const visible = () => { if (document.visibilityState === 'visible') retry(); };
-    retry();
-    window.addEventListener('online', retry);
-    document.addEventListener('visibilitychange', visible);
-    return () => { window.removeEventListener('online', retry); document.removeEventListener('visibilitychange', visible); };
+    return watchAudioCleanup(owner);
   }, [session?.user?.id]);
 
   const { counts: activityCounts, refresh: refreshActivity } = useActivityUnread(

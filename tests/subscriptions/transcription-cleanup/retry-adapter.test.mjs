@@ -15,3 +15,76 @@ function fixture(switchAfterList=false){
 }
 test('storage adapter rechecks owner between listing and removal',async()=>{const f=fixture(true);f.api.queueTerminalAudioCleanup(owner,job);await assert.rejects(f.api.retryTerminalAudioCleanup(owner),/account changed/);assert.equal(f.removes(),0);assert.equal(f.values.size,1);});
 test('storage adapter clears intent only after owner-scoped deletion and empty confirmation',async()=>{const f=fixture();f.api.queueTerminalAudioCleanup(owner,job);await f.api.retryTerminalAudioCleanup(owner);assert.equal(f.removes(),1);assert.equal(f.values.size,0);});
+
+test('direct cancellation and failure cleanup stop on account switch after listing', async () => {
+  const f = fixture(true);
+  await assert.rejects(f.api.removeCloudAudio(owner, job), /account changed/);
+  assert.equal(f.removes(), 0);
+  assert.equal(f.values.size, 0);
+});
+
+function lifecycle(platform = 'ios') {
+  const window = new EventTarget();
+  const document = Object.assign(new EventTarget(), {visibilityState: 'hidden'});
+  const registrations = [], retries = [];
+  const App = {addListener(name, callback) {
+    assert.equal(name, 'appStateChange');
+    return new Promise(resolve => {
+      const entry = {callback, removed: false, finish: () => resolve({remove: async () => { entry.removed = true; }})};
+      registrations.push(entry);
+    });
+  }};
+  const modules = {
+    '@capacitor/app': {App},
+    '@capacitor/core': {Capacitor: {getPlatform: () => platform}},
+    '@/lib/transcriptionCleanupRetry': {retryTerminalAudioCleanup: async id => { retries.push(id); }},
+  };
+  const exports = {};
+  vm.runInNewContext(compile('watchAudioCleanup'), {exports, window, document, require: name => modules[name]});
+  return {watch: exports.watchAudioCleanup, window, document, registrations, retries};
+}
+
+test('iOS activation retries even without a visibility change, backgrounding does not', async () => {
+  const f = lifecycle();
+  const stop = f.watch(owner);
+  const entry = f.registrations[0];
+  entry.finish();
+  entry.callback({isActive: false});
+  assert.deepEqual(f.retries, [owner]);
+  entry.callback({isActive: true});
+  assert.deepEqual(f.retries, [owner, owner]);
+  stop();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(entry.removed, true);
+});
+
+test('late iOS registration and stale callbacks cannot restart the previous account', async () => {
+  const f = lifecycle();
+  f.watch(owner)();
+  const stop = f.watch('peer');
+  const [old, current] = f.registrations;
+  old.callback({isActive: true});
+  old.finish();
+  current.finish();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(old.removed, true);
+  assert.equal(current.removed, false);
+  f.window.dispatchEvent(new Event('online'));
+  current.callback({isActive: true});
+  stop();
+  f.window.dispatchEvent(new Event('online'));
+  assert.deepEqual(f.retries, [owner, 'peer', 'peer', 'peer']);
+});
+
+test('web retains online and visible retries without registering native listeners', () => {
+  const f = lifecycle('web');
+  const stop = f.watch(owner);
+  assert.equal(f.registrations.length, 0);
+  f.document.dispatchEvent(new Event('visibilitychange'));
+  f.window.dispatchEvent(new Event('online'));
+  f.document.visibilityState = 'visible';
+  f.document.dispatchEvent(new Event('visibilitychange'));
+  stop();
+  f.document.dispatchEvent(new Event('visibilitychange'));
+  assert.deepEqual(f.retries, [owner, owner, owner]);
+});

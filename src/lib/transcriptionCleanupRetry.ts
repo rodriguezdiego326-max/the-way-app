@@ -9,11 +9,15 @@ async function currentOwner(): Promise<string | null> {
 export function queueTerminalAudioCleanup(owner: string, job: string): void {
   rememberTerminalCleanup(localStorage, owner, job);
 }
-export async function retryTerminalAudioCleanup(owner: string): Promise<void> {
+export async function removeCloudAudio(owner: string, job: string): Promise<void> {
   const store = supabase.storage.from(BUCKET);
   const check = async () => { if (await currentOwner() !== owner) throw new Error('Cleanup account changed'); };
-  await retryTerminalCleanup(localStorage, owner, currentOwner, job => removeTemporaryCloudAudio({
+  await removeTemporaryCloudAudio({
     list: async (path, options) => { await check(); return store.list(path, options); },
     remove: async paths => { await check(); return store.remove(paths); },
-  }, owner, job));
+  }, owner, job);
+}
+
+export async function retryTerminalAudioCleanup(owner: string): Promise<void> {
+  await retryTerminalCleanup(localStorage, owner, currentOwner, job => removeCloudAudio(owner, job));
 }

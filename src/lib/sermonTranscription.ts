@@ -1,5 +1,4 @@
-import { queueTerminalAudioCleanup, retryTerminalAudioCleanup } from '@/lib/transcriptionCleanupRetry';
-import { removeTemporaryCloudAudio } from '@/lib/transcriptionTempCleanup';
+import { removeCloudAudio, queueTerminalAudioCleanup, retryTerminalAudioCleanup } from '@/lib/transcriptionCleanupRetry';
 import { supabase } from '@/lib/supabase';
 import { sermonRecorderNative, type TranscriptionAudioPart } from '@/lib/sermonRecorderNative';
 import { saveSermonTranscript, deleteSermonTranscript, type SermonTranscript } from '@/lib/sermonRecordingStore';
@@ -149,10 +148,6 @@ async function deleteServerRows(job: TranscriptionJob) {
   const { error: rowError } = await supabase.from('sermon_transcripts').delete().eq('recording_id', job.recordingId).eq('current_job_id', job.jobId).eq('user_id', job.ownerId);
   if (rowError) console.warn('Transcript job row could not be removed', rowError.message);
   return !rowError;
-}
-
-async function removeCloudAudio(userId: string, jobId: string) {
-  await removeTemporaryCloudAudio(supabase.storage.from(BUCKET), userId, jobId);
 }
 
 async function removeLocalParts(job: TranscriptionJob) {
