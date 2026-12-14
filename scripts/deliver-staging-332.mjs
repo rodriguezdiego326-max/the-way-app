@@ -1,3 +1,4 @@
+import {receive} from './owner-envelope.mjs';
 // Manual delivery of the existing signed IPA. No app compilation or signing.
 import assert from 'node:assert/strict';
 import {createHash,createDecipheriv} from 'node:crypto';
@@ -9,7 +10,7 @@ import {makeToken} from './staging-apple-api-auth.mjs';
 
 export const APP='6845691284',GROUP='2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
 export const BUNDLE='com.rfgforge.solapath.staging',BUILD=332,VERSION='0.3.1';
-export const BRANCH='codex/staging-332-transfer',BASE='78e5f34fe93a9b786803ef415612c5a8010e983f';
+export const BRANCH='codex/staging-332-transfer',BASE='e2a3ecedfab2e1118b81c81d69205c7f530a6c55';
 export const SOURCE='78e5f34fe93a9b786803ef415612c5a8010e983f';
 export const IPA_HASH='1ad4a3e246fd1d3f4a60c2ee8074643014fd180c0c106525b92d9a9e35b567e0',IPA_BYTES=7068948;
 export const TESTER_HASH='5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad';
@@ -190,7 +191,14 @@ async function main(){
  }
  check(!existsSync(OUT),'previous_delivery_output_present');
  const result=await executeDelivery(client,{
-  artifact:async()=>{const bytes=recoverArtifact(process.env.SOLAPATH_SIGNED_ARTIFACT_KEY,readFileSync(ENCRYPTED_IPA));delete process.env.SOLAPATH_SIGNED_ARTIFACT_KEY;validateArtifact(readFileSync(RECEIPT),bytes);writeFileSync(IPA,bytes,{flag:'wx',mode:0o600});},
+  artifact:async()=>{
+   const key=await receive(commit,BUILD,IPA_HASH,BRANCH);
+   try{
+    const bytes=recoverArtifact(key.toString('base64'),readFileSync(ENCRYPTED_IPA));
+    validateArtifact(readFileSync(RECEIPT),bytes);
+    writeFileSync(IPA,bytes,{flag:'wx',mode:0o600});
+   }finally{key.fill(0)}
+  },
   verifyPackage:()=>execFileSync('python3',['scripts/verify-staging-332-artifact.py',IPA],{stdio:['ignore','pipe','pipe'],timeout:90000}),
   upload:()=>execFileSync('app-store-connect',['publish','--path',IPA,'--enable-package-validation','--altool-retries','1','--no-color'],
    {stdio:['ignore','pipe','pipe'],timeout:15*60*1000,maxBuffer:8*1024*1024}),

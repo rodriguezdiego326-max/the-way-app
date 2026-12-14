@@ -21,7 +21,7 @@ workflows:
         script: |
           set -eu
           set +x
-          node --test scripts/test-deliver-staging-332.mjs
+          node --test scripts/test-deliver-staging-332.mjs scripts/test-owner-envelope.mjs
           node scripts/deliver-staging-332.mjs --inspect
     artifacts:
       - out/staging-332-delivery/*.json
@@ -35,9 +35,6 @@ workflows:
       reviewed_commit:
         description: Exact reviewed delivery-control commit
         type: string
-      signed_artifact_key:
-        description: One-use decryption key for the exact retained Build 332 IPA
-        type: string
     integrations:
       app_store_connect: SOLAPATH App Store Connect
     environment:
@@ -45,7 +42,6 @@ workflows:
         - solapath_staging_ios_client
       vars:
         SOLAPATH_DELIVERY_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
-        SOLAPATH_SIGNED_ARTIFACT_KEY: ${{ inputs.signed_artifact_key }}
       node: "22"
       xcode: latest
     scripts:
@@ -53,7 +49,7 @@ workflows:
         script: |
           set -eu
           set +x
-          node --test scripts/test-deliver-staging-332.mjs
+          node --test scripts/test-deliver-staging-332.mjs scripts/test-owner-envelope.mjs
           node scripts/deliver-staging-332.mjs --deliver
     artifacts:
       - out/staging-332-delivery/*.json
