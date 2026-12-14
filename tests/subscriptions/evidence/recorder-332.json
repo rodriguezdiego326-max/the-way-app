@@ -1,0 +1,46 @@
+{
+  "multipart": [
+    {
+      "lang": "en",
+      "id": "b3694f6d-e216-47ae-a456-723afa7ffab0",
+      "parts": [
+        {
+          "hash": "4d5cee5574b505920f6b174b0c945ed67a02ada59dd8c1150fbfbc53222f4a91",
+          "seconds": 24.065261,
+          "size": 148888
+        },
+        {
+          "hash": "196586d604aee20d90805bcabe6d84b2420ac75559a96a555db36d3355783bfe",
+          "seconds": 27.843039,
+          "size": 175934
+        }
+      ]
+    },
+    {
+      "lang": "es",
+      "id": "b3694f6d-e216-47ae-a456-723afa7ffab1",
+      "parts": [
+        {
+          "hash": "2fecab223ba52912f2bf988b39ccc8ceb2cbd19826223bea130acc90e656c700",
+          "seconds": 24.515918,
+          "size": 154078
+        },
+        {
+          "hash": "8f26227331fc1e4a06d1bbef61b394b00c675eb716419dcff5767c277b26f96e",
+          "seconds": 29.12576,
+          "size": 185515
+        }
+      ]
+    }
+  ],
+  "sourceCommit": "78e5f34fe93a9b786803ef415612c5a8010e983f",
+  "buildNumber": 332,
+  "bundleId": "com.rfgforge.solapath.staging",
+  "ipaSha256": "1ad4a3e246fd1d3f4a60c2ee8074643014fd180c0c106525b92d9a9e35b567e0",
+  "signedInternalOnly": true,
+  "simulatedTransport": false,
+  "generatedAudioOnly": true,
+  "directCloudCheck": true,
+  "deviceQualified": false,
+  "releaseReady": false
+}
