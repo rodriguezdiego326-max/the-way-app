@@ -1,5 +1,18 @@
 #!/bin/bash
 set -euo pipefail
+# The default macOS 15 runner uses Xcode 16 even with iOS 26 simulators.
+DEVELOPER_DIR=$(python3 - <<'PYTHON'
+import glob,re
+versions = [(tuple(map(int,re.findall(r'\d+',p))),p) for p in glob.glob('/Applications/Xcode_26*.app')
+            if re.fullmatch(r'/Applications/Xcode_26(?:[.]\d+)*[.]app',p)]
+if not versions:
+    raise SystemExit('Xcode 26 required')
+print(max(versions)[1]+'/Contents/Developer')
+PYTHON
+)
+export DEVELOPER_DIR
+xcodebuild -version
+xcrun --sdk iphonesimulator --show-sdk-version
 swiftc tests/recorder-ios/speech/{Locales,LocaleTests}.swift -o "$RUNNER_TEMP/locale-check"
 "$RUNNER_TEMP/locale-check"
 python3 -B tests/recorder-ios/speech/package.py simulator
