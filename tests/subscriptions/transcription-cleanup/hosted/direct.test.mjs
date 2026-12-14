@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 
-test('direct speech one-use limits, policies, expiry and rollback', async t => {
+import {deviceSQL} from '../../../recorder-ios/cloud/window.mjs';
+import {cancelId} from '../../../recorder-ios/cloud/fixtures.mjs';
+
+for(const device of [false,true])test((device?'device':'direct')+' speech one-use limits, policies, expiry and rollback', async t => {
   const db = new PGlite();
   t.after(() => db.close());
   const sql = q => db.exec(q);
@@ -31,7 +34,7 @@ test('direct speech one-use limits, policies, expiry and rollback', async t => {
     create table auth.sessions(id int);create table auth.refresh_tokens(id int);
     grant usage on schema private to authenticated;
     update storage.buckets set file_size_limit=1024,allowed_mime_types=array['audio/mp4'];`);
-  const install=readFileSync(new URL('direct-install.sql',import.meta.url),'utf8');
+  const install=device?deviceSQL():readFileSync(new URL('direct-install.sql',import.meta.url),'utf8');
   const drop=readFileSync(new URL('direct-retire.sql',import.meta.url),'utf8');
   const active=install.replace('__OPEN_UNTIL__','2099-12-14 06:32:00+00').replace('__CLOSE_AT__','2099-12-14 06:40:00+00');
   await sql(active);
@@ -43,6 +46,13 @@ test('direct speech one-use limits, policies, expiry and rollback', async t => {
   await assert.rejects(put(),{code:'42501'});
   await start(job);await put();
   const claim = id => sql(`insert into a17_direct_slots(job) values ('${id}')`);
+  if(device){
+    await start(cancelId);
+    await sql(`insert into storage.objects values('sermon-transcription-temp','${a}/${cancelId}/part-0.m4a')`);
+    await assert.rejects(claim(cancelId),{code:'42501'});
+    await sql(`delete from a17_probe_jobs where current_job_id='${cancelId}'`);
+    assert.deepEqual((await db.query(`update storage.objects set version=1 where name='${a}/${cancelId}/part-0.m4a' returning version`)).rows,[]);
+  }
   await claim(job);
   await assert.rejects(claim(job),{code:'23505'});
   await assert.rejects(claim(next),{code:'42501'});
