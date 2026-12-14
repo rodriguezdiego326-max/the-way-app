@@ -1,0 +1,5 @@
+# Build 332 owner delivery
+
+On 2026-12-14 at 12:40:52 UTC [Codemagic run 2](https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1fdc196ec480f3788e8c57) verified SOLAPATH Staging 0.3.1 (332) as VALID, INTERNAL_ONLY and IN_BETA_TESTING. One existing owner, automatic distribution off, zero individual assignments. One upload, no rebuild. No device result yet.
+
+The retained package from 78e5f34fe93a9b786803ef415612c5a8010e983f matched SHA-256 1ad4a3e246fd1d3f4a60c2ee8074643014fd180c0c106525b92d9a9e35b567e0. The first run stopped before decryption. Commit 023bbc3b1380f81d722f711fbf88e58bb9602c81 passed all 29 checks. The temporary RSA public challenge was answered by dc6f269591ac424251f3f2314e975467a0ebe9d2 and the worker authenticated the response. No package key was pasted, committed in plaintext or added to Codemagic settings by the controller. The private runner file was consumed before the response. The local package key was removed after verification. Ciphertext remains in history. See OWNER-DELIVERY.md on codex/a17-cloud-device for the reusable procedure.
