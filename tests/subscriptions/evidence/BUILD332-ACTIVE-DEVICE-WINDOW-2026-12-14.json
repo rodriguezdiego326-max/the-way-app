@@ -75,5 +75,10 @@
     "providerRequests": 0
   },
   "deviceResult": "PENDING",
-  "cleanupStatus": "PENDING after test; endpoint and policies deny after expiresAt"
+  "cleanupStatus": "PENDING after test; endpoint and policies deny after expiresAt",
+  "resolution": {
+    "status": "CLOSED_AND_CLEANED_AFTER_IPHONE_PASS",
+    "receipt": "BUILD332-MULTIPART-IPHONE-PASS-2026-12-14.json",
+    "checkedAt": "2026-12-14T13:31:16.485935+00:00"
+  }
 }
