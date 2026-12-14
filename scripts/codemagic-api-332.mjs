@@ -10,7 +10,8 @@ export const CONTROL_BRANCH='codex/codemagic-api-332';
 export const COMMIT='023bbc3b1380f81d722f711fbf88e58bb9602c81';
 export const IPA='1ad4a3e246fd1d3f4a60c2ee8074643014fd180c0c106525b92d9a9e35b567e0';
 export const WORKFLOWS={inspect:'solapath-staging-332-inspection',deliver:'solapath-staging-332-owner-delivery'};
-const ORIGIN='https://api.codemagic.io',OUT='out/codemagic-api-332',REQUEST='.github/codemagic-332-request.json';
+// API v3 server from https://codemagic.io/api/v3/schema/openapi.json.
+const ORIGIN='https://codemagic.io',OUT='out/codemagic-api-332',REQUEST='.github/codemagic-332-request.json';
 const COMPLETE=new Set(['finished','failed','canceled','timeout','skipped']);
 const HEX=/^[a-f0-9]{24}$/;
 const check=(ok,message)=>{if(!ok)throw Error(message);};

@@ -70,7 +70,7 @@ test('API token is sent only in the fixed-origin header and never follows redire
  let call;
  const api=createApi(TOKEN,{fetcher:async(url,options)=>{call={url,options};return new Response('{"data":{"id":"'+ID+'"}}',{status:202})}});
  await api('POST','/api/v3/apps/'+APP+'/builds',startPayload('deliver','valid-request'));
- assert.equal(call.url,'https://api.codemagic.io/api/v3/apps/'+APP+'/builds');
+ assert.equal(call.url,'https://codemagic.io/api/v3/apps/'+APP+'/builds');
  assert.equal(call.options.headers['x-auth-token'],TOKEN);assert.equal(call.options.redirect,'error');
  assert.equal(call.options.body.includes(TOKEN),false);
  await assert.rejects(()=>api('POST','/api/v3/apps/other/builds',{}));
