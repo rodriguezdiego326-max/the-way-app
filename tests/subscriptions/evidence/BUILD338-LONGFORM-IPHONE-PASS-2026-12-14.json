@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "status": "BUILD338_GENERATED_LONG_AUDIO_IPHONE_PASS_WINDOW_RETIRED",
+  "build": 338,
+  "sourceCommit": "4fd563679a65c2b5637dbf7cc9441f53d4600197",
+  "guardCommit": "d5adddcb4e8deea62621ed7e888fe428f3244309",
+  "screenshot": {
+    "fileName": "IMG_4419.png",
+    "libraryFileId": "libfile_9aecaabb6b708191ab617f91db2245fe",
+    "sha256": "4f0e2e59d8b0b6b2b88cc6a1e1cad468291a9ec2df41533347a90cbb1a3ae48e",
+    "visibleBuild": "338 • 4fd5636",
+    "visibleResult": "PASS • SIGNED OUT — Both languages passed"
+  },
+  "scope": {
+    "physicalIPhone": true,
+    "generatedAudioOnly": true,
+    "languages": [
+      "en",
+      "es"
+    ],
+    "secondsPerLanguage": 390,
+    "partsPerLanguage": 2,
+    "partSeconds": [
+      363,
+      33
+    ],
+    "overlapSeconds": 6,
+    "microphoneUsed": false,
+    "personalAudioUsed": false,
+    "accuracy": "Both parts and joined transcript matched; each paragraph independently checked; shared overlap occurs once.",
+    "retry": "Intentional English part-two interruption before provider dispatch; resumed without retranscribing part one.",
+    "nativeSplitting": true,
+    "cleanupAndSignOut": true,
+    "productionChanged": false,
+    "publicRelease": false,
+    "releaseReady": false
+  },
+  "serverBeforeRetirement": {
+    "guard": "CREATE OR REPLACE FUNCTION private.a17_probe_allowed(actor uuid, job text)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n select now() < timestamptz '2026-12-14T21:04:43.757Z' and auth.uid()=actor\n and actor='86282b29-ff25-40d3-a971-19405976320d' and job in (\n '61248115-0a13-48d4-8df6-8a72a331e200','61248115-0a13-48d4-8df6-8a72a331e201')\n$function$\n",
+    "slots": [
+      {
+        "job": "61248115-0a13-48d4-8df6-8a72a331e200",
+        "part_index": 0
+      },
+      {
+        "job": "61248115-0a13-48d4-8df6-8a72a331e200",
+        "part_index": 1
+      },
+      {
+        "job": "61248115-0a13-48d4-8df6-8a72a331e201",
+        "part_index": 0
+      },
+      {
+        "job": "61248115-0a13-48d4-8df6-8a72a331e201",
+        "part_index": 1
+      }
+    ],
+    "bucket": {
+      "id": "sermon-transcription-temp",
+      "public": false,
+      "file_size_limit": 5500000,
+      "allowed_mime_types": [
+        "audio/mp4"
+      ]
+    },
+    "sessions": 0,
+    "checked_at": "2026-12-14T20:42:28.729866+00:00",
+    "refresh_tokens": 0,
+    "temporary_jobs": 0,
+    "storage_objects": 0,
+    "temporary_parts": 0,
+    "original_part_rows": 3,
+    "original_transcript_rows": 3,
+    "original_part_fingerprint": "31da0415a6a46fd4a15971520812df51",
+    "original_transcript_fingerprint": "050c0a56b7d4a8883d3182dc65ec907e"
+  },
+  "successfulTranscriptionRequests": [
+    {
+      "event_message": "POST | 200 | https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/a17-direct-speech",
+      "source": "function_edge_logs",
+      "timestamp": "2026-12-14T20:38:46.000000"
+    },
+    {
+      "event_message": "POST | 200 | https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/a17-direct-speech",
+      "source": "function_edge_logs",
+      "timestamp": "2026-12-14T20:38:53.665000"
+    },
+    {
+      "event_message": "POST | 200 | https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/a17-direct-speech",
+      "source": "function_edge_logs",
+      "timestamp": "2026-12-14T20:39:13.076000"
+    },
+    {
+      "event_message": "POST | 200 | https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/a17-direct-speech",
+      "source": "function_edge_logs",
+      "timestamp": "2026-12-14T20:39:18.050000"
+    }
+  ],
+  "cleanup": {
+    "bucket": {
+      "id": "sermon-transcription-temp",
+      "public": false,
+      "file_size_limit": 1024,
+      "allowed_mime_types": [
+        "audio/mp4"
+      ]
+    },
+    "sessions": 0,
+    "checked_at": "2026-12-14T20:43:34.151006+00:00",
+    "refresh_tokens": 0,
+    "storage_objects": 0,
+    "storage_policies": 0,
+    "temporary_tables": 0,
+    "original_part_rows": 3,
+    "temporary_functions": 0,
+    "retirement_migration": "20261214204306",
+    "original_transcript_rows": 3,
+    "original_part_fingerprint": "31da0415a6a46fd4a15971520812df51",
+    "original_transcript_fingerprint": "050c0a56b7d4a8883d3182dc65ec907e",
+    "endpointHttpStatus": 410,
+    "retiredFunctionVersion": 8,
+    "retiredFunctionBundleSha256": "745d790b9df2744cff018eeb1c360ec244b7e2bd93c0e437527a31df2b93257c"
+  },
+  "fingerprintMethod": "md5(coalesce(jsonb_agg(to_jsonb(t) order by t.id)::text,'[]'))",
+  "advisoriesAfterRetirement": [
+    {
+      "id": "auth_rls_initplan",
+      "severity": "warning",
+      "count": 5
+    },
+    {
+      "id": "authenticated_security_definer_function_executable",
+      "severity": "warning",
+      "count": 11
+    },
+    {
+      "id": "auth_db_connections_absolute",
+      "severity": "info",
+      "count": 1
+    },
+    {
+      "id": "no_primary_key",
+      "severity": "info",
+      "count": 1
+    },
+    {
+      "id": "rls_enabled_no_policy",
+      "severity": "info",
+      "count": 27
+    },
+    {
+      "id": "unindexed_foreign_keys",
+      "severity": "info",
+      "count": 26
+    },
+    {
+      "id": "unused_index",
+      "severity": "info",
+      "count": 7
+    }
+  ],
+  "advisoryChecks": [
+    {
+      "type": "security",
+      "status": "complete"
+    },
+    {
+      "type": "performance",
+      "status": "complete"
+    },
+    {
+      "type": "health",
+      "status": "complete"
+    }
+  ],
+  "advisoriesReturnedToBaseline": true,
+  "budget": {
+    "totalCapUsd": 1,
+    "providerCallsThisWindow": 4,
+    "secondsIncludingOverlap": 792,
+    "estimatedWindowUsd": 0.0594,
+    "conservativeCombinedEstimateUsd": 0.117,
+    "actualBillingRead": false
+  },
+  "migrations": {
+    "open": "20261214203454",
+    "retire": "20261214204306"
+  },
+  "followUp": {
+    "cleanupAutomationId": "Automation_408abbaeeae48191832ed8da866ebfec",
+    "paused": true,
+    "instruction": "Do not retry or reopen this consumed retired window."
+  }
+}
