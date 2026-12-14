@@ -4,6 +4,8 @@ import { sermonRecorderNative, type TranscriptionAudioPart } from '@/lib/sermonR
 import { saveSermonTranscript, deleteSermonTranscript, type SermonTranscript } from '@/lib/sermonRecordingStore';
 
 const BUCKET = 'sermon-transcription-temp';
+// Matches the transcript and part bounds in the database.
+const MAX_PARTS = 12;
 const PREVIOUS_TAIL_CHARS = 300;
 const UPLOAD_RETRY_DELAYS_MS = [0, 2000, 5000];
 const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL;
@@ -196,6 +198,10 @@ async function prepareParts(job: TranscriptionJob, fileName: string, userId: str
   onProgress({ stage: 'preparing' });
   const prepared = await sermonRecorderNative.prepareTranscriptionParts({ fileName });
   job.token = prepared.token;
+  if (!Array.isArray(prepared.parts) || !prepared.parts.length || prepared.parts.length > MAX_PARTS) {
+    await removeLocalParts(job);
+    throw new TranscriptionStageError('native_prepare_failed');
+  }
   job.parts = prepared.parts;
   job.texts = [];
   if (job.cancelled) {
@@ -249,7 +255,11 @@ async function transcribeParts(job: TranscriptionJob, userId: string, onProgress
     });
     assertActive(job);
     if (error) throw await functionStageError(error, index);
-    if (typeof data?.text !== 'string') throw new TranscriptionStageError('edge_function_failed', { partIndex: index });
+    await assertJobOwner(job);
+    assertActive(job);
+    if (data?.partIndex !== index || typeof data.text !== 'string') {
+      throw new TranscriptionStageError('edge_function_failed', { partIndex: index });
+    }
     job.texts[index] = data.text;
     await saveServerState(job, userId, 'processing');
   }

@@ -1,7 +1,7 @@
 name: Transcription PostgreSQL concurrency
 on:
   push:
-    branches: [codex/a17-v9-cleanup-integration]
+    branches: [codex/a17-v9-cleanup-integration, codex/a17-transcription-handoff]
 permissions:
   contents: read
 jobs:

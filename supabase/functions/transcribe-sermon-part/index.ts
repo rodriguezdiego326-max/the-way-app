@@ -10,7 +10,7 @@ const corsHeaders = {
 const BUCKET = "sermon-transcription-temp";
 const MODEL = "gpt-transcribe";
 const MAX_PART_BYTES = 6_000_000;
-const MAX_PARTS = 64;
+const MAX_PARTS = 12;
 const MAX_TAIL_CHARS = 300;
 const OPENAI_TIMEOUT_MS = 170_000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,39 +92,47 @@ Deno.serve(async (req: Request) => {
     const input = parseRequest(raw, user.id);
     if (!input) return json({ error: "invalid_request" }, 400);
 
-    const { data: transcript, error: transcriptError } = await userClient
-      .from("sermon_transcripts")
-      .select("status, current_job_id, part_count")
-      .eq("recording_id", input.recordingId)
-      .maybeSingle();
-    if (transcriptError) {
-      console.error("transcribe-sermon-part: transcript lookup failed", transcriptError.message);
-      return json({ error: "server_error" }, 500);
-    }
-    if (
-      !transcript ||
-      transcript.status !== "processing" ||
-      transcript.current_job_id !== input.jobId ||
-      transcript.part_count !== input.partCount
-    ) {
-      return json({ error: "job_not_active" }, 409);
-    }
+    // A job may close or be replaced during either external request.
+    const checkJob = async (): Promise<Response | null> => {
+      const { data: row, error } = await userClient
+        .from("sermon_transcripts")
+        .select("status, current_job_id, part_count")
+        .eq("user_id", user.id)
+        .eq("recording_id", input.recordingId)
+        .maybeSingle();
+      if (error) {
+        console.error("transcribe-sermon-part: transcript lookup failed");
+        return json({ error: "server_error" }, 500);
+      }
+      if (row?.status !== "processing" || row.current_job_id !== input.jobId ||
+          row.part_count !== input.partCount) {
+        return json({ error: "job_not_active" }, 409);
+      }
+      return null;
+    };
+    const initialError = await checkJob();
+    if (initialError) return initialError;
 
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const { data: existing, error: existingError } = await userClient
+    const readPart = () => userClient
       .from("sermon_transcript_parts")
       .select("text")
+      .eq("user_id", user.id)
+      .eq("recording_id", input.recordingId)
       .eq("job_id", input.jobId)
       .eq("part_index", input.partIndex)
       .maybeSingle();
+    const { data: existing, error: existingError } = await readPart();
     if (existingError) {
       console.error("transcribe-sermon-part: part lookup failed", existingError.message);
       return json({ error: "server_error" }, 500);
     }
     if (existing) {
+      const reuseError = await checkJob();
+      if (reuseError) return reuseError;
       await admin.storage.from(BUCKET).remove([input.storagePath]);
       return json({ partIndex: input.partIndex, text: existing.text, reused: true });
     }
@@ -144,6 +152,8 @@ Deno.serve(async (req: Request) => {
     form.append("response_format", "json");
     if (input.previousTail) form.append("prompt", input.previousTail);
 
+    const dispatchError = await checkJob();
+    if (dispatchError) return dispatchError;
     let openaiResponse: Response;
     try {
       openaiResponse = await fetch("https://api.openai.com/v1/audio/transcriptions", {
@@ -152,8 +162,8 @@ Deno.serve(async (req: Request) => {
         body: form,
         signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
       });
-    } catch (cause) {
-      console.error("transcribe-sermon-part: provider request failed", cause);
+    } catch {
+      console.error("transcribe-sermon-part: provider request failed");
       return json({ error: "provider_unavailable" }, 502);
     }
     if (!openaiResponse.ok) {
@@ -168,6 +178,9 @@ Deno.serve(async (req: Request) => {
       return json({ error: "provider_error" }, 502);
     }
 
+    // The database guard must still serialize a close racing the write itself.
+    const completionError = await checkJob();
+    if (completionError) return completionError;
     const { error: saveError } = await userClient.from("sermon_transcript_parts").upsert(
       {
         user_id: user.id,
@@ -183,10 +196,15 @@ Deno.serve(async (req: Request) => {
       return json({ error: "server_error" }, 500);
     }
 
+    // A simultaneous retry may have won the insert. Return the persisted text.
+    const { data: saved, error: readError } = await readPart();
+    if (readError) return json({ error: "server_error" }, 500);
+    if (typeof saved?.text !== "string") return json({ error: "job_not_active" }, 409);
+
     const { error: removeError } = await admin.storage.from(BUCKET).remove([input.storagePath]);
     if (removeError) console.error("transcribe-sermon-part: temp audio cleanup failed", removeError.message);
 
-    return json({ partIndex: input.partIndex, text, reused: false });
+    return json({ partIndex: input.partIndex, text: saved.text, reused: saved.text !== text });
   } catch (cause) {
     console.error("transcribe-sermon-part: unhandled error", cause);
     return json({ error: "server_error" }, 500);
