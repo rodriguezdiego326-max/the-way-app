@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import AVFoundation
 import Capacitor
 
@@ -57,9 +58,12 @@ extension SermonRecorderPlugin {
         guard let source = fileURL(for: "probe.m4a") else { call.reject("source"); return }
         do {
             if call.getBool("prepare") == true { try makeAudio(source) }
-            let fm = FileManager.default
+            let hash = SHA256.hash(data: try Data(contentsOf: source)).map { String(format: "%02x", $0) }.joined()
+            let marker = source.deletingLastPathComponent().appendingPathComponent("original.sha256")
+            if call.getBool("prepare") == true { try Data(hash.utf8).write(to: marker, options: .atomic) }
+            let intact = try Data(contentsOf: marker) == Data(hash.utf8)
             if let label = call.getString("stage"), label.range(of: "^[a-z_]{1,48}$", options: .regularExpression) != nil {
-                let report = fm.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("probe.txt")
+                let report = source.deletingLastPathComponent().appendingPathComponent("probe.txt")
                 try Data(label.utf8).write(to: report, options: .atomic)
             }
             ProbeTransport.lock.lock()
@@ -67,9 +71,9 @@ extension SermonRecorderPlugin {
             let stopped = ProbeTransport.stopped
             ProbeTransport.lock.unlock()
             let token = call.getString("token") ?? ""
-            let removed = UUID(uuidString: token) != nil && !fm.fileExists(atPath: Self.transcriptionCacheFolder(token: token).path)
+            let removed = UUID(uuidString: token) != nil && !FileManager.default.fileExists(atPath: Self.transcriptionCacheFolder(token: token).path)
             call.resolve(["attempts": count, "stopped": stopped, "removed": removed,
-                          "original": Self.uploadableSize(of: source) != nil])
+                          "original": intact && Self.uploadableSize(of: source) != nil])
         } catch { call.reject("fixture") }
     }
 }

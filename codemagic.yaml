@@ -1,4 +1,47 @@
 workflows:
+  solapath-ios-recorder-check:
+    name: SOLAPATH — Offline recorder (internal IPA only)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    inputs:
+      reviewed_commit:
+        description: Full simulator-qualified Git commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_staging_ios_client
+      vars:
+        BUNDLE_ID: com.rfgforge.solapath.staging
+        RECORDER_COMMIT: ${{ inputs.reviewed_commit }}
+      node: "22"
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath.staging
+    scripts:
+      - name: Check commit and prepare isolated recorder target
+        script: |
+          set -eu
+          python3 -B tests/recorder-ios/package.py context
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/transcription-cleanup/*.test.mjs
+          python3 -B tests/recorder-ios/package.py prepare
+      - name: Select only the internal staging profile
+        script: |
+          set -eu
+          (cd out/recorder-ios/ios/App && xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true, "destination": "export"}')
+          python3 -B tests/recorder-ios/package.py options
+      - name: Verify local signed archive
+        script: |
+          set -eu
+          (cd out/recorder-ios/ios/App && xcode-project build-ipa --project App.xcodeproj --scheme App)
+          python3 -B tests/recorder-ios/package.py verify
+    artifacts:
+      - verified-recorder/SOLAPATH-Staging-Recorder.ipa
+      - verified-recorder/verification.json
+
   # Manual local IPA export only. No automatic trigger, upload or distribution.
   # Inputs contain a public client key and synthetic actor IDs, never passwords.
   solapath-ios-staging-export:

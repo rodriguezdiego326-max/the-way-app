@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
-node tests/recorder-ios/prepare.mjs
+python3 -B tests/recorder-ios/package.py simulator
 cd out/recorder-ios
-bundle=com.rfgforge.solapath.recordercheck
+bundle=com.rfgforge.solapath.staging
 device=$(xcrun simctl list devices available --json | python3 -c '
 import json,sys
 print(max((tuple(map(int,k.split(".iOS-")[1].split("-"))),d["udid"]) for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone") and d["isAvailable"])[1])')
@@ -13,10 +13,11 @@ app="$RUNNER_TEMP/RecorderDerived/Build/Products/Release-iphonesimulator/App.app
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "$bundle"
 test ! -e "$app/embedded.mobileprovision"
 cmp www/main.js "$app/public/main.js"
+python3 -B ../../scripts/verify-staging-export-ios.py --check-simulator "$app" 315
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
-report="$data/Documents/probe.txt"
+report="$data/Documents/RecorderProbe/probe.txt"
 wait_stage() {
   for ((i=0;i<90;i++)); do
     value=$(cat "$report" 2>/dev/null || true)
@@ -30,7 +31,7 @@ wait_stage() {
 xcrun simctl launch "$device" "$bundle"
 wait_stage awaiting_restart
 sleep 2
-original="$data/Documents/SermonRecordings/probe.m4a"
+original="$data/Documents/RecorderProbe/probe.m4a"
 test -s "$original"
 cp "$original" "$RUNNER_TEMP/original.m4a"
 xcrun simctl terminate "$device" "$bundle"
@@ -41,5 +42,5 @@ sleep 3
 xcrun simctl launch "$device" "$bundle"
 wait_stage passed
 cmp "$original" "$RUNNER_TEMP/original.m4a"
-test -z "$(find "$data/Library/Caches/SermonTranscription" -type f -name '*.m4a' -print -quit)"
-echo "Recorder simulator passed for $GITHUB_SHA on $(xcrun simctl spawn "$device" sw_vers -productVersion)"
+test -z "$(find "$data/Library/Caches/RecorderProbeParts" -type f -name '*.m4a' -print -quit)"
+echo "Recorder simulator passed for $GITHUB_SHA"
