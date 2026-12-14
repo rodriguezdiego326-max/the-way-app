@@ -1,0 +1,12 @@
+{
+  "sourceCommit": "1c1fd58c64e6506b1bc7762f8f428053c69fd570",
+  "buildNumber": 321,
+  "bundleId": "com.rfgforge.solapath.staging",
+  "ipaSha256": "200c159d7c3f8814fc005ea34864ddcabe301e0427b72ae8989c1f55cc1b44d4",
+  "signedInternalOnly": true,
+  "onDeviceSpeechOnly": true,
+  "microphone": true,
+  "networkUpload": false,
+  "deviceQualified": false,
+  "releaseReady": false
+}
