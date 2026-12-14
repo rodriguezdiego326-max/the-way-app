@@ -62,7 +62,12 @@ async function fixture(t,{language='en'}={}){
   const start=async()=>{await click(language==='es'?'Transcribir sermón':'Transcribe Sermon');if(host.querySelector('[role=dialog]'))await click(language==='es'?'Continuar y transcribir':'Continue & Transcribe');};
   const ready=()=>button(/Transcript ready|Transcripción lista/);
   const queue=()=>exportCleanupQueue(localStorage,owner);
-  const leave=()=>act(async()=>root.render(null));
+  const leave=async()=>{
+    await act(async()=>root.render(null));
+    // WebKit may commit a concurrent root after the timer yield. Wait for the
+    // actual unmount so a following render cannot retain the previous view.
+    await until(()=>host.childElementCount===0);
+  };
   t.after(async()=>{
     state.prepareGate?.resolve();state.providerGate?.resolve();state.localError=false;state.cloudError=false;state.deleteError=false;
     if(mounted){await act(async()=>root.unmount());mounted=false;}

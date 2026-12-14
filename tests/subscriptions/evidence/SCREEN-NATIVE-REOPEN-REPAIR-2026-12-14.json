@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "scope": "offline screen qualification driver correction; application/native sources unchanged",
+  "failedSource": "63b879c220abc83d6028e373da1f2183c82b7724",
+  "githubRun": 49416291201,
+  "githubJob": 152104608335,
+  "artifactId": 16821332406,
+  "artifactZipSha256": "2c45d075f060096b2c1e7ea2f07970ce4cf50e72ddbb265519515a933fb9d04a",
+  "receiptSha256": "6074eaacc708120ab2be34d234e0005a9acd6068929b07ecb1419a694a0100b2",
+  "actualSimulatorResult": {
+    "schemaVersion": 1,
+    "status": "STOPPED",
+    "sourceCommit": "63b879c220abc83d6028e373da1f2183c82b7724",
+    "buildNumber": 339,
+    "passedCases": [],
+    "completedCaseCount": 0,
+    "currentCase": "en normal screen consent, multipart completion, persistence and reopen",
+    "failureMessage": "Timed out; screen: Transcripta.m4aDec 14, 2026First synthetic teaching. This shared overlap appears only once. Closing synthetic teaching. Generate Sermon Insights Copy Transcript Retranscribe Delete Transcript",
+    "simulator": true,
+    "realProviderCalls": 0,
+    "simulatedServices": true,
+    "simulatedUploadTransport": true,
+    "nativeSplitting": true,
+    "actualIndexedDB": true,
+    "completedAt": "2026-12-14T23:17:54.099Z"
+  },
+  "diagnosis": "Native WebKit reached the saved transcript screen in scenario 1, then timed out waiting for the detail screen after leave/reopen. The driver previously assumed a timer yield committed root.render(null); React can coalesce the following same-screen render and retain its transcript view. The correction waits for an actually empty host before allowing reopen. Native requalification remains required.",
+  "correction": "Wait for the actual DOM unmount in the test driver; do not change the shipping screen or weaken its assertions.",
+  "localPreflight": {
+    "tests": 149,
+    "passed": 149,
+    "failed": 0,
+    "skipped": 0
+  },
+  "nativeRequalification": "pending",
+  "signedPackageCreated": false,
+  "appleUploadStarted": false,
+  "installableBuildNumber": null,
+  "simulatorBuildNumberIsInstallable": false,
+  "realProviderCalls": 0,
+  "physicalDevicePassClaimed": false
+}
