@@ -26,7 +26,7 @@ app="$RUNNER_TEMP/RecorderDerived/Build/Products/Release-iphonesimulator/App.app
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "$bundle"
 test ! -e "$app/embedded.mobileprovision"
 cmp www/main.js "$app/public/main.js"
-python3 -B ../../scripts/verify-staging-export-ios.py --check-simulator "$app" 324
+python3 -B ../../scripts/verify-staging-export-ios.py --check-simulator "$app" 326
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)

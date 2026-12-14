@@ -1,30 +1,26 @@
 import {readFileSync as read,writeFileSync as write,copyFileSync as copy} from 'node:fs';
 import {resolve} from 'node:path';
-import {createHash} from 'node:crypto';
+
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {STAGING_PUBLISHABLE_KEY as key,ORIGIN} from '../../../scripts/run-staging-expired-token-ci.mjs';
-import {origin,actor,clips,cancelId,bucket} from './fixtures.mjs';
+import {origin,actor,bucket} from './fixtures.mjs';
 assert.equal(origin,ORIGIN);
 assert.ok(key.startsWith('sb_publishable_'));
 const dir='out/recorder-ios/',src=dir+'node_modules/sermon-recorder/ios/Sources/SermonRecorderPlugin/';
 const here='tests/recorder-ios/cloud/';
-const fixtures=[...clips,{...clips[0],id:cancelId}];
-const encoded=fixtures.map(f=>{
- const data=read(here+f.lang+'.b64','utf8').trim();
- const bytes=Buffer.from(data,'base64');
- assert.equal(bytes.toString('base64'),data);
- assert.equal(createHash('sha256').update(bytes).digest('hex'),f.hash);
- return '"'+f.id+'":"'+data+'"';
-});
+import {synthesize} from './synth.mjs';
+const fixtures=synthesize();
+write(dir+'speech.json',JSON.stringify(fixtures,(k,v)=>k==='data'?undefined:v));
+const dict=key=>fixtures.map(f=>JSON.stringify(f.id)+':'+JSON.stringify(f.parts.map(part=>part[key]))).join(',\n');
 write(src+'Probe.swift',read(here+'Probe.swift','utf8')
  .replace('/*BASE*/',origin+'/storage/v1/object/'+bucket+'/'+actor+'/')
- .replace('/*SAMPLES*/',encoded.join(',\n'))
- .replace('/*HASHES*/',fixtures.map(f=>'"'+f.id+'":"'+f.hash+'"').join(',')));
+ .replace('/*SAMPLES*/',dict('data'))
+ .replace('/*HASHES*/',dict('hash')));
 const file=read('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonTranscriptionParts.swift','utf8')
  .replace(/    @objc func prepareTranscriptionParts[^]+?(?=    @objc func cleanupTranscriptionParts)/,'')
- .replace('let size = Self.uploadableSize(of: file) else','let size = Self.uploadableSize(of: file), partIndex == 0, CloudFixture.valid(file, jobId, uploadURLString) else')
+ .replace('let size = Self.uploadableSize(of: file) else','let size = Self.uploadableSize(of: file), partIndex < 2, CloudFixture.valid(file, jobId, partIndex, uploadURLString) else')
  .replace('URLSession.shared.uploadTask','CloudFixture.shared.session.uploadTask')
  .replace('"SermonTranscription"','"RecorderProbeParts"');
 assert.ok(file.includes('CloudFixture.valid')&&file.includes('CloudFixture.shared.session.uploadTask')&&!file.includes('prepareTranscriptionParts'));
@@ -32,7 +28,7 @@ write(src+'SermonTranscriptionParts.swift',file);
 const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const number=Number(process.argv[2]);
 assert.ok(Number.isSafeInteger(number)&&number>=324);
-const backend=resolve(here+'adapter.mjs');
+const backend=resolve(here+'multipart-adapter.mjs');
 await build({entryPoints:[here+'main.mjs'],bundle:true,platform:'browser',target:'safari15',outfile:dir+'www/main.js',
  alias:{'@/lib/supabase':backend,'@/lib/sermonRecordingStore':backend},inject:['tests/recorder-ios/store.mjs'],
  tsconfig:'tsconfig.app.json',define:{__SOURCE__:JSON.stringify(commit),__BUILD__:String(number),__KEY__:JSON.stringify(key),

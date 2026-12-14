@@ -6,13 +6,13 @@ final class CloudFixture: NSObject, URLSessionTaskDelegate, @unchecked Sendable 
     static let shared = CloudFixture()
     static let hashes = [/*HASHES*/]
     static let samples = [/*SAMPLES*/]
-    static func matches(_ bytes: Data, _ job: String) -> Bool {
-        guard let expected = hashes[job], bytes.count <= 65536 else { return false }
-        return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == expected
+    static func matches(_ bytes: Data, _ job: String, _ index: Int) -> Bool {
+        guard let expected = hashes[job], expected.indices.contains(index), bytes.count <= 524288 else { return false }
+        return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == expected[index]
     }
-    static func valid(_ file: URL, _ job: String, _ path: String) -> Bool {
-        guard path == "/*BASE*/" + job + "/part-0.m4a", let bytes = try? Data(contentsOf: file) else { return false }
-        return matches(bytes, job)
+    static func valid(_ file: URL, _ job: String, _ index: Int, _ path: String) -> Bool {
+        guard path == "/*BASE*/" + job + "/part-\(index).m4a", let bytes = try? Data(contentsOf: file) else { return false }
+        return matches(bytes, job, index)
     }
     lazy var session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -37,8 +37,7 @@ extension SermonRecorderPlugin {
     }
     // Copy the approved AAC without re-encoding it. A new export changes the digest.
     @objc func prepareTranscriptionParts(_ call: CAPPluginCall) {
-        guard let job = call.getString("fileName"), let sample = CloudFixture.samples[job],
-              let bytes = Data(base64Encoded: sample), CloudFixture.matches(bytes, job) else {
+        guard let job = call.getString("fileName"), let samples = CloudFixture.samples[job], samples.count == 2 else {
             call.reject("Fixture mismatch")
             return
         }
@@ -46,8 +45,15 @@ extension SermonRecorderPlugin {
         let folder = Self.transcriptionCacheFolder(token: token)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try bytes.write(to: folder.appendingPathComponent("part-0.m4a"), options: .atomic)
-            call.resolve(["token": token, "parts": [["partIndex": 0, "sizeBytes": bytes.count]]])
+            var parts: [[String: Int]] = []
+            for (index, sample) in samples.enumerated() {
+                guard let bytes = Data(base64Encoded: sample), CloudFixture.matches(bytes, job, index) else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                try bytes.write(to: folder.appendingPathComponent("part-\(index).m4a"), options: .atomic)
+                parts.append(["partIndex": index, "sizeBytes": bytes.count])
+            }
+            call.resolve(["token": token, "parts": parts])
         } catch {
             try? FileManager.default.removeItem(at: folder)
             call.reject("Cannot prepare sample")

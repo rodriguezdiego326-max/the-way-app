@@ -19,7 +19,7 @@ def context():
             and not env.get('CM_PULL_REQUEST_NUMBER') and env['BUNDLE_ID']==base.BUNDLE, 'Wrong staging checkout')
 
 def prepare(number):
-    require(number >= 324,'Old build number')
+    require(number >= 326,'Old build number')
     subprocess.run(['node','tests/recorder-ios/prepare.mjs'],check=True,cwd=root)
     subprocess.run(['node','tests/recorder-ios/cloud/prepare.mjs',str(number)],check=True,cwd=root)
     project = native/'App.xcodeproj/project.pbxproj'
@@ -61,11 +61,11 @@ def verify(opts):
         now=datetime.now(timezone.utc)
         signer.check_signed(plistlib.loads((app/'Info.plist').read_bytes()),rights,profile,number,opts,now)
         signer.verify_signer(app,profile,opts['teamID'],now)
-    require(number>=324 and number>signer.latest(),'Build no longer fresh')
+    require(number>=326 and number>signer.latest(),'Build no longer fresh')
     dest=root/'verified-recorder'
     dest.mkdir()
     shutil.copyfile(ipa,dest/'SOLAPATH-Staging-Recorder.ipa')
-    record=dict(sourceCommit=commit,buildNumber=number,bundleId=base.BUNDLE,ipaSha256=hashlib.sha256(ipa.read_bytes()).hexdigest(),
+    record=dict(multipart=json.loads((out/'speech.json').read_text()),sourceCommit=commit,buildNumber=number,bundleId=base.BUNDLE,ipaSha256=hashlib.sha256(ipa.read_bytes()).hexdigest(),
                 signedInternalOnly=True,simulatedTransport=False,generatedAudioOnly=True,directCloudCheck=True,deviceQualified=False,releaseReady=False)
     (dest/'verification.json').write_text(json.dumps(record,indent=2))
     print(json.dumps(record))
@@ -73,11 +73,11 @@ def verify(opts):
 if __name__=='__main__':
     mode,=sys.argv[1:]
     if mode=='simulator':
-        prepare(324)
+        prepare(326)
     else:
         context()
         if mode=='prepare':
-            number=signer.allocator.choose_number('324',signer.latest(),env['PROJECT_BUILD_NUMBER'])
+            number=signer.allocator.choose_number('326',signer.latest(),env['PROJECT_BUILD_NUMBER'])
             prepare(number)
             with open(env['CM_ENV'],'a') as file:
                 file.write(f'EXPECTED_BUILD_NUMBER={number}\n')
