@@ -8,7 +8,7 @@ export const APP='6a873baf8b77c8db0eea5054';
 export const REPOSITORY='rodriguezdiego326-max/the-way-app';
 export const BRANCH='codex/a17-sermon-screen-device';
 export const CONTROL_BRANCH='codex/codemagic-api-332';
-export const COMMIT='efbb65eed874450cf234187ce31f2bb831e3232c';
+export const COMMIT='dcce1576e98d285108e8fa50bd764635408c8636';
 export const WORKFLOWS={sign:'solapath-ios-sermon-screen-device'};
 // API v3 server from https://codemagic.io/api/v3/schema/openapi.json.
 const ORIGIN='https://codemagic.io',OUT='out/codemagic-screen-sign',REQUEST='.github/codemagic-screen-request.json';
