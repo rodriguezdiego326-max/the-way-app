@@ -12,6 +12,7 @@ const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const TRANSCRIPT_FAILURE_MESSAGE = "We couldn't finish the transcript. Your recording is safe on this device.";
+export const TRANSCRIPT_CLEANUP_FAILURE_MESSAGE = "Temporary transcription cleanup is incomplete. Your original recording is safe. Please retry cleanup.";
 const SIGN_IN_MESSAGE = 'Please sign in again to transcribe this sermon.';
 const NO_SPEECH_MESSAGE = "We couldn't find any speech in this recording.";
 
@@ -149,15 +150,17 @@ async function deleteServerRows(job: TranscriptionJob) {
   await assertJobOwner(job);
   const { error: rowError } = await supabase.from('sermon_transcripts').delete().eq('recording_id', job.recordingId).eq('current_job_id', job.jobId).eq('user_id', job.ownerId);
   if (rowError) console.warn('Transcript job row could not be removed', rowError.message);
-  return !rowError;
+  return !partsError && !rowError;
 }
 
 async function removeLocalParts(job: TranscriptionJob) {
-  if (!job.token) return;
+  if (!job.token) return true;
   try {
     await sermonRecorderNative.cleanupTranscriptionParts({ token: job.token });
+    return true;
   } catch (cause) {
     console.warn('Temporary local transcript parts could not be removed', cause);
+    return false;
   }
 }
 
@@ -351,7 +354,7 @@ async function failJob(job: TranscriptionJob, userId: string, failureCode: strin
   }
 }
 
-export async function cancelTranscriptionJob(job: TranscriptionJob) {
+export async function cancelTranscriptionJob(job: TranscriptionJob): Promise<boolean> {
   job.cancelled = true;
   let cancellationSettled = false;
   try {
@@ -360,22 +363,28 @@ export async function cancelTranscriptionJob(job: TranscriptionJob) {
   } catch (cause) {
     console.warn('Native transcription uploads could not be cancelled', cause);
   }
+  if (!cancellationSettled) return false;
+  let remoteComplete = false;
+  let localComplete = false;
   try {
     const { data } = await supabase.auth.getSession();
     const userId = data.session?.user.id;
-    if (cancellationSettled && job.ownerId && userId === job.ownerId) {
+    if (!job.ownerId && !job.registered) {
+      remoteComplete = true;
+    } else if (job.ownerId && userId === job.ownerId) {
       // Close the write window before inspecting the bucket.
-      if (!await deleteServerRows(job)) return;
-      await assertJobOwner(job);
-      try {
+      if (await deleteServerRows(job)) {
+        await assertJobOwner(job);
         await removeCloudAudio(job.ownerId, job.jobId);
-      } catch (cause) {
-        console.warn('Temporary cloud audio could not be removed after cancel', cause);
+        remoteComplete = true;
       }
     }
+  } catch (cause) {
+    console.warn('Temporary cloud audio could not be removed after cancel', cause);
   } finally {
-    if (cancellationSettled) await removeLocalParts(job);
+    localComplete = await removeLocalParts(job);
   }
+  return remoteComplete && localComplete;
 }
 
 export function hasTranscriptionConsent(profileId: string): boolean {
@@ -390,7 +399,9 @@ function consentKey(profileId: string) {
   return `solapath.transcriptionConsent.${profileId}`;
 }
 
-export async function discardServerTranscript(recordingId: string) {
-  const { error } = await supabase.from('sermon_transcripts').delete().eq('recording_id', recordingId);
-  if (error) console.warn('Transcript job row could not be removed', error.message);
+export async function discardServerTranscript(recordingId: string, expectedOwnerId?: string) {
+  const { userId } = await getSignedInUserId();
+  if (expectedOwnerId && expectedOwnerId !== userId) throw new TranscriptionError(SIGN_IN_MESSAGE);
+  const { error } = await supabase.from('sermon_transcripts').delete().eq('recording_id', recordingId).eq('user_id', userId);
+  if (error) throw new TranscriptionError(TRANSCRIPT_CLEANUP_FAILURE_MESSAGE);
 }

@@ -107,7 +107,7 @@ export default function SermonTranscriptScreen({ meta, transcription, insights, 
               error={error}
               canRetry={canRetry}
               onRetry={retry}
-              onCancel={() => void cancel()}
+              onCancel={() => void cancel().catch(() => undefined)}
             />
           )}
 

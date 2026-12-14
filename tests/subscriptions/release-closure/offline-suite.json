@@ -68,6 +68,8 @@
     "tests/subscriptions/transcription-cleanup/account-binding.test.mjs",
     "tests/subscriptions/transcription-cleanup/retry-queue.test.mjs",
     "tests/subscriptions/transcription-cleanup/retry-adapter.test.mjs",
-    "tests/subscriptions/transcription-cleanup/privacy.test.mjs"
+    "tests/subscriptions/transcription-cleanup/privacy.test.mjs",
+    "tests/subscriptions/transcription-cleanup/screen-handoff.test.mjs",
+    "tests/subscriptions/transcription-cleanup/detail-screen.test.mjs"
   ]
 }

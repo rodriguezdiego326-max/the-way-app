@@ -5,21 +5,21 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import ts from 'typescript';
 const source=ts.transpileModule(readFileSync('src/lib/sermonTranscription.ts','utf8').replaceAll('import.meta.env','({})'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function fixture({replaced=false,closeError=false,upload}={}){
+function fixture({replaced=false,closeError=false,partError=false,localError=false,cloudError=false,upload}={}){
  let account='A';let switchDuringPrepare=false;let cancelFails=false;let cancelReply={settled:true};
  const calls={events:[],queued:0,state:0,deletes:0,uploads:0,cloud:[],localCleanup:0,localSave:0,functions:0};
- const query=()=>{const q={eq:()=>q,then:resolve=>{calls.events.push("delete");return Promise.resolve(resolve({error:closeError?{message:"offline"}:null}));}};return q;};
- const supabase={auth:{getSession:async()=>({data:{session:account?{user:{id:account},access_token:'synthetic'}:null}})},storage:{from:()=>({})},from:()=>({update:()=>{
+ const query=table=>{const q={eq:()=>q,then:resolve=>{calls.events.push("delete");return Promise.resolve(resolve({error:(closeError||(partError&&table==='sermon_transcript_parts'))?{message:"offline"}:null}));}};return q;};
+ const supabase={auth:{getSession:async()=>({data:{session:account?{user:{id:account},access_token:'synthetic'}:null}})},storage:{from:()=>({})},from:table=>({update:()=>{
    const filters={};
    const q={eq:(k,v)=>{filters[k]=v;return q;},in:()=>q,select:()=>q,single:async()=>{
      calls.events.push(filters);
      return {data:replaced?null:{current_job_id:filters.current_job_id},error:null};
    }};
    return q;
- },upsert:async()=>{calls.state++;return{error:null};},delete:()=>{calls.deletes++;return query();}}),functions:{invoke:async()=>{calls.functions++;return{data:{partIndex:0,text:'Synthetic transcript'},error:null};}}};
- const native={cancelTranscriptionUploads:async()=>{if(cancelFails)throw Error("native cancellation failed");return cancelReply;},cleanupTranscriptionParts:async()=>{calls.localCleanup++;},prepareTranscriptionParts:async()=>{if(switchDuringPrepare)account='B';return{token:'synthetic-local-token',parts:[{}]};},uploadTranscriptionPart:async()=>{calls.uploads++;return upload ? upload() : {success:true};}};
+ },upsert:async()=>{calls.state++;return{error:null};},delete:()=>{calls.deletes++;return query(table);}}),functions:{invoke:async()=>{calls.functions++;return{data:{partIndex:0,text:'Synthetic transcript'},error:null};}}};
+ const native={cancelTranscriptionUploads:async()=>{if(cancelFails)throw Error("native cancellation failed");return cancelReply;},cleanupTranscriptionParts:async()=>{calls.localCleanup++;if(localError)throw Error('local offline');},prepareTranscriptionParts:async()=>{if(switchDuringPrepare)account='B';return{token:'synthetic-local-token',parts:[{}]};},uploadTranscriptionPart:async()=>{calls.uploads++;return upload ? upload() : {success:true};}};
  const exports={};const require=name=>{
-  if(name==='@/lib/transcriptionCleanupRetry')return{removeCloudAudio:async(user,job)=>{calls.events.push("cloud");calls.cloud.push({user,job});},queueTerminalAudioCleanup:()=>{calls.queued++;},retryTerminalAudioCleanup:async user=>{calls.events.push("cloud");calls.cloud.push({user});}};
+  if(name==='@/lib/transcriptionCleanupRetry')return{removeCloudAudio:async(user,job)=>{calls.events.push("cloud");calls.cloud.push({user,job});if(cloudError)throw Error('cloud offline');},queueTerminalAudioCleanup:()=>{calls.queued++;},retryTerminalAudioCleanup:async user=>{calls.events.push("cloud");calls.cloud.push({user});}};
   if(name==='@/lib/supabase')return{supabase};
   if(name==='@/lib/sermonRecorderNative')return{sermonRecorderNative:native};
   if(name==='@/lib/sermonRecordingStore')return{saveSermonTranscript:async()=>{calls.localSave++;},deleteSermonTranscript:async()=>{}};
@@ -27,7 +27,7 @@ function fixture({replaced=false,closeError=false,upload}={}){
  };
  vm.runInNewContext(source,{exports,require,crypto:{randomUUID},console:{warn:()=>{}},Error,Response,setTimeout});
  const job=exports.createTranscriptionJob('recording');
- return{job,calls,cancelReply:v=>{cancelReply=v;},failCancel:()=>{cancelFails=true;},account:v=>{account=v;},switchOnPrepare:()=>{switchDuringPrepare=true;},run:()=>exports.runTranscriptionJob(job,'synthetic.m4a',()=>{}),cancel:()=>exports.cancelTranscriptionJob(job)};
+ return{job,calls,cancelReply:v=>{cancelReply=v;},failCancel:()=>{cancelFails=true;},account:v=>{account=v;},switchOnPrepare:()=>{switchDuringPrepare=true;},run:()=>exports.runTranscriptionJob(job,'synthetic.m4a',()=>{}),cancel:()=>exports.cancelTranscriptionJob(job),discard:(id,owner)=>exports.discardServerTranscript(id,owner)};
 }
 test('retry under a different account cannot rebind or touch remote state',async()=>{const f=fixture();f.job.ownerId='A';f.account('B');await assert.rejects(f.run(),/sign in again/);assert.equal(f.job.ownerId,'A');assert.equal(f.calls.state,0);assert.equal(f.calls.uploads,0);assert.equal(f.calls.deletes,0);assert.equal(f.calls.cloud.length,0);});
 test('cancel after account switch or sign-out cleans local parts without touching cloud or server rows',async()=>{for(const account of ['B',null]){const f=fixture();f.job.ownerId='A';f.job.token='synthetic-local-token';f.account(account);await f.cancel();assert.equal(f.calls.localCleanup,1);assert.equal(f.calls.cloud.length,0);assert.equal(f.calls.deletes,0);}});
@@ -96,4 +96,21 @@ test('transient upload interruption recovers once for the original owner', async
   assert.equal(f.calls.functions, 1);
   assert.equal(f.calls.localSave, 1);
   assert.equal(f.calls.queued, 1);
+});
+
+for(const failure of ['partError','closeError','localError','cloudError'])test(failure+' prevents a false cancellation success',async()=>{
+ const f=fixture({[failure]:true});f.job.ownerId='A';f.job.token='local';assert.equal(await f.cancel(),false);
+});
+test('settled owner cleanup is confirmed, while account changes remain incomplete',async()=>{
+ const f=fixture();f.job.ownerId='A';f.job.token='local';assert.equal(await f.cancel(),true);
+ f.account('B');assert.equal(await f.cancel(),false);
+});
+test('native upload cancellation failure is explicitly incomplete',async()=>{
+ const f=fixture();f.job.ownerId='A';f.failCancel();assert.equal(await f.cancel(),false);assert.equal(f.calls.localCleanup,0);
+});
+test('transcript discard refuses a different account before any delete',async()=>{
+ const f=fixture();f.account('B');await assert.rejects(f.discard('recording','A'),/sign in again/);assert.equal(f.calls.deletes,0);
+});
+test('transcript discard surfaces remote deletion failure',async()=>{
+ const f=fixture({closeError:true});await assert.rejects(f.discard('recording','A'),/cleanup is incomplete/);
 });

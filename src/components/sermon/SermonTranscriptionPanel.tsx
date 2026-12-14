@@ -35,9 +35,9 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
 
   return (
     <div className="premium-card p-5 mb-4">
-      <p className="ui-label mb-2">Transcript</p>
+      <p className="ui-label mb-2">{t('Transcript')}</p>
 
-      {!loaded && <p className="text-ivory-500 text-xs">Checking for a transcript...</p>}
+      {!loaded && <p className="text-ivory-500 text-xs">{t('Checking for a transcript...')}</p>}
 
       {loaded && status !== 'idle' && (
         <TranscriptionProgressCard
@@ -46,7 +46,7 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
           error={error}
           canRetry={canRetry}
           onRetry={retry}
-          onCancel={() => void cancel()}
+          onCancel={() => void cancel().catch(() => undefined)}
         />
       )}
 
@@ -55,7 +55,7 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
           <span className="flex items-center gap-3">
             <FileText size={18} className="text-success shrink-0" />
             <span>
-              <span className="block text-ivory-100 text-sm font-medium">Transcript ready</span>
+              <span className="block text-ivory-100 text-sm font-medium">{t('Transcript ready')}</span>
               <span className="block text-ivory-500 text-xs mt-0.5">{t('Created')} {formatDate(transcript.createdAt)}</span>
             </span>
           </span>
@@ -66,7 +66,7 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
       {loaded && status === 'idle' && !transcript && (
         <>
           <p className="text-ivory-500 text-xs leading-relaxed mb-4">
-            Create a written transcript of this sermon. The transcript is saved on this device and is not added to your SOLAPATH Memory.
+            {t('Create a written transcript of this sermon. The transcript is saved on this device and is not added to your SOLAPATH Memory.')}
           </p>
           {meta.fileName ? (
             <button onClick={handleTranscribe} className="btn-primary w-full">
@@ -74,7 +74,7 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
             </button>
           ) : (
             <p className="text-ivory-500 text-xs leading-relaxed">
-              This recording was saved in an older format and can't be transcribed.
+              {t("This recording was saved in an older format and can't be transcribed.")}
             </p>
           )}
         </>
@@ -82,15 +82,15 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
 
       <SermonConfirmSheet
         open={consentOpen}
-        title="Transcribe this sermon?"
-        confirmLabel="Continue & Transcribe"
+        title={t('Transcribe this sermon?')}
+        confirmLabel={t('Continue & Transcribe')}
         onConfirm={handleConsent}
         onCancel={() => setConsentOpen(false)}
         body={
           <>
-            <p>To create a transcript, SOLAPATH will temporarily send this sermon recording to our transcription service for processing. The audio is used to create the transcript and is not added to your SOLAPATH Memory.</p>
-            <p>SOLAPATH uses a third-party AI transcription service to convert your sermon recording into text.</p>
-            <p>Your original recording stays on your device.</p>
+            <p>{t('To create a transcript, SOLAPATH will temporarily send this sermon recording to our transcription service for processing. The audio is used to create the transcript and is not added to your SOLAPATH Memory.')}</p>
+            <p>{t('SOLAPATH uses a third-party AI transcription service to convert your sermon recording into text.')}</p>
+            <p>{t('Your original recording stays on your device.')}</p>
           </>
         }
       />

@@ -1349,6 +1349,8 @@ const ES: Record<string, string> = {
   'Continue & Transcribe': 'Continuar y transcribir',
   'Cancelling transcription…': 'Cancelando transcripción…',
   'Cancel Transcript': 'Cancelar transcripción',
+  'Retry cleanup': 'Reintentar limpieza',
+  'Temporary transcription cleanup is incomplete. Your original recording is safe. Please retry cleanup.': 'La limpieza de los archivos temporales de transcripción está incompleta. Tu grabación original está a salvo. Vuelve a intentar la limpieza.',
   'Join or create a Circle in Together, then come back here to share a discussion.': 'Únete o crea un Círculo en Juntos y luego vuelve aquí para compartir una conversación.',
   'Choose the Circle that should see this discussion. Nothing is shared until you confirm on the last step.': 'Elige el Círculo que debe ver esta conversación. Nada se comparte hasta que confirmes en el último paso.',
   'Circles': 'Círculos',

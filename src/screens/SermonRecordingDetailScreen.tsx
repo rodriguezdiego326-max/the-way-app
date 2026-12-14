@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Trash2, AlertCircle } from 'lucide-react';
 import { vibrate, formatDate, formatDuration } from '@/lib/utils';
 import { LoadingState, ErrorState } from '@/components/States';
@@ -12,6 +12,7 @@ import type { OpenBibleHandler } from '@/lib/sermonStudy';
 import { sermonRecorderNative } from '@/lib/sermonRecorderNative';
 import { useSermonTranscription } from '@/hooks/useSermonTranscription';
 import { useSermonInsights } from '@/hooks/useSermonInsights';
+import { useLanguage } from '@/lib/i18n';
 import { discardServerTranscript } from '@/lib/sermonTranscription';
 import {
   getSermonRecording, updateSermonRecordingDetails, deleteSermonRecordingMeta,
@@ -36,7 +37,18 @@ interface Props {
   onOpenFamilyDiscussion: (discussion: FamilySermonDiscussion) => void;
 }
 
-export default function SermonRecordingDetailScreen({ recordingId, fresh, interrupted, initialView = 'details', onDone, onOpenBible, onContinueInAsk, profile, onViewSharedDiscussion, onOpenFamilyDiscussion }: Props) {
+export default function SermonRecordingDetailScreen(props: Props) {
+  const { t } = useLanguage();
+  if (!props.profile) return <ErrorState message={t('Please sign in again to transcribe this sermon.')} onRetry={props.onDone} />;
+  return <OwnedRecordingDetail key={`${props.profile.id}:${props.recordingId}`} {...props} profile={props.profile} />;
+}
+
+function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = 'details', onDone, onOpenBible, onContinueInAsk, profile, onViewSharedDiscussion, onOpenFamilyDiscussion }: Props & { profile: Profile }) {
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const [meta, setMeta] = useState<SermonRecordingMeta | null>(null);
   const [legacyBlob, setLegacyBlob] = useState<Blob | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +65,7 @@ export default function SermonRecordingDetailScreen({ recordingId, fresh, interr
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const transcription = useSermonTranscription(recordingId, meta?.fileName ?? null);
+  const transcription = useSermonTranscription(recordingId, meta?.fileName ?? null, meta?.profileId === profile.id ? profile.id : null);
   const insights = useSermonInsights(meta, transcription.transcript);
 
   useEffect(() => {
@@ -63,7 +75,7 @@ export default function SermonRecordingDetailScreen({ recordingId, fresh, interr
     getSermonRecording(recordingId)
       .then((record) => {
         if (cancelled) return;
-        if (!record) {
+        if (!record || record.meta.id !== recordingId || record.meta.profileId !== profile.id) {
           setLoadError('This recording could not be found on this device.');
           return;
         }
@@ -76,7 +88,7 @@ export default function SermonRecordingDetailScreen({ recordingId, fresh, interr
       .catch(() => { if (!cancelled) setLoadError('Could not open this recording.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [recordingId]);
+  }, [recordingId, profile.id]);
 
   async function handleSave() {
     if (!meta || saving) return;
@@ -89,7 +101,7 @@ export default function SermonRecordingDetailScreen({ recordingId, fresh, interr
         preacher: preacher.trim() || null,
         serviceName: serviceName.trim() || null,
       });
-      onDone();
+      if (active.current) onDone();
     } catch {
       setSaveError('Your changes could not be saved on this device. Please try again.');
     } finally {
@@ -104,12 +116,15 @@ export default function SermonRecordingDetailScreen({ recordingId, fresh, interr
     setDeleteError(null);
     try {
       if (transcription.status !== 'idle') await transcription.cancel();
+      if (!active.current) return;
+      await discardServerTranscript(meta.id, profile.id);
+      if (!active.current) return;
       if (meta.fileName) {
         await sermonRecorderNative.deleteRecording({ fileName: meta.fileName });
       }
+      if (!active.current) return;
       await deleteSermonRecordingMeta(meta.id);
-      await discardServerTranscript(meta.id);
-      onDone();
+      if (active.current) onDone();
     } catch {
       setDeleteError('This recording could not be deleted. Please try again.');
       setDeleting(false);

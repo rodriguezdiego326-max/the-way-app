@@ -36,7 +36,7 @@ export default function TranscriptionProgressCard({ status, progress, error, can
       default: return t('Preparing audio…');
     }
   }
-  if (status === 'failed') {
+  if (status === 'failed' || status === 'cleanup_failed') {
     return (
       <div className="premium-card p-5 mb-4">
         <div className="flex items-start gap-2 mb-4">
@@ -45,9 +45,9 @@ export default function TranscriptionProgressCard({ status, progress, error, can
         </div>
         <div className="flex flex-col gap-2">
           {canRetry && (
-            <button onClick={onRetry} className="btn-primary w-full">Try Again</button>
+            <button onClick={onRetry} className="btn-primary w-full">{t('Try Again')}</button>
           )}
-          <button onClick={onCancel} className="btn-secondary w-full">Cancel</button>
+          <button onClick={onCancel} className="btn-secondary w-full">{t(status === 'cleanup_failed' ? 'Retry cleanup' : 'Cancel')}</button>
         </div>
       </div>
     );
@@ -56,9 +56,9 @@ export default function TranscriptionProgressCard({ status, progress, error, can
   if (status === 'cancelling') {
     return (
       <div className="premium-card p-5 mb-4" role="status" aria-live="polite">
-        <p className="text-ivory-100 text-sm font-medium mb-2">Cancelling transcription…</p>
+        <p className="text-ivory-100 text-sm font-medium mb-2">{t('Cancelling transcription…')}</p>
         <p className="text-ivory-500 text-xs leading-relaxed">
-          Stopping the current transfer and cleaning up temporary transcription data. Your original recording will remain on this device.
+          {t('Stopping the current transfer and cleaning up temporary transcription data. Your original recording will remain on this device.')}
         </p>
       </div>
     );
@@ -71,10 +71,10 @@ export default function TranscriptionProgressCard({ status, progress, error, can
         <div className="h-full bg-success transition-all duration-500 ease-out" style={{ width: `${progressWidth(progress)}%` }} />
       </div>
       <p className="text-ivory-500 text-xs leading-relaxed mb-4">
-        Your original recording stays on this device while the transcript is created.
+        {t('Your original recording stays on this device while the transcript is created.')}
       </p>
       {progress?.stage !== 'finalizing' && (
-        <button onClick={onCancel} className="btn-secondary w-full">Cancel Transcript</button>
+        <button onClick={onCancel} className="btn-secondary w-full">{t('Cancel Transcript')}</button>
       )}
     </div>
   );

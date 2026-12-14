@@ -153,7 +153,7 @@ test('switching accounts while the response is returning discards the text',asyn
   assert.deepEqual(f.saved,[]);
 });
 for (const phase of ['download','provider']) test('cancel during '+phase+' prevents late transcript writes',async()=>{
-  const f=fixture(['late'],{[phase]:s=>s.cancel()});
+  const f=fixture(['late'],{[phase]:async s=>{await s.cancel();}});
   await assert.rejects(f.run());
   assert.equal(f.texts.length,phase==='download'?0:1);
   assert.deepEqual(f.replies,[409]);
