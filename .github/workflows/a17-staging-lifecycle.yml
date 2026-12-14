@@ -10,21 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   lifecycle:
-    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.run_attempt == '1'
+    # Completed run 49221376507. Temporary staging access was removed.
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 7
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24.24.0'
-          cache: npm
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/transcription-cleanup/hosted/lifecycle.test.mjs tests/subscriptions/transcription-cleanup/handoff.test.mjs
-      - name: Verify isolated jobs and generated AAC with a simulated provider
-        env:
-          SOLAPATH_STAGING_A17_PASSWORD_A: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_A }}
-          SOLAPATH_STAGING_A17_PASSWORD_B: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_B }}
-        run: node tests/subscriptions/transcription-cleanup/hosted/lifecycle.mjs
+      - run: echo "Retired staging check"

@@ -1,0 +1,27 @@
+{
+  "run": 49221376507,
+  "commit": "3605fda3ed5d7d5f8d61d26b0d39791ee0af8d7e",
+  "checks": [
+    "empty_before",
+    "peer_isolated",
+    "spanish_completion",
+    "failure_cleanup_and_peer_hidden",
+    "english_retry_only_missing",
+    "cancel_in_flight",
+    "late_write_denied",
+    "delayed_empty_peer_bytes_intact",
+    "final_sweep"
+  ],
+  "signedOut": 2,
+  "provider": "simulated",
+  "liveStorage": true,
+  "liveDatabase": true,
+  "passed": true,
+  "temporaryAccessRemoved": true,
+  "originalRowsUnchanged": true,
+  "postRun": {
+    "sessions": 0,
+    "refreshTokens": 0,
+    "storageObjects": 0
+  }
+}
