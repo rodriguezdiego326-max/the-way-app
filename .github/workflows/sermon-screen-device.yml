@@ -27,8 +27,8 @@ jobs:
         with:
           node-version: '24.24.0'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Rehearse the exact device driver offline
-        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-screen-device/rehearsal.test.mjs
+      - name: Run the same offline preflight as signing
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/transcription-cleanup/*.test.mjs tests/subscriptions/transcription-cleanup/hosted/direct*.test.mjs tests/recorder-ios/cloud/*.test.mjs tests/recorder-ios/longform/*.test.mjs tests/sermon-screen-device/*.test.mjs
       - name: Run all fifteen scenarios in native iOS WebKit without signing or network
         run: bash tests/sermon-screen-device/check.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

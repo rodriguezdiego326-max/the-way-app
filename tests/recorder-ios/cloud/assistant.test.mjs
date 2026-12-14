@@ -15,9 +15,9 @@ const bundle=await build({
     import {useSermonTranscription} from '@/hooks/useSermonTranscription';
     import Panel from '@/components/sermon/SermonTranscriptionPanel';
     function Detail(){
-      const state=useSermonTranscription('sermon','source.m4a');
+      const state=useSermonTranscription('sermon','source.m4a','${actor}');
       window.state=state;
-      return <Panel meta={{profileId:'owner',fileName:'source.m4a'}} transcription={state}
+      return <Panel meta={{profileId:'${actor}',fileName:'source.m4a'}} transcription={state}
         onOpenTranscript={()=>window.opened=state.transcript.text}/>;
     }
     createRoot(document.getElementById('app')).render(<LanguageProvider><Detail/></LanguageProvider>);

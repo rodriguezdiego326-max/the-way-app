@@ -28,5 +28,13 @@ jobs:
       - run: node scripts/verify-scripture-assets.mjs
       - run: node scripts/test-release-closure-offline.mjs
       - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-screen-device/rehearsal.test.mjs
+      - name: Ensure offline generated-audio fixture tools
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          fi
+      - name: Check both owner-bound long-audio fixtures
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/recorder-ios/cloud/assistant.test.mjs
       - run: python3 -B -m unittest discover -s tests/sermon-app-native -p 'test_*.py'
       - run: npm run build:web
