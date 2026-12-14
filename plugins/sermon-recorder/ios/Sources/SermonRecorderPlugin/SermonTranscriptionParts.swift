@@ -95,8 +95,12 @@ extension SermonRecorderPlugin {
             call.reject("Temporary audio could not be cleaned up.", "invalid_token")
             return
         }
-        try? FileManager.default.removeItem(at: Self.transcriptionCacheFolder(token: token))
-        call.resolve()
+        do {
+            try TranscriptionCacheCleanup.remove(Self.transcriptionCacheFolder(token: token))
+            call.resolve()
+        } catch {
+            call.reject("Temporary audio could not be cleaned up. Please try again.", "cleanup_failed")
+        }
     }
 
     @objc func cancelTranscriptionUploads(_ call: CAPPluginCall) {

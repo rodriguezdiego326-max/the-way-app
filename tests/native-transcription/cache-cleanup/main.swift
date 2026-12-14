@@ -1,0 +1,59 @@
+import Foundation
+
+func check(_ value: @autoclosure () -> Bool, _ message: String) {
+    guard value() else { fatalError(message) }
+}
+let files = FileManager.default
+let root = files.temporaryDirectory.appendingPathComponent("solapath-cleanup-\(UUID().uuidString)")
+try files.createDirectory(at: root, withIntermediateDirectories: true)
+defer { try? files.removeItem(at: root) }
+let original = root.appendingPathComponent("original.m4a")
+let peer = root.appendingPathComponent("peer.m4a")
+let bytes = Data("synthetic original".utf8)
+try bytes.write(to: original)
+try bytes.write(to: peer)
+let folder = root.appendingPathComponent(UUID().uuidString)
+try files.createDirectory(at: folder, withIntermediateDirectories: true)
+try bytes.write(to: folder.appendingPathComponent("part-0.m4a"))
+try bytes.write(to: folder.appendingPathComponent("part-1.m4a"))
+try TranscriptionCacheCleanup.remove(folder)
+check(!files.fileExists(atPath: folder.path), "temporary parts removed")
+try TranscriptionCacheCleanup.remove(folder)
+check((try? Data(contentsOf: original)) == bytes, "original preserved")
+check((try? Data(contentsOf: peer)) == bytes, "peer preserved")
+print("PASS actual directory removal, repeated cleanup, original and peer preservation")
+
+for failure in [
+    NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError),
+    NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError),
+    NSError(domain: NSPOSIXErrorDomain, code: 4),
+] {
+    var rejected = false
+    do {
+        try TranscriptionCacheCleanup.remove(folder, removing: { _ in throw failure })
+    } catch {
+        let received = error as NSError
+        rejected = received.domain == failure.domain && received.code == failure.code
+    }
+    check(rejected, "cleanup must propagate the actual filesystem failure")
+}
+print("PASS permission, I/O and unrelated error propagation")
+
+try files.createDirectory(at: folder, withIntermediateDirectories: true)
+let first = folder.appendingPathComponent("part-0.m4a")
+let second = folder.appendingPathComponent("part-1.m4a")
+try bytes.write(to: first)
+try bytes.write(to: second)
+var partialRejected = false
+do {
+    try TranscriptionCacheCleanup.remove(folder, removing: { _ in
+        try files.removeItem(at: first)
+        throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError)
+    })
+} catch { partialRejected = true }
+check(partialRejected && files.fileExists(atPath: second.path), "partial failure remains retryable")
+try TranscriptionCacheCleanup.remove(folder)
+check(!files.fileExists(atPath: folder.path), "retry removes remaining parts")
+check((try? Data(contentsOf: original)) == bytes, "retry preserves original")
+check((try? Data(contentsOf: peer)) == bytes, "retry preserves peer")
+print("PASS partial removal failure and successful retry")

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "milestone": "Normal Sermon Assistant account and recording handoff",
-  "verifiedAt": "2026-12-14T21:07:17.756127+00:00",
+  "verifiedAt": "2026-12-14T21:13:42.079327+00:00",
   "status": "offline_candidate_pass",
   "branch": "codex/a17-sermon-screen-handoff",
   "baseCommit": "698e16fd4c0f0df5fab838cdd956f951f5732d72",
@@ -12,7 +12,8 @@
     "On leaving the screen, stop unfinished work; close its write window and recheck cleanup after in-flight work settles.",
     "Keep cleanup failures visible with Retry cleanup/Reintentar limpieza instead of returning to idle; preserve the original recording.",
     "Confirm owner-scoped remote deletion before local deletion, and stop follow-on deletion/navigation after account or screen changes.",
-    "Use the existing English/Spanish dictionary for transcription consent, cancellation and status labels."
+    "Use the existing English/Spanish dictionary for transcription consent, cancellation and status labels.",
+    "The native cache-cleanup bridge now rejects filesystem failures; only an already-missing directory is an idempotent success."
   ],
   "verification": {
     "offlineReleaseSuite": {
@@ -36,7 +37,9 @@
       "status": "pass"
     },
     "webBuild": "pass; existing large-chunk warning",
-    "githubCI": "See release checkpoints for the exact published commit and CI result; this receipt records local checks."
+    "githubCI": "Initial screen candidate f8384e3b04de78bbd98ece0e6e99d540d9265ed8 passed run 49393212410. See release checkpoints for final native-error propagation candidate CI results.",
+    "nativeCacheCleanup": "Pending existing macos-15 workflow: actual file removal, idempotence, original/peer isolation, injected permission/I/O failures and retry after partial removal.",
+    "unsignedSimulatorPluginBuild": "Pending existing native cleanup workflow on the final published commit."
   },
   "bounds": {
     "priorDevicePass": {
@@ -61,6 +64,9 @@
   },
   "fileSha256": {
     ".github/workflows/release-four-areas-offline.yml": "cba587f41573206203d3362b3826b344e499a7d5ec56540b5500d49b819ce1af",
+    ".github/workflows/transcription-native-cleanup.yml": "cb64f56f6f53788389f0a0b343c7dbd87f7cf3af5b155620bd1fe455a944a352",
+    "plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonTranscriptionParts.swift": "edf2f41b8b4cdda4e888914acc38f133da7c3b4f0fe89cfbee5a070b0a27eb6e",
+    "plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/TranscriptionCacheCleanup.swift": "8d8ad64ac586a9ce8fe7a8d830946d7ed2aafb25e3088792265cd57c2bed0e23",
     "src/components/sermon/SermonTranscriptionPanel.tsx": "51e3cb865bcbb624cadc65e6719f867147a2c4a40452eb4b3b1157a3215cad06",
     "src/components/sermon/TranscriptionProgressCard.tsx": "ea9ece93204ea2ffa6743903ffed0a7ad8432620c9613e9e236c8a0efab01357",
     "src/hooks/useSermonTranscription.ts": "1732e4ed0ff51149a0dba968e49796ec1d6188448044f0dfb94a5ea939e8782c",
@@ -68,6 +74,7 @@
     "src/lib/sermonTranscription.ts": "812a7542deb6c566a1b3e95bf3dc61e45c2e69c955a9e0cc4bdbe9b9b16c84d9",
     "src/screens/SermonRecordingDetailScreen.tsx": "6f0c28d53c89924deb7d165c0dbd31ffafe763e3890dc90317ecc7211580cd4e",
     "src/screens/SermonTranscriptScreen.tsx": "0420d73f54e26b7dcb27f081239fb67dda87256d01a15336d62562846c09c6d7",
+    "tests/native-transcription/cache-cleanup/main.swift": "862b5795f06087215e4fa1a7c7496be45e0ccaeb47626a41adb44321a18ac708",
     "tests/subscriptions/release-closure/offline-suite.json": "e5b6a3984fb163f163de8f9ecb4bbad777aa51719255bfa8d1cef55fcbd9f54c",
     "tests/subscriptions/transcription-cleanup/account-binding.test.mjs": "2f44fa4fa0ddd213dca9705a80e13f5cbc853ae6763f55268d6b3f5707950cd1",
     "tests/subscriptions/transcription-cleanup/detail-screen.test.mjs": "0ec38631b558371ef0d1a7f7df09c0e2b0ac2beb45b733fad4ea55afb610b2b2",
