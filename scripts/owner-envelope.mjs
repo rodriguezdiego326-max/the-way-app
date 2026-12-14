@@ -3,7 +3,6 @@ import {generateKeyPairSync, publicEncrypt, privateDecrypt, createPublicKey, cre
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,statSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
 const check=(ok)=>{if(!ok) throw Error('invalid_delivery_challenge')};
 function context(c){
  check(/^[a-f0-9]{40}$/.test(c.commit)&&/^[a-f0-9]{64}$/.test(c.ipa)&&Number.isSafeInteger(c.build)&&c.build>0);
@@ -63,7 +62,9 @@ export async function receive(commit,build,ipa,branch){
  const ref='refs/heads/'+branch;
  check(/^codex\/staging-[0-9]+-transfer$/.test(branch));
  const current=()=>git('ls-remote','--exit-code','origin',ref).split(/\s/)[0];
- try{check(current()===commit)}catch{throw Error('transfer_branch_unavailable')}
+ let initial;
+ try{initial=current()}catch{throw Error('transfer_branch_unavailable')}
+ if(initial!==commit)throw Error('transfer_branch_changed');
  console.log('OWNER_PUBLIC_CHALLENGE '+JSON.stringify(c));
  const until=Date.now()+600000;
  while(Date.now()<until){
@@ -82,11 +83,4 @@ export async function receive(commit,build,ipa,branch){
   return key;
  }
  throw Error('owner_response_expired');
-}
-if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
- const [file,keyPath,expectedCommit,expectedBuild,expectedHash]=process.argv.slice(2);
- const c=JSON.parse(readFileSync(file,'utf8'));
- check(c.commit===expectedCommit&&c.commit===git('rev-parse','HEAD')&&String(c.build)===expectedBuild&&c.ipa===expectedHash);
- const key=Buffer.from(readFileSync(keyPath,'utf8').trim(),'base64');
- try{writeFileSync(responseName(c),seal(c,key)+'\n',{flag:'wx'});}finally{key.fill(0)}
 }

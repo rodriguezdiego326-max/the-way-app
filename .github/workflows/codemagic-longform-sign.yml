@@ -1,0 +1,44 @@
+name: SOLAPATH Codemagic long audio signing
+on:
+  push:
+    branches: [codex/codemagic-api-332]
+    paths:
+      - '.github/codemagic-longform-request.json'
+      - '.github/workflows/codemagic-longform-sign.yml'
+      - 'scripts/codemagic-longform-sign.mjs'
+      - 'scripts/test-codemagic-longform-sign.mjs'
+      - 'scripts/codemagic-sign-package.mjs'
+      - 'scripts/longform-transfer-public.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: solapath-codemagic-longform-sign
+  cancel-in-progress: false
+jobs:
+  api:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/codemagic-api-332'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Test request validation, credential handling and duplicate protection
+        run: node --test scripts/test-codemagic-longform-sign.mjs
+      - name: Launch the selected owner workflow using the Codemagic API
+        id: launch
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node scripts/codemagic-longform-sign.mjs --launch
+      - name: Save encrypted IPA and public verification
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: codemagic-longform-signed-${{ github.run_id }}
+          path: out/codemagic-longform-sign/*
+          if-no-files-found: ignore
+          retention-days: 7
