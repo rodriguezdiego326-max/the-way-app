@@ -1,5 +1,11 @@
 #!/bin/bash
 set -euo pipefail
+number=326
+if [[ "${1:-}" == "--prepared" ]]; then
+  number="${EXPECTED_BUILD_NUMBER:?}"
+  [[ "$number" =~ ^[0-9]+$ ]] && ((number >= 326)) || exit 1
+  export RUNNER_TEMP="$(mktemp -d)"
+else
 # The default macOS 15 runner uses Xcode 16 even with iOS 26 simulators.
 DEVELOPER_DIR=$(python3 - <<'PYTHON'
 import glob,re
@@ -11,9 +17,10 @@ print(max(versions)[1]+'/Contents/Developer')
 PYTHON
 )
 export DEVELOPER_DIR
+fi
 xcodebuild -version
 xcrun --sdk iphonesimulator --show-sdk-version
-python3 -B tests/recorder-ios/cloud/package.py simulator
+if [[ "${1:-}" != "--prepared" ]]; then python3 -B tests/recorder-ios/cloud/package.py simulator; fi
 cd out/recorder-ios
 bundle=com.rfgforge.solapath.staging
 device=$(xcrun simctl list devices available --json | python3 -c '
@@ -26,7 +33,7 @@ app="$RUNNER_TEMP/RecorderDerived/Build/Products/Release-iphonesimulator/App.app
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "$bundle"
 test ! -e "$app/embedded.mobileprovision"
 cmp www/main.js "$app/public/main.js"
-python3 -B ../../scripts/verify-staging-export-ios.py --check-simulator "$app" 326
+python3 -B ../../scripts/verify-staging-export-ios.py --check-simulator "$app" "$number"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
