@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
-  "operation": "offline",
-  "requestId": "build-332-api-setup-20261214"
+  "operation": "deliver",
+  "requestId": "build-332-api-verify-existing-20261214",
+  "existingBuildId": "6b1fdc196ec480f3788e8c57"
 }
