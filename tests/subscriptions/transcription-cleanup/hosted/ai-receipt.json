@@ -1,0 +1,36 @@
+{
+  "run": 49224883712,
+  "commit": "ac82b7d98012a74787ec8b12074bf59ba1eadd1c",
+  "providerCalls": 2,
+  "model": "gpt-transcribe",
+  "results": [
+    {
+      "lang": "en",
+      "seconds": 3.259,
+      "uploaded": true,
+      "providerStatus": 200,
+      "phraseMatched": true,
+      "words": 9,
+      "edgeStatus": 200,
+      "partAndRemovalVerified": true,
+      "closed": true
+    },
+    {
+      "lang": "es",
+      "seconds": 3.486,
+      "uploaded": true,
+      "providerStatus": 200,
+      "phraseMatched": true,
+      "words": 9,
+      "edgeStatus": 200,
+      "partAndRemovalVerified": true,
+      "closed": true
+    }
+  ],
+  "passed": true,
+  "delayedEmpty": true,
+  "signedOut": true,
+  "syntheticOnly": true,
+  "temporaryFunctionRemoved": true,
+  "temporaryTablesRemoved": true
+}
