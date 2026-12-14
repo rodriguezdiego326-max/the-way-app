@@ -1,0 +1,47 @@
+{
+  "run": 49233535228,
+  "commit": "d5d3e450b3f782a7e49e2502736d105f294c4faa",
+  "environment": "staging",
+  "input": "synthetic only",
+  "route": "Supabase Edge to OpenAI",
+  "offlineChecksPassed": 19,
+  "confirmedProviderResponses": 2,
+  "model": "gpt-transcribe",
+  "results": [
+    {
+      "lang": "en",
+      "seconds": 3.259,
+      "uploaded": true,
+      "edgeStatus": 200,
+      "providerStatus": 200,
+      "phraseMatched": true,
+      "words": 9,
+      "partAndRemovalVerified": true,
+      "closed": true
+    },
+    {
+      "lang": "es",
+      "seconds": 3.486,
+      "uploaded": true,
+      "edgeStatus": 200,
+      "providerStatus": 200,
+      "phraseMatched": true,
+      "words": 9,
+      "partAndRemovalVerified": true,
+      "closed": true
+    }
+  ],
+  "passed": true,
+  "delayedEmpty": true,
+  "signedOut": true,
+  "postcheck": {
+    "slotsConsumed": 2,
+    "existingTranscriptFingerprintsMatched": true,
+    "temporaryTablesRemoved": true,
+    "storagePolicies": 0,
+    "storageObjects": 0,
+    "sessions": 0,
+    "refreshTokens": 0,
+    "privateBucketBytes": 1024
+  }
+}
