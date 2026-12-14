@@ -10,7 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   recorder:
-    if: github.run_attempt == 1
+    # Retired after successful staging run 49192659052.
+    if: ${{ false }}
     runs-on: macos-15
     timeout-minutes: 20
     steps:
