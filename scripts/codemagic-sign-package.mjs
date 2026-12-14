@@ -1,4 +1,6 @@
-import {writeFileSync} from 'node:fs';
+import {writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {execFileSync} from 'node:child_process';
 import {createHash,createPublicKey,publicEncrypt,randomBytes,constants} from 'node:crypto';
 import {pack} from './owner-package.mjs';
 import {recipient} from './longform-transfer-public.mjs';
@@ -27,25 +29,48 @@ export function encryptArtifact(ipa,receipt,publicKey){
 async function download(artifact,limit,fetcher){
  check(artifact&&Number.isSafeInteger(artifact.size_in_bytes)&&artifact.size_in_bytes>0&&artifact.size_in_bytes<=limit,
   'artifact_size_rejected');
- const url=new URL(artifact.short_lived_download_url);
- check(url.protocol==='https:'&&!url.username&&!url.password,'artifact_url_rejected');
- // Download with no API token, cookies or authorization header. URLs stay out of logs.
- const response=await fetcher(url,{redirect:'follow',credentials:'omit',signal:AbortSignal.timeout(120000)});
- check(response.ok&&new URL(response.url).protocol==='https:','artifact_download_failed');
+ let url=new URL(artifact.short_lived_download_url),response;
+ // Follow only HTTPS artifact-host redirects, without API tokens or cookies.
+ for(let i=0;i<5;i++){
+  check(url.protocol==='https:'&&!url.username&&!url.password&&
+   /(^|\.)(codemagic\.io|amazonaws\.com|googleapis\.com)$/.test(url.hostname),'artifact_url_rejected');
+  response=await fetcher(url,{redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(120000)});
+  if(![301,302,303,307,308].includes(response.status))break;
+  check(response.headers.get('location'),'artifact_redirect_rejected');
+  url=new URL(response.headers.get('location'),url);
+ }
+ check(response.ok,'artifact_download_failed');
  const chunks=[];let total=0;
  for await(const chunk of response.body){total+=chunk.length;check(total<=limit,'artifact_size_rejected');chunks.push(chunk);}
  check(total===artifact.size_in_bytes,'artifact_length_mismatch');
  return Buffer.concat(chunks);
 }
+export function receiptFromZip(raw){
+ const folder=mkdtempSync(tmpdir()+'/solapath-receipt-');
+ try{
+  const file=folder+'/receipt.zip';writeFileSync(file,raw,{mode:0o600});
+  const entries=execFileSync('unzip',['-Z1',file],{encoding:'utf8',maxBuffer:65536,timeout:10000}).trim().split('\n');
+  const matches=entries.filter(p=>/(^|\/)verification[.]json$/.test(p)&&!p.startsWith('/')&&!p.split('/').includes('..'));
+  check(matches.length===1,'ambiguous_receipt_archive');
+  return execFileSync('unzip',['-p',file,matches[0]],{maxBuffer:65536,timeout:10000});
+ }finally{rmSync(folder,{recursive:true,force:true});}
+}
 export async function collectEncrypted(build,receipt,commit,out,{fetcher=fetch}={}){
- validateReceipt(receipt,commit);
  const artifacts=build.artifacts;
  check(Array.isArray(artifacts),'missing_build_artifacts');
  const select=name=>{
   const a=artifacts.filter(x=>x.name.split('/').pop()===name);check(a.length===1,'ambiguous_build_artifact');return a[0];
  };
- const raw=await download(select('verification.json'),65536,fetcher);
- check(JSON.stringify(JSON.parse(raw))===JSON.stringify(receipt),'receipt_artifact_mismatch');
+ let raw;
+ if(artifacts.some(x=>x.name.split('/').pop()==='verification.json'))raw=await download(select('verification.json'),65536,fetcher);
+ else{
+  const zips=artifacts.filter(x=>/^the-way-app_\d+_artifacts[.]zip$/.test(x.name.split('/').pop()));
+  check(zips.length===1,'ambiguous_receipt_archive');
+  raw=receiptFromZip(await download(zips[0],2*1024*1024,fetcher));
+ }
+ const verified=validateReceipt(JSON.parse(raw),commit);
+ if(receipt)check(JSON.stringify(verified)===JSON.stringify(receipt),'receipt_artifact_mismatch');
+ receipt=verified;
  const ipa=await download(select('SOLAPATH-Staging-Recorder.ipa'),80*1024*1024,fetcher);
  const publicKey=createPublicKey({key:Buffer.from(recipient,'base64url'),type:'spki',format:'der'});
  const {encrypted,wrapped,cipherHash,keyHash}=encryptArtifact(ipa,receipt,publicKey);
@@ -55,4 +80,5 @@ export async function collectEncrypted(build,receipt,commit,out,{fetcher=fetch}=
  writeFileSync(out+'/transfer.json',JSON.stringify({schemaVersion:1,buildId:build.id,source:commit,
   file,build:receipt.buildNumber,ipa:receipt.ipaSha256,size:ipa.length,receiptHash:hash(raw),cipherHash,keyHash,wrapped},null,2));
  ipa.fill(0);
+ return receipt;
 }

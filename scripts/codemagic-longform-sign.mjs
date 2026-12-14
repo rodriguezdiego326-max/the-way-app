@@ -126,7 +126,7 @@ async function launch(api,r){
  return state;
 }
 export async function poll(api,state,stopAtChallenge,{pause=wait,now=Date.now}={}){
- let lastStatus,finalEvidence={},processed=new Set(),finalWaits=0;
+ let lastStatus,finalEvidence={},processed=new Set();
  const end=now()+50*60*1000;
  while(now()<end){
   let response;
@@ -145,16 +145,14 @@ export async function poll(api,state,stopAtChallenge,{pause=wait,now=Date.now}={
    for(const [name,value] of Object.entries(evidence)){save(name,value);finalEvidence[name]=value;emit({evidence:name,...value})}
   }
   if(COMPLETE.has(build.status)){
-   // The run can finish before the step's log has reached the log service.
-   const verified=!!finalEvidence.receipt;
-   if(build.status==='finished'&&!verified&&finalWaits++<18){await pause(10000);continue}
    const result={status:build.status==='finished'?'CODEMAGIC_RUN_FINISHED':'CODEMAGIC_RUN_STOPPED',
     buildId:state.buildId,operation:state.operation,buildStatus:build.status,reviewedCommit:COMMIT,
     evidence:Object.keys(finalEvidence),finishedAt:build.finished_at};
    save('result',result);emit(result);
    check(build.status==='finished','codemagic_build_'+build.status);
-   check(finalEvidence.receipt,'missing_verified_result');
-   await collectEncrypted(build,finalEvidence.receipt,COMMIT,OUT);
+   // The artifact receipt is authoritative even when the final log is truncated.
+   finalEvidence.receipt=await collectEncrypted(build,finalEvidence.receipt,COMMIT,OUT);
+   save('receipt',finalEvidence.receipt);
    emit({status:'SIGNED_ARTIFACT_ENCRYPTED',buildId:state.buildId,buildNumber:finalEvidence.receipt.buildNumber});
    output('waiting','false');return;
   }

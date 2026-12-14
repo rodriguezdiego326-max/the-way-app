@@ -1,8 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
 import {generateKeyPairSync,privateDecrypt,constants,createHash} from 'node:crypto';
 import {APP,BRANCH,COMMIT,createApi,startPayload,validateRequest,validateBuild,selectExisting,extractEvidence} from './codemagic-longform-sign.mjs';
-import {encryptArtifact,validateReceipt} from './codemagic-sign-package.mjs';
+import {encryptArtifact,validateReceipt,receiptFromZip} from './codemagic-sign-package.mjs';
 import {unpack} from './owner-package.mjs';
 const ipa=Buffer.from('synthetic signed archive fixture');
 const receipt={sourceCommit:COMMIT,bundleId:'com.rfgforge.solapath.staging',signedInternalOnly:true,
@@ -54,4 +57,14 @@ test('encrypted artifact is bound to receipt and intended transfer recipient',()
  assert.throws(()=>unpack(result.encrypted,{...receipt,buildNumber:334},key));
  assert.throws(()=>encryptArtifact(Buffer.from('wrong archive'),receipt,publicKey));
  key.fill(0);
+});
+test('Codemagic zipped verification is read without extracting unrelated files',()=>{
+ const folder=mkdtempSync(tmpdir()+'/receipt-test-');
+ try{
+  writeFileSync(folder+'/verification.json',JSON.stringify(receipt));
+  writeFileSync(folder+'/unrelated.txt','ignored');
+  execFileSync('zip',['-q','receipt.zip','verification.json','unrelated.txt'],{cwd:folder});
+  assert.deepEqual(JSON.parse(receiptFromZip(readFileSync(folder+'/receipt.zip'))),receipt);
+  assert.throws(()=>receiptFromZip(Buffer.from('not a zip')));
+ }finally{rmSync(folder,{recursive:true,force:true});}
 });
