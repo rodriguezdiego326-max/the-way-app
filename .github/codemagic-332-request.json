@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "operation": "deliver",
-  "requestId": "owner-build338-verified-20261214-recovery",
+  "operation": "offline",
+  "requestId": "owner-build338-delivered-20261214",
   "existingBuildId": "6b20447e6ec480f3788ec35d"
 }
