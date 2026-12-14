@@ -45,11 +45,16 @@ workflows:
       node: "22"
       xcode: latest
     scripts:
-      - name: Verify the exact existing IPA and deliver only to the existing owner
+      - name: Prepare public key challenge for the verified owner delivery
         script: |
           set -eu
           set +x
           node --test scripts/test-deliver-staging-332.mjs scripts/test-owner-envelope.mjs
+          node scripts/deliver-staging-332.mjs --prepare
+      - name: Verify the exact existing IPA and deliver only to the existing owner
+        script: |
+          set -eu
+          set +x
           node scripts/deliver-staging-332.mjs --deliver
     artifacts:
       - out/staging-332-delivery/*.json

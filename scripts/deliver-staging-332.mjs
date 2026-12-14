@@ -1,4 +1,4 @@
-import {receive} from './owner-envelope.mjs';
+import {receive,prepareRunnerChallenge} from './owner-envelope.mjs';
 // Manual delivery of the existing signed IPA. No app compilation or signing.
 import assert from 'node:assert/strict';
 import {createHash,createDecipheriv} from 'node:crypto';
@@ -10,7 +10,7 @@ import {makeToken} from './staging-apple-api-auth.mjs';
 
 export const APP='6845691284',GROUP='2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
 export const BUNDLE='com.rfgforge.solapath.staging',BUILD=332,VERSION='0.3.1';
-export const BRANCH='codex/staging-332-transfer',BASE='e2a3ecedfab2e1118b81c81d69205c7f530a6c55';
+export const BRANCH='codex/staging-332-transfer',BASE='690d49decbca11c424d20b3049fb2934f11db371';
 export const SOURCE='78e5f34fe93a9b786803ef415612c5a8010e983f';
 export const IPA_HASH='1ad4a3e246fd1d3f4a60c2ee8074643014fd180c0c106525b92d9a9e35b567e0',IPA_BYTES=7068948;
 export const TESTER_HASH='5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad';
@@ -176,11 +176,16 @@ export async function executeDelivery(client,{artifact,verifyPackage,upload,wait
  saveReceipt('delivery',result);return result;
 }
 async function main(){
- const mode=process.argv[2];check(process.argv.length===3&&['--inspect','--deliver'].includes(mode),'wrong_mode');
+ const mode=process.argv[2];check(process.argv.length===3&&['--inspect','--prepare','--deliver'].includes(mode),'wrong_mode');
  const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim(),commit=git('rev-parse','HEAD');
  validateContext(process.env,commit,git('rev-parse','HEAD^'),resolve('.'));
  check(digest(readFileSync(RECEIPT))===RECEIPT_HASH,'signed_receipt_changed');
  const client=createClient(createTransport());
+ if(mode==='--prepare'){
+  stage='prepare_challenge';const current=await inventory(client);requireNewBuild(current.builds);
+  const c=prepareRunnerChallenge(commit,BUILD,IPA_HASH);
+  console.log('OWNER_PUBLIC_CHALLENGE '+JSON.stringify(c));return;
+ }
  if(mode==='--inspect'){
   stage='read_only_inventory';const current=await inventory(client);let target=null;
   if(current.build){const d=await details(client,current.build.id);target={id:d.build.id,internalBuildState:d.beta.attributes.internalBuildState};}
