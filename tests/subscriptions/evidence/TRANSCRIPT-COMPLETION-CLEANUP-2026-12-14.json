@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "milestone": "Saved-transcript cleanup-only recovery",
+  "verifiedAt": "2026-12-14T21:35:44.814537+00:00",
+  "status": "offline_candidate_pass",
+  "branch": "codex/a17-completion-cleanup",
+  "baseCommit": "c02eb8b39b0a191ea81aa99bc918f9dbc142cc44",
+  "changes": [
+    "Distinguish a saved transcript from completed temporary-audio cleanup; preserve the saved result while reporting incomplete cleanup.",
+    "Treat saved results as terminal in the in-memory job: retries cannot prepare, upload, invoke the provider, resave the transcript or reopen a processing job.",
+    "Verify removal of the exact closed job directly, independently of the bounded durable cleanup queue; attempt immediate removal even if intent storage fails.",
+    "Preserve owner binding on cleanup retry and prevent stale completions after account or recording changes.",
+    "Keep the saved transcript accessible while English/Spanish cleanup recovery is shown; block new transcription until cleanup succeeds."
+  ],
+  "verification": {
+    "offlineReleaseSuite": {
+      "command": "node scripts/test-release-closure-offline.mjs",
+      "tests": 1162,
+      "passed": 1162,
+      "failed": 0,
+      "skipped": 0,
+      "network": "blocked by offline-network-guard"
+    },
+    "newRegressionTests": 13,
+    "regressions": [
+      "Job closure, part-row removal, native/local removal and cloud removal failure after transcript save",
+      "Cleanup-only retry without a second provider request or local save",
+      "Account switch rejection and stale React completion isolation",
+      "Durable queue storage failure still attempts immediate exact-job cleanup",
+      "Eleven older queued jobs cannot hide this job; an unrelated older cleanup failure cannot mislabel verified own-job cleanup",
+      "Saved-transcript access and cleanup-only controls in English and Spanish",
+      "Post-save session failure cannot offer a non-working transcription retry"
+    ],
+    "typecheck": "pass",
+    "eslint": {
+      "errors": 0,
+      "warnings": 7,
+      "warningsUnchangedFromBaseline": true
+    },
+    "languageContract": "pass",
+    "scriptureAssets": {
+      "verified": 134,
+      "status": "pass"
+    },
+    "webBuild": "pass; existing large-chunk warning",
+    "githubCI": "Awaiting this new branch publication; final run and exact-source result recorded in release checkpoints.",
+    "nativeQualification": {
+      "sourceCommit": "c02eb8b39b0a191ea81aa99bc918f9dbc142cc44",
+      "pluginTreeSha": "1a938f0ba087fb3faca8c41c8e9ba191e1cf30d1",
+      "nativePluginTestsAndWorkflowUnchanged": true,
+      "runId": 49394365548,
+      "firstJobId": 152026829789,
+      "firstAttempt": "terminal infrastructure failure; no runner assigned and no steps executed",
+      "annotationsObservedInAuthenticatedJobPage": [
+        "Internal server error. Correlation ID: 50d2b828-3613-4db7-8fdb-a30bd54a37b8",
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ],
+      "retryJobId": 152041927833,
+      "retry": "One retry accepted after terminal infrastructure failure, on unchanged macos-15 runner; queued at receipt time.",
+      "result": "not yet qualified; inspect actual completed tests and unsigned simulator compilation before claiming native pass"
+    }
+  },
+  "bounds": {
+    "priorDevicePass": {
+      "build": 338,
+      "source": "4fd563679a65c2b5637dbf7cc9441f53d4600197",
+      "window": "retired"
+    },
+    "candidatePhysicalIPhoneResult": "not tested",
+    "candidateSignedBuildNumber": null,
+    "candidateAppleUpload": false,
+    "providerCallsThisMilestone": 0,
+    "stagingWindowOpened": false,
+    "providerBudgetCapUSD": 1,
+    "priorConservativeEstimateUSD": 0.117,
+    "actualBillingVerified": false,
+    "productionChanged": false,
+    "newTesters": false,
+    "androidOrEncoderChanged": false,
+    "backendDeployment": false,
+    "notClaimed": [
+      "Process-death/relaunch or background-suspension recovery; the completed-result marker is in memory.",
+      "Durable local orphan recovery or global emptiness of other queued cleanup jobs.",
+      "Native or physical-device pass from JS tests.",
+      "Overall production release readiness or a new installable build."
+    ]
+  },
+  "fileSha256": {
+    ".github/workflows/release-four-areas-offline.yml": "625bd35b0fbdd12060a37d8d0add403093e124e358fd82ef49ef2a320ceae5f3",
+    "src/components/sermon/SermonTranscriptionPanel.tsx": "411fdeae231918f4b172e2073aa38edb43af199aab47af356a25544759993b0e",
+    "src/hooks/useSermonTranscription.ts": "76c16bd75caaa3defceed118b2a1657601705ba2f2fac4b881e64adbf6387e63",
+    "src/lib/i18n.tsx": "9cdf6d00b8406d75f83bb7189c6c4e3a5900651a44a38b7b558ac1d0d1092ec8",
+    "src/lib/sermonTranscription.ts": "741fa2518fc4b182c839d42e8f1e43b2c450439702449ae872659890c94cde0d",
+    "tests/subscriptions/transcription-cleanup/account-binding.test.mjs": "de346f760c1376faa0bffc9b3d9249d79874a928593f4f0393520b1ad45e2537",
+    "tests/subscriptions/transcription-cleanup/detail-screen.test.mjs": "7efce8c033da6ef161c81c86811a82d4c3653af5e256a3cd696781f78202aec5",
+    "tests/subscriptions/transcription-cleanup/handoff.test.mjs": "792303b6efa9f82c209a0c8ad3f103d67ab87ca87cdb3418db0318334fa8449f",
+    "tests/subscriptions/transcription-cleanup/screen-handoff.test.mjs": "efa28e23b150b211b09f3684b2282ad83802d07addf17faee6e3e8668ca1aca1"
+  },
+  "localVerificationLogSha256": {
+    "completion-full.log": "2bd5119501fdf5e65eea1ac018f369dcdf7f5d36183ee81c2aff3535134f7047",
+    "completion-typecheck-final.log": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a",
+    "completion-build-final.log": "1bebe87af52382df10a98ffade6246e3ba66bc9041a1c235f4e84ae507e8b702",
+    "completion-check-0.log": "d724c1626e6a245e25e4610ff72b6ac88cae2583c0c146156f9a443a92c1bc44",
+    "completion-check-1.log": "f5465625dc9e8fd0c9dbccf1e21b3499a10f62458a92f9f917f6fe114365987d",
+    "completion-check-2.log": "0ddd5f38b99033af57dce0ac88f1f239ba5e255785208c85453c0466866f1513"
+  }
+}

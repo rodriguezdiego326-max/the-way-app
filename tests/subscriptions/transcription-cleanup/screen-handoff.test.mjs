@@ -16,8 +16,10 @@ const mocks={
  '@/lib/sermonTranscription':`export class TranscriptionCancelledError extends Error{}; export class TranscriptionError extends Error{};
  export const TRANSCRIPT_FAILURE_MESSAGE='Unable to finish transcript';
  export const TRANSCRIPT_CLEANUP_FAILURE_MESSAGE='Temporary cleanup incomplete';
+ export const TRANSCRIPT_SAVED_CLEANUP_MESSAGE='Transcript saved; cleanup incomplete';
+ export class TranscriptionCleanupError extends TranscriptionError{constructor(transcript){super(TRANSCRIPT_SAVED_CLEANUP_MESSAGE);this.transcript=transcript;}}
  export const createTranscriptionJob=(recordingId)=>({recordingId,jobId:'job-'+(++globalThis.__handoff.serial),ownerId:null,cancelled:false});
- export const runTranscriptionJob=(...a)=>globalThis.__handoff.run(...a);
+ export const runTranscriptionJob=(...a)=>globalThis.__handoff.run(...a).catch(e=>{if(e.savedTranscript){a[0].completedTranscript=e.savedTranscript;throw new TranscriptionCleanupError(e.savedTranscript);}throw e;});
  export const cancelTranscriptionJob=(job)=>{job.cancelled=true;return globalThis.__handoff.cancel(job);};
  export const discardServerTranscript=(...a)=>globalThis.__handoff.discard(...a);`,
 };
@@ -131,4 +133,27 @@ test('an account change during transcript deletion does not continue local remov
  await act(async()=>{removal=f.current.removeTranscript();});await f.render('b','owner-b');
  await act(async()=>{pending.resolve();await removal;});
  assert.deepEqual(f.state.removed,[]);assert.equal(f.current.transcript.recordingId,'b');
+});
+
+test('a saved transcript stays available through cleanup-only retries without a new run',async t=>{
+ const f=await fixture(t);await f.render('a');await act(async()=>{void f.current.start();});
+ await act(async()=>f.state.runs[0].reject({savedTranscript:transcript('a')}));
+ assert.equal(f.current.transcript.recordingId,'a');assert.equal(f.current.status,'cleanup_failed');assert.equal(f.current.canRetry,false);assert.match(f.current.error,/Transcript saved/);
+ await act(async()=>{void f.current.start();void f.current.retry();});assert.equal(f.state.runs.length,1);
+ f.state.cancelResult=false;await act(async()=>assert.rejects(f.current.cancel()));
+ assert.equal(f.current.transcript.recordingId,'a');assert.equal(f.current.status,'cleanup_failed');assert.match(f.current.error,/Transcript saved/);
+ f.state.cancelResult=true;await act(async()=>f.current.cancel());
+ assert.equal(f.current.status,'idle');assert.equal(f.current.transcript.recordingId,'a');assert.equal(f.state.runs.length,1);
+});
+test('late cleanup failure cannot expose a completed transcript after account change',async t=>{
+ const f=await fixture(t);await f.render('a');await act(async()=>{void f.current.start();});await f.render('b','owner-b');
+ await act(async()=>f.state.runs[0].reject({savedTranscript:transcript('a')}));
+ assert.equal(f.current.transcript,null);assert.ok(f.renders.filter(r=>r.owner==='owner-b').every(r=>r.transcript===null));
+});
+test('a session failure after saving cannot offer a non-working transcription retry',async t=>{
+ const f=await fixture(t);await f.render('a');await act(async()=>{void f.current.start();});
+ f.state.runs[0].job.completedTranscript=transcript('a');
+ await act(async()=>f.state.runs[0].reject(Error('session expired during cleanup')));
+ assert.equal(f.current.status,'cleanup_failed');assert.equal(f.current.canRetry,false);assert.equal(f.current.transcript.recordingId,'a');
+ await act(async()=>f.current.retry());assert.equal(f.state.runs.length,1);
 });

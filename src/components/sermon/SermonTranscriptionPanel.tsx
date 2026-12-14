@@ -50,7 +50,7 @@ export default function SermonTranscriptionPanel({ meta, transcription, onOpenTr
         />
       )}
 
-      {loaded && status === 'idle' && transcript && (
+      {loaded && (status === 'idle' || status === 'cleanup_failed') && transcript && (
         <button onClick={onOpenTranscript} className="w-full flex items-center justify-between gap-3 text-left group">
           <span className="flex items-center gap-3">
             <FileText size={18} className="text-success shrink-0" />

@@ -4,8 +4,8 @@ import {
 } from '@/lib/sermonRecordingStore';
 import {
   createTranscriptionJob, runTranscriptionJob, cancelTranscriptionJob, discardServerTranscript,
-  TranscriptionCancelledError, TranscriptionError, TRANSCRIPT_FAILURE_MESSAGE,
-  TRANSCRIPT_CLEANUP_FAILURE_MESSAGE,
+  TranscriptionCancelledError, TranscriptionCleanupError, TranscriptionError, TRANSCRIPT_FAILURE_MESSAGE,
+  TRANSCRIPT_CLEANUP_FAILURE_MESSAGE, TRANSCRIPT_SAVED_CLEANUP_MESSAGE,
   type TranscriptionJob, type TranscriptionProgress,
 } from '@/lib/sermonTranscription';
 
@@ -57,11 +57,11 @@ export function useSermonTranscription(recordingId: string, fileName: string | n
           // Preparation or registration may have finished after the first cleanup.
           complete = await cancelTranscriptionJob(job);
         }
-        if (!complete) throw new TranscriptionError(TRANSCRIPT_CLEANUP_FAILURE_MESSAGE);
+        if (!complete) throw new TranscriptionError(job.completedTranscript ? TRANSCRIPT_SAVED_CLEANUP_MESSAGE : TRANSCRIPT_CLEANUP_FAILURE_MESSAGE);
         if (scope.job === job) scope.job = null;
         publish({ status: 'idle', progress: null, error: null });
       } catch (cause) {
-        publish({ status: 'cleanup_failed', progress: null, error: TRANSCRIPT_CLEANUP_FAILURE_MESSAGE });
+        publish({ status: 'cleanup_failed', progress: null, error: job.completedTranscript ? TRANSCRIPT_SAVED_CLEANUP_MESSAGE : TRANSCRIPT_CLEANUP_FAILURE_MESSAGE });
         throw cause;
       } finally {
         scope.cancelling = null;
@@ -102,6 +102,11 @@ export function useSermonTranscription(recordingId: string, fileName: string | n
         publish({ transcript: saved, status: 'idle', progress: null });
       } catch (cause) {
         if (scope.job !== job || job.cancelled || cause instanceof TranscriptionCancelledError) return;
+        const completed = cause instanceof TranscriptionCleanupError ? cause.transcript : job.completedTranscript;
+        if (completed) {
+          publish({ transcript: completed, status: 'cleanup_failed', progress: null, error: cause instanceof TranscriptionError ? cause.message : TRANSCRIPT_SAVED_CLEANUP_MESSAGE });
+          return;
+        }
         publish({ status: 'failed', progress: null, error: cause instanceof TranscriptionError ? cause.message : TRANSCRIPT_FAILURE_MESSAGE });
       } finally {
         scope.running = null;
@@ -120,7 +125,7 @@ export function useSermonTranscription(recordingId: string, fileName: string | n
   }, [scope, ownerId, recordingId, run]);
 
   const retry = useCallback(() => {
-    if (!scope.active || !scope.job || scope.job.cancelled) return Promise.resolve();
+    if (!scope.active || !scope.job || scope.job.cancelled || scope.job.completedTranscript) return Promise.resolve();
     return run(scope.job);
   }, [scope, run]);
 
@@ -138,7 +143,7 @@ export function useSermonTranscription(recordingId: string, fileName: string | n
     status: view.status,
     progress: view.progress,
     error: view.error,
-    canRetry: view.status === 'failed' && scope.job !== null && !scope.job.cancelled,
+    canRetry: view.status === 'failed' && scope.job !== null && !scope.job.cancelled && !scope.job.completedTranscript,
     start, retry, cancel, removeTranscript,
   };
 }

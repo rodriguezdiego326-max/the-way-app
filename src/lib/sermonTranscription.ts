@@ -13,10 +13,16 @@ const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const TRANSCRIPT_FAILURE_MESSAGE = "We couldn't finish the transcript. Your recording is safe on this device.";
 export const TRANSCRIPT_CLEANUP_FAILURE_MESSAGE = "Temporary transcription cleanup is incomplete. Your original recording is safe. Please retry cleanup.";
+export const TRANSCRIPT_SAVED_CLEANUP_MESSAGE = "Your transcript is saved. Temporary audio cleanup is incomplete. Retry cleanup without transcribing again.";
 const SIGN_IN_MESSAGE = 'Please sign in again to transcribe this sermon.';
 const NO_SPEECH_MESSAGE = "We couldn't find any speech in this recording.";
 
 export class TranscriptionError extends Error {}
+export class TranscriptionCleanupError extends TranscriptionError {
+  constructor(readonly transcript: SermonTranscript) {
+    super(TRANSCRIPT_SAVED_CLEANUP_MESSAGE);
+  }
+}
 export class TranscriptionCancelledError extends Error {}
 export class NoSpeechError extends TranscriptionError {}
 
@@ -55,6 +61,7 @@ export interface TranscriptionJob {
   texts: string[];
   cancelled: boolean;
   registered?: boolean;
+  completedTranscript?: SermonTranscript;
 }
 
 export function createTranscriptionJob(recordingId: string): TranscriptionJob {
@@ -285,15 +292,36 @@ async function finalizeJob(job: TranscriptionJob, userId: string): Promise<Sermo
     throw new TranscriptionCancelledError();
   }
 
-  const closed = await deleteServerRows(job);
+  job.completedTranscript = transcript;
+  return cleanupCompletedTranscript(job, userId);
+}
+
+async function cleanupCompletedTranscript(job: TranscriptionJob, userId: string): Promise<SermonTranscript> {
+  const transcript = job.completedTranscript;
+  if (!transcript) throw new TranscriptionError(TRANSCRIPT_FAILURE_MESSAGE);
+  await assertJobOwner(job);
+  let cloudComplete = false;
   try {
+    const closed = await deleteServerRows(job);
     if (!closed) throw new Error('Transcript job closure failed');
-    queueTerminalAudioCleanup(userId, job.jobId);
-    await retryTerminalAudioCleanup(userId);
+    try {
+      queueTerminalAudioCleanup(userId, job.jobId);
+    } catch (cause) {
+      // Even if intent storage is full, attempt immediate removal of this closed job.
+      console.warn('Temporary audio cleanup intent could not be saved', cause);
+    }
+    // A bounded queue drain can stop before this job; verify this job directly.
+    await removeCloudAudio(userId, job.jobId);
+    cloudComplete = true;
+    await retryTerminalAudioCleanup(userId).catch(cause => {
+      console.warn('Other queued temporary audio cleanup remains pending', cause);
+    });
   } catch (cause) {
     console.warn('Temporary cloud audio could not be removed', cause);
   }
-  await removeLocalParts(job);
+  const localComplete = await removeLocalParts(job);
+  await assertJobOwner(job);
+  if (!cloudComplete || !localComplete) throw new TranscriptionCleanupError(transcript);
   return transcript;
 }
 
@@ -323,6 +351,8 @@ export async function runTranscriptionJob(
   if (job.ownerId && job.ownerId !== userId) throw new TranscriptionError(SIGN_IN_MESSAGE);
   job.ownerId = userId;
   assertActive(job);
+  // A saved result is terminal: retry may clean up, but may never dispatch again.
+  if (job.completedTranscript) return cleanupCompletedTranscript(job, userId);
   let phase: TranscriptionFailureStage = 'native_prepare_failed';
   try {
     await saveServerState(job, userId, 'processing');
@@ -336,6 +366,7 @@ export async function runTranscriptionJob(
     return await finalizeJob(job, userId);
   } catch (cause) {
     if (job.cancelled || cause instanceof TranscriptionCancelledError) throw new TranscriptionCancelledError();
+    if (job.completedTranscript) throw cause;
     const failureCode = failureCodeFor(cause, phase);
     logFailure(job, failureCode, cause);
     await failJob(job, userId, failureCode).catch(() => undefined);
@@ -377,6 +408,9 @@ export async function cancelTranscriptionJob(job: TranscriptionJob): Promise<boo
         await assertJobOwner(job);
         await removeCloudAudio(job.ownerId, job.jobId);
         remoteComplete = true;
+        if (job.completedTranscript) {
+          await retryTerminalAudioCleanup(job.ownerId).catch(() => undefined);
+        }
       }
     }
   } catch (cause) {

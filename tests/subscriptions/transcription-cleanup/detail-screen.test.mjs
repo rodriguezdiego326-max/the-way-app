@@ -36,7 +36,7 @@ const record=(id='a',owner='owner-a')=>({meta:{id,profileId:owner,title:'Private
 const cleanupError='Temporary transcription cleanup is incomplete. Your original recording is safe. Please retry cleanup.';
 async function fixture(t,{language='en',read=async id=>record(id)}={}){
  localStorage.clear();localStorage.setItem('solapath_ui_language',language);
- const state={scopes:[],reads:[],events:[],done:0,starts:0,cancels:0,consented:false,consentOwners:[],
+ const state={scopes:[],reads:[],events:[],done:0,opened:0,starts:0,cancels:0,consented:false,consentOwners:[],
   async read(id){this.reads.push(id);return read(id);},
   async discard(id,owner){this.events.push(['remote',id,owner]);},
   async deleteAudio({fileName}){this.events.push(['audio',fileName]);},async remove(id){this.events.push(['metadata',id]);}};
@@ -46,7 +46,7 @@ async function fixture(t,{language='en',read=async id=>record(id)}={}){
  const host=document.getElementById('root'),root=createRoot(host);
  t.after(async()=>act(async()=>root.unmount()));
  const render=async(id='a',owner='owner-a')=>act(async()=>root.render(h(LanguageProvider,null,h(Screen,{recordingId:id,fresh:false,interrupted:false,profile:owner?{id:owner}:null,onDone:()=>state.done++,onOpenBible(){},onContinueInAsk(){},onViewSharedDiscussion(){},onOpenFamilyDiscussion(){}}))));
- const panel=async()=>act(async()=>root.render(h(LanguageProvider,null,h(Panel,{meta:record().meta,transcription:state.transcription,onOpenTranscript(){}}))));
+ const panel=async()=>act(async()=>root.render(h(LanguageProvider,null,h(Panel,{meta:record().meta,transcription:state.transcription,onOpenTranscript:()=>state.opened++}))));
  const click=async text=>{const button=[...host.querySelectorAll('button')].find(b=>text instanceof RegExp?text.test(b.textContent):b.textContent.trim()===text);assert.ok(button,'button '+text);await act(async()=>button.click());};
  const confirmDelete=async()=>{await click('Delete');const button=host.querySelector('[role=dialog] button');assert.ok(button);await act(async()=>button.click());};
  return {state,host,render,panel,click,confirmDelete};
@@ -91,3 +91,11 @@ for(const language of ['en','es']){
   await f.click(language==='es'?'Continuar y transcribir':'Continue & Transcribe');assert.equal(f.state.starts,1);assert.deepEqual(f.state.consentOwners,['owner-a']);
  });
 }
+
+for(const language of ['en','es'])test(language+' completed transcript remains accessible while cleanup is incomplete',async t=>{
+ const f=await fixture(t,{language});Object.assign(f.state.transcription,{status:'cleanup_failed',error:'Your transcript is saved. Temporary audio cleanup is incomplete. Retry cleanup without transcribing again.',transcript:{recordingId:'a',text:'saved text',createdAt:'2026-12-14'}});
+ await f.panel();assert.match(f.host.textContent,language==='es'?/Tu transcripción está guardada/:/Your transcript is saved/);
+ const ready=[...f.host.querySelectorAll('button')].find(b=>/Transcript ready|Transcripción lista/.test(b.textContent));assert.ok(ready);
+ await act(async()=>ready.click());assert.equal(f.state.opened,1);assert.equal(f.state.starts,0);
+ await f.click(language==='es'?'Reintentar limpieza':'Retry cleanup');assert.equal(f.state.cancels,1);assert.equal(f.state.starts,0);
+});

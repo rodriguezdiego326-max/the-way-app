@@ -29,7 +29,7 @@ function fixture(answers, hooks = {}) {
     },
     list: async path => ({data: [...objects.keys()].filter(k => k.startsWith(path+'/')).map(k=>({name:k.slice(path.length+1)}))}),
     remove: async paths => {
-      if (hooks.removeError?.()) return {error:{message:'retry'}};
+      if (hooks.removeError?.(paths)) return {error:{message:'retry'}};
       for (const path of paths) objects.delete(path);
       return {};
     },
@@ -123,11 +123,11 @@ function fixture(answers, hooks = {}) {
     retry:()=>modules['@/lib/transcriptionCleanupRetry'].retryTerminalAudioCleanup(owner)});
 }
 
-function closed(f) {
+function closed(f,cleaned=1) {
   assert.deepEqual([...f.objects.keys()],['peer/control']);
   assert.equal(f.rows.sermon_transcripts.length+f.rows.sermon_transcript_parts.length,0);
   assert.equal(f.queue.size,0);
-  assert.equal(f.cleaned,1);
+  assert.equal(f.cleaned,cleaned);
 }
 for (const [name,first,second,full] of [
   ['English','We walk by faith','walk by faith today','We walk by faith today'],
@@ -171,16 +171,18 @@ test('retry after a provider error sends only unfinished parts',async()=>{
   assert.deepEqual(f.prompts,[null,'one','one']);
   closed(f);
 });
-test('cleanup failure leaves a retry that drains without re-transcribing',async()=>{
+test('cleanup failure preserves the saved result and exposes cleanup-only retry',async()=>{
   let offline=true;
   const f=fixture(['done'],{removeError:()=>offline});
-  await f.run();
+  await assert.rejects(f.run(),e=>e.constructor.name==='TranscriptionCleanupError'&&e.transcript.text==='done');
+  assert.deepEqual(f.saved,['done']);
   assert.equal(f.queue.size,1);
   assert.equal(f.objects.size,2);
   offline=false;
-  await f.retry();
+  assert.equal((await f.run()).text,'done');
   assert.equal(f.texts.length,1);
-  closed(f);
+  assert.deepEqual(f.saved,['done']);
+  closed(f,2);
 });
 test('a foreign storage path stops before provider access',async()=>{
   const f=fixture(['unused'],{request:b=>({...b,storagePath:'peer/control'})});
@@ -224,4 +226,22 @@ test('the Edge handler independently rejects an excessive part count',async()=>{
   await assert.rejects(f.run());
   assert.deepEqual(f.replies,[400]);
   assert.equal(f.texts.length,0);
+});
+
+test('completion verifies its own audio even when the durable queue exceeds one drain',async()=>{
+ const f=fixture(['done']);const old=Array.from({length:11},randomUUID);
+ f.queue.set('solapath.transcriptionCleanup.v1.'+f.owner,JSON.stringify(old));
+ for(const id of old)f.objects.set(f.owner+'/'+id+'/part-0.m4a',new Blob(['older job']));
+ assert.equal((await f.run()).text,'done');
+ assert.equal(f.objects.has(f.owner+'/'+f.job.jobId+'/part-0.m4a'),false);
+ assert.equal(f.objects.has(f.owner+'/'+old[10]+'/part-0.m4a'),true);
+ assert.equal(f.texts.length,1);assert.deepEqual(f.saved,['done']);
+});
+test('an unrelated queued cleanup failure does not hide successful cleanup of this transcript',async()=>{
+ const older=randomUUID();const f=fixture(['done'],{removeError:paths=>paths.some(p=>p.includes(older))});
+ f.queue.set('solapath.transcriptionCleanup.v1.'+f.owner,JSON.stringify([older]));
+ f.objects.set(f.owner+'/'+older+'/part-0.m4a',new Blob(['older job']));
+ assert.equal((await f.run()).text,'done');
+ assert.equal(f.objects.has(f.owner+'/'+f.job.jobId+'/part-0.m4a'),false);
+ assert.equal(f.objects.has(f.owner+'/'+older+'/part-0.m4a'),true);assert.equal(f.cleaned,1);
 });
