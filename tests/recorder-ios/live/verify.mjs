@@ -35,12 +35,15 @@ try{
  const path=(a,i=0)=>folder(a)+'/part-'+i+'.m4a';
  const list=async(store,a)=>{const r=await store.list(folder(a));assert.equal(r.error,null);return r.data.map(x=>x.name).sort();};
  const upload=(store,a,i=0)=>store.upload(path(a,i),new Uint8Array(32),{contentType:'audio/mp4',upsert:true});
- const close=async c=>{const v=await c.from('sermon_transcripts').delete().eq('current_job_id',JOB).eq('recording_id','a17-ios-316-live').eq('user_id',ACTORS.A).select('recording_id');assert.equal(v.error,null);return v.data.length;};
+ // This staging fixture hides current_job_id. Both RLS policies require
+ // the exact job UUID, recording ID and owner. This is a harness-only close.
+ const close=async c=>{const v=await c.from('sermon_transcripts').delete().eq('recording_id','a17-ios-316-live').eq('user_id',ACTORS.A).select('recording_id');assert.equal(v.error,null);return v.data.length;};
  stage='initial_inventory';
  assert.deepEqual(await list(A,'A'),[]);assert.deepEqual(await list(B,'B'),[]);
  try {
   stage='peer_file';
   assert.equal((await upload(B,'B')).error,null);
+  stage='peer_close';
   assert.equal(await close(clients.B),0);
   stage='simulator_input';
   const data=sim('get_app_container',device,bundle,'data');
@@ -66,10 +69,12 @@ try{
   }
   stage='remote_match';
   assert.deepEqual(await list(A,'A'),['part-0.m4a']);
+  stage='download';
   const result=await A.download(path('A'));
   assert.equal(result.error,null);
   const audio=Buffer.from(await result.data.arrayBuffer());
   assert.ok(audio.length>1024 && audio.length<=65536);
+  stage='byte_comparison';
   assert.equal(createHash('sha256').update(audio).digest('hex'),readFileSync(probe+'part.sha256','utf8'));
   receipt.bytes=audio.length;receipt.cases.push('stored_bytes_match_native_part');
   assert.deepEqual(await list(B,'A'),[]);
