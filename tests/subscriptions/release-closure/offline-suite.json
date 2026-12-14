@@ -71,6 +71,7 @@
     "tests/subscriptions/transcription-cleanup/privacy.test.mjs",
     "tests/subscriptions/transcription-cleanup/screen-handoff.test.mjs",
     "tests/subscriptions/transcription-cleanup/detail-screen.test.mjs",
-    "tests/subscriptions/transcription-cleanup/integrated-screen.test.mjs"
+    "tests/subscriptions/transcription-cleanup/integrated-screen.test.mjs",
+    "tests/sermon-screen-device/rehearsal.test.mjs"
   ]
 }

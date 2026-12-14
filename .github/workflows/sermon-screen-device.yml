@@ -1,0 +1,35 @@
+name: Sermon screen native qualification
+on:
+  push:
+    branches: [codex/a17-sermon-screen-device]
+permissions:
+  contents: read
+concurrency:
+  group: sermon-screen-device-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Rehearse the exact device driver offline
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-screen-device/rehearsal.test.mjs
+      - name: Run all fifteen scenarios in native iOS WebKit without signing or network
+        run: bash tests/sermon-screen-device/check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: sermon-screen-native-${{ github.run_id }}
+          path: |
+            out/recorder-ios/simulator-result.json
+            out/recorder-ios/screen-check.json
+            out/recorder-ios/speech.json
+          if-no-files-found: ignore
+          retention-days: 7

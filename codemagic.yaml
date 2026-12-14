@@ -1,4 +1,51 @@
 workflows:
+  solapath-ios-sermon-screen-device:
+    name: SOLAPATH — Sermon screen simulator check and internal IPA only
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    inputs:
+      reviewed_commit:
+        description: Full reviewed Sermon screen Git commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_staging_ios_client
+      vars:
+        BUNDLE_ID: com.rfgforge.solapath.staging
+        RECORDER_COMMIT: ${{ inputs.reviewed_commit }}
+      node: "22"
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath.staging
+    scripts:
+      - name: Check commit and prepare isolated recorder target
+        script: |
+          set -eu
+          python3 -B tests/sermon-screen-device/package.py context
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/transcription-cleanup/*.test.mjs tests/subscriptions/transcription-cleanup/hosted/direct*.test.mjs tests/recorder-ios/cloud/*.test.mjs tests/recorder-ios/longform/*.test.mjs tests/sermon-screen-device/*.test.mjs
+          python3 -B tests/sermon-screen-device/package.py prepare
+      - name: Verify these exact generated files on an unsigned simulator before signing
+        script: |
+          set -eu
+          bash tests/sermon-screen-device/check.sh --prepared
+      - name: Select only the internal staging profile
+        script: |
+          set -eu
+          (cd out/recorder-ios/ios/App && xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true, "destination": "export"}')
+          python3 -B tests/sermon-screen-device/package.py options
+      - name: Verify local signed archive
+        script: |
+          set -eu
+          (cd out/recorder-ios/ios/App && xcode-project build-ipa --project App.xcodeproj --scheme App)
+          python3 -B tests/sermon-screen-device/package.py verify
+    artifacts:
+      - verified-recorder/SOLAPATH-Staging-Recorder.ipa
+      - verified-recorder/verification.json
+
   solapath-ios-longform-device:
     name: SOLAPATH — Long audio simulator check and internal IPA only
     instance_type: mac_mini_m2

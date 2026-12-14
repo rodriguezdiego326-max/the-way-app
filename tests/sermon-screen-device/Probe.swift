@@ -1,0 +1,119 @@
+import Foundation
+import CryptoKit
+import Capacitor
+
+// Isolated staging fixture transport: every request is intercepted; no fallback.
+final class ScreenTransport: URLProtocol {
+    static let lock = NSLock()
+    static var hold = false
+    static var pending = 0
+    static var started = 0
+    static var stopped = 0
+    private var held = false
+    static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ScreenTransport.self]
+        return URLSession(configuration: config)
+    }()
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url = request.url, url.scheme == "https", url.host == "recorder.invalid",
+              request.httpMethod == "POST",
+              url.path.range(of: "^/storage/v1/object/sermon-transcription-temp/[0-9a-f-]{36}/[0-9a-f-]{36}/part-[01]\\.m4a$", options: [.regularExpression, .caseInsensitive]) != nil else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL)); return
+        }
+        Self.lock.lock()
+        Self.started += 1
+        held = Self.hold
+        if held { Self.pending += 1 }
+        Self.lock.unlock()
+        if held { return }
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {
+        Self.lock.lock()
+        if held { held = false; Self.pending -= 1; Self.stopped += 1 }
+        Self.lock.unlock()
+    }
+}
+
+extension SermonRecorderPlugin {
+    @objc func probe(_ call: CAPPluginCall) {
+        do {
+            let names = ["a.m4a", "next.m4a", "peer.m4a"]
+            let cache = Self.transcriptionCacheFolder(token: "marker").deletingLastPathComponent()
+            func temporaryCount() -> Int {
+                let items = FileManager.default.enumerator(at: cache, includingPropertiesForKeys: [.isRegularFileKey])
+                return (items?.allObjects as? [URL] ?? []).filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }.count
+            }
+            if call.getBool("prepare") == true {
+                guard temporaryCount() == 0, let language = call.getString("language"), ["en", "es"].contains(language) else { throw URLError(.badURL) }
+                for name in names {
+                    let selected = name == "a.m4a" ? language : "en"
+                    let source = Bundle.main.bundleURL.appendingPathComponent("public/sample-\(selected).m4a")
+                    guard let destination = fileURL(for: name) else { throw URLError(.badURL) }
+                    try Data(contentsOf: source).write(to: destination, options: .atomic)
+                    try Data(selected.utf8).write(to: destination.appendingPathExtension("language"), options: .atomic)
+                }
+                ScreenTransport.lock.lock()
+                ScreenTransport.hold = false
+                ScreenTransport.started = 0
+                ScreenTransport.stopped = 0
+                ScreenTransport.lock.unlock()
+            }
+            if let hold = call.getBool("holdUploads") {
+                ScreenTransport.lock.lock(); ScreenTransport.hold = hold; ScreenTransport.lock.unlock()
+            }
+            var intact = true
+            if let expected = call.getArray("expected", String.self) {
+                guard Set(expected).isSubset(of: Set(names)) else { throw URLError(.badURL) }
+                for name in names {
+                    guard let file = fileURL(for: name) else { throw URLError(.badURL) }
+                    if expected.contains(name) {
+                        let language = String(data: try Data(contentsOf: file.appendingPathExtension("language")), encoding: .utf8)!
+                        guard ["en", "es"].contains(language) else { throw URLError(.badURL) }
+                        let source = Bundle.main.bundleURL.appendingPathComponent("public/sample-\(language).m4a")
+                        let expectedHash = SHA256.hash(data: try Data(contentsOf: source))
+                        let actualHash = SHA256.hash(data: try Data(contentsOf: file))
+                        intact = intact && expectedHash == actualHash
+                    } else { intact = intact && !FileManager.default.fileExists(atPath: file.path) }
+                }
+            }
+            if call.getBool("finish") == true {
+                guard temporaryCount() == 0 else { throw URLError(.cannotRemoveFile) }
+                for name in names {
+                    guard let file = fileURL(for: name) else { throw URLError(.badURL) }
+                    if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+                    let marker = file.appendingPathExtension("language")
+                    if FileManager.default.fileExists(atPath: marker.path) { try FileManager.default.removeItem(at: marker) }
+                }
+            }
+            if let report = call.getString("report") {
+                guard report.utf8.count < 20000, let data = report.data(using: .utf8),
+                      let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      object["sourceCommit"] as? String == "/*SOURCE*/",
+                      object["buildNumber"] as? Int == /*BUILD*/0,
+                      ["PASS", "STOPPED"].contains(object["status"] as? String ?? "") else { throw URLError(.badURL) }
+                let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("ScreenCheckEvidence", isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                var safe = folder; var flags = URLResourceValues(); flags.isExcludedFromBackup = true; try safe.setResourceValues(flags)
+                try data.write(to: folder.appendingPathComponent("result.json"), options: .atomic)
+            }
+            let token = call.getString("token") ?? ""
+            let removed = UUID(uuidString: token) != nil && !FileManager.default.fileExists(atPath: Self.transcriptionCacheFolder(token: token).path)
+            ScreenTransport.lock.lock()
+            let pending = ScreenTransport.pending, started = ScreenTransport.started, stopped = ScreenTransport.stopped
+            ScreenTransport.lock.unlock()
+            #if targetEnvironment(simulator)
+            let simulator = true
+            #else
+            let simulator = false
+            #endif
+            call.resolve(["simulator": simulator, "removed": removed, "originalsIntact": intact,
+                          "temporaryFiles": temporaryCount(), "pendingUploads": pending, "startedUploads": started, "stoppedUploads": stopped])
+        } catch { call.reject("Generated screen fixture verification failed", "screen_fixture") }
+    }
+}
