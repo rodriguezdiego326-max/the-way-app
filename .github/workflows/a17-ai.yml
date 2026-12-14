@@ -41,3 +41,10 @@ jobs:
             ffprobe -v error -show_entries format=duration -of csv=p=0 "$path"
             sha256sum "$path"
           done
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/transcription-cleanup/hosted/ai.test.mjs tests/subscriptions/transcription-cleanup/handoff.test.mjs
+      - name: Verify two fixed speech clips once in isolated staging
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SOLAPATH_STAGING_A17_PASSWORD_A: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_A }}
+        run: node tests/subscriptions/transcription-cleanup/hosted/ai.mjs
