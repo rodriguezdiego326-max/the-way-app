@@ -1,0 +1,55 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+
+test('isolated staging tables, policies, expiry and rollback', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const sql = q => db.exec(q);
+  const a='86282b29-ff25-40d3-a971-19405976320d';
+  const b='540f37c1-1da3-4dab-b282-4873a72d3c07';
+  const job='5a8f749b-67f5-4d6f-bbe4-4c7f04611301';
+  const next='20000000-0000-4000-8000-000000000002';
+  await sql(`
+    create role authenticated; create role anon; create role service_role bypassrls;
+    create schema auth; create schema storage; create schema private;
+    create table auth.users(id uuid primary key);
+    insert into auth.users values ('${a}'), ('${b}');
+    create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
+    create function storage.foldername(text) returns text[] language sql as $$select string_to_array($1,'/')$$;
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    create table storage.objects(bucket_id text,name text primary key, version int default 0);
+    alter table storage.objects enable row level security;
+    grant usage on schema auth,storage to authenticated, service_role;
+    grant select, insert, update, delete on storage.objects to authenticated;
+  `);
+  await sql(readFileSync('supabase/migrations/20261108150149_build134_sermon_transcripts_and_temp_audio.sql','utf8'));
+  for (const op of ['select','insert','update','delete']) await sql('drop policy '+op+'_own_transcription_temp_objects on storage.objects');
+  await sql(`alter table auth.users add column email text;
+    update auth.users set email='solapath-qualification-v2-a17-'||case when id='${a}' then 'a' else 'b' end||'@example.invalid';
+    create table auth.sessions(id int);create table auth.refresh_tokens(id int);
+    grant usage on schema private to authenticated;
+    update storage.buckets set file_size_limit=1024,allowed_mime_types=array['audio/mp4'];`);
+  const install=readFileSync(new URL('lifecycle.sql',import.meta.url),'utf8');
+  const drop=readFileSync(new URL('retire.sql',import.meta.url),'utf8');
+  const active=install.replaceAll('2026-12-14','2099-12-14');
+  await sql(active);
+  const put=()=>sql(`insert into storage.objects values('sermon-transcription-temp','${a}/${job}/part-0.m4a')`);
+  const start=id=>sql(`insert into a17_probe_jobs(user_id,recording_id,status,current_job_id,part_count)
+    values ('${a}','test-${id}','processing','${id}',2)`);
+  await sql(`set role authenticated;set test.uid='${a}'`);
+  await assert.rejects(start(next),{code:'42501'});
+  await assert.rejects(put(),{code:'42501'});
+  await start(job);await put();
+  await sql(`set test.uid='${b}'`);
+  assert.equal((await db.query('select * from a17_probe_jobs')).rows.length,0);
+  assert.equal((await db.query('select * from storage.objects')).rows.length,0);
+  await sql(`set test.uid='${a}';delete from a17_probe_jobs;delete from storage.objects;`);
+  await assert.rejects(put(),{code:'42501'});
+  await sql('reset role');await sql(drop);
+  await sql(active.replace('2099-12-14 06:05','2001-12-14 06:05'));
+  await sql(`set role authenticated;set test.uid='${a}'`);
+  await assert.rejects(start(job),{code:'42501'});
+  await sql('reset role');await sql(drop);
+});
