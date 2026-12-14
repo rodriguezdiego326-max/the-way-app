@@ -21,7 +21,7 @@ def context():
             and not env.get('CM_PULL_REQUEST_NUMBER') and env['BUNDLE_ID']==base.BUNDLE, 'Wrong staging checkout')
 
 def prepare(number):
-    require(number >= 320,'Old build number')
+    require(number >= 322,'Old build number')
     subprocess.run(['node','tests/recorder-ios/prepare.mjs'],check=True,cwd=root)
     subprocess.run(['node','tests/recorder-ios/speech/prepare.mjs',str(number)],check=True,cwd=root)
     project = native/'App.xcodeproj/project.pbxproj'
@@ -68,12 +68,12 @@ def verify(opts):
         now=datetime.now(timezone.utc)
         signer.check_signed(plistlib.loads((app/'Info.plist').read_bytes()),rights,profile,number,opts,now)
         signer.verify_signer(app,profile,opts['teamID'],now)
-    require(number>=320 and number>signer.latest(),'Build no longer fresh')
+    require(number>=322 and number>signer.latest(),'Build no longer fresh')
     dest=root/'verified-recorder'
     dest.mkdir()
     shutil.copyfile(ipa,dest/'SOLAPATH-Staging-Recorder.ipa')
     record=dict(sourceCommit=commit,buildNumber=number,bundleId=base.BUNDLE,ipaSha256=hashlib.sha256(ipa.read_bytes()).hexdigest(),
-                signedInternalOnly=True,onDeviceSpeechOnly=True,microphone=True,networkUpload=False,deviceQualified=False,releaseReady=False)
+                signedInternalOnly=True,spanishLocaleSelection=True,optionalAppleLanguageDownload=True,onDeviceSpeechOnly=True,microphone=True,networkUpload=False,deviceQualified=False,releaseReady=False)
     (dest/'verification.json').write_text(json.dumps(record,indent=2))
     print(json.dumps(record))
 
@@ -82,15 +82,15 @@ if __name__=='__main__':
         app=Path(sys.argv[2])
         check(app)
         info=plistlib.loads((app/'Info.plist').read_bytes())
-        require(info['CFBundleIdentifier']==base.BUNDLE and info['CFBundleVersion']=='320' and info['CFBundleSupportedPlatforms']==['iPhoneSimulator'],'Simulator mismatch')
+        require(info['CFBundleIdentifier']==base.BUNDLE and info['CFBundleVersion']=='322' and info['CFBundleSupportedPlatforms']==['iPhoneSimulator'],'Simulator mismatch')
         sys.exit(0)
     mode,=sys.argv[1:]
     if mode=='simulator':
-        prepare(320)
+        prepare(322)
     else:
         context()
         if mode=='prepare':
-            number=signer.allocator.choose_number('320',signer.latest(),env['PROJECT_BUILD_NUMBER'])
+            number=signer.allocator.choose_number('322',signer.latest(),env['PROJECT_BUILD_NUMBER'])
             prepare(number)
             with open(env['CM_ENV'],'a') as file:
                 file.write(f'EXPECTED_BUILD_NUMBER={number}\n')

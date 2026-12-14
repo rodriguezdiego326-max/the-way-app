@@ -21,3 +21,10 @@ test('network disabled and recording bounded',()=>{
   assert.match(code,/record\(forDuration: 8\)/);
   assert.doesNotMatch(code+read('main.mjs'),/URLSession|fetch\(|localStorage|console\.|print\(/);
 });
+test('Spanish asset download requires opt-in and a supported Spanish locale',()=>{
+  const model=readFileSync(new URL('Spanish.swift',import.meta.url),'utf8');
+  assert.match(model,/guard install else/);
+  assert.ok(model.indexOf('guard install else')<model.indexOf('downloadAndInstall'));
+  assert.match(model,/locale.languageCode == "es"/);
+  assert.doesNotMatch(model,/URLSession|print\(/);
+});

@@ -1,5 +1,7 @@
 #!/bin/bash
 set -euo pipefail
+swiftc tests/recorder-ios/speech/{Locales,LocaleTests}.swift -o "$RUNNER_TEMP/locale-check"
+"$RUNNER_TEMP/locale-check"
 python3 -B tests/recorder-ios/speech/package.py simulator
 cd out/recorder-ios
 bundle=com.rfgforge.solapath.staging

@@ -14,6 +14,8 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     private var recorder: AVAudioRecorder?
     private var engine: SFSpeechRecognizer?
     private var task: SFSpeechRecognitionTask?
+    private var modelLocale: Locale?
+    private var work: Task<Void, Never>?
     private var pending: CAPPluginCall?
     private var generation = 0
     private var timer: DispatchWorkItem?
@@ -51,6 +53,9 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         task?.cancel()
         task = nil
         engine = nil
+        modelLocale = nil
+        work?.cancel()
+        work = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         let cleaned = erase()
         if let text = text, cleaned { call?.resolve(["text":text, "cleaned":true]) }
@@ -82,11 +87,49 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func authorize(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            guard self.pending == nil, self.recorder == nil, let lang = call.getString("locale"),
-                  ["en-US","es-US"].contains(lang), let recognizer = SFSpeechRecognizer(locale: Locale(identifier: lang)),
-                  recognizer.supportsOnDeviceRecognition else { call.reject("Unavailable","unsupported"); return }
+            guard self.pending == nil, self.recorder == nil else { call.reject("Busy","busy"); return }
+            guard let lang = call.getString("locale"), ["en-US","es-US"].contains(lang) else {
+                call.reject("Bad language","unsupported"); return
+            }
             self.pending = call
             let id = self.generation
+            self.work = Task { @MainActor in
+                guard id == self.generation else { return }
+                let locales = SpeechLocales.choices(lang, from: Array(SFSpeechRecognizer.supportedLocales()))
+                for locale in locales {
+                    if let candidate = SFSpeechRecognizer(locale: locale),
+                       candidate.locale.languageCode == locale.languageCode,
+                       candidate.supportsOnDeviceRecognition, candidate.isAvailable {
+                        self.engine = candidate
+                        self.permissions(call, id: id, locale: candidate.locale, mode: "local")
+                        return
+                    }
+                }
+                if #available(iOS 26.0, *), lang == "es-US" {
+                    do {
+                        let choice = try await SpanishModel.select(install: call.getBool("install") == true)
+                        guard id == self.generation else { return }
+                        if let choice = choice {
+                            if choice.needsInstall {
+                                self.pending = nil
+                                call.resolve(["installRequired": true, "locale": SpeechLocales.tag(choice.locale)])
+                                return
+                            }
+                            self.modelLocale = choice.locale
+                            self.permissions(call, id: id, locale: choice.locale, mode: "model")
+                            return
+                        }
+                    } catch {
+                        if id == self.generation { self.reset("download") }
+                        return
+                    }
+                }
+                self.reset("unsupported")
+            }
+        }
+    }
+
+    private func permissions(_ call: CAPPluginCall, id: Int, locale: Locale, mode: String) {
             SFSpeechRecognizer.requestAuthorization { status in
                 DispatchQueue.main.async {
                     guard id == self.generation else { return }
@@ -95,20 +138,18 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
                         DispatchQueue.main.async {
                             guard id == self.generation else { return }
                             guard allowed else { self.reset("microphone"); return }
-                            self.engine = recognizer
                             self.pending = nil
-                            call.resolve()
+                            call.resolve(["locale": SpeechLocales.tag(locale), "mode": mode])
                         }
                     }
                 }
             }
-        }
     }
 
     @objc func start(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard UIApplication.shared.applicationState == .active, self.recorder == nil,
-                  self.pending == nil, self.engine?.supportsOnDeviceRecognition == true,
+                  self.pending == nil, (self.engine?.supportsOnDeviceRecognition == true || self.modelLocale != nil),
                   SFSpeechRecognizer.authorizationStatus() == .authorized,
                   AVAudioSession.sharedInstance().recordPermission == .granted else {
                 call.reject("Not ready","unavailable"); return
@@ -131,18 +172,32 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func finish(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            guard self.pending == nil, let mic = self.recorder, let engine = self.engine else {
+            guard self.pending == nil, let mic = self.recorder else {
                 call.reject("Stopped","interrupted"); return
             }
             self.pending = call
             mic.stop()
             self.recorder = nil
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            guard engine.supportsOnDeviceRecognition, engine.isAvailable,
-                  UIApplication.shared.applicationState == .active else { self.reset("unavailable"); return }
+            guard UIApplication.shared.applicationState == .active else { self.reset("unavailable"); return }
             self.generation += 1
             let id = self.generation
             self.expire(25)
+            if #available(iOS 26.0, *), let locale = self.modelLocale {
+                self.work = Task { @MainActor in
+                    do {
+                        let text = try await SpanishModel.transcribe(self.sample, locale: locale)
+                        guard self.generation == id else { return }
+                        self.reset("done", text: text)
+                    } catch {
+                        if self.generation == id { self.reset("recognition") }
+                    }
+                }
+                return
+            }
+            guard let engine = self.engine, engine.supportsOnDeviceRecognition, engine.isAvailable else {
+                self.reset("unavailable"); return
+            }
             let request = SFSpeechURLRecognitionRequest(url: self.sample)
             request.requiresOnDeviceRecognition = true
             request.shouldReportPartialResults = false

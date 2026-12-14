@@ -7,13 +7,13 @@ const here='tests/recorder-ios/speech/';
 const original=read('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonRecorderPlugin.swift','utf8');
 const settings=original.match(/let settings: \[String: Any\] = \[[\s\S]*?\n +\]/)[0];
 const activate=original.match(/private func activateRecordingSession\(\) throws \{[\s\S]*?\n    \}/)[0];
-const swift=read(here+'Speech.swift','utf8').replace('// RECORDER_SETTINGS',settings).replace('// ACTIVATE_SESSION',activate);
+const swift=['Locales.swift','Spanish.swift','Speech.swift'].map(name=>read(here+name,'utf8')).join('\n').replace('// RECORDER_SETTINGS',settings).replace('// ACTIVATE_SESSION',activate);
 assert.ok(swift.includes('AVEncoderBitRateKey: 96000') && swift.includes('request.requiresOnDeviceRecognition = true'));
 for(const file of readdirSync(src))if(file.endsWith('.swift'))unlinkSync(src+file);
 write(src+'SermonRecorderPlugin.swift',swift);
 const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const number=Number(process.argv[2]);
-assert.ok(Number.isSafeInteger(number) && number>=320);
+assert.ok(Number.isSafeInteger(number) && number>=322);
 await build({entryPoints:[here+'main.mjs'],bundle:true,platform:'browser',target:'safari15',outfile:dir+'www/main.js',
   define:{__SOURCE__:JSON.stringify(commit),__BUILD__:String(number)}});
 copy(here+'index.html',dir+'www/index.html');
