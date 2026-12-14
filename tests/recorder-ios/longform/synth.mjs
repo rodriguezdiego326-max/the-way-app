@@ -6,6 +6,11 @@ import {createHash} from 'node:crypto';
 import {sermons,seconds,maxBytes} from './fixtures.mjs';
 import {check} from '../cloud/fixtures.mjs';
 
+export function boundedRate(rate,actual,target){
+ check(Number.isFinite(rate)&&Number.isFinite(actual)&&actual>0&&Number.isFinite(target)&&target>0);
+ return Math.max(80,Math.min(250,Math.round(rate*actual/target)));
+}
+
 export function synthesize(destination){
  const cwd=mkdtempSync(tmpdir()+'/staging-longform-');
  const call=(cmd,args)=>run('/usr/bin/'+cmd,args,{cwd,encoding:'utf8',timeout:180000});
@@ -27,7 +32,9 @@ export function synthesize(destination){
      call('say',['-v',voice[1],'-r',String(rate),'-o',name+'.aiff',f[name]]);
      d=duration(name+'.aiff');
      if(d>=min&&d<=max)break;
-     rate=Math.round(rate*d/target);check(rate>=80&&rate<=250);
+     // macOS voices differ by image. Retry at the nearest supported boundary
+     // instead of rejecting a voice after its first timing measurement.
+     rate=boundedRate(rate,d,target);
     }
     check(d>=min&&d<=max);timings[name]=d;
    }

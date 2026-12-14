@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import {sermons,verifyJoin,verifyParts} from './fixtures.mjs';
 import {validAudio} from './audio-guard.mjs';
 import {deviceWindow} from './window.mjs';
+import {boundedRate} from './synth.mjs';
+
+test('speech timing adjustment remains inside supported macOS rate bounds',()=>{
+ assert.equal(boundedRate(150,2,4.8),80);
+ assert.equal(boundedRate(150,900,352),250);
+ assert.equal(boundedRate(150,281.6,352),120);
+ assert.throws(()=>boundedRate(150,Number.NaN,352));
+});
 for(const f of sermons){
  test(f.lang+' long narration detects dropped paragraphs and repeated overlap',()=>{
   const full=f.opening+' '+f.seam+' '+f.closing;
