@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "status": "automated_sermon_milestone_pass",
+  "sourceCommit": "7dff0d53752a55be07ef6cd8dfee8e669ed6a09e",
+  "sourceTree": "e54932740f1485c5148286d2067482452a783ed0",
+  "releaseCI": {
+    "run": 49403482649,
+    "job": 152059343711,
+    "attempt": 1,
+    "status": "success",
+    "observedLogLines": [
+      "2026-12-14T22:00:28.7629768Z found 0 vulnerabilities",
+      "2026-12-14T22:00:29.1424881Z found 0 vulnerabilities",
+      "2026-12-14T22:00:57.2616122Z ✖ 7 problems (0 errors, 7 warnings)",
+      "2026-12-14T22:00:57.6779998Z Language contract: PASS",
+      "2026-12-14T22:00:57.7750801Z Verified 134 reviewed Scripture assets: SHA-256, Git blob, byte count, translation, and complete file set.",
+      "2026-12-14T22:02:47.7817143Z ℹ tests 1177",
+      "2026-12-14T22:02:47.7817731Z ℹ pass 1177",
+      "2026-12-14T22:02:47.7817933Z ℹ fail 0",
+      "2026-12-14T22:02:47.7818100Z ℹ cancelled 0",
+      "2026-12-14T22:02:47.7818277Z ℹ skipped 0",
+      "2026-12-14T22:02:47.7818446Z ℹ todo 0",
+      "2026-12-14T22:02:48.0137045Z Ran 11 tests in 0.018s",
+      "2026-12-14T22:02:53.7782974Z ✓ built in 5.46s"
+    ]
+  },
+  "unsignedAppCI": {
+    "run": 49403482871,
+    "job": 152059343833,
+    "attempt": 1,
+    "status": "success",
+    "observedLogLines": [
+      "2026-12-14T22:00:14.8465260Z Image: macos-15-arm64",
+      "2026-12-14T22:00:47.7679340Z Xcode 26.3",
+      "2026-12-14T22:00:47.7681340Z Build version 17C529",
+      "2026-12-14T22:02:45.1821150Z {\"status\": \"unsigned_full_app_compile_pass\", \"sourceCommit\": \"7dff0d53752a55be07ef6cd8dfee8e669ed6a09e\", \"bundledWebFileCount\": 218, \"executableSha256\": \"b5b93c8a7a68f5bdd3ffd0bc1921a5993d77a3593b89838e75805deb82ea3586\"}"
+    ],
+    "artifactId": 16814392173,
+    "artifactSha256": "7de4e9bb306047cae3c5dcadb044b51af82d8a08520766f8b82fc63c06a4c717",
+    "receiptSha256": "352b1cf036250900182e258e7ba118c1ce4f988aa2b5bf7f5c0b3457929318b5",
+    "receipt": "SERMON-UNSIGNED-APP-COMPILE-2026-12-14.json",
+    "authenticatedArtifactDownloadedAndVerified": true
+  },
+  "nativeComponentCI": {
+    "run": 49394365548,
+    "job": 152041927833,
+    "attempt": 2,
+    "status": "success",
+    "sourceCommit": "c02eb8b39b0a191ea81aa99bc918f9dbc142cc44",
+    "nativeSourceUnchanged": true
+  },
+  "scope": {
+    "newIntegratedScreenCases": 14,
+    "offlineReleaseTests": 1177,
+    "nativeEvidenceBoundaryTests": 11,
+    "realProviderCalls": 0,
+    "appLaunchedInSimulator": false,
+    "newPhysicalIPhoneResult": false,
+    "signing": false,
+    "appleUpload": false,
+    "liveStagingWindowOpened": false,
+    "installedBuild338Unchanged": true
+  },
+  "limitations": [
+    "This closes the automated normal-screen integration, native-component and unsigned compilation gates only.",
+    "Physical WebKit runtime, native process death/background suspension, hosted RLS/Storage, real provider and Apple purchase/lifecycle qualification remain separate.",
+    "The completed-result marker is in memory; cancelled-job cleanup after loss of the owning session is not durably qualified."
+  ]
+}

@@ -46,3 +46,12 @@ The separately verified native result is recorded in
 `../evidence/SERMON-NATIVE-CLEANUP-PASS-2026-12-14.json`. It proves the actual Swift
 registry/cache tests and unsigned plugin compilation on the unchanged native
 source, not execution of these normal screens on an iPhone.
+
+Exact candidate `7dff0d53752a55be07ef6cd8dfee8e669ed6a09e` passed GitHub release
+run 49403482649: 1,177 release tests plus 11 package-verifier boundary tests.
+The separate full-app run 49403482871 compiled the unsigned simulator application
+with installed Xcode 26.3 (17C529), verified all 218 packaged web files, and
+produced only a verification receipt. The receipt ZIP was downloaded from the
+authenticated run and its GitHub digest verified. The application was not
+launched, signed or uploaded. See `../evidence/SERMON-INTEGRATED-CI-PASS-2026-12-14.json`
+and `../evidence/SERMON-UNSIGNED-APP-COMPILE-2026-12-14.json`.

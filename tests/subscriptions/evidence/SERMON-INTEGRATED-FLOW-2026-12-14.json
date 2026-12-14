@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "local_integrated_screen_qualification_pass",
+  "status": "integrated_screen_and_unsigned_app_qualification_pass",
   "recordedAt": "2026-12-14T21:59:40.506845+00:00",
   "baseApplicationCommit": "383bec1a8f6f10fa0d7e543e307c9492f69bbc99",
   "branch": "codex/a17-sermon-flow-integration",
@@ -51,7 +51,15 @@
     "status": "PASS",
     "receipt": "SERMON-NATIVE-CLEANUP-PASS-2026-12-14.json"
   },
-  "fullAppNativeQualification": "Pending exact-commit unsigned simulator compilation on publication; no app launch/signing/upload.",
+  "fullAppNativeQualification": {
+    "run": 49403482871,
+    "job": 152059343833,
+    "status": "unsigned_full_app_compile_pass",
+    "xcode": "26.3 (17C529)",
+    "bundledWebFiles": 218,
+    "receipt": "SERMON-UNSIGNED-APP-COMPILE-2026-12-14.json",
+    "ciReceipt": "SERMON-INTEGRATED-CI-PASS-2026-12-14.json"
+  },
   "boundaries": {
     "realProviderCalls": 0,
     "liveStagingWindowOpened": false,
@@ -63,8 +71,14 @@
   },
   "limitations": [
     "React DOM and IndexedDB emulation with synthetic service/native boundaries, not physical WebKit.",
-    "Native component PASS is actual Swift tests and plugin compilation; full-app compilation is separately pending.",
+    "Native Swift tests, unsigned plugin compilation and unsigned full-app compilation passed; the simulator application was not launched.",
     "No actual provider, hosted storage/RLS, process-death, microphone, Apple purchase or production qualification.",
     "Cancelled-job recovery after session loss and local orphan discovery after process death remain unqualified."
-  ]
+  ],
+  "qualifiedCommit": "7dff0d53752a55be07ef6cd8dfee8e669ed6a09e",
+  "releaseCI": {
+    "run": 49403482649,
+    "job": 152059343711,
+    "status": "success"
+  }
 }
