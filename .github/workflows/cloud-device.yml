@@ -1,17 +1,13 @@
-name: Generate pinned synthetic device fixtures
+name: Offline iPhone cloud transcription candidate
 on:
   push:
     branches: [codex/a17-cloud-device]
 permissions:
   contents: read
-concurrency:
-  group: staging-transcription-storage
-  cancel-in-progress: false
 jobs:
-  bilingual:
-    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.run_attempt == '1'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 9
+  device:
+    runs-on: macos-15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -19,18 +15,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
-          cache: npm
-      - name: Synthesize fixed phrases offline
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends espeak-ng ffmpeg
-          espeak-ng -v en-us -s 138 -w "$RUNNER_TEMP/en.wav" 'We walk by faith and we love our neighbors.'
-          espeak-ng -v es -s 138 -w "$RUNNER_TEMP/es.wav" 'Caminamos por la fe y amamos a nuestros vecinos.'
-          for lang in en es; do
-            path="$RUNNER_TEMP/$lang.m4a"
-            ffmpeg -v error -i "$RUNNER_TEMP/$lang.wav" -t 9 -ac 1 -ar 24000 -c:a aac -b:a 48k -map_metadata -1 "$path"
-            ffprobe -v error -show_entries format=duration -of csv=p=0 "$path"
-            expected=$(sed -n "s/.*lang:'$lang'.*hash:'\([a-f0-9]*\)'.*/\1/p" tests/subscriptions/transcription-cleanup/hosted/direct.mjs)
-            echo "$expected  $path" | sha256sum --check
-            base64 -w 640 "$path" | sed "s/^/FIXTURE-$lang-/"
-          done
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exercise success and failure paths without staging credentials
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/transcription-cleanup/*.test.mjs tests/subscriptions/transcription-cleanup/hosted/direct*.test.mjs tests/recorder-ios/cloud/*.test.mjs
+      - name: Compile and verify offline native preparation on iOS
+        run: bash tests/recorder-ios/cloud/check.sh
