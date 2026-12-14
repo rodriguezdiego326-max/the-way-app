@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "status": "native_component_pass",
+  "milestone": "Sermon transcription cancellation and cache cleanup",
+  "sourceCommit": "c02eb8b39b0a191ea81aa99bc918f9dbc142cc44",
+  "applicableApplicationCandidate": "383bec1a8f6f10fa0d7e543e307c9492f69bbc99",
+  "workflowRun": 49394365548,
+  "attempt": 2,
+  "job": 152041927833,
+  "completedAt": "2026-12-14T21:46:18Z",
+  "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49394365548/job/152041927833",
+  "runner": {
+    "label": "macos-15",
+    "image": "macos-15-arm64",
+    "xcode": "16.4",
+    "sdk": "iOS Simulator 18.5"
+  },
+  "unchangedGitObjects": {
+    "plugins/sermon-recorder": "1a938f0ba087fb3faca8c41c8e9ba191e1cf30d1",
+    "tests/native-transcription": "fc139f4e22ffec8e8030af8b422b3b5fa5accd1f",
+    ".github/workflows/transcription-native-cleanup.yml": "066954f90e99842fea395484b6b44a6817e1ea58"
+  },
+  "observedLogLines": [
+    "2026-12-14T21:45:23.6057840Z PASS multi-task settlement, repeated cancel, duplicate callback, peer isolation",
+    "2026-12-14T21:45:23.6076750Z PASS late registration and empty cancellation",
+    "2026-12-14T21:45:23.6077430Z PASS timeout retains tracking and retry waits for settlement",
+    "2026-12-14T21:45:23.6077910Z PASS teardown prevents new work",
+    "2026-12-14T21:45:23.6078280Z PASS 200 concurrent registration/cancellation races",
+    "2026-12-14T21:45:24.4110440Z PASS actual directory removal, repeated cleanup, original and peer preservation",
+    "2026-12-14T21:45:24.4112620Z PASS permission, I/O and unrelated error propagation",
+    "2026-12-14T21:45:24.4113660Z PASS partial removal failure and successful retry",
+    "2026-12-14T21:46:14.0889670Z ** BUILD SUCCEEDED **"
+  ],
+  "firstAttempt": {
+    "job": 152026829789,
+    "result": "Runner capacity/internal-server failure before any test step. A single retry was accepted after it became terminal."
+  },
+  "qualification": {
+    "realSwiftUploadRegistry": true,
+    "concurrentRegistrationCancellationRaces": 200,
+    "actualTemporaryDirectoryRemoval": true,
+    "injectedPermissionAndIOFailurePropagation": true,
+    "partialRemovalRetry": true,
+    "unsignedRecorderPluginSimulatorCompilation": true,
+    "fullApplicationSimulatorExecution": false,
+    "physicalIPhoneResult": false,
+    "realProviderCalls": 0,
+    "stagingWindowOpened": false
+  },
+  "followUp": {
+    "id": "Automation_cb6a6df06fac81918cdbe5663f788b52",
+    "state": "paused after verified native success"
+  }
+}

@@ -2,7 +2,7 @@ name: Release areas offline checks
 on:
   workflow_dispatch:
   push:
-    branches: [codex/release-four-area-closure, codex/a17-billing-export-v5, codex/a17-community-export-v6, codex/a17-former-household-export-v7, codex/a17-communication-preference-export, codex/a17-draft-privacy, codex/a17-transcription-cleanup, codex/a17-email-history-export, codex/a17-v9-cleanup-integration, codex/a17-transcription-handoff, codex/a17-sermon-screen-handoff, codex/a17-completion-cleanup]
+    branches: [codex/release-four-area-closure, codex/a17-billing-export-v5, codex/a17-community-export-v6, codex/a17-former-household-export-v7, codex/a17-communication-preference-export, codex/a17-draft-privacy, codex/a17-transcription-cleanup, codex/a17-email-history-export, codex/a17-v9-cleanup-integration, codex/a17-transcription-handoff, codex/a17-sermon-screen-handoff, codex/a17-completion-cleanup, codex/a17-sermon-flow-integration]
 permissions:
   contents: read
 concurrency:
@@ -27,4 +27,5 @@ jobs:
       - run: node scripts/test-language-contract.mjs
       - run: node scripts/verify-scripture-assets.mjs
       - run: node scripts/test-release-closure-offline.mjs
+      - run: python3 -B -m unittest discover -s tests/sermon-app-native -p 'test_*.py'
       - run: npm run build:web

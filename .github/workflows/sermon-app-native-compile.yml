@@ -1,0 +1,55 @@
+name: Sermon Assistant unsigned app compilation
+on:
+  push:
+    branches: [codex/a17-sermon-flow-integration]
+    paths:
+      - '.github/workflows/sermon-app-native-compile.yml'
+      - 'tests/sermon-app-native/**'
+      - 'src/**'
+      - 'plugins/**'
+      - 'package.json'
+      - 'package-lock.json'
+permissions:
+  contents: read
+concurrency:
+  group: sermon-app-native-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build normal application with an offline service address
+        env:
+          VITE_SUPABASE_URL: https://offline.invalid
+          VITE_SUPABASE_ANON_KEY: synthetic-offline-compile
+        run: npm run build:web
+      - name: Prepare isolated simulator configuration
+        run: |
+          python3 -B tests/sermon-app-native/verify.py prepare
+          node_modules/.bin/cap sync ios
+      - name: Compile full application without signing
+        run: |
+          set -euo pipefail
+          DEVELOPER_DIR=$(python3 -B tests/sermon-app-native/verify.py xcode)
+          export DEVELOPER_DIR
+          xcodebuild -version
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/SermonAppDerived" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= \
+            CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            PRODUCT_BUNDLE_IDENTIFIER=com.rfgforge.solapath.staging build
+          python3 -B tests/sermon-app-native/verify.py verify "$RUNNER_TEMP/SermonAppDerived/Build/Products/Release-iphonesimulator/App.app"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sermon-app-compile-${{ github.run_id }}
+          path: out/sermon-app-native/verification.json
+          if-no-files-found: error
+          retention-days: 7

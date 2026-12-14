@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "status": "local_integrated_screen_qualification_pass",
+  "recordedAt": "2026-12-14T21:59:40.506845+00:00",
+  "baseApplicationCommit": "383bec1a8f6f10fa0d7e543e307c9492f69bbc99",
+  "branch": "codex/a17-sermon-flow-integration",
+  "applicationSourceUnchanged": true,
+  "applicationTree": "c47ae4ee3b1ac363fce824556093c5c2550b9a47",
+  "pluginTree": "bb4c140c535afdbbb7935c69a5042562e8d0eec8",
+  "checks": {
+    "releaseTests": 1177,
+    "failures": 0,
+    "skipped": 0,
+    "newIntegratedScreenCases": 14,
+    "nativeCompileEvidenceBoundaryTests": 11,
+    "typecheck": "PASS",
+    "lint": {
+      "errors": 0,
+      "existingWarnings": 7
+    },
+    "languageContract": "PASS",
+    "reviewedScriptureAssets": 134,
+    "webBuild": "PASS",
+    "dependencyVulnerabilities": 0
+  },
+  "localLogSha256": {
+    "full": "5f2f9cbb49be842210238ab18372e31f409cf30f2afe8a034a46c2ca5504550d",
+    "typecheck": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a",
+    "lint": "9094636fa2ee6e0a5f417f2386fb0af2ca45392ee5e3bd4bafab3cc03ebd8060",
+    "language": "f5465625dc9e8fd0c9dbccf1e21b3499a10f62458a92f9f917f6fe114365987d",
+    "scripture": "0ddd5f38b99033af57dce0ac88f1f239ba5e255785208c85453c0466866f1513",
+    "build": "e9072655e2cdcbd81406a0f98b44709ffb76e620e38baf5a2f9c0941652dba93",
+    "audit": "fdf7b7d0cecb5809232f499e2ea54757a111db044338de7db14cec5cbdd43966",
+    "native-verifier": "588ca9b54347f483de815e6714c84bdaaa9b93c4094dd97192aa6dde4b344a9a"
+  },
+  "candidateFileSha256": {
+    "package.json": "74fa37e0004a4393fa47e29f0080455b287bae009bc4775234016918a85d34b0",
+    "package-lock.json": "eec203c0e997445a9e0121601facdcbd976067779c6fe2268b6cdc54d69ba63e",
+    "tests/subscriptions/transcription-cleanup/integrated-backend.mjs": "6572704f2181e97aafe7a283dc5fc5a3b3b9e7df84b8ee6a56f7719ad7ca3fa1",
+    "tests/subscriptions/transcription-cleanup/integrated-screen.test.mjs": "9ecafb17b28946e05c82b0919b6cff5625619ec559e1316e0d8a2ae957b049d7",
+    "tests/sermon-app-native/verify.py": "fbc25dbdeb166be62035e89e2e627aaf307dd48eb0f617fd290bf57e836d966a",
+    "tests/sermon-app-native/test_verifier.py": "41bc7e69941048e605f96c78502b7a720d2e060752583d0eab5aaa0333075020",
+    ".github/workflows/sermon-app-native-compile.yml": "5db39a526a27368c1d49bc5b634df6bc7b1a78164430951e6f79582f366428e6",
+    ".github/workflows/release-four-areas-offline.yml": "4c6ae58dbeef2c022fb136777eaa645c9d4643e3426dd73ca768c9f9fdcddddd",
+    "tests/subscriptions/release-closure/offline-suite.json": "df9add4a69ad2bf394e6b950b22a525ff794e7b6bbcd59ba89192b2d8d3844d4"
+  },
+  "nativeComponentQualification": {
+    "run": 49394365548,
+    "attempt": 2,
+    "job": 152041927833,
+    "status": "PASS",
+    "receipt": "SERMON-NATIVE-CLEANUP-PASS-2026-12-14.json"
+  },
+  "fullAppNativeQualification": "Pending exact-commit unsigned simulator compilation on publication; no app launch/signing/upload.",
+  "boundaries": {
+    "realProviderCalls": 0,
+    "liveStagingWindowOpened": false,
+    "totalProviderCapUSD": 1,
+    "newPhysicalIPhonePass": false,
+    "signedBuildCreated": false,
+    "appleUpload": false,
+    "installedBuild338": "Existing user-confirmed physical PASS; unchanged."
+  },
+  "limitations": [
+    "React DOM and IndexedDB emulation with synthetic service/native boundaries, not physical WebKit.",
+    "Native component PASS is actual Swift tests and plugin compilation; full-app compilation is separately pending.",
+    "No actual provider, hosted storage/RLS, process-death, microphone, Apple purchase or production qualification.",
+    "Cancelled-job recovery after session loss and local orphan discovery after process death remain unqualified."
+  ]
+}
