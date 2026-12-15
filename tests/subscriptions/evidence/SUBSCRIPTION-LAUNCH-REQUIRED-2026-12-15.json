@@ -70,13 +70,18 @@
     "newAppleReplyObserved": false,
     "configurationReadback": "tests/subscriptions/evidence/APPLE-LAUNCH-READBACK-2026-12-15.json",
     "commercialPrerequisitesActive": true,
-    "ownerReportedSandboxEnvironment": "PASS",
+    "ownerReportedSandboxEnvironment": "FAIL_REFRESH_SKInternalErrorDomain_14",
     "existingSandboxServiceReadOnlyReviewed": true,
     "ownerReportedRefresh": "No verified current or unfinished sandbox purchases found",
     "newStoreKitPurchaseDefinition": "Independently verified new transaction, not merely an owner-reported success screen.",
     "ownerReportedPurchase": "Apple transaction verified by the server. Access is unchanged.",
     "purchaseVerificationStatus": "UNRECONCILED_EXPECTED_LEDGER_EMPTY",
-    "existingSignedBuild281BackendVerified": true
+    "existingSignedBuild281BackendVerified": true,
+    "earlierOwnerReportedSandboxEnvironment": "PASS",
+    "currentCheckoutStatus": "BLOCKED_BEFORE_CHECKOUT",
+    "currentNativeDiagnostic": "apple_sandbox_refresh_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:14",
+    "currentReviewEvidence": "tests/subscriptions/evidence/APPLE-SANDBOX-REVIEW-2026-12-15.json",
+    "nextPhoneCheckRequiredNow": false
   },
   "scopeDecisions": {
     "checklist": "tests/subscriptions/SUBSCRIPTION-LAUNCH-CHECKLIST.md",
@@ -154,5 +159,13 @@
     "reviewRowsConsistentWithRetainedSyntheticFixture": true,
     "newPaidProjectCreated": false,
     "targetSelectionPending": true
+  },
+  "sandboxReviewUi": {
+    "evidence": "tests/subscriptions/evidence/APPLE-SANDBOX-REVIEW-2026-12-15.json",
+    "focusedTestsPassed": 37,
+    "newUiTests": 6,
+    "existingSandboxTestsRerun": 31,
+    "signedOrInstalled": false,
+    "resolvesNativeVerificationFailure": false
   }
 }

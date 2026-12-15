@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "reviewDateCentral": "2026-12-15",
+  "scope": "Existing owner-only Apple sandbox diagnostic UI; no native checkout bypass, production configuration or entitlement change.",
+  "baselineCommit": "52b7f29e1e54e54d04b54582a93f9c596eee44e4",
+  "ownerEvidence": {
+    "screenshotFilename": "IMG_4440.jpeg",
+    "screenshotScope": "Apple subscription-testing plan cards; current app/build number is not visible.",
+    "report": "When selecting review standard sandbox purchase nothing happens",
+    "confirmationAfterLastPlan": "No, there is no confirmation box",
+    "lockStatus": "Test checkout is locked until Apple sandbox verification succeeds.",
+    "verificationAction": "One Verify Apple test environment action requested; no checkout or Restore requested.",
+    "verificationResult": "Apple could not complete this action. Diagnostic: apple_sandbox_refresh_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:14",
+    "activeState": "BLOCKED_NATIVE_SANDBOX_VERIFICATION",
+    "exactOccurrenceTimestampUnavailable": true,
+    "expectedApp": "Original SOLAPATH 0.3.1 (281); owner was instructed to use this app, but latest screenshot alone does not bind its identity.",
+    "newPurchasePass": false,
+    "newRestorePass": false,
+    "newPaidAccessPass": false,
+    "latestAttemptReachedCheckout": false,
+    "earlierReportsPreserved": [
+      "Apple sandbox verified",
+      "No verified current or unfinished sandbox purchases found",
+      "Apple transaction verified by the server. Access is unchanged."
+    ],
+    "earlierPurchaseStatus": "UNRECONCILED_EXPECTED_LEDGER_EMPTY; current blocked attempt does not prove whether an earlier transaction occurred."
+  },
+  "sourceDiagnosis": {
+    "reviewedSignedSource": "9f02905aa6150486e2f3b1a9fa34a1abca7763d6",
+    "originalComponentGitBlob": "aa7f49f0662eac15c23a00e6115efbe7bb31703c",
+    "nativePluginGitBlob": "9a8c4d2733b648dc280c57cac9a897c1518fc92f",
+    "reviewGate": "Review buttons are disabled while sandboxVerified is false; loading products does not verify sandbox.",
+    "stateLifetime": "Verification state belongs to the mounted component; remount starts locked. Any action error clears verification and selection.",
+    "diagnosticStage": "checkSandbox calls requireSandbox; sandbox_refresh is set before AppTransaction.refresh after AppTransaction.shared throws or returns unverified.",
+    "limits": "The diagnostic identifies the failed refresh stage, not which initial shared-result branch was taken or the underlying Apple system cause.",
+    "additionalUiIssue": "When review is enabled, original confirmation is after all four plans and has no focus/scroll transfer.",
+    "existingNativeReproduction": "Prior standalone UIKit/StoreKit sample already reported shared/refresh error 14 and purchase cancellation; no repeat sample or bypass is justified by this report alone."
+  },
+  "change": {
+    "component": "src/components/AppleSubscriptionTesting.tsx",
+    "sha256": "19d058d15e153ad433af9befa462859bc125234d8d30e406d6c6a53d4ac9fa40",
+    "gitBlob": "798b1fe0a01121a3c5c8897319898e461a5e4bed",
+    "behavior": [
+      "Explain the verification lock beside every plan in English and Spanish.",
+      "Show visibly disabled review buttons.",
+      "Place confirmation within the selected plan and move keyboard focus/scroll to it.",
+      "Keep explicit Continue, double-click serialization, sandbox verification and default-off native flags unchanged."
+    ],
+    "nativeSourceChanged": false,
+    "resolvesStoreKitError14": false,
+    "signedOrInstalled": false
+  },
+  "validation": {
+    "command": "node --test tests/subscriptions/apple-sandbox-review-ui.test.mjs scripts/test-apple-sandbox.mjs",
+    "tests": 37,
+    "pass": 37,
+    "fail": 0,
+    "skipped": 0,
+    "newUiTests": 6,
+    "existingSandboxTestsRerun": 31,
+    "testFile": "tests/subscriptions/apple-sandbox-review-ui.test.mjs",
+    "testSha256": "9991a04d411c7ce413aa80103c7888d3a8fb4ed8d30dcc0f0b78974b726834fe",
+    "network": "Mocked/offline only; no real Apple or provider requests.",
+    "newCoverage": [
+      "English and Spanish placement, focus and scroll",
+      "Locked plan explanation and no checkout",
+      "Refresh error clears earlier verification/selection and keeps both review buttons disabled",
+      "Selection replacement and cancellation",
+      "Explicit Continue calls only the reviewed product once while busy"
+    ],
+    "typecheck": "PASS",
+    "languageContract": "PASS",
+    "targetedEslint": "PASS",
+    "diffWhitespace": "PASS",
+    "fullCombinedManifestRerun": false,
+    "prior1304SeparateRunPassesPreserved": true,
+    "physicalIPhoneUiFixPass": false
+  },
+  "nextAction": {
+    "phoneCheckRequiredNow": false,
+    "repeatPurchase": false,
+    "restore": false,
+    "reason": "Current native verification failure is recorded. Do not repeat unchanged Apple attempts or offer the UI change as a StoreKit fix. Resume only with new actionable evidence; eventual final signed candidate still requires purchase/lifecycle and app smoke evidence.",
+    "supportCase": "FB25926960",
+    "lastAuthenticatedCaseStatus": "Open; December 11 owner follow-up was latest visible during December 15 inspection.",
+    "newSupportMessageSent": false
+  },
+  "externalChanges": {
+    "buildLaunch": false,
+    "appleUpload": false,
+    "productionOrMainMerge": false,
+    "hostedDeployment": false,
+    "audienceChange": false,
+    "newProviderCalls": false,
+    "transcriptionWindow": false,
+    "newCost": false
+  },
+  "releaseReady": false
+}

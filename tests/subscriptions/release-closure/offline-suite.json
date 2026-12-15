@@ -80,6 +80,7 @@
     "tests/subscriptions/transcription-cleanup/recording-deletion.test.mjs",
     "tests/subscriptions/transcription-cleanup/original-audio-export.test.mjs",
     "tests/subscriptions/transcription-cleanup/account-erasure.test.mjs",
-    "tests/subscriptions/launch-readiness/public-definer-boundary.test.mjs"
+    "tests/subscriptions/launch-readiness/public-definer-boundary.test.mjs",
+    "tests/subscriptions/apple-sandbox-review-ui.test.mjs"
   ]
 }

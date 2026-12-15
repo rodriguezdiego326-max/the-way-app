@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
 import { appleDiagnostic, appleTrialStatus, internalAppleCheckoutAvailable, type AppleTestMode, loadAppleProducts, manageAppleSubscriptions, restoreAppleSamples, testApplePurchase, verifyAppleTestEnvironment, type AppleProduct, type VerifiedAppleSample } from '@/lib/appleSubscriptions';
 
@@ -16,6 +16,12 @@ export default function AppleSubscriptionTesting() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<{ product: AppleProduct; mode: AppleTestMode } | null>(null);
+  const confirmationRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selected) return;
+    confirmationRef.current?.focus({ preventScroll: true });
+    confirmationRef.current?.scrollIntoView({ block: 'start' });
+  }, [selected]);
   const title = (p: AppleProduct) => p.id.includes('.family.') ? t('Family', 'Familia') : 'Personal Plus';
   const interval = (p: AppleProduct) => p.id.endsWith('.annual') ? t('per year, billed annually', 'al año, con pago anual') : t('per month', 'al mes');
   const hasWeekTrial = (p: AppleProduct) => appleTrialStatus(p).trialAvailable;
@@ -101,23 +107,24 @@ export default function AppleSubscriptionTesting() {
       <p className="text-xs text-ivory-300">{t('Offer:', 'Oferta:')} {offerText(p)}</p>
       {p.introOfferIsFreeTrial === true && <p className="text-xs text-ivory-300">{durationText(p)}</p>}
       <p className="text-xs text-ivory-300">{t('Eligibility:', 'Elegibilidad:')} {eligibilityText(p)}</p>
-      <button className="btn-secondary" disabled={busy || !sandboxVerified || !hasWeekTrial(p)} onClick={() => setSelected({ product: p, mode: 'trial' })}>{t('Review trial test', 'Revisar prueba')}</button>
-      <button className="btn-secondary" disabled={busy || !sandboxVerified} onClick={() => setSelected({ product: p, mode: 'standard' })}>{t('Review standard sandbox purchase', 'Revisar compra estándar sandbox')}</button>
+      {!sandboxVerified && <p className="text-sm text-ivory-300">{t('Verify Apple test environment above to enable purchase review.', 'Verifica el entorno de prueba de Apple arriba para habilitar la revisión de compra.')}</p>}
+      <button className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed" disabled={busy || !sandboxVerified || !hasWeekTrial(p)} onClick={() => setSelected({ product: p, mode: 'trial' })}>{t('Review trial test', 'Revisar prueba')}</button>
+      <button className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed" disabled={busy || !sandboxVerified} onClick={() => setSelected({ product: p, mode: 'standard' })}>{t('Review standard sandbox purchase', 'Revisar compra estándar sandbox')}</button>
       {internalAvailable && p.id === 'com.rfgforge.solapath.plus.monthly' && <button className="btn-secondary" disabled={busy || internalAttempted} onClick={() => { setInternalConfirmed(false); setSelected({ product: p, mode: 'internal_diagnostic' }); }}>{t('Review internal TestFlight checkout diagnostic', 'Revisar diagnóstico de compra interna de TestFlight')}</button>}
+      {selected && selected.product.id === p.id && <div ref={confirmationRef} tabIndex={-1} className="rounded-xl border border-gold-500 p-4 space-y-3" role="group" aria-label={t('Confirm sandbox purchase', 'Confirmar compra sandbox')}>
+        <p className="text-ivory-100">{title(selected.product)} — {selected.mode === 'trial' ? t('7 days free, then', '7 días gratis, después') : t('Standard listed price:', 'Precio estándar indicado:')} {selected.product.price} {interval(selected.product)}.</p>
+        {selected.mode === 'standard' && <p className="text-sm text-ivory-300">{t('Trial eligibility is not required for this test. Apple may still apply an eligible offer; review the actual terms in the Apple sheet. No real charge in sandbox.', 'No se requiere elegibilidad para esta prueba. Apple puede aplicar una oferta elegible; revisa los términos reales en la pantalla de Apple. No hay cargos reales en sandbox.')}</p>}
+        <p className="text-sm text-ivory-300">{t('Sandbox test only. Confirm the offer in Apple’s purchase sheet. Cancel through Manage subscription to stop renewal. Sandbox time may run faster than seven calendar days.', 'Solo prueba sandbox. Confirma la oferta en la pantalla de compra de Apple. Cancela en Administrar suscripción para detener la renovación. El tiempo del sandbox puede ser más rápido que siete días naturales.')}</p>
+        {selected.mode === 'internal_diagnostic' && <label className="flex gap-2 text-sm text-ivory-300"><input type="checkbox" checked={internalConfirmed} onChange={e => setInternalConfirmed(e.target.checked)} />{t('I verified this build is marked Internal in App Store Connect. I will cancel if Apple does not identify the purchase as a sandbox test. The trial or price shown by Apple is authoritative.', 'Confirmé que esta versión está marcada como interna en App Store Connect. Cancelaré si Apple no identifica la compra como una prueba sandbox. Los términos que muestre Apple son los definitivos.')}</label>}
+        <button className="btn-primary" disabled={busy || (selected.mode === 'internal_diagnostic' ? !internalAvailable || internalAttempted || !internalConfirmed : !sandboxVerified)} onClick={() => void run(async () => {
+          if (selected.mode === 'internal_diagnostic') { if (!internalAvailable || internalAttempted || !internalConfirmed) return; setInternalAttempted(true); }
+          const result = await testApplePurchase(selected.product.id, selected.mode); setSelected(null); setSamples(result.samples);
+          setMessage(result.status === 'cancelled' ? t('StoreKit returned cancellation. No purchase was confirmed. If no Apple sheet appeared, report this result before retrying.', 'StoreKit devolvió una cancelación. No se confirmó ninguna compra. Si no apareció la pantalla de Apple, informa este resultado antes de reintentar.') : result.status === 'pending' ? t('Awaiting Apple approval. Refresh after approval.', 'Pendiente de aprobación de Apple. Actualiza después de aprobar.') : t('Apple transaction verified by the server. Access is unchanged.', 'Transacción de Apple verificada por el servidor. El acceso no ha cambiado.'));
+          setProducts([]); // Reload eligibility before any second trial attempt.
+        })}>{t('Continue to Apple test checkout', 'Continuar a la compra de prueba de Apple')}</button>
+        <button className="btn-secondary ml-2" disabled={busy} onClick={() => setSelected(null)}>{t('Cancel', 'Cancelar')}</button>
+      </div>}
     </div>)}
-    {selected && <div className="rounded-xl border border-gold-500 p-4 space-y-3" role="group" aria-label={t('Confirm sandbox purchase', 'Confirmar compra sandbox')}>
-      <p className="text-ivory-100">{title(selected.product)} — {selected.mode === 'trial' ? t('7 days free, then', '7 días gratis, después') : t('Standard listed price:', 'Precio estándar indicado:')} {selected.product.price} {interval(selected.product)}.</p>
-      {selected.mode === 'standard' && <p className="text-sm text-ivory-300">{t('Trial eligibility is not required for this test. Apple may still apply an eligible offer; review the actual terms in the Apple sheet. No real charge in sandbox.', 'No se requiere elegibilidad para esta prueba. Apple puede aplicar una oferta elegible; revisa los términos reales en la pantalla de Apple. No hay cargos reales en sandbox.')}</p>}
-      <p className="text-sm text-ivory-300">{t('Sandbox test only. Confirm the offer in Apple’s purchase sheet. Cancel through Manage subscription to stop renewal. Sandbox time may run faster than seven calendar days.', 'Solo prueba sandbox. Confirma la oferta en la pantalla de compra de Apple. Cancela en Administrar suscripción para detener la renovación. El tiempo del sandbox puede ser más rápido que siete días naturales.')}</p>
-      {selected.mode === 'internal_diagnostic' && <label className="flex gap-2 text-sm text-ivory-300"><input type="checkbox" checked={internalConfirmed} onChange={e => setInternalConfirmed(e.target.checked)} />{t('I verified this build is marked Internal in App Store Connect. I will cancel if Apple does not identify the purchase as a sandbox test. The trial or price shown by Apple is authoritative.', 'Confirmé que esta versión está marcada como interna en App Store Connect. Cancelaré si Apple no identifica la compra como una prueba sandbox. Los términos que muestre Apple son los definitivos.')}</label>}
-      <button className="btn-primary" disabled={busy || (selected.mode === 'internal_diagnostic' ? !internalAvailable || internalAttempted || !internalConfirmed : !sandboxVerified)} onClick={() => void run(async () => {
-        if (selected.mode === 'internal_diagnostic') { if (!internalAvailable || internalAttempted || !internalConfirmed) return; setInternalAttempted(true); }
-        const result = await testApplePurchase(selected.product.id, selected.mode); setSelected(null); setSamples(result.samples);
-        setMessage(result.status === 'cancelled' ? t('StoreKit returned cancellation. No purchase was confirmed. If no Apple sheet appeared, report this result before retrying.', 'StoreKit devolvió una cancelación. No se confirmó ninguna compra. Si no apareció la pantalla de Apple, informa este resultado antes de reintentar.') : result.status === 'pending' ? t('Awaiting Apple approval. Refresh after approval.', 'Pendiente de aprobación de Apple. Actualiza después de aprobar.') : t('Apple transaction verified by the server. Access is unchanged.', 'Transacción de Apple verificada por el servidor. El acceso no ha cambiado.'));
-        setProducts([]); // Reload eligibility before any second trial attempt.
-      })}>{t('Continue to Apple test checkout', 'Continuar a la compra de prueba de Apple')}</button>
-      <button className="btn-secondary ml-2" disabled={busy} onClick={() => setSelected(null)}>{t('Cancel', 'Cancelar')}</button>
-    </div>}
     {samples.map(s => <div key={s.transactionId} className="rounded-xl border border-ink-600 p-3 text-sm text-ivory-200">
       <p>{s.productId}</p>
       <p>{t('Verified sandbox sample', 'Muestra sandbox verificada')}: {s.state === 'active_sample' ? t('Active at signed snapshot', 'Activa en la muestra firmada') : s.state === 'expired' ? t('Expired', 'Vencida') : s.state === 'revoked' ? t('Revoked', 'Revocada') : t('Replaced by an upgrade', 'Reemplazada por una mejora')}</p>
