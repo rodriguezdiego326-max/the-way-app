@@ -1,0 +1,9 @@
+# Simulator recovery-only qualification — not export qualification
+
+The integrated creation-protected cache candidate 1816b0b24c39a921bed9b44b9cac74cab682162c passed offline regression and unsigned native compilation but the actual strict simulator stopped at export preparation, before any of its 18 screen cases or restart proof. See the adjacent sanitized exact-source qualification record.
+
+This separate branch adds only an unsigned simulator workflow and generated test harness. It changes neither shipping code nor strict screen or signing gates. The new runner must observe the **actual** fail-closed native refusal (missing / not_complete / not_observed), verify exact original bytes and absent export before cleanup, repeat idempotent cleanup, and verify the same refusal after host termination and a different native PID/process nonce. Every other original recovery and screen scenario remains required. Unexpected native success or any other error stops the test; an unexpected success is cleaned up and does not qualify export.
+
+The generated probe cannot compile for physical devices. It writes a distinct evidence folder and accepts only recovery-only or STOPPED status with explicit false signing, export and release eligibility. The shell requires 18 unique cases, real IndexedDB, native splitting, preserved readable/unreadable/unbound/peer files, exact deletion recovery, session isolation and no duplicate dispatch, and zero provider calls. It never fabricates file protection, substitutes a strict PASS, or signs/uploads an app. An actual result remains pending until authenticated logs and artifact prove completion.
+
+The isolated physical Protection Fixture Build 5 result remains intact and is not an integrated qualification. No real microphone, service or storage requests, live environment, purchases, retention changes, production changes, or Apple mutations.

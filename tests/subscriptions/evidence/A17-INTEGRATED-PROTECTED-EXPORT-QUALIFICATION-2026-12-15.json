@@ -1,0 +1,95 @@
+{
+  "sourceCommit": "1816b0b24c39a921bed9b44b9cac74cab682162c",
+  "tree": "6090f3fb50cb82d0b1f2ba374dabb6f2171d8978",
+  "branch": "codex/a17-integrated-protected-export",
+  "qualification": {
+    "offline": {
+      "run": 49482275529,
+      "job": 152328438509,
+      "conclusion": "success",
+      "testsPassed": 1231,
+      "rehearsalPassed": 1,
+      "ownerFixturesPassed": 2,
+      "verifierTestsPassed": 11,
+      "auditVulnerabilities": 0,
+      "existingLintWarnings": 7,
+      "logSha256": "c9a9a749d6c2b507a02322830fed8f4a1feb9974b51db55c3a3fd0821aae13cb"
+    },
+    "native": {
+      "run": 49482275497,
+      "job": 152328438045,
+      "conclusion": "success",
+      "registryRaces": 200,
+      "dualReadbackCases": 30,
+      "unsignedSimulatorAndIPhoneOSCompilationPassed": true,
+      "logSha256": "8e1a35b8a709ffd1f66ea5ffe3d8c3f222267563aaa3547c96287da87e0dc18d"
+    },
+    "strictScreen": {
+      "run": 49482275501,
+      "job": 152328438922,
+      "conclusion": "failure",
+      "preflightPassed": 203,
+      "logSha256": "7e5582d6a0b31564b13bed40a8e7cb8f91af4439f5135d1e38ec945c0cbe5c27",
+      "artifactId": 16852650422,
+      "zipSha256": "8c02ff02599ec706dc88df18a7a78c5c0fdef0d34534cfff27a490e9e2e7a125",
+      "files": {
+        "simulator-result.json": "e71bb8b3915af3b789d5d489f19ca6b8b5bbeb3889145bf74ef9e751fb3c9603",
+        "screen-check.json": "9b5e679a9a4a33ac0de60ab303edc9e3fdc7413fee45f7d5e6b2350bab5f648a",
+        "speech.json": "13161264e4584614dbed4901f0afadca1f8cd264b6e042eeb987e98ae148f5db"
+      },
+      "actualReceipt": {
+        "schemaVersion": 1,
+        "status": "STOPPED",
+        "sourceCommit": "1816b0b24c39a921bed9b44b9cac74cab682162c",
+        "buildNumber": 339,
+        "passedCases": [],
+        "completedCaseCount": 0,
+        "currentCase": "two-process recovery",
+        "failureMessage": "Original audio export unavailable [file_protection;missing;not_complete;not_observed]",
+        "simulator": true,
+        "processRestart": null,
+        "realProviderCalls": 0,
+        "simulatedServices": true,
+        "simulatedUploadTransport": true,
+        "nativeSplitting": true,
+        "actualIndexedDB": true,
+        "completedAt": "2026-12-15T06:55:31.878Z"
+      },
+      "manifestShippingModuleHashes": {
+        "src/screens/SermonRecordingDetailScreen.tsx": "5821c3535d3738227344fd77213c547302677a0b57ba605e2fee54bd5cd410b0",
+        "src/screens/SermonTranscriptScreen.tsx": "0420d73f54e26b7dcb27f081239fb67dda87256d01a15336d62562846c09c6d7",
+        "src/hooks/useSermonTranscription.ts": "101c275d9309504fe07527ffb91445dc51c9ff0e571211da1a43df67279c352c",
+        "src/hooks/useSermonInsights.ts": "d6312e9cfc94e8d31a875206b7ad44be7c3a765dc13b0499174ff59d4c24ceb9",
+        "src/lib/sermonTranscription.ts": "7dd57f9008c331195b097ab89d24a87e20edd64e83d70bf4b7afb4b6974d870f",
+        "src/lib/sermonRecorderNative.ts": "14dd447580887452ca3aaaf9367ce0fa17b6155b7895450a3641e934070b9e7d",
+        "src/lib/sermonRecordingStore.ts": "658b0023cf3aaa567a13327f15d04e2a68cf2df3a457cba0fa9e1a3c22984296",
+        "src/lib/sermonCaptureRecovery.ts": "29a4cd8103d2a5f018c87a05193805af40aa276a8c15e306dc8f078babf413c7",
+        "src/lib/sermonDeletion.ts": "2f0c021e77cc39dc82d228152ce4c3555773085cd47d4287378845694f639591",
+        "src/lib/originalAudioExport.ts": "fa58a49ff8c1278c78577b907b157c5f7c93510624f5152d130a2af5cb3a9616",
+        "src/lib/transcriptionCleanupRetry.ts": "ccee86bca6755551e7694f2d23db0b03934ccef913865b466d9af73cc37d7076",
+        "src/lib/transcriptionTempCleanup.ts": "f0cafbb2894b80324f95912d18b0ff1851812b5623bbb85245f6044b76c97e81",
+        "src/lib/transcriptionCleanupQueue.ts": "ef236de3aba12abcd76d7861de482150415268891a91d5bc4da1f4d88be689b4",
+        "src/lib/transcriptionRecovery.ts": "f892192e7b04c0d76f6aa3ce702771352240095d43d8f13cd94a775e4a8acf67",
+        "src/lib/transcriptionRecoveryJournal.ts": "95b79317ac0bb830366127ba60a51b05d02e36258ce506203410465491a98cbe",
+        "src/components/sermon/SermonPlaybackPanel.tsx": "871c888cf47809c9ab3ce867acbda667bef2c502459f3c0d38e2b2c186298463",
+        "src/lib/i18n.tsx": "9e8ac1d4ac9d7f6d584c0296fb6124cfbdcefb5e8f54c3eb65cb608abdfcff6c"
+      },
+      "manifestNativeSourceHashes": {
+        "SermonRecorderPlugin.swift": "c258ea5914064a84ab06b27a9b59aa797aaabf246ff169dad7b167eaacf13a99",
+        "SermonTranscriptionParts.swift": "d9a0fe0a41cc0742870d77f33630762b89fa0aacc680510f066aee88566cae39",
+        "TranscriptionUploadRegistry.swift": "4c0acfe74e5b7c4ca79e35d02391c8ce0c7399bd52c5be6201a98428722aa322",
+        "TranscriptionCacheCleanup.swift": "72ee92328fb6d14806c746bbb860f78804ac49fc2f6559c3ddd985e2ebad006a",
+        "OriginalAudioExportCache.swift": "333a7bae45eaa88fbddfa68d0e9d6f0f6bc2fa889f748d0b666aa51d314f04fd",
+        "Probe.swift": "bd3a846a3048356e395ff647867f644c9d042108849ebcbff13b88251437ed70"
+      }
+    }
+  },
+  "isolatedPhysicalBuild5CacheSha256": "333a7bae45eaa88fbddfa68d0e9d6f0f6bc2fa889f748d0b666aa51d314f04fd",
+  "strictScreenQualified": false,
+  "shippingExportQualified": false,
+  "signed": false,
+  "appleMutation": false,
+  "physicalIntegratedQualification": false,
+  "diagnosis": "Strict simulator correctly refused export because actual legacy file protection readback was missing and URL readback was not complete. Backup exclusion was not observed. No cases or relaunch proof completed. No override or inference of protection is permitted.",
+  "nextGate": "Separate unsigned simulator recovery-only fixture must observe actual refusal and exact original/absence before and after two distinct processes; strict shipping/signing gate remains blocked."
+}
