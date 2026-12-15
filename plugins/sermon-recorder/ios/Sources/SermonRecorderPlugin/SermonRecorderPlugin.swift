@@ -302,14 +302,26 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             call.reject("This recording could not be deleted. Please try again.", "invalid_file")
             return
         }
+        guard recordingFileName != fileName, startingFileName != fileName else {
+            call.reject("Finish the recording before deleting it.", "recording_active")
+            return
+        }
         if playerFileName == fileName {
             player?.stop()
             player = nil
             playerFileName = nil
         }
         do {
-            if FileManager.default.fileExists(atPath: url.path) {
-                try FileManager.default.removeItem(at: url)
+            let files = FileManager.default
+            let root = try files.attributesOfItem(atPath: url.deletingLastPathComponent().path)
+            guard root[.type] as? FileAttributeType == .typeDirectory else { throw URLError(.cannotRemoveFile) }
+            do {
+                let attributes = try files.attributesOfItem(atPath: url.path)
+                guard attributes[.type] as? FileAttributeType == .typeRegular else { throw URLError(.cannotRemoveFile) }
+                try files.removeItem(at: url)
+            } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
+                [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) {
+                // Exact path already missing is the only idempotent success.
             }
             call.resolve()
         } catch {

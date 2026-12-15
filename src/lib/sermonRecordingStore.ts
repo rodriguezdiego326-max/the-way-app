@@ -1,11 +1,12 @@
 const DB_NAME = 'solapath-sermon-assistant';
-export const SERMON_RECORDING_DB_VERSION = 4;
+export const SERMON_RECORDING_DB_VERSION = 5;
 const DB_VERSION = SERMON_RECORDING_DB_VERSION;
 const META_STORE = 'recordings';
 const LEGACY_AUDIO_STORE = 'audio';
 const TRANSCRIPT_STORE = 'transcripts';
 const INSIGHTS_STORE = 'insights';
 const CAPTURE_STORE = 'captureIntents';
+const DELETION_STORE = 'recordingDeletionIntents';
 
 export interface SermonRecordingMeta {
   id: string;
@@ -57,6 +58,14 @@ export interface SermonCaptureIntent {
   startedAt: string;
 }
 
+export interface SermonDeletionIntent {
+  id: string;
+  profileId: string;
+  fileName: string | null;
+  kind: 'recording' | 'capture';
+  remoteClosed: boolean;
+}
+
 export interface NewSermonRecording {
   profileId: string;
   fileName: string;
@@ -88,6 +97,13 @@ function openDb(): Promise<IDBDatabase> {
         }
         if (!db.objectStoreNames.contains(INSIGHTS_STORE)) {
           db.createObjectStore(INSIGHTS_STORE, { keyPath: 'recordingId' });
+        }
+        for (const name of [META_STORE, CAPTURE_STORE]) {
+          const store = request.transaction!.objectStore(name);
+          if (!store.indexNames.contains('fileName')) store.createIndex('fileName', 'fileName');
+        }
+        if (!db.objectStoreNames.contains(DELETION_STORE)) {
+          db.createObjectStore(DELETION_STORE, { keyPath: 'id' }).createIndex('profileId', 'profileId');
         }
       };
       request.onsuccess = () => resolve(request.result);
@@ -129,10 +145,12 @@ export async function beginSermonCapture(profileId: string, id = crypto.randomUU
   const intent = { id, profileId, fileName: `${id}.m4a`, startedAt: new Date().toISOString() };
   validateCapture(intent);
   const db = await openDb();
-  const tx = db.transaction([CAPTURE_STORE, META_STORE], 'readwrite');
+  const tx = db.transaction([CAPTURE_STORE, META_STORE, DELETION_STORE], 'readwrite');
   const done = transactionDone(tx);
   try {
-    if (await requestToPromise(tx.objectStore(META_STORE).get(id))) throw new Error('Capture already exists');
+    if (await requestToPromise(tx.objectStore(DELETION_STORE).get(id)) || await requestToPromise(tx.objectStore(META_STORE).get(id)) ||
+        await requestToPromise(tx.objectStore(META_STORE).index('fileName').count(intent.fileName)) ||
+        await requestToPromise(tx.objectStore(CAPTURE_STORE).index('fileName').count(intent.fileName))) throw new Error('Capture already exists');
     await requestToPromise(tx.objectStore(CAPTURE_STORE).add(intent));
     await done;
     return intent;
@@ -157,10 +175,11 @@ export async function finishSermonCapture(intent: SermonCaptureIntent, durationM
   validateCapture(intent);
   if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw new Error('Invalid capture duration');
   const db = await openDb();
-  const tx = db.transaction([CAPTURE_STORE, META_STORE], 'readwrite');
+  const tx = db.transaction([CAPTURE_STORE, META_STORE, DELETION_STORE], 'readwrite');
   const done = transactionDone(tx);
   const captures = tx.objectStore(CAPTURE_STORE), recordings = tx.objectStore(META_STORE);
   try {
+    if (await requestToPromise(tx.objectStore(DELETION_STORE).get(intent.id))) throw new Error('Capture deletion pending');
     const saved = await requestToPromise<SermonRecordingMeta | undefined>(recordings.get(intent.id));
     const pending = await requestToPromise<SermonCaptureIntent | undefined>(captures.get(intent.id));
     if (pending && (pending.profileId !== intent.profileId || pending.fileName !== intent.fileName || pending.startedAt !== intent.startedAt)) throw new Error('Capture owner mismatch');
@@ -190,9 +209,10 @@ export async function finishSermonCapture(intent: SermonCaptureIntent, durationM
 export async function forgetSermonCapture(intent: SermonCaptureIntent): Promise<void> {
   validateCapture(intent);
   const db = await openDb();
-  const tx = db.transaction(CAPTURE_STORE, 'readwrite');
+  const tx = db.transaction([CAPTURE_STORE, DELETION_STORE], 'readwrite');
   const done = transactionDone(tx), store = tx.objectStore(CAPTURE_STORE);
   try {
+    if (await requestToPromise(tx.objectStore(DELETION_STORE).get(intent.id))) throw new Error('Capture deletion pending');
     const pending = await requestToPromise<SermonCaptureIntent | undefined>(store.get(intent.id));
     if (pending && (pending.profileId !== intent.profileId || pending.fileName !== intent.fileName || pending.startedAt !== intent.startedAt)) throw new Error('Capture owner mismatch');
     if (pending) store.delete(intent.id);
@@ -217,10 +237,15 @@ export async function saveSermonRecording(input: NewSermonRecording): Promise<Se
     durationMs: input.durationMs,
     fileName: input.fileName,
   };
-  const tx = db.transaction(META_STORE, 'readwrite');
-  tx.objectStore(META_STORE).put(meta);
-  await transactionDone(tx);
-  return meta;
+  const tx = db.transaction([META_STORE, CAPTURE_STORE], 'readwrite');
+  const done = transactionDone(tx);
+  try {
+    if (await requestToPromise(tx.objectStore(META_STORE).index('fileName').count(meta.fileName!)) ||
+        await requestToPromise(tx.objectStore(CAPTURE_STORE).index('fileName').count(meta.fileName!))) throw new Error('Ambiguous recording filename');
+    tx.objectStore(META_STORE).add(meta);
+    await done;
+    return meta;
+  } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
 }
 
 export async function listSermonRecordings(profileId: string): Promise<SermonRecordingMeta[]> {
@@ -274,10 +299,15 @@ export async function getSermonTranscript(recordingId: string): Promise<SermonTr
 
 export async function saveSermonTranscript(transcript: SermonTranscript): Promise<void> {
   const db = await openDb();
-  const tx = db.transaction([TRANSCRIPT_STORE, INSIGHTS_STORE], 'readwrite');
-  tx.objectStore(TRANSCRIPT_STORE).put(transcript);
-  tx.objectStore(INSIGHTS_STORE).delete(transcript.recordingId);
-  await transactionDone(tx);
+  const tx = db.transaction([META_STORE, DELETION_STORE, TRANSCRIPT_STORE, INSIGHTS_STORE], 'readwrite');
+  const done = transactionDone(tx);
+  try {
+    if (!await requestToPromise(tx.objectStore(META_STORE).get(transcript.recordingId)) ||
+        await requestToPromise(tx.objectStore(DELETION_STORE).get(transcript.recordingId))) throw new Error('Recording unavailable');
+    tx.objectStore(TRANSCRIPT_STORE).put(transcript);
+    tx.objectStore(INSIGHTS_STORE).delete(transcript.recordingId);
+    await done;
+  } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
 }
 
 export async function deleteSermonTranscript(recordingId: string): Promise<void> {
@@ -297,9 +327,14 @@ export async function getSermonInsights(recordingId: string): Promise<SermonInsi
 
 export async function saveSermonInsights(record: SermonInsightsRecord): Promise<void> {
   const db = await openDb();
-  const tx = db.transaction(INSIGHTS_STORE, 'readwrite');
-  tx.objectStore(INSIGHTS_STORE).put(record);
-  await transactionDone(tx);
+  const tx = db.transaction([META_STORE, DELETION_STORE, INSIGHTS_STORE], 'readwrite');
+  const done = transactionDone(tx);
+  try {
+    if (!await requestToPromise(tx.objectStore(META_STORE).get(record.recordingId)) ||
+        await requestToPromise(tx.objectStore(DELETION_STORE).get(record.recordingId))) throw new Error('Recording unavailable');
+    tx.objectStore(INSIGHTS_STORE).put(record);
+    await done;
+  } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
 }
 
 export async function deleteSermonInsights(recordingId: string): Promise<void> {
@@ -317,10 +352,11 @@ export async function readOwnedSermonSnapshot(profileId: string): Promise<{
 }> {
   if (!CAPTURE_UUID.test(profileId)) throw new Error('Invalid recording owner');
   const db = await openDb();
-  const tx = db.transaction([META_STORE, CAPTURE_STORE, TRANSCRIPT_STORE, INSIGHTS_STORE], 'readonly');
+  const tx = db.transaction([META_STORE, CAPTURE_STORE, TRANSCRIPT_STORE, INSIGHTS_STORE, DELETION_STORE], 'readonly');
   const done = transactionDone(tx);
   const max = 1000;
   try {
+    if (await requestToPromise(tx.objectStore(DELETION_STORE).index('profileId').count(profileId))) throw new Error('Recording deletion pending');
     const metas = await requestToPromise<SermonRecordingMeta[]>(tx.objectStore(META_STORE).index('profileId').getAll(profileId, max + 1));
     const captures = await requestToPromise<SermonCaptureIntent[]>(tx.objectStore(CAPTURE_STORE).index('profileId').getAll(profileId, max + 1));
     if (metas.length + captures.length > max) throw new Error('Recording export limit');
@@ -346,4 +382,89 @@ export async function readOwnedSermonSnapshot(profileId: string): Promise<{
     await done.catch(() => undefined);
     throw error;
   }
+}
+
+// Exact owner/record identity and unique native filename are validated within
+// every journal transaction. Ambiguous legacy filenames are not erased.
+function validateDeletion(intent: SermonDeletionIntent) {
+  if (!CAPTURE_UUID.test(intent.id) || !CAPTURE_UUID.test(intent.profileId) ||
+      !['recording', 'capture'].includes(intent.kind) || typeof intent.remoteClosed !== 'boolean' ||
+      (intent.fileName !== null && (typeof intent.fileName !== 'string' || !/^[A-Za-z0-9_-]+\.m4a$/.test(intent.fileName))) ||
+      (intent.kind === 'capture' && (intent.fileName !== intent.id + '.m4a' || !intent.remoteClosed))) throw new Error('Invalid deletion intent');
+}
+// Compare filenames conservatively even on a case-insensitive filesystem.
+// Index keys are inspected without reading unrelated recording contents.
+function countFilenameAliases(index: IDBIndex, fileName: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const request = index.openKeyCursor();
+    let count = 0;
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor || count > 1) { resolve(count); return; }
+      if (typeof cursor.key === 'string' && cursor.key.toLowerCase() === fileName.toLowerCase()) count++;
+      cursor.continue();
+    };
+  });
+}
+async function verifyDeletionBinding(tx: IDBTransaction, intent: SermonDeletionIntent) {
+  validateDeletion(intent);
+  const metas = tx.objectStore(META_STORE), captures = tx.objectStore(CAPTURE_STORE);
+  const meta = await requestToPromise<SermonRecordingMeta | undefined>(metas.get(intent.id));
+  const capture = await requestToPromise<SermonCaptureIntent | undefined>(captures.get(intent.id));
+  if (intent.kind === 'recording') {
+    if (!meta || capture || meta.profileId !== intent.profileId || meta.fileName !== intent.fileName) throw new Error('Recording owner mismatch');
+  } else {
+    if (meta || !capture || capture.profileId !== intent.profileId || capture.fileName !== intent.fileName) throw new Error('Capture owner mismatch');
+    validateCapture(capture);
+  }
+  if (intent.fileName) {
+    const metaCount = await countFilenameAliases(metas.index('fileName'), intent.fileName);
+    const captureCount = await countFilenameAliases(captures.index('fileName'), intent.fileName);
+    if (metaCount + captureCount !== 1) throw new Error('Ambiguous recording filename');
+  }
+}
+const deletionStores = [META_STORE, CAPTURE_STORE, DELETION_STORE];
+export async function beginSermonDeletion(owner: string, id: string, kind: SermonDeletionIntent['kind']): Promise<SermonDeletionIntent> {
+  if (!CAPTURE_UUID.test(owner) || !CAPTURE_UUID.test(id)) throw new Error('Invalid deletion identity');
+  const db = await openDb(), tx = db.transaction(deletionStores, 'readwrite'), done = transactionDone(tx);
+  try {
+    const store = tx.objectStore(DELETION_STORE);
+    const existing = await requestToPromise<SermonDeletionIntent | undefined>(store.get(id));
+    const record = await requestToPromise<SermonRecordingMeta | SermonCaptureIntent | undefined>(tx.objectStore(kind === 'recording' ? META_STORE : CAPTURE_STORE).get(id));
+    if (!record || record.profileId !== owner) throw new Error('Recording owner mismatch');
+    const intent = existing ?? { id, profileId: owner, fileName: record.fileName, kind, remoteClosed: kind === 'capture' };
+    if (intent.profileId !== owner || intent.kind !== kind || intent.id !== id) throw new Error('Deletion owner mismatch');
+    await verifyDeletionBinding(tx, intent);
+    if (!existing) store.add(intent);
+    await done;
+    return intent;
+  } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
+}
+export async function listSermonDeletions(owner: string): Promise<SermonDeletionIntent[]> {
+  if (!CAPTURE_UUID.test(owner)) throw new Error('Invalid deletion owner');
+  const db = await openDb(), tx = db.transaction(DELETION_STORE, 'readonly');
+  const rows = await requestToPromise<SermonDeletionIntent[]>(tx.objectStore(DELETION_STORE).index('profileId').getAll(owner));
+  for (const row of rows) { validateDeletion(row); if (row.profileId !== owner) throw new Error('Deletion owner mismatch'); }
+  return rows;
+}
+export async function markSermonDeletionRemoteClosed(intent: SermonDeletionIntent): Promise<void> {
+  const db = await openDb(), tx = db.transaction(deletionStores, 'readwrite'), done = transactionDone(tx);
+  try {
+    await verifyDeletionBinding(tx, intent);
+    const store = tx.objectStore(DELETION_STORE), row = await requestToPromise<SermonDeletionIntent | undefined>(store.get(intent.id));
+    if (!row || row.profileId !== intent.profileId || row.fileName !== intent.fileName || row.kind !== intent.kind) throw new Error('Deletion changed');
+    store.put({ ...row, remoteClosed: true });
+    await done;
+  } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
+}
+export async function completeSermonDeletion(intent: SermonDeletionIntent): Promise<void> {
+  const db = await openDb(), tx = db.transaction([...deletionStores, LEGACY_AUDIO_STORE, TRANSCRIPT_STORE, INSIGHTS_STORE], 'readwrite'), done = transactionDone(tx);
+  try {
+    await verifyDeletionBinding(tx, intent);
+    const store = tx.objectStore(DELETION_STORE), row = await requestToPromise<SermonDeletionIntent | undefined>(store.get(intent.id));
+    if (!row?.remoteClosed || row.profileId !== intent.profileId || row.fileName !== intent.fileName || row.kind !== intent.kind) throw new Error('Deletion not confirmed');
+    for (const name of [META_STORE, CAPTURE_STORE, LEGACY_AUDIO_STORE, TRANSCRIPT_STORE, INSIGHTS_STORE, DELETION_STORE]) tx.objectStore(name).delete(intent.id);
+    await done;
+  } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
 }

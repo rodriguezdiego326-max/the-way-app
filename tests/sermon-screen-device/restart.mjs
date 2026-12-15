@@ -8,7 +8,8 @@ import assert from './assert.mjs';
 import {owner,peer,backend} from './backend.mjs';
 import * as journal from '../../src/lib/transcriptionRecoveryJournal.ts';
 import {recoverRecording} from '../../src/lib/transcriptionRecovery.ts';
-const ids=[1,2,3,4,5,6].map(n=>'50000000-0000-4000-8000-00000000000'+n);
+import {recoverSermonDeletions} from '../../src/lib/sermonDeletion.ts';
+const ids=[1,2,3,4,5,6,7].map(n=>'50000000-0000-4000-8000-00000000000'+n);
 const file=id=>id+'.m4a';
 export async function processRestart() {
   const state=await realNative.probe({restartPhase:'state'});
@@ -26,6 +27,11 @@ export async function processRestart() {
     journal.setPendingDispatch(localStorage,owner,ids[5],0);
     await realNative.prepareTranscriptionParts({fileName:file(ids[4]),token:ids[5]});
     assert.ok((await realNative.probe()).temporaryFiles>0);
+    const toDelete=await store.beginSermonCapture(owner,ids[6]);
+    await store.finishSermonCapture(toDelete,390000);
+    await store.saveSermonTranscript({recordingId:ids[6],text:'Generated deletion fixture',createdAt:'2026-12-14'});
+    const deletion=await store.beginSermonDeletion(owner,ids[6],'recording');
+    await store.markSermonDeletionRemoteClosed(deletion); // synthetic confirmed remote closure, no real service contact
     await realNative.probe({restartPhase:'ready'});
     return null;
   }
@@ -34,7 +40,7 @@ export async function processRestart() {
   assert.equal((await realNative.probe()).temporaryFiles,0);
   assert.equal((await store.listSermonCaptureIntents(owner)).length,2);
   assert.equal((await store.listSermonCaptureIntents(peer)).length,1);
-  assert.equal((await store.listSermonRecordings(owner)).length,1);
+  assert.equal((await store.listSermonRecordings(owner)).length,2);
   assert.equal(journal.listRecovery(localStorage,owner)[0].pendingPart,0);
   assert.equal((await store.getSermonTranscript(ids[4])).text,'Saved generated transcript before termination');
   assert.deepEqual(await recoverSermonCaptures(owner,async()=>false),{recovered:0,unresolved:0});
@@ -47,19 +53,9 @@ export async function processRestart() {
   assert.equal(await store.getSermonRecording(ids[3]),null);
   assert.equal((await store.listSermonCaptureIntents(peer)).length,1);
   assert.deepEqual(await recoverSermonCaptures(owner,async()=>true),{recovered:0,unresolved:1});
-  assert.equal((await store.listSermonRecordings(owner)).length,2);
+  assert.equal((await store.listSermonRecordings(owner)).length,3);
   assert.deepEqual(await recoverSermonCaptures(peer,async()=>true),{recovered:1,unresolved:0});
   assert.equal((await store.getSermonRecording(ids[2])).meta.profileId,peer);
-  // Device export's actual IndexedDB reader must join only this owner's saved
-  // text and unresolved intent, including after an operating-system relaunch.
-  const exportSnapshot=await store.readOwnedSermonSnapshot(owner);
-  assert.equal(exportSnapshot.recordings.length,2);
-  assert.equal(exportSnapshot.captures.length,1);
-  assert.equal(exportSnapshot.captures[0].id,ids[1]);
-  assert.equal(exportSnapshot.recordings.find(r=>r.meta.id===ids[4]).transcript.text,'Saved generated transcript before termination');
-  assert.ok(exportSnapshot.recordings.every(r=>r.meta.profileId===owner));
-  assert.ok(!JSON.stringify(exportSnapshot).includes(ids[2]));
-  assert.ok(!JSON.stringify(exportSnapshot).includes(ids[3]));
   // Simulated service state is seeded afresh, not claimed to survive remotely.
   const service=backend(['unused'],realNative);globalThis.__flow=service;
   const abandoned=owner+'/'+ids[5]+'/part-0.m4a';
@@ -75,9 +71,36 @@ export async function processRestart() {
   assert.equal(service.rows.sermon_transcripts.length,0);assert.ok(!service.objects.has(abandoned));assert.ok(service.objects.has(service.control));
   assert.equal((await store.getSermonTranscript(ids[4])).text,'Saved generated transcript before termination');
   await realNative.probe({restartPhase:'verify'});
+  assert.equal((await store.listSermonDeletions(owner))[0].id,ids[6]);
+  assert.equal((await store.listSermonDeletions(owner))[0].remoteClosed,true);
+  const deleteCount=service.calls.deletes.length;
+  service.account=peer;
+  assert.equal(await recoverSermonDeletions(owner,()=>true),1);
+  await realNative.probe({restartPhase:'verify'});
+  assert.equal(service.calls.deletes.length,deleteCount);
+  service.account=owner;
+  assert.equal(await recoverSermonDeletions(owner,()=>true),0);
+  assert.equal(service.calls.deletes.length,deleteCount);
+  assert.equal(await store.getSermonRecording(ids[6]),null);
+  assert.equal(await store.getSermonTranscript(ids[6]),null);
+  assert.equal((await realNative.inspectInterruptedRecording({fileName:file(ids[6])})).state,'missing');
+  // An already absent exact regular file is an idempotent native retry.
+  await realNative.deleteRecording({fileName:file(ids[6])});
+  await realNative.probe({restartPhase:'verifyDeleted'});
+  // Device export's actual IndexedDB reader must join only this owner's saved
+  // text and unresolved intent, including after an operating-system relaunch.
+  const exportSnapshot=await store.readOwnedSermonSnapshot(owner);
+  assert.equal(exportSnapshot.recordings.length,2);
+  assert.equal(exportSnapshot.captures.length,1);
+  assert.equal(exportSnapshot.captures[0].id,ids[1]);
+  assert.equal(exportSnapshot.recordings.find(r=>r.meta.id===ids[4]).transcript.text,'Saved generated transcript before termination');
+  assert.ok(exportSnapshot.recordings.every(r=>r.meta.profileId===owner));
+  assert.ok(!JSON.stringify(exportSnapshot).includes(ids[2]));
+  assert.ok(!JSON.stringify(exportSnapshot).includes(ids[3]));
+
   // Explicit fixture teardown only, after original hashes and peer controls.
   await realNative.probe({restartPhase:'cleanup'});
   for(const intent of await store.listSermonCaptureIntents(owner))await store.forgetSermonCapture(intent);
   await store.deleteSermonRecordingMeta(ids[0]);await store.deleteSermonRecordingMeta(ids[2]);await store.deleteSermonRecordingMeta(ids[4]);
-  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true,deviceExportSnapshot:true};
+  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true,deviceExportSnapshot:true,deletionJournalSurvived:true,exactDeletionRecovered:true};
 }

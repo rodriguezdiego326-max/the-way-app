@@ -42,7 +42,7 @@ final class ScreenTransport: URLProtocol {
 
 // Test-only generated files, confined to the source-specific fixture directory.
 private enum ScreenRestartFixture {
-    static let names = (1...5).map { "50000000-0000-4000-8000-00000000000\($0).m4a" }
+    static let names = [1,2,3,4,5,7].map { "50000000-0000-4000-8000-00000000000\($0).m4a" }
     static let processNonce = UUID().uuidString
 }
 extension SermonRecorderPlugin {
@@ -66,12 +66,17 @@ extension SermonRecorderPlugin {
         case "ready":
             let details: [String: Any] = ["sourceCommit": "/*SOURCE*/", "buildNumber": /*BUILD*/0, "processNonce": ScreenRestartFixture.processNonce, "pid": ProcessInfo.processInfo.processIdentifier]
             try JSONSerialization.data(withJSONObject: details).write(to: marker, options: .atomic)
-        case "verify", "cleanup":
+        case "verify", "verifyDeleted", "cleanup":
             for (index, name) in ids.enumerated() {
-                guard let dest = fileURL(for: name), try Data(contentsOf: dest) == (index == 1 ? corrupt : sourceBytes) else { throw URLError(.badURL) }
+                guard let dest = fileURL(for: name) else { throw URLError(.badURL) }
+                if index == 5 && request != "verify" {
+                    guard !FileManager.default.fileExists(atPath: dest.path) else { throw URLError(.badURL) }
+                    continue
+                }
+                guard try Data(contentsOf: dest) == (index == 1 ? corrupt : sourceBytes) else { throw URLError(.badURL) }
             }
             if request == "cleanup" {
-                for name in ids {
+                for name in ids.dropLast() {
                     guard let dest = fileURL(for: name) else { throw URLError(.badURL) }
                     try FileManager.default.removeItem(at: dest)
                 }

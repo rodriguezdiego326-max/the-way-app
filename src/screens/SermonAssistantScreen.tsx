@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Mic, ChevronRight, AudioLines, Languages } from 'lucide-react';
 import { vibrate, formatDate, formatDuration } from '@/lib/utils';
 import { LoadingState, ErrorState } from '@/components/States';
-import { listSermonRecordings, type SermonRecordingMeta } from '@/lib/sermonRecordingStore';
+import { listSermonRecordings, listSermonCaptureIntents, listSermonDeletions, type SermonRecordingMeta, type SermonCaptureIntent } from '@/lib/sermonRecordingStore';
 import { recoverSermonCaptures } from '@/lib/sermonCaptureRecovery';
 import { supabase } from '@/lib/supabase';
-import { isSermonRecorderAvailable } from '@/lib/sermonRecorderNative';
+import { continueSermonDeletion, recoverSermonDeletions } from '@/lib/sermonDeletion';
+import SermonConfirmSheet from '@/components/sermon/SermonConfirmSheet';
+import { sermonRecorderNative, isSermonRecorderAvailable } from '@/lib/sermonRecorderNative';
 import type { Profile } from '@/lib/types';
 import { useLanguage } from '@/lib/i18n';
 
@@ -25,6 +27,16 @@ export default function SermonAssistantScreen({ profile, onBack, onRecord, onLiv
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unresolved, setUnresolved] = useState(0);
+  const [pendingDeletes, setPendingDeletes] = useState(0);
+  const [captureCandidates, setCaptureCandidates] = useState<SermonCaptureIntent[]>([]);
+  const [selectedCapture, setSelectedCapture] = useState<SermonCaptureIntent | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [captureDeleteError, setCaptureDeleteError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const activeOwner = useRef<string | null>(null);
+  const deleteLock = useRef(false);
+  useEffect(() => { activeOwner.current = profile.id; setCaptureDeleteError(false); return () => { activeOwner.current = null; }; }, [profile.id]);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -32,25 +44,56 @@ export default function SermonAssistantScreen({ profile, onBack, onRecord, onLiv
     setLoading(true);
     setError(null);
     setUnresolved(0);
+    setPendingDeletes(0);
+    setCaptureCandidates([]);
+    setSelectedCapture(null);
     const stillOwner = async () => {
       const result = await supabase.auth.getSession();
       return !cancelled && !result.error && result.data.session?.user.id === profile.id;
     };
     (async () => {
       if (!await stillOwner()) throw new Error('Recording owner changed');
+      const remaining = await recoverSermonDeletions(profile.id, () => !cancelled);
+      const pending = await listSermonDeletions(profile.id);
+      if (!cancelled) setPendingDeletes(remaining);
       if (recorderAvailable) {
         const recovery = await recoverSermonCaptures(profile.id, stillOwner);
         if (!cancelled) setUnresolved(recovery.unresolved);
+        const candidates: SermonCaptureIntent[] = [];
+        for (const intent of await listSermonCaptureIntents(profile.id)) {
+          if (pending.some(row => row.id === intent.id) || !await stillOwner()) continue;
+          try {
+            const status = await sermonRecorderNative.inspectInterruptedRecording({ fileName: intent.fileName });
+            if (status.state === 'missing' || status.state === 'unreadable') candidates.push(intent);
+          } catch { /* unavailable proof is not permission to delete */ }
+        }
+        if (!cancelled) setCaptureCandidates(candidates);
       }
       const rows = await listSermonRecordings(profile.id);
       if (!await stillOwner()) throw new Error('Recording owner changed');
-      return rows;
+      return rows.filter(row => !pending.some(deletion => deletion.id === row.id));
     })()
       .then((rows) => { if (!cancelled) { setRecordings(rows); setLoadedOwner(profile.id); } })
       .catch(() => { if (!cancelled) { setError(t('Could not load your saved recordings on this device.')); setLoadedOwner(profile.id); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [profile.id, t, recorderAvailable]);
+  }, [profile.id, t, recorderAvailable, revision]);
+
+  async function deleteCapture() {
+    const intent = selectedCapture;
+    if (!intent || intent.profileId !== profile.id || deleteLock.current) return;
+    deleteLock.current = true;
+    setDeleteBusy(true);
+    setCaptureDeleteError(false);
+    try {
+      await continueSermonDeletion(profile.id, intent.id, 'capture', () => activeOwner.current === profile.id, undefined, true);
+    } catch { if (activeOwner.current === profile.id) setCaptureDeleteError(true); }
+    finally {
+      deleteLock.current = false;
+      if (activeOwner.current !== null) setDeleteBusy(false);
+      if (activeOwner.current === profile.id) { setSelectedCapture(null); setRevision(n => n + 1); }
+    }
+  }
 
   return (
     <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
@@ -102,6 +145,19 @@ export default function SermonAssistantScreen({ profile, onBack, onRecord, onLiv
 
           <p className="ui-label mb-3">{t('Saved Recordings')}</p>
 
+          {loadedOwner === profile.id && captureDeleteError && <p role="alert" className="text-error text-xs mb-3">{t('This recording could not be deleted. Please try again.')}</p>}
+          {loadedOwner === profile.id && pendingDeletes > 0 && (
+            <div className="premium-card p-4 mb-4">
+              <p role="status" className="text-ivory-300 text-sm">{t('A confirmed recording deletion is incomplete. Retry while signed into this account.')}</p>
+              <button className="btn-secondary w-full mt-3" disabled={loading || deleteBusy} onClick={() => setRevision(n => n + 1)}>{t('Retry recording deletion')}</button>
+            </div>
+          )}
+          {loadedOwner === profile.id && !loading && !error && captureCandidates.map(intent => (
+            <div key={intent.id} className="premium-card p-4 mb-2">
+              <p className="text-ivory-100 text-sm">{t('Unfinished recording')} · {formatDate(intent.startedAt)}</p>
+              <button className="btn-secondary w-full mt-2" disabled={deleteBusy} onClick={() => setSelectedCapture(intent)}>{t('Delete unfinished recording')}</button>
+            </div>
+          ))}
           {loadedOwner === profile.id && !loading && !error && unresolved > 0 && (
             <div className="premium-card p-4 mb-4 text-sm text-ivory-300">{t('An interrupted recording could not be recovered. Any remaining audio has been preserved on this device.')}</div>
           )}
@@ -136,6 +192,9 @@ export default function SermonAssistantScreen({ profile, onBack, onRecord, onLiv
           )}
         </div>
       </div>
+      <SermonConfirmSheet open={selectedCapture?.profileId === profile.id} title={t('Delete unfinished recording?')}
+        body={t('Permanently delete only this unfinished recording and its local metadata. This cannot be undone.')}
+        confirmLabel={t('Delete')} destructive busy={deleteBusy} onConfirm={deleteCapture} onCancel={() => setSelectedCapture(null)} />
     </div>
   );
 }

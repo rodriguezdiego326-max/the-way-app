@@ -18,7 +18,9 @@ const mocks={
  '@/components/sermon/SermonPlaybackPanel':`import {createElement as h} from 'react';export default ({meta})=>h('p',{'data-playback':meta.id},meta.fileName);`,
  '@/hooks/useSermonInsights':`export const useSermonInsights=()=>({});`,
  '@/hooks/useSermonTranscription':`export const useSermonTranscription=(...args)=>{globalThis.__detail.scopes.push(args);return globalThis.__detail.transcription;};`,
- '@/lib/sermonRecordingStore':`export const getSermonRecording=(...a)=>globalThis.__detail.read(...a);export const updateSermonRecordingDetails=async()=>{};export const deleteSermonRecordingMeta=(id)=>globalThis.__detail.remove(id);`,
+ '@/lib/sermonRecordingStore':`export const getSermonRecording=(...a)=>globalThis.__detail.read(...a);export const updateSermonRecordingDetails=async()=>{};export const listSermonDeletions=async()=>[];export const listSermonCaptureIntents=async()=>[];export const beginSermonDeletion=async(owner,id,kind)=>({profileId:owner,id,kind,fileName:id+'.m4a',remoteClosed:globalThis.__detail.remoteClosed===true});export const markSermonDeletionRemoteClosed=async()=>{globalThis.__detail.remoteClosed=true};export const completeSermonDeletion=(intent)=>globalThis.__detail.remove(intent.id);`,
+ '@/lib/supabase':`export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:globalThis.__detail.actor}}}})}};`,
+ '@/lib/transcriptionRecovery':`export const recoverRecording=async()=>true;`,
  '@/lib/sermonTranscription':`export const discardServerTranscript=(...a)=>globalThis.__detail.discard(...a);export const hasTranscriptionConsent=()=>globalThis.__detail.consented;export const grantTranscriptionConsent=(id)=>{globalThis.__detail.consented=true;globalThis.__detail.consentOwners.push(id);};`,
  '@/lib/sermonRecorderNative':`export const sermonRecorderNative={deleteRecording:(args)=>globalThis.__detail.deleteAudio(args)};`,
  '@/screens/SermonTranscriptScreen':`import {createElement as h} from 'react';export default ({meta})=>h('p',null,'Transcript for '+meta.id);`,
@@ -45,7 +47,7 @@ async function fixture(t,{language='en',read=async id=>record(id)}={}){
  globalThis.__detail=state;
  const host=document.getElementById('root'),root=createRoot(host);
  t.after(async()=>act(async()=>root.unmount()));
- const render=async(id='a',owner='owner-a')=>act(async()=>root.render(h(LanguageProvider,null,h(Screen,{recordingId:id,fresh:false,interrupted:false,profile:owner?{id:owner}:null,onDone:()=>state.done++,onOpenBible(){},onContinueInAsk(){},onViewSharedDiscussion(){},onOpenFamilyDiscussion(){}}))));
+ const render=async(id='a',owner='owner-a')=>{state.actor=owner;return act(async()=>root.render(h(LanguageProvider,null,h(Screen,{recordingId:id,fresh:false,interrupted:false,profile:owner?{id:owner}:null,onDone:()=>state.done++,onOpenBible(){},onContinueInAsk(){},onViewSharedDiscussion(){},onOpenFamilyDiscussion(){}}))));};
  const panel=async()=>act(async()=>root.render(h(LanguageProvider,null,h(Panel,{meta:record().meta,transcription:state.transcription,onOpenTranscript:()=>state.opened++}))));
  const click=async text=>{const button=[...host.querySelectorAll('button')].find(b=>text instanceof RegExp?text.test(b.textContent):b.textContent.trim()===text);assert.ok(button,'button '+text);await act(async()=>button.click());};
  const confirmDelete=async()=>{await click('Delete');const button=host.querySelector('[role=dialog] button');assert.ok(button);await act(async()=>button.click());};

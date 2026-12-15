@@ -9,13 +9,12 @@ import SermonTranscriptScreen from '@/screens/SermonTranscriptScreen';
 import SermonInsightsScreen from '@/screens/SermonInsightsScreen';
 import SermonStudyScreen from '@/screens/SermonStudyScreen';
 import type { OpenBibleHandler } from '@/lib/sermonStudy';
-import { sermonRecorderNative } from '@/lib/sermonRecorderNative';
+import { continueSermonDeletion } from '@/lib/sermonDeletion';
 import { useSermonTranscription } from '@/hooks/useSermonTranscription';
 import { useSermonInsights } from '@/hooks/useSermonInsights';
 import { useLanguage } from '@/lib/i18n';
-import { discardServerTranscript } from '@/lib/sermonTranscription';
 import {
-  getSermonRecording, updateSermonRecordingDetails, deleteSermonRecordingMeta,
+  getSermonRecording, updateSermonRecordingDetails, listSermonDeletions,
   type SermonRecordingMeta,
 } from '@/lib/sermonRecordingStore';
 
@@ -44,7 +43,9 @@ export default function SermonRecordingDetailScreen(props: Props) {
 }
 
 function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = 'details', onDone, onOpenBible, onContinueInAsk, profile, onViewSharedDiscussion, onOpenFamilyDiscussion }: Props & { profile: Profile }) {
+  const { t } = useLanguage();
   const active = useRef(false);
+  const deletingRef = useRef(false);
   useEffect(() => {
     active.current = true;
     return () => { active.current = false; };
@@ -72,7 +73,11 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
-    getSermonRecording(recordingId)
+    listSermonDeletions(profile.id)
+      .then(rows => {
+        if (rows.some(row => row.id === recordingId)) throw new Error('Deletion pending');
+        return getSermonRecording(recordingId);
+      })
       .then((record) => {
         if (cancelled) return;
         if (!record || record.meta.id !== recordingId || record.meta.profileId !== profile.id) {
@@ -110,25 +115,19 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
   }
 
   async function handleDelete() {
-    if (!meta || deleting || !transcription.loaded) return;
+    if (!meta || deletingRef.current || !transcription.loaded) return;
+    deletingRef.current = true;
     vibrate(15);
     setDeleting(true);
     setDeleteError(null);
     try {
-      if (transcription.status !== 'idle') await transcription.cancel();
-      if (!active.current) return;
-      await discardServerTranscript(meta.id, profile.id);
-      if (!active.current) return;
-      if (meta.fileName) {
-        await sermonRecorderNative.deleteRecording({ fileName: meta.fileName });
-      }
-      if (!active.current) return;
-      await deleteSermonRecordingMeta(meta.id);
+      await continueSermonDeletion(profile.id, meta.id, 'recording', () => active.current,
+        transcription.status !== 'idle' ? transcription.cancel : undefined, true);
       if (active.current) onDone();
     } catch {
-      setDeleteError('This recording could not be deleted. Please try again.');
+      setDeleteError(t('This recording could not be deleted. Please try again.'));
       setDeleting(false);
-    }
+    } finally { deletingRef.current = false; }
   }
 
   if (meta && view === 'transcript') {
@@ -263,7 +262,7 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
         busy={deleting}
         destructive
         onConfirm={handleDelete}
-        onCancel={() => setConfirmDeleteOpen(false)}
+        onCancel={() => { if (deleteError) onDone(); else setConfirmDeleteOpen(false); }}
       />
     </div>
   );
