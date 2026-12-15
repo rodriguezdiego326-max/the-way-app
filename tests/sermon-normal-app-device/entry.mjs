@@ -114,7 +114,6 @@ async function openSavedRecording() {
       return button && !button.disabled && button;
     }, 'open-recording');
   } catch {
-    if (!await savedRecordingIsIntact()) throw Error('saved-recording-missing-from-store');
     if (findTitle()?.disabled) throw Error('saved-recording-button-disabled');
     if (document.querySelector('#root [role="alert"]')) throw Error('saved-recording-screen-error');
     throw Error('saved-recording-title-missing');

@@ -59,7 +59,12 @@ extension SermonRecorderPlugin {
                         "saved-recording-verified", "storage-ready", "app-import-start", "app-import-ready", "initialization-error",
                         "rehearsal-start", "open-explore", "open-church", "open-assistant", "open-recording",
                         "saved-recording-button-found", "open-transcript", "transcript-visible", "adopt-recording", "adoption-verified",
-                        "runtime-error", "unhandled-rejection"
+                        "runtime-error", "unhandled-rejection",
+                        "deletion-recovery-started", "deletion-recovery-ready",
+                        "deletion-list-started", "deletion-list-ready",
+                        "capture-list-started", "capture-list-ready",
+                        "recording-metadata-started", "recording-metadata-ready",
+                        "recording-inspection-requested", "recording-inspection-returned"
                     ].contains(stage) else { call.reject("Unsupported simulator stage"); return }
                     try RecoveryFixture.note(stage)
                     call.resolve()
@@ -160,6 +165,7 @@ public final class RecoverySharePlugin: CAPPlugin, CAPBridgedPlugin {
             root?.textContent.includes('Tap to continue') && 'snapshot-splash',
             heading === 'Could not load your profile' && 'snapshot-profile-error',
             root?.textContent.includes('Loading...') && 'snapshot-loading',
+            root?.textContent.includes('Loading recordings...') && 'snapshot-recordings-loading',
             Boolean(root?.querySelector('[role="alert"]')) && 'snapshot-render-error'
           ].filter(Boolean).join(',');
         })();
@@ -171,7 +177,7 @@ public final class RecoverySharePlugin: CAPPlugin, CAPBridgedPlugin {
             }
             let allowed = ["snapshot-visible", "snapshot-hidden", "snapshot-root-mounted", "snapshot-root-empty",
                            "snapshot-explore", "snapshot-church", "snapshot-assistant", "snapshot-splash",
-                           "snapshot-profile-error", "snapshot-loading", "snapshot-render-error"]
+                           "snapshot-profile-error", "snapshot-loading", "snapshot-recordings-loading", "snapshot-render-error"]
             for flag in status.split(separator: ",").map(String.init) where allowed.contains(flag) {
                 try? RecoveryFixture.note(flag)
             }

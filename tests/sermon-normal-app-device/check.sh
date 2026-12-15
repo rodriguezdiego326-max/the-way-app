@@ -47,19 +47,19 @@ wait_for_stage() {
   for ((i=0; i<200; i++)); do
     if [[ -f "$report/recovery-stopped.json" ]]; then
       cat "$report/recovery-stopped.json"
-      show_startup_notes
+      show_startup_notes "$2"
       return 1
     fi
     if [[ -f "$report/recovery-$1.json" ]]; then return 0; fi
     if ! kill -0 "$2" 2>/dev/null; then
       printf 'Simulator app process exited before reporting %s\n' "$1" >&2
-      show_startup_notes
+      show_startup_notes "$2"
       return 1
     fi
     sleep 1
   done
   printf 'Simulator app did not report %s within 200 seconds\n' "$1" >&2
-  show_startup_notes
+  show_startup_notes "$2"
   return 1
 }
 show_startup_notes() {
@@ -74,13 +74,19 @@ stages = ('local-navigation', 'navigation-blocked', 'html-start', 'script-blocke
           'rehearsal-start', 'open-explore', 'open-church', 'open-assistant',
           'open-recording', 'saved-recording-button-found', 'open-transcript', 'transcript-visible', 'adopt-recording',
           'adoption-verified', 'runtime-error', 'unhandled-rejection',
+          'deletion-recovery-started', 'deletion-recovery-ready',
+          'deletion-list-started', 'deletion-list-ready',
+          'capture-list-started', 'capture-list-ready',
+          'recording-metadata-started', 'recording-metadata-ready',
+          'recording-inspection-requested', 'recording-inspection-returned',
+          'native-recording-inspection-entered', 'native-recording-inspection-returned',
           'native-app-active', 'native-app-inactive', 'webview-unavailable',
           'native-webview-attached', 'native-webview-detached', 'native-webview-visible',
           'native-webview-hidden', 'native-webview-sized', 'native-webview-empty',
           'snapshot-requested', 'snapshot-evaluation-failed', 'snapshot-visible',
           'snapshot-hidden', 'snapshot-root-mounted', 'snapshot-root-empty',
           'snapshot-explore', 'snapshot-church', 'snapshot-assistant', 'snapshot-splash',
-          'snapshot-profile-error', 'snapshot-loading', 'snapshot-render-error',
+          'snapshot-profile-error', 'snapshot-loading', 'snapshot-recordings-loading', 'snapshot-render-error',
           'report-ready-requested', 'report-passed-requested', 'report-stopped-requested')
 result = {'status': 'NORMAL_RECOVERY_SIMULATOR_STARTUP',
           'stages': [stage for stage in stages if (folder / f'recovery-note-{stage}').is_file()]}
@@ -93,6 +99,9 @@ PY
   for stage in ready passed stopped; do
     if [[ -f "$report/recovery-$stage.json" ]]; then cp "$report/recovery-$stage.json" "$diagnostics/"; fi
   done
+  if ps -p "$1" -o comm= | grep -Eq '/CoreSimulator/Devices/.*/App\.app/App$'; then
+    sample "$1" 1 -file "$diagnostics/app-sample.txt" >/dev/null 2>&1 || true
+  fi
   ps -Ao pid,ppid,%cpu,rss,comm | awk '/WebKit.WebContent/ && !/awk/' > "$diagnostics/web-processes.txt"
   while read -r web_pid _; do
     [[ "$web_pid" =~ ^[0-9]+$ ]] || continue

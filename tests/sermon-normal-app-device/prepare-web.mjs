@@ -67,6 +67,29 @@ await build({
       assert.deepEqual(unexpected, [], 'Production credential or backend dependency entered the isolated recovery app');
     },
     transform(code, id) {
+      if (id.endsWith('/src/screens/SermonAssistantScreen.tsx')) {
+        const checkpoints = [
+          ['const remaining = await recoverSermonDeletions(profile.id, () => !cancelled);', 'deletion-recovery'],
+          ['const pending = await listSermonDeletions(profile.id);', 'deletion-list'],
+          ['const candidates = await inspectSermonCaptureCandidates(profile.id, stillOwner);', 'capture-list'],
+          ['const rows = await listSermonRecordings(profile.id);', 'recording-metadata'],
+        ];
+        for (const [statement, stage] of checkpoints) {
+          code = replaceOnce(code, statement,
+            'globalThis.__solapathRecoveryNote?.("' + stage + '-started");\n' + statement +
+            '\nglobalThis.__solapathRecoveryNote?.("' + stage + '-ready");');
+        }
+        return code;
+      }
+      if (id.endsWith('/src/lib/sermonCaptureRecovery.ts')) {
+        const statement = 'const status = await sermonRecorderNative.inspectInterruptedRecording({ fileName: intent.fileName });';
+        const start = code.indexOf('export async function inspectSermonCaptureCandidates');
+        const end = code.indexOf('export async function recoverSelectedSermonCapture', start);
+        assert.ok(start >= 0 && end > start, 'Unexpected recording candidate functions');
+        const replacement = 'globalThis.__solapathRecoveryNote?.("recording-inspection-requested");\n      ' +
+          statement + '\n      globalThis.__solapathRecoveryNote?.("recording-inspection-returned");';
+        return code.slice(0, start) + replaceOnce(code.slice(start, end), statement, replacement) + code.slice(end);
+      }
       if (id.endsWith('/src/lib/nativeInit.ts')) {
         // The generated app includes App and the restricted recorder. Preserve
         // the supported audio-export cleanup and foreground recheck.

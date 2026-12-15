@@ -930,11 +930,11 @@ workflows:
         script: |
           set -euo pipefail
           set +x
-          test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-recording
+          test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-list-trace
           test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
           test "${CM_COMMIT:-}" = "$(git rev-parse HEAD)"
           test "$NORMAL_RECOVERY_COMMIT" = "$(git rev-parse HEAD)"
-          test "$(git rev-parse HEAD^)" = 9f5e9f6374670a25303997cc1d0f36cd3f433840
+          test "$(git rev-parse HEAD^)" = e33f2b81d0f74a2e43525c7360cc26f91735c13f
           git diff --exit-code HEAD^ HEAD -- src ios plugins package.json package-lock.json tests/sermon-normal-app-delivery
           bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
           npm ci --ignore-scripts --no-audit --no-fund

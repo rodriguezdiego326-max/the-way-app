@@ -40,7 +40,20 @@ def prepare():
     transport = previous.split(marker)[0]
     require('protocolClasses = [ScreenTransport.self]' in transport, 'Missing native transport interception')
     (generated / 'Probe.swift').write_text(transport + '\n' + (HARNESS / 'Recovery.swift').read_text()
-                                         .replace('/*HOST*/', HOST).replace('/*SOURCE_PREFIX*/', PREFIX))
+                                         .replace('/*HOST*/', HOST).replace('/*SOURCE_PREFIX*/', PREFIX)
+                                         .replace('private enum RecoveryFixture', 'enum RecoveryFixture'))
+    recorder = generated / 'SermonRecorderPlugin.swift'
+    recorder_source = recorder.read_text()
+    inspection = '        call.resolve(inspectOriginalRecording(name))'
+    require(recorder_source.count(inspection) == 1, 'Unexpected generated native inspection boundary')
+    recorder.write_text(recorder_source.replace(inspection, """        #if targetEnvironment(simulator)
+        try? RecoveryFixture.note("native-recording-inspection-entered")
+        #endif
+        let inspection = inspectOriginalRecording(name)
+        #if targetEnvironment(simulator)
+        try? RecoveryFixture.note("native-recording-inspection-returned")
+        #endif
+        call.resolve(inspection)"""))
     # New native plugins use the same restricted native package, avoiding a
     # copy of the production app entitlements or other native capabilities.
     config = TARGET / 'capacitor.config.json'
