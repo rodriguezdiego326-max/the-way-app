@@ -7,11 +7,11 @@ import {resolve} from 'node:path';
 const repository = 'rodriguezdiego326-max/the-way-app';
 const app = '6a873baf8b77c8db0eea5054';
 const team = '6a873b6283f29eaf6ae84119';
-const branch = 'codex/a17-normal-app-recovery-fix';
+const branch = 'codex/a17-normal-app-recovery-storage';
 const workflow = 'solapath-normal-recovery-bootstrap';
-const predecessor = '6b21948150f74aa3957795c0';
-const previousSource = '423f411c0e1e76551408db6ddb211be897501e79';
-const previousBranch = 'codex/a17-normal-app-recovery-diagnostics';
+const predecessor = '6b21ae9550f74aa39577a2ea';
+const previousSource = '9b9ad34d12c761e95693ae51e7c3ad7a0bf7071c';
+const previousBranch = 'codex/a17-normal-app-recovery-fix';
 const terminal = new Set(['finished', 'failed', 'canceled', 'timeout', 'skipped']);
 const out = 'out/normal-bootstrap-control';
 const inventory = `/api/v3/teams/${team}/builds?` + new URLSearchParams({app_id: app, branch, workflow_id: workflow, page_size: '100'});
@@ -31,7 +31,7 @@ export function validateRequest(request) {
 }
 export function validatePrior(run) {
   require(run?.id === predecessor && run.app_id === app && run.branch === previousBranch &&
-    run.commit?.hash === previousSource && run.workflow?.id === 'solapath-normal-recovery-simulator-diagnostics' &&
+    run.commit?.hash === previousSource && run.workflow?.id === 'solapath-normal-recovery-bootstrap' &&
     run.status === 'failed' && !run.tag && !run.pull_request && !run.remote_access_enabled,
   'predecessor_not_confirmed_failed');
 }

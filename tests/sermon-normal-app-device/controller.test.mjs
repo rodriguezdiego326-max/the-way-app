@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {validatePrior, validateRequest, selectExisting} from './controller.mjs';
 const source = 'a'.repeat(40), id = 'b'.repeat(24);
 const request = {sourceCommit: source, existingBuildId: null};
-const run = {id, app_id: '6a873baf8b77c8db0eea5054', branch: 'codex/a17-normal-app-recovery-fix',
+const run = {id, app_id: '6a873baf8b77c8db0eea5054', branch: 'codex/a17-normal-app-recovery-storage',
   workflow: {id: 'solapath-normal-recovery-bootstrap', source: 'file'}, commit: {hash: source}, status: 'building'};
 test('an active or terminal accepted run is reused, and a recovery pin cannot request a new run', () => {
   assert.deepEqual(validateRequest(request), request);
@@ -16,8 +16,8 @@ test('an active or terminal accepted run is reused, and a recovery pin cannot re
   assert.throws(() => validateRequest({...request,signing:true}));
 });
 test('the exact previous diagnostic must be terminal failed before any unsigned diagnosis', () => {
-  const previous = {id:'6b21948150f74aa3957795c0',app_id:run.app_id,branch:'codex/a17-normal-app-recovery-diagnostics',
-    commit:{hash:'423f411c0e1e76551408db6ddb211be897501e79'},workflow:{id:'solapath-normal-recovery-simulator-diagnostics'},status:'failed'};
+  const previous = {id:'6b21ae9550f74aa39577a2ea',app_id:run.app_id,branch:'codex/a17-normal-app-recovery-fix',
+    commit:{hash:'9b9ad34d12c761e95693ae51e7c3ad7a0bf7071c'},workflow:{id:'solapath-normal-recovery-bootstrap'},status:'failed'};
   assert.doesNotThrow(() => validatePrior(previous));
   for (const status of ['queued','building','finished']) assert.throws(() => validatePrior({...previous,status}));
   assert.throws(() => validatePrior({...previous,remote_access_enabled:true}));
