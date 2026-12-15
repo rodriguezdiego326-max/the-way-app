@@ -73,7 +73,7 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
   const [audioExportError, setAudioExportError] = useState<string | null>(null);
 
   const transcription = useSermonTranscription(recordingId, meta?.fileName ?? null, meta?.profileId === profile.id ? profile.id : null);
-  const insights = useSermonInsights(meta, transcription.transcript);
+  const insights = useSermonInsights(meta, transcription.transcript, transcription.loaded);
 
   useEffect(() => {
     let cancelled = false;

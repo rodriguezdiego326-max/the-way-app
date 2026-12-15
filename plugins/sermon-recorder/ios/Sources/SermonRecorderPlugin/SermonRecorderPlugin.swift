@@ -472,10 +472,21 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
             guard attributes[.type] as? FileAttributeType == .typeRegular,
                   ((attributes[.size] as? NSNumber)?.int64Value ?? 0) > 0 else { return ["state": "unreadable"] }
-            let player = try AVAudioPlayer(contentsOf: url)
-            let milliseconds = player.duration * 1000
-            guard player.prepareToPlay(), milliseconds.isFinite, milliseconds >= 1,
-                  milliseconds < Double(Int.max) else { return ["state": "unreadable"] }
+            // A file inspection must not acquire the playback audio queue.
+            let audio = try AVAudioFile(forReading: url)
+            let format = audio.processingFormat
+            let frames = audio.length
+            guard frames > 0, format.sampleRate.isFinite, format.sampleRate > 0 else {
+                return ["state": "unreadable"]
+            }
+            let milliseconds = Double(frames) / format.sampleRate * 1000
+            let previewFrames = AVAudioFrameCount(min(frames, 1_024))
+            guard milliseconds.isFinite, milliseconds >= 1, milliseconds < Double(Int.max),
+                  let preview = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: previewFrames) else {
+                return ["state": "unreadable"]
+            }
+            try audio.read(into: preview, frameCount: previewFrames)
+            guard preview.frameLength > 0 else { return ["state": "unreadable"] }
             return ["state": "readable", "durationMs": Int(milliseconds)]
         } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
             [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) {

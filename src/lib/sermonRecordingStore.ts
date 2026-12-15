@@ -354,23 +354,29 @@ export async function getSermonInsights(recordingId: string): Promise<SermonInsi
   return row ?? null;
 }
 
-export async function saveSermonInsights(record: SermonInsightsRecord): Promise<void> {
+export async function saveSermonInsights(
+  record: SermonInsightsRecord,
+  ownerId: string,
+  expectedTranscript: SermonTranscript,
+  signal?: AbortSignal,
+): Promise<void> {
   const db = await openDb();
-  const tx = db.transaction([META_STORE, DELETION_STORE, INSIGHTS_STORE], 'readwrite');
+  signal?.throwIfAborted();
+  const tx = db.transaction([META_STORE, DELETION_STORE, TRANSCRIPT_STORE, INSIGHTS_STORE], 'readwrite');
   const done = transactionDone(tx);
   try {
-    if (!await requestToPromise(tx.objectStore(META_STORE).get(record.recordingId)) ||
+    const meta = await requestToPromise<SermonRecordingMeta | undefined>(tx.objectStore(META_STORE).get(record.recordingId));
+    if (meta?.profileId !== ownerId ||
         await requestToPromise(tx.objectStore(DELETION_STORE).get(record.recordingId))) throw new Error('Recording unavailable');
+    const transcript = await requestToPromise<SermonTranscript | undefined>(tx.objectStore(TRANSCRIPT_STORE).get(record.recordingId));
+    if (!transcript || expectedTranscript.recordingId !== record.recordingId ||
+        transcript.text !== expectedTranscript.text || transcript.createdAt !== expectedTranscript.createdAt) {
+      throw new Error('Transcript changed before saving Insights');
+    }
+    signal?.throwIfAborted();
     tx.objectStore(INSIGHTS_STORE).put(record);
     await done;
   } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
-}
-
-export async function deleteSermonInsights(recordingId: string): Promise<void> {
-  const db = await openDb();
-  const tx = db.transaction(INSIGHTS_STORE, 'readwrite');
-  tx.objectStore(INSIGHTS_STORE).delete(recordingId);
-  await transactionDone(tx);
 }
 
 // One readonly IndexedDB transaction: ownership and linked text/insights are

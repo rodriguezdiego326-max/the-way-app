@@ -54,33 +54,48 @@ function isInsightsShape(value: unknown): value is SermonInsights {
     && typeof data.modelVersion === 'string';
 }
 
-export async function requestSermonInsights(input: SermonInsightsInput): Promise<SermonInsights> {
+export async function requestSermonInsights(
+  input: SermonInsightsInput,
+  ownerId: string,
+  signal: AbortSignal,
+): Promise<SermonInsights> {
   const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new SermonInsightsError(SIGN_IN_MESSAGE);
+  const session = data.session;
+  if (!session?.access_token || session.user.id !== ownerId) throw new SermonInsightsError(SIGN_IN_MESSAGE);
+  signal.throwIfAborted();
 
-  let response: Response;
+  const request = new AbortController();
+  const abort = () => request.abort();
+  const timeout = setTimeout(abort, REQUEST_TIMEOUT_MS);
+  signal.addEventListener('abort', abort, { once: true });
   try {
-    response = await fetch(`${SUPABASE_URL}/functions/v1/generate-sermon-insights`, {
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/generate-sermon-insights`, {
       method: 'POST',
       headers: {
         apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${session.access_token}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(input),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: request.signal,
     });
-  } catch {
+    if (response.status === 401) throw new SermonInsightsError(SIGN_IN_MESSAGE);
+    if (!response.ok) throw new SermonInsightsError(SERMON_INSIGHTS_FAILURE_MESSAGE);
+
+    const payload = await response.json() as { insights?: unknown } | null;
+    request.signal.throwIfAborted();
+    if (!isInsightsShape(payload?.insights)) throw new SermonInsightsError(SERMON_INSIGHTS_FAILURE_MESSAGE);
+    const current = await supabase.auth.getSession();
+    request.signal.throwIfAborted();
+    if (current.data.session?.user.id !== ownerId) throw new SermonInsightsError(SIGN_IN_MESSAGE);
+    return payload.insights;
+  } catch (error) {
+    if (error instanceof SermonInsightsError) throw error;
     throw new SermonInsightsError(SERMON_INSIGHTS_FAILURE_MESSAGE);
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener('abort', abort);
   }
-
-  if (response.status === 401) throw new SermonInsightsError(SIGN_IN_MESSAGE);
-  if (!response.ok) throw new SermonInsightsError(SERMON_INSIGHTS_FAILURE_MESSAGE);
-
-  const payload = await response.json().catch(() => null) as { insights?: unknown } | null;
-  if (!isInsightsShape(payload?.insights)) throw new SermonInsightsError(SERMON_INSIGHTS_FAILURE_MESSAGE);
-  return payload.insights;
 }
 
 export function formatSermonInsightsText(insights: SermonInsights, title: string): string {

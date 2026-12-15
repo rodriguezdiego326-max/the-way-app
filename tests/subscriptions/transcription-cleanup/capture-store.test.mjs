@@ -48,11 +48,12 @@ test('owner snapshot joins only exact owned metadata, transcripts and insights, 
  const a=await store.beginSermonCapture(owner,id(5)),b=await store.beginSermonCapture(peer,id(6));
  await store.finishSermonCapture(a,390000);await store.finishSermonCapture(b,390000);
  await store.beginSermonCapture(owner,id(7));await store.beginSermonCapture(peer,id(8));
- await store.saveSermonTranscript({recordingId:a.id,text:'owned text',createdAt:a.startedAt});
+ const transcript={recordingId:a.id,text:'owned text',createdAt:a.startedAt};
+ await store.saveSermonTranscript(transcript);
  await store.saveSermonTranscript({recordingId:b.id,text:'peer text',createdAt:b.startedAt});
  // Seed a pre-existing orphan directly, not through the guarded shipping writer.
  await new Promise((resolve,reject)=>{const r=factory.open('solapath-sermon-assistant',5);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('transcripts','readwrite');tx.objectStore('transcripts').put({recordingId:id(9),text:'unbound text',createdAt:b.startedAt});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};});
- await store.saveSermonInsights({recordingId:a.id,transcriptFingerprint:'fixture',insights:{summary:'owned summary'},createdAt:a.startedAt});
+ await store.saveSermonInsights({recordingId:a.id,transcriptFingerprint:'fixture',insights:{summary:'owned summary'},createdAt:a.startedAt},owner,transcript);
  const snapshot=await store.readOwnedSermonSnapshot(owner);
  assert.equal(snapshot.recordings.length,1);assert.equal(snapshot.recordings[0].meta.id,a.id);
  assert.equal(snapshot.recordings[0].transcript.text,'owned text');assert.equal(snapshot.recordings[0].insights.insights.summary,'owned summary');
@@ -63,19 +64,33 @@ test('owner snapshot joins only exact owned metadata, transcripts and insights, 
 test('deletion intent survives reopening, blocks late transcript/insight writes, commits exact owner and leaves peer records',async()=>{
  const factory=new IDBFactory(),store=create(factory),a=await store.beginSermonCapture(owner,id(10)),b=await store.beginSermonCapture(peer,id(11));
  await store.finishSermonCapture(a,390000);await store.finishSermonCapture(b,390000);
- await store.saveSermonTranscript({recordingId:a.id,text:'owner',createdAt:a.startedAt});
+ const transcript={recordingId:a.id,text:'owner',createdAt:a.startedAt};
+ await store.saveSermonTranscript(transcript);
  await store.saveSermonTranscript({recordingId:b.id,text:'peer',createdAt:b.startedAt});
  await assert.rejects(store.beginSermonDeletion(peer,a.id,'recording'));
  const deletion=await store.beginSermonDeletion(owner,a.id,'recording');assert.equal(deletion.remoteClosed,false);
  const reopen=create(factory);assert.equal((await reopen.listSermonDeletions(owner)).length,1);assert.equal((await reopen.listSermonDeletions(peer)).length,0);
  await assert.rejects(reopen.saveSermonTranscript({recordingId:a.id,text:'late',createdAt:a.startedAt}));
- await assert.rejects(reopen.saveSermonInsights({recordingId:a.id,transcriptFingerprint:'late',insights:{},createdAt:a.startedAt}));
+ await assert.rejects(reopen.saveSermonInsights({recordingId:a.id,transcriptFingerprint:'late',insights:{},createdAt:a.startedAt},owner,transcript));
  await assert.rejects(reopen.readOwnedSermonSnapshot(owner));
  await assert.rejects(reopen.completeSermonDeletion(deletion));
  await reopen.markSermonDeletionRemoteClosed(deletion);await reopen.completeSermonDeletion(deletion);
  assert.equal(await reopen.getSermonRecording(a.id),null);assert.equal(await reopen.getSermonTranscript(a.id),null);assert.equal((await reopen.listSermonDeletions(owner)).length,0);
  await assert.rejects(reopen.saveSermonTranscript({recordingId:a.id,text:'late',createdAt:a.startedAt}));
  assert.equal((await reopen.getSermonTranscript(b.id)).text,'peer');
+});
+
+test('saving Insights checks the current transcript and owner in the same transaction', async () => {
+  const store = create(new IDBFactory());
+  const capture = await store.beginSermonCapture(owner, id(21));
+  await store.finishSermonCapture(capture, 390000);
+  const transcript = { recordingId: capture.id, text: 'first transcript', createdAt: capture.startedAt };
+  const insights = { recordingId: capture.id, transcriptFingerprint: 'first', insights: {}, createdAt: capture.startedAt };
+  await store.saveSermonTranscript(transcript);
+  await assert.rejects(store.saveSermonInsights(insights, peer, transcript), /Recording unavailable/);
+  await store.saveSermonTranscript({ ...transcript, text: 'replacement' });
+  await assert.rejects(store.saveSermonInsights(insights, owner, transcript), /Transcript changed/);
+  assert.equal(await store.getSermonInsights(capture.id), null);
 });
 test('pending capture erasure is atomic, rejects adoption and preserves peer capture',async()=>{
  const store=create(new IDBFactory());const a=await store.beginSermonCapture(owner,id(12)),b=await store.beginSermonCapture(peer,id(13));

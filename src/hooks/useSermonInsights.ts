@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  getSermonInsights, saveSermonInsights, deleteSermonInsights, getSermonTranscript,
+  getSermonInsights, saveSermonInsights,
   type SermonInsightsRecord, type SermonRecordingMeta, type SermonTranscript,
 } from '@/lib/sermonRecordingStore';
 import {
@@ -11,68 +11,88 @@ import { useLanguage } from '@/lib/i18n';
 
 export type InsightsStage = 'reading' | 'creating' | 'finalizing';
 
-export function useSermonInsights(meta: SermonRecordingMeta | null, transcript: SermonTranscript | null) {
+interface Scope {
+  active: boolean;
+  job: AbortController | null;
+}
+
+interface View {
+  scope: Scope;
+  record: SermonInsightsRecord | null;
+  loaded: boolean;
+  stage: InsightsStage | null;
+  error: string | null;
+  consented: boolean;
+}
+
+const initialView = (scope: Scope): View => ({
+  scope, record: null, loaded: false, stage: null, error: null, consented: false,
+});
+
+export function useSermonInsights(
+  meta: SermonRecordingMeta | null,
+  transcript: SermonTranscript | null,
+  transcriptLoaded: boolean,
+) {
   const { language } = useLanguage();
-  const [record, setRecord] = useState<SermonInsightsRecord | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [stage, setStage] = useState<InsightsStage | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [consented, setConsented] = useState(false);
-  const inFlightRef = useRef(false);
   const metaId = meta?.id ?? null;
   const profileId = meta?.profileId ?? null;
-  const transcriptText = transcript?.text ?? null;
+  const scope = useMemo<Scope>(() => ({ active: false, job: null }), [metaId, profileId, transcript, transcriptLoaded, language]);
+  const [storedView, setView] = useState(() => initialView(scope));
+  const view = storedView.scope === scope ? storedView : initialView(scope);
+  const publish = useCallback((patch: Partial<Omit<View, 'scope'>>) => {
+    if (!scope.active) return;
+    setView(previous => ({ ...(previous.scope === scope ? previous : initialView(scope)), ...patch }));
+  }, [scope]);
 
   useEffect(() => {
-    if (!metaId || !profileId) return;
+    scope.active = true;
     let cancelled = false;
-    setConsented(hasSermonInsightsConsent(profileId));
-    setError(null);
-    (async () => {
-      const stored = await getSermonInsights(metaId);
-      if (!transcriptText) {
-        if (stored) await deleteSermonInsights(metaId);
-        return null;
-      }
-      const fingerprint = await transcriptFingerprint(transcriptText);
-      if (stored && (stored.transcriptFingerprint !== fingerprint || stored.language !== language)) {
-        await deleteSermonInsights(metaId);
-        return null;
-      }
-      return stored;
-    })()
-      .then((current) => { if (!cancelled) setRecord(current); })
-      .catch(() => { if (!cancelled) setRecord(null); })
-      .finally(() => { if (!cancelled) setLoaded(true); });
-    return () => { cancelled = true; };
-  }, [metaId, profileId, transcriptText, language]);
+    if (profileId) publish({ consented: hasSermonInsightsConsent(profileId) });
+    if (transcriptLoaded && metaId && profileId && transcript?.recordingId === metaId) {
+      Promise.all([getSermonInsights(metaId), transcriptFingerprint(transcript.text)])
+        .then(([stored, fingerprint]) => {
+          if (!cancelled && stored?.transcriptFingerprint === fingerprint && stored.language === language) {
+            publish({ record: stored });
+          }
+        })
+        .catch(() => { /* Saved Insights are left intact if reading fails. */ })
+        .finally(() => { if (!cancelled) publish({ loaded: true }); });
+    } else if (transcriptLoaded) {
+      publish({ loaded: true });
+    }
+    return () => {
+      cancelled = true;
+      scope.active = false;
+      scope.job?.abort();
+    };
+  }, [scope, metaId, profileId, transcript, transcriptLoaded, language, publish]);
 
   const grantConsent = useCallback(() => {
-    if (!profileId) return;
+    if (!scope.active || !profileId) return;
     grantSermonInsightsConsent(profileId);
-    setConsented(true);
-  }, [profileId]);
+    publish({ consented: true });
+  }, [profileId, scope, publish]);
 
   const generate = useCallback(async (): Promise<boolean> => {
-    if (!meta || !transcript || inFlightRef.current) return false;
-    inFlightRef.current = true;
-    setError(null);
-    setStage('reading');
+    if (!scope.active || scope.job || !view.loaded || !meta || transcript?.recordingId !== meta.id ||
+        !hasSermonInsightsConsent(meta.profileId)) return false;
+    const job = new AbortController();
+    scope.job = job;
+    publish({ error: null, stage: 'reading' });
     try {
       const fingerprint = await transcriptFingerprint(transcript.text);
-      setStage('creating');
+      if (job.signal.aborted) return false;
+      publish({ stage: 'creating' });
       const insights = await requestSermonInsights({
         transcript: transcript.text,
         title: meta.title,
         preacher: meta.preacher,
         serviceName: meta.serviceName,
         responseLanguage: language === 'es' ? 'Spanish' : 'English',
-      });
-      setStage('finalizing');
-      const current = await getSermonTranscript(meta.id);
-      if (!current || current.text !== transcript.text) {
-        throw new SermonInsightsError(SERMON_INSIGHTS_FAILURE_MESSAGE);
-      }
+      }, meta.profileId, job.signal);
+      if (job.signal.aborted) return false;
+      publish({ stage: 'finalizing' });
       const next: SermonInsightsRecord = {
         recordingId: meta.id,
         transcriptFingerprint: fingerprint,
@@ -80,28 +100,31 @@ export function useSermonInsights(meta: SermonRecordingMeta | null, transcript: 
         createdAt: new Date().toISOString(),
         language,
       };
-      await saveSermonInsights(next);
-      setRecord(next);
+      await saveSermonInsights(next, meta.profileId, transcript, job.signal);
+      if (job.signal.aborted) return false;
+      publish({ record: next });
       return true;
     } catch (cause) {
-      setError(cause instanceof SermonInsightsError ? cause.message : SERMON_INSIGHTS_FAILURE_MESSAGE);
+      if (!job.signal.aborted) {
+        publish({ error: cause instanceof SermonInsightsError ? cause.message : SERMON_INSIGHTS_FAILURE_MESSAGE });
+      }
       return false;
     } finally {
-      inFlightRef.current = false;
-      setStage(null);
+      scope.job = null;
+      publish({ stage: null });
     }
-  }, [meta, transcript, language]);
+  }, [meta, transcript, view.loaded, language, scope, publish]);
 
   return {
-    record,
-    loaded,
-    stage,
-    error,
-    isGenerating: stage !== null,
-    consented,
+    record: view.record,
+    loaded: view.loaded,
+    stage: view.stage,
+    error: view.error,
+    isGenerating: view.stage !== null,
+    consented: view.consented,
     grantConsent,
     generate,
-    clearError: () => setError(null),
+    clearError: () => publish({ error: null }),
   };
 }
 

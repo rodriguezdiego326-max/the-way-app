@@ -1,7 +1,9 @@
 name: SOLAPATH unsigned normal app qualification
 on:
   push:
-    branches: [codex/a17-normal-app-unsigned-qualification]
+    branches:
+      - codex/a17-normal-app-unsigned-qualification
+      - codex/ios-release-candidate-qualification
     paths:
       - '.github/workflows/sermon-normal-app-dual-compile.yml'
       - 'tests/sermon-app-native/**'
@@ -49,8 +51,13 @@ jobs:
           test "$(xcodebuild -version)" = "$(printf 'Xcode 26.3\nBuild version 17C529')"
           test "$(xcrun --sdk iphoneos --show-sdk-version)" = 26.2
           test "$(xcrun --sdk iphonesimulator --show-sdk-version)" = 26.2
-          test "$(git rev-parse HEAD^)" = 90811cc2e3b63151f1fa462665747f3d7b94d380
-          git diff --exit-code HEAD^ HEAD -- src plugins ios capacitor.config.ts package.json package-lock.json
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [ "$GITHUB_REF_NAME" = codex/ios-release-candidate-qualification ]; then
+            git diff --exit-code HEAD^ HEAD -- ios capacitor.config.ts package.json package-lock.json codemagic.yaml supabase
+          else
+            test "$(git rev-parse HEAD^)" = 90811cc2e3b63151f1fa462665747f3d7b94d380
+            git diff --exit-code HEAD^ HEAD -- src plugins ios capacitor.config.ts package.json package-lock.json
+          fi
           xcodebuild -version
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build the complete app with an offline backend address
