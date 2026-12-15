@@ -101,7 +101,7 @@ async function main() {
   const pin = JSON.parse(readFileSync('tests/sermon-normal-app-delivery/native-qualification.json', 'utf8'));
   const proof = JSON.parse(readFileSync(`${directory}/qualification.json`, 'utf8'));
   require(proof.status === 'CAPACITY_FALLBACK_VERIFIED' && proof.sourceCommit === pin.sourceCommit &&
-    proof.nativeRunId === pin.runId && proof.stoppedControllerId === 49613203724 &&
+    proof.nativeRunId === pin.runId && JSON.stringify(proof.stoppedControllerIds) === '[49613203724,49613895670]' &&
     proof.nativeQualificationRequiredBeforeSigning === true, 'missing_capacity_fallback_proof');
   const api = createAPI(source);
   const ownerApp = (await api('GET', `/api/v3/apps/${app}`)).data;

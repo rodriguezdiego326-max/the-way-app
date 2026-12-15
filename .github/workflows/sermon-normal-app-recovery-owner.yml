@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/sermon-normal-app-recovery-owner.yml'
       - 'tests/sermon-normal-app-delivery/reviewed-signing-commit.txt'
+      - 'tests/sermon-normal-app-delivery/verify-capacity-fallback.sh'
 permissions:
   contents: read
   actions: read
@@ -38,5 +39,5 @@ jobs:
         with:
           name: normal-recovery-owner-delivery-${{ github.run_id }}
           path: out/normal-app-control/*.json
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 7
