@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED_IOS_PROTECTION_ATTRIBUTE_UNAVAILABLE",
+  "sourceCommit": "7848eecae3c0ee3af00fdc39608eba286cf8fac1",
+  "sourceTree": "652eaaae582913c2e2c4388d4b0bb13ecaaf251d",
+  "shippingSourceCommit": "04099ba930c1328e468a86deb7fde67bd87a2d6f",
+  "screenRun": {
+    "id": 49445863220,
+    "jobId": 152206749272,
+    "attempt": 1,
+    "conclusion": "failure",
+    "artifactId": 16836511653,
+    "artifactSha256": "84ab812eacee7c7c79e9956d40b49fc0348d7633cd35c07a73d09f327d0ad223",
+    "logSha256": "13120b1183129c61309175fb3ebd7268e1d396ac255903fda4274a5ab2efefe8",
+    "xcode": "26.3",
+    "sdk": "26.2",
+    "shippingModuleHashesVerified": 17,
+    "generatedNativeSourceHashesVerified": 6
+  },
+  "artifactContents": {
+    "screen-check.json": {
+      "cases": 18,
+      "simulatorProcessRestart": true,
+      "shippingModuleHashes": {
+        "src/screens/SermonRecordingDetailScreen.tsx": "5821c3535d3738227344fd77213c547302677a0b57ba605e2fee54bd5cd410b0",
+        "src/screens/SermonTranscriptScreen.tsx": "0420d73f54e26b7dcb27f081239fb67dda87256d01a15336d62562846c09c6d7",
+        "src/hooks/useSermonTranscription.ts": "101c275d9309504fe07527ffb91445dc51c9ff0e571211da1a43df67279c352c",
+        "src/hooks/useSermonInsights.ts": "d6312e9cfc94e8d31a875206b7ad44be7c3a765dc13b0499174ff59d4c24ceb9",
+        "src/lib/sermonTranscription.ts": "7dd57f9008c331195b097ab89d24a87e20edd64e83d70bf4b7afb4b6974d870f",
+        "src/lib/sermonRecorderNative.ts": "14dd447580887452ca3aaaf9367ce0fa17b6155b7895450a3641e934070b9e7d",
+        "src/lib/sermonRecordingStore.ts": "658b0023cf3aaa567a13327f15d04e2a68cf2df3a457cba0fa9e1a3c22984296",
+        "src/lib/sermonCaptureRecovery.ts": "29a4cd8103d2a5f018c87a05193805af40aa276a8c15e306dc8f078babf413c7",
+        "src/lib/sermonDeletion.ts": "2f0c021e77cc39dc82d228152ce4c3555773085cd47d4287378845694f639591",
+        "src/lib/originalAudioExport.ts": "fa58a49ff8c1278c78577b907b157c5f7c93510624f5152d130a2af5cb3a9616",
+        "src/lib/transcriptionCleanupRetry.ts": "ccee86bca6755551e7694f2d23db0b03934ccef913865b466d9af73cc37d7076",
+        "src/lib/transcriptionTempCleanup.ts": "f0cafbb2894b80324f95912d18b0ff1851812b5623bbb85245f6044b76c97e81",
+        "src/lib/transcriptionCleanupQueue.ts": "ef236de3aba12abcd76d7861de482150415268891a91d5bc4da1f4d88be689b4",
+        "src/lib/transcriptionRecovery.ts": "f892192e7b04c0d76f6aa3ce702771352240095d43d8f13cd94a775e4a8acf67",
+        "src/lib/transcriptionRecoveryJournal.ts": "95b79317ac0bb830366127ba60a51b05d02e36258ce506203410465491a98cbe",
+        "src/components/sermon/SermonPlaybackPanel.tsx": "871c888cf47809c9ab3ce867acbda667bef2c502459f3c0d38e2b2c186298463",
+        "src/lib/i18n.tsx": "9e8ac1d4ac9d7f6d584c0296fb6124cfbdcefb5e8f54c3eb65cb608abdfcff6c"
+      },
+      "serviceBoundary": "in-process synthetic responses",
+      "nativeTransport": "intercepted URLSession upload tasks; no network",
+      "actualIndexedDB": true,
+      "nativeSourceHashes": {
+        "SermonRecorderPlugin.swift": "7590c8c6cf8a4128113050bb4b4098d717c07e209d256a99bd10e7c5100840a8",
+        "SermonTranscriptionParts.swift": "b8e9d6684ed7588e01dc349602dca04eba66a761de0dbd96cdf8dbc3d108a7f9",
+        "TranscriptionUploadRegistry.swift": "4c0acfe74e5b7c4ca79e35d02391c8ce0c7399bd52c5be6201a98428722aa322",
+        "TranscriptionCacheCleanup.swift": "72ee92328fb6d14806c746bbb860f78804ac49fc2f6559c3ddd985e2ebad006a",
+        "OriginalAudioExportCache.swift": "4e155aa283d4dbaca793afa0c99c256cd09a82b642263dd0031187497de902f1",
+        "Probe.swift": "29af8cd8296d0ecc27a43fef9879ecf935f5f2f596d3a0f6aaa195482cc66c63"
+      }
+    },
+    "simulator-result.json": {
+      "schemaVersion": 1,
+      "status": "STOPPED",
+      "sourceCommit": "7848eecae3c0ee3af00fdc39608eba286cf8fac1",
+      "buildNumber": 339,
+      "passedCases": [],
+      "completedCaseCount": 0,
+      "currentCase": "two-process recovery",
+      "failureMessage": "Original audio export unavailable [NSCocoaErrorDomain:513;root-verify;missing]",
+      "simulator": true,
+      "processRestart": null,
+      "realProviderCalls": 0,
+      "simulatedServices": true,
+      "simulatedUploadTransport": true,
+      "nativeSplitting": true,
+      "actualIndexedDB": true,
+      "completedAt": "2026-12-15T02:26:57.244Z"
+    },
+    "speech.json": [
+      {
+        "lang": "en",
+        "id": "61248115-0a13-48d4-8df6-8a72a331e200",
+        "seconds": 389.999002,
+        "size": 2314210,
+        "hash": "13f32b112e5c9f172a3d7c6f239e960715a608739be6e5f23796a407cf2edb5d",
+        "timings": {
+          "opening": 352,
+          "seam": 4.8,
+          "closing": 25
+        }
+      },
+      {
+        "lang": "es",
+        "id": "61248115-0a13-48d4-8df6-8a72a331e201",
+        "seconds": 389.999002,
+        "size": 1918706,
+        "hash": "c8e2783d42657f73cf3744156373c240f56e30d5e262be601fd0282ee583542c",
+        "timings": {
+          "opening": 352,
+          "seam": 4.8,
+          "closing": 25
+        }
+      }
+    ]
+  },
+  "finding": {
+    "stage": "root-verify",
+    "attribute": "FileAttributeKey.protectionKey",
+    "observed": "missing",
+    "setterCompletedWithoutError": true,
+    "attributeReadCompletedWithoutError": true,
+    "failureCode": "NSCocoaErrorDomain:513",
+    "interpretation": "The generated iOS simulator run fails closed at the mandatory export-directory protection verification. It has not reached backup exclusion or copy creation. The failure is not evidence of a failed setter, a typed-versus-string mismatch, or a physical-device defect.",
+    "priorCastHypothesisConfirmed": false,
+    "rootProtectionVerified": false,
+    "copyProtectionVerified": false,
+    "backupExclusionVerified": false,
+    "restartPerformed": false,
+    "screenCasesCompleted": 0
+  },
+  "offlineRun": {
+    "id": 49445863221,
+    "jobId": 152206749853,
+    "conclusion": "success",
+    "sourceCommit": "7848eecae3c0ee3af00fdc39608eba286cf8fac1",
+    "testsPassed": 1231,
+    "testsFailed": 0,
+    "rehearsalScenarios": 18,
+    "generated390SecondFixtures": 2,
+    "archiveVerifierTests": 11,
+    "typecheck": "PASS",
+    "lintErrors": 0,
+    "existingLintWarnings": 7,
+    "dependencyAuditVulnerabilities": 0,
+    "languageContract": "PASS",
+    "scriptureAssetsVerified": 134,
+    "webBuild": "PASS",
+    "logSha256": "8353a34c9d9a695d4dde4144b1a768dfd5157a19a13a296d0eaa8e160d6ab344"
+  },
+  "unchangedShippingNativeChecks": {
+    "sourceCommit": "04099ba930c1328e468a86deb7fde67bd87a2d6f",
+    "runId": 49444656448,
+    "jobId": 152202559552,
+    "conclusion": "success",
+    "logSha256": "a798b80742ac075fb5a216cd3f77ed1c08cc234b95962e836720fdc216d5a219",
+    "concurrentUploadRaces": 200,
+    "actualOriginalAudioCopyAndIsolation": "PASS",
+    "unsignedPluginCompilationArchitectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "protectionLogicOnMac": "String/NSString predicate regression only; iOS protection operations excluded by os(iOS) compile condition"
+  },
+  "browserReceipt": {
+    "schemaVersion": 1,
+    "status": "PASS",
+    "sourceCommit": "04099ba930c1328e468a86deb7fde67bd87a2d6f",
+    "browser": "158.0.8127.0",
+    "platform": "Linux Chromium",
+    "passedCases": [
+      "en: real owner-only JSON download",
+      "en: real IndexedDB survives page reload",
+      "en: invalid text blocks partial file and explicit retry succeeds",
+      "en: navigation cancels pending export",
+      "en: account_switch cancels pending export",
+      "en: signout cancels pending export",
+      "en: peer deletion does not block owner export or remove peer metadata",
+      "en: own unfinished deletion blocks export after reload and preserves saved text",
+      "es: real owner-only JSON download",
+      "es: real IndexedDB survives page reload",
+      "es: invalid text blocks partial file and explicit retry succeeds",
+      "es: navigation cancels pending export",
+      "es: account_switch cancels pending export",
+      "es: signout cancels pending export",
+      "es: peer deletion does not block owner export or remove peer metadata",
+      "es: own unfinished deletion blocks export after reload and preserves saved text"
+    ],
+    "databaseVersion": 5,
+    "actualIndexedDB": true,
+    "actualBrowserDownloads": true,
+    "syntheticAuth": true,
+    "realProviderCalls": 0,
+    "nativeShareQualified": false,
+    "iosQualified": false,
+    "physicalDeviceQualified": false,
+    "shippingModuleHashes": {
+      "src/screens/PrivacyCenterScreen.tsx": "c5ed0dc2f9acdf0796b6f063a69e994f26a32d49c96b84e5b9433f87fed05b8a",
+      "src/lib/deviceSermonExport.ts": "a57bc6e5edddbc834ffe38fbcbfaa1d7586018f361cd4ac269f5732a04d137f4",
+      "src/lib/sermonRecordingStore.ts": "658b0023cf3aaa567a13327f15d04e2a68cf2df3a457cba0fa9e1a3c22984296",
+      "src/lib/dataExportFile.ts": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+    }
+  },
+  "previousFailureReceipts": [
+    {
+      "sourceCommit": "cf078dc5f22aa7a6e374ec248e5d3f462752cb26",
+      "runId": 49442081463,
+      "artifactId": 16835341352,
+      "artifactSha256": "ae5a9be85f87865d88c77ff9c707eef7a9b8d339f2f4648d2657d5b9466084af"
+    },
+    {
+      "sourceCommit": "04099ba930c1328e468a86deb7fde67bd87a2d6f",
+      "runId": 49444656396,
+      "artifactId": 16834599462,
+      "artifactSha256": "d60224ecb397d4cd627b0846b4ffec8c2a6921bdba69f4940f4fa9563d5ff1dc"
+    }
+  ],
+  "decision": "Keep strict protection and backup checks, preserve failed native qualification and stop repeated simulator launches for this same known gate. Do not sign, upload or label ready. Further qualification requires a reviewed hardware-capable path; no such run was performed by this continuation.",
+  "limits": {
+    "simulatedServices": true,
+    "simulatedUploadTransport": true,
+    "realProviderCalls": 0,
+    "microphoneAccess": false,
+    "signedOrInstallableBuild": false,
+    "simulatorBuildNumberIsPlaceholder": 339,
+    "physicalDeviceQualified": false,
+    "nativeOSShareQualified": false,
+    "lockedDeviceQualified": false,
+    "installedBaseline": 341,
+    "productionChanged": false,
+    "releaseReady": false
+  }
+}
