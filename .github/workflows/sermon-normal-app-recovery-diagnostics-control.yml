@@ -25,7 +25,7 @@ jobs:
           const app = '6a873baf8b77c8db0eea5054';
           const team = '6a873b6283f29eaf6ae84119';
           const branch = 'codex/a17-normal-app-recovery-diagnostics';
-          const source = 'd6c031e716074d0597694e04e7a26a01e94db17a';
+          const source = 'b4056e7638e2bc5224f8468ac9cb5cdc24fe9595';
           const workflow = 'solapath-normal-recovery-simulator-diagnostics';
           const token = process.env.CODEMAGIC_API_TOKEN;
           const terminal = new Set(['finished', 'failed', 'canceled', 'timeout', 'skipped']);
@@ -61,8 +61,13 @@ jobs:
                'git@github.com:rodriguezdiego326-max/the-way-app.git'].includes(application.repository?.url), 'Unexpected Codemagic app');
             const inventory = await codemagic('/api/v3/teams/' + team + '/builds?' +
               new URLSearchParams({ app_id: app, branch, workflow_id: workflow, page_size: '100' }));
-            assert.ok(Array.isArray(inventory.data) && !inventory.cursor && inventory.data.length === 0,
-              'The unsigned workflow inventory must be empty before launch');
+            assert.ok(Array.isArray(inventory.data) && !inventory.cursor && inventory.data.length === 1 &&
+              inventory.data[0].id === '6b218c8150f74aa39577917f', 'Unexpected unsigned build inventory');
+            const oldBuild = (await codemagic('/api/v3/builds/6b218c8150f74aa39577917f')).data;
+            assert.ok(oldBuild?.id === '6b218c8150f74aa39577917f' && oldBuild.app_id === app &&
+              oldBuild.workflow?.id === workflow && oldBuild.branch === branch &&
+              oldBuild.commit?.hash === 'd6c031e716074d0597694e04e7a26a01e94db17a' && oldBuild.status === 'failed',
+              'Prior unsigned run must be the verified terminal failure');
             const payload = { branch, workflow_id: workflow, labels: ['unsigned-recovery-diagnostics'], ssh_access_enabled: false };
             console.log(JSON.stringify({ status: 'DIAGNOSTIC_LAUNCH_REQUESTED_ONCE', source }));
             const { data } = await codemagic('/api/v3/apps/' + app + '/builds', payload);
@@ -92,7 +97,22 @@ jobs:
                 previous = build.status;
               }
               if (finished) {
-                assert.equal(build.status, 'finished', 'Inspect the exact diagnostic build log');
+                if (build.status === 'failed') {
+                const actions = (await codemagic(base + '/actions?page_size=100')).data;
+                for (const action of actions ?? []) {
+                  if (action.type !== 'script' || !action.finished_at || !/^[a-zA-Z0-9_-]+$/.test(action.id)) continue;
+                  const log = (await codemagic(base + '/actions/' + action.id + '/log?max_bytes=65536')).data;
+                  for (const line of log?.state === 'available' ? log.text.split('\n') : []) {
+                    if (line.startsWith('{"status": "NORMAL_RECOVERY_SIMULATOR_STARTUP"')) {
+                      const report = JSON.parse(line);
+                      assert.ok(Array.isArray(report.stages) && report.stages.length <= 48 &&
+                        report.stages.every(stage => typeof stage === 'string' && /^[a-z-]{3,40}$/.test(stage)));
+                      console.log(JSON.stringify({ status: report.status, id, source, stages: report.stages }));
+                    }
+                  }
+                }
+              }
+              assert.equal(build.status, 'finished', 'Inspect the exact diagnostic build log');
                 return;
               }
               await delay(15000);
