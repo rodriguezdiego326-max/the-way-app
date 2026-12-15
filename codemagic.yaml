@@ -850,3 +850,29 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  # Manual, isolated read-only Apple registration lookup. No signing or publishing.
+  solapath-a17-hardware-fixture-inventory:
+    name: SOLAPATH — Isolated hardware fixture registration lookup (read only)
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    inputs:
+      reviewed_commit:
+        description: Full reviewed inventory Git commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      vars:
+        FIXTURE_INVENTORY_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Check only exact fixture registrations
+        script: |
+          set +x
+          set -eu
+          test "$CM_BRANCH" = "codex/a17-hardware-fixture-inventory"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test "$CM_COMMIT" = "$FIXTURE_INVENTORY_COMMIT"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          python3 -I scripts/a17-hardware-fixture-inventory.py
+

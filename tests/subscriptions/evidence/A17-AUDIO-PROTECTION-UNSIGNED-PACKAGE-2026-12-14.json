@@ -1,0 +1,18 @@
+{
+  "sourceCommit": "d9ac00786557419058e7cac9f4346f42db64bd51",
+  "bundleId": "org.solapath.fixture.audioprotection",
+  "shippingCacheSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+  "fixtureSha256": "eddbd0eb477ae3a0dcee0172ab375661f1941d4152510fe73a36f6287d47ed17",
+  "generatedHarnessSha256": "0da9fd65dae0847fa561d86a7ccfc4192cc6bbf38d045885b15a7870545f8685",
+  "projectSha256": "e587314ee8526d6962e1df450e894357a214fb1bc018cb77389b5a0ab83bd720",
+  "productInfoSha256": "0b2e3a4d396e7826f3f46a6794ae0d85e28312d012a28b155249f1a7f52e285f",
+  "executableSha256": "0044caa0ab869a974d1fd4b93a4b70fc00aeea5b6b925bd528b77611a080f13b",
+  "compiledAssetsSha256": "9cf618f5d5d4146a5fb19b91d9944b146741ab04c7215bac9a2e5677b04d27cc",
+  "architecture": "arm64",
+  "unsignedApplicationPackageVerified": true,
+  "physicalQualification": false,
+  "lockEnforcementVerified": false,
+  "shareVerified": false,
+  "releaseReady": false,
+  "realProviderCalls": 0
+}
