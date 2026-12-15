@@ -930,12 +930,14 @@ workflows:
         script: |
           set -euo pipefail
           set +x
-          test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-list-trace
+          test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-file-inspection
           test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
           test "${CM_COMMIT:-}" = "$(git rev-parse HEAD)"
           test "$NORMAL_RECOVERY_COMMIT" = "$(git rev-parse HEAD)"
-          test "$(git rev-parse HEAD^)" = e33f2b81d0f74a2e43525c7360cc26f91735c13f
-          git diff --exit-code HEAD^ HEAD -- src ios plugins package.json package-lock.json tests/sermon-normal-app-delivery
+          test "$(git rev-parse HEAD^)" = 42385e4cfee10e22cc232d2581113b6e6800006c
+          git diff --exit-code HEAD^ HEAD -- src ios plugins package.json package-lock.json tests/sermon-normal-app-delivery \
+            ':(exclude)plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonRecorderPlugin.swift'
+          test "$(git diff --name-only HEAD^ HEAD -- plugins)" = plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonRecorderPlugin.swift
           bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
           npm ci --ignore-scripts --no-audit --no-fund
           node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs tests/sermon-normal-app-device/app-navigation.test.mjs

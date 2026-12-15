@@ -7,6 +7,7 @@ const completedId = '50000000-0000-4000-8000-000000000004';
 const interruptedId = '50000000-0000-4000-8000-000000000005';
 const recordingTitle = 'Generated Sermon';
 const transcript = 'Local generated transcript for the SOLAPATH recovery check.';
+const generatedDurationMs = 390_000;
 const metadataKey = 'solapath-normal-app-first-process';
 const bridge = registerPlugin('SermonRecorder');
 const note = stage => globalThis.__solapathRecoveryNote?.(stage);
@@ -37,7 +38,7 @@ async function initialize() {
   } else {
     if (!existing.some(row => row.id === completedId)) {
       const intent = pending.find(row => row.id === completedId) ?? await beginSermonCapture(owner, completedId);
-      await finishSermonCapture(intent, 390000);
+      await finishSermonCapture(intent, generatedDurationMs);
     }
     await updateSermonRecordingDetails(completedId, { title: recordingTitle, preacher: null, serviceName: null });
     await saveSermonTranscript({ recordingId: completedId, text: transcript, createdAt: new Date().toISOString() });
@@ -134,10 +135,10 @@ async function runSimulatorRehearsal(relaunch) {
     await openAssistant();
     if (relaunch) {
       await click('adopt-recording', 'Recover recording');
-      if (!(await listSermonRecordings(owner)).some(row => row.id === interruptedId)) {
-        await waitFor(() => pick('Close') || document.querySelector('#root button[aria-label="Close"]'), 'Recovered detail');
-        if (!(await listSermonRecordings(owner)).some(row => row.id === interruptedId)) throw Error('Capture adoption');
-      }
+      await waitFor(() => pick('Close') || document.querySelector('#root button[aria-label="Close"]'), 'Recovered detail');
+      const recovered = (await listSermonRecordings(owner)).find(row => row.id === interruptedId);
+      if (!recovered) throw Error('Capture adoption');
+      if (Math.abs(recovered.durationMs - generatedDurationMs) >= 2_000) throw Error('Capture duration');
       note('adoption-verified');
       await bridge.probe({ command: 'simulatorReport', stage: 'passed', detail: 'normal_routes_transcript_reopen_and_capture_adoption' });
     } else {
