@@ -880,3 +880,33 @@ workflows:
           node -e 'const fs=require("fs"); const p="out/integrated-physical-signing-evidence/"; for(const f of ["signed.json","delivery.json"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync(p+f,"utf8"))))'
     artifacts:
       - out/integrated-physical-signing-evidence/*.json
+
+  solapath-normal-recovery-owner:
+    name: SOLAPATH — Normal app recovery owner-only staging update
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed normal-app signing commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      xcode: "26.3"
+      node: "24"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath.staging
+      vars:
+        NORMAL_RECOVERY_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Rehearse, sign and deliver one isolated staging build
+        script: |
+          bash tests/sermon-normal-app-delivery/sign-and-deliver.sh
+      - name: Emit sanitized delivery evidence
+        script: |
+          set +x
+          set -eu
+          node -e 'const fs = require("node:fs"); for (const name of ["signed", "delivery"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync("out/normal-app-delivery/" + name + ".json", "utf8"))))'
+    artifacts:
+      - out/normal-app-delivery/*.json
