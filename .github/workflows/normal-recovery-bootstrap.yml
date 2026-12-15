@@ -1,0 +1,36 @@
+name: SOLAPATH unsigned normal-app startup diagnosis
+on:
+  push:
+    branches: [codex/a17-normal-app-bootstrap-control]
+    paths:
+      - '.github/normal-recovery-bootstrap-request.json'
+      - '.github/workflows/normal-recovery-bootstrap.yml'
+permissions:
+  contents: read
+concurrency:
+  group: solapath-normal-recovery-bootstrap
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 48
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check duplicate-launch and terminal-predecessor guards
+        run: node --test tests/sermon-normal-app-device/controller.test.mjs
+      - name: Follow one unsigned Mac mini M2 diagnosis
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/sermon-normal-app-device/controller.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: normal-recovery-bootstrap-${{ github.run_id }}
+          path: out/normal-bootstrap-control/*.json
+          if-no-files-found: error
+          retention-days: 7
