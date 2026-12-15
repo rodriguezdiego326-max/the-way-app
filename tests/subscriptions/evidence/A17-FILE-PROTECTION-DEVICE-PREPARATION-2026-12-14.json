@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "dateCentral": "2026-12-14",
+  "scope": "Offline generated-audio file-protection diagnostic preparation; not release or physical qualification",
+  "source": {
+    "repository": "rodriguezdiego326-max/the-way-app",
+    "branch": "codex/a17-file-protection-device",
+    "commit": "5af0f3d6de4e7199873d7159c90c09c4b9886afd",
+    "tree": "d42d7d0001a44793722ec121a38395d13aac75b2",
+    "parent": "ce2a65961284311c1fc9547d35567dbcd589e144",
+    "shippingSourceSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+    "shippingApplicationUnchangedFrom": "7848eecae3c0ee3af00fdc39608eba286cf8fac1"
+  },
+  "qualifiedRun": {
+    "id": 49451201452,
+    "job": 152224838045,
+    "attempt": 1,
+    "status": "completed",
+    "conclusion": "success",
+    "url": "https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49451201452",
+    "xcode": "26.3",
+    "xcodeBuild": "17C529",
+    "simulatorRuntime": "iOS 26.2",
+    "unsignedDeviceCompile": true,
+    "unsignedSimulatorCompile": true,
+    "deviceAndSimulatorBundleVerification": true,
+    "swiftEvidenceBoundaryChecks": 40,
+    "receiptVerifierTests": 15,
+    "domSequencingChecks": 8,
+    "domScope": "jsdom with synthetic native bridge; not Chromium or physical UI",
+    "actualSimulatorResult": "DEVICE_REQUIRED",
+    "normalAppQualification": false,
+    "physicalQualification": false,
+    "releaseReady": false
+  },
+  "artifact": {
+    "id": 16839721238,
+    "archiveSha256": "7c554706183d09890bbb1ea2943d8d42696863db949503517e552fc3b82cd33e",
+    "bytes": 1588,
+    "archiveDigestIndependentlyVerified": true,
+    "files": {
+      "provenance.json": {
+        "sha256": "41f2982d17a9bc65b3f6468f9925fe722ede25f4af56f234b1a67dc168ab3c32",
+        "bytes": 1589
+      },
+      "simulator-result.json": {
+        "sha256": "93e29cd88db7481e5da6dbfaeb78dde6531c4460714d44c532c6b0270dad89df",
+        "bytes": 821
+      }
+    },
+    "nativeSourceHashesIndependentlyMatched": 4,
+    "webSourceHashesIndependentlyMatched": [
+      "index.html",
+      "screen.css",
+      "main.js"
+    ],
+    "fixtureManifestReconstructedAndMatched": true,
+    "audioHashBindingsMatched": true,
+    "audioFilesPublishedInArtifact": false
+  },
+  "jobLogSha256": "a3339eac3380cb5540590852e9186e421e45396b728c80049a6d196332ab382f",
+  "provenance": {
+    "schemaVersion": 1,
+    "sourceCommit": "5af0f3d6de4e7199873d7159c90c09c4b9886afd",
+    "shippingSourceSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+    "nativeSources": {
+      "Evidence.swift": "b8318b0558aa9d2938c95ecce0fab69a2ea95c76d55cda6711e313eeefa51e75",
+      "OriginalAudioExportCache.swift": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+      "Probe.swift": "7cbee98c8025a7f8ae76871f08da5ad71bbd45701081516c5c541fa0aed26ba3",
+      "ProbeIdentity.swift": "b69c91318ac1d2dd9beedea81c0965a1d56938d05af20f8ca7785ad66a81740a"
+    },
+    "fixtures": [
+      {
+        "lang": "en",
+        "seconds": 389.998957,
+        "size": 2314428,
+        "hash": "561682f53c4ad35f8274d306459e1762937d00d236e94a643656949601a97ddd"
+      },
+      {
+        "lang": "es",
+        "seconds": 389.999002,
+        "size": 1918706,
+        "hash": "cfd08c789447d770206bab69403c73509969e2f1df64c4240bce5a9566f4bf31"
+      }
+    ],
+    "resourceSha256": {
+      "fixtures.json": "37d5f30d621e0dcf2f925a5d5e6f752deacc9622a8a964bce2d9e798c7eb6fcc",
+      "index.html": "5a0e2ee596543093073ef3ced5fc0999434dcdeb5fb1b10ed85dea18126eea6c",
+      "main.js": "527fde21f837bf2c443c68db3af590c937894cfc2ba68397cade2f63eba74251",
+      "sample-en.m4a": "561682f53c4ad35f8274d306459e1762937d00d236e94a643656949601a97ddd",
+      "sample-es.m4a": "cfd08c789447d770206bab69403c73509969e2f1df64c4240bce5a9566f4bf31",
+      "screen.css": "7bcab097375d1912d2ee44c72a1c26378e420bc7703fff4bfe74dc8d875c2a2b"
+    },
+    "diagnosticOnly": true,
+    "deviceQualified": false,
+    "releaseReady": false,
+    "realProviderCalls": 0
+  },
+  "simulatorReceipt": {
+    "buildNumber": 1,
+    "checks": {},
+    "deviceQualified": false,
+    "failure": "simulator_missing_protection_attribute",
+    "firstPid": 17883,
+    "firstProcess": "c2156ff1-cfe9-4e98-84da-846dffe7fb44",
+    "fixtures": [
+      {
+        "lang": "en",
+        "seconds": 389.998957,
+        "sha256": "561682f53c4ad35f8274d306459e1762937d00d236e94a643656949601a97ddd",
+        "size": 2314428
+      },
+      {
+        "lang": "es",
+        "seconds": 389.999002,
+        "sha256": "cfd08c789447d770206bab69403c73509969e2f1df64c4240bce5a9566f4bf31",
+        "size": 1918706
+      }
+    ],
+    "lockArmed": false,
+    "realProviderCalls": 0,
+    "releaseReady": false,
+    "run": "7287d7c7-dab5-4724-85cd-d079b0b58b05",
+    "schemaVersion": 1,
+    "shareCancelledCount": 0,
+    "shippingSourceSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+    "simulator": true,
+    "sourceCommit": "5af0f3d6de4e7199873d7159c90c09c4b9886afd",
+    "stage": "deviceRequired",
+    "status": "DEVICE_REQUIRED"
+  },
+  "priorAttempts": [
+    {
+      "commit": "41c09c05856b0d286dd5d6134c45c814a1a0f070",
+      "run": 49450096427,
+      "job": 152221121163,
+      "conclusion": "cancelled",
+      "cancelledWhileQueued": true,
+      "reason": "Local ESM startup defect found before execution"
+    },
+    {
+      "commit": "ce2a65961284311c1fc9547d35567dbcd589e144",
+      "run": 49450735485,
+      "job": 152223251450,
+      "conclusion": "failure",
+      "reason": "CAPBridgedPlugin conformance: inferred optional CAPPluginMethod elements",
+      "correction": "Explicit contextual type [CAPPluginMethod] for four methods",
+      "artifact": 16838351127,
+      "jobLogSha256": "f216adb3059f85680a49366de0ccdc7ccae723fe8d4ae8de05c45a24cb185bd5"
+    }
+  ],
+  "relatedStandaloneFixture": {
+    "commit": "0da3efa8f491f543ff5a669b4fbce83ed2a7b5b7",
+    "tree": "f95ae8274e301d3c142225933159058aba18bc25",
+    "run": 49448577267,
+    "job": 152216039372,
+    "conclusion": "success",
+    "tests": 6,
+    "artifact": 16837815437,
+    "archiveSha256": "8b5e6d932d0a5a4f8b83ae39542d2a1e04390fc78bbd85fd4774829f8324fd34",
+    "receipt": {
+      "schemaVersion": 1,
+      "sourceCommit": "0da3efa8f491f543ff5a669b4fbce83ed2a7b5b7",
+      "shippingCacheSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+      "fixtureSha256": "a208bd49d4f886e0612da496f8fcc2c284d09585f6a305caad2f0fa71ac69fa3",
+      "generatedHarnessSha256": "797beac1ca5736a2f3e3c9050ef4f48ae98455aa5ae5eb0c1722a25fb4257da0",
+      "executableSha256": "bcaa93d4e7636ba6d585f3b49f36ee7101579475f7df00bf023f599402b62145",
+      "architecture": "arm64-apple-ios17.0",
+      "unsignedDeviceCompile": true,
+      "physicalQualification": false,
+      "lockEnforcementVerified": false,
+      "shareVerified": false,
+      "releaseReady": false,
+      "realProviderCalls": 0
+    },
+    "relationship": "Separate three-second standalone fixture with a different bundle; preserved, not replaced"
+  },
+  "limitations": [
+    "Simulator has missing file-protection attribute; strict shipping cache refuses before positive hardware checks. This expected negative control does not fix or qualify normal-app protection.",
+    "All 20 physical observations, real lock enforcement, interrupted-process cleanup and OS share callback remain unobserved on iPhone for this candidate.",
+    "A completed UIKit callback would establish OS handoff only, not independently verified destination bytes or the shipping Capacitor Share route.",
+    "The unsigned diagnostic uses the existing staging bundle and build placeholder 1. It must not substitute for the separately approved org.solapath.fixture.audioprotection fixture or replace installed Build 341.",
+    "Latest checkpoint separately records isolated fixture packaging and read-only Apple inventory; separate app registration remains its recorded stop. No registration, group creation or signing performed here.",
+    "No runtime instrumentation replacement was committed or launched; exact 5af0f3 run completed successfully and was not cancelled.",
+    "Independent account-erasure and active-capture changes remain separate; no combined-app qualification or shipping integration performed."
+  ],
+  "boundaries": {
+    "installedBaseline": 341,
+    "newInstallableBuild": null,
+    "realProviderCalls": 0,
+    "signingRequests": 0,
+    "appleUploads": 0,
+    "newStagingWindow": false,
+    "productionChanges": false,
+    "backendDeployments": false,
+    "retentionChanges": false,
+    "newTesters": false,
+    "realAccountOrRecordingDeletion": false,
+    "providerCapUsd": 1,
+    "priorConservativeProviderEstimateUsd": 0.117,
+    "actualBillingVerified": false
+  }
+}
