@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { build } from 'vite';
 
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -50,9 +50,21 @@ await build({
   plugins: [{
     name: 'isolated-normal-app-recovery',
     enforce: 'pre',
-    resolveId(id) {
-      if (id === '@/lib/supabase' || id === '@supabase/supabase-js') return resolve(directory, 'services.mjs');
+    resolveId(id, importer) {
+      // Vite's alias plugin can resolve @/ before this pre-plugin runs.
+      if (id.startsWith('.') && importer) id = resolve(dirname(importer), id);
+      if (['@/lib/supabase', resolve('src/lib/supabase'), resolve('src/lib/supabase.ts'), '@supabase/supabase-js'].includes(id)) return resolve(directory, 'services.mjs');
+      if (['@/lib/secureStorage', resolve('src/lib/secureStorage'), resolve('src/lib/secureStorage.ts')].includes(id)) return resolve(directory, 'credential-storage.mjs');
       if (id === '/normal-app-recovery-entry.mjs') return resolve(directory, 'entry.mjs');
+    },
+    generateBundle() {
+      const modules = [...this.getModuleIds()];
+      assert.ok(modules.includes(resolve(directory, 'credential-storage.mjs')), 'Missing refusing credential boundary');
+      assert.ok(modules.includes(resolve(directory, 'services.mjs')), 'Missing synthetic service boundary');
+      const unexpected = modules.filter(id => id.includes('/@aparajita/capacitor-secure-storage/') ||
+        id.includes('/@supabase/') || id === resolve('src/lib/secureStorage.ts') ||
+        id === resolve('src/lib/supabase.ts'));
+      assert.deepEqual(unexpected, [], 'Production credential or backend dependency entered the isolated recovery app');
     },
     transform(code, id) {
       if (id.endsWith('/src/lib/nativeInit.ts')) {
