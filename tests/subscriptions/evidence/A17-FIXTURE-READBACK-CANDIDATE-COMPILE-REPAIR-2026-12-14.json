@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "status": "UNSIGNED_CANDIDATE_COMPILE_STOPPED_BEFORE_IPHONEOS",
+  "dateCentral": "2026-12-14",
+  "sourceCommit": "f784e6323f7417cab28829ecf337e4ba9138ae1d",
+  "sourceTree": "3b5e326b09285d128ec10f69c44d6c9e9bad6ffd",
+  "githubRun": 49472704012,
+  "githubJob": 152296766103,
+  "conclusion": "failure",
+  "logSha256": "1e3abbd6094e153d2640a03850621867c8a928462c2d7d98acc5a6216dc7957e",
+  "pythonTestsPassed": 32,
+  "swiftCompileError": "expected declaration at line 75; original missing(error:) function declaration omitted in candidate insertion, cascading extraneous brace and scope errors",
+  "appleUpload": false,
+  "physicalQualification": false,
+  "rootProtectionPolicyChangedByRepair": false,
+  "repair": "restore exact original missing(error:) function header; update byte pin, add regression verifying original helper unchanged; do not alter protection logic or assertions"
+}

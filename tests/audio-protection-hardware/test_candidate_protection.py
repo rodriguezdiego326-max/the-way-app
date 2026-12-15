@@ -44,3 +44,9 @@ class CandidateChecks(unittest.TestCase):
                 with self.assertRaises(AssertionError):v.verify(app,{**m,**change})
             binary.write_bytes(bytes(2048))
             with self.assertRaises(AssertionError):v.verify(app,m)
+
+    def test_existing_missing_error_helper_preserved(self):
+        original=(BASE.parents[1]/"plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/OriginalAudioExportCache.swift").read_text()
+        expected=original[original.index("    private func missing(_ error: Error) -> Bool {"):original.index("    private func valid(_ token: String) -> Bool {")]
+        actual=(BASE/"OriginalAudioExportCacheCandidate.swift").read_text()
+        self.assertEqual(actual.count(expected),1)

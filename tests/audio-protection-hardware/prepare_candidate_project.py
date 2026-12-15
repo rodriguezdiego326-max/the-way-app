@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 import json,sys
 import prepare_project as p
-CANDIDATE_SHA="c60f113dbfa8a20d5000d9df894d14f3b68e7be1c1de647a581f651a5ef7199f"
+CANDIDATE_SHA="f7096f3496cdad230acd994a0345801195e54f38378da0da41f75376104fe0f3"
 HARNESS_SHA="ec5b4984d2b992f4f80b0e64de7f07da039a76f357b473b6240475bedaadb87c"
 ORIGINAL_SHA=p.CACHE_SHA
 

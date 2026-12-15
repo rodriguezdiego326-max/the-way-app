@@ -70,7 +70,7 @@ final class OriginalAudioExportCache {
     }
     #endif
 
-
+    private func missing(_ error: Error) -> Bool {
         let e = error as NSError
         return e.domain == NSCocoaErrorDomain &&
             [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(e.code)
