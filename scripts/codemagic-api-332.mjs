@@ -5,11 +5,11 @@ import {pathToFileURL} from 'node:url';
 
 export const APP='6a873baf8b77c8db0eea5054';
 export const REPOSITORY='rodriguezdiego326-max/the-way-app';
-export const BRANCH='codex/staging-338-transfer';
+export const BRANCH='codex/staging-341-transfer';
 export const CONTROL_BRANCH='codex/codemagic-api-332';
-export const COMMIT='2646b8d9cdff0c78f0fbb81d025cf3340e1245ea';
-export const IPA='7a44775cfa4cc543a317eb90f2956d19b1d5b5b82fc21eca942d0b0424ab1e09';
-export const WORKFLOWS={inspect:'solapath-staging-338-inspection',deliver:'solapath-staging-338-owner-delivery'};
+export const COMMIT='4caed139fa23d03a26c888f3e6346067485e7e7c';
+export const IPA='9177f7b61ed6e5568408a91939d4d99866ab35cb28a8e4660b4e4bdde7c7841e';
+export const WORKFLOWS={inspect:'solapath-staging-341-inspection',deliver:'solapath-staging-341-owner-delivery'};
 // API v3 server from https://codemagic.io/api/v3/schema/openapi.json.
 const ORIGIN='https://codemagic.io',OUT='out/codemagic-api-332',REQUEST='.github/codemagic-332-request.json';
 const COMPLETE=new Set(['finished','failed','canceled','timeout','skipped']);
@@ -31,7 +31,7 @@ export function startPayload(operation,requestId){
  validateRequest({schemaVersion:1,operation,requestId});
  check(Object.hasOwn(WORKFLOWS,operation),'offline_request_has_no_build');
  return {workflow_id:WORKFLOWS[operation],branch:BRANCH,inputs:{reviewed_commit:COMMIT},
-  labels:['solapath-owner-338',requestId+'-'+operation],ssh_access_enabled:false};
+  labels:['solapath-owner-341',requestId+'-'+operation],ssh_access_enabled:false};
 }
 export function validateApp(app){
  check(app?.id===APP&&HEX.test(app.team_id)&&app.archived===false&&
@@ -49,7 +49,7 @@ export function validateBuild(build,operation,id){
  return build;
 }
 export function validateChallenge(c){
- check(c&&Object.keys(c).sort().join(',')==='build,commit,ipa,pub'&&c.commit===COMMIT&&c.build===338&&
+ check(c&&Object.keys(c).sort().join(',')==='build,commit,ipa,pub'&&c.commit===COMMIT&&c.build===341&&
   c.ipa===IPA&&/^[A-Za-z0-9_-]{563}$/.test(c.pub),'invalid_owner_challenge');
  return c;
 }
@@ -62,23 +62,23 @@ export function extractEvidence(text){
   if(!line.startsWith('{'))continue;
   let r;try{r=JSON.parse(line)}catch{continue}
   if(r.status==='READ_ONLY_OWNER_INVENTORY_VERIFIED'){
-   check(r.deliveryCommit===COMMIT&&r.sourceCommit==='4fd563679a65c2b5637dbf7cc9441f53d4600197'&&
+   check(r.deliveryCommit===COMMIT&&r.sourceCommit==='dcce1576e98d285108e8fa50bd764635408c8636'&&
     r.appleUploads===0&&r.mutations===0,'invalid_inspection_receipt');
    evidence.inspection={status:r.status,deliveryCommit:r.deliveryCommit,sourceCommit:r.sourceCommit,
     targetBuildPresent:r.targetBuildPresent,target:r.target,appleUploads:0,mutations:0,checkedAt:r.checkedAt};
   }
   if(r.status==='OWNER_ONLY_TESTFLIGHT_DELIVERED'){
-   check(r.deliveryCommit===COMMIT&&r.buildNumber===338&&r.ipaSha256===IPA&&r.processingState==='VALID'&&
+   check(r.deliveryCommit===COMMIT&&r.buildNumber===341&&r.ipaSha256===IPA&&r.processingState==='VALID'&&
     r.internalBuildState==='IN_BETA_TESTING'&&r.buildAudienceType==='INTERNAL_ONLY'&&r.appleUploads===1&&
     r.individualTesters===0&&r.audience?.testerCount===1&&r.audience?.internalOnly===true&&
     r.audience?.automaticDistribution===false,'invalid_delivery_receipt');
-   evidence.delivery={status:r.status,buildNumber:338,buildId:r.buildId,deliveryCommit:COMMIT,
+   evidence.delivery={status:r.status,buildNumber:341,buildId:r.buildId,deliveryCommit:COMMIT,
     sourceCommit:r.sourceCommit,ipaSha256:IPA,processingState:r.processingState,internalBuildState:r.internalBuildState,
     buildAudienceType:r.buildAudienceType,testerCount:1,individualTesters:0,appleUploads:1,completedAt:r.completedAt};
   }
-  if(r.status==='STAGING_338_DELIVERY_STOPPED'){
-   check(r.buildNumber===338&&/^[a-z_]+(?:_\d{3})?$/.test(r.reason)&&/^[a-z_]+$/.test(r.stage),'invalid_failure_receipt');
-   evidence.failure={status:r.status,buildNumber:338,reason:r.reason,stage:r.stage};
+  if(r.status==='STAGING_341_DELIVERY_STOPPED'){
+   check(r.buildNumber===341&&/^[a-z_]+(?:_\d{3})?$/.test(r.reason)&&/^[a-z_]+$/.test(r.stage),'invalid_failure_receipt');
+   evidence.failure={status:r.status,buildNumber:341,reason:r.reason,stage:r.stage};
   }
  }
  return evidence;
@@ -209,3 +209,4 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   save('failure',result);emit(result);process.exitCode=1;
  });
 }
+

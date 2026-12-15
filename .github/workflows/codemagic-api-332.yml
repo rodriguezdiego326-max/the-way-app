@@ -53,3 +53,4 @@ jobs:
           path: out/codemagic-api-332/*.json
           if-no-files-found: ignore
           retention-days: 14
+

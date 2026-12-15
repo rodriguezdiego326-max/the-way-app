@@ -27,7 +27,7 @@ test('the real CLI entry point executes and fails when a live request has no tok
  }finally{rmSync(directory,{recursive:true,force:true})}
 });
 test('only the fixed app, branch, workflow and reviewed commit can be launched',()=>{
- const p=startPayload('deliver','build-338-test-request');
+ const p=startPayload('deliver','build-341-test-request');
  assert.deepEqual(p.inputs,{reviewed_commit:COMMIT});assert.equal(p.branch,BRANCH);assert.equal(p.workflow_id,WORKFLOWS.deliver);
  for(const r of [{schemaVersion:1,operation:'production',requestId:'valid-request'},
   {schemaVersion:1,operation:'deliver',requestId:'valid-request',branch:'main'},
@@ -52,17 +52,17 @@ test('replayed requests reuse exactly one matching build; ambiguous or partial i
  assert.throws(()=>selectExisting({data:[],cursor:'more'},'deliver'));
 });
 test('public challenge is bound to this exact artifact and commit',()=>{
- const c={commit:COMMIT,build:338,ipa:IPA,pub:'A'.repeat(563)};validateChallenge(c);
+ const c={commit:COMMIT,build:341,ipa:IPA,pub:'A'.repeat(563)};validateChallenge(c);
  assert.deepEqual(extractEvidence('OWNER_PUBLIC_CHALLENGE '+JSON.stringify(c)).challenge,c);
- for(const change of [{build:333},{commit:'f'.repeat(40)},{ipa:'e'.repeat(64)},{pub:'bad'},{secret:'forbidden'}])
+ for(const change of [{build:342},{commit:'f'.repeat(40)},{ipa:'e'.repeat(64)},{pub:'bad'},{secret:'forbidden'}])
   assert.throws(()=>validateChallenge({...c,...change}));
  assert.deepEqual(extractEvidence('untrusted commands and arbitrary log content'),{});
 });
 test('only credential-free, validated result fields leave the log parser',()=>{
- const r={status:'OWNER_ONLY_TESTFLIGHT_DELIVERED',deliveryCommit:COMMIT,buildNumber:338,ipaSha256:IPA,
+ const r={status:'OWNER_ONLY_TESTFLIGHT_DELIVERED',deliveryCommit:COMMIT,buildNumber:341,ipaSha256:IPA,
   processingState:'VALID',internalBuildState:'IN_BETA_TESTING',buildAudienceType:'INTERNAL_ONLY',appleUploads:1,individualTesters:0,
   audience:{testerCount:1,internalOnly:true,automaticDistribution:false},privateExtra:TOKEN};
- const result=extractEvidence(JSON.stringify(r));assert.equal(result.delivery.buildNumber,338);
+ const result=extractEvidence(JSON.stringify(r));assert.equal(result.delivery.buildNumber,341);
  assert.equal(JSON.stringify(result).includes(TOKEN),false);
  assert.throws(()=>extractEvidence(JSON.stringify({...r,appleUploads:2})));
 });
@@ -103,7 +103,7 @@ test('a finished build waits for its delayed verified receipt without launching 
    logs++;
    return {data:logs===1?{state:'pending'}:{state:'available',text:JSON.stringify({
     status:'READ_ONLY_OWNER_INVENTORY_VERIFIED',deliveryCommit:COMMIT,
-    sourceCommit:'4fd563679a65c2b5637dbf7cc9441f53d4600197',appleUploads:0,mutations:0,targetBuildPresent:false})}};
+    sourceCommit:'dcce1576e98d285108e8fa50bd764635408c8636',appleUploads:0,mutations:0,targetBuildPresent:false})}};
   }
   return {data:{...fixture(),workflow:{id:WORKFLOWS.inspect,source:'file'}}};
  };
@@ -113,3 +113,4 @@ test('a finished build waits for its delayed verified receipt without launching 
   assert.equal(logs,2);assert.equal(pauses,1);
  }finally{process.chdir(original);rmSync(directory,{recursive:true,force:true})}
 });
+
