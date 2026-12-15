@@ -25,8 +25,35 @@ plugin=replace(plugin,'        guard recordingFileName != fileName, startingFile
 plugin=plugin.slice(0,plugin.indexOf('    private func requestRecordPermission'))+plugin.slice(plugin.indexOf('    static func isCaptureFileName'));
 assert.doesNotMatch(plugin,/AVAudioRecorder|requestRecordPermission|playAndRecord|recordingStatusPayload/);
 // Generated-fixture diagnostics expose only a bounded error domain/code, never paths.
-plugin=replace(plugin,'} catch { call.reject("Original audio export unavailable.", "export_failed") }','} catch { let e = error as NSError; let domain = [NSCocoaErrorDomain, NSPOSIXErrorDomain].contains(e.domain) ? e.domain : "other"; call.reject("Original audio export unavailable [" + domain + ":" + String(e.code) + "]", "export_failed") }');
+plugin=replace(plugin,'} catch { call.reject("Original audio export unavailable.", "export_failed") }','} catch { let e = error as NSError; let domain = [NSCocoaErrorDomain, NSPOSIXErrorDomain].contains(e.domain) ? e.domain : "other"; let stages = ["root-set", "root-read", "root-verify", "root-backup-set", "root-backup-verify", "copy-set", "copy-read", "copy-verify", "copy-backup-set", "copy-backup-verify"]; let stage = e.userInfo["fixtureStage"] as? String ?? "unknown"; let kinds = ["missing", "string-complete", "typed-complete", "string-none", "string-weaker", "other"]; let kind = e.userInfo["fixtureProtection"] as? String ?? "other"; call.reject("Original audio export unavailable [" + domain + ":" + String(e.code) + ";" + (stages.contains(stage) ? stage : "unknown") + ";" + (kinds.contains(kind) ? kind : "other") + "]", "export_failed") }');
 write(src+'SermonRecorderPlugin.swift',plugin);
+// Instrument only the generated target. Each shipping protection operation and
+// fail-closed check stays intact; diagnostics contain fixed stage/category names.
+let audioCache=read('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/OriginalAudioExportCache.swift','utf8');
+audioCache=replace(audioCache,'        #if os(iOS)\n',`        #if os(iOS)
+        let fixturePrefix = input == root ? "root-" : "copy-"
+        var fixtureStage = "set"
+        var fixtureProtection = "missing"
+        do {
+`);
+audioCache=replace(audioCache,'        let attributes = try FileManager.default.attributesOfItem(atPath: input.path)',`        fixtureStage = "read"
+        let attributes = try FileManager.default.attributesOfItem(atPath: input.path)
+        let raw = attributes[.protectionKey]
+        if raw == nil { fixtureProtection = "missing" }
+        else if raw as? String == FileProtectionType.complete.rawValue { fixtureProtection = "string-complete" }
+        else if raw as? FileProtectionType == .complete { fixtureProtection = "typed-complete" }
+        else if raw as? String == FileProtectionType.none.rawValue { fixtureProtection = "string-none" }
+        else if [FileProtectionType.completeUnlessOpen.rawValue, FileProtectionType.completeUntilFirstUserAuthentication.rawValue].contains(raw as? String ?? "") { fixtureProtection = "string-weaker" }
+        else { fixtureProtection = "other" }
+        fixtureStage = "verify"`);
+audioCache=replace(audioCache,'        try url.setResourceValues(values)','        fixtureStage = "backup-set"\n        try url.setResourceValues(values)\n        fixtureStage = "backup-verify"');
+audioCache=replace(audioCache,'        #endif\n',`        } catch {
+            let e = error as NSError
+            throw NSError(domain: e.domain, code: e.code, userInfo: ["fixtureStage": fixturePrefix + fixtureStage, "fixtureProtection": fixtureProtection])
+        }
+        #endif
+`);
+write(src+'OriginalAudioExportCache.swift',audioCache);
 let parts=read('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonTranscriptionParts.swift','utf8');
 parts=replace(parts,'"SermonTranscription"','"SermonScreenParts-'+source.slice(0,12)+'"');
 parts=replace(parts,'URLSession.shared.uploadTask','ScreenTransport.session.uploadTask');
