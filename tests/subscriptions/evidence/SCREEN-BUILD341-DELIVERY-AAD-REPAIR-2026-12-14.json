@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "status": "DELIVERY_AAD_REPAIR_VERIFIED",
+  "signedBuild": 341,
+  "sourceCommit": "dcce1576e98d285108e8fa50bd764635408c8636",
+  "signingRun": "6b207c126ec480f3788ede1e",
+  "priorDeliveryCommit": "4caed139fa23d03a26c888f3e6346067485e7e7c",
+  "ipaSha256": "9177f7b61ed6e5568408a91939d4d99866ab35cb28a8e4660b4e4bdde7c7841e",
+  "receiptSha256": "97d21cfd44c81198080ce6727b90668eae20d2b0247c630d686046af2fe7ffee",
+  "cipherSha256": "53928b1b84b5c9dc48bb5a628b08e4dd4ad6e7c818823cc870ca1287c7971fcd",
+  "issue": "Delivery AES-GCM AAD retained the Build 332 source literal. Correct-source envelope recovery verified; old recoverArtifact rejected authentic ciphertext.",
+  "change": "Derive the default AAD from pinned BUILD and SOURCE. Regression uses the independent signed receipt, rejects stale source and build, and fails on the old implementation.",
+  "verification": {
+    "deliveryAndEnvelopeTests": 30,
+    "passed": 30,
+    "failures": 0,
+    "skipped": 0,
+    "actualEncryptedPackageRecovery": "PASS",
+    "actualReceiptValidation": "PASS",
+    "oldImplementationRegression": "EXPECTED_FAIL",
+    "realAppleCalls": 0,
+    "realProviderCalls": 0
+  },
+  "scope": {
+    "newSignedBuilds": 0,
+    "appleUploads": 0,
+    "deviceQualified": false,
+    "releaseReady": false
+  },
+  "note": "Prepared without changing the active delivery branch or launching another run. Only publish/use after the current attempt is terminal and its upload state is verified."
+}

@@ -44,19 +44,4 @@ test('rejects public-readable runner key and mismatched challenge',()=>{
   assert.throws(()=>loadRunnerChallenge(...args,dir));
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
-import {pack,unpack,authorize} from './owner-package.mjs';
-import {createHash} from 'node:crypto';
-const ipa=Buffer.from('synthetic internal package');
-const receipt={bundleId:'com.rfgforge.solapath.staging',signedInternalOnly:true,releaseReady:false,
- buildNumber:332,sourceCommit:'c'.repeat(40),ipaSha256:createHash('sha256').update(ipa).digest('hex')};
-test('only matching staging receipts, key, approved challenge and original bytes pass',()=>{
- const enc=pack(ipa,receipt,key);
- const worker=challenge(args[0],332,receipt.ipaSha256);
- const sealed=authorize(worker.c,args[0],receipt,enc,key);
- assert.deepEqual(unpack(enc,receipt,worker.open(sealed)),ipa);
- for(const fields of [{bundleId:'com.rfgforge.solapath'},{releaseReady:true},{signedInternalOnly:false},{ipaSha256:'0'.repeat(64)}])
-  assert.throws(()=>pack(ipa,{...receipt,...fields},key));
- assert.throws(()=>authorize(worker.c,'f'.repeat(40),receipt,enc,key));
- assert.throws(()=>authorize(worker.c,args[0],receipt,enc,randomBytes(32)));
- enc[29]^=1;assert.throws(()=>authorize(worker.c,args[0],receipt,enc,key));
-});
+

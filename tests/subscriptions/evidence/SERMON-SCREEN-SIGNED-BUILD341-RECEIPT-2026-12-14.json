@@ -1,0 +1,99 @@
+{
+  "screenCheck": {
+    "cases": 15,
+    "shippingModuleHashes": {
+      "src/screens/SermonRecordingDetailScreen.tsx": "6f0c28d53c89924deb7d165c0dbd31ffafe763e3890dc90317ecc7211580cd4e",
+      "src/screens/SermonTranscriptScreen.tsx": "0420d73f54e26b7dcb27f081239fb67dda87256d01a15336d62562846c09c6d7",
+      "src/hooks/useSermonTranscription.ts": "76c16bd75caaa3defceed118b2a1657601705ba2f2fac4b881e64adbf6387e63",
+      "src/hooks/useSermonInsights.ts": "d6312e9cfc94e8d31a875206b7ad44be7c3a765dc13b0499174ff59d4c24ceb9",
+      "src/lib/sermonTranscription.ts": "658b26363a06b3e19d7499ed3c67213ccc7b2c231d54fbbae12800d67ea887f9",
+      "src/lib/sermonRecorderNative.ts": "0135c9985d1bd36f7e5e35932414b002b3dbe0e9f285bcff0d67ad813ca3f075",
+      "src/lib/sermonRecordingStore.ts": "7bd9579ca23e36979830e4b6f485b845dd9954e064a2e2724cde15877dfdf839",
+      "src/lib/transcriptionCleanupRetry.ts": "ccee86bca6755551e7694f2d23db0b03934ccef913865b466d9af73cc37d7076",
+      "src/lib/transcriptionTempCleanup.ts": "f0cafbb2894b80324f95912d18b0ff1851812b5623bbb85245f6044b76c97e81",
+      "src/lib/transcriptionCleanupQueue.ts": "ef236de3aba12abcd76d7861de482150415268891a91d5bc4da1f4d88be689b4",
+      "src/components/sermon/SermonPlaybackPanel.tsx": "871c888cf47809c9ab3ce867acbda667bef2c502459f3c0d38e2b2c186298463",
+      "src/lib/i18n.tsx": "9cdf6d00b8406d75f83bb7189c6c4e3a5900651a44a38b7b558ac1d0d1092ec8"
+    },
+    "serviceBoundary": "in-process synthetic responses",
+    "nativeTransport": "intercepted URLSession upload tasks; no network",
+    "actualIndexedDB": true,
+    "nativeSourceHashes": {
+      "SermonRecorderPlugin.swift": "8c0c9f713c03d85b2387a178e6d5f969fb2e05425b216354af2856a79090f204",
+      "SermonTranscriptionParts.swift": "94f64af6c97597dc3bc29ab2ec5f674510eca33ec5e2ba5b4ee0cab672711fe6",
+      "TranscriptionUploadRegistry.swift": "4c0acfe74e5b7c4ca79e35d02391c8ce0c7399bd52c5be6201a98428722aa322",
+      "TranscriptionCacheCleanup.swift": "8d8ad64ac586a9ce8fe7a8d830946d7ed2aafb25e3088792265cd57c2bed0e23",
+      "Probe.swift": "a139ad33467bffd3ea9b43dbda108a1f37484909cd861edcb118e1862e178e47"
+    }
+  },
+  "simulatorCheck": {
+    "schemaVersion": 1,
+    "status": "PASS",
+    "sourceCommit": "dcce1576e98d285108e8fa50bd764635408c8636",
+    "buildNumber": 341,
+    "passedCases": [
+      "en normal screen consent, multipart completion, persistence and reopen",
+      "en actual transcript screen keeps saved text while native cleanup is retried",
+      "es normal screen consent, multipart completion, persistence and reopen",
+      "es actual transcript screen keeps saved text while native cleanup is retried",
+      "pre-dispatch interruption resumes the second part without retranscribing the first",
+      "leaving during native preparation waits for late parts and preserves original recordings",
+      "leaving during provider work prevents a late result from recreating closed rows or local text",
+      "account change hides old text and cannot clean old-owner rows using the new session",
+      "foreign and signed-out screen cannot load playback, transcript or start work",
+      "durable completed cloud cleanup survives remount and drains only for the owner",
+      "recording deletion preserves local content on remote failure and removes it only after confirmed retry",
+      "IndexedDB write failure preserves original audio and retry saves without repeating provider work",
+      "rapid confirmation taps cannot start overlapping jobs or repeat provider work",
+      "clipboard failure keeps the stored transcript and presents manual-copy guidance",
+      "leaving during a native upload waits for real task cancellation and cleanup"
+    ],
+    "completedCaseCount": 15,
+    "currentCase": "leaving during a native upload waits for real task cancellation and cleanup",
+    "failureMessage": "",
+    "simulator": true,
+    "realProviderCalls": 0,
+    "simulatedServices": true,
+    "simulatedUploadTransport": true,
+    "nativeSplitting": true,
+    "actualIndexedDB": true,
+    "completedAt": "2026-12-14T23:49:32.384Z"
+  },
+  "longform": [
+    {
+      "lang": "en",
+      "id": "61248115-0a13-48d4-8df6-8a72a331e200",
+      "seconds": 389.998957,
+      "size": 2339859,
+      "hash": "2c667fbcd4f2fb9253b9c21ca3ba227220fffd4ed168c35acf65a4b296333c58",
+      "timings": {
+        "opening": 352,
+        "seam": 4.8,
+        "closing": 25
+      }
+    },
+    {
+      "lang": "es",
+      "id": "61248115-0a13-48d4-8df6-8a72a331e201",
+      "seconds": 389.998957,
+      "size": 2383000,
+      "hash": "778c13b286d5a812012c04293953de1a76a70299f73949fed4c6683517d94d07",
+      "timings": {
+        "opening": 352,
+        "seam": 4.8,
+        "closing": 25
+      }
+    }
+  ],
+  "sourceCommit": "dcce1576e98d285108e8fa50bd764635408c8636",
+  "buildNumber": 341,
+  "bundleId": "com.rfgforge.solapath.staging",
+  "ipaSha256": "9177f7b61ed6e5568408a91939d4d99866ab35cb28a8e4660b4e4bdde7c7841e",
+  "signedInternalOnly": true,
+  "simulatedTransport": true,
+  "generatedAudioOnly": true,
+  "directCloudCheck": false,
+  "nativeSplitting": true,
+  "deviceQualified": false,
+  "releaseReady": false
+}
