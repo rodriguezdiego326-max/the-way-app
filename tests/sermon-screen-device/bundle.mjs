@@ -4,11 +4,11 @@ import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-export const required=['src/screens/SermonRecordingDetailScreen.tsx','src/screens/SermonTranscriptScreen.tsx','src/hooks/useSermonTranscription.ts','src/hooks/useSermonInsights.ts','src/lib/sermonTranscription.ts','src/lib/sermonRecorderNative.ts','src/lib/sermonRecordingStore.ts','src/lib/sermonCaptureRecovery.ts','src/lib/sermonDeletion.ts','src/lib/transcriptionCleanupRetry.ts','src/lib/transcriptionTempCleanup.ts','src/lib/transcriptionCleanupQueue.ts','src/lib/transcriptionRecovery.ts','src/lib/transcriptionRecoveryJournal.ts','src/components/sermon/SermonPlaybackPanel.tsx','src/lib/i18n.tsx'];
+export const required=['src/screens/SermonRecordingDetailScreen.tsx','src/screens/SermonTranscriptScreen.tsx','src/hooks/useSermonTranscription.ts','src/hooks/useSermonInsights.ts','src/lib/sermonTranscription.ts','src/lib/sermonRecorderNative.ts','src/lib/sermonRecordingStore.ts','src/lib/sermonCaptureRecovery.ts','src/lib/sermonDeletion.ts','src/lib/originalAudioExport.ts','src/lib/transcriptionCleanupRetry.ts','src/lib/transcriptionTempCleanup.ts','src/lib/transcriptionCleanupQueue.ts','src/lib/transcriptionRecovery.ts','src/lib/transcriptionRecoveryJournal.ts','src/components/sermon/SermonPlaybackPanel.tsx','src/lib/i18n.tsx'];
 export async function bundle(dir,source,number){
  const here='tests/sermon-screen-device/';mkdirSync(dir,{recursive:true});
  const result=await build({entryPoints:[here+'main.mjs'],bundle:true,format:'esm',platform:'browser',target:'safari15',outfile:dir+'/main.js',metafile:true,tsconfig:'tsconfig.app.json',
-  alias:{'@/lib/supabase':resolve(here+'service-boundary.mjs'),'@/lib/sermonRecorderNative':resolve(here+'native-boundary.mjs'),'@/screens/SermonInsightsScreen':resolve(here+'excluded-screens.mjs'),'@/screens/SermonStudyScreen':resolve(here+'excluded-screens.mjs')},
+  alias:{'@capacitor/share':resolve(here+'share-boundary.mjs'),'@/lib/supabase':resolve(here+'service-boundary.mjs'),'@/lib/sermonRecorderNative':resolve(here+'native-boundary.mjs'),'@/screens/SermonInsightsScreen':resolve(here+'excluded-screens.mjs'),'@/screens/SermonStudyScreen':resolve(here+'excluded-screens.mjs')},
   inject:[here+'storage-isolation.mjs',here+'clipboard-boundary.mjs'],
   define:{__SOURCE__:JSON.stringify(source),__BUILD__:String(number),'process.env.NODE_ENV':'"production"','import.meta.env.VITE_SUPABASE_URL':'"https://recorder.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"synthetic"'}});
  for(const path of required)assert.ok(Object.hasOwn(result.metafile.inputs,path),'Missing actual shipping module '+path);

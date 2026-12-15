@@ -20,6 +20,9 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
         CAPPluginMethod(name: "stopPlayback", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "playbackStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteRecording", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "prepareOriginalAudioExport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cleanupOriginalAudioExport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cleanupAbandonedOriginalAudioExports", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "prepareTranscriptionParts", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cleanupTranscriptionParts", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uploadTranscriptionPart", returnType: CAPPluginReturnPromise),
@@ -27,6 +30,8 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     ]
 
     private static let folderName = "SermonRecordings"
+    private static let audioExportFolderName = "SermonAudioExports"
+    let audioExports = OriginalAudioExportCache(root: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(SermonRecorderPlugin.audioExportFolderName, isDirectory: true))
 
     private var recorder: AVAudioRecorder?
     private var recordingFileName: String?
@@ -47,6 +52,7 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     public override func load() {
         // Best effort at launch; a failed sweep is retried before preparation.
         try? Self.cleanAbandonedTranscriptionCache()
+        try? audioExports.cleanupAbandoned()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleAudioInterruption(_:)),
@@ -326,6 +332,37 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             call.resolve()
         } catch {
             call.reject("This recording could not be deleted. Please try again.", "delete_failed")
+        }
+    }
+
+    @objc func prepareOriginalAudioExport(_ call: CAPPluginCall) {
+        guard let fileName = call.getString("fileName"), let token = call.getString("token"),
+              fileName.range(of: "^[A-Za-z0-9_-]+\\.m4a$", options: .regularExpression) != nil,
+              let url = fileURL(for: fileName) else { call.reject("Original audio export unavailable.", "export_failed"); return }
+        guard recordingFileName != fileName, startingFileName != fileName else {
+            call.reject("Finish the recording before exporting it.", "recording_active")
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            do {
+                let result = try self.audioExports.prepare(source: url, token: token)
+                call.resolve(["uri": result.url.absoluteString, "sizeBytes": result.sizeBytes])
+            } catch { call.reject("Original audio export unavailable.", "export_failed") }
+        }
+    }
+
+    @objc func cleanupOriginalAudioExport(_ call: CAPPluginCall) {
+        guard let token = call.getString("token") else { call.reject("Export cleanup unavailable.", "export_cleanup_failed"); return }
+        DispatchQueue.global(qos: .utility).async {
+            do { try self.audioExports.cleanup(token: token); call.resolve() }
+            catch { call.reject("Export cleanup unavailable.", "export_cleanup_failed") }
+        }
+    }
+
+    @objc func cleanupAbandonedOriginalAudioExports(_ call: CAPPluginCall) {
+        DispatchQueue.global(qos: .utility).async {
+            do { try self.audioExports.cleanupAbandoned(); call.resolve() }
+            catch { call.reject("Export cleanup unavailable.", "export_cleanup_failed") }
         }
     }
 

@@ -22,7 +22,8 @@ const mocks={
  '@/lib/supabase':`export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:globalThis.__detail.actor}}}})}};`,
  '@/lib/transcriptionRecovery':`export const recoverRecording=async()=>true;`,
  '@/lib/sermonTranscription':`export const discardServerTranscript=(...a)=>globalThis.__detail.discard(...a);export const hasTranscriptionConsent=()=>globalThis.__detail.consented;export const grantTranscriptionConsent=(id)=>{globalThis.__detail.consented=true;globalThis.__detail.consentOwners.push(id);};`,
- '@/lib/sermonRecorderNative':`export const sermonRecorderNative={deleteRecording:(args)=>globalThis.__detail.deleteAudio(args)};`,
+ '@/lib/originalAudioExport':`export class OriginalAudioExportError extends Error {constructor(code){super(code);this.code=code}};export const shareOriginalAudio=(...args)=>globalThis.__detail.shareAudio(...args);`,
+ '@/lib/sermonRecorderNative':`export const isSermonRecorderAvailable=()=>true;export const sermonRecorderNative={deleteRecording:(args)=>globalThis.__detail.deleteAudio(args)};`,
  '@/screens/SermonTranscriptScreen':`import {createElement as h} from 'react';export default ({meta})=>h('p',null,'Transcript for '+meta.id);`,
  '@/screens/SermonInsightsScreen':`export default ()=>null;`,
  '@/screens/SermonStudyScreen':`export default ()=>null;`,
@@ -41,6 +42,7 @@ async function fixture(t,{language='en',read=async id=>record(id)}={}){
  const state={scopes:[],reads:[],events:[],done:0,opened:0,starts:0,cancels:0,consented:false,consentOwners:[],
   async read(id){this.reads.push(id);return read(id);},
   async discard(id,owner){this.events.push(['remote',id,owner]);},
+  async shareAudio(owner,id,signal){this.events.push(["share",owner,id,signal.aborted]);return "completed";},
   async deleteAudio({fileName}){this.events.push(['audio',fileName]);},async remove(id){this.events.push(['metadata',id]);}};
  state.transcription={loaded:true,status:'idle',progress:null,error:null,transcript:null,canRetry:false,
   async start(){state.starts++;},async retry(){state.starts++;},async cancel(){state.cancels++;state.events.push(['cancel']);},async removeTranscript(){}};
@@ -100,4 +102,19 @@ for(const language of ['en','es'])test(language+' completed transcript remains a
  const ready=[...f.host.querySelectorAll('button')].find(b=>/Transcript ready|Transcripción lista/.test(b.textContent));assert.ok(ready);
  await act(async()=>ready.click());assert.equal(f.state.opened,1);assert.equal(f.state.starts,0);
  await f.click(language==='es'?'Reintentar limpieza':'Retry cleanup');assert.equal(f.state.cancels,1);assert.equal(f.state.starts,0);
+});
+for(const language of ['en','es'])test(language+' audio export requires explicit selection and confirmation',async t=>{
+ const f=await fixture(t,{language});await f.render();
+ await f.click(language==='es'?'Exportar audio original':'Export original audio');
+ assert.deepEqual(f.state.events,[]);assert.match(f.host.textContent,/250 MiB/);
+ await f.click(language==='es'?'Compartir audio':'Share audio');
+ assert.deepEqual(f.state.events,[['share','owner-a','a',false]]);
+});
+test('leaving selected recording aborts pending export without reopening another owner detail',async t=>{
+ const f=await fixture(t),pending=later();let signal;
+ f.state.shareAudio=async(_owner,_id,s)=>{signal=s;await pending.promise;return 'completed'};
+ await f.render();await f.click('Export original audio');await f.click('Share audio');
+ assert.equal(signal.aborted,false);
+ await f.render('a','owner-b');assert.equal(signal.aborted,true);
+ await act(async()=>pending.resolve());assert.equal(f.host.querySelector('[role=dialog]'),null);
 });

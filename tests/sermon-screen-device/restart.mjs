@@ -11,6 +11,7 @@ import {recoverRecording} from '../../src/lib/transcriptionRecovery.ts';
 import {recoverSermonDeletions} from '../../src/lib/sermonDeletion.ts';
 const ids=[1,2,3,4,5,6,7].map(n=>'50000000-0000-4000-8000-00000000000'+n);
 const file=id=>id+'.m4a';
+const audioToken='60000000-0000-4000-8000-000000000001';
 export async function processRestart() {
   const state=await realNative.probe({restartPhase:'state'});
   globalThis.__flow={native:realNative};
@@ -32,11 +33,21 @@ export async function processRestart() {
     await store.saveSermonTranscript({recordingId:ids[6],text:'Generated deletion fixture',createdAt:'2026-12-14'});
     const deletion=await store.beginSermonDeletion(owner,ids[6],'recording');
     await store.markSermonDeletionRemoteClosed(deletion); // synthetic confirmed remote closure, no real service contact
+    assert.equal(await store.readOwnedAudioExportBinding(owner,ids[4]),file(ids[4]));
+    assert.ok((await realNative.prepareOriginalAudioExport({fileName:file(ids[4]),token:audioToken})).sizeBytes>0);
+    await realNative.cleanupAbandonedOriginalAudioExports();
+    await realNative.probe({restartPhase:'audioExportPrepared'});
     await realNative.probe({restartPhase:'ready'});
     return null;
   }
   assert.notEqual(state.processNonce,state.prior.processNonce);
   assert.notEqual(state.pid,state.prior.pid);
+  await realNative.probe({restartPhase:'audioExportAbsent'});
+  assert.ok((await realNative.prepareOriginalAudioExport({fileName:file(ids[4]),token:audioToken})).sizeBytes>0);
+  await realNative.probe({restartPhase:'audioExportPrepared'});
+  await realNative.cleanupOriginalAudioExport({token:audioToken});
+  await realNative.cleanupOriginalAudioExport({token:audioToken});
+  await realNative.probe({restartPhase:'audioExportAbsent'});
   assert.equal((await realNative.probe()).temporaryFiles,0);
   assert.equal((await store.listSermonCaptureIntents(owner)).length,2);
   assert.equal((await store.listSermonCaptureIntents(peer)).length,1);
@@ -102,5 +113,5 @@ export async function processRestart() {
   await realNative.probe({restartPhase:'cleanup'});
   for(const intent of await store.listSermonCaptureIntents(owner))await store.forgetSermonCapture(intent);
   await store.deleteSermonRecordingMeta(ids[0]);await store.deleteSermonRecordingMeta(ids[2]);await store.deleteSermonRecordingMeta(ids[4]);
-  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true,deviceExportSnapshot:true,deletionJournalSurvived:true,exactDeletionRecovered:true};
+  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true,deviceExportSnapshot:true,deletionJournalSurvived:true,exactDeletionRecovered:true,audioExportCopyAndSweep:true};
 }

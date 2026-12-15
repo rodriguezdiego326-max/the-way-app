@@ -14,7 +14,10 @@ export async function initNative(): Promise<void> {
     // Retry interrupted export cleanup on cold launch and foreground return.
     // Active shares are excluded; cleanup failure is shown if the user next
     // tries to export. Never log native errors containing paths or file data.
-    const cleanup = () => { void cleanupDataExportCache().catch(() => undefined); };
+    const cleanup = () => {
+      void cleanupDataExportCache().catch(() => undefined);
+      if (platform === 'ios') void import('@/lib/sermonRecorderNative').then(module => module.sermonRecorderNative.cleanupAbandonedOriginalAudioExports()).catch(() => undefined);
+    };
     cleanup();
     await CapApp.addListener('appStateChange', ({ isActive }) => { if (isActive) cleanup(); });
   } catch { /* Delivery still requires successful cleanup before writing. */ }

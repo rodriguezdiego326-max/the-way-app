@@ -21,6 +21,7 @@ const {createElement:h,act}=await import('react');
 const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url);
 const boundary={
+  '@capacitor/share':`export const Share={share:async()=>{throw Error("Share sheet disabled")}};`,
   '@/lib/supabase':`export const supabase=new Proxy({}, {get:(_,key)=>globalThis.__flow.api[key]});`,
   '@capacitor/core':`export const Capacitor={getPlatform:()=> 'ios'};export const registerPlugin=name=>new Proxy({}, {get:(_,key)=>(...args)=>{if(name!=='SermonRecorder')throw Error('unexpected native plugin');return globalThis.__flow.native[key](...args);}});`,
   '@capacitor/app':`export const App={addListener:async(name,fn)=>{if(name!=='appStateChange')throw Error('unexpected app event');const state=globalThis.__flow;state.listeners.add(fn);return{remove:async()=>state.listeners.delete(fn)};}};`,

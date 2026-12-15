@@ -77,6 +77,7 @@
     "tests/subscriptions/transcription-cleanup/capture-store.test.mjs",
     "tests/subscriptions/transcription-cleanup/capture-hook.test.mjs",
     "tests/subscriptions/transcription-cleanup/device-sermon-export.test.mjs",
-    "tests/subscriptions/transcription-cleanup/recording-deletion.test.mjs"
+    "tests/subscriptions/transcription-cleanup/recording-deletion.test.mjs",
+    "tests/subscriptions/transcription-cleanup/original-audio-export.test.mjs"
   ]
 }

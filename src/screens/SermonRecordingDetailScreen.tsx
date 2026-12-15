@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Trash2, AlertCircle } from 'lucide-react';
+import { X, Trash2, AlertCircle, Download } from 'lucide-react';
 import { vibrate, formatDate, formatDuration } from '@/lib/utils';
 import { LoadingState, ErrorState } from '@/components/States';
 import SermonPlaybackPanel from '@/components/sermon/SermonPlaybackPanel';
@@ -10,6 +10,8 @@ import SermonInsightsScreen from '@/screens/SermonInsightsScreen';
 import SermonStudyScreen from '@/screens/SermonStudyScreen';
 import type { OpenBibleHandler } from '@/lib/sermonStudy';
 import { continueSermonDeletion } from '@/lib/sermonDeletion';
+import { isSermonRecorderAvailable } from '@/lib/sermonRecorderNative';
+import { shareOriginalAudio, OriginalAudioExportError } from '@/lib/originalAudioExport';
 import { useSermonTranscription } from '@/hooks/useSermonTranscription';
 import { useSermonInsights } from '@/hooks/useSermonInsights';
 import { useLanguage } from '@/lib/i18n';
@@ -46,9 +48,10 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
   const { t } = useLanguage();
   const active = useRef(false);
   const deletingRef = useRef(false);
+  const audioExportTask = useRef<AbortController | null>(null);
   useEffect(() => {
     active.current = true;
-    return () => { active.current = false; };
+    return () => { active.current = false; audioExportTask.current?.abort(); };
   }, []);
   const [meta, setMeta] = useState<SermonRecordingMeta | null>(null);
   const [legacyBlob, setLegacyBlob] = useState<Blob | null>(null);
@@ -65,6 +68,9 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirmAudioOpen, setConfirmAudioOpen] = useState(false);
+  const [audioExporting, setAudioExporting] = useState(false);
+  const [audioExportError, setAudioExportError] = useState<string | null>(null);
 
   const transcription = useSermonTranscription(recordingId, meta?.fileName ?? null, meta?.profileId === profile.id ? profile.id : null);
   const insights = useSermonInsights(meta, transcription.transcript);
@@ -115,7 +121,7 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
   }
 
   async function handleDelete() {
-    if (!meta || deletingRef.current || !transcription.loaded) return;
+    if (!meta || deletingRef.current || audioExportTask.current || !transcription.loaded) return;
     deletingRef.current = true;
     vibrate(15);
     setDeleting(true);
@@ -128,6 +134,27 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
       setDeleteError(t('This recording could not be deleted. Please try again.'));
       setDeleting(false);
     } finally { deletingRef.current = false; }
+  }
+
+  async function handleAudioExport() {
+    if (!meta?.fileName || deletingRef.current || audioExportTask.current || !active.current) return;
+    const task = new AbortController();
+    audioExportTask.current = task;
+    setAudioExporting(true);
+    setAudioExportError(null);
+    try {
+      await shareOriginalAudio(profile.id, meta.id, task.signal);
+      if (active.current) setConfirmAudioOpen(false);
+    } catch (error) {
+      if (active.current && !task.signal.aborted) {
+        setAudioExportError(error instanceof OriginalAudioExportError && error.code === 'cleanup_failed'
+          ? t('Could not remove a temporary audio export. Reopen the app and try again.')
+          : t('Could not export this original audio. Please try again.'));
+      }
+    } finally {
+      if (audioExportTask.current === task) audioExportTask.current = null;
+      if (active.current) setAudioExporting(false);
+    }
   }
 
   if (meta && view === 'transcript') {
@@ -204,6 +231,16 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
 
               <SermonPlaybackPanel meta={meta} legacyBlob={legacyBlob} />
 
+              {meta.fileName && isSermonRecorderAvailable() && (
+                <>
+                  {audioExportError && <p role="alert" className="text-error text-xs mb-3">{audioExportError}</p>}
+                  <button type="button" disabled={audioExporting || deleting || confirmDeleteOpen} className="btn-secondary w-full mb-4 disabled:opacity-40"
+                    onClick={() => { setAudioExportError(null); setConfirmAudioOpen(true); }}>
+                    <Download size={16} /> {t('Export original audio')}
+                  </button>
+                </>
+              )}
+
               <SermonTranscriptionPanel
                 meta={meta}
                 transcription={transcription}
@@ -244,7 +281,7 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
                   <p className="text-ivory-300 text-xs leading-relaxed">{deleteError}</p>
                 </div>
               )}
-              <button onClick={() => { vibrate(8); setConfirmDeleteOpen(true); }} disabled={deleting} className="btn-secondary w-full text-clay-400 mb-8 disabled:opacity-40">
+              <button onClick={() => { vibrate(8); setConfirmDeleteOpen(true); }} disabled={deleting || audioExporting || confirmAudioOpen} className="btn-secondary w-full text-clay-400 mb-8 disabled:opacity-40">
                 <Trash2 size={16} /> {fresh ? 'Delete Recording' : 'Delete'}
               </button>
             </>
@@ -252,6 +289,16 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
         </div>
       </div>
 
+      <SermonConfirmSheet
+        open={confirmAudioOpen}
+        title={t('Export this original audio?')}
+        body={<><p>{t('Share one original recording from this device, up to 250 MiB. SOLAPATH does not upload it or alter the recording.')}</p><p>{t('Copies you save or share outside SOLAPATH cannot be recalled.')}</p>
+          {audioExportError && <p role="alert" className="text-error">{audioExportError}</p>}</>}
+        confirmLabel={t('Share audio')}
+        busy={audioExporting}
+        onConfirm={handleAudioExport}
+        onCancel={() => setConfirmAudioOpen(false)}
+      />
       <SermonConfirmSheet
         open={confirmDeleteOpen}
         title={transcription.transcript ? 'Delete this recording and its transcript?' : 'Delete this recording?'}

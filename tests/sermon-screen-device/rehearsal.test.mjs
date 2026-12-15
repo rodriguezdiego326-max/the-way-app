@@ -33,7 +33,7 @@ test('all eighteen device-screen scenarios rehearse with the exact browser drive
  };
  const here='tests/sermon-screen-device/';const {resolve}=await import('node:path');
  const result=await build({stdin:{contents:`export {runCases} from './${here}suite.mjs';`,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',tsconfig:'tsconfig.app.json',
-  alias:{'@/lib/supabase':resolve(here+'service-boundary.mjs'),'@/lib/sermonRecorderNative':resolve(here+'native-boundary.mjs'),'@/screens/SermonInsightsScreen':resolve(here+'excluded-screens.mjs'),'@/screens/SermonStudyScreen':resolve(here+'excluded-screens.mjs')},
+  alias:{'@capacitor/share':resolve(here+'share-boundary.mjs'),'@/lib/supabase':resolve(here+'service-boundary.mjs'),'@/lib/sermonRecorderNative':resolve(here+'native-boundary.mjs'),'@/screens/SermonInsightsScreen':resolve(here+'excluded-screens.mjs'),'@/screens/SermonStudyScreen':resolve(here+'excluded-screens.mjs')},
   inject:[here+'storage-isolation.mjs',here+'clipboard-boundary.mjs'],
   define:{__SOURCE__:'"rehearsal"','process.env.NODE_ENV':'"production"','import.meta.env.VITE_SUPABASE_URL':'"https://recorder.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"synthetic"'},
   plugins:[{name:'local-native-boundary',setup(b){b.onResolve({filter:/^@capacitor\/(core|app)$/},a=>({path:a.path,namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:fake[a.path]}));}}]});

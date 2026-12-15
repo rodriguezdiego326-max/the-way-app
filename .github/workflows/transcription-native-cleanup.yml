@@ -25,6 +25,10 @@ jobs:
         run: |
           swiftc plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/TranscriptionCacheCleanup.swift tests/native-transcription/cache-cleanup/main.swift -o /tmp/transcription-cache-tests
           /tmp/transcription-cache-tests
+      - name: Verify bounded original audio copy and isolation
+        run: |
+          swiftc plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/OriginalAudioExportCache.swift tests/native-transcription/audio-export/main.swift -o /tmp/original-audio-export-tests
+          /tmp/original-audio-export-tests
       - name: Compile recorder plugin for unsigned simulator
         working-directory: plugins/sermon-recorder
         run: xcodebuild -scheme SermonRecorder -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build

@@ -11,7 +11,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 beforeEach(async()=>{
  state=globalThis.__exportDevice={calls:[],files:new Map(),native:true,write:null,stat:null,share:null,remove:null,read:null,listeners:{}};
  const mocks={
-  '@capacitor/core':'const s=globalThis.__exportDevice;export const Capacitor={isNativePlatform:()=>s.native,getPlatform:()=>"ios"};',
+  '@capacitor/core':'const s=globalThis.__exportDevice;export const Capacitor={isNativePlatform:()=>s.native,getPlatform:()=>"ios"};export const registerPlugin=()=>({cleanupAbandonedOriginalAudioExports:async()=>{s.audioSweeps=(s.audioSweeps||0)+1}});',
   '@capacitor/filesystem':`const s=globalThis.__exportDevice;export const Directory={Cache:'CACHE'};export const Encoding={UTF8:'utf8'};
   export const Filesystem={
    writeFile:async o=>{s.calls.push(['write',o]);s.files.set(o.path,{name:o.path,type:'file'});return s.write?s.write(o):{uri:'file://cache/'+o.path};},
@@ -94,9 +94,9 @@ test('cold cleanup removes only exact legacy/new root filenames, without reading
  assert.deepEqual(steps(),['read','delete','delete']);
 });
 test('launch and foreground retry stale cleanup, while background leaves an active operation alone',async()=>{
- add(oldName);await initNative();await settle();assert.deepEqual(files(),[]);
- add(anotherName);state.listeners.appStateChange({isActive:false});await settle();assert.deepEqual(files(),[anotherName]);
- state.listeners.appStateChange({isActive:true});await settle();assert.deepEqual(files(),[]);
+ add(oldName);await initNative();await settle();assert.deepEqual(files(),[]);assert.equal(state.audioSweeps,1);
+ add(anotherName);state.listeners.appStateChange({isActive:false});await settle();assert.deepEqual(files(),[anotherName]);assert.equal(state.audioSweeps,1);
+ state.listeners.appStateChange({isActive:true});await settle();assert.deepEqual(files(),[]);assert.equal(state.audioSweeps,2);
 });
 test('startup cleanup failure does not log raw diagnostics and next delivery fails closed before writing',async()=>{
  const logs=[];const warn=console.warn;console.warn=(...items)=>logs.push(items);

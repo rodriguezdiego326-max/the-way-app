@@ -91,3 +91,12 @@ test('ambiguous native filename aliases across owners block deletion and retain 
  await assert.rejects(store.beginSermonDeletion(owner,a.id,'recording'));
  assert.ok(await store.getSermonRecording(a.id));assert.ok(await store.getSermonRecording(b.id));assert.equal((await store.listSermonDeletions(owner)).length,0);
 });
+test('audio export binding is owner-specific, saved-only and refuses pending deletion',async()=>{
+ const s=create(new IDBFactory()),intent=await s.beginSermonCapture(owner,id(8));
+ await assert.rejects(s.readOwnedAudioExportBinding(owner,id(8)));
+ await s.finishSermonCapture(intent,1000);
+ assert.equal(await s.readOwnedAudioExportBinding(owner,id(8)),id(8)+'.m4a');
+ await assert.rejects(s.readOwnedAudioExportBinding(peer,id(8)));
+ await s.beginSermonDeletion(owner,id(8),'recording');
+ await assert.rejects(s.readOwnedAudioExportBinding(owner,id(8)));
+});

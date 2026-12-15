@@ -468,3 +468,19 @@ export async function completeSermonDeletion(intent: SermonDeletionIntent): Prom
     await done;
   } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
 }
+
+// Explicit native-audio export can only use the exact unique filename of a
+// completed owner recording; this read-only check does not load audio bytes.
+export async function readOwnedAudioExportBinding(owner: string, recordingId: string): Promise<string> {
+  if (!CAPTURE_UUID.test(owner) || !CAPTURE_UUID.test(recordingId)) throw new Error('Invalid recording owner');
+  const db = await openDb(), tx = db.transaction(deletionStores, 'readonly'), done = transactionDone(tx);
+  try {
+    const meta = await requestToPromise<SermonRecordingMeta | undefined>(tx.objectStore(META_STORE).get(recordingId));
+    if (!meta?.fileName || meta.profileId !== owner || await requestToPromise(tx.objectStore(DELETION_STORE).get(recordingId))) {
+      throw new Error('Recording unavailable');
+    }
+    await verifyDeletionBinding(tx, { id: recordingId, profileId: owner, fileName: meta.fileName, kind: 'recording', remoteClosed: false });
+    await done;
+    return meta.fileName;
+  } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
+}

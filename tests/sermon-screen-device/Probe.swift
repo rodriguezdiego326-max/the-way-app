@@ -63,6 +63,15 @@ extension SermonRecorderPlugin {
                 guard let dest = fileURL(for: name), !FileManager.default.fileExists(atPath: dest.path) else { throw URLError(.badURL) }
                 try (index == 1 ? corrupt : sourceBytes).write(to: dest, options: .withoutOverwriting)
             }
+        case "audioExportPrepared", "audioExportAbsent":
+            let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("SermonAudioExports-/*SOURCE_PREFIX*/", isDirectory: true)
+            let copy = cache.appendingPathComponent("solapath-audio-60000000-0000-4000-8000-000000000001.m4a")
+            guard let original = fileURL(for: ids[4]), try Data(contentsOf: original) == sourceBytes else { throw URLError(.badURL) }
+            if request == "audioExportPrepared" {
+                guard try Data(contentsOf: copy) == sourceBytes else { throw URLError(.badURL) }
+            } else {
+                guard !FileManager.default.fileExists(atPath: copy.path) else { throw URLError(.badURL) }
+            }
         case "ready":
             let details: [String: Any] = ["sourceCommit": "/*SOURCE*/", "buildNumber": /*BUILD*/0, "processNonce": ScreenRestartFixture.processNonce, "pid": ProcessInfo.processInfo.processIdentifier]
             try JSONSerialization.data(withJSONObject: details).write(to: marker, options: .atomic)
