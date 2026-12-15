@@ -1,0 +1,127 @@
+{
+  "evidenceStatus": "OWNER_RECEIPT_HASH_AND_STRUCTURE_VERIFIED_SCREENSHOT_PENDING",
+  "deliveryEvidenceCommit": "c9ebb4ef907eb4b5473abb673fa59219f8ce16c1",
+  "controllerRun": 49596333633,
+  "codemagicBuildId": "6b2171dc50f74aa395778353",
+  "appleBuildId": "51f79bfa-0718-49e0-8219-a5db7eaf9834",
+  "displayedReceiptSha256": "d2351a778566dfd98fa1dccaa343d9e50b9e433c5951719da91a8647475f95f5",
+  "signedArchiveSha256": "dd0fae09e42b85190ed50438201835ba6928a77b78ab346b88787ecf73491721",
+  "verifierStatus": "STRUCTURE_VERIFIED_NOT_AUTHENTICATED",
+  "ownerScreenshotReviewed": false,
+  "actualHardwareAuthenticated": false,
+  "releaseReady": false,
+  "receipt": {
+    "schemaVersion": 1,
+    "scope": "INTEGRATED_GENERATED_PHYSICAL_FIXTURE",
+    "sourceCommit": "5b314dde65f277bdfa36e5d27202afee06f1bc7c",
+    "buildNumber": 6,
+    "signingEligible": false,
+    "releaseReady": false,
+    "cacheSha256": "333a7bae45eaa88fbddfa68d0e9d6f0f6bc2fa889f748d0b666aa51d314f04fd",
+    "fixtureSha256": "8f5ee657e4b8441563aad601fb2102556cd674c9e89c75661a5fad170002a373",
+    "generatedModuleManifestSha256": "f8e92f982a372d173cad84d7c4a615b771894aecbc4417e78591d880d608defa",
+    "bundleId": "org.solapath.fixture.audioprotection",
+    "status": "PHYSICAL_FIXTURE_TEST_PASS",
+    "simulator": false,
+    "preparation": {
+      "originalSha256": "8f5ee657e4b8441563aad601fb2102556cd674c9e89c75661a5fad170002a373",
+      "copySha256": "8f5ee657e4b8441563aad601fb2102556cd674c9e89c75661a5fad170002a373",
+      "regularFile": true,
+      "fileBackupExcluded": true,
+      "legacyComplete": true,
+      "freshURLComplete": true,
+      "directoryBackupExcluded": true,
+      "directoryType": true,
+      "activeTokenPreserved": true,
+      "directoryProtectionClaimed": false
+    },
+    "lock": {
+      "freshDescriptorDenied": true,
+      "protectedDataUnavailable": true,
+      "freshDescriptorAttempted": true,
+      "denialCategory": "operation_not_permitted"
+    },
+    "unlock": {
+      "originalSha256": "8f5ee657e4b8441563aad601fb2102556cd674c9e89c75661a5fad170002a373",
+      "freshDescriptorReadable": true,
+      "copySha256": "8f5ee657e4b8441563aad601fb2102556cd674c9e89c75661a5fad170002a373",
+      "protectedDataAvailable": true,
+      "legacyComplete": true,
+      "freshURLComplete": true,
+      "fileBackupExcluded": true
+    },
+    "localShare": {
+      "selectedCopyOnly": true,
+      "selectedLocalVerifier": true,
+      "sha256": "8f5ee657e4b8441563aad601fb2102556cd674c9e89c75661a5fad170002a373",
+      "completed": true
+    },
+    "restart": {
+      "seedProtectedAndExcluded": true,
+      "second": {
+        "pid": 98798,
+        "nonce": "2C532141-24F0-4E53-9C8E-1454B92FE25C"
+      },
+      "persistedSeedSha256": "fd0785ec820de91fe331092e9b4198448e437519902441492f23c925bfe2d326",
+      "first": {
+        "pid": 98781,
+        "nonce": "1224D23E-C215-4A1A-B012-DA990133AEBE"
+      },
+      "abandonedCopyExistedBeforeTermination": true,
+      "sourceBoundSeed": true,
+      "reopenedSeedSha256": "fd0785ec820de91fe331092e9b4198448e437519902441492f23c925bfe2d326"
+    },
+    "recovery": {
+      "abandonedCopyAbsent": true,
+      "originalsPreserved": true,
+      "peerPreserved": true,
+      "unboundPreserved": true,
+      "unreadablePreserved": true,
+      "cleanupIdempotent": true,
+      "nativePartsSwept": true,
+      "ownerScoped": true,
+      "readableAdoptionExplicit": true,
+      "transcriptionJournalSurvived": true,
+      "savedTranscriptPreserved": true,
+      "noRedispatch": true,
+      "deletionJournalSurvived": true,
+      "exactDeletionRecovered": true,
+      "accountErasureJournalSurvived": true,
+      "accountErasureExact": true,
+      "deviceExportSnapshot": true
+    },
+    "passedCases": [
+      "en normal screen consent, multipart completion, persistence and reopen",
+      "en actual transcript screen keeps saved text while native cleanup is retried",
+      "es normal screen consent, multipart completion, persistence and reopen",
+      "es actual transcript screen keeps saved text while native cleanup is retried",
+      "pre-dispatch interruption resumes the second part without retranscribing the first",
+      "leaving during native preparation waits for late parts and preserves original recordings",
+      "leaving during provider work prevents a late result from recreating closed rows or local text",
+      "account change hides old text and cannot clean old-owner rows using the new session",
+      "foreign and signed-out screen cannot load playback, transcript or start work",
+      "durable completed cloud cleanup survives remount and drains only for the owner",
+      "recording deletion preserves local content on remote failure and removes it only after confirmed retry",
+      "IndexedDB write failure preserves original audio and retry saves without repeating provider work",
+      "rapid confirmation taps cannot start overlapping jobs or repeat provider work",
+      "clipboard failure keeps the stored transcript and presents manual-copy guidance",
+      "leaving during a native upload waits for real task cancellation and cleanup",
+      "abandoned journal with real native parts and saved transcript recovers without redispatch",
+      "lost response after part persistence recovers exact part without redispatch",
+      "unconfirmed dispatch cannot be repeated by retry and remains until explicit cleanup"
+    ],
+    "boundaries": {
+      "generatedOnly": true,
+      "actualShippingBridge": true,
+      "actualIndexedDB": true,
+      "nativeSplitting": true,
+      "simulatedServices": true,
+      "interceptedTransport": true,
+      "realProviderCalls": 0,
+      "microphoneCalls": 0,
+      "externalShareCalls": 0,
+      "actualAccountDeletion": false,
+      "normalAppReleaseQualified": false
+    }
+  }
+}
