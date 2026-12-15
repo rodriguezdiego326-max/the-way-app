@@ -1,0 +1,36 @@
+import {build} from 'esbuild';
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdirSync,cpSync,existsSync,readdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {synthesize} from '../recorder-ios/longform/synth.mjs';
+
+const cwd=resolve('out/file-protection-device'),folder='tests/file-protection-device';
+assert.ok(!existsSync(cwd),'Use a fresh generated directory');
+const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();assert.match(source,/^[0-9a-f]{40}$/);
+const shipping='plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/OriginalAudioExportCache.swift';
+const hash=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
+const plugin=cwd+'/node_modules/sermon-recorder',src=plugin+'/ios/Sources/SermonRecorderPlugin';
+mkdirSync(src,{recursive:true});mkdirSync(cwd+'/www',{recursive:true});
+for(const f of ['package.json','Package.swift'])cpSync('plugins/sermon-recorder/'+f,plugin+'/'+f);
+cpSync(shipping,src+'/OriginalAudioExportCache.swift');
+for(const f of ['Evidence.swift','Probe.swift'])cpSync(folder+'/'+f,src+'/'+f);
+writeFileSync(src+'/ProbeIdentity.swift',`enum ProbeIdentity { static let source = "${source}"; static let shipping = "${hash(shipping)}" }\n`);
+assert.deepEqual(readdirSync(src).sort(),['Evidence.swift','OriginalAudioExportCache.swift','Probe.swift','ProbeIdentity.swift']);
+assert.equal(hash(src+'/OriginalAudioExportCache.swift'),hash(shipping));
+const bundled=await build({entryPoints:[folder+'/main.mjs'],bundle:true,platform:'browser',target:'safari15',outfile:cwd+'/www/main.js',metafile:true});
+const inputs=Object.keys(bundled.metafile.inputs);
+assert.ok(inputs.every(x=>x===folder+'/main.mjs'||x.startsWith('node_modules/@capacitor/core/')));
+for(const f of ['index.html','screen.css'])cpSync(folder+'/'+f,cwd+'/www/'+f);
+const fixtures=synthesize(cwd+'/www').map(({lang,seconds,size,hash})=>({lang,seconds,size,hash}));
+writeFileSync(cwd+'/www/fixtures.json',JSON.stringify({sourceCommit:source,shippingSourceSha256:hash(shipping),fixtures}));
+const plugins=['sermon-recorder'];
+writeFileSync(cwd+'/package.json',JSON.stringify({name:'file-protection-device-check',private:true,version:'1.0.0',dependencies:Object.fromEntries([...plugins,'@capacitor/core','@capacitor/ios'].map(x=>[x,'*']))}));
+writeFileSync(cwd+'/capacitor.config.json',JSON.stringify({appId:'com.rfgforge.solapath.staging',appName:'SOLAPATH Staging',webDir:'www',includePlugins:plugins,loggingBehavior:'none'}));
+execFileSync(resolve('node_modules/.bin/cap'),['add','ios'],{cwd,stdio:'inherit',env:{...process.env,CI:'true'}});
+const config=JSON.parse(readFileSync(cwd+'/ios/App/App/capacitor.config.json'));
+assert.deepEqual(config.packageClassList,['SermonRecorderPlugin']);assert.ok(!('server' in config));
+const provenance={schemaVersion:1,sourceCommit:source,shippingSourceSha256:hash(shipping),nativeSources:Object.fromEntries(readdirSync(src).map(f=>[f,hash(src+'/'+f)])),fixtures,
+ resourceSha256:Object.fromEntries(readdirSync(cwd+'/www').map(f=>[f,hash(cwd+'/www/'+f)])),diagnosticOnly:true,deviceQualified:false,releaseReady:false,realProviderCalls:0};
+writeFileSync(cwd+'/provenance.json',JSON.stringify(provenance,null,2)+'\n');

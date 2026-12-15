@@ -1,0 +1,37 @@
+name: Offline physical-protection diagnostic preparation
+on:
+  push:
+    branches: [codex/a17-file-protection-device]
+    paths:
+      - 'tests/file-protection-device/**'
+      - '.github/workflows/file-protection-device.yml'
+permissions:
+  contents: read
+concurrency:
+  group: file-protection-device-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify diagnostic receipt rejection boundaries
+        run: python3 -B tests/file-protection-device/verify_test.py
+      - name: Compile device target and check simulator refusal without signing
+        run: bash tests/file-protection-device/check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: file-protection-diagnostic-${{ github.run_id }}
+          path: |
+            out/file-protection-device/provenance.json
+            out/file-protection-device/simulator-result.json
+          if-no-files-found: ignore
+          retention-days: 7
