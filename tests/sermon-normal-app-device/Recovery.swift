@@ -56,9 +56,9 @@ extension SermonRecorderPlugin {
                     guard let stage = call.getString("stage"), [
                         "html-start", "script-blocked", "module-load-error", "entry-start",
                         "js-timer-fired", "js-frame-fired",
-                        "storage-ready", "app-import-start", "app-import-ready", "initialization-error",
+                        "saved-recording-verified", "storage-ready", "app-import-start", "app-import-ready", "initialization-error",
                         "rehearsal-start", "open-explore", "open-church", "open-assistant", "open-recording",
-                        "open-transcript", "transcript-visible", "adopt-recording", "adoption-verified",
+                        "saved-recording-button-found", "open-transcript", "transcript-visible", "adopt-recording", "adoption-verified",
                         "runtime-error", "unhandled-rejection"
                     ].contains(stage) else { call.reject("Unsupported simulator stage"); return }
                     try RecoveryFixture.note(stage)

@@ -5,6 +5,7 @@ import { changeFixtureSession, owner, peer } from './services.mjs';
 
 const completedId = '50000000-0000-4000-8000-000000000004';
 const interruptedId = '50000000-0000-4000-8000-000000000005';
+const recordingTitle = 'Generated Sermon';
 const transcript = 'Local generated transcript for the SOLAPATH recovery check.';
 const metadataKey = 'solapath-normal-app-first-process';
 const bridge = registerPlugin('SermonRecorder');
@@ -32,20 +33,19 @@ async function initialize() {
   const existing = await listSermonRecordings(owner);
   const pending = await listSermonCaptureIntents(owner);
   if (first) {
-    if (!existing.some(row => row.id === completedId) || (await getSermonTranscript(completedId))?.text !== transcript) {
-      throw Error('Saved transcript did not survive reopen');
-    }
     if (![...existing, ...pending].some(row => row.id === interruptedId)) throw Error('Recovery record missing');
   } else {
     if (!existing.some(row => row.id === completedId)) {
       const intent = pending.find(row => row.id === completedId) ?? await beginSermonCapture(owner, completedId);
       await finishSermonCapture(intent, 390000);
     }
-    await updateSermonRecordingDetails(completedId, { title: 'Generated Sermon', preacher: null, serviceName: null });
+    await updateSermonRecordingDetails(completedId, { title: recordingTitle, preacher: null, serviceName: null });
     await saveSermonTranscript({ recordingId: completedId, text: transcript, createdAt: new Date().toISOString() });
     if (![...existing, ...pending].some(row => row.id === interruptedId)) await beginSermonCapture(owner, interruptedId);
     localStorage.setItem(metadataKey, JSON.stringify({ pid: files.pid, nonce: files.nonce }));
   }
+  if (!await savedRecordingIsIntact()) throw Error('Generated recording readback failed');
+  note('saved-recording-verified');
   note('storage-ready');
   const relaunch = first && first.pid !== files.pid && first.nonce !== files.nonce;
   const badge = document.createElement('details');
@@ -81,6 +81,11 @@ async function initialize() {
   }
 }
 
+async function savedRecordingIsIntact() {
+  const recording = (await listSermonRecordings(owner)).find(row => row.id === completedId);
+  return recording?.title === recordingTitle && (await getSermonTranscript(completedId))?.text === transcript;
+}
+
 async function waitFor(check, label) {
   const deadline = performance.now() + 30_000;
   while (performance.now() < deadline) {
@@ -98,6 +103,27 @@ async function click(stage, label, prefix = false) {
   note(stage);
   (await waitFor(() => pick(label, prefix), stage)).click();
 }
+async function openSavedRecording() {
+  note('open-recording');
+  const findTitle = () => [...document.querySelectorAll('#root button p')]
+    .find(title => title.textContent.trim() === recordingTitle)?.closest('button');
+  let recording;
+  try {
+    recording = await waitFor(() => {
+      const button = findTitle();
+      return button && !button.disabled && button;
+    }, 'open-recording');
+  } catch {
+    if (!await savedRecordingIsIntact()) throw Error('saved-recording-missing-from-store');
+    if (findTitle()?.disabled) throw Error('saved-recording-button-disabled');
+    if (document.querySelector('#root [role="alert"]')) throw Error('saved-recording-screen-error');
+    throw Error('saved-recording-title-missing');
+  }
+  note('saved-recording-button-found');
+  recording.scrollIntoView({ block: 'nearest' });
+  recording.click();
+}
+
 async function openAssistant() {
   await click('open-explore', 'Explore');
   await click('open-church', 'My Church', true);
@@ -116,7 +142,7 @@ async function runSimulatorRehearsal(relaunch) {
       note('adoption-verified');
       await bridge.probe({ command: 'simulatorReport', stage: 'passed', detail: 'normal_routes_transcript_reopen_and_capture_adoption' });
     } else {
-      await click('open-recording', 'Generated Sermon', true);
+      await openSavedRecording();
       await click('open-transcript', 'Transcript ready', true);
       await waitFor(() => document.querySelector('#root').textContent.includes(transcript), 'Normal transcript screen');
       note('transcript-visible');

@@ -13,3 +13,9 @@ A local reproduction used the installed, real Capacitor and secure-storage code 
 The fixture now replaces the production credential-storage module with an adapter that rejects all reads, writes and removals. Synthetic sessions remain in the existing in-process service fixture. It neither stores credentials in localStorage nor claims secure-storage validation. Vite's alias-resolved paths are handled explicitly, and a build-graph assertion rejects any production secure-storage or Supabase dependency entering this fixture. This is a test-target boundary repair; native qualification must still pass before signing.
 
 No microphone, provider calls, real account credentials, Apple transaction requests or production changes are involved. The simulator result does not establish a physical-device PASS.
+
+## Next unsigned result
+
+Codemagic run `6b21b2aa50f74aa39577a513` at `9f5e9f6374670a25303997cc1d0f36cd3f433840` passed the initial startup stages and reached Sermon Assistant. Both JavaScript timer and frame markers fired. The native report stopped at `open-recording` before the transcript opened. The screenshot shows the normal recording list area, with the saved rows beyond the visible portion. The authenticated diagnostic archive SHA-256 is `5623f7aa33ee0439ca656eb3b7c7db2ed36d87ef7872a099f4a50a171d864573`. WebContent sampled at 42.9 MB, peak 56.7 MB. The controller job `152931340191` independently recorded terminal failure.
+
+The harness now verifies the owner-scoped saved recording and transcript after seed and on reopen. It locates the exact title within the normal recording card and scrolls that card into view before clicking it. If lookup fails again, fixed receipt states distinguish missing persisted data, a disabled control, an on-screen error, and a missing rendered title. The reason the native run could not locate the previous control is still unverified. Signing and physical-device qualification remain pending.
