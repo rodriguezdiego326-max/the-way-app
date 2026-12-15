@@ -55,9 +55,13 @@ jobs:
             });
             assert.ok(head.ok, 'Cannot verify the unsigned branch head');
             assert.equal((await head.json()).commit?.sha, source);
+            const application = (await codemagic('/api/v3/apps/' + app)).data;
+            assert.ok(application?.id === app && application.team_id === team && application.archived === false &&
+              ['https://github.com/rodriguezdiego326-max/the-way-app', 'https://github.com/rodriguezdiego326-max/the-way-app.git',
+               'git@github.com:rodriguezdiego326-max/the-way-app.git'].includes(application.repository?.url), 'Unexpected Codemagic app');
             const inventory = await codemagic('/api/v3/teams/' + team + '/builds?' +
               new URLSearchParams({ app_id: app, branch, workflow_id: workflow, page_size: '100' }));
-            assert.ok(Array.isArray(inventory.data) && inventory.total_pages <= 1 && inventory.data.length === 0,
+            assert.ok(Array.isArray(inventory.data) && !inventory.cursor && inventory.data.length === 0,
               'The unsigned workflow inventory must be empty before launch');
             const payload = { branch, workflow_id: workflow, labels: ['unsigned-recovery-diagnostics'], ssh_access_enabled: false };
             console.log(JSON.stringify({ status: 'DIAGNOSTIC_LAUNCH_REQUESTED_ONCE', source }));
