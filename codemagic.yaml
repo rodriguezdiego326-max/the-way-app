@@ -907,3 +907,34 @@ workflows:
           node -e 'const fs=require("fs"); const p="out/fixture-signing-evidence/"; for(const f of ["signed.json","delivery.json"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync(p+f,"utf8"))))'
     artifacts:
       - out/fixture-signing-evidence/*.json
+
+  # Separate generated-audio native fixture; no staging or production build.
+  solapath-a17-fixture-diagnostic-sign:
+    name: SOLAPATH — Isolated diagnostic fixture owner-only update
+    instance_type: mac_mini_m2
+    max_build_duration: 50
+    inputs:
+      reviewed_commit:
+        description: Full reviewed isolated fixture source commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      xcode: latest
+      node: 22
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: org.solapath.fixture.audioprotection
+      vars:
+        FIXTURE_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Verify and sign exact fixture; deliver only to its owner-only group
+        script: |
+          bash tests/audio-protection-hardware/sign-and-deliver-diagnostic.sh
+      - name: Emit verified sanitized fixture receipt
+        script: |
+          set +x
+          set -eu
+          node -e 'const fs=require("fs"); const p="out/fixture-diagnostic-signing-evidence/"; for(const f of ["signed.json","delivery.json"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync(p+f,"utf8"))))'
+    artifacts:
+      - out/fixture-diagnostic-signing-evidence/*.json
