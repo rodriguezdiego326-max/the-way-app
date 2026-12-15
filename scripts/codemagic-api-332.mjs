@@ -7,7 +7,7 @@ export const APP='6a873baf8b77c8db0eea5054';
 export const REPOSITORY='rodriguezdiego326-max/the-way-app';
 export const BRANCH='codex/staging-341-transfer';
 export const CONTROL_BRANCH='codex/codemagic-api-332';
-export const COMMIT='4caed139fa23d03a26c888f3e6346067485e7e7c';
+export const COMMIT='d8ace1525e2aa868358c0617bd588c449da313ee';
 export const IPA='9177f7b61ed6e5568408a91939d4d99866ab35cb28a8e4660b4e4bdde7c7841e';
 export const WORKFLOWS={inspect:'solapath-staging-341-inspection',deliver:'solapath-staging-341-owner-delivery'};
 // API v3 server from https://codemagic.io/api/v3/schema/openapi.json.
