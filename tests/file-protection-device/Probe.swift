@@ -24,9 +24,12 @@ private struct SavedProbe: Codable {
 public final class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SermonRecorderPlugin"
     public let jsName = "SermonRecorder"
-    public let pluginMethods = ["status", "armLock", "share", "restart"].map {
-        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
-    }
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "armLock", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "restart", returnType: CAPPluginReturnPromise)
+    ]
     private let files = FileManager.default
     private let process = UUID().uuidString.lowercased()
     private var saved: SavedProbe?
@@ -38,6 +41,7 @@ public final class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     private var task: UIBackgroundTaskIdentifier = .invalid
     private var lockObservation: (control: Bool, read: Bool, write: Bool)?
     private var lockExpired = false
+    private var lockStartedAt: TimeInterval?
     private var firstByte = Data()
     private var observers = [NSObjectProtocol]()
     private var stageError: String?
@@ -229,6 +233,9 @@ public final class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         guard timer != nil || lockExpired else { return }
         guard let token = saved?.lockToken, saved?.evidence.stage == .lock else { return }
         let url = copy(token)
+        if let started = lockStartedAt, ProcessInfo.processInfo.systemUptime - started >= 45 {
+            lockExpired = true; finishBackground()
+        }
         if !UIApplication.shared.isProtectedDataAvailable {
             if lockObservation == nil && !lockExpired {
                 let control = (try? Data(contentsOf: publicRoot.appendingPathComponent("index.html")))?.isEmpty == false
@@ -271,6 +278,7 @@ public final class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
             let reader = try FileHandle(forReadingFrom: result.url); defer { try? reader.close() }
             self.firstByte = try reader.read(upToCount: 1) ?? Data(); try self.must(self.firstByte.count == 1)
             self.saved!.lockToken = token; self.lockExpired = false; self.lockObservation = nil
+            self.lockStartedAt = ProcessInfo.processInfo.systemUptime
             try self.persist()
             self.task = UIApplication.shared.beginBackgroundTask(withName: "OfflineProtectionCheck") { [weak self] in
                 self?.lockExpired = true; self?.finishBackground()
