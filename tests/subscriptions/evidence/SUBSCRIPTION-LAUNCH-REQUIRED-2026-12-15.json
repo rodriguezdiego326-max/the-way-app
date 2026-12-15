@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "reviewDateCentral": "2026-12-15",
+  "sourceBaseline": "f110c5cc7395ebf4a54109b893804a12733157fb",
+  "scope": "launch_required_offline_checks_and_read_only_staging_review",
+  "offline": {
+    "existingReleaseTests": 1251,
+    "newDefinerTests": 9,
+    "totalExecutedPassingChecks": 1260,
+    "failures": 0,
+    "skipped": 0,
+    "combinedManifestRerun": false,
+    "note": "Baseline suite and new boundary test file executed separately; combined manifest now includes the new file.",
+    "node": "24.24.0",
+    "typecheck": "PASS",
+    "language": "PASS",
+    "scriptureAssets": 134,
+    "scriptureIntegrity": "PASS_NOT_LICENSE_APPROVAL",
+    "webBuild": "PASS",
+    "lintErrors": 0,
+    "lintWarnings": 7,
+    "auditVulnerabilities": 0,
+    "webLargeChunkWarning": true
+  },
+  "staging": {
+    "projectRef": "axlfbhiedcrefyffmfvs",
+    "status": "ACTIVE_HEALTHY",
+    "observedPublicAuthenticatedDefiners": 11,
+    "sourceMatchedDefiners": 11,
+    "anonymousExecutableDefiners": 0,
+    "allReviewedDefinerSearchPathsEmpty": true,
+    "securityCheckComplete": true,
+    "securityCriticalFindings": 0,
+    "intentionalCallableDefinerWarnings": 11,
+    "defaultDeniedRlsInformationalFindings": 27,
+    "billingRelease": false,
+    "purchaseBinding": false,
+    "featureEnforcement": false,
+    "grace": false,
+    "authSessions": 0,
+    "refreshTokens": 0,
+    "mutations": 0,
+    "genuineSessionTests": 0,
+    "productionReviewed": false
+  },
+  "build342": {
+    "sourceCommit": "f110c5cc7395ebf4a54109b893804a12733157fb",
+    "codemagicBuildId": "6b21872650f74aa395778e7c",
+    "monitorRunId": 49615916200,
+    "monitorJobId": 152797670983,
+    "artifactId": 16917995302,
+    "artifactSha256": "2e0313dabe44f32553fc32089b506139ffb9f98605a3c3de6a73dc524905a66c",
+    "status": "failed",
+    "visibleLog": "Simulator stopped before reporting ready",
+    "rootCause": "not_established",
+    "signingReached": false,
+    "appleUploadReached": false,
+    "replacementLaunched": false,
+    "installableBuildVerified": false
+  },
+  "apple": {
+    "feedbackId": "FB25926960",
+    "currentCaseStatus": "unavailable_sign_in_required",
+    "newStoreKitPurchase": false,
+    "caseClosureRequired": false,
+    "genuinePurchaseRestoreRequired": true,
+    "previousTestNotificationDelivery": "retained_bounded_pass_not_purchase_processing"
+  },
+  "scopeDecisions": {
+    "checklist": "tests/subscriptions/SUBSCRIPTION-LAUNCH-CHECKLIST.md",
+    "providerDiagnosticAttribution": "post_launch_followup_only_required_denial_behavior_retained",
+    "historicalA03ReceiptUnchanged": true,
+    "optionalExpansionDeferred": true,
+    "knownDefectsWaived": false,
+    "retentionPoliciesApproved": false,
+    "releaseReady": false,
+    "physicalPhonePassClaimed": false,
+    "phoneTestReady": false,
+    "newProviderCalls": 0,
+    "providerCapUsd": 1,
+    "productionChanged": false,
+    "newSignedBuilds": 0,
+    "appleUploads": 0
+  },
+  "logs": {
+    "releaseOffline": {
+      "sha256": "b8df0ed50418d701c88c384e27f546868beec0b780be1bc0c6bf9ee7f2fd76c1",
+      "bytes": 108160
+    },
+    "definerBoundary": {
+      "sha256": "5edccfa2793af9679e3578c05f808a68e0f9d46d0c7d4caa45c266b91f8ca08c",
+      "bytes": 1041
+    },
+    "typecheck": {
+      "sha256": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a",
+      "bytes": 215
+    },
+    "lint": {
+      "sha256": "3bc71bb1f37c1970874236bbb6ee714de5133c2848f5a73fa23e7b85fc6e4085",
+      "bytes": 2303
+    },
+    "dependencyAudit": {
+      "sha256": "2190b64879483f96b64ddf0e8594cd32feb6b34c8f432ba6ab35d753b1076738",
+      "bytes": 364
+    },
+    "language": {
+      "sha256": "4946e2201c09dcdfbaecec2b1b0559d650361ae02d23b270f91619ea49faf277",
+      "bytes": 249
+    },
+    "scripture": {
+      "sha256": "0ddd5f38b99033af57dce0ac88f1f239ba5e255785208c85453c0466866f1513",
+      "bytes": 107
+    },
+    "webBuild": {
+      "sha256": "252db70f562d3459ed23d4f856aed226c7bb1831cc8ce5786091df4fe88e245b",
+      "bytes": 17497
+    }
+  }
+}

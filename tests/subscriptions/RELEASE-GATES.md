@@ -1,5 +1,7 @@
 # SOLAPATH subscription release gates — 2026-12-10
 
+**Current work queue — December 15:** [Required subscription launch checks and post-launch backlog](SUBSCRIPTION-LAUNCH-CHECKLIST.md). The owner requested minimum launch requirements, reuse of qualified evidence and deferral of optional testing. The historical statuses below retain their original scope. No production or billing activation is authorized by the checklist.
+
 **Current December 12 — four-area checkpoint:** [Reconciled status and next gates](RELEASE-FOUR-AREAS-2026-12-12.md) preserves Build 305's bounded v4 qualification and adds an offline billing-export candidate (12 categories / 46 fields). All 504 tests in the new offline manifest pass, the dependency audit has zero vulnerabilities, and Staging V2 leaked-password protection is enabled under the current plan. Apple TEST notification delivery is independently verified fixed; FB25926088 is investigation complete. FB25926960 remains Open and genuine purchase/restore is not qualified. A-03 expiration attribution, full A-17/retention, hosted restore and final release decisions remain BLOCKED. No signed build, billing activation or public submission occurred.
 
 ## Historical snapshots below

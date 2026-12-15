@@ -1,5 +1,7 @@
 # SOLAPATH — App Store subscription submission preparation
 Status: INTERNAL DRAFT ONLY. Not submitted. Do not claim launch readiness or use the locked Build 278 for a public subscription submission.
+
+Current execution order and evidence: [Subscription launch checklist](SUBSCRIPTION-LAUNCH-CHECKLIST.md). Apple support-case closure is not a release criterion; verified purchase, restore and entitlement behavior are required regardless of case status.
 ## Product metadata draft
 All prices must be read from StoreKit / App Store Connect per storefront, not hardcoded. The four product IDs are existing development references; review final availability before submission.
 | Product ID | English display name | Spanish display name | English description | Spanish description |
@@ -24,5 +26,5 @@ Spanish: Las membresías opcionales reúnen herramientas de discipulado personal
 - New app version, subscription group and intended initial subscriptions in same draft; first subscription review requirement: https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase
 - Review current guidelines including subscription disclosures, access and restoration: https://developer.apple.com/app-store/review/guidelines/
 - Actual final localized product metadata, review screenshots from functioning build, secure reviewer credentials, privacy labels, commercial content clearance, terms and support URLs, territories and pricing.
-- Resolve Apple DTS case 24014448 and demonstrate genuine sandbox transaction and signed notification delivery, including lifecycle regression. Do not represent Build 278 as successful checkout evidence.
+- Use Apple DTS case 24014448 as diagnostic support; demonstrate genuine sandbox transaction and signed notification processing, including lifecycle regression. A support-case status or a TEST notification alone cannot qualify checkout. Do not represent Build 278 as successful checkout evidence.
 - Production deployment, final security approval, physical-device tests, release approval, monitoring and rollback must be verified before public distribution.
