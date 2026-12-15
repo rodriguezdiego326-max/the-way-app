@@ -1,7 +1,9 @@
 // Synthetic data only. The app bundle contains no Supabase client.
 export const owner = '00000000-0000-4000-8000-000000000001';
 export const peer = '00000000-0000-4000-8000-000000000002';
-export const state = {user:owner, offline:false, files:new Set(), reads:0, saves:0, deletes:0, unsafe:false};
+export const state = {user:owner, offline:false, files:new Set(), reads:0, saves:0, deletes:0, unsafe:false, erasingOwners:new Set()};
+// Synthetic owner guard only; the shipping store is not replaced outside this fixture.
+export function isSermonAccountErasureActive(id) { return state.erasingOwners.has(id); }
 export async function saveSermonTranscript() { state.saves++; }
 export async function deleteSermonTranscript() { throw Error('unexpected deletion'); }
 function scoped(path) {

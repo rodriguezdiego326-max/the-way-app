@@ -1,0 +1,48 @@
+{
+  "sourceCommit": "eaa3a7b57ce7269bf53feecc28d5aeba10207a2c",
+  "tree": "c177b3e42f2be1b1221fcf7540d36c795c824a21",
+  "branch": "codex/a17-combined-recovery-qualification",
+  "offline": {
+    "run": 49485746669,
+    "job": 152339907143,
+    "conclusion": "success",
+    "testsPassed": 1251,
+    "rehearsalPassed": 1,
+    "ownerAudioFixturesPassed": 2,
+    "verifierTestsPassed": 11,
+    "auditVulnerabilities": 0,
+    "lintWarnings": 7,
+    "scriptureAssets": 134,
+    "logSha256": "a973551ce0a18bbfdc30559ec39ef6a585eaefafc270cadc65dfa79d0a9295da"
+  },
+  "native": {
+    "run": 49485746598,
+    "job": 152339906421,
+    "conclusion": "success",
+    "registryRaces": 200,
+    "dualReadbackCases": 30,
+    "unsignedSimulatorCompilation": "success",
+    "unsignedIPhoneOSCompilation": "skipped",
+    "logSha256": "8b853b69e6553f0fce6d19bb4eca40b3ebe30c8f85f1fecfcd52f6b4c48db055"
+  },
+  "recoveryOnly": {
+    "run": 49485746628,
+    "job": 152339907326,
+    "conclusion": "failure",
+    "preflightPassed": 11,
+    "stage": "legacy_recorder_browser_bundle",
+    "actualError": "No matching export in \"tests/recorder-ios/backend.mjs\" for import \"isSermonAccountErasureActive\" (src/lib/transcriptionRecovery.ts:1:9)",
+    "artifactCount": 0,
+    "appLaunched": false,
+    "recoveryReceiptProduced": false,
+    "logSha256": "33957b5502b370cd8652b159c02eeb9b514c309ac8b26c7c171a62b3a58d5ec2"
+  },
+  "diagnosis": "Combined shipping account-erasure guard is imported by actual transcriptionRecovery; old generated legacy fixture aliases shipping store to synthetic backend without its guard. Independently, native iPhoneOS compile was restricted to prior integrated-protected-export branch; combined branch was skipped.",
+  "repair": "Add owner-scoped synthetic guard to legacy fixture only; use shared exact legacy browser bundler in prepare and preflight tests; test synthetic guard and actual legacy import graph; extend unsigned iPhoneOS compile condition to exact combined branch. No shipping, native protection or signing changes. Retry only after all prior jobs terminal.",
+  "localGuardTestPassed": true,
+  "actualBundlePreflightPending": true,
+  "physicalIntegratedQualification": false,
+  "strictExportQualified": false,
+  "signingEligible": false,
+  "releaseReady": false
+}

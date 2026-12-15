@@ -23,7 +23,7 @@ jobs:
           node-version: '24.24.0'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify refusal and unchanged screen contracts
-        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-recovery-only/*.test.mjs tests/sermon-screen-device/*.test.mjs
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-recovery-only/*.test.mjs tests/sermon-screen-device/*.test.mjs tests/recorder-ios/backend.test.mjs tests/recorder-ios/bundle.test.mjs
       - name: Actual two-process WebKit recovery and native export refusal (not export qualification)
         run: bash tests/sermon-recovery-only/check.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
