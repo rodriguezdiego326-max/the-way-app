@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+set +x
+umask 077
+repo=rodriguezdiego326-max/the-way-app
+test "$GITHUB_REPOSITORY" = "$repo"
+test "$GITHUB_RUN_ATTEMPT" = 1
+private=$(mktemp -d)
+trap 'rm -rf "$private"' EXIT
+native=49610368196
+prior=49613203724
+for run in "$native" "$prior"; do
+  gh api "repos/$repo/actions/runs/$run" > "$private/$run-run.json"
+  gh api "repos/$repo/actions/runs/$run/jobs" > "$private/$run-jobs.json"
+  gh api "repos/$repo/actions/runs/$run/artifacts" > "$private/$run-artifacts.json"
+done
+mkdir -p out/normal-app-control
+python3 -B - "$private" <<'PY'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+source = 'bb4c0ab72f42129a94c48c564a7206ec4181f566'
+checks = [(49610368196, 152777699751, source, 'cancelled'),
+          (49613203724, 152787894148, '3cd726bacedf7234cd1cc883e1ab5d4246cf0068', 'failure')]
+for run_id, job_id, sha, conclusion in checks:
+    run = json.loads((root / f'{run_id}-run.json').read_text())
+    assert run['id'] == run_id and run['head_sha'] == sha and run['run_attempt'] == 1
+    assert run['status'] == 'completed' and run['conclusion'] == conclusion
+    jobs = json.loads((root / f'{run_id}-jobs.json').read_text())
+    job, = jobs['jobs']
+    assert job['id'] == job_id and job['run_id'] == run_id and job['conclusion'] == conclusion
+    if run_id == 49610368196:
+        assert not job['steps'], 'The earlier Mac job had already started'
+    else:
+        steps = {x['name']: x['conclusion'] for x in job['steps']}
+        assert steps['Verify exact pre-existing macOS qualification run and receipt'] == 'failure'
+        assert steps['Track a single reviewed Codemagic build for the existing Staging owner'] == 'skipped'
+    archive = json.loads((root / f'{run_id}-artifacts.json').read_text())
+    assert archive['total_count'] == 0 and not archive['artifacts']
+result = {'status': 'CAPACITY_FALLBACK_VERIFIED', 'sourceCommit': source, 'nativeRunId': 49610368196,
+          'stoppedControllerId': 49613203724, 'nativeQualificationRequiredBeforeSigning': True}
+Path('out/normal-app-control/qualification.json').write_text(json.dumps(result, indent=2) + '\n')
+print(json.dumps(result))
+PY

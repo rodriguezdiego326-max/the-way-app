@@ -9,7 +9,7 @@ const app = '6a873baf8b77c8db0eea5054';
 const team = '6a873b6283f29eaf6ae84119';
 const repository = 'rodriguezdiego326-max/the-way-app';
 const workflow = 'solapath-normal-recovery-owner';
-const control = 'codex/a17-normal-app-recovery-control';
+const control = 'codex/a17-normal-app-recovery-capacity-control';
 const directory = 'out/normal-app-control';
 const buildId = /^[0-9a-f]{24}$/;
 const terminal = new Set(['finished', 'failed', 'canceled', 'timeout', 'skipped']);
@@ -100,8 +100,9 @@ async function main() {
   require(/^[0-9a-f]{40}$/.test(source), 'invalid_reviewed_source');
   const pin = JSON.parse(readFileSync('tests/sermon-normal-app-delivery/native-qualification.json', 'utf8'));
   const proof = JSON.parse(readFileSync(`${directory}/qualification.json`, 'utf8'));
-  require(proof.status === 'EXACT_UNSIGNED_NORMAL_RECOVERY_VERIFIED' && proof.sourceCommit === pin.sourceCommit &&
-    proof.runId === pin.runId && /^[a-f0-9]{64}$/.test(proof.artifactZipSha256), 'missing_exact_qualification');
+  require(proof.status === 'CAPACITY_FALLBACK_VERIFIED' && proof.sourceCommit === pin.sourceCommit &&
+    proof.nativeRunId === pin.runId && proof.stoppedControllerId === 49613203724 &&
+    proof.nativeQualificationRequiredBeforeSigning === true, 'missing_capacity_fallback_proof');
   const api = createAPI(source);
   const ownerApp = (await api('GET', `/api/v3/apps/${app}`)).data;
   require(ownerApp?.id === app && ownerApp.team_id === team && ownerApp.archived === false &&

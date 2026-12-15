@@ -1,7 +1,7 @@
 name: SOLAPATH normal-app recovery owner delivery controller
 on:
   push:
-    branches: [codex/a17-normal-app-recovery-control]
+    branches: [codex/a17-normal-app-recovery-capacity-control]
     paths:
       - '.github/workflows/sermon-normal-app-recovery-owner.yml'
       - 'tests/sermon-normal-app-delivery/reviewed-signing-commit.txt'
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   deliver:
     runs-on: ubuntu-latest
-    timeout-minutes: 105
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -24,11 +24,11 @@ jobs:
           node-version: '24.24.0'
       - name: Check owner scope and receipt verification offline
         run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-delivery/*.test.mjs
-      - name: Verify exact pre-existing macOS qualification run and receipt
-        timeout-minutes: 30
+      - name: Verify the earlier Mac job and signing controller both stopped
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tests/sermon-normal-app-delivery/await-qualification.sh
+        run: bash tests/sermon-normal-app-delivery/verify-capacity-fallback.sh
       - name: Track a single reviewed Codemagic build for the existing Staging owner
         env:
           CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
