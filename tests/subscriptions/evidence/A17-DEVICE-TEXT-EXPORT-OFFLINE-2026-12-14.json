@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "status": "OFFLINE_AND_CHROMIUM_PASS",
+  "sourceCommit": "3d5e1e36f264be2b5561caae2d5b24c46eb845bf",
+  "sourceTree": "b55cd07405be633cf473902676acbe5d519cdf7a",
+  "nodeVersion": "v24.24.0",
+  "lockfileSha256": "eec203c0e997445a9e0121601facdcbd976067779c6fe2268b6cdc54d69ba63e",
+  "dependencyInstall": "npm ci --ignore-scripts --no-audit --no-fund from exact committed lockfile",
+  "offlineTests": {
+    "passed": 1210,
+    "failed": 0,
+    "skipped": 0,
+    "networkGuard": true
+  },
+  "screenRehearsal": {
+    "passed": 1,
+    "cases": 18,
+    "DOM": "JSDOM",
+    "nativeBoundary": "synthetic"
+  },
+  "generatedLongAudioFixtures": {
+    "passed": 2,
+    "languages": [
+      "en",
+      "es"
+    ],
+    "secondsEach": 390,
+    "syntheticServices": true
+  },
+  "nativeArchiveVerifierUnitTests": {
+    "passed": 11,
+    "nativeRuntimeExecuted": false
+  },
+  "staticChecks": {
+    "typecheck": "PASS",
+    "lintErrors": 0,
+    "lintExistingWarnings": 7,
+    "language": "PASS",
+    "scriptureAssets": "PASS",
+    "webBuild": "PASS",
+    "diffWhitespace": "PASS"
+  },
+  "dependencyAudit": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "browser": {
+    "schemaVersion": 1,
+    "status": "PASS",
+    "sourceCommit": "3d5e1e36f264be2b5561caae2d5b24c46eb845bf",
+    "browser": "158.0.8127.0",
+    "platform": "Linux Chromium",
+    "passedCases": [
+      "en: real owner-only JSON download",
+      "en: real IndexedDB survives page reload",
+      "en: invalid text blocks partial file and explicit retry succeeds",
+      "en: navigation cancels pending export",
+      "en: account_switch cancels pending export",
+      "en: signout cancels pending export",
+      "es: real owner-only JSON download",
+      "es: real IndexedDB survives page reload",
+      "es: invalid text blocks partial file and explicit retry succeeds",
+      "es: navigation cancels pending export",
+      "es: account_switch cancels pending export",
+      "es: signout cancels pending export"
+    ],
+    "actualIndexedDB": true,
+    "actualBrowserDownloads": true,
+    "syntheticAuth": true,
+    "realProviderCalls": 0,
+    "nativeShareQualified": false,
+    "iosQualified": false,
+    "physicalDeviceQualified": false,
+    "shippingModuleHashes": {
+      "src/screens/PrivacyCenterScreen.tsx": "c5ed0dc2f9acdf0796b6f063a69e994f26a32d49c96b84e5b9433f87fed05b8a",
+      "src/lib/deviceSermonExport.ts": "a57bc6e5edddbc834ffe38fbcbfaa1d7586018f361cd4ac269f5732a04d137f4",
+      "src/lib/sermonRecordingStore.ts": "48933aa8ffc71cffc1a8fd4bfee16261c6cbecc8b287e80583a43eee1d3223a3",
+      "src/lib/dataExportFile.ts": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+    }
+  },
+  "browserHarnessSha256": "98d325b09e9acfe38e33abb63b4f1927dbc9e342c9640f31385a440e9fdbde3c",
+  "localLogSha256": {
+    "device-export-offline.log": "79bc085f1ddafdb5ec42f2c075b347a12ba65566884e66566975c90ffacab518",
+    "device-export-fixtures.log": "c8dc4bc6b7c45a1d6370760d66653bbbf38d321978c537f5902ccec25f936436",
+    "device-export-audit.json": "2190b64879483f96b64ddf0e8594cd32feb6b34c8f432ba6ab35d753b1076738",
+    "device-export-browser.log": "9828e343003b1bb7ac690d3a7752ef570aaa37bc1447950a4fd0e375f37991f4",
+    "device-export-check-0.log": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a",
+    "device-export-check-1.log": "9057dd570f0abca4f39d2dbe087425936d59e8d4eb108beedfecbebfeba83bd1",
+    "device-export-check-2.log": "f5465625dc9e8fd0c9dbccf1e21b3499a10f62458a92f9f917f6fe114365987d",
+    "device-export-check-3.log": "0ddd5f38b99033af57dce0ac88f1f239ba5e255785208c85453c0466866f1513",
+    "device-export-check-4.log": "404e3ede6372af82c4c59ae50e7e0200973613bf5443cee8bc04b33de393cdcc",
+    "device-export-check-5.log": "a6de0da1ec7dcba5f7d003680aa5d638dc0135105ce9ffed7bdb90224f2ad503"
+  },
+  "parentNativeGates": {
+    "source": "54e5a250d08fd1ed1e9a7e3c234f49699211b6d1",
+    "screenRun": 49437275736,
+    "screenJob": 152177412676,
+    "cleanupRun": 49437277024,
+    "cleanupJob": 152177416590,
+    "observedStatus": "queued",
+    "duplicateRunsStarted": 0
+  },
+  "scope": {
+    "shippingSourceChanged": false,
+    "newProviderCalls": 0,
+    "newSigningRuns": 0,
+    "appleUploads": 0,
+    "backendDeployments": 0,
+    "productionChanges": false,
+    "nativeShareQualified": false,
+    "physicalDeviceQualified": false,
+    "releaseReady": false
+  },
+  "baseline": {
+    "installedBuild": 341,
+    "ownerConfirmedPhysicalScreenPass": true
+  },
+  "limitations": [
+    "Chromium page reload is not iOS app termination or a physical-iPhone test.",
+    "Authentication is synthetic. No hosted account/provider access.",
+    "iOS share sheet delivery and original audio export/erasure remain open.",
+    "Preserve the two existing parent native jobs; inspect actual final receipts before scheduling any dependent qualification."
+  ]
+}
