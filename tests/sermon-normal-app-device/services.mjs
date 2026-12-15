@@ -15,6 +15,8 @@ const session = () => {
   return id ? { user: { id }, access_token: 'synthetic', expires_at: 4102444800 } : null;
 };
 
+export const isFixtureOwner = () => current() === owner;
+
 export function changeFixtureSession(id) {
   if (id !== owner && id !== peer && id !== null) throw Error('Unknown synthetic session');
   globalThis.localStorage.setItem(sessionKey, id ?? 'signed-out');
