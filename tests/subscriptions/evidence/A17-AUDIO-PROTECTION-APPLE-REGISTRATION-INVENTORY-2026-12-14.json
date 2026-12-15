@@ -1,0 +1,11 @@
+{
+  "status": "FIXTURE_REGISTRATION_READ_ONLY",
+  "sourceCommit": "289d03535f878b743f94b461c254b19c5b1c9893",
+  "bundleId": "org.solapath.fixture.audioprotection",
+  "bundleRecord": "NO_VISIBLE_RECORD",
+  "appRecord": "NO_VISIBLE_RECORD",
+  "appleMutations": 0,
+  "appleUploads": 0,
+  "buildId": "6b20ad576ec480f3788ef1b0",
+  "buildStatus": "finished"
+}
