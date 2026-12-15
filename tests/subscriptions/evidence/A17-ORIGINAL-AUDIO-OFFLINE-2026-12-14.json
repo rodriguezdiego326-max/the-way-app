@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "EXACT_SOURCE_LOCAL_OFFLINE_PASS",
+  "sourceCommit": "f5e310f16929cb017c6a8dc5cd0c19859118a35e",
+  "sourceTree": "8ef379fd0115b7113a058270cd52171776598488",
+  "testsPassed": 1231,
+  "testsFailed": 0,
+  "screenRehearsalCases": 18,
+  "generatedENandES390SecondFixtures": 2,
+  "archiveVerifierTests": 11,
+  "typecheck": "PASS",
+  "lintErrors": 0,
+  "existingLintWarnings": 7,
+  "language": "PASS",
+  "scripture": "PASS",
+  "webBuild": "PASS",
+  "dependencyVulnerabilities": 0,
+  "dependencyInstallation": "npm ci --ignore-scripts --no-audit --no-fund",
+  "lockfileSha256": "eec203c0e997445a9e0121601facdcbd976067779c6fe2268b6cdc54d69ba63e",
+  "moduleSha256": {
+    "src/lib/originalAudioExport.ts": "fa58a49ff8c1278c78577b907b157c5f7c93510624f5152d130a2af5cb3a9616",
+    "src/lib/sermonRecordingStore.ts": "658b0023cf3aaa567a13327f15d04e2a68cf2df3a457cba0fa9e1a3c22984296",
+    "src/screens/SermonRecordingDetailScreen.tsx": "5821c3535d3738227344fd77213c547302677a0b57ba605e2fee54bd5cd410b0",
+    "plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/OriginalAudioExportCache.swift": "b13b99d0c2cba734a8b809ddcd0899f6d68b0afb79e896f253550aa7e43259c0",
+    "plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonRecorderPlugin.swift": "f0b0b91643833444dce6d06da7fe3c5e139658b5598af75f0389bee56923234e"
+  },
+  "logSha256": {
+    "install": "dbd63b294b843cc2fbe1de435db85db50e16927aab42215bbd5c50dcf4fae78b",
+    "offline": "950941699809c60f3fe171fcaf82bf171b0889aca8e422a5a8a6e99b7a0c29ab",
+    "fixtures": "f729d454bcb8967810b463098b6143c9386ce73264cfa43a9be1b9ceb3ef8ca3",
+    "typecheck": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a",
+    "lint": "829e632bb58208b92b6be5cf749103502885cdc49b96cb8bc51b0cce4b34ec3f",
+    "language": "f5465625dc9e8fd0c9dbccf1e21b3499a10f62458a92f9f917f6fe114365987d",
+    "scripture": "0ddd5f38b99033af57dce0ac88f1f239ba5e255785208c85453c0466866f1513",
+    "archive-verifier": "0adb4bb2fc99792d5812c425591f723bd2f2510012b129bcb0f611abbffe1fff",
+    "build": "8f57739c5992967e9576c06450561e63ed206c4586f65c67e37074d75835aef5",
+    "audit": "a19abfbdfb8dd1ddf1a741db3113fe76f41c39fccbf94f4148204b8335e97001"
+  },
+  "limits": {
+    "nativeSwiftCompileQualified": false,
+    "iosProcessRestartQualified": false,
+    "nativeOSShareQualified": false,
+    "physicalDeviceQualified": false,
+    "realProviderCalls": 0,
+    "appleUploads": 0,
+    "productionChanged": false
+  }
+}

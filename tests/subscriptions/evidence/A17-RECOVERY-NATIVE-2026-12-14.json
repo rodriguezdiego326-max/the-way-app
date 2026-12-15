@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "status": "EXACT_SOURCE_NATIVE_PROCESS_RESTART_PASS",
+  "sourceCommit": "efb978163c59746296cbea1252b672ec806f38f1",
+  "sourceTree": "fe0a39ea0d62341c8ef1a93a023b658722ca6404",
+  "screenRun": {
+    "id": 49439744140,
+    "jobId": 152185811247,
+    "attempt": 1,
+    "conclusion": "success",
+    "artifactId": 16834355427,
+    "artifactSha256": "0c22701092397f8351c718d8d5237b1057b17603b26fbc26492c336daf9536d4",
+    "logSha256": "0502459bf1e7f8e7e2855941d2259ea5322d8a1d309a5a27fbe750c379a7aa2d",
+    "xcode": "26.3",
+    "sdk": "26.2",
+    "simulator": "iPhone 16e",
+    "shippingModuleHashesVerified": 16,
+    "generatedNativeSourceHashesVerified": 5
+  },
+  "cleanupRun": {
+    "id": 49439744079,
+    "jobId": 152185810262,
+    "attempt": 1,
+    "conclusion": "success",
+    "logSha256": "87147ed5cb07c689bbbd9e69cb4a9ff28ed821cbda65d8d74f83dad14f51a3fc",
+    "passedChecks": [
+      "multi-task settlement, repeated cancel, duplicate callback, peer isolation",
+      "late registration and empty cancellation",
+      "timeout retains tracking and retry waits for settlement",
+      "teardown prevents new work",
+      "200 concurrent registration/cancellation races",
+      "actual directory removal, repeated cleanup, original and peer preservation",
+      "permission, I/O and unrelated error propagation",
+      "partial removal failure and successful retry",
+      "startup scope, orphan cleanup, repeat and absent root",
+      "cache root symlink rejected"
+    ],
+    "unsignedPluginCompilation": "PASS",
+    "xcode": "16.4",
+    "sdk": "18.5"
+  },
+  "artifactContents": {
+    "simulator-result.json": {
+      "sha256": "c3c02f5b4a5c63fcf076c454eaaf581d3ef77882cf9428d91bed43a54126292f",
+      "content": {
+        "schemaVersion": 1,
+        "status": "PASS",
+        "sourceCommit": "efb978163c59746296cbea1252b672ec806f38f1",
+        "buildNumber": 339,
+        "passedCases": [
+          "en normal screen consent, multipart completion, persistence and reopen",
+          "en actual transcript screen keeps saved text while native cleanup is retried",
+          "es normal screen consent, multipart completion, persistence and reopen",
+          "es actual transcript screen keeps saved text while native cleanup is retried",
+          "pre-dispatch interruption resumes the second part without retranscribing the first",
+          "leaving during native preparation waits for late parts and preserves original recordings",
+          "leaving during provider work prevents a late result from recreating closed rows or local text",
+          "account change hides old text and cannot clean old-owner rows using the new session",
+          "foreign and signed-out screen cannot load playback, transcript or start work",
+          "durable completed cloud cleanup survives remount and drains only for the owner",
+          "recording deletion preserves local content on remote failure and removes it only after confirmed retry",
+          "IndexedDB write failure preserves original audio and retry saves without repeating provider work",
+          "rapid confirmation taps cannot start overlapping jobs or repeat provider work",
+          "clipboard failure keeps the stored transcript and presents manual-copy guidance",
+          "leaving during a native upload waits for real task cancellation and cleanup",
+          "abandoned journal with real native parts and saved transcript recovers without redispatch",
+          "lost response after part persistence recovers exact part without redispatch",
+          "unconfirmed dispatch cannot be repeated by retry and remains until explicit cleanup"
+        ],
+        "completedCaseCount": 18,
+        "currentCase": "unconfirmed dispatch cannot be repeated by retry and remains until explicit cleanup",
+        "failureMessage": "",
+        "simulator": true,
+        "processRestart": {
+          "firstProcess": "4EE78A40-2343-467C-9CCF-1A8EE6336AED",
+          "secondProcess": "96BA944F-7900-4A06-B62F-60A7C1293EE6",
+          "firstPid": 6473,
+          "secondPid": 7617,
+          "ownerScoped": true,
+          "readableRecovered": true,
+          "unreadablePreserved": true,
+          "unboundPreserved": true,
+          "cacheSwept": true,
+          "transcriptionJournalSurvived": true,
+          "savedTranscriptPreserved": true,
+          "noRedispatch": true,
+          "deviceExportSnapshot": true,
+          "deletionJournalSurvived": true,
+          "exactDeletionRecovered": true
+        },
+        "realProviderCalls": 0,
+        "simulatedServices": true,
+        "simulatedUploadTransport": true,
+        "nativeSplitting": true,
+        "actualIndexedDB": true,
+        "completedAt": "2026-12-15T01:49:23.116Z"
+      }
+    },
+    "restart-ready.json": {
+      "sha256": "7c793eca4e5d4ffd88153afb5b50ed7178580a92556fac56f2de038626d1c646",
+      "content": {
+        "processNonce": "4EE78A40-2343-467C-9CCF-1A8EE6336AED",
+        "pid": 6473,
+        "buildNumber": 339,
+        "sourceCommit": "efb978163c59746296cbea1252b672ec806f38f1"
+      }
+    },
+    "screen-check.json": {
+      "sha256": "83a3c5f0ee3def9f84aa26dac57aaf4df1c6067a930e2a582078ef233842995c",
+      "content": {
+        "cases": 18,
+        "simulatorProcessRestart": true,
+        "shippingModuleHashes": {
+          "src/screens/SermonRecordingDetailScreen.tsx": "9a9df9635c61636e0c239a173202ae010f444e4f10f1b29ad03938abecf742b8",
+          "src/screens/SermonTranscriptScreen.tsx": "0420d73f54e26b7dcb27f081239fb67dda87256d01a15336d62562846c09c6d7",
+          "src/hooks/useSermonTranscription.ts": "101c275d9309504fe07527ffb91445dc51c9ff0e571211da1a43df67279c352c",
+          "src/hooks/useSermonInsights.ts": "d6312e9cfc94e8d31a875206b7ad44be7c3a765dc13b0499174ff59d4c24ceb9",
+          "src/lib/sermonTranscription.ts": "7dd57f9008c331195b097ab89d24a87e20edd64e83d70bf4b7afb4b6974d870f",
+          "src/lib/sermonRecorderNative.ts": "2f123973da46eedb92dc098372f89c4ffecffa0f6ff444109d7b8adee30284f3",
+          "src/lib/sermonRecordingStore.ts": "cbbecbea4f7766d7a7796e0a4b77030d9d23d16d10f6562fcf0792cc982ea16e",
+          "src/lib/sermonCaptureRecovery.ts": "29a4cd8103d2a5f018c87a05193805af40aa276a8c15e306dc8f078babf413c7",
+          "src/lib/sermonDeletion.ts": "2f0c021e77cc39dc82d228152ce4c3555773085cd47d4287378845694f639591",
+          "src/lib/transcriptionCleanupRetry.ts": "ccee86bca6755551e7694f2d23db0b03934ccef913865b466d9af73cc37d7076",
+          "src/lib/transcriptionTempCleanup.ts": "f0cafbb2894b80324f95912d18b0ff1851812b5623bbb85245f6044b76c97e81",
+          "src/lib/transcriptionCleanupQueue.ts": "ef236de3aba12abcd76d7861de482150415268891a91d5bc4da1f4d88be689b4",
+          "src/lib/transcriptionRecovery.ts": "f892192e7b04c0d76f6aa3ce702771352240095d43d8f13cd94a775e4a8acf67",
+          "src/lib/transcriptionRecoveryJournal.ts": "95b79317ac0bb830366127ba60a51b05d02e36258ce506203410465491a98cbe",
+          "src/components/sermon/SermonPlaybackPanel.tsx": "871c888cf47809c9ab3ce867acbda667bef2c502459f3c0d38e2b2c186298463",
+          "src/lib/i18n.tsx": "ea9dc37b9b42f73e276e0e8abcee7d912631bb22b79372f6f2a1bda0140ac2ea"
+        },
+        "serviceBoundary": "in-process synthetic responses",
+        "nativeTransport": "intercepted URLSession upload tasks; no network",
+        "actualIndexedDB": true,
+        "nativeSourceHashes": {
+          "SermonRecorderPlugin.swift": "cff3bad7ce21a97c7e260ccdf83ac1c9b1983f5483e5766254d044e15c9ece79",
+          "SermonTranscriptionParts.swift": "941dc4fa6e13a81ce2c79c8a744f0fef580bb42185f0c1357944c3e89d19a39a",
+          "TranscriptionUploadRegistry.swift": "4c0acfe74e5b7c4ca79e35d02391c8ce0c7399bd52c5be6201a98428722aa322",
+          "TranscriptionCacheCleanup.swift": "72ee92328fb6d14806c746bbb860f78804ac49fc2f6559c3ddd985e2ebad006a",
+          "Probe.swift": "671151f9801f54fcde06adfd2dca528ab3c30799d1c363f25963758d934d6eee"
+        }
+      }
+    },
+    "speech.json": {
+      "sha256": "f3576899064fa2d64882d51de0bad4170bbab37954abdc15e499da3b974a304b",
+      "content": [
+        {
+          "lang": "en",
+          "id": "61248115-0a13-48d4-8df6-8a72a331e200",
+          "seconds": 389.999002,
+          "size": 2311079,
+          "hash": "c9816efabb20a9c67db434a106b0e5454f111fe140050f2755df30b9fc248e56",
+          "timings": {
+            "opening": 352,
+            "seam": 4.8,
+            "closing": 25
+          }
+        },
+        {
+          "lang": "es",
+          "id": "61248115-0a13-48d4-8df6-8a72a331e201",
+          "seconds": 389.999002,
+          "size": 1918706,
+          "hash": "b4acbbee8729eaa0dc471539e9c23b95835e5d344da12bf76d59fc70cd7386c7",
+          "timings": {
+            "opening": 352,
+            "seam": 4.8,
+            "closing": 25
+          }
+        }
+      ]
+    }
+  },
+  "offlineAndBrowserEvidenceCommit": "02f19f7287a96b402907d25a271d3134a74894b1",
+  "limits": {
+    "simulatedServices": true,
+    "simulatedUploadTransport": true,
+    "realProviderCalls": 0,
+    "microphoneAccess": false,
+    "signedOrInstallableBuild": false,
+    "simulatorBuildNumberIsPlaceholder": 339,
+    "physicalDeviceQualified": false,
+    "nativeOSShareQualified": false,
+    "installedBaseline": 341,
+    "productionChanged": false,
+    "releaseReady": false
+  }
+}
