@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "0da3efa8f491f543ff5a669b4fbce83ed2a7b5b7",
+  "shippingCacheSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+  "fixtureSha256": "a208bd49d4f886e0612da496f8fcc2c284d09585f6a305caad2f0fa71ac69fa3",
+  "generatedHarnessSha256": "797beac1ca5736a2f3e3c9050ef4f48ae98455aa5ae5eb0c1722a25fb4257da0",
+  "executableSha256": "bcaa93d4e7636ba6d585f3b49f36ee7101579475f7df00bf023f599402b62145",
+  "architecture": "arm64-apple-ios17.0",
+  "unsignedDeviceCompile": true,
+  "physicalQualification": false,
+  "lockEnforcementVerified": false,
+  "shareVerified": false,
+  "releaseReady": false,
+  "realProviderCalls": 0
+}

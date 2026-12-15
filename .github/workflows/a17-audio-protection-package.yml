@@ -1,0 +1,29 @@
+name: A17 isolated hardware fixture application packaging
+on:
+  push:
+    branches: [codex/a17-audio-protection-package]
+    paths:
+      - 'tests/audio-protection-hardware/**'
+      - '.github/workflows/a17-audio-protection-package.yml'
+permissions:
+  contents: read
+concurrency:
+  group: a17-audio-protection-package
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build isolated unsigned Xcode iPhone application
+        run: bash tests/audio-protection-hardware/package-check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: audio-protection-unsigned-package-${{ github.run_id }}
+          path: out/hardware-audio-package/package-receipt.json
+          if-no-files-found: error
+          retention-days: 7
