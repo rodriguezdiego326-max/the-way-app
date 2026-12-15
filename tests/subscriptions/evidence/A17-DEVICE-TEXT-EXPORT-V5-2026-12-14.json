@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "status": "EXACT_SOURCE_OFFLINE_AND_CHROMIUM_PASS",
+  "sourceCommit": "efb978163c59746296cbea1252b672ec806f38f1",
+  "sourceTree": "fe0a39ea0d62341c8ef1a93a023b658722ca6404",
+  "offlineCI": {
+    "runId": 49439744084,
+    "jobId": 152185811105,
+    "attempt": 1,
+    "conclusion": "success",
+    "testsPassed": 1219,
+    "testsFailed": 0,
+    "screenRehearsalCases": 18,
+    "generatedENandESFixturesPassed": 2,
+    "nativeArchiveVerifierUnitTests": 11,
+    "typecheck": "PASS",
+    "lintErrors": 0,
+    "existingLintWarnings": 7,
+    "language": "PASS",
+    "scripture": "PASS",
+    "webBuild": "PASS",
+    "dependencyVulnerabilities": 0,
+    "logSha256": "0e7412475e9f07486be0f7e1d64bffdd4dd7e929b546d96d802c59b145c7e36b"
+  },
+  "browser": {
+    "schemaVersion": 1,
+    "status": "PASS",
+    "sourceCommit": "efb978163c59746296cbea1252b672ec806f38f1",
+    "browser": "158.0.8127.0",
+    "platform": "Linux Chromium",
+    "passedCases": [
+      "en: real owner-only JSON download",
+      "en: real IndexedDB survives page reload",
+      "en: invalid text blocks partial file and explicit retry succeeds",
+      "en: navigation cancels pending export",
+      "en: account_switch cancels pending export",
+      "en: signout cancels pending export",
+      "en: peer deletion does not block owner export or remove peer metadata",
+      "en: own unfinished deletion blocks export after reload and preserves saved text",
+      "es: real owner-only JSON download",
+      "es: real IndexedDB survives page reload",
+      "es: invalid text blocks partial file and explicit retry succeeds",
+      "es: navigation cancels pending export",
+      "es: account_switch cancels pending export",
+      "es: signout cancels pending export",
+      "es: peer deletion does not block owner export or remove peer metadata",
+      "es: own unfinished deletion blocks export after reload and preserves saved text"
+    ],
+    "databaseVersion": 5,
+    "actualIndexedDB": true,
+    "actualBrowserDownloads": true,
+    "syntheticAuth": true,
+    "realProviderCalls": 0,
+    "nativeShareQualified": false,
+    "iosQualified": false,
+    "physicalDeviceQualified": false,
+    "shippingModuleHashes": {
+      "src/screens/PrivacyCenterScreen.tsx": "c5ed0dc2f9acdf0796b6f063a69e994f26a32d49c96b84e5b9433f87fed05b8a",
+      "src/lib/deviceSermonExport.ts": "a57bc6e5edddbc834ffe38fbcbfaa1d7586018f361cd4ac269f5732a04d137f4",
+      "src/lib/sermonRecordingStore.ts": "cbbecbea4f7766d7a7796e0a4b77030d9d23d16d10f6562fcf0792cc982ea16e",
+      "src/lib/dataExportFile.ts": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f"
+    }
+  },
+  "browserHarnessSha256": "1024635d57583bdb634eb984f80588f23a71d919367d971dcbe08d6f7c4fcc26",
+  "browserLogSha256": "f3fce0cb103cc25167006f907f6cc8f6c8aaee80df1722fb73d0da1e2aed68fb",
+  "originalExportSource": {
+    "commit": "3d5e1e36f264be2b5561caae2d5b24c46eb845bf",
+    "offlinePassed": 1210,
+    "browserPassed": 12,
+    "evidenceCommit": "68452fb48b0979bf51d0fc4b1c859d97ab6586d2"
+  },
+  "nativeRunnerRecovery": {
+    "ancestorSource": "54e5a250d08fd1ed1e9a7e3c234f49699211b6d1",
+    "priorScreenRun": 49437275736,
+    "priorCleanupRun": 49437277024,
+    "attempt1": "platform failed before a hosted Mac runner acquired either job",
+    "authenticatedUIReason": "The job was not acquired by Runner of type hosted even after multiple attempts",
+    "capacityNotice": "macOS arm64 capacity constraints",
+    "correlations": [
+      "d1dda11c-4523-4f7b-a3ec-8e37ae8b4b29",
+      "17a7a858-78c9-4867-a85f-5a2ff44b6386"
+    ],
+    "attempt2": "one retry per old job accepted, then both cancelled before steps after discovering concurrently published combined candidate",
+    "attempt2Terminal": "cancelled",
+    "preservedCombinedScreenRun": 49439744140,
+    "preservedCombinedCleanupRun": 49439744079
+  },
+  "limits": {
+    "realProviderCalls": 0,
+    "backendDeployments": 0,
+    "appleUploads": 0,
+    "signingRuns": 0,
+    "physicalDeviceQualified": false,
+    "nativeShareQualified": false,
+    "iosProcessRestartQualified": false,
+    "productionChanged": false,
+    "installedPhysicalBaseline": 341,
+    "releaseReady": false
+  }
+}

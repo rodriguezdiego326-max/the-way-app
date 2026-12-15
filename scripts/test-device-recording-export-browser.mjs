@@ -34,7 +34,7 @@ const owner=id(11),peer=id(12),record=id(21),foreign=id(22),orphan=id(23),pendin
 const stamp='2026-12-14T23:00:00Z';
 const text='Saved owner transcript — texto guardado';
 const listeners=new Set();
-Object.assign(state,{owner,peer,record,pending,actor:owner,authChecks:0,waiting:false,settled:0});
+Object.assign(state,{owner,peer,record,foreign,pending,actor:owner,authChecks:0,waiting:false,dbVersion:store.SERMON_RECORDING_DB_VERSION});
 globalThis.__exportApi.auth={
  getUser:async()=>{
   state.authChecks++;
@@ -55,7 +55,14 @@ state.ready=(async()=>{
   await store.updateSermonRecordingDetails(record,{title:'Owner recording',preacher:null,serviceName:'Evening'});
   await store.saveSermonTranscript({recordingId:record,text,createdAt:stamp});
   await store.saveSermonTranscript({recordingId:foreign,text:'PEER_PRIVATE_TEXT',createdAt:stamp});
-  await store.saveSermonTranscript({recordingId:orphan,text:'UNBOUND_PRIVATE_TEXT',createdAt:stamp});
+  // Seed a historical unbound row through IndexedDB. New shipping writers
+  // reject such rows; export must still exclude leftovers from older versions.
+  await new Promise((resolve,reject)=>{
+   const request=indexedDB.open('solapath-sermon-assistant');request.onerror=()=>reject(request.error);
+   request.onsuccess=()=>{const db=request.result,tx=db.transaction('transcripts','readwrite');
+    tx.objectStore('transcripts').put({recordingId:orphan,text:'UNBOUND_PRIVATE_TEXT',createdAt:stamp});
+    tx.oncomplete=()=>{db.close();resolve();};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error);};};
+  });
   await store.saveSermonInsights({recordingId:record,transcriptFingerprint:'PRIVATE_FINGERPRINT',language:'en',createdAt:stamp,
    insights:{summary:'Owner summary',mainPoints:[{title:'Point',summary:'Explain',secret:'PRIVATE_NESTED'}],
     scriptureReferences:[{reference:'John 1:1',context:'Context',confidence:'explicit'}],applicationTakeaways:['Apply'],
@@ -78,11 +85,14 @@ const bundle = await build({stdin:{contents:entry,resolveDir:process.cwd()},bund
 for (const file of required) assert.ok(Object.hasOwn(bundle.metafile.inputs,file), 'Missing shipping module '+file);
 assert.ok(!Object.keys(bundle.metafile.inputs).some(x=>/fake-indexeddb|jsdom|@supabase/.test(x)));
 const source = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+if(process.env.DEVICE_EXPORT_BROWSER_REPORT)writeFileSync(process.env.DEVICE_EXPORT_BROWSER_REPORT,
+  JSON.stringify({schemaVersion:1,status:'IN_PROGRESS',sourceCommit:source})+'\n');
 const code = bundle.outputFiles[0].text;
 const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>';
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,
   args:process.env.CHROMIUM_ARGS ? JSON.parse(process.env.CHROMIUM_ARGS) : []});
 const passed=[];
+let databaseVersion;
 try {
   for (const language of ['en','es']) {
     const es=language==='es';
@@ -129,6 +139,8 @@ try {
         await download.delete();return payload;
       }
       await page.goto(origin);await open();
+      databaseVersion=await page.evaluate(()=>globalThis.__deviceExport.dbVersion);
+      assert.ok([4,5].includes(databaseVersion),'explicitly reviewed store schema');
       assert.match(await page.locator('body').innerText(),es?/No incluye archivos de audio originales/:/Original audio, other devices/);
       const first=await verifyDownload();passed.push(language+': real owner-only JSON download');
       await page.reload();await open();const second=await verifyDownload();
@@ -156,11 +168,30 @@ try {
         assert.equal(downloads.length,before);passed.push(language+': '+mode+' cancels pending export');
         if(mode!=='navigation')await page.evaluate(()=>{const s=globalThis.__deviceExport;s.change(s.owner);});
       }
+      if(databaseVersion===5){
+        await page.evaluate(()=>{const s=globalThis.__deviceExport;return s.store.beginSermonDeletion(s.peer,s.foreign,'recording');});
+        await verifyDownload({insights:false});
+        assert.equal(await page.evaluate(async()=>{const s=globalThis.__deviceExport;return Boolean(await s.store.getSermonRecording(s.foreign));}),true);
+        passed.push(language+': peer deletion does not block owner export or remove peer metadata');
+        await page.evaluate(()=>{const s=globalThis.__deviceExport;return s.store.beginSermonDeletion(s.owner,s.record,'recording');});
+        const before=downloads.length;
+        for(const reload of [false,true]){
+          if(reload){await page.reload();await open();}
+          await action().click();await page.getByRole('alert').waitFor();
+          assert.equal(downloads.length,before);
+          const saved=await page.evaluate(async()=>{const s=globalThis.__deviceExport;return{
+            ownerPending:(await s.store.listSermonDeletions(s.owner)).length,
+            peerPending:(await s.store.listSermonDeletions(s.peer)).length,
+            text:(await s.store.getSermonTranscript(s.record)).text};});
+          assert.deepEqual(saved,{ownerPending:1,peerPending:1,text:'Saved owner transcript — texto guardado'});
+        }
+        passed.push(language+': own unfinished deletion blocks export after reload and preserves saved text');
+      }
       assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
     } finally { await context.close(); }
   }
   const report={schemaVersion:1,status:'PASS',sourceCommit:source,browser:browser.version(),platform:'Linux Chromium',
-    passedCases:passed,actualIndexedDB:true,actualBrowserDownloads:true,syntheticAuth:true,realProviderCalls:0,
+    passedCases:passed,databaseVersion,actualIndexedDB:true,actualBrowserDownloads:true,syntheticAuth:true,realProviderCalls:0,
     nativeShareQualified:false,iosQualified:false,physicalDeviceQualified:false,
     shippingModuleHashes:Object.fromEntries(required.map(p=>[p,createHash('sha256').update(readFileSync(p)).digest('hex')]))};
   if(process.env.DEVICE_EXPORT_BROWSER_REPORT)writeFileSync(process.env.DEVICE_EXPORT_BROWSER_REPORT,JSON.stringify(report,null,2)+'\n');
