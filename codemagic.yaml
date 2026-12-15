@@ -862,7 +862,7 @@ workflows:
     integrations:
       app_store_connect: SOLAPATH App Store Connect
     environment:
-      xcode: latest
+      xcode: "26.3"
       node: "24"
       ios_signing:
         distribution_type: app_store

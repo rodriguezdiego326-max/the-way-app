@@ -3,8 +3,8 @@ set -euo pipefail
 [[ "$#" == 1 && "${CM_BRANCH:-}" == codex/a17-integrated-physical-sign && "${CM_COMMIT:-}" == "$(git rev-parse HEAD)" && "${FIXTURE_REVIEWED_COMMIT:-}" == "$CM_COMMIT" && "${CM_BUILD_DIR:-}" == "$(pwd)" && -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}${GITHUB_ACTIONS:-}${EXPECTED_BUILD_NUMBER:-}" ]]
 base="$1"
 test -d "$base"
-# Use Codemagic's already installed Xcode 26; no machine change.
-xcodebuild -version | grep -E '^Xcode 26\.'
+# Verify the exact qualified toolchain again before generating or compiling.
+bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
 # Existing generator prepares isolated unsigned inputs only; no strict signer.
 python3 -B tests/sermon-screen-device/package.py simulator
 node tests/sermon-integrated-physical-sign/prepare.mjs

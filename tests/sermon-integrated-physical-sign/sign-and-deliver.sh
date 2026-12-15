@@ -13,6 +13,7 @@ test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}${GITHUB_ACTIONS:-}${EXPECTED_BUI
 test "$(git rev-parse 50736f9e38a56689a3c4a9f6c9376be67cb54a66^{tree})" = 192ab43655916cde3b00f6ebd18bbe5578d45598
 git diff --exit-code 50736f9e38a56689a3c4a9f6c9376be67cb54a66 HEAD -- src plugins tests/sermon-integrated-physical tests/sermon-screen-device tests/recorder-ios tests/sermon-app-native ios package.json package-lock.json
 test "$(shasum -a 256 plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/OriginalAudioExportCache.swift | awk '{print $1}')" = 333a7bae45eaa88fbddfa68d0e9d6f0f6bc2fa889f748d0b666aa51d314f04fd
+bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
 out="$PWD/out/integrated-physical-signing-evidence"
 test ! -e "$out"
 mkdir -p "$out"
