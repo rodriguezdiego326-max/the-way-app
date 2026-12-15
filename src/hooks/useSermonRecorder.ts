@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSermonRecorderAvailable, sermonRecorderNative, type SermonRecorderSnapshot } from '@/lib/sermonRecorderNative';
-import { beginSermonCapture, finishSermonCapture, forgetSermonCapture, type SermonCaptureIntent } from '@/lib/sermonRecordingStore';
+import { isSermonAccountErasureActive, beginSermonCapture, finishSermonCapture, forgetSermonCapture, type SermonCaptureIntent } from '@/lib/sermonRecordingStore';
 
 export type SermonRecorderError = 'denied' | 'failed';
 const IDLE: SermonRecorderSnapshot = { state: 'idle', elapsedMs: 0, interrupted: false, startedAt: '' };
@@ -93,6 +93,7 @@ export function useSermonRecorder() {
     let intent: SermonCaptureIntent | null = null;
     try {
       intent = await beginSermonCapture(owner);
+      if (isSermonAccountErasureActive(owner)) return false; // durable intent belongs to confirmed erasure
       if (viewerRef.current !== owner) { await forgetSermonCapture(intent); return false; }
       capture.current = intent;
       setCaptureOwner(owner);

@@ -43,6 +43,7 @@ final class ScreenTransport: URLProtocol {
 // Test-only generated files, confined to the source-specific fixture directory.
 private enum ScreenRestartFixture {
     static let names = [1,2,3,4,5,7].map { "50000000-0000-4000-8000-00000000000\($0).m4a" }
+    static let accountFiles = [8,9].map { "50000000-0000-4000-8000-00000000000\($0).m4a" }
     static let processNonce = UUID().uuidString
 }
 extension SermonRecorderPlugin {
@@ -62,6 +63,19 @@ extension SermonRecorderPlugin {
             for (index, name) in ids.enumerated() {
                 guard let dest = fileURL(for: name), !FileManager.default.fileExists(atPath: dest.path) else { throw URLError(.badURL) }
                 try (index == 1 ? corrupt : sourceBytes).write(to: dest, options: .withoutOverwriting)
+            }
+            for name in ScreenRestartFixture.accountFiles {
+                guard let dest = fileURL(for: name), !FileManager.default.fileExists(atPath: dest.path) else { throw URLError(.badURL) }
+                try sourceBytes.write(to: dest, options: .withoutOverwriting)
+            }
+        case "verifyAccountIntact", "verifyAccountErased":
+            for name in ScreenRestartFixture.accountFiles {
+                guard let dest = fileURL(for: name) else { throw URLError(.badURL) }
+                if request == "verifyAccountErased" {
+                    guard !FileManager.default.fileExists(atPath: dest.path) else { throw URLError(.badURL) }
+                } else {
+                    guard try Data(contentsOf: dest) == sourceBytes else { throw URLError(.badURL) }
+                }
             }
         case "audioExportPrepared", "audioExportAbsent":
             let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("SermonAudioExports-/*SOURCE_PREFIX*/", isDirectory: true)

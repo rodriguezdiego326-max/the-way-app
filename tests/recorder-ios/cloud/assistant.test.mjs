@@ -28,6 +28,7 @@ const bundle=await build({
     b.onResolve({filter:/^@\/lib\/(supabase|sermonRecordingStore|sermonRecorderNative)$/},()=>({path:'mock',namespace:'offline'}));
     b.onLoad({filter:/.*/,namespace:'offline'},()=>({contents:`
       export const {supabase,sermonRecorderNative}=window;
+      export const isSermonAccountErasureActive=()=>false;
       export const getSermonTranscript=async()=>null;
       export const saveSermonTranscript=t=>window.saved.push(t);
       export const deleteSermonTranscript=()=>window.saved.length=0;`}));

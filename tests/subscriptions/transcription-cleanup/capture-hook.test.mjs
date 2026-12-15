@@ -12,7 +12,7 @@ const {createElement,act}=await import('react');
 const {createRoot}=await import('react-dom/client');
 const mocks={
  '@/lib/sermonRecorderNative':'export const isSermonRecorderAvailable=()=>true;export const sermonRecorderNative=globalThis.__capture.native;',
- '@/lib/sermonRecordingStore':'export const beginSermonCapture=(...args)=>globalThis.__capture.begin(...args);export const finishSermonCapture=(...args)=>globalThis.__capture.commit(...args);export const forgetSermonCapture=(...args)=>globalThis.__capture.forget(...args);',
+ '@/lib/sermonRecordingStore':'export const isSermonAccountErasureActive=()=>false;export const beginSermonCapture=(...args)=>globalThis.__capture.begin(...args);export const finishSermonCapture=(...args)=>globalThis.__capture.commit(...args);export const forgetSermonCapture=(...args)=>globalThis.__capture.forget(...args);',
 };
 const bundle=await build({entryPoints:['src/hooks/useSermonRecorder.ts'],bundle:true,write:false,format:'esm',platform:'node',tsconfig:'tsconfig.app.json',plugins:[{name:'fixture',setup(b){
  b.onResolve({filter:/^react(?:\/|$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));

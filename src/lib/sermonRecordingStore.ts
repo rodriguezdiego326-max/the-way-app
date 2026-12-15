@@ -133,6 +133,29 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
 
 const CAPTURE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// In-process gate for an explicitly confirmed account deletion. Durable
+// per-record journals (below) survive process termination; no persistent
+// account tombstone or new retention period is introduced.
+const erasingOwners = new Set<string>();
+const closedOwners = new Set<string>();
+export function isSermonAccountErasureActive(owner: string): boolean {
+  return erasingOwners.has(owner) || closedOwners.has(owner);
+}
+export function acquireSermonAccountErasure(owner: string): (confirmed?: boolean) => void {
+  if (!CAPTURE_UUID.test(owner) || isSermonAccountErasureActive(owner)) throw new Error('Recording erasure unavailable');
+  erasingOwners.add(owner);
+  let released = false;
+  return (confirmed = false) => {
+    if (released) return;
+    released = true;
+    if (confirmed) closedOwners.add(owner);
+    erasingOwners.delete(owner);
+  };
+}
+function requireRecordingWritesAllowed(owner: string) {
+  if (isSermonAccountErasureActive(owner)) throw new Error('Recording erasure pending');
+}
+
 function validateCapture(intent: SermonCaptureIntent) {
   if (!CAPTURE_UUID.test(intent.id) || !CAPTURE_UUID.test(intent.profileId) ||
       intent.fileName !== `${intent.id}.m4a` ||
@@ -144,13 +167,16 @@ function validateCapture(intent: SermonCaptureIntent) {
 export async function beginSermonCapture(profileId: string, id = crypto.randomUUID()): Promise<SermonCaptureIntent> {
   const intent = { id, profileId, fileName: `${id}.m4a`, startedAt: new Date().toISOString() };
   validateCapture(intent);
+  requireRecordingWritesAllowed(profileId);
   const db = await openDb();
+  requireRecordingWritesAllowed(profileId);
   const tx = db.transaction([CAPTURE_STORE, META_STORE, DELETION_STORE], 'readwrite');
   const done = transactionDone(tx);
   try {
     if (await requestToPromise(tx.objectStore(DELETION_STORE).get(id)) || await requestToPromise(tx.objectStore(META_STORE).get(id)) ||
         await requestToPromise(tx.objectStore(META_STORE).index('fileName').count(intent.fileName)) ||
         await requestToPromise(tx.objectStore(CAPTURE_STORE).index('fileName').count(intent.fileName))) throw new Error('Capture already exists');
+    requireRecordingWritesAllowed(profileId);
     await requestToPromise(tx.objectStore(CAPTURE_STORE).add(intent));
     await done;
     return intent;
@@ -225,7 +251,9 @@ export async function forgetSermonCapture(intent: SermonCaptureIntent): Promise<
 }
 
 export async function saveSermonRecording(input: NewSermonRecording): Promise<SermonRecordingMeta> {
+  requireRecordingWritesAllowed(input.profileId);
   const db = await openDb();
+  requireRecordingWritesAllowed(input.profileId);
   const meta: SermonRecordingMeta = {
     id: crypto.randomUUID(),
     profileId: input.profileId,
@@ -242,6 +270,7 @@ export async function saveSermonRecording(input: NewSermonRecording): Promise<Se
   try {
     if (await requestToPromise(tx.objectStore(META_STORE).index('fileName').count(meta.fileName!)) ||
         await requestToPromise(tx.objectStore(CAPTURE_STORE).index('fileName').count(meta.fileName!))) throw new Error('Ambiguous recording filename');
+    requireRecordingWritesAllowed(input.profileId);
     tx.objectStore(META_STORE).add(meta);
     await done;
     return meta;
@@ -473,6 +502,7 @@ export async function completeSermonDeletion(intent: SermonDeletionIntent): Prom
 // completed owner recording; this read-only check does not load audio bytes.
 export async function readOwnedAudioExportBinding(owner: string, recordingId: string): Promise<string> {
   if (!CAPTURE_UUID.test(owner) || !CAPTURE_UUID.test(recordingId)) throw new Error('Invalid recording owner');
+  requireRecordingWritesAllowed(owner);
   const db = await openDb(), tx = db.transaction(deletionStores, 'readonly'), done = transactionDone(tx);
   try {
     const meta = await requestToPromise<SermonRecordingMeta | undefined>(tx.objectStore(META_STORE).get(recordingId));
@@ -481,6 +511,55 @@ export async function readOwnedAudioExportBinding(owner: string, recordingId: st
     }
     await verifyDeletionBinding(tx, { id: recordingId, profileId: owner, fileName: meta.fileName, kind: 'recording', remoteClosed: false });
     await done;
+    requireRecordingWritesAllowed(owner);
     return meta.fileName;
+  } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
+}
+
+// Stage ALL exact known owner records/captures atomically before the first
+// erasure effect. Existing intents keep their remoteClosed checkpoint. No
+// unbound filename or child-store record is treated as owner evidence.
+export async function stageSermonAccountErasure(owner: string, nativeAvailable: boolean): Promise<SermonDeletionIntent[]> {
+  if (!CAPTURE_UUID.test(owner) || !erasingOwners.has(owner)) throw new Error('Account erasure not confirmed');
+  const max = 1000;
+  const db = await openDb(), tx = db.transaction(deletionStores, 'readwrite'), done = transactionDone(tx);
+  try {
+    const journal = tx.objectStore(DELETION_STORE);
+    const recordings = await requestToPromise<SermonRecordingMeta[]>(tx.objectStore(META_STORE).index('profileId').getAll(owner, max + 1));
+    const captures = await requestToPromise<SermonCaptureIntent[]>(tx.objectStore(CAPTURE_STORE).index('profileId').getAll(owner, max + 1));
+    const existing = await requestToPromise<SermonDeletionIntent[]>(journal.index('profileId').getAll(owner, max + 1));
+    if (recordings.length + captures.length > max || existing.length > max) throw new Error('Account erasure limit');
+    const plans: SermonDeletionIntent[] = [];
+    for (const [kind, rows] of [['recording', recordings], ['capture', captures]] as const) {
+      for (const record of rows) {
+        if (record.profileId !== owner) throw new Error('Recording owner mismatch');
+        const prior = await requestToPromise<SermonDeletionIntent | undefined>(journal.get(record.id));
+        const intent: SermonDeletionIntent = prior ?? { id: record.id, profileId: owner, fileName: record.fileName, kind, remoteClosed: kind === 'capture' };
+        if (intent.profileId !== owner || intent.kind !== kind || intent.id !== record.id ||
+            (intent.fileName !== null && !nativeAvailable)) throw new Error('Recording erasure unavailable');
+        await verifyDeletionBinding(tx, intent);
+        plans.push(intent);
+        if (!prior) journal.add(intent);
+      }
+    }
+    if (plans.length !== new Set(plans.map(row => row.id)).size ||
+        existing.some(row => !plans.some(plan => plan.id === row.id))) throw new Error('Unresolved deletion binding');
+    await done;
+    return plans;
+  } catch (error) {
+    try { tx.abort(); } catch { /* already closed */ }
+    await done.catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function assertSermonAccountErased(owner: string): Promise<void> {
+  if (!CAPTURE_UUID.test(owner) || !erasingOwners.has(owner)) throw new Error('Account erasure not confirmed');
+  const db = await openDb(), tx = db.transaction(deletionStores, 'readonly'), done = transactionDone(tx);
+  try {
+    for (const name of deletionStores) {
+      if (await requestToPromise(tx.objectStore(name).index('profileId').count(owner))) throw new Error('Recording erasure incomplete');
+    }
+    await done;
   } catch (error) { try { tx.abort(); } catch { /* already closed */ } await done.catch(() => undefined); throw error; }
 }

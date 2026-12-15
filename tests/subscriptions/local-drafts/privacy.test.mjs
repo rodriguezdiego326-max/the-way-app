@@ -7,7 +7,7 @@ const source=ts.transpileModule(readFileSync('src/lib/productionEngine.ts','utf8
 function fixture(){
  const entries=new Map(),exports={};
  const storage={getItem:k=>entries.get(k)??null,setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k),key:i=>[...entries.keys()][i]??null,get length(){return entries.size;}};
- vm.runInNewContext(source,{exports,require:name=>{if(name==='@/lib/transcriptionCleanupQueue'||name==='@/lib/transcriptionRecoveryJournal')return {};assert.ok(['@/lib/supabase','@/lib/dataExport'].includes(name));return {supabase:{},exportUserData:()=>{throw new Error('outside draft test scope');}};},localStorage:storage,console,Date,Set});
+ vm.runInNewContext(source,{exports,require:name=>{if(name==='@/lib/transcriptionCleanupQueue'||name==='@/lib/transcriptionRecoveryJournal'||name==='@/lib/sermonAccountErasure')return {};assert.ok(['@/lib/supabase','@/lib/dataExport'].includes(name));return {supabase:{},exportUserData:()=>{throw new Error('outside draft test scope');}};},localStorage:storage,console,Date,Set});
  return {api:exports,entries,storage};
 }
 const opts={profileId:'account-a'};
