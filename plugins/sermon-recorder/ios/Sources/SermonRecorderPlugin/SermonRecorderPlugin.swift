@@ -1,9 +1,10 @@
 import Foundation
 import AVFoundation
 import Capacitor
+import UIKit
 
 @objc(SermonRecorderPlugin)
-public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDelegate {
+public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDelegate, AVAudioRecorderDelegate {
     public let identifier = "SermonRecorderPlugin"
     public let jsName = "SermonRecorder"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -39,6 +40,7 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     private var recordingStartedAt: String?
     private var userPaused = false
     private var wasInterrupted = false
+    private var sealedDurationMs = 0
 
     private var player: AVAudioPlayer?
     private var playerFileName: String?
@@ -59,6 +61,8 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             name: AVAudioSession.interruptionNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(self, selector: #selector(handleCaptureLoss(_:)), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(handleCaptureLoss(_:)), name: UIApplication.willTerminateNotification, object: nil)
     }
 
     deinit {
@@ -67,19 +71,43 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     }
 
     @objc private func handleAudioInterruption(_ notification: Notification) {
-        guard
-            let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-            let type = AVAudioSession.InterruptionType(rawValue: raw),
-            type == .began,
-            let recorder = recorder,
-            recorder.isRecording
-        else { return }
-        recorder.pause()
+        guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+        handleCaptureLoss(notification)
+    }
+
+    // Finalize instead of pausing a potentially invalid container. Termination
+    // notifications are best effort; force-kill may never deliver one.
+    @objc private func handleCaptureLoss(_ notification: Notification) {
+        if Thread.isMainThread { sealInterruptedCapture() }
+        else { DispatchQueue.main.async { self.sealInterruptedCapture() } }
+    }
+
+    private func sealInterruptedCapture() {
+        guard let current = recorder, let fileName = recordingFileName else { return }
+        recorder = nil // ignore delegate callbacks caused by our own stop
+        current.delegate = nil
+        current.stop()
         wasInterrupted = true
+        userPaused = false
+        sealedDurationMs = inspectOriginalRecording(fileName)["durationMs"] as? Int ?? 0
+        releaseRecordingSession()
+    }
+
+    public func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        DispatchQueue.main.async {
+            if self.recorder === recorder { self.sealInterruptedCapture() }
+        }
+    }
+
+    public func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+        DispatchQueue.main.async {
+            if self.recorder === recorder { self.sealInterruptedCapture() }
+        }
     }
 
     @objc func start(_ call: CAPPluginCall) {
-        guard recorder == nil, startingFileName == nil else {
+        guard recorder == nil, recordingFileName == nil, startingFileName == nil else {
             call.reject("A sermon recording is already in progress.", "already_recording")
             return
         }
@@ -119,11 +147,13 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
                     guard newRecorder.prepareToRecord(), newRecorder.record() else {
                         throw RecorderError.couldNotStart
                     }
+                    newRecorder.delegate = self
                     self.recorder = newRecorder
                     self.recordingFileName = fileName
                     self.recordingStartedAt = ISO8601DateFormatter().string(from: Date())
                     self.userPaused = false
                     self.wasInterrupted = false
+                    self.sealedDurationMs = 0
                     call.resolve(self.recordingStatusPayload())
                 } catch {
                     self.releaseRecordingSession()
@@ -142,8 +172,8 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             call.resolve(recordingStatusPayload())
             return
         }
-        recorder.pause()
         userPaused = true
+        recorder.pause()
         call.resolve(recordingStatusPayload())
     }
 
@@ -176,20 +206,23 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             call.reject("Recording session changed.", "recording_mismatch")
             return
         }
-        guard let recorder = recorder, let fileName = recordingFileName, let startedAt = recordingStartedAt else {
+        guard let fileName = recordingFileName, let startedAt = recordingStartedAt else {
             call.reject("No sermon recording is in progress.", "not_recording")
             return
         }
-        let durationMs = Int(recorder.currentTime * 1000)
-        let interrupted = wasInterrupted || (!recorder.isRecording && !userPaused)
-        recorder.stop()
+        let interrupted = wasInterrupted || (recorder?.isRecording == false && !userPaused)
+        let current = recorder
+        recorder = nil
+        current?.delegate = nil
+        current?.stop()
         clearRecordingState()
         releaseRecordingSession()
 
-        let url = recordingsDirectory().appendingPathComponent(fileName)
-        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
-        guard size > 0, durationMs > 0 else {
-            // Preserve any bytes; the owner-bound intent remains for inspection.
+        // Only adopt finalized, readable audio. A failed finalization leaves
+        // the owner-bound intent and original bytes for explicit review.
+        let inspection = inspectOriginalRecording(fileName)
+        guard inspection["state"] as? String == "readable",
+              let durationMs = inspection["durationMs"] as? Int, durationMs > 0 else {
             call.reject("The recording could not be finalized. Please try again.", "empty")
             return
         }
@@ -207,16 +240,19 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             return
         }
         let fileName = recordingFileName
-        recorder?.stop()
+        let current = recorder
+        recorder = nil
+        current?.delegate = nil
+        current?.stop()
         clearRecordingState()
         releaseRecordingSession()
         do {
             if let fileName = fileName, let url = fileURL(for: fileName) {
-                try FileManager.default.removeItem(at: url)
+                try removeOriginalRecording(at: url)
             }
             call.resolve()
         } catch {
-            call.reject("The recording could not be discarded. It has been preserved.", "discard_failed")
+            call.reject("The recording could not be discarded. Review Saved Recordings.", "discard_failed")
         }
     }
 
@@ -237,7 +273,7 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     }
 
     @objc func playRecording(_ call: CAPPluginCall) {
-        guard recorder == nil else {
+        guard recorder == nil, recordingFileName == nil else {
             call.reject("Finish the recording before playing it.", "recording_active")
             return
         }
@@ -318,20 +354,24 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             playerFileName = nil
         }
         do {
-            let files = FileManager.default
-            let root = try files.attributesOfItem(atPath: url.deletingLastPathComponent().path)
-            guard root[.type] as? FileAttributeType == .typeDirectory else { throw URLError(.cannotRemoveFile) }
-            do {
-                let attributes = try files.attributesOfItem(atPath: url.path)
-                guard attributes[.type] as? FileAttributeType == .typeRegular else { throw URLError(.cannotRemoveFile) }
-                try files.removeItem(at: url)
-            } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
-                [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) {
-                // Exact path already missing is the only idempotent success.
-            }
+            try removeOriginalRecording(at: url)
             call.resolve()
         } catch {
             call.reject("This recording could not be deleted. Please try again.", "delete_failed")
+        }
+    }
+
+    private func removeOriginalRecording(at url: URL) throws {
+        let files = FileManager.default
+        let root = try files.attributesOfItem(atPath: url.deletingLastPathComponent().path)
+        guard root[.type] as? FileAttributeType == .typeDirectory else { throw URLError(.cannotRemoveFile) }
+        do {
+            let attributes = try files.attributesOfItem(atPath: url.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else { throw URLError(.cannotRemoveFile) }
+            try files.removeItem(at: url)
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
+            [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) {
+            // Exact path already missing is the only idempotent success.
         }
     }
 
@@ -398,22 +438,23 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
         recordingStartedAt = nil
         userPaused = false
         wasInterrupted = false
+        sealedDurationMs = 0
     }
 
     private func recordingStatusPayload() -> [String: Any] {
-        guard let recorder = recorder else {
+        guard let name = recordingFileName else {
             return ["state": "idle", "elapsedMs": 0, "interrupted": false, "startedAt": ""]
         }
-        let isRecording = recorder.isRecording
-        if !isRecording && !userPaused {
-            wasInterrupted = true
+        if let current = recorder, !current.isRecording && !userPaused {
+            sealInterruptedCapture()
         }
+        let state = recorder == nil ? "interrupted" : (userPaused ? "paused" : "recording")
+        let milliseconds = (recorder?.currentTime ?? 0) * 1000
+        let elapsed = recorder == nil ? sealedDurationMs :
+            (milliseconds.isFinite && milliseconds >= 0 && milliseconds < Double(Int.max) ? Int(milliseconds) : 0)
         return [
-            "state": isRecording ? "recording" : "paused",
-            "elapsedMs": Int(recorder.currentTime * 1000),
-            "interrupted": wasInterrupted,
-            "startedAt": recordingStartedAt ?? "",
-            "fileName": recordingFileName ?? ""
+            "state": state, "elapsedMs": elapsed, "interrupted": wasInterrupted,
+            "startedAt": recordingStartedAt ?? "", "fileName": name
         ]
     }
 

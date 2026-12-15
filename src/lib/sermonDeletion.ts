@@ -11,7 +11,7 @@ async function sameOwner(owner: string, stillActive: () => boolean) {
   if (!stillActive() || session.error || session.data.session?.user.id !== owner) throw new Error('Recording owner changed');
 }
 export async function continueSermonDeletion(owner: string, id: string, kind: SermonDeletionIntent['kind'],
-  stillActive: () => boolean, cancelLive?: () => Promise<void>, explicit = false): Promise<void> {
+  stillActive: () => boolean, cancelLive?: () => Promise<void>, explicit = false, allowReadableCapture = false): Promise<void> {
   const key = owner + ':' + id;
   if (active.has(key)) throw new Error('Deletion already active');
   active.add(key);
@@ -23,7 +23,7 @@ export async function continueSermonDeletion(owner: string, id: string, kind: Se
       if (!(await listSermonCaptureIntents(owner)).some(row => row.id === id && row.profileId === owner)) throw new Error('Capture owner mismatch');
       await sameOwner(owner, stillActive);
       const state = await sermonRecorderNative.inspectInterruptedRecording({ fileName: id + '.m4a' });
-      if (state.state === 'active' || state.state === 'readable') throw new Error('Capture still recoverable');
+      if (state.state === 'active' || (state.state === 'readable' && !allowReadableCapture)) throw new Error('Capture still recoverable');
       await sameOwner(owner, stillActive);
     }
     const intent = await beginSermonDeletion(owner, id, kind);

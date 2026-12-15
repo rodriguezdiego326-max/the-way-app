@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSermonRecorderAvailable, sermonRecorderNative, type SermonRecorderSnapshot } from '@/lib/sermonRecorderNative';
-import { isSermonAccountErasureActive, beginSermonCapture, finishSermonCapture, forgetSermonCapture, type SermonCaptureIntent } from '@/lib/sermonRecordingStore';
+import { isSermonAccountErasureActive, beginSermonCapture, beginSermonDeletion, completeSermonDeletion, finishSermonCapture, forgetSermonCapture, type SermonCaptureIntent } from '@/lib/sermonRecordingStore';
 
 export type SermonRecorderError = 'denied' | 'failed';
 const IDLE: SermonRecorderSnapshot = { state: 'idle', elapsedMs: 0, interrupted: false, startedAt: '' };
@@ -20,6 +20,7 @@ export function useSermonRecorder() {
   const viewerRef = useRef<string | null>(null);
   const capture = useRef<SermonCaptureIntent | null>(null);
   const locked = useRef(false);
+  const refreshGeneration = useRef(0);
 
   const clearCapture = useCallback(() => {
     capture.current = null;
@@ -27,9 +28,12 @@ export function useSermonRecorder() {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (!supported) return;
+    if (!supported || locked.current) return;
+    const generation = ++refreshGeneration.current;
+    const expected = capture.current;
     try {
       const next = await sermonRecorderNative.status();
+      if (locked.current || generation !== refreshGeneration.current || expected !== capture.current) return;
       setSnapshot(next);
       if (next.state === 'idle' && !locked.current) clearCapture();
     } catch { setError('failed'); }
@@ -51,6 +55,7 @@ export function useSermonRecorder() {
   const closeForeign = useCallback(async () => {
     const intent = capture.current;
     if (!supported || locked.current || !intent || intent.profileId === viewerRef.current) return;
+    ++refreshGeneration.current;
     locked.current = true;
     setBusy(true);
     try { await saveFinished(intent); }
@@ -87,6 +92,7 @@ export function useSermonRecorder() {
 
   const start = useCallback(async (owner: string) => {
     if (!supported || !owner || owner !== viewerRef.current || locked.current || capture.current || isLive) return false;
+    ++refreshGeneration.current;
     locked.current = true;
     setBusy(true);
     setError(null);
@@ -118,6 +124,7 @@ export function useSermonRecorder() {
   const control = useCallback(async (owner: string, command: 'pause' | 'resume') => {
     const intent = capture.current;
     if (!supported || locked.current || !intent || intent.profileId !== owner || viewerRef.current !== owner) return false;
+    ++refreshGeneration.current;
     locked.current = true;
     setBusy(true);
     setError(null);
@@ -135,6 +142,7 @@ export function useSermonRecorder() {
   const finish = useCallback(async (owner: string) => {
     const intent = capture.current;
     if (!supported || locked.current || !intent || intent.profileId !== owner || viewerRef.current !== owner) return null;
+    ++refreshGeneration.current;
     locked.current = true;
     setBusy(true);
     setError(null);
@@ -148,14 +156,17 @@ export function useSermonRecorder() {
   const discard = useCallback(async (owner: string) => {
     const intent = capture.current;
     if (!supported || locked.current || !intent || intent.profileId !== owner || viewerRef.current !== owner) return false;
+    ++refreshGeneration.current;
     locked.current = true;
     setBusy(true);
     setError(null);
     try {
+      const deletion = await beginSermonDeletion(owner, intent.id, 'capture');
+      if (viewerRef.current !== owner || deletion.fileName !== intent.fileName) throw new Error('Capture owner changed');
       await sermonRecorderNative.discard({ fileName: intent.fileName });
       setSnapshot(IDLE);
       clearCapture();
-      await forgetSermonCapture(intent);
+      await completeSermonDeletion(deletion);
       return viewerRef.current === owner;
     } catch { setError('failed'); return false; }
     finally { unlock(); await refresh(); }

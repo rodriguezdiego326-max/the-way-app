@@ -22,7 +22,7 @@ function fixture(){
   }
  };
  const exports={};vm.runInNewContext(code,{exports,require:n=>modules[n],Set,Error});
- const run=(actor=owner,r=record,kind='recording',explicit=true,cancel)=>exports.continueSermonDeletion(actor,r,kind,()=>state.alive,cancel,explicit);
+ const run=(actor=owner,r=record,kind='recording',explicit=true,cancel,allowReadable=false)=>exports.continueSermonDeletion(actor,r,kind,()=>state.alive,cancel,explicit,allowReadable);
  return{state,run,recover:()=>exports.recoverSermonDeletions(owner,()=>state.alive)};
 }
 test('confirmed deletion closes remote before native deletion and metadata; peer and unbound audio stay',async()=>{
@@ -52,4 +52,16 @@ test('explicit unresolved capture deletion avoids server calls; active/readable 
 });
 test('concurrent attempts cannot execute the same deletion twice',async()=>{
  const f=fixture();let finish;const gate=new Promise(r=>finish=r);const first=f.run(owner,record,'recording',true,()=>gate);await assert.rejects(f.run());finish();await first;assert.equal(f.state.events.filter(x=>x==='remote').length,1);
+});
+
+test('explicit confirmed readable-capture discard allows only the selected inactive owner original',async()=>{
+ const f=fixture();f.state.captureStatus='readable';
+ await f.run(owner,capture,'capture',true,undefined,true);
+ assert.equal(f.state.audio.has(capture+'.m4a'),false);
+ assert.equal(f.state.audio.has(record+'.m4a'),true);
+ assert.equal(f.state.audio.has(other+'.m4a'),true);
+ assert.equal(f.state.audio.has('unbound.m4a'),true);
+ const active=fixture();active.state.captureStatus='active';
+ await assert.rejects(active.run(owner,capture,'capture',true,undefined,true));
+ assert.equal(active.state.audio.has(capture+'.m4a'),true);
 });

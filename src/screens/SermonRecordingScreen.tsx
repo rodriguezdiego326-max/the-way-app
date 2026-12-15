@@ -51,6 +51,7 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
     setLeaveOpen(false);
     const ok = await discard(profileId);
     if (ok) onExit();
+    else setSaveError('The recording deletion could not be completed. Review Saved Recordings to retry.');
   }
 
   function handleClose() {
@@ -62,7 +63,8 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
   }
 
   const isPaused = snapshot.state === 'paused';
-  const statusLabel = isPaused ? (snapshot.interrupted ? 'Interrupted' : 'Paused') : 'Recording';
+  const isInterrupted = snapshot.state === 'interrupted';
+  const statusLabel = isInterrupted ? t('Interrupted') : isPaused ? t('Paused') : t('Recording');
 
   return (
     <div className="app-container bg-ink-950 min-h-screen flex flex-col text-ivory-100">
@@ -104,20 +106,20 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
         {isActive && !saving && (
           <div className="w-full max-w-sm animate-fade-in-up">
             <div className="flex items-center justify-center gap-2 mb-4">
-              <span className={`w-2.5 h-2.5 rounded-full ${isPaused ? 'bg-ivory-600' : 'bg-error animate-pulse'}`} />
+              <span className={`w-2.5 h-2.5 rounded-full ${isPaused || isInterrupted ? 'bg-ivory-600' : 'bg-error animate-pulse'}`} />
               <p className="ui-label">{statusLabel}</p>
             </div>
             <p className="font-mono text-6xl text-ivory-50 tabular-nums tracking-tight mb-3">{formatDuration(snapshot.elapsedMs)}</p>
             <p className="text-ivory-500 text-xs mb-10">
-              {isPaused && snapshot.interrupted
-                ? 'iPhone interrupted this recording. Tap Resume to continue.'
+              {isInterrupted
+                ? t('Recording was interrupted. Save the available audio or discard it.')
                 : isPaused
                   ? 'Paused. Tap Resume to continue.'
                   : 'Microphone on'}
             </p>
 
             <div className="flex items-center justify-center gap-8 mb-8">
-              {isPaused ? (
+              {isInterrupted ? null : isPaused ? (
                 <button onClick={() => { vibrate(8); void resume(profileId); }} disabled={busy} className="w-20 h-20 rounded-full bg-gold-500 flex items-center justify-center hover:bg-gold-400 transition-colors disabled:opacity-40" aria-label="Resume recording">
                   <Play size={28} className="text-ink-950 ml-1" />
                 </button>
@@ -126,17 +128,18 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
                   <Pause size={28} className="text-ivory-50" />
                 </button>
               )}
-              <button onClick={() => void handleFinish()} disabled={busy} className="w-20 h-20 rounded-full bg-ivory-100/10 border border-ivory-100/20 flex items-center justify-center hover:bg-ivory-100/15 transition-colors disabled:opacity-40" aria-label="Finish recording">
+              <button onClick={() => void handleFinish()} disabled={busy} className="w-20 h-20 rounded-full bg-ivory-100/10 border border-ivory-100/20 flex items-center justify-center hover:bg-ivory-100/15 transition-colors disabled:opacity-40" aria-label={isInterrupted ? t('Save interrupted recording') : 'Finish recording'}>
                 <Square size={24} className="text-ivory-50" />
               </button>
             </div>
 
-            <button onClick={() => { vibrate(8); onTakeNotes(); }} className="btn-secondary w-full mb-6">
+            {isInterrupted && <p className="text-ivory-300 text-xs mb-4">{t('Save interrupted recording')}</p>}
+            {!isInterrupted && <button onClick={() => { vibrate(8); onTakeNotes(); }} className="btn-secondary w-full mb-6">
               <NotebookPen size={16} /> Take Notes
-            </button>
+            </button>}
 
             <div className="flex justify-center text-sm">
-              <button onClick={() => { vibrate(8); setDiscardOpen(true); }} className="text-ivory-400 hover:text-ivory-200 transition-colors">Cancel</button>
+              <button onClick={() => { vibrate(8); setDiscardOpen(true); }} className="text-ivory-400 hover:text-ivory-200 transition-colors">{isInterrupted ? t('Discard recording') : t('Cancel')}</button>
             </div>
             {error && <p className="text-ivory-300 text-xs leading-relaxed mt-4">The recording could not be updated. Please try again.</p>}
           </div>
@@ -163,7 +166,7 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
             <h3 className="font-serif text-xl text-ivory-50 mb-2">Discard this recording?</h3>
             <p className="text-ivory-400 text-sm leading-relaxed mb-6">The audio recorded so far will be permanently deleted.</p>
             <div className="flex flex-col gap-2">
-              <button onClick={() => setDiscardOpen(false)} className="btn-primary w-full">Keep Recording</button>
+              <button onClick={() => setDiscardOpen(false)} className="btn-primary w-full">{isInterrupted ? t('Keep recording for review') : t('Keep Recording')}</button>
               <button onClick={() => void handleDiscard()} className="btn-secondary w-full text-clay-400">Discard</button>
             </div>
           </div>
@@ -173,10 +176,10 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
       {leaveOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm" onClick={() => setLeaveOpen(false)}>
           <div className="w-full max-w-md bg-ink-900 rounded-t-3xl p-6 animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-serif text-xl text-ivory-50 mb-2">A sermon recording is still in progress.</h3>
+            <h3 className="font-serif text-xl text-ivory-50 mb-2">{isInterrupted ? t('Recording was interrupted. Save the available audio or discard it.') : 'A sermon recording is still in progress.'}</h3>
             <p className="text-ivory-400 text-sm leading-relaxed mb-6">Choose what to do with this recording before you leave.</p>
             <div className="flex flex-col gap-2">
-              <button onClick={() => setLeaveOpen(false)} className="btn-primary w-full">Continue Recording</button>
+              <button onClick={() => setLeaveOpen(false)} className="btn-primary w-full">{isInterrupted ? t('Keep recording for review') : t('Continue Recording')}</button>
               <button onClick={() => { setLeaveOpen(false); void handleFinish(); }} className="btn-secondary w-full">Finish Recording</button>
               <button onClick={() => void handleDiscard()} className="btn-secondary w-full text-clay-400">Discard Recording</button>
             </div>

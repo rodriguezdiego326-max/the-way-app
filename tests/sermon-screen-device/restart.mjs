@@ -2,7 +2,7 @@
 // Native writes immutable generated audio; shipping IndexedDB capture/recovery
 // logic owns journal/metadata. Host simctl terminates and launches the app.
 import * as store from '../../src/lib/sermonRecordingStore.ts';
-import {recoverSermonCaptures} from '../../src/lib/sermonCaptureRecovery.ts';
+import {inspectSermonCaptureCandidates,recoverSelectedSermonCapture} from '../../src/lib/sermonCaptureRecovery.ts';
 import {realNative} from './native-boundary.mjs';
 import assert from './assert.mjs';
 import {owner,peer,backend} from './backend.mjs';
@@ -68,18 +68,24 @@ export async function processRestart() {
   assert.equal((await store.listSermonRecordings(owner)).length,2);
   assert.equal(journal.listRecovery(localStorage,owner)[0].pendingPart,0);
   assert.equal((await store.getSermonTranscript(ids[4])).text,'Saved generated transcript before termination');
-  assert.deepEqual(await recoverSermonCaptures(owner,async()=>false),{recovered:0,unresolved:0});
-  const adopted=await recoverSermonCaptures(owner,async()=>true);
-  assert.deepEqual(adopted,{recovered:1,unresolved:1});
+  assert.deepEqual(await inspectSermonCaptureCandidates(owner,async()=>false),[]);
+  const candidates=await inspectSermonCaptureCandidates(owner,async()=>true);
+  assert.equal(candidates.length,2);
+  assert.equal(candidates.find(row=>row.intent.id===ids[0]).state,'readable');
+  assert.ok(['missing','unreadable'].includes(candidates.find(row=>row.intent.id===ids[1]).state));
+  assert.equal(await store.getSermonRecording(ids[0]),null);
+  assert.equal((await store.listSermonCaptureIntents(owner)).length,2);
+  await recoverSelectedSermonCapture(owner,ids[0],async()=>true);
   const saved=(await store.getSermonRecording(ids[0])).meta;
   assert.equal(saved.profileId,owner);assert.equal(saved.fileName,file(ids[0]));
   assert.ok(Math.abs(saved.durationMs-390000)<2000);
   assert.equal(await store.getSermonRecording(ids[2]),null);
   assert.equal(await store.getSermonRecording(ids[3]),null);
   assert.equal((await store.listSermonCaptureIntents(peer)).length,1);
-  assert.deepEqual(await recoverSermonCaptures(owner,async()=>true),{recovered:0,unresolved:1});
+  assert.equal((await inspectSermonCaptureCandidates(owner,async()=>true)).length,1);
   assert.equal((await store.listSermonRecordings(owner)).length,3);
-  assert.deepEqual(await recoverSermonCaptures(peer,async()=>true),{recovered:1,unresolved:0});
+  assert.equal((await inspectSermonCaptureCandidates(peer,async()=>true)).length,1);
+  await recoverSelectedSermonCapture(peer,ids[2],async()=>true);
   assert.equal((await store.getSermonRecording(ids[2])).meta.profileId,peer);
   // Simulated service state is seeded afresh, not claimed to survive remotely.
   const service=backend(['unused'],realNative);globalThis.__flow=service;

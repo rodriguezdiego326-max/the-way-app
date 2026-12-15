@@ -10,6 +10,7 @@ const dir='out/recorder-ios/',src=dir+'node_modules/sermon-recorder/ios/Sources/
 const here='tests/sermon-screen-device/';
 function replace(s,needle,value){assert.equal(s.split(needle).length,2,needle);return s.replace(needle,()=>value);}
 let plugin=read('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonRecorderPlugin.swift','utf8');
+plugin=replace(plugin,', AVAudioRecorderDelegate {',' {');
 for(const name of ['start','pause','resume','finish','discard','status','inspectInterruptedRecording'])plugin=replace(plugin,'        CAPPluginMethod(name: "'+name+'", returnType: CAPPluginReturnPromise),\n','');
 plugin=replace(plugin,'public let pluginMethods: [CAPPluginMethod] = [','public let pluginMethods: [CAPPluginMethod] = [\n        CAPPluginMethod(name: "probe", returnType: CAPPluginReturnPromise),\n        CAPPluginMethod(name: "inspectInterruptedRecording", returnType: CAPPluginReturnPromise),');
 plugin=replace(plugin,'private static let folderName = "SermonRecordings"','private static let folderName = "SermonScreenFixtures-'+source.slice(0,12)+'"');
@@ -19,7 +20,7 @@ plugin=replace(plugin,'guard fileName.hasSuffix(".m4a"), !fileName.contains("/")
 // methods and the shipping split/upload/cleanup implementations remain available.
 plugin=plugin.slice(0,plugin.indexOf('    private var recorder:'))+plugin.slice(plugin.indexOf('    private var player:'));
 plugin=plugin.slice(0,plugin.indexOf('    public override func load()'))+'    public override func load() { try? Self.cleanAbandonedTranscriptionCache(); try? audioExports.cleanupAbandoned() }\n    deinit { transcriptionUploads.cancelEverything() }\n    @objc func inspectInterruptedRecording(_ call: CAPPluginCall) {\n        guard let name = call.getString("fileName") else { call.reject("Invalid file"); return }\n        call.resolve(inspectOriginalRecording(name))\n    }\n\n'+plugin.slice(plugin.indexOf('    @objc func playRecording'));
-plugin=replace(plugin,'        guard recorder == nil else {\n            call.reject("Finish the recording before playing it.", "recording_active")\n            return\n        }\n','');
+plugin=replace(plugin,'        guard recorder == nil, recordingFileName == nil else {\n            call.reject("Finish the recording before playing it.", "recording_active")\n            return\n        }\n','');
 plugin=replace(plugin,'        guard recordingFileName != fileName, startingFileName != fileName else {\n            call.reject("Finish the recording before deleting it.", "recording_active")\n            return\n        }\n','');
 plugin=replace(plugin,'        guard recordingFileName != fileName, startingFileName != fileName else {\n            call.reject("Finish the recording before exporting it.", "recording_active")\n            return\n        }\n','');
 plugin=plugin.slice(0,plugin.indexOf('    private func requestRecordPermission'))+plugin.slice(plugin.indexOf('    static func isCaptureFileName'));

@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
-export type SermonRecorderState = 'idle' | 'recording' | 'paused';
+export type SermonRecorderState = 'idle' | 'recording' | 'paused' | 'interrupted';
 
 export interface SermonRecorderSnapshot {
   state: SermonRecorderState;
