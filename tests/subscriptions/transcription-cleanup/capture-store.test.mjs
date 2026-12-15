@@ -43,3 +43,19 @@ test('version 3 existing recordings survive the additive capture-intent schema u
  const store=create(factory);assert.equal((await store.listSermonRecordings(owner))[0].title,'Existing');
  await store.beginSermonCapture(owner,id(4));assert.equal((await store.listSermonCaptureIntents(owner)).length,1);
 });
+test('owner snapshot joins only exact owned metadata, transcripts and insights, excludes unbound children and captures',async()=>{
+ const factory=new IDBFactory(),store=create(factory);
+ const a=await store.beginSermonCapture(owner,id(5)),b=await store.beginSermonCapture(peer,id(6));
+ await store.finishSermonCapture(a,390000);await store.finishSermonCapture(b,390000);
+ await store.beginSermonCapture(owner,id(7));await store.beginSermonCapture(peer,id(8));
+ await store.saveSermonTranscript({recordingId:a.id,text:'owned text',createdAt:a.startedAt});
+ await store.saveSermonTranscript({recordingId:b.id,text:'peer text',createdAt:b.startedAt});
+ await store.saveSermonTranscript({recordingId:id(9),text:'unbound text',createdAt:b.startedAt});
+ await store.saveSermonInsights({recordingId:a.id,transcriptFingerprint:'fixture',insights:{summary:'owned summary'},createdAt:a.startedAt});
+ const snapshot=await store.readOwnedSermonSnapshot(owner);
+ assert.equal(snapshot.recordings.length,1);assert.equal(snapshot.recordings[0].meta.id,a.id);
+ assert.equal(snapshot.recordings[0].transcript.text,'owned text');assert.equal(snapshot.recordings[0].insights.insights.summary,'owned summary');
+ assert.equal(snapshot.captures.length,1);assert.equal(snapshot.captures[0].id,id(7));
+ assert.doesNotMatch(JSON.stringify(snapshot),/peer text|unbound text/);
+ assert.equal((await store.readOwnedSermonSnapshot(peer)).recordings[0].meta.id,b.id);
+});

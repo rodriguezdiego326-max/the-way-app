@@ -75,6 +75,7 @@
     "tests/subscriptions/transcription-cleanup/recovery-journal.test.mjs",
     "tests/subscriptions/transcription-cleanup/capture-recovery.test.mjs",
     "tests/subscriptions/transcription-cleanup/capture-store.test.mjs",
-    "tests/subscriptions/transcription-cleanup/capture-hook.test.mjs"
+    "tests/subscriptions/transcription-cleanup/capture-hook.test.mjs",
+    "tests/subscriptions/transcription-cleanup/device-sermon-export.test.mjs"
   ]
 }

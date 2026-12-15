@@ -10,6 +10,7 @@ import { exportWithCleanupQueue } from '@/lib/dataExportCleanup';
 import { exportPersonalAccountData } from '@/lib/dataExport';
 import { supabase } from '@/lib/supabase';
 import { deliverDataExport, ExportFileError } from '@/lib/dataExportFile';
+import { shareDeviceSermonExport } from '@/lib/deviceSermonExport';
 import DeleteAllMemoriesDialog from '@/components/DeleteAllMemoriesDialog';
 import type { Profile } from '@/lib/types';
 
@@ -40,6 +41,8 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
   const [exportData, setExportData] = useState<Record<string, unknown> | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [downloadPhase, setDownloadPhase] = useState<DownloadPhase>('idle');
+  const [deviceExporting, setDeviceExporting] = useState(false);
+  const [deviceExportError, setDeviceExportError] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [memoryDialogOpen, setMemoryDialogOpen] = useState(false);
   const exportTask = useRef<AbortController | null>(null);
@@ -53,6 +56,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
         setExportData(null);
         setExportError(null);
         setDownloadError(null);
+        setDeviceExportError(false);
       }
     });
     return () => {
@@ -112,6 +116,22 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     } finally {
       if (exportTask.current === task) exportTask.current = null;
       if (mounted.current) setDownloadPhase('idle');
+    }
+  };
+
+  const handleDeviceExport = async () => {
+    if (exportTask.current) return;
+    const task = new AbortController();
+    exportTask.current = task;
+    setDeviceExporting(true);
+    setDeviceExportError(false);
+    try {
+      await shareDeviceSermonExport(profile.id, () => undefined, task.signal);
+    } catch {
+      if (mounted.current && !task.signal.aborted) setDeviceExportError(true);
+    } finally {
+      if (exportTask.current === task) exportTask.current = null;
+      if (mounted.current) setDeviceExporting(false);
     }
   };
 
@@ -330,7 +350,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     return (
       <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
-          <button onClick={() => exportOnly ? onBack() : setSection('main')} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
+          <button onClick={() => { exportTask.current?.abort(); if (exportOnly) onBack(); else setSection('main'); }} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
           <p className="ui-label">{text('Download My Data', 'Descargar mis datos')}</p><span className="w-10" />
         </header>
         <div className="flex-1 overflow-y-auto px-6 mt-4">
@@ -349,7 +369,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
                 <>
                   {exportError && <p role="alert" className="text-error text-xs mb-3">{exportError}</p>}
                   {downloadError && <p role="alert" className="text-error text-xs mb-3">{downloadError}</p>}
-                  <button onClick={handleExport} disabled={exporting} className="btn-primary w-full">
+                  <button onClick={handleExport} disabled={exporting || deviceExporting} className="btn-primary w-full">
                     <Download size={16} /> {exporting ? text('Preparing Export...', 'Preparando exportación...') : exportError ? text('Try Again', 'Intentar de nuevo') : text('Request Data Export', 'Solicitar exportación de datos')}
                   </button>
                 </>
@@ -360,13 +380,24 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
                     <p className="text-sage-300 text-xs font-medium">{text('Export ready', 'Exportación lista')}</p>
                     <p className="text-ivory-500 text-xs mt-1">{text('The listed records are ready to download', 'Los registros indicados están listos para descargar')}</p>
                   </div>
-                  <button onClick={handleDownload} disabled={downloadPhase !== 'idle'} className="btn-primary w-full disabled:opacity-60">
+                  <button onClick={handleDownload} disabled={downloadPhase !== 'idle' || deviceExporting} className="btn-primary w-full disabled:opacity-60">
                     <Download size={16} />{' '}
                     {downloadPhase === 'file' ? text('Preparing file…', 'Preparando archivo…') : downloadPhase === 'share' ? text('Opening Share Sheet…', 'Abriendo opciones para compartir…') : text('Download JSON File', 'Descargar archivo JSON')}
                   </button>
                   {downloadError && <p role="alert" className="text-error text-xs mt-3">{downloadError}</p>}
                 </>
               )}
+            </div>
+            <div className="premium-card p-5 mb-4">
+              <p className="text-ivory-100 font-medium text-sm mb-2">{text('Export recordings on this device (text)', 'Exportar grabaciones de este dispositivo (texto)')}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed mb-4">{text(
+                'Separate JSON file with your saved recording details, transcripts, insights, and unfinished-recording metadata. Original audio, other devices, and other accounts are not included. The file may contain private sermon text. Copies saved or shared outside the app cannot be recalled.',
+                'Archivo JSON separado con los detalles de tus grabaciones, transcripciones, análisis y datos de grabaciones sin finalizar. No incluye archivos de audio originales, otros dispositivos ni otras cuentas. Puede contener texto privado de sermones. Las copias guardadas o compartidas fuera de la app no se pueden recuperar.',
+              )}</p>
+              {deviceExportError && <p role="alert" className="text-error text-xs mb-3">{text('Could not prepare or share this device export. Reopen the app and try again.', 'No pudimos preparar o compartir esta exportación. Vuelve a abrir la app e inténtalo de nuevo.')}</p>}
+              <button type="button" className="btn-secondary w-full" onClick={handleDeviceExport} disabled={deviceExporting || exporting || downloadPhase !== 'idle'}>
+                <Download size={16} /> {deviceExporting ? text('Preparing device export…', 'Preparando exportación del dispositivo…') : text('Export recording text', 'Exportar texto de grabaciones')}
+              </button>
             </div>
           </div>
         </div>

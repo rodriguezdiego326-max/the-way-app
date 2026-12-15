@@ -50,6 +50,16 @@ export async function processRestart() {
   assert.equal((await store.listSermonRecordings(owner)).length,2);
   assert.deepEqual(await recoverSermonCaptures(peer,async()=>true),{recovered:1,unresolved:0});
   assert.equal((await store.getSermonRecording(ids[2])).meta.profileId,peer);
+  // Device export's actual IndexedDB reader must join only this owner's saved
+  // text and unresolved intent, including after an operating-system relaunch.
+  const exportSnapshot=await store.readOwnedSermonSnapshot(owner);
+  assert.equal(exportSnapshot.recordings.length,2);
+  assert.equal(exportSnapshot.captures.length,1);
+  assert.equal(exportSnapshot.captures[0].id,ids[1]);
+  assert.equal(exportSnapshot.recordings.find(r=>r.meta.id===ids[4]).transcript.text,'Saved generated transcript before termination');
+  assert.ok(exportSnapshot.recordings.every(r=>r.meta.profileId===owner));
+  assert.ok(!JSON.stringify(exportSnapshot).includes(ids[2]));
+  assert.ok(!JSON.stringify(exportSnapshot).includes(ids[3]));
   // Simulated service state is seeded afresh, not claimed to survive remotely.
   const service=backend(['unused'],realNative);globalThis.__flow=service;
   const abandoned=owner+'/'+ids[5]+'/part-0.m4a';
@@ -69,5 +79,5 @@ export async function processRestart() {
   await realNative.probe({restartPhase:'cleanup'});
   for(const intent of await store.listSermonCaptureIntents(owner))await store.forgetSermonCapture(intent);
   await store.deleteSermonRecordingMeta(ids[0]);await store.deleteSermonRecordingMeta(ids[2]);await store.deleteSermonRecordingMeta(ids[4]);
-  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true};
+  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true,deviceExportSnapshot:true};
 }

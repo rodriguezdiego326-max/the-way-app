@@ -308,3 +308,42 @@ export async function deleteSermonInsights(recordingId: string): Promise<void> {
   tx.objectStore(INSIGHTS_STORE).delete(recordingId);
   await transactionDone(tx);
 }
+
+// One readonly IndexedDB transaction: ownership and linked text/insights are
+// taken from the same snapshot, never by scanning ownerless child stores.
+export async function readOwnedSermonSnapshot(profileId: string): Promise<{
+  recordings: { meta: SermonRecordingMeta; transcript: SermonTranscript | null; insights: SermonInsightsRecord | null }[];
+  captures: SermonCaptureIntent[];
+}> {
+  if (!CAPTURE_UUID.test(profileId)) throw new Error('Invalid recording owner');
+  const db = await openDb();
+  const tx = db.transaction([META_STORE, CAPTURE_STORE, TRANSCRIPT_STORE, INSIGHTS_STORE], 'readonly');
+  const done = transactionDone(tx);
+  const max = 1000;
+  try {
+    const metas = await requestToPromise<SermonRecordingMeta[]>(tx.objectStore(META_STORE).index('profileId').getAll(profileId, max + 1));
+    const captures = await requestToPromise<SermonCaptureIntent[]>(tx.objectStore(CAPTURE_STORE).index('profileId').getAll(profileId, max + 1));
+    if (metas.length + captures.length > max) throw new Error('Recording export limit');
+    const recordings = [];
+    const ids = new Set<string>();
+    for (const meta of metas) {
+      if (meta.profileId !== profileId || !CAPTURE_UUID.test(meta.id) || ids.has(meta.id)) throw new Error('Recording identity mismatch');
+      ids.add(meta.id);
+      const transcript = await requestToPromise<SermonTranscript | undefined>(tx.objectStore(TRANSCRIPT_STORE).get(meta.id));
+      const insights = await requestToPromise<SermonInsightsRecord | undefined>(tx.objectStore(INSIGHTS_STORE).get(meta.id));
+      if ((transcript && transcript.recordingId !== meta.id) || (insights && insights.recordingId !== meta.id)) throw new Error('Recording child mismatch');
+      recordings.push({ meta, transcript: transcript ?? null, insights: insights ?? null });
+    }
+    for (const capture of captures) {
+      validateCapture(capture);
+      if (capture.profileId !== profileId || ids.has(capture.id)) throw new Error('Capture identity mismatch');
+      ids.add(capture.id);
+    }
+    await done;
+    return { recordings, captures };
+  } catch (error) {
+    try { tx.abort(); } catch { /* already complete */ }
+    await done.catch(() => undefined);
+    throw error;
+  }
+}

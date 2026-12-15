@@ -27,6 +27,7 @@ beforeEach(async()=>{
   '@/lib/utils':'export function vibrate(){}',
   '@/lib/privacyConfig':'export function openPrivacyPolicy(){}',
   '@/lib/aiConsent':'export function grantAiConsent(){} export function withdrawAiConsent(){} export function hasCurrentAiConsent(){return false}',
+  '@/lib/sermonRecordingStore':'export async function readOwnedSermonSnapshot(owner){const state=globalThis.__exportFixture;return state.onRecordingSnapshot?state.onRecordingSnapshot(owner):{recordings:[],captures:[]}}',
   '@/lib/dataExportFile':`export class ExportFileError extends Error{constructor(message,code){super(message);this.code=code;}}; export async function deliverDataExport(data,phase,signal){const s=globalThis.__exportFixture;if(s.cleanupFailure)throw new ExportFileError('We could not remove a temporary export file. Please reopen the app and try again.','export_cache_cleanup_failed');if(s.onDeliver)return s.onDeliver(data,phase,signal);if(signal.aborted)throw Error('cancelled');s.deliveries.push(data);}`,
   '@/components/AIProcessingConsentDialog':'export default ()=>null',
   '@/components/DeleteAllMemoriesDialog':'export default ()=>null',
@@ -209,4 +210,33 @@ for(const es of [false,true])test((es?'Spanish':'English')+' cleanup failure is 
   state.cleanupFailure=false;await click(es?'Descargar archivo JSON':'Download JSON File');assert.equal(state.deliveries.length,1);
   assert.equal(host.querySelector('[role=alert]'),null);
  });
+});
+for(const es of [false,true])test((es?'Spanish':'English')+' separate device recording text export is explicit, owner-bound and excludes original audio',async()=>{
+ state.language=es?'es':'en';const date='2026-12-14T23:00:00Z',recording='50000000-0000-4000-8000-000000000001';
+ state.onRecordingSnapshot=async owner=>{assert.equal(owner,A);return{recordings:[{meta:{id:recording,profileId:owner,title:'Owned',preacher:null,serviceName:null,startedAt:date,createdAt:date,durationMs:390000,fileName:'excluded.m4a'},transcript:{recordingId:recording,text:'Owned transcript',createdAt:date},insights:null}],captures:[]};};
+ await mount(async()=>{
+  await open(es);
+  assert.match(host.textContent,es?/No incluye archivos de audio originales/:/Original audio, other devices, and other accounts are not included/);
+  assert.equal(state.deliveries.length,0);
+  await click(es?'Exportar texto de grabaciones':'Export recording text');
+  assert.equal(state.deliveries.length,1);assert.equal(state.deliveries[0].export_manifest.original_audio_included,false);
+  assert.equal(state.deliveries[0].recordings[0].transcript.text,'Owned transcript');assert.doesNotMatch(JSON.stringify(state.deliveries[0]),/excluded\.m4a/);
+  assert.equal(state.queries.length,0);
+ });
+});
+test('device text export cannot deliver after account changes or back navigation during read',async()=>{
+ for(const mode of ['switch','back']){
+  state.deliveries.length=0;state.actor=A;
+  let resolve;
+  state.onRecordingSnapshot=()=>new Promise(r=>{resolve=r;});
+  await mount(async()=>{
+   await open();await click('Export recording text');assert.equal(typeof resolve,'function');
+   await act(async()=>{
+    if(mode==='switch')state.emitAuth(B);
+    else host.querySelector('button[aria-label="Back"]').click();
+    resolve({recordings:[],captures:[]});
+   });
+   assert.equal(state.deliveries.length,0);
+  });
+ }
 });
