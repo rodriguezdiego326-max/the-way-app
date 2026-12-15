@@ -44,7 +44,9 @@ export async function processRestart() {
   assert.notEqual(state.pid,state.prior.pid);
   await realNative.probe({restartPhase:'audioExportAbsent'});
   assert.ok((await realNative.prepareOriginalAudioExport({fileName:file(ids[4]),token:audioToken})).sizeBytes>0);
-  await realNative.probe({restartPhase:'audioExportPrepared'});
+  const audioProtection=(await realNative.probe({restartPhase:'audioExportPrepared'})).audioProtection;
+  assert.equal(audioProtection.completeRawValue,true);
+  assert.equal(audioProtection.excludedFromBackup,true);
   await realNative.cleanupOriginalAudioExport({token:audioToken});
   await realNative.cleanupOriginalAudioExport({token:audioToken});
   await realNative.probe({restartPhase:'audioExportAbsent'});
@@ -113,5 +115,5 @@ export async function processRestart() {
   await realNative.probe({restartPhase:'cleanup'});
   for(const intent of await store.listSermonCaptureIntents(owner))await store.forgetSermonCapture(intent);
   await store.deleteSermonRecordingMeta(ids[0]);await store.deleteSermonRecordingMeta(ids[2]);await store.deleteSermonRecordingMeta(ids[4]);
-  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true,deviceExportSnapshot:true,deletionJournalSurvived:true,exactDeletionRecovered:true,audioExportCopyAndSweep:true};
+  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true,deviceExportSnapshot:true,deletionJournalSurvived:true,exactDeletionRecovered:true,audioExportCopyAndSweep:true,audioExportProtectionVerified:true,previousTypedProtectionCastAccepted:audioProtection.previousTypedCastAccepted};
 }

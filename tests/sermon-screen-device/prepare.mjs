@@ -24,6 +24,8 @@ plugin=replace(plugin,'        guard recordingFileName != fileName, startingFile
 plugin=replace(plugin,'        guard recordingFileName != fileName, startingFileName != fileName else {\n            call.reject("Finish the recording before exporting it.", "recording_active")\n            return\n        }\n','');
 plugin=plugin.slice(0,plugin.indexOf('    private func requestRecordPermission'))+plugin.slice(plugin.indexOf('    static func isCaptureFileName'));
 assert.doesNotMatch(plugin,/AVAudioRecorder|requestRecordPermission|playAndRecord|recordingStatusPayload/);
+// Generated-fixture diagnostics expose only a bounded error domain/code, never paths.
+plugin=replace(plugin,'} catch { call.reject("Original audio export unavailable.", "export_failed") }','} catch { let e = error as NSError; let domain = [NSCocoaErrorDomain, NSPOSIXErrorDomain].contains(e.domain) ? e.domain : "other"; call.reject("Original audio export unavailable [" + domain + ":" + String(e.code) + "]", "export_failed") }');
 write(src+'SermonRecorderPlugin.swift',plugin);
 let parts=read('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonTranscriptionParts.swift','utf8');
 parts=replace(parts,'"SermonTranscription"','"SermonScreenParts-'+source.slice(0,12)+'"');

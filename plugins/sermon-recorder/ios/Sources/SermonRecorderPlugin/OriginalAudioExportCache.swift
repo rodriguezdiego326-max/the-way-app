@@ -14,6 +14,13 @@ final class OriginalAudioExportCache {
         self.maximum = maximum
     }
 
+    // FileManager documents protectionKey values as NSString, not a boxed
+    // FileProtectionType. Accept only the exact complete-protection raw value.
+    // https://developer.apple.com/documentation/foundation/fileattributekey/protectionkey
+    static func isCompleteProtection(_ value: Any?) -> Bool {
+        return (value as? String) == "NSFileProtectionComplete"
+    }
+
     private func missing(_ error: Error) -> Bool {
         let e = error as NSError
         return e.domain == NSCocoaErrorDomain &&
@@ -47,9 +54,9 @@ final class OriginalAudioExportCache {
     private func protect(_ input: URL) throws {
         #if os(iOS)
         // Fail closed on protection/backup-attribute failure, even on a cache file.
-        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: input.path)
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete.rawValue], ofItemAtPath: input.path)
         let attributes = try FileManager.default.attributesOfItem(atPath: input.path)
-        guard attributes[.protectionKey] as? FileProtectionType == .complete else { throw CocoaError(.fileWriteNoPermission) }
+        guard Self.isCompleteProtection(attributes[.protectionKey]) else { throw CocoaError(.fileWriteNoPermission) }
         var url = input
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
