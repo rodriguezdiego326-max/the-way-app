@@ -66,6 +66,11 @@ test('only credential-free, validated result fields leave the log parser',()=>{
  assert.equal(JSON.stringify(result).includes(TOKEN),false);
  assert.throws(()=>extractEvidence(JSON.stringify({...r,appleUploads:2})));
 });
+test('failure diagnostics retain only bounded verifier markers',()=>{
+ const d=extractEvidence('OWNER_ENVELOPE_AUTHENTICATED\nTraceback (most recent call last):\nAssertionError\nunrelated '+TOKEN);
+ assert.deepEqual(d.diagnostic.lines,['OWNER_ENVELOPE_AUTHENTICATED','Traceback (most recent call last):','AssertionError']);
+ assert.equal(JSON.stringify(d).includes(TOKEN),false);
+});
 test('API token is sent only in the fixed-origin header and never follows redirects',async()=>{
  let call;
  const api=createApi(TOKEN,{fetcher:async(url,options)=>{call={url,options};return new Response('{"data":{"id":"'+ID+'"}}',{status:202})}});

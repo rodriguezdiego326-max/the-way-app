@@ -54,8 +54,11 @@ export function validateChallenge(c){
  return c;
 }
 export function extractEvidence(text){
- const evidence={};
+ const evidence={},diagnostic=[];
  for(const line of String(text??'').split('\n')){
+  if(/OWNER_ENVELOPE_AUTHENTICATED|EXISTING_SIGNED_BUILD341_IPA_REJECTED|Traceback|AssertionError|verify-staging-341-artifact[.]py|wrong_encrypted_artifact|artifact_hash_mismatch/.test(line)){
+   diagnostic.push(line.trim().slice(0,500));
+  }
   if(line.startsWith('OWNER_PUBLIC_CHALLENGE ')){
    evidence.challenge=validateChallenge(JSON.parse(line.slice('OWNER_PUBLIC_CHALLENGE '.length)));
   }
@@ -81,6 +84,8 @@ export function extractEvidence(text){
    evidence.failure={status:r.status,buildNumber:341,reason:r.reason,stage:r.stage};
   }
  }
+ if(diagnostic.length)evidence.diagnostic={status:'SANITIZED_FAILURE_DIAGNOSTIC',
+  lines:[...new Set(diagnostic)].slice(0,30)};
  return evidence;
 }
 export function createApi(token,{fetcher=fetch,pause=wait}={}){
