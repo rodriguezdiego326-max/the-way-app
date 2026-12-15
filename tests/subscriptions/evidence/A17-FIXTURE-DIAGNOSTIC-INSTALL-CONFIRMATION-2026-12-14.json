@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "dateCentral": "2026-12-14",
+  "status": "OWNER_CONFIRMED_INSTALL_DIAGNOSTIC_FIXTURE_1_0_2",
+  "sourceCommit": "05e262067c30b01ff1990b53198bc2c4e7f12f58",
+  "appId": "6847428040",
+  "bundleId": "org.solapath.fixture.audioprotection",
+  "buildId": "8d7b4429-0f8d-48a9-b1bc-93698649a19d",
+  "buildNumber": 2,
+  "version": "1.0",
+  "ownerMessage": "1.0 (2) installed",
+  "previousEvidenceCommit": "082c555d4c5cb3df901ef57e04074d794df5c26c",
+  "appStoreConnectInstallationStatusPreviouslyVerified": true,
+  "physicalPreparationResultReceived": false,
+  "rootCauseEstablished": false,
+  "physicalQualification": false,
+  "releaseReady": false,
+  "realProviderCalls": 0
+}
