@@ -55,7 +55,11 @@ const { useSermonInsights } = await load('useSermonInsights');
 const { transcriptFingerprint, SERMON_INSIGHTS_FAILURE_MESSAGE } = await load('sermonInsights');
 
 const meta = { id: 'recording-a', profileId: 'owner-a', title: 'Generated sermon' };
-const transcript = { recordingId: meta.id, text: 'Generated transcript.', createdAt: '2026-12-15T16:00:00Z' };
+const transcript = {
+  recordingId: meta.id,
+  text: 'Generated sermon text about returning to Scripture and reflecting on the passage. '.repeat(3),
+  createdAt: '2026-12-15T16:00:00Z',
+};
 const insights = {
   summary: 'Generated summary.',
   mainPoints: [], scriptureReferences: [], applicationTakeaways: [], reflectionQuestions: [], limitations: [],
@@ -144,6 +148,20 @@ test('retry preserves the local transcript and sends only for the recording owne
   assert.equal(f.state.writes[0][1], meta.profileId);
   assert.equal(f.state.writes[0][2], transcript);
   assert.deepEqual(f.current.record.insights, insights);
+});
+
+test('a transcript outside the Insights length limits stays available without dispatching a request', async t => {
+  const f = fixture(t);
+  await f.render({ transcript: { ...transcript, text: 'Short generated transcript.' } });
+  await waitForLoad(f);
+  await act(async () => f.current.grantConsent());
+  assert.match(f.current.lengthIssue, /at least 200 characters/);
+  assert.equal(await f.current.generate(), false);
+  await f.render({ transcript: { ...transcript, text: 'a'.repeat(150001) } });
+  await waitForLoad(f);
+  assert.match(f.current.lengthIssue, /up to 150,000 characters/);
+  assert.equal(await f.current.generate(), false);
+  assert.deepEqual(f.state.requests, []);
 });
 
 test('switching account aborts the request and discards a late successful response', { timeout: 2000 }, async t => {

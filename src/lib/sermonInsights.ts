@@ -6,6 +6,8 @@ const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const REQUEST_TIMEOUT_MS = 100_000;
 const CONSENT_VERSION = '1';
+const MIN_TRANSCRIPT_CHARS = 200;
+const MAX_TRANSCRIPT_CHARS = 150_000;
 
 export const SERMON_INSIGHTS_FAILURE_MESSAGE = "We couldn't create sermon insights. Your transcript and recording are safe on this device.";
 const SIGN_IN_MESSAGE = 'Please sign in again to create sermon insights.';
@@ -39,6 +41,13 @@ export interface SermonInsightsInput {
   preacher: string | null;
   serviceName: string | null;
   responseLanguage: 'English' | 'Spanish';
+}
+
+export function sermonInsightsLengthIssue(transcript: string): string | null {
+  const length = transcript.trim().length;
+  if (length < MIN_TRANSCRIPT_CHARS) return 'Sermon insights need a transcript of at least 200 characters.';
+  if (length > MAX_TRANSCRIPT_CHARS) return 'Sermon insights support transcripts up to 150,000 characters.';
+  return null;
 }
 
 function isInsightsShape(value: unknown): value is SermonInsights {

@@ -1342,6 +1342,8 @@ const ES: Record<string, string> = {
   "Please sign in again to transcribe this sermon.": 'Vuelve a iniciar sesión para transcribir este sermón.',
   "We couldn't find any speech in this recording.": 'No se detectó voz en esta grabación.',
   'Transcript ready': 'Transcripción lista',
+  'Sermon insights need a transcript of at least 200 characters.': 'Las perspectivas del sermón requieren una transcripción de al menos 200 caracteres.',
+  'Sermon insights support transcripts up to 150,000 characters.': 'Las perspectivas del sermón admiten transcripciones de hasta 150,000 caracteres.',
   'To create a transcript, SOLAPATH will temporarily send this sermon recording to our transcription service for processing. The audio is used to create the transcript and is not added to your SOLAPATH Memory.': 'Para crear una transcripción, SOLAPATH enviará temporalmente esta grabación del sermón a nuestro servicio de transcripción para procesarla. El audio se usa para crear la transcripción y no se agrega a tu Memoria de SOLAPATH.',
   'SOLAPATH uses a third-party AI transcription service to convert your sermon recording into text.': 'SOLAPATH usa un servicio externo de transcripción con IA para convertir tu grabación del sermón en texto.',
   'Your original recording stays on your device.': 'Tu grabación original permanece en tu dispositivo.',

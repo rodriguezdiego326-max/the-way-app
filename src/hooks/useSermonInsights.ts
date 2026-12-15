@@ -5,13 +5,18 @@ import {
 } from '@/lib/sermonRecordingStore';
 import {
   hasSermonInsightsConsent, grantSermonInsightsConsent, requestSermonInsights, transcriptFingerprint,
-  SERMON_INSIGHTS_FAILURE_MESSAGE, SermonInsightsError,
+  sermonInsightsLengthIssue, SERMON_INSIGHTS_FAILURE_MESSAGE, SermonInsightsError,
 } from '@/lib/sermonInsights';
 import { useLanguage } from '@/lib/i18n';
 
 export type InsightsStage = 'reading' | 'creating' | 'finalizing';
 
 interface Scope {
+  metaId: string | null;
+  profileId: string | null;
+  transcript: SermonTranscript | null;
+  transcriptLoaded: boolean;
+  language: string;
   active: boolean;
   job: AbortController | null;
 }
@@ -37,7 +42,9 @@ export function useSermonInsights(
   const { language } = useLanguage();
   const metaId = meta?.id ?? null;
   const profileId = meta?.profileId ?? null;
-  const scope = useMemo<Scope>(() => ({ active: false, job: null }), [metaId, profileId, transcript, transcriptLoaded, language]);
+  const scope = useMemo<Scope>(() => ({
+    metaId, profileId, transcript, transcriptLoaded, language, active: false, job: null,
+  }), [metaId, profileId, transcript, transcriptLoaded, language]);
   const [storedView, setView] = useState(() => initialView(scope));
   const view = storedView.scope === scope ? storedView : initialView(scope);
   const publish = useCallback((patch: Partial<Omit<View, 'scope'>>) => {
@@ -46,6 +53,7 @@ export function useSermonInsights(
   }, [scope]);
 
   useEffect(() => {
+    const { metaId, profileId, transcript, transcriptLoaded, language } = scope;
     scope.active = true;
     let cancelled = false;
     if (profileId) publish({ consented: hasSermonInsightsConsent(profileId) });
@@ -66,7 +74,7 @@ export function useSermonInsights(
       scope.active = false;
       scope.job?.abort();
     };
-  }, [scope, metaId, profileId, transcript, transcriptLoaded, language, publish]);
+  }, [scope, publish]);
 
   const grantConsent = useCallback(() => {
     if (!scope.active || !profileId) return;
@@ -74,9 +82,11 @@ export function useSermonInsights(
     publish({ consented: true });
   }, [profileId, scope, publish]);
 
+  const lengthIssue = transcript ? sermonInsightsLengthIssue(transcript.text) : null;
+
   const generate = useCallback(async (): Promise<boolean> => {
     if (!scope.active || scope.job || !view.loaded || !meta || transcript?.recordingId !== meta.id ||
-        !hasSermonInsightsConsent(meta.profileId)) return false;
+        lengthIssue || !hasSermonInsightsConsent(meta.profileId)) return false;
     const job = new AbortController();
     scope.job = job;
     publish({ error: null, stage: 'reading' });
@@ -113,7 +123,7 @@ export function useSermonInsights(
       scope.job = null;
       publish({ stage: null });
     }
-  }, [meta, transcript, view.loaded, language, scope, publish]);
+  }, [meta, transcript, view.loaded, language, scope, publish, lengthIssue]);
 
   return {
     record: view.record,
@@ -122,6 +132,7 @@ export function useSermonInsights(
     error: view.error,
     isGenerating: view.stage !== null,
     consented: view.consented,
+    lengthIssue,
     grantConsent,
     generate,
     clearError: () => publish({ error: null }),

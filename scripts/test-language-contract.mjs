@@ -86,11 +86,11 @@ assert(sermonClient.includes("responseLanguage: 'English' | 'Spanish'"),
   'sermon insights client must send response language');
 assert(sermonHook.includes("responseLanguage: language === 'es' ? 'Spanish' : 'English'"),
   'sermon insight generation must follow app language');
-assert(sermonHook.includes('stored.language !== language'),
-  'cached sermon insights from another language must be invalidated');
+assert(sermonHook.includes('stored.language === language'),
+  'cached sermon insights may be displayed only in their generated language');
 assert(sermonFn.includes('responseLanguage: "English" | "Spanish"'),
   'sermon insights Edge Function must validate response language');
-assert(sermonFn.includes('All summary, point titles'),
+assert(sermonFn.includes('Write every generated prose field in the requested response language'),
   'sermon insights prompt must pin all generated prose to requested language');
 
 assert(parentGuideScreen.includes("language === 'es' ? parentGuidesEs : parentGuides"),

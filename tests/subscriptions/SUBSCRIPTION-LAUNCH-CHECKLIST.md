@@ -25,6 +25,8 @@ The owner enabled Codemagic pay-as-you-go. The [delivery controller](https://git
 
 The exact Build 342 source passed 11 local offline tests covering the application route, service boundaries and capture recovery. The three physical recovery observations are bounded to this owner-only fixture.
 
+The release qualification branch carries the tested native recording inspection into the normal app and hardens local Insights loading and retry. Saved Insights remain on the device during transcript loading and app-language changes. A request uses the recording owner's session, and a successful response can be saved only against the current transcript. The app explains the length limits before it requests Insights. The hosted Insights function requires 200 to 150,000 characters after trimming. Staging V2 has no deployed Insights endpoint. A live success check requires an isolated endpoint and a generated transcript within that range.
+
 ## Work moved after launch
 
 These are deferred tasks, **not passing tests** and not waivers of a known defect:

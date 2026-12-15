@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/sermon-normal-app-dual-compile.yml'
       - 'tests/sermon-app-native/**'
+      - 'src/hooks/useSermonInsights.ts'
 permissions:
   contents: read
 concurrency:

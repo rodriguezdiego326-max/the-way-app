@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Copy, Check, RefreshCw, Trash2, AlertCircle, Sparkles } from 'lucide-react';
 import { vibrate, formatDate } from '@/lib/utils';
+import { useLanguage } from '@/lib/i18n';
 import type { SermonRecordingMeta } from '@/lib/sermonRecordingStore';
 import type { SermonTranscriptionState } from '@/hooks/useSermonTranscription';
 import type { SermonInsightsState } from '@/hooks/useSermonInsights';
@@ -24,6 +25,7 @@ const INSIGHTS_STAGE_LABELS = {
 } as const;
 
 export default function SermonTranscriptScreen({ meta, transcription, insights, onBack, onOpenInsights }: Props) {
+  const { t } = useLanguage();
   const { transcript, status, progress, error, canRetry, start, retry, cancel, removeTranscript } = transcription;
   const [confirm, setConfirm] = useState<ConfirmAction>(null);
   const [disclosureOpen, setDisclosureOpen] = useState(false);
@@ -154,6 +156,8 @@ export default function SermonTranscriptScreen({ meta, transcription, insights, 
                   <button onClick={() => { vibrate(8); onOpenInsights(); }} className="btn-primary w-full">
                     <Sparkles size={16} /> View Sermon Insights
                   </button>
+                ) : insights.lengthIssue ? (
+                  <p className="premium-card p-5 text-ivory-400 text-sm">{t(insights.lengthIssue)}</p>
                 ) : (
                   <button onClick={handleGenerateTap} className="btn-primary w-full">
                     <Sparkles size={16} /> Generate Sermon Insights
