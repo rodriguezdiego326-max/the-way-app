@@ -12,6 +12,8 @@ const workflow = 'solapath-normal-recovery-owner';
 const control = 'codex/a17-normal-app-recovery-capacity-control';
 const directory = 'out/normal-app-control';
 const buildId = /^[0-9a-f]{24}$/;
+const previousBuild = '6b21859050f74aa395778db1';
+const previousSource = '09787dead08e2a12fcfe683eb174eaff078ba92e';
 const terminal = new Set(['finished', 'failed', 'canceled', 'timeout', 'skipped']);
 const inventory = `/api/v3/teams/${team}/builds?` + new URLSearchParams({ app_id: app, branch: BRANCH, workflow_id: workflow, page_size: '100' });
 const require = (ok, reason) => { if (!ok) throw Error(reason); };
@@ -102,23 +104,27 @@ async function main() {
   const proof = JSON.parse(readFileSync(`${directory}/qualification.json`, 'utf8'));
   require(proof.status === 'CAPACITY_FALLBACK_VERIFIED' && proof.sourceCommit === pin.sourceCommit &&
     proof.nativeRunId === pin.runId && JSON.stringify(proof.stoppedControllerIds) === '[49613203724,49613895670]' &&
-    proof.nativeQualificationRequiredBeforeSigning === true, 'missing_capacity_fallback_proof');
+    proof.stoppedSigningControllerId === 49614144495 && proof.nativeQualificationRequiredBeforeSigning === true, 'missing_capacity_fallback_proof');
   const api = createAPI(source);
   const ownerApp = (await api('GET', `/api/v3/apps/${app}`)).data;
   require(ownerApp?.id === app && ownerApp.team_id === team && ownerApp.archived === false &&
     [`https://github.com/${repository}`, `https://github.com/${repository}.git`, `git@github.com:${repository}.git`].includes(ownerApp.repository?.url), 'wrong_codemagic_app');
+  const previous = checkRun((await api('GET', `/api/v3/builds/${previousBuild}`)).data, previousBuild, previousSource);
+  require(previous.status === 'failed', 'previous_build_not_terminal');
   const pending = await api('GET', inventory);
-  require(Array.isArray(pending.data) && pending.data.length <= 1 && !pending.cursor, 'ambiguous_build_inventory');
-  let id = pending.data[0]?.id;
-  if (id) {
-    checkRun(pending.data[0], id, source);
+  require(Array.isArray(pending.data) && pending.data.length >= 1 && pending.data.length <= 2 && !pending.cursor &&
+    pending.data.filter(item => item.id === previousBuild).length === 1, 'ambiguous_build_inventory');
+  const remaining = pending.data.find(item => item.id !== previousBuild);
+  let id = remaining?.id;
+  if (remaining) {
+    checkRun(remaining, id, source);
   } else {
     const ref = execFileSync('git', ['ls-remote', '--exit-code', 'origin', `refs/heads/${BRANCH}`], { encoding: 'utf8', timeout: 30000 }).trim().split(/\s/)[0];
     require(ref === source, 'signing_branch_changed');
     record('state', { status: 'LAUNCH_ATTEMPTED', sourceCommit: source });
     id = (await api('POST', `/api/v3/apps/${app}/builds`)).data?.id;
   }
-  require(buildId.test(id), 'launch_uncertain');
+  require(buildId.test(id) && id !== previousBuild, 'launch_uncertain');
   record('state', { status: 'BUILD_ACCEPTED', sourceCommit: source, codemagicBuildId: id });
   const deadline = Date.now() + 70 * 60 * 1000;
   while (Date.now() < deadline) {
