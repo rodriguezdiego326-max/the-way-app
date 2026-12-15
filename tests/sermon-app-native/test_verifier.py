@@ -46,12 +46,16 @@ class VerificationBoundaryTests(unittest.TestCase):
     def write_config(self):
         (self.app / 'capacitor.config.json').write_text(json.dumps(self.config))
 
-    def run_verifier(self, source='synthetic-source', changed=''):
+    def run_verifier(self, source='synthetic-source', changed='', device=None):
         def git(*args):
             return changed if args[0] == 'diff' else source
+        def command(args, **kwargs):
+            return 'arm64\n' if args[:3] == ['xcrun', 'lipo', '-archs'] else 'Xcode 26.3\nBuild version 17C529\n'
+        argv = ['verify.py', 'verify', str(self.app)] if device is None else [
+            'verify.py', 'verify-dual', str(self.app), str(device)]
         with patch.object(verifier, 'git', side_effect=git), \
-             patch.object(verifier.subprocess, 'check_output', return_value='Xcode fixture'), \
-             patch.object(verifier.sys, 'argv', ['verify.py', 'verify', str(self.app)]), \
+             patch.object(verifier.subprocess, 'check_output', side_effect=command), \
+             patch.object(verifier.sys, 'argv', argv), \
              redirect_stdout(io.StringIO()):
             verifier.main()
 
@@ -109,6 +113,39 @@ class VerificationBoundaryTests(unittest.TestCase):
         self.config['packageClassList'].remove('SermonRecorderPlugin')
         self.write_config()
         self.assert_rejected('native plugins missing')
+
+    def make_dual_packages(self):
+        self.info.update(DTPlatformName='iphonesimulator', DTSDKName='iphonesimulator26.2')
+        self.write_info()
+        device = Path('Device.app')
+        (device / 'public').mkdir(parents=True)
+        (device / 'public/index.html').write_bytes((self.app / 'public/index.html').read_bytes())
+        (device / 'capacitor.config.json').write_bytes((self.app / 'capacitor.config.json').read_bytes())
+        (device / 'App').write_bytes(b'different synthetic executable')
+        info = {**self.info, 'CFBundleSupportedPlatforms': ['iPhoneOS'],
+                'DTPlatformName': 'iphoneos', 'DTSDKName': 'iphoneos26.2'}
+        (device / 'Info.plist').write_bytes(plistlib.dumps(info))
+        return device
+
+    def test_dual_verification_requires_both_distinct_unsigned_targets(self):
+        device = self.make_dual_packages()
+        self.run_verifier(device=device)
+        record = json.loads((self.output / 'verification.json').read_text())
+        self.assertEqual(record['targets']['device']['platform'], 'iPhoneOS')
+        self.assertEqual(record['targets']['simulator']['platform'], 'iPhoneSimulator')
+        self.assertFalse(record['physicalIPhonePass'])
+
+    def test_wrong_device_sdk_cannot_publish_partial_success(self):
+        device = self.make_dual_packages()
+        info = plistlib.loads((device / 'Info.plist').read_bytes())
+        info['DTSDKName'] = 'iphoneos27.0'
+        (device / 'Info.plist').write_bytes(plistlib.dumps(info))
+        self.assert_rejected('Unexpected native SDK', device=device)
+
+    def test_signed_device_cannot_publish_partial_success(self):
+        device = self.make_dual_packages()
+        (device / '_CodeSignature').mkdir()
+        self.assert_rejected('signed application', device=device)
 
 
 if __name__ == '__main__':

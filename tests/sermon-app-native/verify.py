@@ -1,4 +1,4 @@
-"""Prepare and verify an unsigned, unlaunched normal-app simulator compilation."""
+"""Prepare and verify unsigned normal-app builds without launching them."""
 import hashlib
 import json
 import os
@@ -24,6 +24,32 @@ def manifest(root):
 
 def git(*args):
     return subprocess.check_output(['git', *args], text=True).strip()
+
+
+def verify_package(app, record, platform, *, check_sdk=False):
+    info = plistlib.loads((app / 'Info.plist').read_bytes())
+    bundle_id = 'com.rfgforge.solapath.staging'
+    bundle_label = 'simulator' if platform == 'iPhoneSimulator' else 'device'
+    require(info['CFBundleIdentifier'] == bundle_id, f'Incorrect {bundle_label} bundle')
+    require(info['CFBundleSupportedPlatforms'] == [platform], f'Must be a {bundle_label} build')
+    require(not (app / 'embedded.mobileprovision').exists(), 'A provisioned package is not permitted')
+    require(not (app / '_CodeSignature').exists(), 'A signed application is not permitted')
+    public = manifest(app / 'public')
+    require(all(public.get(name) == sha for name, sha in record['webFiles'].items()), 'Built web payload mismatch')
+    copied = json.loads((app / 'capacitor.config.json').read_text())
+    require(copied['appId'] == bundle_id and not copied.get('server', {}).get('url'), 'Unexpected runtime origin')
+    classes = copied['packageClassList']
+    require({'SermonRecorderPlugin', 'AppleSubscriptionsPlugin'}.issubset(classes), 'Required native plugins missing')
+    executable = app / info['CFBundleExecutable']
+    result = dict(bundleId=bundle_id, executableSha256=digest(executable), nativePluginClasses=classes)
+    if check_sdk:
+        platform_name = platform.lower()
+        require(info.get('DTPlatformName') == platform_name, 'Unexpected native platform')
+        require(info.get('DTSDKName') == platform_name + '26.2', 'Unexpected native SDK')
+        architectures = subprocess.check_output(['xcrun', 'lipo', '-archs', str(executable)], text=True).split()
+        require(architectures == ['arm64'], 'Expected an arm64 executable')
+        result.update(platform=platform, sdk=info['DTSDKName'], architectures=architectures)
+    return result
 
 
 def main():
@@ -58,32 +84,31 @@ def main():
         (out / 'prepared.json').write_text(json.dumps(record, indent=2) + '\n')
         print('Prepared isolated simulator configuration; application source and plugin code are unchanged.')
         return
-    require(mode == 'verify' and len(sys.argv) == 3, 'Expected prepare, xcode or verify APP')
-    app = Path(sys.argv[2])
+    require((mode == 'verify' and len(sys.argv) == 3) or (mode == 'verify-dual' and len(sys.argv) == 4),
+            'Expected prepare, xcode, verify APP or verify-dual SIMULATOR DEVICE')
     record = json.loads((out / 'prepared.json').read_text())
     require(record['sourceCommit'] == git('rev-parse', 'HEAD'), 'Source changed during qualification')
     require(not git('diff', '--name-only', '--', 'src', 'plugins'), 'Application or native source was modified')
-    info = plistlib.loads((app / 'Info.plist').read_bytes())
-    require(info['CFBundleIdentifier'] == 'com.rfgforge.solapath.staging', 'Incorrect simulator bundle')
-    require(info['CFBundleSupportedPlatforms'] == ['iPhoneSimulator'], 'Must be a simulator build')
-    require(not (app / 'embedded.mobileprovision').exists(), 'A provisioned package is not permitted')
-    require(not (app / '_CodeSignature').exists(), 'A signed application is not permitted')
-    public = manifest(app / 'public')
-    require(all(public.get(name) == sha for name, sha in record['webFiles'].items()), 'Built web payload mismatch')
-    copied = json.loads((app / 'capacitor.config.json').read_text())
-    require(copied['appId'] == 'com.rfgforge.solapath.staging' and not copied.get('server', {}).get('url'), 'Unexpected runtime origin')
-    classes = copied['packageClassList']
-    require({'SermonRecorderPlugin', 'AppleSubscriptionsPlugin'}.issubset(classes), 'Required native plugins missing')
-    record.update(schemaVersion=1, status='unsigned_full_app_compile_pass', bundleId=info['CFBundleIdentifier'],
+    dual = mode == 'verify-dual'
+    simulator = verify_package(Path(sys.argv[2]), record, 'iPhoneSimulator', check_sdk=dual)
+    record.update(simulator)
+    if dual:
+        device = verify_package(Path(sys.argv[3]), record, 'iPhoneOS', check_sdk=True)
+        require(sorted(simulator['nativePluginClasses']) == sorted(device['nativePluginClasses']),
+                'Native plugin selection differs across targets')
+        require(simulator['executableSha256'] != device['executableSha256'], 'Native executable reused across targets')
+        record.update(targets={'simulator': simulator, 'device': device})
+    record.update(schemaVersion=2 if dual else 1, status='unsigned_full_app_compile_pass',
                   workflowRun=os.environ.get('GITHUB_RUN_ID'), attempt=os.environ.get('GITHUB_RUN_ATTEMPT'),
                   xcode=subprocess.check_output(['xcodebuild', '-version'], text=True).strip(),
-                  executableSha256=digest(app / info['CFBundleExecutable']),
-                  bundledWebFileCount=len(record['webFiles']), nativePluginClasses=classes,
+                  bundledWebFileCount=len(record['webFiles']),
                   backendOrigin='https://offline.invalid', applicationLaunched=False, signed=False,
                   appleUpload=False, providerCalls=0, physicalIPhonePass=False,
                   limitations=['Compilation and exact web payload packaging only; the full app was not launched.',
                                'Normal-screen runtime tests are separately qualified with synthetic service/native boundaries.',
                                'No installable TestFlight build or new physical-device result.'])
+    if dual:
+        require(record['xcode'] == 'Xcode 26.3\nBuild version 17C529', 'Unexpected Xcode release')
     (out / 'verification.json').write_text(json.dumps(record, indent=2) + '\n')
     print(json.dumps({key: record[key] for key in ['status', 'sourceCommit', 'bundledWebFileCount', 'executableSha256']}))
 
