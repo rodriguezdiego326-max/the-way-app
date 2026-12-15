@@ -1,0 +1,30 @@
+name: A17 isolated preparation diagnostic unsigned native qualification
+on:
+  push:
+    branches: [codex/a17-fixture-prepare-diagnostic]
+    paths:
+      - 'tests/audio-protection-hardware/**'
+      - '.github/workflows/a17-fixture-prepare-diagnostic.yml'
+permissions:
+  contents: read
+concurrency:
+  group: a17-fixture-prepare-diagnostic
+  cancel-in-progress: false
+jobs:
+  unsigned-diagnostic:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/a17-fixture-prepare-diagnostic'
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Trace safeguards, macOS smoke, and unsigned iPhone diagnostic package
+        run: bash tests/audio-protection-hardware/diagnostic-package-check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: fixture-prepare-diagnostic-${{ github.run_id }}
+          path: out/fixture-prepare-diagnostic/package-receipt.json
+          if-no-files-found: error
+          retention-days: 7
