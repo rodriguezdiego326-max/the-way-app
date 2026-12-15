@@ -22,6 +22,11 @@ class MatrixTests(unittest.TestCase):
     self.assertIn("ProtectionMatrixEngine.swift",project);self.assertNotIn("OriginalAudioExportCache.swift",project)
     self.assertIn("CODE_SIGNING_ALLOWED = NO;",project);self.assertFalse(m["shippingCacheCompiled"]);self.assertTrue(m["diagnosticOnly"])
     self.assertFalse(set(plistlib.loads((out/"Info.plist").read_bytes())).intersection({"NSMicrophoneUsageDescription","UIFileSharingEnabled","NSAppTransportSecurity","CFBundleURLTypes","UIBackgroundModes"}))
+ def test_view_decomposition_keeps_exact_diagnostic_run(self):
+    content=self.harness.read_text()
+    for name in ["content","header","runButton","results","footer"]:self.assertIn("private var "+name+": some View",content)
+    run=content[content.index("    private func run()"):]
+    self.assertEqual(hashlib.sha256(run.encode()).hexdigest(),"b81dce96b60e38488ecff105997637a6a7da6ce6627457ce7dd6eda307076f81")
  def test_wrong_engine_harness_rejected(self):
     bad=self.d/"bad";bad.write_text("changed")
     for e,h in [(bad,self.harness),(self.engine,bad)]:

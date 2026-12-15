@@ -13,25 +13,46 @@ struct ProtectionMatrixFixture: App {
     @State private var details = ""
     @State private var started = false
     var body: some Scene {
-        WindowGroup {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text("SOLAPATH · GENERATED METADATA MATRIX").font(.caption)
-                    Text(status).font(.title.bold())
-                    Text("Directory and regular-file metadata only. No hardware protection PASS, no microphone, no cloud, no sharing.")
-                    if !started {
-                        Button("Run metadata matrix once") { run() }.buttonStyle(.borderedProminent)
-                    }
-                    if !details.isEmpty {
-                        Text("ID | create / set | legacy / URL | backup set / read | bytes").font(.caption.monospaced())
-                        Text(details).font(.body.monospaced()).textSelection(.enabled)
-                        Text("D0 default directory · D1 directory post-set · D2 directory create attributes · F0 default file · F1 file post-set · F2 protected write · F3 file creation attributes").font(.caption)
-                        Text("Send screenshots of all seven rows. Do not retry, force-close, uninstall or share externally.")
-                    }
-                    Text("Diagnostic only · source " + String(matrixSource.prefix(12)) + " · engine " + String(engineHash.prefix(12)) + " · generated fixture " + String(fixtureHash.prefix(12))).font(.caption)
-                }.padding(24)
+        WindowGroup { content }
+    }
+    private var content: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                if !started { runButton }
+                if !details.isEmpty { results }
+                footer
             }
+            .padding(24)
         }
+    }
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("SOLAPATH · GENERATED METADATA MATRIX").font(.caption)
+            Text(status).font(.title.bold())
+            Text("Directory and regular-file metadata only. No hardware protection PASS, no microphone, no cloud, no sharing.")
+        }
+    }
+    private var runButton: some View {
+        Button(action: run) {
+            Text("Run metadata matrix once")
+        }
+        .buttonStyle(.borderedProminent)
+    }
+    private var results: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("ID | create / set | legacy / URL | backup set / read | bytes").font(.caption.monospaced())
+            Text(details).font(.body.monospaced()).textSelection(.enabled)
+            Text("D0 default directory · D1 directory post-set · D2 directory create attributes · F0 default file · F1 file post-set · F2 protected write · F3 file creation attributes").font(Font.caption)
+            Text("Send screenshots of all seven rows. Do not retry, force-close, uninstall or share externally.")
+        }
+    }
+    private var footer: some View {
+        let sourcePrefix = String(matrixSource.prefix(12))
+        let enginePrefix = String(engineHash.prefix(12))
+        let fixturePrefix = String(fixtureHash.prefix(12))
+        let identity = "Diagnostic only · source " + sourcePrefix + " · engine " + enginePrefix + " · generated fixture " + fixturePrefix
+        return Text(identity).font(.caption)
     }
     private func run() {
         guard !started else { return }

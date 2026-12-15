@@ -4,7 +4,7 @@ from unittest.mock import patch
 import json,sys
 import prepare_project as p
 ENGINE_SHA="cfe518683a3866b78f83fe397df1fc4eb721a79c48c2fb74cf0572c9e6106c6f"
-HARNESS_SHA="141d5e69f3401262311b7243e5c45589586ad9db35a94ccdfa70460e8ce77e96"
+HARNESS_SHA="b0d349649106ca3d00a77248bcdf4c79b6d98a03a6b27806992cdf1423c468b0"
 PRIOR_CACHE=p.CACHE_SHA
 
 def prepare(out,source,engine,harness,audio):
