@@ -7,6 +7,7 @@ export interface SermonRecorderSnapshot {
   elapsedMs: number;
   interrupted: boolean;
   startedAt: string;
+  fileName?: string;
 }
 
 export interface FinishedSermonRecording {
@@ -24,12 +25,15 @@ export interface SermonPlaybackSnapshot {
 }
 
 export interface SermonRecorderPlugin {
-  start(): Promise<SermonRecorderSnapshot>;
-  pause(): Promise<SermonRecorderSnapshot>;
-  resume(): Promise<SermonRecorderSnapshot>;
-  finish(): Promise<FinishedSermonRecording>;
-  discard(): Promise<void>;
+  start(options: { fileName: string }): Promise<SermonRecorderSnapshot>;
+  pause(options: { fileName: string }): Promise<SermonRecorderSnapshot>;
+  resume(options: { fileName: string }): Promise<SermonRecorderSnapshot>;
+  finish(options: { fileName: string }): Promise<FinishedSermonRecording>;
+  discard(options: { fileName: string }): Promise<void>;
   status(): Promise<SermonRecorderSnapshot>;
+  inspectInterruptedRecording(options: { fileName: string }): Promise<
+    { state: 'readable'; durationMs: number } | { state: 'active' | 'missing' | 'unreadable' }
+  >;
   playRecording(options: { fileName: string }): Promise<SermonPlaybackSnapshot>;
   togglePlayback(): Promise<SermonPlaybackSnapshot>;
   seekPlayback(options: { positionMs: number }): Promise<SermonPlaybackSnapshot>;

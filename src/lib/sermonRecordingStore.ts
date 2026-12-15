@@ -1,9 +1,11 @@
 const DB_NAME = 'solapath-sermon-assistant';
-const DB_VERSION = 3;
+export const SERMON_RECORDING_DB_VERSION = 4;
+const DB_VERSION = SERMON_RECORDING_DB_VERSION;
 const META_STORE = 'recordings';
 const LEGACY_AUDIO_STORE = 'audio';
 const TRANSCRIPT_STORE = 'transcripts';
 const INSIGHTS_STORE = 'insights';
+const CAPTURE_STORE = 'captureIntents';
 
 export interface SermonRecordingMeta {
   id: string;
@@ -48,6 +50,13 @@ export interface SermonInsightsRecord {
   language?: 'en' | 'es';
 }
 
+export interface SermonCaptureIntent {
+  id: string;
+  profileId: string;
+  fileName: string;
+  startedAt: string;
+}
+
 export interface NewSermonRecording {
   profileId: string;
   fileName: string;
@@ -72,6 +81,10 @@ function openDb(): Promise<IDBDatabase> {
         }
         if (!db.objectStoreNames.contains(TRANSCRIPT_STORE)) {
           db.createObjectStore(TRANSCRIPT_STORE, { keyPath: 'recordingId' });
+        }
+        if (!db.objectStoreNames.contains(CAPTURE_STORE)) {
+          const captures = db.createObjectStore(CAPTURE_STORE, { keyPath: 'id' });
+          captures.createIndex('profileId', 'profileId', { unique: false });
         }
         if (!db.objectStoreNames.contains(INSIGHTS_STORE)) {
           db.createObjectStore(INSIGHTS_STORE, { keyPath: 'recordingId' });
@@ -100,6 +113,95 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });
+}
+
+const CAPTURE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function validateCapture(intent: SermonCaptureIntent) {
+  if (!CAPTURE_UUID.test(intent.id) || !CAPTURE_UUID.test(intent.profileId) ||
+      intent.fileName !== `${intent.id}.m4a` ||
+      !Number.isFinite(Date.parse(intent.startedAt))) throw new Error('Invalid capture intent');
+}
+
+// Persist owner and exact filename before any native side effect. IDB transaction
+// completion, not the request success event, is the handoff boundary.
+export async function beginSermonCapture(profileId: string, id = crypto.randomUUID()): Promise<SermonCaptureIntent> {
+  const intent = { id, profileId, fileName: `${id}.m4a`, startedAt: new Date().toISOString() };
+  validateCapture(intent);
+  const db = await openDb();
+  const tx = db.transaction([CAPTURE_STORE, META_STORE], 'readwrite');
+  const done = transactionDone(tx);
+  try {
+    if (await requestToPromise(tx.objectStore(META_STORE).get(id))) throw new Error('Capture already exists');
+    await requestToPromise(tx.objectStore(CAPTURE_STORE).add(intent));
+    await done;
+    return intent;
+  } catch (error) {
+    try { tx.abort(); } catch { /* already complete */ }
+    await done.catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function listSermonCaptureIntents(profileId: string): Promise<SermonCaptureIntent[]> {
+  if (!CAPTURE_UUID.test(profileId)) throw new Error('Invalid capture owner');
+  const db = await openDb();
+  const tx = db.transaction(CAPTURE_STORE, 'readonly');
+  const rows = await requestToPromise<SermonCaptureIntent[]>(tx.objectStore(CAPTURE_STORE).index('profileId').getAll(profileId));
+  for (const row of rows) { validateCapture(row); if (row.profileId !== profileId) throw new Error('Capture owner mismatch'); }
+  return rows;
+}
+
+// Atomic, idempotent adoption. Never overwrite an existing recording or details.
+export async function finishSermonCapture(intent: SermonCaptureIntent, durationMs: number): Promise<SermonRecordingMeta> {
+  validateCapture(intent);
+  if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw new Error('Invalid capture duration');
+  const db = await openDb();
+  const tx = db.transaction([CAPTURE_STORE, META_STORE], 'readwrite');
+  const done = transactionDone(tx);
+  const captures = tx.objectStore(CAPTURE_STORE), recordings = tx.objectStore(META_STORE);
+  try {
+    const saved = await requestToPromise<SermonRecordingMeta | undefined>(recordings.get(intent.id));
+    const pending = await requestToPromise<SermonCaptureIntent | undefined>(captures.get(intent.id));
+    if (pending && (pending.profileId !== intent.profileId || pending.fileName !== intent.fileName || pending.startedAt !== intent.startedAt)) throw new Error('Capture owner mismatch');
+    if (saved) {
+      if (saved.profileId !== intent.profileId || saved.fileName !== intent.fileName) throw new Error('Recording owner mismatch');
+      if (pending) captures.delete(intent.id);
+      await done;
+      return saved;
+    }
+    if (!pending) throw new Error('Capture intent missing');
+    const meta: SermonRecordingMeta = {
+      id: intent.id, profileId: intent.profileId, title: null, preacher: null, serviceName: null,
+      startedAt: intent.startedAt, createdAt: new Date().toISOString(), durationMs, fileName: intent.fileName,
+    };
+    recordings.add(meta);
+    captures.delete(intent.id);
+    await done;
+    return meta;
+  } catch (error) {
+    try { tx.abort(); } catch { /* already complete */ }
+    await done.catch(() => undefined);
+    throw error;
+  }
+}
+
+// Only after an explicit, confirmed native discard or proven pre-capture denial.
+export async function forgetSermonCapture(intent: SermonCaptureIntent): Promise<void> {
+  validateCapture(intent);
+  const db = await openDb();
+  const tx = db.transaction(CAPTURE_STORE, 'readwrite');
+  const done = transactionDone(tx), store = tx.objectStore(CAPTURE_STORE);
+  try {
+    const pending = await requestToPromise<SermonCaptureIntent | undefined>(store.get(intent.id));
+    if (pending && (pending.profileId !== intent.profileId || pending.fileName !== intent.fileName || pending.startedAt !== intent.startedAt)) throw new Error('Capture owner mismatch');
+    if (pending) store.delete(intent.id);
+    await done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* already complete */ }
+    await done.catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function saveSermonRecording(input: NewSermonRecording): Promise<SermonRecordingMeta> {

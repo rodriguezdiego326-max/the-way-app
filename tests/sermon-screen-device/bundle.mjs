@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-export const required=['src/screens/SermonRecordingDetailScreen.tsx','src/screens/SermonTranscriptScreen.tsx','src/hooks/useSermonTranscription.ts','src/hooks/useSermonInsights.ts','src/lib/sermonTranscription.ts','src/lib/sermonRecorderNative.ts','src/lib/sermonRecordingStore.ts','src/lib/transcriptionCleanupRetry.ts','src/lib/transcriptionTempCleanup.ts','src/lib/transcriptionCleanupQueue.ts','src/lib/transcriptionRecovery.ts','src/lib/transcriptionRecoveryJournal.ts','src/components/sermon/SermonPlaybackPanel.tsx','src/lib/i18n.tsx'];
+export const required=['src/screens/SermonRecordingDetailScreen.tsx','src/screens/SermonTranscriptScreen.tsx','src/hooks/useSermonTranscription.ts','src/hooks/useSermonInsights.ts','src/lib/sermonTranscription.ts','src/lib/sermonRecorderNative.ts','src/lib/sermonRecordingStore.ts','src/lib/sermonCaptureRecovery.ts','src/lib/transcriptionCleanupRetry.ts','src/lib/transcriptionTempCleanup.ts','src/lib/transcriptionCleanupQueue.ts','src/lib/transcriptionRecovery.ts','src/lib/transcriptionRecoveryJournal.ts','src/components/sermon/SermonPlaybackPanel.tsx','src/lib/i18n.tsx'];
 export async function bundle(dir,source,number){
  const here='tests/sermon-screen-device/';mkdirSync(dir,{recursive:true});
  const result=await build({entryPoints:[here+'main.mjs'],bundle:true,format:'esm',platform:'browser',target:'safari15',outfile:dir+'/main.js',metafile:true,tsconfig:'tsconfig.app.json',
@@ -18,5 +18,5 @@ export async function bundle(dir,source,number){
  writeFileSync(dir+'/screen.css',readFileSync(dir+'/screen.css','utf8')+'\n.qualification{padding:calc(env(safe-area-inset-top) + 1rem) 1.5rem 1.5rem;border-bottom:1px solid #efc884;background:#10262c;color:#f8f3e8;font:16px/1.5 system-ui}.qualification h1{font-size:1.8rem;margin:.7rem 0}.qualification p{margin:.7rem 0}.qualification button{padding:1rem;border-radius:.7rem;background:#efc884;color:#10262c;font-weight:bold}.qualification button[hidden]{display:none}');
  copyFileSync(here+'index.html',dir+'/index.html');
  const hashes=Object.fromEntries(required.map(file=>[file,createHash('sha256').update(readFileSync(file)).digest('hex')]));
- return{cases:18,shippingModuleHashes:hashes,serviceBoundary:'in-process synthetic responses',nativeTransport:'intercepted URLSession upload tasks; no network',actualIndexedDB:true};
+ return{cases:18,simulatorProcessRestart:true,shippingModuleHashes:hashes,serviceBoundary:'in-process synthetic responses',nativeTransport:'intercepted URLSession upload tasks; no network',actualIndexedDB:true};
 }

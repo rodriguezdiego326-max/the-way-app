@@ -13,6 +13,7 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "discard", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "inspectInterruptedRecording", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "playRecording", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "togglePlayback", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "seekPlayback", returnType: CAPPluginReturnPromise),
@@ -29,6 +30,7 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
 
     private var recorder: AVAudioRecorder?
     private var recordingFileName: String?
+    private var startingFileName: String?
     private var recordingStartedAt: String?
     private var userPaused = false
     private var wasInterrupted = false
@@ -71,20 +73,35 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     }
 
     @objc func start(_ call: CAPPluginCall) {
-        guard recorder == nil else {
+        guard recorder == nil, startingFileName == nil else {
             call.reject("A sermon recording is already in progress.", "already_recording")
             return
         }
+        guard let fileName = call.getString("fileName"), Self.isCaptureFileName(fileName) else {
+            call.reject("Invalid recording identifier.", "invalid_file")
+            return
+        }
+        startingFileName = fileName
         requestRecordPermission { granted in
             DispatchQueue.main.async {
+                defer { self.startingFileName = nil }
                 guard granted else {
                     call.reject("Microphone access is needed to record a sermon.", "denied")
                     return
                 }
                 do {
+                    guard let url = self.fileURL(for: fileName) else { throw RecorderError.couldNotStart }
+                    let root = try url.deletingLastPathComponent().resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                    guard root.isDirectory == true, root.isSymbolicLink != true else { throw RecorderError.couldNotStart }
+                    // Never overwrite an existing file (including a dangling link).
+                    do {
+                        _ = try FileManager.default.attributesOfItem(atPath: url.path)
+                        throw RecorderError.couldNotStart
+                    } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
+                        [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) {
+                        // Exact new path is absent.
+                    }
                     try self.activateRecordingSession()
-                    let fileName = "\(UUID().uuidString).m4a"
-                    let url = self.recordingsDirectory().appendingPathComponent(fileName)
                     let settings: [String: Any] = [
                         AVFormatIDKey: kAudioFormatMPEG4AAC,
                         AVSampleRateKey: 44100,
@@ -103,6 +120,7 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
                     self.wasInterrupted = false
                     call.resolve(self.recordingStatusPayload())
                 } catch {
+                    self.releaseRecordingSession()
                     call.reject("Recording could not start. Please try again.", "start_failed")
                 }
             }
@@ -110,6 +128,10 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     }
 
     @objc func pause(_ call: CAPPluginCall) {
+        guard let expected = call.getString("fileName"), expected == recordingFileName else {
+            call.reject("Recording session changed.", "recording_mismatch")
+            return
+        }
         guard let recorder = recorder, recorder.isRecording else {
             call.resolve(recordingStatusPayload())
             return
@@ -120,6 +142,10 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     }
 
     @objc func resume(_ call: CAPPluginCall) {
+        guard let expected = call.getString("fileName"), expected == recordingFileName else {
+            call.reject("Recording session changed.", "recording_mismatch")
+            return
+        }
         guard let recorder = recorder else {
             call.reject("No sermon recording is in progress.", "not_recording")
             return
@@ -140,6 +166,10 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     }
 
     @objc func finish(_ call: CAPPluginCall) {
+        guard let expected = call.getString("fileName"), expected == recordingFileName else {
+            call.reject("Recording session changed.", "recording_mismatch")
+            return
+        }
         guard let recorder = recorder, let fileName = recordingFileName, let startedAt = recordingStartedAt else {
             call.reject("No sermon recording is in progress.", "not_recording")
             return
@@ -153,8 +183,8 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
         let url = recordingsDirectory().appendingPathComponent(fileName)
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
         guard size > 0, durationMs > 0 else {
-            try? FileManager.default.removeItem(at: url)
-            call.reject("The recording was empty. Please try again.", "empty")
+            // Preserve any bytes; the owner-bound intent remains for inspection.
+            call.reject("The recording could not be finalized. Please try again.", "empty")
             return
         }
         call.resolve([
@@ -166,18 +196,38 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     }
 
     @objc func discard(_ call: CAPPluginCall) {
+        guard let expected = call.getString("fileName"), expected == recordingFileName else {
+            call.reject("Recording session changed.", "recording_mismatch")
+            return
+        }
         let fileName = recordingFileName
         recorder?.stop()
         clearRecordingState()
         releaseRecordingSession()
-        if let fileName = fileName {
-            try? FileManager.default.removeItem(at: recordingsDirectory().appendingPathComponent(fileName))
+        do {
+            if let fileName = fileName, let url = fileURL(for: fileName) {
+                try FileManager.default.removeItem(at: url)
+            }
+            call.resolve()
+        } catch {
+            call.reject("The recording could not be discarded. It has been preserved.", "discard_failed")
         }
-        call.resolve()
     }
 
     @objc func status(_ call: CAPPluginCall) {
         call.resolve(recordingStatusPayload())
+    }
+
+    @objc func inspectInterruptedRecording(_ call: CAPPluginCall) {
+        guard let fileName = call.getString("fileName"), Self.isCaptureFileName(fileName) else {
+            call.reject("Invalid recording identifier.", "invalid_file")
+            return
+        }
+        if recordingFileName == fileName || startingFileName == fileName {
+            call.resolve(["state": "active"])
+            return
+        }
+        call.resolve(inspectOriginalRecording(fileName))
     }
 
     @objc func playRecording(_ call: CAPPluginCall) {
@@ -313,8 +363,36 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
             "state": isRecording ? "recording" : "paused",
             "elapsedMs": Int(recorder.currentTime * 1000),
             "interrupted": wasInterrupted,
-            "startedAt": recordingStartedAt ?? ""
+            "startedAt": recordingStartedAt ?? "",
+            "fileName": recordingFileName ?? ""
         ]
+    }
+
+    static func isCaptureFileName(_ fileName: String) -> Bool {
+        guard fileName.hasSuffix(".m4a"), fileName.count == 40 else { return false }
+        return UUID(uuidString: String(fileName.dropLast(4))) != nil
+    }
+
+    // Read-only and exact-name only. Never repair, truncate, or remove originals.
+    func inspectOriginalRecording(_ fileName: String) -> [String: Any] {
+        guard Self.isCaptureFileName(fileName), let url = fileURL(for: fileName) else { return ["state": "unreadable"] }
+        do {
+            let root = try url.deletingLastPathComponent().resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard root.isDirectory == true, root.isSymbolicLink != true else { return ["state": "unreadable"] }
+            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular,
+                  ((attributes[.size] as? NSNumber)?.int64Value ?? 0) > 0 else { return ["state": "unreadable"] }
+            let player = try AVAudioPlayer(contentsOf: url)
+            let milliseconds = player.duration * 1000
+            guard player.prepareToPlay(), milliseconds.isFinite, milliseconds >= 1,
+                  milliseconds < Double(Int.max) else { return ["state": "unreadable"] }
+            return ["state": "readable", "durationMs": Int(milliseconds)]
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
+            [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) {
+            return ["state": "missing"]
+        } catch {
+            return ["state": "unreadable"]
+        }
     }
 
     private func playbackPayload() -> [String: Any] {

@@ -10,16 +10,16 @@ const dir='out/recorder-ios/',src=dir+'node_modules/sermon-recorder/ios/Sources/
 const here='tests/sermon-screen-device/';
 function replace(s,needle,value){assert.equal(s.split(needle).length,2,needle);return s.replace(needle,()=>value);}
 let plugin=read('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonRecorderPlugin.swift','utf8');
-for(const name of ['start','pause','resume','finish','discard','status'])plugin=replace(plugin,'        CAPPluginMethod(name: "'+name+'", returnType: CAPPluginReturnPromise),\n','');
-plugin=replace(plugin,'public let pluginMethods: [CAPPluginMethod] = [','public let pluginMethods: [CAPPluginMethod] = [\n        CAPPluginMethod(name: "probe", returnType: CAPPluginReturnPromise),');
+for(const name of ['start','pause','resume','finish','discard','status','inspectInterruptedRecording'])plugin=replace(plugin,'        CAPPluginMethod(name: "'+name+'", returnType: CAPPluginReturnPromise),\n','');
+plugin=replace(plugin,'public let pluginMethods: [CAPPluginMethod] = [','public let pluginMethods: [CAPPluginMethod] = [\n        CAPPluginMethod(name: "probe", returnType: CAPPluginReturnPromise),\n        CAPPluginMethod(name: "inspectInterruptedRecording", returnType: CAPPluginReturnPromise),');
 plugin=replace(plugin,'private static let folderName = "SermonRecordings"','private static let folderName = "SermonScreenFixtures-'+source.slice(0,12)+'"');
-plugin=replace(plugin,'guard fileName.hasSuffix(".m4a"), !fileName.contains("/"), !fileName.contains("..") else { return nil }','guard ["a.m4a", "next.m4a", "peer.m4a"].contains(fileName) else { return nil }');
+plugin=replace(plugin,'guard fileName.hasSuffix(".m4a"), !fileName.contains("/"), !fileName.contains("..") else { return nil }','guard ["a.m4a", "next.m4a", "peer.m4a", "50000000-0000-4000-8000-000000000001.m4a", "50000000-0000-4000-8000-000000000002.m4a", "50000000-0000-4000-8000-000000000003.m4a", "50000000-0000-4000-8000-000000000004.m4a", "50000000-0000-4000-8000-000000000005.m4a"].contains(fileName) else { return nil }');
 // Omit every microphone/recording method from this generated target. Playback
 // methods and the shipping split/upload/cleanup implementations remain available.
 plugin=plugin.slice(0,plugin.indexOf('    private var recorder:'))+plugin.slice(plugin.indexOf('    private var player:'));
-plugin=plugin.slice(0,plugin.indexOf('    public override func load()'))+'    deinit { transcriptionUploads.cancelEverything() }\n\n'+plugin.slice(plugin.indexOf('    @objc func playRecording'));
+plugin=plugin.slice(0,plugin.indexOf('    public override func load()'))+'    public override func load() { try? Self.cleanAbandonedTranscriptionCache() }\n    deinit { transcriptionUploads.cancelEverything() }\n    @objc func inspectInterruptedRecording(_ call: CAPPluginCall) {\n        guard let name = call.getString("fileName") else { call.reject("Invalid file"); return }\n        call.resolve(inspectOriginalRecording(name))\n    }\n\n'+plugin.slice(plugin.indexOf('    @objc func playRecording'));
 plugin=replace(plugin,'        guard recorder == nil else {\n            call.reject("Finish the recording before playing it.", "recording_active")\n            return\n        }\n','');
-plugin=plugin.slice(0,plugin.indexOf('    private func requestRecordPermission'))+plugin.slice(plugin.indexOf('    private func playbackPayload'));
+plugin=plugin.slice(0,plugin.indexOf('    private func requestRecordPermission'))+plugin.slice(plugin.indexOf('    static func isCaptureFileName'));
 assert.doesNotMatch(plugin,/AVAudioRecorder|requestRecordPermission|playAndRecord|recordingStatusPayload/);
 write(src+'SermonRecorderPlugin.swift',plugin);
 let parts=read('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/SermonTranscriptionParts.swift','utf8');
@@ -27,7 +27,7 @@ parts=replace(parts,'"SermonTranscription"','"SermonScreenParts-'+source.slice(0
 parts=replace(parts,'URLSession.shared.uploadTask','ScreenTransport.session.uploadTask');
 parts=replace(parts,'uploadURL.scheme == "https",','uploadURL.scheme == "https", uploadURL.host == "recorder.invalid", call.getString("accessToken") == "synthetic", call.getString("apiKey") == "synthetic",');
 write(src+'SermonTranscriptionParts.swift',parts);
-write(src+'Probe.swift',read(here+'Probe.swift','utf8').replace('/*SOURCE*/',source).replace('/*BUILD*/0',String(number)));
+write(src+'Probe.swift',read(here+'Probe.swift','utf8').replaceAll('/*SOURCE*/',source).replaceAll('/*BUILD*/0',String(number)));
 const audio=synthesize(dir+'www');write(dir+'speech.json',JSON.stringify(audio));
 const record=await bundle(dir+'www',source,number);
 record.nativeSourceHashes=Object.fromEntries(['SermonRecorderPlugin.swift','SermonTranscriptionParts.swift','TranscriptionUploadRegistry.swift','TranscriptionCacheCleanup.swift','Probe.swift'].map(file=>[file,createHash('sha256').update(read(src+file)).digest('hex')]));

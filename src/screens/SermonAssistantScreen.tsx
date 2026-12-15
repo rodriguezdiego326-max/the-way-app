@@ -3,6 +3,8 @@ import { X, Mic, ChevronRight, AudioLines, Languages } from 'lucide-react';
 import { vibrate, formatDate, formatDuration } from '@/lib/utils';
 import { LoadingState, ErrorState } from '@/components/States';
 import { listSermonRecordings, type SermonRecordingMeta } from '@/lib/sermonRecordingStore';
+import { recoverSermonCaptures } from '@/lib/sermonCaptureRecovery';
+import { supabase } from '@/lib/supabase';
 import { isSermonRecorderAvailable } from '@/lib/sermonRecorderNative';
 import type { Profile } from '@/lib/types';
 import { useLanguage } from '@/lib/i18n';
@@ -18,20 +20,37 @@ interface Props {
 export default function SermonAssistantScreen({ profile, onBack, onRecord, onLiveTranslate, onOpenRecording }: Props) {
   const { t } = useLanguage();
   const recorderAvailable = isSermonRecorderAvailable();
+  const [loadedOwner, setLoadedOwner] = useState<string | null>(null);
   const [recordings, setRecordings] = useState<SermonRecordingMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [unresolved, setUnresolved] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoadedOwner(null);
     setLoading(true);
     setError(null);
-    listSermonRecordings(profile.id)
-      .then((rows) => { if (!cancelled) setRecordings(rows); })
-      .catch(() => { if (!cancelled) setError(t('Could not load your saved recordings on this device.')); })
+    setUnresolved(0);
+    const stillOwner = async () => {
+      const result = await supabase.auth.getSession();
+      return !cancelled && !result.error && result.data.session?.user.id === profile.id;
+    };
+    (async () => {
+      if (!await stillOwner()) throw new Error('Recording owner changed');
+      if (recorderAvailable) {
+        const recovery = await recoverSermonCaptures(profile.id, stillOwner);
+        if (!cancelled) setUnresolved(recovery.unresolved);
+      }
+      const rows = await listSermonRecordings(profile.id);
+      if (!await stillOwner()) throw new Error('Recording owner changed');
+      return rows;
+    })()
+      .then((rows) => { if (!cancelled) { setRecordings(rows); setLoadedOwner(profile.id); } })
+      .catch(() => { if (!cancelled) { setError(t('Could not load your saved recordings on this device.')); setLoadedOwner(profile.id); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [profile.id, t]);
+  }, [profile.id, t, recorderAvailable]);
 
   return (
     <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
@@ -83,16 +102,19 @@ export default function SermonAssistantScreen({ profile, onBack, onRecord, onLiv
 
           <p className="ui-label mb-3">{t('Saved Recordings')}</p>
 
-          {loading && <LoadingState message={t('Loading recordings...')} />}
-          {!loading && error && <ErrorState message={error} />}
-          {!loading && !error && recordings.length === 0 && (
+          {loadedOwner === profile.id && !loading && !error && unresolved > 0 && (
+            <div className="premium-card p-4 mb-4 text-sm text-ivory-300">{t('An interrupted recording could not be recovered. Any remaining audio has been preserved on this device.')}</div>
+          )}
+          {(loading || loadedOwner !== profile.id) && <LoadingState message={t('Loading recordings...')} />}
+          {loadedOwner === profile.id && !loading && error && <ErrorState message={error} />}
+          {loadedOwner === profile.id && !loading && !error && recordings.length === 0 && (
             <div className="premium-card p-5 mb-6">
               <p className="text-ivory-400 text-sm leading-relaxed">
                 {t('No recordings yet. Sermons you record stay on this device until you choose to delete them.')}
               </p>
             </div>
           )}
-          {!loading && !error && recordings.length > 0 && (
+          {loadedOwner === profile.id && !loading && !error && recordings.length > 0 && (
             <div className="flex flex-col gap-2 mb-8">
               {recordings.map((rec) => (
                 <button

@@ -1,0 +1,73 @@
+// Two separate simulator processes. No microphone, network, or real account.
+// Native writes immutable generated audio; shipping IndexedDB capture/recovery
+// logic owns journal/metadata. Host simctl terminates and launches the app.
+import * as store from '../../src/lib/sermonRecordingStore.ts';
+import {recoverSermonCaptures} from '../../src/lib/sermonCaptureRecovery.ts';
+import {realNative} from './native-boundary.mjs';
+import assert from './assert.mjs';
+import {owner,peer,backend} from './backend.mjs';
+import * as journal from '../../src/lib/transcriptionRecoveryJournal.ts';
+import {recoverRecording} from '../../src/lib/transcriptionRecovery.ts';
+const ids=[1,2,3,4,5,6].map(n=>'50000000-0000-4000-8000-00000000000'+n);
+const file=id=>id+'.m4a';
+export async function processRestart() {
+  const state=await realNative.probe({restartPhase:'state'});
+  globalThis.__flow={native:realNative};
+  if(!state.prior.processNonce) {
+    await store.beginSermonCapture(owner,ids[0]);
+    await store.beginSermonCapture(owner,ids[1]);
+    await store.beginSermonCapture(peer,ids[2]);
+    // ids[3] is a valid but unbound original. Never inferred or adopted.
+    await realNative.probe({restartPhase:'seedFiles'});
+    const completed=await store.beginSermonCapture(owner,ids[4]);
+    await store.finishSermonCapture(completed,390000);
+    await store.saveSermonTranscript({recordingId:ids[4],text:'Saved generated transcript before termination',createdAt:'2026-12-14'});
+    journal.rememberRecovery(localStorage,owner,ids[4],ids[5]);
+    journal.setPendingDispatch(localStorage,owner,ids[5],0);
+    await realNative.prepareTranscriptionParts({fileName:file(ids[4]),token:ids[5]});
+    assert.ok((await realNative.probe()).temporaryFiles>0);
+    await realNative.probe({restartPhase:'ready'});
+    return null;
+  }
+  assert.notEqual(state.processNonce,state.prior.processNonce);
+  assert.notEqual(state.pid,state.prior.pid);
+  assert.equal((await realNative.probe()).temporaryFiles,0);
+  assert.equal((await store.listSermonCaptureIntents(owner)).length,2);
+  assert.equal((await store.listSermonCaptureIntents(peer)).length,1);
+  assert.equal((await store.listSermonRecordings(owner)).length,1);
+  assert.equal(journal.listRecovery(localStorage,owner)[0].pendingPart,0);
+  assert.equal((await store.getSermonTranscript(ids[4])).text,'Saved generated transcript before termination');
+  assert.deepEqual(await recoverSermonCaptures(owner,async()=>false),{recovered:0,unresolved:0});
+  const adopted=await recoverSermonCaptures(owner,async()=>true);
+  assert.deepEqual(adopted,{recovered:1,unresolved:1});
+  const saved=(await store.getSermonRecording(ids[0])).meta;
+  assert.equal(saved.profileId,owner);assert.equal(saved.fileName,file(ids[0]));
+  assert.ok(Math.abs(saved.durationMs-390000)<2000);
+  assert.equal(await store.getSermonRecording(ids[2]),null);
+  assert.equal(await store.getSermonRecording(ids[3]),null);
+  assert.equal((await store.listSermonCaptureIntents(peer)).length,1);
+  assert.deepEqual(await recoverSermonCaptures(owner,async()=>true),{recovered:0,unresolved:1});
+  assert.equal((await store.listSermonRecordings(owner)).length,2);
+  assert.deepEqual(await recoverSermonCaptures(peer,async()=>true),{recovered:1,unresolved:0});
+  assert.equal((await store.getSermonRecording(ids[2])).meta.profileId,peer);
+  // Simulated service state is seeded afresh, not claimed to survive remotely.
+  const service=backend(['unused'],realNative);globalThis.__flow=service;
+  const abandoned=owner+'/'+ids[5]+'/part-0.m4a';
+  service.rows.sermon_transcripts.push({user_id:owner,recording_id:ids[4],current_job_id:ids[5],status:'processing',part_count:2});
+  service.objects.set(abandoned,new Blob(['synthetic upload marker']));
+  service.account=peer;
+  assert.equal(await recoverRecording(owner,ids[4]),false);
+  assert.equal(journal.listRecovery(localStorage,owner).length,1);assert.equal(service.calls.deletes.length,0);
+  service.account=owner;
+  assert.equal(await recoverRecording(owner,ids[4]),true);
+  assert.equal(journal.listRecovery(localStorage,owner).length,0);
+  assert.deepEqual(service.calls.invokes,[]);assert.deepEqual(service.calls.provider,[]);
+  assert.equal(service.rows.sermon_transcripts.length,0);assert.ok(!service.objects.has(abandoned));assert.ok(service.objects.has(service.control));
+  assert.equal((await store.getSermonTranscript(ids[4])).text,'Saved generated transcript before termination');
+  await realNative.probe({restartPhase:'verify'});
+  // Explicit fixture teardown only, after original hashes and peer controls.
+  await realNative.probe({restartPhase:'cleanup'});
+  for(const intent of await store.listSermonCaptureIntents(owner))await store.forgetSermonCapture(intent);
+  await store.deleteSermonRecordingMeta(ids[0]);await store.deleteSermonRecordingMeta(ids[2]);await store.deleteSermonRecordingMeta(ids[4]);
+  return{firstProcess:state.prior.processNonce,secondProcess:state.processNonce,firstPid:state.prior.pid,secondPid:state.pid,ownerScoped:true,readableRecovered:true,unreadablePreserved:true,unboundPreserved:true,cacheSwept:true,transcriptionJournalSurvived:true,savedTranscriptPreserved:true,noRedispatch:true};
+}

@@ -26,7 +26,25 @@ xcrun simctl install "$device" "$app"
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 report="$data/Documents/ScreenCheckEvidence/result.json"
 test ! -e "$report"
-xcrun simctl launch "$device" "$bundle"
+marker="$data/Documents/ScreenCheckEvidence/restart-ready.json"
+test ! -e "$marker"
+first_launch=$(xcrun simctl launch "$device" "$bundle")
+echo "$first_launch"
+first_pid=${first_launch##*: }
+[[ "$first_pid" =~ ^[0-9]+$ ]]
+seeded=false
+for ((i=0;i<120;i++)); do
+  if [[ -f "$marker" ]]; then seeded=true; break; fi
+  if [[ -f "$report" ]]; then cp "$report" simulator-result.json; cat "$report"; exit 1; fi
+  sleep 1
+done
+$seeded || { echo 'Restart seed timed out'; exit 1; }
+cp "$marker" restart-ready.json
+xcrun simctl terminate "$device" "$bundle"
+second_launch=$(xcrun simctl launch "$device" "$bundle")
+echo "$second_launch"
+second_pid=${second_launch##*: }
+[[ "$second_pid" =~ ^[0-9]+$ && "$second_pid" != "$first_pid" ]]
 completed=false
 for ((i=0;i<600;i++)); do
   if [[ -f "$report" ]]; then completed=true; break; fi
@@ -35,11 +53,16 @@ done
 $completed || { echo 'Screen check result timed out'; exit 1; }
 cp "$report" simulator-result.json
 xcrun simctl terminate "$device" "$bundle"
-python3 -B - "$number" <<'PYTHON'
+python3 -B - "$number" "$first_pid" "$second_pid" <<'PYTHON'
 import json,sys,subprocess
 r=json.load(open('simulator-result.json'));print(json.dumps(r))
 assert r['status']=='PASS',r
 assert r['sourceCommit']==subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
 assert r['buildNumber']==int(sys.argv[1]) and r['simulator'] is True and r['completedCaseCount']==18
+seed=json.load(open('restart-ready.json'));proof=r['processRestart']
+assert seed['sourceCommit']==r['sourceCommit'] and seed['buildNumber']==r['buildNumber']
+assert seed['pid']==int(sys.argv[2])==proof['firstPid'] and int(sys.argv[3])==proof['secondPid']
+assert seed['processNonce']==proof['firstProcess'] and proof['firstProcess']!=proof['secondProcess']
+assert all(proof[k] is True for k in ['ownerScoped','readableRecovered','unreadablePreserved','unboundPreserved','cacheSwept','transcriptionJournalSurvived','savedTranscriptPreserved','noRedispatch']),proof
 assert len(r['passedCases'])==18 and r['realProviderCalls']==0 and r['nativeSplitting'] is True
 PYTHON

@@ -1,122 +1,166 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  isSermonRecorderAvailable,
-  sermonRecorderNative,
-  type FinishedSermonRecording,
-  type SermonRecorderSnapshot,
-} from '@/lib/sermonRecorderNative';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { isSermonRecorderAvailable, sermonRecorderNative, type SermonRecorderSnapshot } from '@/lib/sermonRecorderNative';
+import { beginSermonCapture, finishSermonCapture, forgetSermonCapture, type SermonCaptureIntent } from '@/lib/sermonRecordingStore';
 
 export type SermonRecorderError = 'denied' | 'failed';
-
 const IDLE: SermonRecorderSnapshot = { state: 'idle', elapsedMs: 0, interrupted: false, startedAt: '' };
 const POLL_MS = 500;
 
 function errorCode(err: unknown): string | undefined {
-  if (typeof err === 'object' && err !== null && 'code' in err) {
-    return String((err as { code: unknown }).code);
-  }
-  return undefined;
+  return typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : undefined;
 }
 
 export function useSermonRecorder() {
   const supported = isSermonRecorderAvailable();
-  const [snapshot, setSnapshot] = useState<SermonRecorderSnapshot>(IDLE);
+  const [rawSnapshot, setSnapshot] = useState<SermonRecorderSnapshot>(IDLE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SermonRecorderError | null>(null);
+  const [viewer, setViewer] = useState<string | null>(null);
+  const [captureOwner, setCaptureOwner] = useState<string | null>(null);
+  const viewerRef = useRef<string | null>(null);
+  const capture = useRef<SermonCaptureIntent | null>(null);
+  const locked = useRef(false);
+
+  const clearCapture = useCallback(() => {
+    capture.current = null;
+    setCaptureOwner(null);
+  }, []);
 
   const refresh = useCallback(async () => {
-    if (!supported) {
-      setSnapshot(IDLE);
-      setError(null);
-      return;
-    }
+    if (!supported) return;
     try {
-      setSnapshot(await sermonRecorderNative.status());
-    } catch {
-      setError('failed');
+      const next = await sermonRecorderNative.status();
+      setSnapshot(next);
+      if (next.state === 'idle' && !locked.current) clearCapture();
+    } catch { setError('failed'); }
+  }, [supported, clearCapture]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  // Finish under the original owner, even if the viewer has changed. If native
+  // or metadata commit fails, leave the durable intent for owner-only recovery.
+  const saveFinished = useCallback(async (intent: SermonCaptureIntent) => {
+    const result = await sermonRecorderNative.finish({ fileName: intent.fileName });
+    if (result.fileName !== intent.fileName) throw new Error('Capture identifier mismatch');
+    setSnapshot(IDLE);
+    clearCapture();
+    const meta = await finishSermonCapture(intent, result.durationMs);
+    return { recordingId: meta.id, interrupted: result.interrupted };
+  }, [clearCapture]);
+
+  const closeForeign = useCallback(async () => {
+    const intent = capture.current;
+    if (!supported || locked.current || !intent || intent.profileId === viewerRef.current) return;
+    locked.current = true;
+    setBusy(true);
+    try { await saveFinished(intent); }
+    catch { setError('failed'); }
+    finally {
+      locked.current = false;
+      setBusy(false);
+      await refresh();
     }
-  }, [supported]);
+  }, [supported, saveFinished, refresh]);
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const setOwner = useCallback((owner: string | null) => {
+    viewerRef.current = owner;
+    setViewer(owner);
+    void closeForeign();
+  }, [closeForeign]);
 
-  const isLive = snapshot.state !== 'idle';
+  // Retry stopping a previous owner's native capture after an in-flight
+  // permission or control operation settles; never hand it to another owner.
+  const unlock = useCallback(() => {
+    locked.current = false;
+    setBusy(false);
+    void closeForeign();
+  }, [closeForeign]);
+
+  const isLive = rawSnapshot.state !== 'idle';
   useEffect(() => {
     if (!isLive) return;
-    const intervalId = window.setInterval(() => void refresh(), POLL_MS);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
+    const intervalId = window.setInterval(() => { void refresh(); void closeForeign(); }, POLL_MS);
+    const onVisible = () => { if (document.visibilityState === 'visible') { void refresh(); void closeForeign(); } };
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [isLive, refresh]);
+    return () => { window.clearInterval(intervalId); document.removeEventListener('visibilitychange', onVisible); };
+  }, [isLive, refresh, closeForeign]);
 
-  const runControl = useCallback(async (action: () => Promise<SermonRecorderSnapshot>) => {
-    if (!supported) {
-      setError('failed');
-      return false;
-    }
+  const start = useCallback(async (owner: string) => {
+    if (!supported || !owner || owner !== viewerRef.current || locked.current || capture.current || isLive) return false;
+    locked.current = true;
     setBusy(true);
     setError(null);
+    let intent: SermonCaptureIntent | null = null;
     try {
-      setSnapshot(await action());
-      return true;
+      intent = await beginSermonCapture(owner);
+      if (viewerRef.current !== owner) { await forgetSermonCapture(intent); return false; }
+      capture.current = intent;
+      setCaptureOwner(owner);
+      const next = await sermonRecorderNative.start({ fileName: intent.fileName });
+      if (next.fileName !== intent.fileName || next.state === 'idle') throw new Error('Capture identifier mismatch');
+      setSnapshot(next);
+      return viewerRef.current === owner;
     } catch (err) {
-      setError(errorCode(err) === 'denied' ? 'denied' : 'failed');
-      await refresh();
+      const denied = errorCode(err) === 'denied';
+      if (denied && intent) {
+        try { await forgetSermonCapture(intent); } catch { /* keep intent if unavailable */ }
+        clearCapture();
+      }
+      setError(denied ? 'denied' : 'failed');
       return false;
     } finally {
-      setBusy(false);
+      unlock();
+      await refresh();
     }
-  }, [refresh, supported]);
+  }, [supported, isLive, clearCapture, unlock, refresh]);
 
-  const start = useCallback(() => runControl(() => sermonRecorderNative.start()), [runControl]);
-  const pause = useCallback(() => runControl(() => sermonRecorderNative.pause()), [runControl]);
-  const resume = useCallback(() => runControl(() => sermonRecorderNative.resume()), [runControl]);
-
-  const finish = useCallback(async (): Promise<FinishedSermonRecording | null> => {
-    if (!supported) {
-      setError('failed');
-      return null;
-    }
+  const control = useCallback(async (owner: string, command: 'pause' | 'resume') => {
+    const intent = capture.current;
+    if (!supported || locked.current || !intent || intent.profileId !== owner || viewerRef.current !== owner) return false;
+    locked.current = true;
     setBusy(true);
     setError(null);
     try {
-      const result = await sermonRecorderNative.finish();
-      setSnapshot(IDLE);
-      return result;
-    } catch {
-      setError('failed');
-      await refresh();
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  }, [refresh, supported]);
-
-  const discard = useCallback(async (): Promise<boolean> => {
-    if (!supported) {
-      setError('failed');
-      return false;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await sermonRecorderNative.discard();
-      setSnapshot(IDLE);
+      const next = await sermonRecorderNative[command]({ fileName: intent.fileName });
+      if (next.fileName !== intent.fileName) throw new Error('Capture identifier mismatch');
+      setSnapshot(next);
       return true;
-    } catch {
-      setError('failed');
-      await refresh();
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }, [refresh, supported]);
+    } catch { setError('failed'); return false; }
+    finally { unlock(); }
+  }, [supported, unlock]);
+  const pause = useCallback((owner: string) => control(owner, 'pause'), [control]);
+  const resume = useCallback((owner: string) => control(owner, 'resume'), [control]);
 
-  return { supported, snapshot, busy, error, start, pause, resume, finish, discard };
+  const finish = useCallback(async (owner: string) => {
+    const intent = capture.current;
+    if (!supported || locked.current || !intent || intent.profileId !== owner || viewerRef.current !== owner) return null;
+    locked.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await saveFinished(intent);
+      return viewerRef.current === owner ? result : null;
+    } catch { setError('failed'); return null; }
+    finally { unlock(); await refresh(); }
+  }, [supported, saveFinished, unlock, refresh]);
+
+  const discard = useCallback(async (owner: string) => {
+    const intent = capture.current;
+    if (!supported || locked.current || !intent || intent.profileId !== owner || viewerRef.current !== owner) return false;
+    locked.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await sermonRecorderNative.discard({ fileName: intent.fileName });
+      setSnapshot(IDLE);
+      clearCapture();
+      await forgetSermonCapture(intent);
+      return viewerRef.current === owner;
+    } catch { setError('failed'); return false; }
+    finally { unlock(); await refresh(); }
+  }, [supported, clearCapture, unlock, refresh]);
+
+  const owned = viewer !== null && viewer === captureOwner && rawSnapshot.fileName === capture.current?.fileName;
+  const snapshot = owned ? rawSnapshot : IDLE;
+  return { supported, snapshot, busy, error, start, pause, resume, finish, discard, setOwner, foreignCapture: isLive && !owned, ownerId: viewer };
 }

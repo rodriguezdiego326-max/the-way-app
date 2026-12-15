@@ -79,3 +79,14 @@ check((try? Data(contentsOf: original)) == bytes, "startup preserves original")
 try TranscriptionCacheCleanup.removeAbandonedDirectories(tempRoot)
 try TranscriptionCacheCleanup.removeAbandonedDirectories(root.appendingPathComponent("missing"))
 print("PASS startup scope, orphan cleanup, repeat and absent root")
+
+// Root symlink must not redirect enumeration into an unrelated directory.
+let outside = root.appendingPathComponent("outside")
+let outsideJob = outside.appendingPathComponent(UUID().uuidString)
+try files.createDirectory(at: outsideJob, withIntermediateDirectories: true)
+try bytes.write(to: outsideJob.appendingPathComponent("keep.m4a"))
+let redirect = root.appendingPathComponent("redirect")
+try files.createSymbolicLink(at: redirect, withDestinationURL: outside)
+do { try TranscriptionCacheCleanup.removeAbandonedDirectories(redirect); fatalError("redirect accepted") }
+catch { check(files.fileExists(atPath: outsideJob.path), "redirect cannot delete unrelated directory") }
+print("PASS cache root symlink rejected")

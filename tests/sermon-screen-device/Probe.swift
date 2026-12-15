@@ -40,9 +40,63 @@ final class ScreenTransport: URLProtocol {
     }
 }
 
+// Test-only generated files, confined to the source-specific fixture directory.
+private enum ScreenRestartFixture {
+    static let names = (1...5).map { "50000000-0000-4000-8000-00000000000\($0).m4a" }
+    static let processNonce = UUID().uuidString
+}
 extension SermonRecorderPlugin {
+    func restartEvidence(_ request: String) throws -> [String: Any] {
+        #if targetEnvironment(simulator)
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let evidence = documents.appendingPathComponent("ScreenCheckEvidence", isDirectory: true)
+        try FileManager.default.createDirectory(at: evidence, withIntermediateDirectories: true)
+        let marker = evidence.appendingPathComponent("restart-ready.json")
+        let ids = ScreenRestartFixture.names
+        let sample = Bundle.main.bundleURL.appendingPathComponent("public/sample-en.m4a")
+        let sourceBytes = try Data(contentsOf: sample)
+        let corrupt = Data("bounded unreadable fixture".utf8)
+        switch request {
+        case "seedFiles":
+            guard !FileManager.default.fileExists(atPath: marker.path) else { throw URLError(.badURL) }
+            for (index, name) in ids.enumerated() {
+                guard let dest = fileURL(for: name), !FileManager.default.fileExists(atPath: dest.path) else { throw URLError(.badURL) }
+                try (index == 1 ? corrupt : sourceBytes).write(to: dest, options: .withoutOverwriting)
+            }
+        case "ready":
+            let details: [String: Any] = ["sourceCommit": "/*SOURCE*/", "buildNumber": /*BUILD*/0, "processNonce": ScreenRestartFixture.processNonce, "pid": ProcessInfo.processInfo.processIdentifier]
+            try JSONSerialization.data(withJSONObject: details).write(to: marker, options: .atomic)
+        case "verify", "cleanup":
+            for (index, name) in ids.enumerated() {
+                guard let dest = fileURL(for: name), try Data(contentsOf: dest) == (index == 1 ? corrupt : sourceBytes) else { throw URLError(.badURL) }
+            }
+            if request == "cleanup" {
+                for name in ids {
+                    guard let dest = fileURL(for: name) else { throw URLError(.badURL) }
+                    try FileManager.default.removeItem(at: dest)
+                }
+            }
+        case "state": break
+        default: throw URLError(.badURL)
+        }
+        var prior: [String: Any] = [:]
+        if FileManager.default.fileExists(atPath: marker.path) {
+            guard let decoded = try JSONSerialization.jsonObject(with: Data(contentsOf: marker)) as? [String: Any],
+                decoded["sourceCommit"] as? String == "/*SOURCE*/", decoded["buildNumber"] as? Int == /*BUILD*/0 else { throw URLError(.badURL) }
+            prior = decoded
+        }
+        return ["prior": prior, "processNonce": ScreenRestartFixture.processNonce, "pid": ProcessInfo.processInfo.processIdentifier]
+        #else
+        throw URLError(.unsupportedURL)
+        #endif
+    }
+
     @objc func probe(_ call: CAPPluginCall) {
         do {
+            if let phase = call.getString("restartPhase") {
+                call.resolve(try restartEvidence(phase))
+                return
+            }
             let names = ["a.m4a", "next.m4a", "peer.m4a"]
             let cache = Self.transcriptionCacheFolder(token: "marker").deletingLastPathComponent()
             func temporaryCount() -> Int {

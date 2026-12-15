@@ -24,7 +24,7 @@ export async function runCases(progress){
  }
  assert.equal(passed.length,18);
  await new Promise((resolve,reject)=>{
-  const request=indexedDB.open('solapath-sermon-assistant',3);
+  const request=indexedDB.open('solapath-sermon-assistant',4);
   request.onerror=()=>reject(request.error);
   request.onsuccess=()=>{
    const db=request.result,names=[...db.objectStoreNames],tx=db.transaction(names,'readonly');

@@ -50,8 +50,8 @@ const mocks = {
   '@capacitor/browser': 'export const Browser={open:async()=>{throw Error("offline")}}',
 };
 const bundle = await build({
-  stdin: {contents: "export {default as App} from './src/App.tsx'; export {default as Setup} from './src/components/Onboarding.tsx'; export {default as Privacy} from './src/screens/PrivacyCenterScreen.tsx';", resolveDir: process.cwd()},
-  define: {'import.meta.env.DEV':'false'},
+  stdin: {contents: "export {default as App} from './src/App.tsx'; export {default as RecordingProvider} from './src/components/SermonRecordingProvider.tsx'; export {default as Setup} from './src/components/Onboarding.tsx'; export {default as Privacy} from './src/screens/PrivacyCenterScreen.tsx';", resolveDir: process.cwd()},
+  define: {'import.meta.env.DEV':'false','import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"synthetic"'},
   tsconfig: 'tsconfig.app.json', bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic',
   plugins: [{name: 'isolated-deletion', setup(b) {
     b.onResolve({filter: /^(react(?:\/|$)|lucide-react$)/}, a => ({path: pathToFileURL(require.resolve(a.path)).href, external: true}));
@@ -63,7 +63,7 @@ const bundle = await build({
     b.onLoad({filter: /.*/,namespace:'offline'}, a => ({contents:mocks[a.path]}));
   }}],
 });
-const {App, Setup, Privacy} = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const {App, Setup, Privacy, RecordingProvider} = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const account = {id: '00000000-0000-4000-8000-000000000001', email: 'fixture@example.invalid'};
 const current = {user: account, access_token: 'synthetic-a'};
 const other = {user: {id:'00000000-0000-4000-8000-000000000002'}, access_token: 'synthetic-b'};
@@ -276,7 +276,7 @@ test('App routes a missing profile to recovery, resets a stale confirmation on a
   };
   const root=createRoot(host);
   try {
-    await act(async()=>root.render(createElement(App)));
+    await act(async()=>root.render(createElement(RecordingProvider,null,createElement(App))));
     await act(async()=>authEvent('SIGNED_IN',current));
     await openSetup();
     await click('I Understand, Continue');

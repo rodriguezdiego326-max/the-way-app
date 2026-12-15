@@ -30,7 +30,7 @@ import WelcomeScreen from '@/components/WelcomeScreen';
 import BrandMark from '@/components/BrandMark';
 import type { BibleTranslation } from '@/lib/bibleTypes';
 import type { AskHandoffContext, ChildAskedHandoff, SermonAskHandoff } from '@/lib/askHandoff';
-import { OPEN_SERMON_RECORDER_EVENT } from '@/hooks/sermonRecordingContext';
+import { OPEN_SERMON_RECORDER_EVENT, useSermonRecording } from '@/hooks/sermonRecordingContext';
 import InviteRoutePreview from '@/components/invite/InviteRoutePreview';
 import { clearPendingInvite, loadInviteRoute, startInviteLinkListener, type InviteRoute } from '@/lib/inviteRouter';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
@@ -239,6 +239,11 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     return () => window.removeEventListener(OPEN_SERMON_RECORDER_EVENT, openRecorder);
   }, []);
   const [session, setSession] = useState<{ user: { id: string; email?: string } | null } | null>(null);
+  const { recorder: { setOwner: setRecordingOwner } } = useSermonRecording();
+  useEffect(() => {
+    setRecordingOwner(session?.user?.id ?? null);
+    return () => setRecordingOwner(null);
+  }, [session?.user?.id, setRecordingOwner]);
   useEffect(() => {
     const owner = session?.user?.id;
     if (!owner) return;

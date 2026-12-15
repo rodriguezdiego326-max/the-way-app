@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Mic, Pause, Play, Square, X, AlertCircle, NotebookPen } from 'lucide-react';
 import { vibrate, formatDuration } from '@/lib/utils';
 import { useSermonRecording } from '@/hooks/sermonRecordingContext';
-import type { FinishedSermonRecording } from '@/lib/sermonRecorderNative';
-import { saveSermonRecording } from '@/lib/sermonRecordingStore';
+import { useLanguage } from '@/lib/i18n';
 
 interface Props {
   profileId: string;
@@ -18,57 +17,39 @@ const START_ERROR: Record<string, string> = {
 };
 
 export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, onCaptured }: Props) {
+  const { t } = useLanguage();
   const { recorder, setRecorderScreenOpen } = useSermonRecording();
-  const { snapshot, busy, error, start, pause, resume, finish, discard } = recorder;
+  const { snapshot, busy, error, start, pause, resume, finish, discard, ownerId, foreignCapture } = recorder;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const pendingRef = useRef<FinishedSermonRecording | null>(null);
 
   useEffect(() => {
     setRecorderScreenOpen(true);
     return () => setRecorderScreenOpen(false);
   }, [setRecorderScreenOpen]);
 
-  const persist = useCallback(async (pending: FinishedSermonRecording) => {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const meta = await saveSermonRecording({
-        profileId,
-        fileName: pending.fileName,
-        durationMs: pending.durationMs,
-        startedAt: pending.startedAt,
-      });
-      pendingRef.current = null;
-      onCaptured(meta.id, pending.interrupted);
-    } catch {
-      setSaveError('The recording could not be saved on this device. Try saving again.');
-    } finally {
-      setSaving(false);
-    }
-  }, [profileId, onCaptured]);
-
-  const isActive = snapshot.state !== 'idle';
+  const isActive = snapshot.state !== 'idle' && ownerId === profileId;
 
   async function handleFinish() {
     vibrate(10);
     setSaving(true);
-    const result = await finish();
+    setSaveError(null);
+    const result = await finish(profileId);
+    setSaving(false);
     if (!result) {
-      setSaving(false);
+      setSaveError('The recording could not be saved. If audio is readable, reopen Saved Recordings to recover it.');
       return;
     }
-    pendingRef.current = result;
-    await persist(result);
+    onCaptured(result.recordingId, result.interrupted);
   }
 
   async function handleDiscard() {
     vibrate(15);
     setDiscardOpen(false);
     setLeaveOpen(false);
-    const ok = await discard();
+    const ok = await discard(profileId);
     if (ok) onExit();
   }
 
@@ -92,7 +73,7 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
       </header>
 
       <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
-        {!isActive && !saving && !pendingRef.current && (
+        {!isActive && !saving && !saveError && (
           <div className="w-full max-w-sm animate-fade-in-up">
             <div className="w-16 h-16 rounded-full bg-ivory-100/5 border border-ivory-100/10 flex items-center justify-center mx-auto mb-6">
               <Mic size={26} className="text-gold-300" />
@@ -102,6 +83,7 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
               Your recording stays on this device. Nothing is uploaded or analyzed. It keeps recording while you take notes or use other apps.
             </p>
 
+            {foreignCapture && <p className="text-ivory-300 text-sm mb-4">{t('A previous recording session is still being closed. Please wait or reopen the app.')}</p>}
             {error && (
               <div className="flex items-start gap-2 text-left mb-6 px-1">
                 <AlertCircle size={14} className="text-error shrink-0 mt-0.5" />
@@ -110,8 +92,8 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
             )}
 
             <button
-              onClick={() => { vibrate(12); void start(); }}
-              disabled={busy}
+              onClick={() => { vibrate(12); void start(profileId); }}
+              disabled={busy || foreignCapture || ownerId !== profileId}
               className="btn-primary w-full h-14 disabled:opacity-40"
             >
               {busy ? 'Requesting Microphone...' : 'Start Recording'}
@@ -136,11 +118,11 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
 
             <div className="flex items-center justify-center gap-8 mb-8">
               {isPaused ? (
-                <button onClick={() => { vibrate(8); void resume(); }} disabled={busy} className="w-20 h-20 rounded-full bg-gold-500 flex items-center justify-center hover:bg-gold-400 transition-colors disabled:opacity-40" aria-label="Resume recording">
+                <button onClick={() => { vibrate(8); void resume(profileId); }} disabled={busy} className="w-20 h-20 rounded-full bg-gold-500 flex items-center justify-center hover:bg-gold-400 transition-colors disabled:opacity-40" aria-label="Resume recording">
                   <Play size={28} className="text-ink-950 ml-1" />
                 </button>
               ) : (
-                <button onClick={() => { vibrate(8); void pause(); }} disabled={busy} className="w-20 h-20 rounded-full bg-ivory-100/10 border border-ivory-100/20 flex items-center justify-center hover:bg-ivory-100/15 transition-colors disabled:opacity-40" aria-label="Pause recording">
+                <button onClick={() => { vibrate(8); void pause(profileId); }} disabled={busy} className="w-20 h-20 rounded-full bg-ivory-100/10 border border-ivory-100/20 flex items-center justify-center hover:bg-ivory-100/15 transition-colors disabled:opacity-40" aria-label="Pause recording">
                   <Pause size={28} className="text-ivory-50" />
                 </button>
               )}
@@ -169,8 +151,8 @@ export default function SermonRecordingScreen({ profileId, onExit, onTakeNotes, 
 
         {saveError && !saving && (
           <div className="w-full max-w-sm animate-fade-in-up">
-            <p className="text-ivory-300 text-xs leading-relaxed mb-4">{saveError}</p>
-            <button onClick={() => { vibrate(10); if (pendingRef.current) void persist(pendingRef.current); }} className="btn-secondary w-full">Try Saving Again</button>
+            <p className="text-ivory-300 text-xs leading-relaxed mb-4">{t(saveError)}</p>
+            <button onClick={onExit} className="btn-secondary w-full">{t('Open Saved Recordings')}</button>
           </div>
         )}
       </div>

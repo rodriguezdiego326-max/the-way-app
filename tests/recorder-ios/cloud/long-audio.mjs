@@ -19,9 +19,15 @@ export function prepareAudio(dir,lang){
       console.log(lang,'generated sermon with local system voice');
     }else console.log(lang,'using pinned synthetic speech (no installed voice)');
     // Compile the AVFoundation routines without the Capacitor bridge.
-    const swift=src.slice(0,src.indexOf('    @objc func prepareTranscriptionParts'))
-      .replace('import Capacitor','class SermonRecorderPlugin {}')+src.slice(src.indexOf('    static func exportBoundedParts('));
-    write(dir+'/main.swift',swift+read(new URL('./LongAudio.swift',import.meta.url),'utf8'));
+    // Extract only the shared constants and audio export routines: process
+    // startup cache handling has its own native qualification.
+    const lastConstant='    static let transcriptionMinSplitSeconds: Double = 30';
+    const constantsEnd=src.indexOf(lastConstant)+lastConstant.length;
+    const exportStart=src.indexOf('    static func exportBoundedParts(');
+    assert.ok(constantsEnd>lastConstant.length && exportStart>constantsEnd);
+    const swift=src.slice(0,constantsEnd)+'\n'+src.slice(exportStart);
+    const standalone=swift.replace('import Capacitor','class SermonRecorderPlugin {}');
+    write(dir+'/main.swift',standalone+read(new URL('./LongAudio.swift',import.meta.url),'utf8'));
     run('swift',['main.swift'],{cwd:dir,timeout:120000});
   }else{
     const ff=(...args)=>run('ffmpeg',['-loglevel','error',...args],{cwd:dir,timeout:60000});

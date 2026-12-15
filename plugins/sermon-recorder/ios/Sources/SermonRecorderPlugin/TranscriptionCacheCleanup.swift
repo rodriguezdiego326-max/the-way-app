@@ -8,6 +8,10 @@ enum TranscriptionCacheCleanup {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
         let children: [URL]
         do {
+            let attributes = try files.attributesOfItem(atPath: root.path)
+            guard attributes[.type] as? FileAttributeType == .typeDirectory else {
+                throw CocoaError(.fileReadInvalidFileName)
+            }
             children = try files.contentsOfDirectory(at: root, includingPropertiesForKeys: Array(keys))
         } catch {
             let failure = error as NSError
