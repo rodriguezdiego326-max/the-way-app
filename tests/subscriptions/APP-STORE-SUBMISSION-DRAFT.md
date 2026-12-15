@@ -2,6 +2,8 @@
 Status: INTERNAL DRAFT ONLY. Not submitted. Do not claim launch readiness or use the locked Build 278 for a public subscription submission.
 
 Current execution order and evidence: [Subscription launch checklist](SUBSCRIPTION-LAUNCH-CHECKLIST.md). Apple support-case closure is not a release criterion; verified purchase, restore and entitlement behavior are required regardless of case status.
+
+December 15 authenticated readback: Paid Apps Agreement, bank account and U.S. tax form are Active. The four products and membership group remain Prepare for Submission. All four show only English (U.S.) localization and an unfilled review screenshot upload slot. Apple multiseat purchases and Apple Business/School purchase channels are enabled; reconcile these with the intended launch scope before submission. Do not treat SOLAPATH's two-adult household implementation as verification of Apple's distinct multiseat purchases. No App Store settings were changed. See [sanitized current configuration evidence](evidence/APPLE-LAUNCH-READBACK-2026-12-15.json). These observations supersede assumptions in older drafts, not the requirement to verify the final customer-facing terms.
 ## Product metadata draft
 All prices must be read from StoreKit / App Store Connect per storefront, not hardcoded. The four product IDs are existing development references; review final availability before submission.
 | Product ID | English display name | Spanish display name | English description | Spanish description |

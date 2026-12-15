@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewDateCentral": "2026-12-15",
   "sourceBaseline": "f110c5cc7395ebf4a54109b893804a12733157fb",
-  "scope": "launch_required_offline_checks_and_read_only_staging_review",
+  "scope": "launch_required_offline_checks_and_read_only_staging_and_apple_review",
   "offline": {
     "existingReleaseTests": 1251,
     "newDefinerTests": 9,
@@ -60,11 +60,14 @@
   },
   "apple": {
     "feedbackId": "FB25926960",
-    "currentCaseStatus": "unavailable_sign_in_required",
+    "currentCaseStatus": "Open",
     "newStoreKitPurchase": false,
     "caseClosureRequired": false,
     "genuinePurchaseRestoreRequired": true,
-    "previousTestNotificationDelivery": "retained_bounded_pass_not_purchase_processing"
+    "previousTestNotificationDelivery": "retained_bounded_pass_not_purchase_processing",
+    "newAppleReplyObserved": false,
+    "configurationReadback": "tests/subscriptions/evidence/APPLE-LAUNCH-READBACK-2026-12-15.json",
+    "commercialPrerequisitesActive": true
   },
   "scopeDecisions": {
     "checklist": "tests/subscriptions/SUBSCRIPTION-LAUNCH-CHECKLIST.md",
@@ -75,12 +78,14 @@
     "retentionPoliciesApproved": false,
     "releaseReady": false,
     "physicalPhonePassClaimed": false,
-    "phoneTestReady": false,
+    "phoneTestReady": true,
     "newProviderCalls": 0,
     "providerCapUsd": 1,
     "productionChanged": false,
     "newSignedBuilds": 0,
-    "appleUploads": 0
+    "appleUploads": 0,
+    "phoneTestScope": "existing_original_281_read_only_apple_environment_diagnostic_only",
+    "checkoutCandidateReady": false
   },
   "logs": {
     "releaseOffline": {

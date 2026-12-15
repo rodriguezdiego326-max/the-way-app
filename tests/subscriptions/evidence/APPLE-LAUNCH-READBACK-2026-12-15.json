@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "reviewDateCentral": "2026-12-15",
+  "method": "authenticated read-only browser UI; credentials handled by secure browserAuth",
+  "externalMutations": 0,
+  "feedback": {
+    "id": "FB25926960",
+    "status": "Open",
+    "latestVisibleMessage": "Owner follow-up dated December 11, 2026",
+    "newAppleReplyObserved": false,
+    "url": "https://feedbackassistant.apple.com/feedback/25926960"
+  },
+  "app": {
+    "id": "6803636196",
+    "bundleId": "com.rfgforge.solapath",
+    "groupId": "22633810",
+    "groupStatus": "Prepare for Submission",
+    "groupLocalizations": [
+      "English (U.S.)"
+    ],
+    "groupUrl": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscription-groups/22633810",
+    "billingGraceSetup": "Set Up Billing Grace Period displayed",
+    "streamlinedPurchasing": "Turned On"
+  },
+  "products": [
+    {
+      "appleId": "6840272143",
+      "productId": "com.rfgforge.solapath.plus.monthly",
+      "referenceName": "Personal Plus Monthly",
+      "duration": "1 month",
+      "level": 2,
+      "status": "Prepare for Submission",
+      "localizationsObserved": [
+        "English (U.S.)"
+      ],
+      "selectedTerritoryCount": 1,
+      "appleFamilySharingEnabled": false,
+      "multiseatPurchases": "Allowed",
+      "purchaseChannels": [
+        "The App Store",
+        "Apple Business",
+        "Apple School Manager"
+      ],
+      "reviewScreenshotObservation": "Choose File upload slot shown; no attached screenshot surfaced",
+      "url": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840272143"
+    },
+    {
+      "appleId": "6840272973",
+      "productId": "com.rfgforge.solapath.plus.annual",
+      "referenceName": "Personal Plus Annual",
+      "duration": "1 year",
+      "level": 2,
+      "status": "Prepare for Submission",
+      "localizationsObserved": [
+        "English (U.S.)"
+      ],
+      "selectedTerritoryCount": 1,
+      "appleFamilySharingEnabled": false,
+      "multiseatPurchases": "Allowed",
+      "purchaseChannels": [
+        "The App Store",
+        "Apple Business",
+        "Apple School Manager"
+      ],
+      "reviewScreenshotObservation": "Choose File upload slot shown; no attached screenshot surfaced",
+      "url": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840272973"
+    },
+    {
+      "appleId": "6840273137",
+      "productId": "com.rfgforge.solapath.family.monthly",
+      "referenceName": "Family Monthly",
+      "duration": "1 month",
+      "level": 1,
+      "status": "Prepare for Submission",
+      "localizationsObserved": [
+        "English (U.S.)"
+      ],
+      "selectedTerritoryCount": 1,
+      "appleFamilySharingEnabled": false,
+      "multiseatPurchases": "Allowed",
+      "purchaseChannels": [
+        "The App Store",
+        "Apple Business",
+        "Apple School Manager"
+      ],
+      "reviewScreenshotObservation": "Choose File upload slot shown; no attached screenshot surfaced",
+      "url": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840273137"
+    },
+    {
+      "appleId": "6840273488",
+      "productId": "com.rfgforge.solapath.family.annual",
+      "referenceName": "Family Annual",
+      "duration": "1 year",
+      "level": 1,
+      "status": "Prepare for Submission",
+      "localizationsObserved": [
+        "English (U.S.)"
+      ],
+      "selectedTerritoryCount": 1,
+      "appleFamilySharingEnabled": false,
+      "multiseatPurchases": "Allowed",
+      "purchaseChannels": [
+        "The App Store",
+        "Apple Business",
+        "Apple School Manager"
+      ],
+      "reviewScreenshotObservation": "Choose File upload slot shown; no attached screenshot surfaced",
+      "url": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840273488"
+    }
+  ],
+  "verifiedPrice": {
+    "productId": "com.rfgforge.solapath.plus.monthly",
+    "storefront": "United States",
+    "currency": "USD",
+    "price": "5.99",
+    "introductoryOffer": "Free for the first week",
+    "customerEligibilityVerified": false,
+    "source": "Current Pricing for New Subscribers filtered to Countries or Regions Selected for Availability"
+  },
+  "commercialPrerequisites": {
+    "paidAppsAgreement": "Active",
+    "bankAccount": "Active",
+    "usTaxForm": "Active",
+    "digitalServicesAct": "Active",
+    "sensitiveAccountDetailsRetained": false,
+    "url": "https://appstoreconnect.apple.com/business"
+  },
+  "existingDiagnostic": {
+    "version": "0.3.1",
+    "buildNumber": 281,
+    "buildId": "8ded4078-9fa0-40d9-b7af-2b934c77b5f9",
+    "internalOnlyLabelObserved": true,
+    "state": "Testing",
+    "remainingDaysObserved": 85,
+    "existingGroupName": "SOLAPATH Internal",
+    "existingGroupTesterCount": 2,
+    "audienceChanged": false,
+    "newInstallRequested": false,
+    "sourceBindingFreshlyReverified": false,
+    "url": "https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6803636196/testflight/ios/8ded4078-9fa0-40d9-b7af-2b934c77b5f9",
+    "requestedPhoneAction": "Open original installed SOLAPATH 281 and use Verify Apple test environment once; no checkout",
+    "result": "awaiting_owner",
+    "qualifiesFinalPaidAccess": false
+  },
+  "remainingActions": [
+    "Genuine sandbox purchase/restore/lifecycle and account isolation evidence",
+    "Review screenshots from functioning final candidate",
+    "Reconcile enabled multiseat and Business/School channels with intended individual/household scope",
+    "Final customer-facing localization, benefits/caps, terms, licensed content and privacy approval",
+    "Validated new app version and intended subscriptions submitted together only after release gates and owner authorization"
+  ],
+  "productionActivated": false,
+  "publicSubmission": false,
+  "purchaseStarted": false,
+  "releaseReady": false
+}
