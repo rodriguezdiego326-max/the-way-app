@@ -11,3 +11,11 @@ The parent combined source `efb978163c59746296cbea1252b672ec806f38f1` completed 
 The separate original-audio source `f5e310f16929cb017c6a8dc5cd0c19859118a35e` now passes all 1,231 local offline tests with exact-lock dependencies, including actual IndexedDB binding coverage; 18-case rehearsal, both 390-second generated EN/ES fixtures, eleven verifier tests, static checks, web build and zero-vulnerability audit also pass. Seven existing lint warnings remain. See `evidence/A17-ORIGINAL-AUDIO-OFFLINE-2026-12-14.json`.
 
 This evidence-only follow-up queues one exact-source unsigned qualification of original-audio export after the parent native runs became terminal. Keep its source stable while active. Native copy protection, actual native export-cache relaunch cleanup and simulator compilation require the new run receipts; prior source results do not qualify changed native code. No signing, Apple upload, real microphone/provider traffic or external share is authorized by these test jobs. Physical OS sharing remains a later device gate.
+
+## iOS protection attribute correction
+
+Source `cf078dc5f22aa7a6e374ec248e5d3f462752cb26` passed exact-source CI (1,231 tests), native macOS copy/cleanup and unsigned plugin compilation, and 16 real Chromium text-export checks. The iOS simulator run 49442081463 stopped at original-audio preparation before the restart marker: zero screen cases, no restart PASS. Preserve artifact 16835341352 and the failure receipt.
+
+Apple documents protectionKey as an NSString value. Correct the native setter to use the complete-protection raw value and validate that exact bridged String; reject missing, malformed and weaker values. Native regression checks include NSString and Swift String representations. The generated iOS fixture independently verifies complete protection and backup exclusion on both cache root and staged copy, and records whether the old typed cast accepted the actual runtime value. Generated-fixture failure diagnostics expose only an allowlisted NSError domain and numeric code. Production error text remains sanitized.
+
+The failed exact run and both sibling runs are terminal before one replacement qualification. No retry weakens protection or enables sharing, microphone or provider traffic. Physical OS sharing and locked-phone behavior remain unverified.

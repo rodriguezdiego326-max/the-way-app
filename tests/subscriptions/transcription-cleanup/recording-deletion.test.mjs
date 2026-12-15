@@ -65,3 +65,13 @@ test('explicit confirmed readable-capture discard allows only the selected inact
  await assert.rejects(active.run(owner,capture,'capture',true,undefined,true));
  assert.equal(active.state.audio.has(capture+'.m4a'),true);
 });
+
+test('unverified native capture state cannot create a discard intent or remove original bytes',async()=>{
+ for(const status of ['unavailable','unexpected',undefined,null]){
+  const f=fixture();f.state.captureStatus=status;
+  await assert.rejects(f.run(owner,capture,'capture',true,undefined,true));
+  assert.equal(f.state.intents.size,0);
+  assert.deepEqual(f.state.events,[]);
+  assert.ok(f.state.audio.has(capture+'.m4a'));
+ }
+});

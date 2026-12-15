@@ -63,6 +63,6 @@ seed=json.load(open('restart-ready.json'));proof=r['processRestart']
 assert seed['sourceCommit']==r['sourceCommit'] and seed['buildNumber']==r['buildNumber']
 assert seed['pid']==int(sys.argv[2])==proof['firstPid'] and int(sys.argv[3])==proof['secondPid']
 assert seed['processNonce']==proof['firstProcess'] and proof['firstProcess']!=proof['secondProcess']
-assert all(proof[k] is True for k in ['ownerScoped','readableRecovered','unreadablePreserved','unboundPreserved','cacheSwept','transcriptionJournalSurvived','savedTranscriptPreserved','noRedispatch','deviceExportSnapshot','deletionJournalSurvived','exactDeletionRecovered','audioExportCopyAndSweep','accountErasureJournalSurvived','accountErasureExact']),proof
+assert all(proof[k] is True for k in ['ownerScoped','readableRecovered','unreadablePreserved','unboundPreserved','cacheSwept','transcriptionJournalSurvived','savedTranscriptPreserved','noRedispatch','deviceExportSnapshot','deletionJournalSurvived','exactDeletionRecovered','audioExportCopyAndSweep','audioExportProtectionVerified','accountErasureJournalSurvived','accountErasureExact']),proof
 assert len(r['passedCases'])==18 and r['realProviderCalls']==0 and r['nativeSplitting'] is True
 PYTHON

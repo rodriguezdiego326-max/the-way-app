@@ -57,6 +57,7 @@ extension SermonRecorderPlugin {
         let sample = Bundle.main.bundleURL.appendingPathComponent("public/sample-en.m4a")
         let sourceBytes = try Data(contentsOf: sample)
         let corrupt = Data("bounded unreadable fixture".utf8)
+        var audioProtection: [String: Any] = [:]
         switch request {
         case "seedFiles":
             guard !FileManager.default.fileExists(atPath: marker.path) else { throw URLError(.badURL) }
@@ -83,6 +84,14 @@ extension SermonRecorderPlugin {
             guard let original = fileURL(for: ids[4]), try Data(contentsOf: original) == sourceBytes else { throw URLError(.badURL) }
             if request == "audioExportPrepared" {
                 guard try Data(contentsOf: copy) == sourceBytes else { throw URLError(.badURL) }
+                var previousTypedCastAccepted = true
+                for url in [cache, copy] {
+                    let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+                    guard (attributes[.protectionKey] as? String) == FileProtectionType.complete.rawValue,
+                          try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true else { throw URLError(.noPermissionsToReadFile) }
+                    previousTypedCastAccepted = previousTypedCastAccepted && (attributes[.protectionKey] as? FileProtectionType == .complete)
+                }
+                audioProtection = ["completeRawValue": true, "excludedFromBackup": true, "previousTypedCastAccepted": previousTypedCastAccepted]
             } else {
                 guard !FileManager.default.fileExists(atPath: copy.path) else { throw URLError(.badURL) }
             }
@@ -113,7 +122,7 @@ extension SermonRecorderPlugin {
                 decoded["sourceCommit"] as? String == "/*SOURCE*/", decoded["buildNumber"] as? Int == /*BUILD*/0 else { throw URLError(.badURL) }
             prior = decoded
         }
-        return ["prior": prior, "processNonce": ScreenRestartFixture.processNonce, "pid": ProcessInfo.processInfo.processIdentifier]
+        return ["prior": prior, "processNonce": ScreenRestartFixture.processNonce, "pid": ProcessInfo.processInfo.processIdentifier, "audioProtection": audioProtection]
         #else
         throw URLError(.unsupportedURL)
         #endif

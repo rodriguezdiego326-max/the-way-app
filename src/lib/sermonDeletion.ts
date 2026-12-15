@@ -23,7 +23,8 @@ export async function continueSermonDeletion(owner: string, id: string, kind: Se
       if (!(await listSermonCaptureIntents(owner)).some(row => row.id === id && row.profileId === owner)) throw new Error('Capture owner mismatch');
       await sameOwner(owner, stillActive);
       const state = await sermonRecorderNative.inspectInterruptedRecording({ fileName: id + '.m4a' });
-      if (state.state === 'active' || (state.state === 'readable' && !allowReadableCapture)) throw new Error('Capture still recoverable');
+      if (!['missing', 'unreadable', 'readable'].includes(state.state)) throw new Error('Capture state unavailable');
+      if (state.state === 'readable' && !allowReadableCapture) throw new Error('Capture still recoverable');
       await sameOwner(owner, stillActive);
     }
     const intent = await beginSermonDeletion(owner, id, kind);

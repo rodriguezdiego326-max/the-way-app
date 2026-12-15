@@ -1,6 +1,13 @@
 import Foundation
 func require(_ condition: Bool, _ message: String) { if !condition { fatalError(message) } }
 func rejected(_ body: () throws -> Void) { do { try body(); fatalError("Expected rejection") } catch {} }
+require(OriginalAudioExportCache.isCompleteProtection(NSString(string: "NSFileProtectionComplete")), "Documented NSString protection value")
+require(OriginalAudioExportCache.isCompleteProtection("NSFileProtectionComplete"), "Swift bridged protection value")
+let rejectedProtection: [Any?] = [nil, NSNumber(value: 1), "NSFileProtectionNone", "NSFileProtectionCompleteUntilFirstUserAuthentication", "NSFileProtectionCompleteUnlessOpen", "NSFileProtectionComplete "]
+for value in rejectedProtection {
+    require(!OriginalAudioExportCache.isCompleteProtection(value), "Weak, absent and malformed protection rejected")
+}
+print("PASS exact NSString protection attribute; weaker values rejected")
 let fm = FileManager.default
 let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 try fm.createDirectory(at: base, withIntermediateDirectories: false)
