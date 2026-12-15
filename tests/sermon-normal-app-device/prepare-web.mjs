@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { build } from 'vite';
+
+const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const directory = resolve('tests/sermon-normal-app-device');
+const origin = 'normal-recovery-' + source.slice(0, 12) + '.localhost';
+const policy = ["default-src 'none'", "connect-src 'self'", "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "img-src 'self' data: blob:",
+  "media-src 'self' blob:", "frame-src 'none'", "worker-src 'none'", "form-action 'none'", "base-uri 'none'"].join('; ');
+
+await build({
+  mode: 'staging-recovery',
+  define: {
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://offline.invalid'),
+    'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('synthetic-normal-recovery'),
+    '__RECOVERY_SOURCE__': JSON.stringify(source),
+    '__RECOVERY_HOST__': JSON.stringify(origin),
+  },
+  build: { outDir: 'out/normal-app-device-web', emptyOutDir: true },
+  plugins: [{
+    name: 'isolated-normal-app-recovery',
+    enforce: 'pre',
+    resolveId(id) {
+      if (id === '@/lib/supabase' || id === '@supabase/supabase-js') return resolve(directory, 'services.mjs');
+      if (id === '/normal-app-recovery-entry.mjs') return resolve(directory, 'entry.mjs');
+    },
+    transform(code, id) {
+      if (id.endsWith('/src/lib/customEncoderGateway.ts')) {
+        const original = 'await CapacitorHttp.request(';
+        assert.equal(code.split(original).length, 2, 'Unexpected encoder native network entry point');
+        return code.replace(original, 'await ((_: unknown) => Promise.reject(new Error("Offline fixture")))(');
+      }
+    },
+    transformIndexHtml: { order: 'pre', handler(html) {
+      const entry = /<script type="module" src="\/src\/main\.tsx"><\/script>/g;
+      assert.equal([...html.matchAll(entry)].length, 1, 'Normal application entry point changed');
+      return html.replace(/<link[^>]+(?:href="https?:[^"]*")[^>]*>\s*/gi, '')
+        .replace(/<meta[^>]+(?:http-equiv="Content-Security-Policy"|content="https?:[^"]*")[^>]*>\s*/gi, '')
+        .replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">`)
+        .replace(entry, '<script type="module" src="/normal-app-recovery-entry.mjs"></script>');
+    } },
+  }],
+});
+const html = readFileSync('out/normal-app-device-web/index.html', 'utf8');
+assert.ok(html.includes(policy));
+assert.doesNotMatch(html, /<(?:script|link)[^>]*(?:src|href)=["']https?:/i);

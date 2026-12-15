@@ -1,0 +1,39 @@
+name: SOLAPATH normal-app recovery candidate
+on:
+  push:
+    branches: [codex/a17-normal-app-recovery-device]
+    paths:
+      - '.github/workflows/sermon-normal-app-recovery-device.yml'
+      - 'tests/sermon-normal-app-device/**'
+permissions:
+  contents: read
+concurrency:
+  group: solapath-normal-app-recovery-device
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 32
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify isolated scope and synthetic service checks
+        run: |
+          git diff --exit-code 103fc4e8f27ffd3f380bc6137aa178bd4eabc857 HEAD -- src ios plugins package.json package-lock.json codemagic.yaml
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs
+      - name: Compile exact unsigned device target and rehearse the normal app across two processes
+        run: bash tests/sermon-normal-app-device/check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: normal-recovery-simulator-${{ github.run_id }}
+          path: out/recorder-ios/normal-recovery-simulator.json
+          if-no-files-found: error
+          retention-days: 7
