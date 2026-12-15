@@ -27,6 +27,11 @@ const diagnostics = `(() => {
   note('html-start');
 })();`;
 const diagnosticHash = createHash('sha256').update(diagnostics).digest('base64');
+
+function replaceOnce(source, expected, replacement) {
+  assert.equal(source.split(expected).length, 2, 'Unexpected recovery startup source');
+  return source.replace(expected, () => replacement);
+}
 const policy = ["default-src 'none'", "connect-src 'self'", `script-src 'self' 'sha256-${diagnosticHash}'`,
   "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "img-src 'self' data: blob:",
   "media-src 'self' blob:", "frame-src 'none'", "worker-src 'none'", "form-action 'none'", "base-uri 'none'"].join('; ');
@@ -48,6 +53,17 @@ await build({
       if (id === '/normal-app-recovery-entry.mjs') return resolve(directory, 'entry.mjs');
     },
     transform(code, id) {
+      if (id.endsWith('/src/lib/nativeInit.ts')) {
+        // The generated app includes App and the restricted recorder. Preserve
+        // the supported audio-export cleanup and foreground recheck.
+        const removeExportImport = "    const { cleanupDataExportCache } = await import('@/lib/dataExportFile');\n";
+        const removeExportCall = '      void cleanupDataExportCache().catch(() => undefined);\n';
+        const unsupported = code.indexOf("  try {\n    const { StatusBar, Style }");
+        const functionEnd = code.indexOf('\n}\n\n/** Returns true', unsupported);
+        assert.ok(unsupported >= 0 && functionEnd > unsupported, 'Unexpected native initialization layout');
+        const supported = code.slice(0, unsupported).trimEnd() + code.slice(functionEnd);
+        return replaceOnce(replaceOnce(supported, removeExportImport, ''), removeExportCall, '');
+      }
       if (id.endsWith('/src/lib/customEncoderGateway.ts')) {
         const original = 'await CapacitorHttp.request(';
         assert.equal(code.split(original).length, 2, 'Unexpected encoder native network entry point');
