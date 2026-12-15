@@ -6,11 +6,11 @@
   "offline": {
     "existingReleaseTests": 1251,
     "newDefinerTests": 9,
-    "totalExecutedPassingChecks": 1260,
+    "totalExecutedPassingChecks": 1304,
     "failures": 0,
     "skipped": 0,
     "combinedManifestRerun": false,
-    "note": "Baseline suite and new boundary test file executed separately; combined manifest now includes the new file.",
+    "note": "1251 baseline release suite, nine new SQL boundary tests, 31 existing owner sandbox checks and 13 existing persistence checks executed separately; no combined-manifest rerun.",
     "node": "24.24.0",
     "typecheck": "PASS",
     "language": "PASS",
@@ -20,7 +20,9 @@
     "lintErrors": 0,
     "lintWarnings": 7,
     "auditVulnerabilities": 0,
-    "webLargeChunkWarning": true
+    "webLargeChunkWarning": true,
+    "additionalOwnerSandboxTests": 31,
+    "additionalPersistenceTests": 13
   },
   "staging": {
     "projectRef": "axlfbhiedcrefyffmfvs",
@@ -67,7 +69,10 @@
     "previousTestNotificationDelivery": "retained_bounded_pass_not_purchase_processing",
     "newAppleReplyObserved": false,
     "configurationReadback": "tests/subscriptions/evidence/APPLE-LAUNCH-READBACK-2026-12-15.json",
-    "commercialPrerequisitesActive": true
+    "commercialPrerequisitesActive": true,
+    "ownerReportedSandboxEnvironment": "PASS",
+    "existingSandboxServiceReadOnlyReviewed": true,
+    "ownerReportedRefresh": "No verified current or unfinished sandbox purchases found"
   },
   "scopeDecisions": {
     "checklist": "tests/subscriptions/SUBSCRIPTION-LAUNCH-CHECKLIST.md",
@@ -77,15 +82,17 @@
     "knownDefectsWaived": false,
     "retentionPoliciesApproved": false,
     "releaseReady": false,
-    "physicalPhonePassClaimed": false,
+    "physicalPhonePassClaimed": true,
     "phoneTestReady": true,
     "newProviderCalls": 0,
     "providerCapUsd": 1,
     "productionChanged": false,
     "newSignedBuilds": 0,
     "appleUploads": 0,
-    "phoneTestScope": "existing_original_281_read_only_apple_environment_diagnostic_only",
-    "checkoutCandidateReady": false
+    "phoneTestScope": "existing_original_281_one_standard_owner_sandbox_sample_purchase",
+    "checkoutCandidateReady": false,
+    "physicalPhonePassScope": "owner-reported Apple sandbox environment verification on original Build 281 only",
+    "checkoutCandidateNote": "Original Build 281 standard owner-only sandbox sample path is ready after owner-confirmed Sandbox and no unfinished transaction; final paid-access integration remains unqualified."
   },
   "logs": {
     "releaseOffline": {
@@ -119,6 +126,14 @@
     "webBuild": {
       "sha256": "252db70f562d3459ed23d4f856aed226c7bb1831cc8ce5786091df4fe88e245b",
       "bytes": 17497
+    },
+    "ownerSandbox": {
+      "sha256": "cf92ffcf17bbbc98bb62f3d89ce62d752c791a12594c4b18058a5a743570e83e",
+      "bytes": 2896
+    },
+    "sandboxPersistence": {
+      "sha256": "4b7a9367608200d485602eee76798989b0db5c0e98ef3ab7ea2f7a98523a7636",
+      "bytes": 1119
     }
   }
 }

@@ -136,11 +136,25 @@
     "existingGroupTesterCount": 2,
     "audienceChanged": false,
     "newInstallRequested": false,
-    "sourceBindingFreshlyReverified": false,
+    "sourceBindingFreshlyReverified": true,
     "url": "https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6803636196/testflight/ios/8ded4078-9fa0-40d9-b7af-2b934c77b5f9",
     "requestedPhoneAction": "Open original installed SOLAPATH 281 and use Verify Apple test environment once; no checkout",
-    "result": "awaiting_owner",
-    "qualifiesFinalPaidAccess": false
+    "result": "owner_reported_apple_sandbox_verified",
+    "qualifiesFinalPaidAccess": false,
+    "sourceCommit": "9f02905aa6150486e2f3b1a9fa34a1abca7763d6",
+    "exactMatchedGitBlobs": {
+      "plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift": "9a8c4d2733b648dc280c57cac9a897c1518fc92f",
+      "src/lib/appleSubscriptions.ts": "7fb48ae6d3fbc5917a5d17a98884012a17cb1f72"
+    },
+    "ownerExactReply": "Apple sandbox verified",
+    "physicalScope": "AppTransaction sandbox verification only; not purchase, restore or paid access",
+    "nextRequestedPhoneAction": "One standard Personal Plus monthly sandbox sample purchase; require Apple Sandbox test sheet; no repeat on error",
+    "standardSandboxPathAvailableWithoutFlagChange": true,
+    "compileFlagsScope": "internalCheckoutCompiled guards AppTransaction-bypass diagnostic only; productionCheckoutCompiled guards production checkout. Standard owner sandbox purchase independently requires verified sandbox AppTransaction and verified account-bound sandbox result.",
+    "refreshResult": "owner_reported_no_current_or_unfinished_sandbox_purchases",
+    "ownerRefreshExactReply": "No verified current or unfinished sandbox purchases found",
+    "purchaseResult": "awaiting_owner",
+    "sampleCheckoutReady": true
   },
   "remainingActions": [
     "Genuine sandbox purchase/restore/lifecycle and account isolation evidence",
@@ -152,5 +166,41 @@
   "productionActivated": false,
   "publicSubmission": false,
   "purchaseStarted": false,
-  "releaseReady": false
+  "releaseReady": false,
+  "sandboxServiceReadOnlyPreflight": {
+    "projectRef": "tmdozaxdvammarxsxjai",
+    "function": "apple-subscription-sandbox",
+    "status": "ACTIVE",
+    "version": 8,
+    "verifyJwt": true,
+    "bundleSha256": "7fc9d55e4762f09f0937e2dbdb0f8493d5d6fdd280fc143c800b10c5d3b0b823",
+    "requiredRole": "APP_OWNER",
+    "requiredEnvironment": "Sandbox",
+    "requiredBundle": "com.rfgforge.solapath",
+    "requiresVerifiedSignatureAndAccountToken": true,
+    "grantsAccess": false,
+    "requiresDurablePersistenceBeforeNativeFinish": true,
+    "ledger": "private.apple_sandbox_transactions",
+    "ledgerRowsBeforeTest": 0,
+    "ledgerRlsEnabled": true,
+    "ledgerNonInternalTriggers": 0,
+    "ledgerAnonRead": false,
+    "ledgerAuthenticatedRead": false,
+    "rpcAnonExecute": false,
+    "rpcAuthenticatedExecute": false,
+    "rpcServiceRoleExecute": true,
+    "productionEntitlementsModified": false,
+    "deploymentChanged": false,
+    "scope": "existing sandbox diagnostic service and aggregate private ledger only; not a full production audit",
+    "testedHelpersMatchDeployed": {
+      "policy.ts": "94c7a758a3c48426863137b403dca19b7475bc48ff3ffa668995fe20dcbeb1ff",
+      "persist.ts": "24ceef1d8ce8eea47d2c5cb79d0135a9b488fe59e51710a066abe12d3e675c93"
+    },
+    "additionalOfflineTests": {
+      "ownerSandbox": 31,
+      "persistence": 13,
+      "failures": 0,
+      "network": "mocked_only"
+    }
+  }
 }
