@@ -1,0 +1,34 @@
+name: SOLAPATH read-only verified recovery build monitor
+on:
+  push:
+    branches: [codex/a17-normal-app-recovery-existing-build]
+    paths:
+      - '.github/workflows/sermon-normal-app-recovery-existing.yml'
+      - 'tests/sermon-normal-app-delivery/recover-existing.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: solapath-normal-app-recovery-owner
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify the accepted build using read-only calls
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/sermon-normal-app-delivery/recover-existing.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: normal-recovery-existing-${{ github.run_id }}
+          path: out/normal-app-control/*.json
+          if-no-files-found: error
+          retention-days: 7
