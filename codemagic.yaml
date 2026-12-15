@@ -882,7 +882,7 @@ workflows:
       - out/integrated-physical-signing-evidence/*.json
 
   solapath-normal-recovery-owner:
-    name: SOLAPATH — Normal app recovery owner-only staging update
+    name: SOLAPATH — Insights iPhone check (internal upload)
     instance_type: mac_mini_m2
     max_build_duration: 60
     inputs:
@@ -900,13 +900,13 @@ workflows:
       vars:
         NORMAL_RECOVERY_COMMIT: ${{ inputs.reviewed_commit }}
     scripts:
-      - name: Rehearse, sign and deliver one isolated staging build
+      - name: Rehearse, sign and upload one isolated staging build
         script: |
           bash tests/sermon-normal-app-delivery/sign-and-deliver.sh
       - name: Emit sanitized delivery evidence
         script: |
           set +x
           set -eu
-          node -e 'const fs = require("node:fs"); for (const name of ["signed", "delivery"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync("out/normal-app-delivery/" + name + ".json", "utf8"))))'
+          node -e 'const fs = require("node:fs"); for (const name of ["signed", "upload"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync("out/normal-app-delivery/" + name + ".json", "utf8"))))'
     artifacts:
       - out/normal-app-delivery/*.json

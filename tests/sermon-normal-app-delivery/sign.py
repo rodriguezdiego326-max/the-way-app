@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-BUILD = 342
+BUILD = 343
 TEAM = '7WQC9DJXPS'
 OUT = ROOT / 'out/normal-app-delivery'
 PROJECT = ROOT / 'out/recorder-ios/ios/App/App.xcodeproj/project.pbxproj'
@@ -37,9 +37,10 @@ def check_simulator(source):
     report = json.loads(report_path.read_text())
     EXPORT.require(report['status'] == 'PASS' and report['manifest']['sourceCommit'] == source and
                    report['realProviderCalls'] == 0 and report['signed'] is False and report['physicalQualified'] is False and
-                   report['first']['stage'] == 'ready' and report['second']['stage'] == 'passed' and
+                   report['first']['stage'] == 'ready' and
+                   report['first']['detail'] == 'insights_failure_retry_and_local_result' and report['second']['stage'] == 'passed' and
                    report['first']['pid'] != report['second']['pid'] and report['first']['nonce'] != report['second']['nonce'] and
-                   report['second']['detail'] == 'normal_routes_transcript_reopen_and_capture_adoption',
+                   report['second']['detail'] == 'saved_insights_reopen_and_capture_adoption',
                    'Missing same-run normal application rehearsal')
     return sha(report_path)
 
