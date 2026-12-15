@@ -1,0 +1,197 @@
+{
+  "status": "PHYSICAL_METADATA_OBSERVATIONS_COLLECTED_NOT_HARDWARE_PROTECTION_PASS",
+  "ownerReportedBuildInstalled": "1.0 (4)",
+  "userScreenshotTimeCentral": "2026-12-15 00:23",
+  "signedAndDeliveryReceipt": {
+    "signed": {
+      "sourceCommit": "36b5bc03ad1480004220e97d6d1461be92440d74",
+      "bundleId": "org.solapath.fixture.audioprotection",
+      "fixtureSha256": "5632e7416b0e81bc932512eee6cbab2f8f8786702f26e6663652fad2439a5f31",
+      "generatedHarnessSha256": "d12ca0c7d58cccc8a3078f0a5d00e346abf816e2c9cd7ff9c088397b4c88a549",
+      "projectSha256": "87c856bf39da8c607b69f9a9bf889e84d56609a64d8d8b9bcb084bb22b4fd39f",
+      "matrixEngineSha256": "cfe518683a3866b78f83fe397df1fc4eb721a79c48c2fb74cf0572c9e6106c6f",
+      "matrixHarnessSha256": "b0d349649106ca3d00a77248bcdf4c79b6d98a03a6b27806992cdf1423c468b0",
+      "priorShippingCacheSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+      "diagnosticOnly": true,
+      "shippingCacheCompiled": false,
+      "privacyManifestSha256": "37f23fa7aabe84ee3c9a1f162c2c036612e5142aa6e3ce1dfc711161572d3131",
+      "qualifiedMatrixSource": "3500b6b30ec36315dd486aaaf975fc7c93a3384c",
+      "buildNumber": 4,
+      "version": "1.0",
+      "teamId": "7WQC9DJXPS",
+      "ipaSha256": "d870dc9cbc2d6c60060aea503ae282a914526ad9e0811ce4bde1f419f038b27f",
+      "signedExecutableSha256": "04f66c8862697f0b88cb7c61c75ceb996d7ef51114c380e3aa6cd9ae5b5901ea",
+      "signedInternalOnly": true,
+      "unsignedApplicationPackageVerified": true,
+      "privacyManifestVerified": true,
+      "existingDistributionCertificateMatched": true,
+      "certSha256": "2e902ea4eb6e1ac1d492c48328d1d7613133ac9ac214e3e50f587a77fbaa9df1",
+      "matrixObservationCount": 0,
+      "hardwareMetadataObserved": false,
+      "physicalQualification": false,
+      "lockEnforcementVerified": false,
+      "shareVerified": false,
+      "releaseReady": false,
+      "realProviderCalls": 0
+    },
+    "delivery": {
+      "status": "FIXTURE_OWNER_ONLY_TESTFLIGHT_DELIVERED",
+      "sourceCommit": "36b5bc03ad1480004220e97d6d1461be92440d74",
+      "buildNumber": 4,
+      "version": "1.0",
+      "buildId": "bd513a00-e20f-4795-9559-9e59a9d5374e",
+      "priorBuildIds": [
+        "bf532283-ba41-4be1-be3d-7b56dd0996c3",
+        "8d7b4429-0f8d-48a9-b1bc-93698649a19d",
+        "fe6d2e71-499f-4991-a491-ddd4b2def36e"
+      ],
+      "priorBuildsPreserved": true,
+      "diagnosticOnly": true,
+      "matrixEngineSha256": "cfe518683a3866b78f83fe397df1fc4eb721a79c48c2fb74cf0572c9e6106c6f",
+      "ipaSha256": "d870dc9cbc2d6c60060aea503ae282a914526ad9e0811ce4bde1f419f038b27f",
+      "fixtureSha256": "5632e7416b0e81bc932512eee6cbab2f8f8786702f26e6663652fad2439a5f31",
+      "audience": {
+        "appId": "6847428040",
+        "bundleId": "org.solapath.fixture.audioprotection",
+        "groupId": "93be9bb0-5d06-452d-9916-3f547abbec96",
+        "internalOnly": true,
+        "automaticDistribution": false,
+        "testerCount": 1,
+        "testerIdSha256": "7d828f6c4e4ca59d4f73986811cfbca900e1412f08cc3199cf1ce9faace015fa"
+      },
+      "processingState": "VALID",
+      "buildAudienceType": "INTERNAL_ONLY",
+      "internalBuildState": "IN_BETA_TESTING",
+      "individualTesters": 0,
+      "appleUploads": 1,
+      "appleAssignments": 1,
+      "realProviderCalls": 0,
+      "matrixObservationCount": 0,
+      "hardwareMetadataObserved": false,
+      "shippingCacheCompiled": false,
+      "physicalQualification": false,
+      "releaseReady": false
+    },
+    "codemagicBuildId": "6b20da3f6ec480f3788f01fc",
+    "buildStatus": "finished"
+  },
+  "githubRunId": 49477229474,
+  "githubJobId": 152311662857,
+  "artifactId": 16849148394,
+  "artifactZipSha256": "b3d252e8d8ea79a166879c23a64bc0ea62d515f2ecfcfb0b506f53c0a74d9001",
+  "verifiedReceiptSha256": "4cec960482b5883399c9ba89575008fe5cf14e689780c804d5e6782057f654e3",
+  "authenticatedJobLogSha256": "61d57698f578a65ec8cc4a2fcbfa2121e04a420cbf3cd34a91a90368c1229616",
+  "artifactReceiptExactMatchToAuthenticatedLog": true,
+  "screenshots": [
+    {
+      "name": "IMG_4428.png",
+      "libraryFileId": "libfile_593447a8ce748191bef566128f0d2575",
+      "sha256": "9a22833712230e92fb341d2a66ce6ecc2f9bd3555f13ccd6bdb286baa497a51a"
+    },
+    {
+      "name": "IMG_4427.png",
+      "libraryFileId": "libfile_149a1ea5681c819184d0ae62a9921477",
+      "sha256": "cf14dbab3ca812e342a74e99b5073f30b9b5d46e7e15b074547be1a99d594bed"
+    }
+  ],
+  "displayedIdentity": {
+    "source": "36b5bc03ad14",
+    "engine": "cfe518683a38",
+    "fixture": "5632e7416b0e"
+  },
+  "matrixObservationCount": 7,
+  "hardwareMetadataObserved": true,
+  "rows": [
+    {
+      "id": "D0",
+      "create": "ok",
+      "setProtection": "not_run",
+      "legacy": "missing",
+      "url": "missing",
+      "setBackup": "ok",
+      "backup": "excluded",
+      "bytes": "n/a"
+    },
+    {
+      "id": "D1",
+      "create": "ok",
+      "setProtection": "ok",
+      "legacy": "missing",
+      "url": "missing",
+      "setBackup": "ok",
+      "backup": "excluded",
+      "bytes": "n/a"
+    },
+    {
+      "id": "D2",
+      "create": "ok",
+      "setProtection": "not_run",
+      "legacy": "missing",
+      "url": "missing",
+      "setBackup": "ok",
+      "backup": "excluded",
+      "bytes": "n/a"
+    },
+    {
+      "id": "F0",
+      "create": "ok",
+      "setProtection": "not_run",
+      "legacy": "weaker",
+      "url": "weaker",
+      "setBackup": "ok",
+      "backup": "excluded",
+      "bytes": "match"
+    },
+    {
+      "id": "F1",
+      "create": "ok",
+      "setProtection": "ok",
+      "legacy": "weaker",
+      "url": "weaker",
+      "setBackup": "ok",
+      "backup": "excluded",
+      "bytes": "match"
+    },
+    {
+      "id": "F2",
+      "create": "ok",
+      "setProtection": "not_run",
+      "legacy": "complete",
+      "url": "complete",
+      "setBackup": "ok",
+      "backup": "excluded",
+      "bytes": "match"
+    },
+    {
+      "id": "F3",
+      "create": "ok",
+      "setProtection": "not_run",
+      "legacy": "complete",
+      "url": "complete",
+      "setBackup": "ok",
+      "backup": "excluded",
+      "bytes": "match"
+    }
+  ],
+  "findings": [
+    "All directory cases returned missing/missing, even after successful post-creation setter and attributes at creation. No conclusion about underlying directory encryption.",
+    "F0/F1 regular file default and post-set returned weaker/weaker despite F1 setter reporting success.",
+    "F2/F3 nonempty write with completeFileProtection and createFile with complete protection attributes each returned complete/complete, bytes match and backup exclusion readback. These are observed metadata, not lock enforcement or proof that all iOS devices behave identically.",
+    "F2-style exclusive write with non-sensitive seed is a candidate; require both regular-file readbacks, backup readback and exact streamed bytes after closing descriptors. Directory is type and backup boundary only; never claim complete directory protection."
+  ],
+  "physicalQualification": false,
+  "lockEnforcementVerified": false,
+  "shareVerified": false,
+  "processRelaunchVerified": false,
+  "shippingCacheCompiled": false,
+  "releaseReady": false,
+  "realProviderCalls": 0,
+  "nextCandidate": {
+    "sourceFileSha256": "333a7bae45eaa88fbddfa68d0e9d6f0f6bc2fa889f748d0b666aa51d314f04fd",
+    "harnessSha256": "7097a543fd86cf6c90fefbd3697de2e7673cffe3c9d1344ceea62d2dce0036fe",
+    "macCheckSha256": "6e861de451366901e6fa0ec8f59d492306b41dcc4c3ee5e9f17c89f09a30ff7a",
+    "pythonTestsPassed": 57,
+    "unsignedNativeQualification": "not yet run",
+    "scope": "isolated generated-audio candidate only; actual shipping cache and prior fixtures byte-preserved; no lock, share, relaunch or integrated app PASS until physical evidence; signing requires new explicit approval"
+  }
+}
