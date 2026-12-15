@@ -1,0 +1,29 @@
+name: A17 isolated directory metadata matrix unsigned native compilation
+on:
+  push:
+    branches: [codex/a17-fixture-directory-matrix]
+    paths:
+      - '.github/workflows/a17-fixture-directory-matrix.yml'
+      - 'tests/audio-protection-hardware/*Matrix*'
+      - 'tests/audio-protection-hardware/*matrix*'
+permissions:
+  contents: read
+concurrency:
+  group: a17-fixture-directory-matrix
+  cancel-in-progress: false
+jobs:
+  unsigned-matrix:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify classification and compile isolated unsigned matrix
+        run: bash tests/audio-protection-hardware/matrix-package-check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fixture-directory-matrix-${{ github.run_id }}
+          path: out/fixture-directory-matrix/package-receipt.json
+          if-no-files-found: error
+          retention-days: 7
