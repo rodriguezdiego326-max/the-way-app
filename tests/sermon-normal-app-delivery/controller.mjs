@@ -98,6 +98,10 @@ async function main() {
     env.GITHUB_REF === `refs/heads/${control}` && env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_RUN_ATTEMPT === '1', 'wrong_controller_context');
   const source = readFileSync('tests/sermon-normal-app-delivery/reviewed-signing-commit.txt', 'utf8').trim();
   require(/^[0-9a-f]{40}$/.test(source), 'invalid_reviewed_source');
+  const pin = JSON.parse(readFileSync('tests/sermon-normal-app-delivery/native-qualification.json', 'utf8'));
+  const proof = JSON.parse(readFileSync(`${directory}/qualification.json`, 'utf8'));
+  require(proof.status === 'EXACT_UNSIGNED_NORMAL_RECOVERY_VERIFIED' && proof.sourceCommit === pin.sourceCommit &&
+    proof.runId === pin.runId && /^[a-f0-9]{64}$/.test(proof.artifactZipSha256), 'missing_exact_qualification');
   const api = createAPI(source);
   const ownerApp = (await api('GET', `/api/v3/apps/${app}`)).data;
   require(ownerApp?.id === app && ownerApp.team_id === team && ownerApp.archived === false &&

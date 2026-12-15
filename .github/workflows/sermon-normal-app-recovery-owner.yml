@@ -7,13 +7,14 @@ on:
       - 'tests/sermon-normal-app-delivery/reviewed-signing-commit.txt'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: solapath-normal-app-recovery-owner
   cancel-in-progress: false
 jobs:
   deliver:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 105
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -23,6 +24,11 @@ jobs:
           node-version: '24.24.0'
       - name: Check owner scope and receipt verification offline
         run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-delivery/*.test.mjs
+      - name: Verify exact pre-existing macOS qualification run and receipt
+        timeout-minutes: 30
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/sermon-normal-app-delivery/await-qualification.sh
       - name: Track a single reviewed Codemagic build for the existing Staging owner
         env:
           CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
