@@ -1,0 +1,43 @@
+#!/bin/bash
+set -euo pipefail
+[[ "$#" == 0 && "${GITHUB_REF:-}" == refs/heads/codex/a17-integrated-physical-fixture && "${GITHUB_ACTIONS:-}" == true && -z "${CM_BUILD_DIR:-}" && -z "${EXPECTED_BUILD_NUMBER:-}" ]]
+DEVELOPER_DIR=$(python3 -B tests/sermon-app-native/verify.py xcode)
+export DEVELOPER_DIR
+# Existing generator prepares isolated unsigned inputs only; no strict signer.
+python3 -B tests/sermon-screen-device/package.py simulator
+node tests/sermon-integrated-physical/prepare.mjs
+python3 -B tests/sermon-integrated-physical/package.py rewrite
+xcodebuild -version
+xcrun --sdk iphoneos --show-sdk-version
+xcrun --sdk iphonesimulator --show-sdk-version
+base="$RUNNER_TEMP/IntegratedPhysicalDerived"
+xcodebuild -quiet -project out/recorder-ios/ios/App/App.xcodeproj -scheme App -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath "$base/device" \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build
+python3 -B tests/sermon-integrated-physical/package.py verify "$base/device/Build/Products/Release-iphoneos/App.app" iphoneos
+device=$(xcrun simctl list devices available --json | python3 -B tests/recorder-ios/cloud/select-device.py)
+xcodebuild -quiet -project out/recorder-ios/ios/App/App.xcodeproj -scheme App -configuration Release \
+  -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$base/simulator" \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build
+app="$base/simulator/Build/Products/Release-iphonesimulator/App.app"
+python3 -B tests/sermon-integrated-physical/package.py verify "$app" iphonesimulator
+bundle=org.solapath.fixture.audioprotection
+xcrun simctl bootstatus "$device" -b
+xcrun simctl install "$device" "$app"
+data=$(xcrun simctl get_app_container "$device" "$bundle" data)
+prefix=$(git rev-parse HEAD | cut -c1-12)
+negative="$data/Documents/PhysicalSimulatorBlocked-$prefix.json"
+test ! -e "$negative"
+test ! -e "$data/Documents/PhysicalEvidence-$prefix"
+xcrun simctl launch "$device" "$bundle"
+for ((i=0;i<90;i++)); do [[ ! -f "$negative" ]] || break; sleep 1; done
+test -f "$negative"
+cp "$negative" out/recorder-ios/physical-simulator-blocked.json
+xcrun simctl terminate "$device" "$bundle"
+test ! -e "$data/Documents/PhysicalEvidence-$prefix"
+test ! -e "$data/Documents/ScreenCheckEvidence"
+python3 -B - <<'PYTHON'
+import json,os
+r=json.load(open('out/recorder-ios/physical-simulator-blocked.json'));print(json.dumps(r))
+assert r==dict(sourceCommit=os.environ['GITHUB_SHA'],buildNumber=6,simulator=True,status='ALL_PHYSICAL_PHASES_REJECTED',physicalQualified=False,signingEligible=False,releaseReady=False),r
+PYTHON
