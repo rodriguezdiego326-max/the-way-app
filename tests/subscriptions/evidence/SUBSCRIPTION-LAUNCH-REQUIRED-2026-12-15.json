@@ -72,7 +72,11 @@
     "commercialPrerequisitesActive": true,
     "ownerReportedSandboxEnvironment": "PASS",
     "existingSandboxServiceReadOnlyReviewed": true,
-    "ownerReportedRefresh": "No verified current or unfinished sandbox purchases found"
+    "ownerReportedRefresh": "No verified current or unfinished sandbox purchases found",
+    "newStoreKitPurchaseDefinition": "Independently verified new transaction, not merely an owner-reported success screen.",
+    "ownerReportedPurchase": "Apple transaction verified by the server. Access is unchanged.",
+    "purchaseVerificationStatus": "UNRECONCILED_EXPECTED_LEDGER_EMPTY",
+    "existingSignedBuild281BackendVerified": true
   },
   "scopeDecisions": {
     "checklist": "tests/subscriptions/SUBSCRIPTION-LAUNCH-CHECKLIST.md",
@@ -83,16 +87,16 @@
     "retentionPoliciesApproved": false,
     "releaseReady": false,
     "physicalPhonePassClaimed": true,
-    "phoneTestReady": true,
+    "phoneTestReady": false,
     "newProviderCalls": 0,
     "providerCapUsd": 1,
     "productionChanged": false,
     "newSignedBuilds": 0,
     "appleUploads": 0,
-    "phoneTestScope": "existing_original_281_one_standard_owner_sandbox_sample_purchase",
+    "phoneTestScope": "clarify current app/build and Transaction record text; no additional purchase or restore",
     "checkoutCandidateReady": false,
     "physicalPhonePassScope": "owner-reported Apple sandbox environment verification on original Build 281 only",
-    "checkoutCandidateNote": "Original Build 281 standard owner-only sandbox sample path is ready after owner-confirmed Sandbox and no unfinished transaction; final paid-access integration remains unqualified."
+    "checkoutCandidateNote": "The owner reports sandbox purchase success, but the expected ledger remains empty under its owner/bypass-RLS role. Existing signed Build 281 points to that project. Reconcile before restore or a new purchase; final paid-access integration is unqualified."
   },
   "logs": {
     "releaseOffline": {

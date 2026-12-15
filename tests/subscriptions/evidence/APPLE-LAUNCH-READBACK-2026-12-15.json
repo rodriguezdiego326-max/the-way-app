@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "reviewDateCentral": "2026-12-15",
-  "method": "authenticated read-only browser UI; credentials handled by secure browserAuth",
+  "method": "authenticated read-only browser, signed-package inspection, read-only backend queries, and separately labeled owner-reported iPhone results",
   "externalMutations": 0,
   "feedback": {
     "id": "FB25926960",
@@ -148,13 +148,18 @@
     },
     "ownerExactReply": "Apple sandbox verified",
     "physicalScope": "AppTransaction sandbox verification only; not purchase, restore or paid access",
-    "nextRequestedPhoneAction": "One standard Personal Plus monthly sandbox sample purchase; require Apple Sandbox test sheet; no repeat on error",
+    "nextRequestedPhoneAction": "Report exact tested app name and version/build plus Transaction record text; do not purchase again or restore until reconciled",
     "standardSandboxPathAvailableWithoutFlagChange": true,
     "compileFlagsScope": "internalCheckoutCompiled guards AppTransaction-bypass diagnostic only; productionCheckoutCompiled guards production checkout. Standard owner sandbox purchase independently requires verified sandbox AppTransaction and verified account-bound sandbox result.",
     "refreshResult": "owner_reported_no_current_or_unfinished_sandbox_purchases",
     "ownerRefreshExactReply": "No verified current or unfinished sandbox purchases found",
-    "purchaseResult": "awaiting_owner",
-    "sampleCheckoutReady": true
+    "purchaseResult": "owner_reported_success_server_record_unreconciled",
+    "sampleCheckoutReady": false,
+    "ownerPurchaseExactReply": "Apple transaction verified by the server. Access is unchanged.",
+    "purchasePassIndependentlyConfirmed": false,
+    "repeatPurchaseRequested": false,
+    "restoreRequested": false,
+    "installedBuildConfirmationPending": true
   },
   "remainingActions": [
     "Genuine sandbox purchase/restore/lifecycle and account isolation evidence",
@@ -165,7 +170,7 @@
   ],
   "productionActivated": false,
   "publicSubmission": false,
-  "purchaseStarted": false,
+  "purchaseStarted": true,
   "releaseReady": false,
   "sandboxServiceReadOnlyPreflight": {
     "projectRef": "tmdozaxdvammarxsxjai",
@@ -202,5 +207,55 @@
       "failures": 0,
       "network": "mocked_only"
     }
+  },
+  "purchaseStartedEvidence": "Owner reported the result after the one requested sandbox attempt; transaction persistence is not independently confirmed.",
+  "purchaseMismatch": {
+    "status": "UNRECONCILED_AWAITING_PHONE_IDENTITY_AND_RECORD_TEXT",
+    "expectedProjectRef": "tmdozaxdvammarxsxjai",
+    "expectedLedger": "private.apple_sandbox_transactions",
+    "rowsAfterOwnerSuccessReport": 0,
+    "rlsCouldHideRowsFromInspection": false,
+    "queryRole": "postgres",
+    "queryRoleBypassesRls": true,
+    "ledgerOwner": "postgres",
+    "ledgerForcedRls": false,
+    "projectCriticalChecks": {
+      "security": "complete_no_issues",
+      "performance": "complete_no_issues",
+      "health": "complete_no_issues"
+    },
+    "requestLogWindow": {
+      "startUtc": "2026-12-15T20:05:00Z",
+      "endUtc": "2026-12-15T20:26:00Z",
+      "appleSandboxEndpointRequestsObserved": 0,
+      "getAppAdminRolePost200Count": 14,
+      "authTokenPost200Count": 1,
+      "limitations": "Only this fixed window and available project logs were inspected. Missing logs alone do not establish whether a purchase occurred."
+    },
+    "stagingLedgerObservation": "private.apple_sandbox_transactions relation does not exist in axlfbhiedcrefyffmfvs; not a zero-row result",
+    "rootCause": "not_established",
+    "backendOrConfigurationChanges": false,
+    "rawSignedTransactionOrCredentialsRetained": false
+  },
+  "existingSignedPackageInspection": {
+    "codemagicBuildId": "6b1a05b93bf0ed57602021e7",
+    "sourceCommit": "9f02905aa6150486e2f3b1a9fa34a1abca7763d6",
+    "sourceUrl": "https://codemagic.io/app/6a873baf8b77c8db0eea5054/build/6b1a05b93bf0ed57602021e7",
+    "retrievedExistingArtifactOnly": true,
+    "rebuilt": false,
+    "ipaSha256": "ead95741a276ca61f9eb1db131ee1ca02689de80f77d78fc4b98c4fe0c425128",
+    "sizeBytes": 18350683,
+    "bundleId": "com.rfgforge.solapath",
+    "version": "0.3.1",
+    "buildNumber": 281,
+    "embeddedSupabaseHosts": [
+      "https://tmdozaxdvammarxsxjai.supabase.co"
+    ],
+    "sandboxClientAsset": "Payload/App.app/public/assets/index-DigLAy8E.js",
+    "sandboxClientAssetSha256": "c0f407d4c27f3916767ab944f1e00219cb4ac8919ffa4ca26770e6bda0668419",
+    "sandboxEndpointAndPersistenceMarkersPresent": true,
+    "ownerReportedInstalledPackageNotIndependentlyInspected": true,
+    "credentialValuesExcluded": true,
+    "downloadCleanup": "Deletion of the temporary read-only browser-download mount was unavailable (EROFS); no package was published or copied to the repository or Library."
   }
 }
