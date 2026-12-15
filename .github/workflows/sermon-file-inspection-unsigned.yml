@@ -1,0 +1,46 @@
+name: SOLAPATH unsigned file inspection qualification
+on:
+  push:
+    branches: [codex/a17-normal-app-file-inspection-github]
+    paths:
+      - '.github/workflows/sermon-file-inspection-unsigned.yml'
+permissions:
+  contents: read
+concurrency:
+  group: solapath-unsigned-file-inspection
+  cancel-in-progress: false
+jobs:
+  native:
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '869d3040e7eaa9d83238f335e703bd3a37ecd06a'
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify reviewed source and offline application contracts
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(git rev-parse HEAD)" = 869d3040e7eaa9d83238f335e703bd3a37ecd06a
+          bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs tests/sermon-normal-app-device/app-navigation.test.mjs tests/subscriptions/transcription-cleanup/capture-recovery.test.mjs
+      - name: Verify unsigned iPhone compilation and two-process simulator recovery
+        run: bash tests/sermon-normal-app-device/check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: solapath-unsigned-file-inspection-${{ github.run_id }}
+          path: |
+            out/recorder-ios/normal-recovery-simulator.json
+            out/recorder-ios/normal-recovery-manifest.json
+            out/recorder-ios/normal-recovery-diagnostics/**
+          if-no-files-found: warn
+          retention-days: 7
