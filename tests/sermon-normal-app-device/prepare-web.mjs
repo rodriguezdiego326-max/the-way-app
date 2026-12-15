@@ -25,6 +25,8 @@ const diagnostics = `(() => {
   }, true);
   addEventListener('unhandledrejection', () => note('unhandled-rejection'));
   note('html-start');
+  setTimeout(() => note('js-timer-fired'), 1000);
+  requestAnimationFrame(() => note('js-frame-fired'));
 })();`;
 const diagnosticHash = createHash('sha256').update(diagnostics).digest('base64');
 

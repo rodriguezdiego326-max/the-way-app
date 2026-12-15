@@ -40,6 +40,8 @@ xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 report="$container/Documents"
+diagnostics=out/recorder-ios/normal-recovery-diagnostics
+mkdir -p "$diagnostics"
 for stage in ready passed stopped; do test ! -e "$report/recovery-$stage.json"; done
 wait_for_stage() {
   for ((i=0; i<200; i++)); do
@@ -66,20 +68,36 @@ import json, sys
 from pathlib import Path
 folder = Path(sys.argv[1])
 stages = ('local-navigation', 'navigation-blocked', 'html-start', 'script-blocked',
+          'js-timer-fired', 'js-frame-fired',
           'module-load-error', 'entry-start', 'native-audio-started', 'native-audio-ready',
           'storage-ready', 'app-import-start', 'app-import-ready', 'initialization-error',
           'rehearsal-start', 'open-explore', 'open-church', 'open-assistant',
           'open-recording', 'open-transcript', 'transcript-visible', 'adopt-recording',
           'adoption-verified', 'runtime-error', 'unhandled-rejection',
           'native-app-active', 'native-app-inactive', 'webview-unavailable',
+          'native-webview-attached', 'native-webview-detached', 'native-webview-visible',
+          'native-webview-hidden', 'native-webview-sized', 'native-webview-empty',
           'snapshot-requested', 'snapshot-evaluation-failed', 'snapshot-visible',
           'snapshot-hidden', 'snapshot-root-mounted', 'snapshot-root-empty',
           'snapshot-explore', 'snapshot-church', 'snapshot-assistant', 'snapshot-splash',
           'snapshot-profile-error', 'snapshot-loading', 'snapshot-render-error',
           'report-ready-requested', 'report-passed-requested', 'report-stopped-requested')
-print(json.dumps({'status': 'NORMAL_RECOVERY_SIMULATOR_STARTUP',
-                  'stages': [stage for stage in stages if (folder / f'recovery-note-{stage}').is_file()]}))
+result = {'status': 'NORMAL_RECOVERY_SIMULATOR_STARTUP',
+          'stages': [stage for stage in stages if (folder / f'recovery-note-{stage}').is_file()]}
+print(json.dumps(result))
+Path('out/recorder-ios/normal-recovery-diagnostics/startup.json').write_text(json.dumps(result, indent=2) + '\n')
 PY
+  # This is an isolated simulator containing only the generated offline fixture.
+  # No screenshot or process sample from a physical phone is collected.
+  xcrun simctl io "$device" screenshot "$diagnostics/simulator.png" >/dev/null 2>&1 || true
+  for stage in ready passed stopped; do
+    if [[ -f "$report/recovery-$stage.json" ]]; then cp "$report/recovery-$stage.json" "$diagnostics/"; fi
+  done
+  ps -Ao pid,ppid,%cpu,rss,comm | awk '/WebKit.WebContent/ && !/awk/' > "$diagnostics/web-processes.txt"
+  while read -r web_pid _; do
+    [[ "$web_pid" =~ ^[0-9]+$ ]] || continue
+    sample "$web_pid" 1 -file "$diagnostics/web-sample-$web_pid.txt" >/dev/null 2>&1 || true
+  done < "$diagnostics/web-processes.txt"
 }
 first_launch=$(xcrun simctl launch "$device" "$bundle")
 first_pid=${first_launch##*: }

@@ -55,6 +55,7 @@ extension SermonRecorderPlugin {
                     #if targetEnvironment(simulator)
                     guard let stage = call.getString("stage"), [
                         "html-start", "script-blocked", "module-load-error", "entry-start",
+                        "js-timer-fired", "js-frame-fired",
                         "storage-ready", "app-import-start", "app-import-ready", "initialization-error",
                         "rehearsal-start", "open-explore", "open-church", "open-assistant", "open-recording",
                         "open-transcript", "transcript-visible", "adopt-recording", "adoption-verified",
@@ -139,6 +140,9 @@ public final class RecoverySharePlugin: CAPPlugin, CAPBridgedPlugin {
             try? RecoveryFixture.note("webview-unavailable")
             return
         }
+        try? RecoveryFixture.note(webView.window == nil ? "native-webview-detached" : "native-webview-attached")
+        try? RecoveryFixture.note(webView.isHidden ? "native-webview-hidden" : "native-webview-visible")
+        try? RecoveryFixture.note(webView.bounds.isEmpty ? "native-webview-empty" : "native-webview-sized")
         try? RecoveryFixture.note("snapshot-requested")
         // Retain fixed UI markers only. Never copy rendered text or a screenshot.
         let script = """

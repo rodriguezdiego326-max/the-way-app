@@ -911,29 +911,39 @@ workflows:
     artifacts:
       - out/normal-app-delivery/*.json
 
-  solapath-normal-recovery-simulator-diagnostics:
-    name: SOLAPATH — Unsigned normal app recovery diagnostics
+  solapath-normal-recovery-bootstrap:
+    name: SOLAPATH — Unsigned recovery WebView qualification
     instance_type: mac_mini_m2
-    max_build_duration: 20
+    max_build_duration: 25
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed source
+        type: string
+        default: ''
     environment:
       xcode: "26.3"
       node: "24"
+      vars:
+        NORMAL_RECOVERY_COMMIT: ${{ inputs.reviewed_commit }}
     scripts:
-      - name: Compile and diagnose the generated app without signing
+      - name: Qualify the isolated recovery app and capture a stalled WebView
         script: |
           set -euo pipefail
           set +x
-          test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-diagnostics
+          test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-fix
           test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
           test "${CM_COMMIT:-}" = "$(git rev-parse HEAD)"
-          test "$(git rev-parse HEAD^)" = b4056e7638e2bc5224f8468ac9cb5cdc24fe9595
+          test "$NORMAL_RECOVERY_COMMIT" = "$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD^)" = 423f411c0e1e76551408db6ddb211be897501e79
           git diff --exit-code HEAD^ HEAD -- src ios plugins package.json package-lock.json tests/sermon-normal-app-delivery
           bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
           npm ci --ignore-scripts --no-audit --no-fund
-          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs tests/sermon-normal-app-device/app-navigation.test.mjs
           RUNNER_TEMP="$(mktemp -d)"
           export RUNNER_TEMP
           trap 'rm -rf "$RUNNER_TEMP"' EXIT
           bash tests/sermon-normal-app-device/check.sh
     artifacts:
       - out/recorder-ios/normal-recovery-simulator.json
+      - out/recorder-ios/normal-recovery-manifest.json
+      - out/recorder-ios/normal-recovery-diagnostics/**
