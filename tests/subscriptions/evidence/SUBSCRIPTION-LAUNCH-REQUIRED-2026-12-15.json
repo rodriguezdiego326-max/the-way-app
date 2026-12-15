@@ -139,5 +139,20 @@
       "sha256": "4b7a9367608200d485602eee76798989b0db5c0e98ef3ab7ea2f7a98523a7636",
       "bytes": 1119
     }
+  },
+  "recovery": {
+    "preflight": "tests/subscriptions/evidence/STAGING-RECOVERY-PREFLIGHT-2026-12-15.json",
+    "completedBackupsObserved": 5,
+    "latestBackupUtc": "2026-12-15T06:08:49Z",
+    "existingDevelopmentBranches": 0,
+    "restorePerformed": false,
+    "storageRecoveryVerified": false,
+    "billingEnabled": false,
+    "readyOrExpiredLeaseJobs": 0,
+    "notificationReviewRows": 6,
+    "refreshReviewRows": 3,
+    "reviewRowsConsistentWithRetainedSyntheticFixture": true,
+    "newPaidProjectCreated": false,
+    "targetSelectionPending": true
   }
 }

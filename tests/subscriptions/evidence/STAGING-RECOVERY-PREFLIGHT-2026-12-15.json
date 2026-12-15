@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "reviewDateCentral": "2026-12-15",
+  "projectRef": "axlfbhiedcrefyffmfvs",
+  "projectName": "SOLAPATH Staging V2",
+  "scope": "read_only_recovery_preparation_not_restoration",
+  "status": "BACKUPS_AVAILABLE_RESTORE_DESTINATION_UNRESOLVED",
+  "method": "Authenticated Supabase dashboard backup readback, connector branch inventory and aggregate read-only SQL",
+  "databaseVersion": "17.12",
+  "scheduledPhysicalBackups": [
+    {
+      "completedAtUtc": "2026-12-15T06:08:49Z",
+      "state": "COMPLETED"
+    },
+    {
+      "completedAtUtc": "2026-12-14T06:08:54Z",
+      "state": "COMPLETED"
+    },
+    {
+      "completedAtUtc": "2026-12-13T06:08:51Z",
+      "state": "COMPLETED"
+    },
+    {
+      "completedAtUtc": "2026-12-12T06:08:50Z",
+      "state": "COMPLETED"
+    },
+    {
+      "completedAtUtc": "2026-12-11T22:16:55Z",
+      "state": "COMPLETED"
+    }
+  ],
+  "backupDashboard": "https://supabase.com/dashboard/project/axlfbhiedcrefyffmfvs/database/backups/restore-to-new-project",
+  "existingDevelopmentBranches": 0,
+  "currentDatabaseInventory": {
+    "authUsers": 3,
+    "authSessions": 0,
+    "storageObjectMetadataRows": 0,
+    "migrationLedgerPresent": true,
+    "cronJobsTablePresent": false,
+    "httpRequestQueueTablePresent": false,
+    "installedExtensions": [
+      {
+        "name": "pg_stat_statements",
+        "version": "1.11"
+      },
+      {
+        "name": "pgcrypto",
+        "version": "1.3"
+      },
+      {
+        "name": "plpgsql",
+        "version": "1.0"
+      },
+      {
+        "name": "supabase_vault",
+        "version": "0.3.2"
+      },
+      {
+        "name": "uuid-ossp",
+        "version": "1.1"
+      }
+    ],
+    "snapshotTimeStateIndependentlyInspected": false,
+    "storageBytesIndependentlyListed": false
+  },
+  "operationsHealth": {
+    "queryPath": "tests/subscriptions/release-host/operations-health.sql",
+    "querySha256": "2ce8010794f0f4f99f4d90ada3ec3ab1023087031e60369d69cf41cab05380a4",
+    "billing_enabled": false,
+    "notification_ready": 0,
+    "notification_expired_leases": 0,
+    "notification_quarantine": 6,
+    "refresh_ready": 0,
+    "refresh_expired_leases": 0,
+    "refresh_review": 3,
+    "stale_active_lineages": 0,
+    "allCountersZero": false
+  },
+  "reviewEntryClassification": {
+    "priorFixtureSource": "tests/subscriptions/staging-export/billing/hosted-model.mjs",
+    "installationReceipt": "tests/subscriptions/evidence/A17-BILLING-INSTALLATION-2026-12-12.json",
+    "fixtureName": "a17-billing-expired-history-v5",
+    "matchingAggregateShape": true,
+    "exactAllRowFingerprintMatchFreshlyExecuted": false,
+    "observationRows": 3,
+    "eligibleObservationRows": 0,
+    "observationLatestExpiryUtc": "2026-01-02T00:00:00Z",
+    "notificationRows": 7,
+    "productionCompletedExpiredNotifications": 5,
+    "productionReviewExpiredNotifications": 1,
+    "sandboxCompletedExpiredNotifications": 1,
+    "notificationReviewReasons": {
+      "review": 5,
+      "unbound": 1
+    },
+    "refreshReviewRows": 3,
+    "allReviewAndNotificationDatesUtc": "2026-01-01T00:00:00Z",
+    "allRefreshAndNotificationAttemptsZero": true,
+    "allRefreshAndNotificationLeaseFieldsNull": true,
+    "interpretation": "Counts, states and timestamps agree with retained inactive synthetic export history. These are not new genuine Apple purchases or evidence of active customer queue processing. No rows were cleared to obtain a green counter."
+  },
+  "restoreConstraints": {
+    "restorePerformed": false,
+    "restoreIntegrityVerified": false,
+    "recoveryTimeMeasured": false,
+    "storageRecoveryVerified": false,
+    "databaseBackupsIncludeStorageObjects": false,
+    "physicalSnapshotDirectDownloadAvailable": false,
+    "inPlaceRestoreWouldReplaceCurrentState": true,
+    "newProjectCloneWouldAddCosts": true,
+    "newPaidDestinationApproved": false,
+    "nextAction": "Select a reviewed isolated restore destination within existing authorization; if a new paid project is needed, obtain its concrete cost approval before creation. Preserve the current staging project. Restore qualification must verify exact backup/schema identity, preserved ownership and revoked/expired outcomes, private grants, disabled execution controls, storage scope, recovery time and cleanup.",
+    "localReplayDoesNotQualifyProviderRestore": true
+  },
+  "references": [
+    "https://supabase.com/docs/guides/platform/backups",
+    "https://supabase.com/docs/guides/platform/clone-project",
+    "https://supabase.com/kb/troubleshooting/download-logical-backups",
+    "tests/subscriptions/HOSTED-STAGING-QUALIFICATION.md"
+  ],
+  "databaseMutations": 0,
+  "projectsCreated": 0,
+  "paidServicesPurchased": false,
+  "productionChanged": false,
+  "releaseReady": false,
+  "aiProviderCalls": 0
+}
