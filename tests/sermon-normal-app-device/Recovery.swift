@@ -81,7 +81,7 @@ public final class RecoveryBlockedHTTP: CAPPlugin, CAPBridgedPlugin {
 public final class RecoverySharePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "RecoverySharePlugin"
     public let jsName = "Share"
-    public let pluginMethods = [CAPPluginMethod(name: "canShare", returnType: CAPPluginReturnPromise),
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "canShare", returnType: CAPPluginReturnPromise),
                                 CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)]
 
     public override func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {

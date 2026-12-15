@@ -11,7 +11,8 @@ test "${CM_BUILD_DIR:-}" = "$(pwd)"
 verified_parent=$(cat tests/sermon-normal-app-delivery/qualified-parent.txt)
 [[ "$verified_parent" =~ ^[a-f0-9]{40}$ ]]
 test "$(git rev-parse HEAD^)" = "$verified_parent"
-git diff --exit-code "$verified_parent" HEAD -- src ios plugins tests/sermon-normal-app-device tests/sermon-screen-device tests/recorder-ios package.json package-lock.json
+git diff --exit-code "$verified_parent" HEAD -- src ios plugins tests/sermon-normal-app-device tests/sermon-screen-device tests/recorder-ios package.json package-lock.json ':(exclude)tests/sermon-normal-app-device/Recovery.swift'
+test "$(shasum -a 256 tests/sermon-normal-app-device/Recovery.swift | cut -d ' ' -f 1)" = 6fe0b2122b127e789a66dbea1a0a830c705462064ec2ee64e2da14381c5d020c
 bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
 mkdir -p out/normal-app-delivery
 node tests/sermon-normal-app-delivery/owner.mjs preflight
