@@ -1,6 +1,7 @@
 // Phase 10 — Production Hardening Engine
 // Feature flags, beta feedback, AI usage tracking, system health, data export, account deletion
 
+import { withSermonAccountErasure, SermonAccountErasureError } from '@/lib/sermonAccountErasure';
 import { clearClosedRecovery } from '@/lib/transcriptionRecoveryJournal';
 import { clearClosedAccountCleanup } from '@/lib/transcriptionCleanupQueue';
 import { supabase } from '@/lib/supabase';
@@ -192,7 +193,7 @@ export { exportUserData } from '@/lib/dataExport';
 // ACCOUNT DELETION
 // ============================================================
 
-export type DeleteAccountFailureStep = 'session' | 'data' | 'auth' | 'unknown';
+export type DeleteAccountFailureStep = 'session' | 'device' | 'data' | 'auth' | 'unknown';
 
 export type DeleteAccountResult =
   | { ok: true }
@@ -235,16 +236,20 @@ export async function deleteAccount(expectedUserId: string): Promise<DeleteAccou
     if (current.error || current.data.session?.user.id !== expectedUserId ||
         current.data.session.access_token !== token) return sessionFailure;
 
-    const reply = await supabase.functions.invoke('delete-account', {
-      body: { appVersion },
-      headers: { Authorization: `Bearer ${token}` },
+    return await withSermonAccountErasure(expectedUserId, token, async (): Promise<DeleteAccountResult> => {
+      // The coordinator has just revalidated the exact original session.
+      const reply = await supabase.functions.invoke('delete-account', {
+        body: { appVersion },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (reply.error || reply.data?.ok !== true) {
+        return { ok: false, step: reply.error ? await readDeleteFailureStep(reply.error) : 'unknown' };
+      }
+      clearAllUserDrafts(expectedUserId);
+      return { ok: true };
     });
-    if (reply.error || reply.data?.ok !== true) {
-      return { ok: false, step: reply.error ? await readDeleteFailureStep(reply.error) : 'unknown' };
-    }
-    clearAllUserDrafts(expectedUserId);
-    return { ok: true };
-  } catch {
+  } catch (error) {
+    if (error instanceof SermonAccountErasureError) return { ok: false, step: 'device' };
     // A dropped response cannot prove whether either server step committed.
     return { ok: false, step: 'unknown' };
   }

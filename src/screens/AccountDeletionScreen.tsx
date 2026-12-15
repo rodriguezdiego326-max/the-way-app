@@ -33,6 +33,8 @@ export default function AccountDeletionScreen({ userId, accountEmail, language, 
   const messages: Record<DeleteAccountFailureStep, string> = {
     session: text('We could not verify this account. Check your sign-in and try again.',
       'No pudimos verificar esta cuenta. Revisa tu sesión e inténtalo de nuevo.'),
+    device: text('We could not finish removing your recordings from this device. Finish any active recording or sharing, sign in to the same account, and confirm again. Your server account was not deleted by this attempt.',
+      'No pudimos terminar de eliminar tus grabaciones de este dispositivo. Finaliza cualquier grabación o envío activo, inicia sesión en la misma cuenta y vuelve a confirmar. Este intento no eliminó tu cuenta del servidor.'),
     data: text('We could not finish removing your data. Please try again.',
       'No pudimos terminar de eliminar tus datos. Inténtalo de nuevo.'),
     auth: text('Your profile was removed. Confirm again to finish deleting your sign-in. If you reopen the app, choose Account options on the first setup screen.',
@@ -101,6 +103,10 @@ export default function AccountDeletionScreen({ userId, accountEmail, language, 
                   <li key={item} className="text-ivory-500 text-xs flex items-start gap-2"><span className="text-error mt-0.5">•</span> {item}</li>
                 ))}
               </ul>
+              <p className="text-ivory-400 text-xs leading-relaxed mb-4">{text(
+                'Your recordings, saved transcripts, insights and known interrupted recordings on this device will be removed before the server account is deleted. If cleanup is interrupted, confirm again using the same account. Other devices, external copies and files whose ownership cannot be verified are not covered.',
+                'Tus grabaciones, transcripciones guardadas, notas de análisis y grabaciones interrumpidas identificadas en este dispositivo se eliminarán antes de borrar la cuenta del servidor. Si la limpieza se interrumpe, vuelve a confirmar con la misma cuenta. No incluye otros dispositivos, copias externas ni archivos cuya propiedad no pueda verificarse.'
+              )}</p>
               <div className="premium-card p-3 mb-4 bg-ink-800/30">
                 <p className="text-ivory-500 text-xs leading-relaxed">{text("A minimal deletion audit record is retained. If you have made purchases, limited billing records may also need to be retained for applicable legal, fraud prevention or dispute purposes. See our privacy policy.", "Se conserva un registro mínimo de auditoría de la eliminación. Si has realizado compras, también puede ser necesario conservar registros limitados de facturación por motivos legales, de prevención de fraude o de resolución de disputas. Consulta nuestra política de privacidad.")}</p>
               </div>

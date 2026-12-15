@@ -1,0 +1,42 @@
+{
+  "sourceCommit": "cf078dc5f22aa7a6e374ec248e5d3f462752cb26",
+  "tree": "44eb3d7d43ed4671d11ad78c775acae87c6db674",
+  "dateCentral": "2026-12-14",
+  "offline": {
+    "runId": 49442081500,
+    "jobId": 152193796225,
+    "status": "success",
+    "authenticatedDecodedLog": true,
+    "tests": 1231,
+    "pass": 1231,
+    "fail": 0,
+    "screenRehearsal": 1,
+    "generatedOwnerLongAudioFixtures": 2,
+    "verifierTests": 11,
+    "dependencyVulnerabilities": 0,
+    "typecheck": true,
+    "lint": true,
+    "language": true,
+    "scriptureAssets": true,
+    "webBuild": true
+  },
+  "nativeCopyCleanup": {
+    "runId": 49442081451,
+    "jobId": 152193796125,
+    "status": "success",
+    "authenticatedDecodedLog": true,
+    "uploadRegistryAndCleanup": true,
+    "boundedOriginalAudioCopyAndIsolation": true,
+    "nativeTestLogMarker": "Original audio native export safety checks passed",
+    "unsignedSimulatorPluginCompile": true,
+    "buildLogMarker": "BUILD SUCCEEDED"
+  },
+  "screenRelaunch": {
+    "runId": 49442081463,
+    "jobId": 152193796285,
+    "statusAtObservation": "in_progress",
+    "preflight": "success",
+    "nativeReceiptNotYetVerified": true
+  },
+  "scope": "Offline synthetic fixtures, native Swift unit checks and unsigned plugin compile only. No physical OS share, live cloud, new signed build, real account or provider call."
+}

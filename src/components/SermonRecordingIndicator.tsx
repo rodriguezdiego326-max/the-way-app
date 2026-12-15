@@ -1,13 +1,15 @@
 import { useSermonRecording, OPEN_SERMON_RECORDER_EVENT } from '@/hooks/sermonRecordingContext';
+import { useLanguage } from '@/lib/i18n';
 import { formatDuration } from '@/lib/utils';
 
 export default function SermonRecordingIndicator() {
+  const { t } = useLanguage();
   const { recorder, recorderScreenOpen } = useSermonRecording();
   const { snapshot } = recorder;
   if (snapshot.state === 'idle' || recorderScreenOpen) return null;
 
-  const paused = snapshot.state === 'paused';
-  const label = paused ? (snapshot.interrupted ? 'Interrupted' : 'Paused') : 'Recording';
+  const paused = snapshot.state !== 'recording';
+  const label = snapshot.state === 'interrupted' ? t('Interrupted') : paused ? t('Paused') : t('Recording');
 
   return (
     <div className="fixed left-1/2 -translate-x-1/2 w-full max-w-md z-40 px-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] pointer-events-none">

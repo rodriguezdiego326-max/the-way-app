@@ -1,7 +1,7 @@
 name: Sermon simulator recovery-only qualification
 on:
   push:
-    branches: [codex/a17-recovery-only-simulator]
+    branches: [codex/a17-combined-recovery-qualification]
     paths:
       - 'tests/sermon-recovery-only/**'
       - '.github/workflows/sermon-recovery-only.yml'

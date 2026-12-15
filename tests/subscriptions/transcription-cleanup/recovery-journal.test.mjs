@@ -11,7 +11,7 @@ function fixture() {
  const journal={},calls=[];let complete=true,gate=null;
  vm.runInNewContext(compile('transcriptionRecoveryJournal'),{exports:journal});
  const api={};
- vm.runInNewContext(compile('transcriptionRecovery'),{exports:api,localStorage:storage,require:n=>n==='@/lib/transcriptionRecoveryJournal'?journal:{cancelTranscriptionJob:async j=>{calls.push(j);if(gate)await gate;return complete;}}});
+ vm.runInNewContext(compile('transcriptionRecovery'),{exports:api,localStorage:storage,require:n=>n==='@/lib/transcriptionRecoveryJournal'?journal:n==='@/lib/sermonRecordingStore'?{isSermonAccountErasureActive:()=>false}:{cancelTranscriptionJob:async j=>{calls.push(j);if(gate)await gate;return complete;}}});
  return{journal,api,storage,values,calls,complete:v=>complete=v,gate:v=>gate=v};
 }
 test('restart intent survives new reader, excludes other owner, rejects duplicate recordings and stores no payload',()=>{

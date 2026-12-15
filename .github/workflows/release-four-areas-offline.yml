@@ -2,7 +2,7 @@ name: Release areas offline checks
 on:
   workflow_dispatch:
   push:
-    branches: [codex/release-four-area-closure, codex/a17-billing-export-v5, codex/a17-community-export-v6, codex/a17-former-household-export-v7, codex/a17-communication-preference-export, codex/a17-draft-privacy, codex/a17-transcription-cleanup, codex/a17-email-history-export, codex/a17-v9-cleanup-integration, codex/a17-transcription-handoff, codex/a17-sermon-screen-handoff, codex/a17-completion-cleanup, codex/a17-sermon-flow-integration, codex/a17-sermon-screen-device, codex/a17-durable-recovery, codex/a17-integrated-protected-export]
+    branches: [codex/release-four-area-closure, codex/a17-billing-export-v5, codex/a17-community-export-v6, codex/a17-former-household-export-v7, codex/a17-communication-preference-export, codex/a17-draft-privacy, codex/a17-transcription-cleanup, codex/a17-email-history-export, codex/a17-v9-cleanup-integration, codex/a17-transcription-handoff, codex/a17-sermon-screen-handoff, codex/a17-completion-cleanup, codex/a17-sermon-flow-integration, codex/a17-sermon-screen-device, codex/a17-durable-recovery, codex/a17-integrated-protected-export, codex/a17-capture-recovery-integration, codex/a17-combined-recovery-qualification]
 permissions:
   contents: read
 concurrency:

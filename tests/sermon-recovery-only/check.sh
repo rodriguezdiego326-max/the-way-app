@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 number=339
-[[ "$#" == 0 && "${GITHUB_REF:-}" == refs/heads/codex/a17-recovery-only-simulator && "${GITHUB_ACTIONS:-}" == true && -z "${CM_BUILD_DIR:-}" && -z "${EXPECTED_BUILD_NUMBER:-}" ]]
+[[ "$#" == 0 && "${GITHUB_REF:-}" == refs/heads/codex/a17-combined-recovery-qualification && "${GITHUB_ACTIONS:-}" == true && -z "${CM_BUILD_DIR:-}" && -z "${EXPECTED_BUILD_NUMBER:-}" ]]
 DEVELOPER_DIR=$(python3 -B tests/sermon-app-native/verify.py xcode)
 export DEVELOPER_DIR
 python3 -B tests/sermon-screen-device/package.py simulator
@@ -62,8 +62,8 @@ seed=json.load(open('recovery-only-restart-ready.json'));proof=r['processRestart
 assert seed['sourceCommit']==r['sourceCommit'] and seed['buildNumber']==r['buildNumber']
 assert seed['pid']==int(sys.argv[2])==proof['firstPid'] and int(sys.argv[3])==proof['secondPid']
 assert seed['processNonce']==proof['firstProcess'] and proof['firstProcess']!=proof['secondProcess']
-assert all(proof[k] is True for k in ['ownerScoped','readableRecovered','unreadablePreserved','unboundPreserved','cacheSwept','transcriptionJournalSurvived','savedTranscriptPreserved','noRedispatch','deviceExportSnapshot','deletionJournalSurvived','exactDeletionRecovered','audioExportRefusedBeforeAndAfterRelaunch','rejectedExportAbsent']),proof
-assert all(proof[k] is False for k in ['audioExportCopyAndSweep','audioExportProtectionVerified','audioExportDualReadbackVerified','audioExportDirectoryProtectionClaimed']),proof
+assert all(proof[k] is True for k in ['ownerScoped','readableRecovered','unreadablePreserved','unboundPreserved','cacheSwept','transcriptionJournalSurvived','savedTranscriptPreserved','noRedispatch','deviceExportSnapshot','deletionJournalSurvived','exactDeletionRecovered','audioExportRefusedBeforeAndAfterRelaunch','rejectedExportAbsent','accountErasureJournalSurvived','accountErasureExact']),proof
+assert all(proof[k] is False for k in ['audioExportCopyAndSweep','audioExportProtectionVerified','audioExportDualReadbackVerified','audioExportDirectoryProtectionClaimed','audioExportDirectoryTypeAndExcluded']),proof
 assert r['actualIndexedDB'] is True and r['simulatedServices'] is True and r['simulatedUploadTransport'] is True, r
 assert len(r['passedCases'])==18 and len(set(r['passedCases']))==18 and r['realProviderCalls']==0 and r['nativeSplitting'] is True
 PYTHON

@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {bundle} from './bundle.mjs';
 const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
-assert.equal(process.env.GITHUB_REF,'refs/heads/codex/a17-recovery-only-simulator');
+assert.equal(process.env.GITHUB_REF,'refs/heads/codex/a17-combined-recovery-qualification');
 assert.equal(process.env.GITHUB_SHA,source);
 assert.equal(process.env.GITHUB_ACTIONS,'true');
 assert.ok(!process.env.CM_BUILD_DIR && !process.env.EXPECTED_BUILD_NUMBER);

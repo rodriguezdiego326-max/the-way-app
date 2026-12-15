@@ -1,3 +1,4 @@
+import { isSermonAccountErasureActive } from '@/lib/sermonRecordingStore';
 import { cancelTranscriptionJob, type TranscriptionJob } from '@/lib/sermonTranscription';
 import { forgetRecovery, listRecovery, pendingDispatch, rememberRecovery, setPendingDispatch, type RecoveryEntry } from '@/lib/transcriptionRecoveryJournal';
 
@@ -6,6 +7,7 @@ import { forgetRecovery, listRecovery, pendingDispatch, rememberRecovery, setPen
 const live = new Set<string>();
 const recovering = new Map<string, Promise<boolean>>();
 export function beginDurableJob(job: TranscriptionJob, owner: string) {
+  if (isSermonAccountErasureActive(owner)) throw new Error('Recording erasure pending');
   rememberRecovery(localStorage, owner, job.recordingId, job.jobId);
   live.add(job.jobId);
   job.ownerId = owner;

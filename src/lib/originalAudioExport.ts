@@ -6,6 +6,7 @@ import { readOwnedAudioExportBinding } from '@/lib/sermonRecordingStore';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_ORIGINAL_AUDIO_EXPORT_BYTES = 250 * 1024 * 1024;
 let busy = false;
+export function isOriginalAudioExportBusy(): boolean { return busy; }
 export class OriginalAudioExportError extends Error {
   constructor(readonly code: 'unavailable' | 'cleanup_failed') { super('original_audio_export_' + code); }
 }

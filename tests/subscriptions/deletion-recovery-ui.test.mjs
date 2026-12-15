@@ -25,6 +25,7 @@ const require = createRequire(import.meta.url);
 const api = globalThis.__deletionApi = {auth: {}, functions: {}};
 const mocks = {
   '@/lib/supabase': 'export const supabase=globalThis.__deletionApi',
+  '@/lib/sermonAccountErasure': 'export class SermonAccountErasureError extends Error{}; export async function withSermonAccountErasure(owner,token,close){if(globalThis.__deletionApi.failDevice)throw new SermonAccountErasureError();return close();}',
   '@/lib/i18n': "const setLanguage=()=>{}; export const useLanguage=()=>({language:'en',setLanguage}); export const LanguageProvider=({children})=>children;",
   '@/components/ErrorBoundary': 'export default ({children})=>children',
   '@/components/OfflineReadingBoundary': 'export default ({renderApp})=>renderApp(()=>{})',
@@ -72,6 +73,7 @@ const failure = step => ({error:{context:Response.json({step},{status:500})}});
 let state;
 beforeEach(() => {
   reloads = 0;
+  api.failDevice=false;
   localStorage.clear();
   state = {session:current, calls:[], signouts:[], saves:0, tableCalls:0, send:async()=>ok};
   api.from = () => {state.tableCalls++; throw Error('No profile write allowed');};
@@ -294,3 +296,14 @@ test('App routes a missing profile to recovery, resets a stale confirmation on a
     assert.equal(state.signouts.length,0);
   } finally {await act(async()=>root.unmount());}
 });
+
+test('device recording erasure failure explains local retry and never sends account closure',()=>mount(async()=>{
+  api.failDevice=true;
+  await confirm();
+  assert.match(host.textContent,/could not finish removing your recordings from this device/i);
+  assert.equal(state.calls.length,0);
+  api.failDevice=false;
+  await enter('DELETE');
+  await click('Delete My Account');
+  assert.equal(state.calls.length,1);
+}));
