@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "scope": "offline development integration; physical qualification pending",
+  "sourceCommit": "1f89e3adf75217284457ad133bacb4f52e45cd86",
+  "sourceTree": "4dfcf9426446218e15a47fb981a62fbbd6c44dab",
+  "parents": [
+    "486e63bad33dd9d3d2b774f401d7328f91e301ca",
+    "7848eecae3c0ee3af00fdc39608eba286cf8fac1"
+  ],
+  "offline": {
+    "tests": 1251,
+    "pass": 1251,
+    "fail": 0,
+    "skipped": 0,
+    "durationMs": 125278.95337
+  },
+  "targeted": {
+    "tests": 40,
+    "pass": 40,
+    "nativeAndAuthBoundaries": "synthetic"
+  },
+  "rehearsalCases": 18,
+  "generatedAudioFixtureLanguages": [
+    "en",
+    "es"
+  ],
+  "fixtureTests": 3,
+  "archiveVerifierTests": 11,
+  "typecheck": "PASS",
+  "language": "PASS",
+  "scriptureAssets": 134,
+  "webBuild": "PASS",
+  "lintErrors": 0,
+  "lintExistingWarnings": 7,
+  "webChunkWarning": true,
+  "regression": {
+    "test": "unverified native capture state cannot create a discard intent or remove original bytes",
+    "before": "FAIL: Missing expected rejection",
+    "after": "PASS",
+    "states": [
+      "unavailable",
+      "unexpected",
+      null
+    ],
+    "undefinedStateAlsoTested": true
+  },
+  "shippingCacheSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+  "separateHardwareFixture": {
+    "app": "SOLAPATH Protection Fixture",
+    "version": "1.0",
+    "build": "1",
+    "installed": false,
+    "evidence": "user reported Not installed yet in current continuation"
+  },
+  "physicalQualification": false,
+  "combinedNativeProcessRestartQualified": false,
+  "normalAppShareQualified": false,
+  "releaseReady": false,
+  "realProviderCalls": 0,
+  "signingOrUploadTriggered": false,
+  "logSha256": {
+    "build.log": "e3bc89c97655b9622cecb7a4bdb0698ee4acc168e8a2e1fd7b8bf66421bdcefe",
+    "fixtures.log": "d3f1c24031043e4cbe4c9a15e08073a37b4451ea741bac62794575e340fd4be7",
+    "language.log": "f5465625dc9e8fd0c9dbccf1e21b3499a10f62458a92f9f917f6fe114365987d",
+    "lint.log": "017b157b3f77a7a157d0be8c1214378052fa85e87cfc8f5aa7c2d8055e9de15b",
+    "offline.log": "4aafe0736b25af1b080fff1345bc0b27165080a900ff386a3cd1b7fb6175f414",
+    "scripture.log": "0ddd5f38b99033af57dce0ac88f1f239ba5e255785208c85453c0466866f1513",
+    "typecheck.log": "fc4d634311f28ff8dab240c9f9834b7a536f442e2dadfd92b749bde54d2e9c5a",
+    "verifiers.log": "0adb4bb2fc99792d5812c425591f723bd2f2510012b129bcb0f611abbffe1fff"
+  },
+  "verificationDateCentral": "2026-12-14",
+  "nativeQualification": {
+    "runId": 49460665759,
+    "jobId": 152256624974,
+    "conclusion": "success",
+    "sourceCommit": "1f89e3adf75217284457ad133bacb4f52e45cd86",
+    "registryCancellationRaces": 200,
+    "cacheCleanup": "PASS",
+    "originalAudioCopyIsolation": "PASS",
+    "exactCompleteProtectionValueValidation": "PASS",
+    "unsignedIOSSimulatorPluginCompile": "BUILD SUCCEEDED",
+    "logSha256": "fd1f4ee097c67a5465acb22c7804f46bbf5d1a102faf5a45f2b6ff8d45a283b5",
+    "runtimeProtectedFileAttributeOnIOSVerified": false
+  },
+  "independentOfflineQualification": {
+    "runId": 49460665647,
+    "jobId": 152256625535,
+    "conclusion": "success",
+    "sourceCommit": "1f89e3adf75217284457ad133bacb4f52e45cd86",
+    "tests": 1251,
+    "passed": 1251,
+    "fail": 0,
+    "skipped": 0,
+    "rehearsalCases": 18,
+    "rehearsalTestPasses": 1,
+    "generated390SecondOwnerFixturePasses": 2,
+    "verifierTests": 11,
+    "typecheck": "PASS",
+    "lintErrors": 0,
+    "lintExistingWarnings": 7,
+    "language": "PASS",
+    "reviewedScriptureAssets": 134,
+    "webBuild": "PASS",
+    "dependencyAuditVulnerabilities": 0,
+    "logSha256": "73b81eb04e10884d605a245d644792aec16ed2b2776663d584a71461ad3f664d"
+  },
+  "integration": {
+    "changedFilesFromCaptureParent": 15,
+    "allGitBlobHashesVerified": true,
+    "localRemoteTreeMatch": true,
+    "shippingCacheMatchesSignedFixture": true,
+    "conflictResolution": "Retained BOTH account-erasure journal/exact-deletion proof and audio-export protection proof in process result, simulator checker and archive verifier.",
+    "generatedMicrophoneFreeTransform": "PASS",
+    "shippingBundleModules": 18,
+    "sourceStableThroughoutTests": true
+  },
+  "openGates": [
+    "Separate Protection Fixture 1.0 (1) not installed (user report); actual physical lock/local share/relaunch evidence pending.",
+    "Combined native process-relaunch/18-screen execution remains blocked by prior iOS simulator missing protection attribute; not rerun or relabeled.",
+    "Normal-app Capacitor/system destination sharing and actual active microphone OS interruption/force-kill remain unqualified.",
+    "No new signed or delivered app, production/main integration or backend change."
+  ],
+  "preservedInstalledApp": {
+    "name": "SOLAPATH Staging",
+    "build": 341,
+    "priorPhysicalResult": "previous bounded screen PASS only"
+  },
+  "priorProviderEstimateUSD": 0.117,
+  "actualProviderBillingVerified": false,
+  "providerCapUSD": 1
+}
