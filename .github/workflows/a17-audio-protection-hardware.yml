@@ -1,0 +1,29 @@
+name: A17 audio protection hardware fixture unsigned compile
+on:
+  push:
+    branches: [codex/a17-audio-protection-hardware]
+    paths:
+      - 'tests/audio-protection-hardware/**'
+      - '.github/workflows/a17-audio-protection-hardware.yml'
+permissions:
+  contents: read
+concurrency:
+  group: a17-audio-protection-hardware
+  cancel-in-progress: false
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify generated fixture and compile unsigned iPhone target
+        run: bash tests/audio-protection-hardware/check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: audio-protection-unsigned-compile-${{ github.run_id }}
+          path: out/hardware-audio-protection/compile-receipt.json
+          if-no-files-found: error
+          retention-days: 7
