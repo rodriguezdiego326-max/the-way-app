@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync as read} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {physicalProbe} from '../tests/sermon-integrated-physical/transform.mjs';
+import {generatedRecorderSources} from './integrated-physical-generated-native.mjs';
 import {APP,BUNDLE,GROUP,PRIOR,BUILD} from './integrated-physical-inventory.mjs';
 const q='50736f9e38a56689a3c4a9f6c9376be67cb54a66', cert='2e902ea4eb6e1ac1d492c48328d1d7613133ac9ac214e3e50f587a77fbaa9df1';
 const root=new URL('../',import.meta.url);
@@ -14,6 +15,13 @@ export function probeHash(source){
  const template=read(new URL('tests/sermon-screen-device/Probe.swift',root),'utf8'),helper=read(new URL('tests/sermon-integrated-physical/PhysicalProof.swift',root),'utf8');
  return hash(physicalProbe(template,helper,source,6));
 }
+export function generatedNativeHashes(source) {
+ const folder=new URL('plugins/sermon-recorder/ios/Sources/SermonRecorderPlugin/',root);
+ const plugin=read(new URL('SermonRecorderPlugin.swift',folder),'utf8');
+ const parts=read(new URL('SermonTranscriptionParts.swift',folder),'utf8');
+ const generated=generatedRecorderSources(plugin,parts,source.slice(0,12));
+ return {...Object.fromEntries(Object.entries(generated).map(([file,contents])=>[file,hash(contents)])),'Probe.swift':probeHash(source)};
+}
 export function validateSigned(s,source){
  assert.match(source,/^[0-9a-f]{40}$/);
  keys(s,'status,sourceCommit,qualifiedUnsignedSource,buildNumber,version,bundleId,teamId,certSha256,ipaSha256,signedExecutableSha256,signedInternalOnly,privacyManifestVerified,existingDistributionCertificateMatched,signedResourcesMatchUnsigned,candidateOnly,physicalQualification,releaseReady,realProviderCalls,manifest,moduleBinding,deviceCompile,simulatorCompile,simulatorRefusal,speech');
@@ -23,7 +31,10 @@ export function validateSigned(s,source){
  assert.equal(s.realProviderCalls,0);
  hex(s.ipaSha256);hex(s.signedExecutableSha256);
  const {manifest:m,moduleBinding:b,deviceCompile:i,simulatorCompile:j,simulatorRefusal:r,speech}=s;
- const native={...original.nativeSourceHashes,Probe:undefined};delete native.Probe;native['Probe.swift']=probeHash(source);
+ for(const [file,digest] of Object.entries(generatedNativeHashes(q))) {
+  assert.equal(digest,original.nativeSourceHashes[file],file+' differs from qualified unsigned generation');
+ }
+ const native={...original.nativeSourceHashes,...generatedNativeHashes(source)};
  // Only source-bound generated artifacts and generated speech may differ.
  for(const k of ['generatedModuleManifestSha256','webBundleSha256','fixtureSha256'])hex(m[k]);
  assert.deepEqual(m,{...original,sourceCommit:source,nativeSourceHashes:native,generatedModuleManifestSha256:m.generatedModuleManifestSha256,webBundleSha256:m.webBundleSha256,fixtureSha256:m.fixtureSha256});
