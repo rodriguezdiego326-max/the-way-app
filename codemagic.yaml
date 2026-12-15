@@ -850,3 +850,33 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  solapath-a17-integrated-physical-sign:
+    name: SOLAPATH — Integrated physical fixture owner-only update
+    instance_type: mac_mini_m2
+    max_build_duration: 50
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed integrated physical fixture signing commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      xcode: latest
+      node: "24"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: org.solapath.fixture.audioprotection
+      vars:
+        FIXTURE_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Qualify exact physical target, sign and deliver only to the existing fixture owner
+        script: |
+          bash tests/sermon-integrated-physical-sign/sign-and-deliver.sh
+      - name: Emit verified sanitized fixture receipt
+        script: |
+          set +x
+          set -eu
+          node -e 'const fs=require("fs"); const p="out/integrated-physical-signing-evidence/"; for(const f of ["signed.json","delivery.json"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync(p+f,"utf8"))))'
+    artifacts:
+      - out/integrated-physical-signing-evidence/*.json
