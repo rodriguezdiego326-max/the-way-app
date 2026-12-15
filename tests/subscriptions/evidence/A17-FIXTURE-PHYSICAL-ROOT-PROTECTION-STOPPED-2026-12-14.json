@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "dateCentral": "2026-12-14",
+  "status": "PHYSICAL_DIAGNOSTIC_STOPPED_ROOT_PROTECTION_ASSERTION_MISSING",
+  "sourceCommit": "05e262067c30b01ff1990b53198bc2c4e7f12f58",
+  "qualifiedDiagnosticSource": "8c824c1a7ac3d0bfb7630dc6eaf4fa14156e44a5",
+  "buildNumber": 2,
+  "version": "1.0",
+  "buildId": "8d7b4429-0f8d-48a9-b1bc-93698649a19d",
+  "diagnosticCacheSha256": "6621a1a739063ac2194f93f70079ae303cef77e3df5f79209d0249045c604505",
+  "screenshot": {
+    "libraryFileId": "libfile_6cf361dc0c3081918f6ac34a412029ce",
+    "fileName": "IMG_4425.png",
+    "sha256": "2b826b86bdaef14acb44d83abaf10db2550cdfec3aca277959a182d634c73340",
+    "screenTime": "11:35",
+    "stage": "cache_prepare",
+    "error": "cocoa:513",
+    "cacheStep": "root_protect.protection_assert",
+    "protection": "missing",
+    "backup": "not_observed",
+    "sourcePrefix": "05e262067c30",
+    "tracePrefix": "6621a1a73906"
+  },
+  "sourceInterpretation": {
+    "setAttributesReturnedWithoutThrow": true,
+    "attributesOfItemReturnedWithoutThrow": true,
+    "legacyProtectionAttributeNil": true,
+    "assertionGeneratedCocoaFileWriteNoPermission": true,
+    "backupStepNotReached": true,
+    "outputCreationNotReached": true,
+    "actualDirectoryProtectionClassEstablished": false,
+    "rootCauseOfMissingAttributeEstablished": false
+  },
+  "physicalPreparationPassed": false,
+  "physicalQualification": false,
+  "lockEnforcementVerified": false,
+  "shareVerified": false,
+  "releaseReady": false,
+  "realProviderCalls": 0,
+  "next": "Test candidate strict exact positive alternate Foundation URLResourceValues fileProtection readback on missing directory attribute only; reject unknown/weak/conflicting value, preserve backup exclusion and regular file check, no deployment or signing until qualified and approved."
+}
