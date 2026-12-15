@@ -9,7 +9,7 @@ async function start(){
  if(busy)return;busy=true;run.hidden=true;
  let passed=[],status='STOPPED',completedCaseCount=0,currentCase='',failureMessage='';
  try{
-  passed=await runCases((n,name)=>{completedCaseCount=n;currentCase=name;title.textContent='Checking screens • '+(n+1)+' of 15';detail.textContent='Keep this app open. The screens below are operated automatically.';});
+  passed=await runCases((n,name)=>{completedCaseCount=n;currentCase=name;title.textContent='Checking screens • '+(n+1)+' of 18';detail.textContent='Keep this app open. The screens below are operated automatically.';});
   const native=await realNative.probe();
   if(native.temporaryFiles!==0||native.pendingUploads!==0)throw Error('Final native cleanup incomplete');
   status='PASS';completedCaseCount=passed.length;title.textContent='Screen checks passed';detail.textContent='Both languages, saved transcripts, interruption, account isolation and native cleanup passed. Send a screenshot of this result.';

@@ -12,8 +12,8 @@ function fixture(){
  const api={auth:{getUser:async()=>({data:{user:{id:current}}}),onAuthStateChange:fn=>{listener=fn;return{data:{subscription:{unsubscribe:()=>unsubscribed++}}};}}};
  const modules={'@/lib/supabase':{supabase:api},'@/lib/dataExport':{DataExportError}};
  const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(modules[n],n);return modules[n];},localStorage:storage,AbortController,TextEncoder,Map,Set,Promise,JSON,console});return exports;};
- const queue=load('src/lib/transcriptionCleanupQueue.ts');modules['@/lib/transcriptionCleanupQueue']=queue;
- return {queue,storage,values,load,exporter:load('src/lib/dataExportCleanup.ts'),switchTo:who=>{current=who;listener?.('SIGNED_IN',{user:{id:who}});},get unsubscribed(){return unsubscribed;}};
+ const queue=load('src/lib/transcriptionCleanupQueue.ts');modules['@/lib/transcriptionCleanupQueue']=queue;modules['@/lib/transcriptionRecoveryJournal']=load('src/lib/transcriptionRecoveryJournal.ts');
+ return {queue,recovery:modules['@/lib/transcriptionRecoveryJournal'],storage,values,load,exporter:load('src/lib/dataExportCleanup.ts'),switchTo:who=>{current=who;listener?.('SIGNED_IN',{user:{id:who}});},get unsubscribed(){return unsubscribed;}};
 }
 test('export contains only original-account local IDs and preserves hosted manifest',async()=>{
  const f=fixture();f.queue.rememberTerminalCleanup(f.storage,owner,id(3));f.queue.rememberTerminalCleanup(f.storage,peer,id(4));
@@ -42,14 +42,24 @@ test('actual finishDeletedSession clears corrupted original queue after account 
  const f=fixture();f.storage.setItem(key(owner),'corrupt');f.queue.rememberTerminalCleanup(f.storage,peer,id(4));
  // Load actual engine with a separate session adapter; no remote deletion is invoked.
  const source=ts.transpileModule(readFileSync('src/lib/productionEngine.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@/lib/transcriptionCleanupQueue'?f.queue:n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:peer}}}})}}}:{},localStorage:f.storage,console});
+ const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@/lib/transcriptionCleanupQueue'?f.queue:n==='@/lib/transcriptionRecoveryJournal'?f.recovery:n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:peer}}}})}}}:{},localStorage:f.storage,console});
  assert.equal(await exports.finishDeletedSession(owner),'changed');assert.equal(f.storage.getItem(key(owner)),null);assert.deepEqual(JSON.parse(f.storage.getItem(key(peer))),[id(4)]);
 });
 test('confirmed closure reports local cleanup failure and retry succeeds without remote resubmission',async()=>{
  const f=fixture();f.queue.rememberTerminalCleanup(f.storage,owner,id(3));let fail=true;
  const original=f.storage.removeItem;f.storage.removeItem=k=>{if(fail)throw Error('storage unavailable');return original(k);};
  const source=ts.transpileModule(readFileSync('src/lib/productionEngine.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@/lib/transcriptionCleanupQueue'?f.queue:n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:null}})}}}:{},localStorage:f.storage,console});
+ const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@/lib/transcriptionCleanupQueue'?f.queue:n==='@/lib/transcriptionRecoveryJournal'?f.recovery:n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:null}})}}}:{},localStorage:f.storage,console});
  assert.equal(await exports.finishDeletedSession(owner),'retry');assert.notEqual(f.storage.getItem(key(owner)),null);
  fail=false;assert.equal(await exports.finishDeletedSession(owner),'exited');assert.equal(f.storage.getItem(key(owner)),null);
+});
+
+test('recovery export exposes only exact original-owner IDs and pending index; confirmed closure clears that owner',async()=>{
+ const f=fixture();f.recovery.rememberRecovery(f.storage,owner,id(5),id(6));f.recovery.setPendingDispatch(f.storage,owner,id(6),1);
+ f.recovery.rememberRecovery(f.storage,peer,id(7),id(8));
+ const result=await f.exporter.exportWithCleanupQueue(async()=>({}),owner);
+ assert.deepEqual(JSON.parse(JSON.stringify(result.local_device_data.pending_transcription_recovery)),[{recording_id:id(5),job_id:id(6),pending_part:1}]);
+ f.recovery.clearClosedRecovery(f.storage,owner);
+ assert.equal(f.recovery.listRecovery(f.storage,owner).length,0);assert.equal(f.recovery.listRecovery(f.storage,peer).length,1);
+ assert.throws(()=>f.recovery.rememberRecovery(f.storage,owner,id(9),id(10)),/closed/);
 });

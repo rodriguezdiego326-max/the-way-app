@@ -6,7 +6,7 @@ export async function combinedExport(f,owner,peer){
  const values=new Map();
  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  const modules={'@/lib/supabase':{supabase:f.client},'@/lib/dataExport':{DataExportError:Error}};
- for(const name of ['transcriptionCleanupQueue','dataExportCleanup']){
+ for(const name of ['transcriptionCleanupQueue','transcriptionRecoveryJournal','dataExportCleanup']){
   const code=ts.transpileModule(readFileSync('src/lib/'+name+'.ts','utf8'),
    {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
   const out={};

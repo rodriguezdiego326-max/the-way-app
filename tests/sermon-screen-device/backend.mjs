@@ -10,7 +10,7 @@ export function backend(answers,realNative){
     rows:{sermon_transcripts:[],sermon_transcript_parts:[]},originals:new Set(),parts:new Set(),
     calls:{prepare:0,uploads:[],provider:[],invokes:[],cancel:0,cleanup:0,deletes:[],playback:0},
     localError:false,cloudError:false,deleteError:false,prepareGate:null,providerGate:null,
-    interruptBeforePart:null,interrupted:false,activeProvider:0,listeners:new Set(),control};
+    interruptBeforePart:null,interrupted:false,loseBeforePart:null,loseAfterPart:null,lost:false,activeProvider:0,listeners:new Set(),control};
   const store={
     download:async path=>({data:state.objects.get(path)??null}),
     list:async path=>({data:[...state.objects.keys()].filter(k=>k.startsWith(path+'/')).map(k=>({name:k.slice(path.length+1)}))}),
@@ -50,7 +50,8 @@ export function backend(answers,realNative){
   };
   api.functions={invoke:async(name,{body})=>{
     assert.equal(name,'transcribe-sermon-part');state.calls.invokes.push(body.partIndex);
-    if(body.partIndex===state.interruptBeforePart&&!state.interrupted){state.interrupted=true;return{error:{context:new Response(JSON.stringify({error:'synthetic_predispatch_interruption'}),{status:503})}};}
+    if(body.partIndex===state.interruptBeforePart&&!state.interrupted){state.interrupted=true;return{error:{context:new Response(JSON.stringify({error:'audio_missing'}),{status:404})}};}
+    if(body.partIndex===state.loseBeforePart&&!state.lost){state.lost=true;return{error:new Error('synthetic unknown transport result')};}
     assert.ok(state.objects.has(body.storagePath));
     const account=state.account;
     assert.ok(state.rows.sermon_transcripts.some(row=>row.user_id===account&&row.current_job_id===body.jobId));
@@ -59,14 +60,16 @@ export function backend(answers,realNative){
       await state.providerGate?.promise;
       if(!state.rows.sermon_transcripts.some(row=>row.user_id===account&&row.current_job_id===body.jobId))return{error:{context:new Response('{}',{status:409})}};
       if(!state.cloudError)state.objects.delete(body.storagePath);
+      state.rows.sermon_transcript_parts.push({user_id:account,recording_id:body.recordingId,job_id:body.jobId,part_index:body.partIndex,text:answers[body.partIndex]});
+      if(body.partIndex===state.loseAfterPart&&!state.lost){state.lost=true;return{error:new Error('synthetic response lost after persistence')};}
       return{data:{partIndex:body.partIndex,text:answers[body.partIndex]}};
     }finally{state.activeProvider--;}
   }};
   const native={
-    prepareTranscriptionParts:async({fileName})=>{
+    prepareTranscriptionParts:async({fileName,token})=>{
       assert.ok(state.originals.has(fileName));state.calls.prepare++;
       await state.prepareGate?.promise;
-      const result=await realNative.prepareTranscriptionParts({fileName});
+      const result=await realNative.prepareTranscriptionParts({fileName,token});
       assert.equal(result.parts.length,2);
       assert.equal(result.parts[0].startMs,0);assert.equal(result.parts[0].endMs,363000);
       assert.equal(result.parts[1].startMs,357000);assert.ok(Math.abs(result.parts[1].endMs-390000)<=100);

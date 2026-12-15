@@ -6,6 +6,7 @@ import Screen from '../../src/screens/SermonRecordingDetailScreen.tsx';
 import {LanguageProvider} from '../../src/lib/i18n.tsx';
 import * as storage from '../../src/lib/sermonRecordingStore.ts';
 import {watchAudioCleanup} from '../../src/lib/watchAudioCleanup.ts';
+import * as journal from '../../src/lib/transcriptionRecoveryJournal.ts';
 import {exportCleanupQueue} from '../../src/lib/transcriptionCleanupQueue.ts';
 import {realNative} from './native-boundary.mjs';
 import {backend,deferred,owner,peer} from './backend.mjs';
@@ -21,7 +22,7 @@ export async function runCases(progress){
   try{await entry.body({after:fn=>cleanup.push(fn)});passed.push(entry.name);}
   finally{for(const fn of cleanup)await fn();}
  }
- assert.equal(passed.length,15);
+ assert.equal(passed.length,18);
  await new Promise((resolve,reject)=>{
   const request=indexedDB.open('solapath-sermon-assistant',3);
   request.onerror=()=>reject(request.error);
@@ -180,4 +181,35 @@ test('leaving during a native upload waits for real task cancellation and cleanu
  const proof=await realNative.probe();assert.equal(proof.pendingUploads,0);assert.ok(proof.stoppedUploads>0);
  assert.equal(f.state.calls.provider.length,0);assert.equal(await storage.getSermonTranscript(f.records[0].id),null);
  remoteClean(f);assert.equal(f.state.originals.size,3);
+});
+
+test('abandoned journal with real native parts and saved transcript recovers without redispatch',async t=>{
+  const f=await fixture(t);await f.leave();
+  const recording=f.records[0],job=crypto.randomUUID();
+  journal.rememberRecovery(localStorage,owner,recording.id,job);
+  journal.setPendingDispatch(localStorage,owner,job,0);
+  await f.state.native.prepareTranscriptionParts({fileName:'a.m4a',token:job});
+  f.state.rows.sermon_transcripts.push({user_id:owner,recording_id:recording.id,current_job_id:job,status:'processing',part_count:2});
+  f.state.objects.set(owner+'/'+job+'/part-0.m4a',new Blob(['synthetic upload marker']));
+  await storage.saveSermonTranscript({recordingId:recording.id,text:'Saved before interruption',createdAt:'2026-12-14'});
+  f.state.localError=true;await f.render();await f.until(()=>f.button('Retry cleanup'));
+  assert.ok(f.ready());assert.equal(journal.listRecovery(localStorage,owner).length,1);
+  f.state.localError=false;await f.click('Retry cleanup');await f.until(()=>!f.button('Retry cleanup'));
+  assert.equal((await storage.getSermonTranscript(recording.id)).text,'Saved before interruption');
+  assert.deepEqual(f.state.calls.invokes,[]);assert.equal(journal.listRecovery(localStorage,owner).length,0);
+  remoteClean(f);
+});
+test('lost response after part persistence recovers exact part without redispatch',async t=>{
+  const f=await fixture(t);f.state.loseAfterPart=0;await f.start();await f.until(()=>f.button('Try Again'));
+  assert.equal(journal.listRecovery(localStorage,owner)[0].pendingPart,0);
+  await f.click('Try Again');await f.until(f.ready);
+  assert.deepEqual(f.state.calls.invokes,[0,1]);assert.deepEqual(f.state.calls.provider,[0,1]);remoteClean(f);
+});
+test('unconfirmed dispatch cannot be repeated by retry and remains until explicit cleanup',async t=>{
+  const f=await fixture(t);f.state.loseBeforePart=0;await f.start();await f.until(()=>f.button('Try Again'));
+  await f.click('Try Again');await f.until(()=>/previous transcription request could not be confirmed/.test(f.host.textContent));
+  assert.deepEqual(f.state.calls.invokes,[0]);assert.deepEqual(f.state.calls.provider,[]);
+  assert.equal(journal.listRecovery(localStorage,owner)[0].pendingPart,0);
+  await f.click('Cancel');await f.until(()=>f.button('Transcribe Sermon'));
+  assert.equal(journal.listRecovery(localStorage,owner).length,0);remoteClean(f);
 });

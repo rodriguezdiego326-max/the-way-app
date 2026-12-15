@@ -1,5 +1,6 @@
 // Full normal-screen composition with actual storage implementation. IndexedDB
 // is emulated by fake-indexeddb; platform and service boundaries are synthetic.
+import {randomUUID} from 'node:crypto';
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -28,7 +29,7 @@ const boundary={
 };
 const entry=`export {default as Screen} from './src/screens/SermonRecordingDetailScreen.tsx';
  export {LanguageProvider} from './src/lib/i18n.tsx';export * as storage from './src/lib/sermonRecordingStore.ts';
- export {watchAudioCleanup} from './src/lib/watchAudioCleanup.ts';export {exportCleanupQueue} from './src/lib/transcriptionCleanupQueue.ts';`;
+ export {watchAudioCleanup} from './src/lib/watchAudioCleanup.ts';export {exportCleanupQueue} from './src/lib/transcriptionCleanupQueue.ts';export * as journal from './src/lib/transcriptionRecoveryJournal.ts';`;
 const bundle=await build({stdin:{contents:entry,resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,metafile:true,
   format:'esm',platform:'node',jsx:'automatic',define:{'import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"synthetic"'},
   plugins:[{name:'external-boundaries',setup(b){
@@ -37,11 +38,11 @@ const bundle=await build({stdin:{contents:entry,resolveDir:process.cwd()},tsconf
     b.onLoad({filter:/.*/,namespace:'boundary'},a=>({contents:boundary[a.path]}));
   }}],
 });
-for(const file of ['src/screens/SermonRecordingDetailScreen.tsx','src/screens/SermonTranscriptScreen.tsx','src/hooks/useSermonTranscription.ts','src/lib/sermonTranscription.ts','src/lib/sermonRecordingStore.ts','src/lib/transcriptionCleanupRetry.ts','src/lib/transcriptionTempCleanup.ts','src/lib/transcriptionCleanupQueue.ts','src/components/sermon/SermonPlaybackPanel.tsx'])
+for(const file of ['src/screens/SermonRecordingDetailScreen.tsx','src/screens/SermonTranscriptScreen.tsx','src/hooks/useSermonTranscription.ts','src/lib/sermonTranscription.ts','src/lib/sermonRecordingStore.ts','src/lib/transcriptionCleanupRetry.ts','src/lib/transcriptionTempCleanup.ts','src/lib/transcriptionCleanupQueue.ts','src/lib/transcriptionRecovery.ts','src/lib/transcriptionRecoveryJournal.ts','src/components/sermon/SermonPlaybackPanel.tsx'])
   assert.ok(Object.hasOwn(bundle.metafile.inputs,file),'must exercise shipping module '+file);
 const generated=mkdtempSync(join(tmpdir(),'solapath-screen-flow-'));
 writeFileSync(join(generated,'bundle.mjs'),bundle.outputFiles[0].text);
-const {Screen,LanguageProvider,storage,watchAudioCleanup,exportCleanupQueue}=await import(pathToFileURL(join(generated,'bundle.mjs')).href);
+const {Screen,LanguageProvider,storage,watchAudioCleanup,exportCleanupQueue,journal}=await import(pathToFileURL(join(generated,'bundle.mjs')).href);
 after(()=>{dom.window.close();rmSync(generated,{recursive:true,force:true});});
 const english=['First synthetic teaching. This shared overlap appears only once.','This shared overlap appears only once. Closing synthetic teaching.'];
 const spanish=['Primera enseñanza sintética. Esta frase compartida aparece una sola vez.','Esta frase compartida aparece una sola vez. Enseñanza sintética final.'];
@@ -166,4 +167,85 @@ test('clipboard failure keeps the stored transcript and presents manual-copy gui
   await f.click(/Transcript ready/);await f.click('Copy Transcript');assert.match(f.host.textContent,/select the text and copy it instead/);
   assert.ok(f.host.textContent.includes(saved.text));assert.deepEqual(await storage.getSermonTranscript(f.records[0].id),saved);
   assert.deepEqual(f.state.calls.provider,[0,1]);
+});
+
+// Explicit restart model: the durable journal and native/server artifacts
+// survive, but the new screen has no live job/promise. This is not an OS kill.
+async function seedAbandoned(f, {saved=false, pendingPart=0}={}) {
+  await f.leave();
+  const recording=f.records[0], job=randomUUID();
+  journal.rememberRecovery(localStorage,owner,recording.id,job);
+  if(pendingPart!==null)journal.setPendingDispatch(localStorage,owner,job,pendingPart);
+  f.state.rows.sermon_transcripts.push({user_id:owner,recording_id:recording.id,current_job_id:job,status:'processing',part_count:2});
+  f.state.rows.sermon_transcript_parts.push({user_id:owner,recording_id:recording.id,job_id:job,part_index:0,text:'synthetic prior result'});
+  f.state.parts.add(job);f.state.objects.set(owner+'/'+job+'/part-0.m4a',new Blob(['generated']));
+  if(saved)await storage.saveSermonTranscript({recordingId:recording.id,text:'saved before interruption',createdAt:'2026-12-14'});
+  return job;
+}
+test('reopen with abandoned job closes exact artifacts without provider dispatch or original deletion',async t=>{
+  const f=await fixture(t);await seedAbandoned(f);await f.render();
+  await f.until(()=>f.button('Transcribe Sermon'));remoteClean(f);
+  assert.deepEqual(journal.listRecovery(localStorage,owner),[]);
+  assert.deepEqual(f.state.calls.invokes,[]);assert.equal(f.state.originals.size,3);
+});
+test('restart with saved transcript and failed cleanup shows saved text and retries cleanup only',async t=>{
+  const f=await fixture(t);await seedAbandoned(f,{saved:true});f.state.cloudError=true;
+  await f.render();await f.until(()=>f.button('Retry cleanup'));assert.ok(f.ready());
+  assert.equal(journal.listRecovery(localStorage,owner).length,1);
+  assert.ok(!f.button('Transcribe Sermon'));f.state.cloudError=false;
+  await f.click('Retry cleanup');await f.until(()=>!f.button('Retry cleanup'));
+  assert.equal((await storage.getSermonTranscript(f.records[0].id)).text,'saved before interruption');
+  assert.deepEqual(f.state.calls.invokes,[]);remoteClean(f);
+});
+test('peer session cannot close abandoned owner job; original owner foreground recovery can',async t=>{
+  const f=await fixture(t);const job=await seedAbandoned(f);
+  await f.render(f.records[2],peer);
+  const stopPeer=watchAudioCleanup(peer);await f.flush();stopPeer();
+  assert.ok(f.state.parts.has(job));assert.equal(f.state.calls.deletes.length,0);
+  assert.equal(journal.listRecovery(localStorage,owner).length,1);
+  f.state.account=owner;const stop=watchAudioCleanup(owner);
+  await f.until(()=>journal.listRecovery(localStorage,owner).length===0);stop();
+  remoteClean(f);assert.deepEqual(f.state.calls.invokes,[]);
+});
+test('lost response after persisted part resumes without a duplicate Edge invocation or provider request',async t=>{
+  const f=await fixture(t);f.state.loseAfterPart=0;await f.start();await f.until(()=>f.button('Try Again'));
+  assert.equal(journal.listRecovery(localStorage,owner)[0].pendingPart,0);
+  assert.deepEqual(f.state.calls.invokes,[0]);assert.deepEqual(f.state.calls.provider,[0]);
+  await f.click('Try Again');await f.until(f.ready);
+  assert.deepEqual(f.state.calls.invokes,[0,1]);assert.deepEqual(f.state.calls.provider,[0,1]);
+  remoteClean(f);assert.equal(journal.listRecovery(localStorage,owner).length,0);
+});
+test('ambiguous transport failure never resends an unconfirmed part on retry',async t=>{
+  const f=await fixture(t);f.state.loseBeforePart=0;await f.start();await f.until(()=>f.button('Try Again'));
+  await f.click('Try Again');await f.until(()=>/previous transcription request could not be confirmed/.test(f.host.textContent));
+  assert.deepEqual(f.state.calls.invokes,[0]);assert.deepEqual(f.state.calls.provider,[]);
+  assert.equal(journal.listRecovery(localStorage,owner)[0].pendingPart,0);
+  await f.click('Cancel');await f.until(()=>f.button('Transcribe Sermon'));
+  remoteClean(f);assert.equal(journal.listRecovery(localStorage,owner).length,0);
+});
+test('journal persistence failure blocks preparation, rows and all requests',async t=>{
+  const f=await fixture(t);
+  const original=dom.window.Storage.prototype.setItem;
+  dom.window.Storage.prototype.setItem=function(key,value){if(key.startsWith('solapath.transcriptionRecovery.'))throw Error('synthetic quota');return original.call(this,key,value);};
+  try {
+    await f.start();await f.until(()=>f.button('Retry cleanup'));
+    assert.deepEqual(f.state.calls.invokes,[]);assert.equal(f.state.calls.prepare,0);
+    assert.equal(f.state.rows.sermon_transcripts.length,0);
+  } finally { dom.window.Storage.prototype.setItem=original; }
+});
+test('session loss immediately after local transcript persistence retains recovery intent until original owner returns',async t=>{
+  const f=await fixture(t),put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,...args){
+    const result=put.call(this,value,...args);
+    if(this.name==='transcripts')f.state.account=null;
+    return result;
+  };
+  try { await f.start();await f.until(()=>f.button('Retry cleanup')); }
+  finally { IDBObjectStore.prototype.put=put; }
+  assert.ok(await storage.getSermonTranscript(f.records[0].id));
+  assert.equal(journal.listRecovery(localStorage,owner).length,1);
+  assert.deepEqual(f.state.calls.provider,[0,1]);await f.leave();await f.flush();
+  f.state.account=owner;await f.render();await f.until(()=>f.ready()&&!f.button('Retry cleanup'));
+  assert.equal(journal.listRecovery(localStorage,owner).length,0);
+  assert.deepEqual(f.state.calls.invokes,[0,1]);remoteClean(f);
 });

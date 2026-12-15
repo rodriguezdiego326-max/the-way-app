@@ -36,7 +36,7 @@ export interface SermonRecorderPlugin {
   stopPlayback(): Promise<void>;
   playbackStatus(): Promise<SermonPlaybackSnapshot>;
   deleteRecording(options: { fileName: string }): Promise<void>;
-  prepareTranscriptionParts(options: { fileName: string }): Promise<PreparedTranscriptionParts>;
+  prepareTranscriptionParts(options: { fileName: string; token?: string }): Promise<PreparedTranscriptionParts>;
   cleanupTranscriptionParts(options: { token: string }): Promise<void>;
   uploadTranscriptionPart(options: TranscriptionPartUploadOptions): Promise<TranscriptionPartUploadResult>;
   cancelTranscriptionUploads(options: { jobId: string }): Promise<{ settled: boolean }>;

@@ -15,7 +15,7 @@ const bundle=await build({
     import {useSermonTranscription} from '@/hooks/useSermonTranscription';
     import Panel from '@/components/sermon/SermonTranscriptionPanel';
     function Detail(){
-      const state=useSermonTranscription('sermon','source.m4a','${actor}');
+      const state=useSermonTranscription('ea6d928b-e606-42af-970e-f6214ec4d8e9','source.m4a','${actor}');
       window.state=state;
       return <Panel meta={{profileId:'${actor}',fileName:'source.m4a'}} transcription={state}
         onOpenTranscript={()=>window.opened=state.transcript.text}/>;
@@ -52,9 +52,9 @@ for(const lang of ['en','es'])test('Sermon Assistant 390 seconds, interrupt part
   let job,cleaned=0,prepared=0;
   function pause(){return new Promise(resolve=>gates.push(resolve));}
   w.sermonRecorderNative={
-    prepareTranscriptionParts(){
+    prepareTranscriptionParts({token}){
       prepared++;
-      return {token:'parts',parts:audio.map((bytes,partIndex)=>({partIndex,sizeBytes:bytes.length,
+      return {token,parts:audio.map((bytes,partIndex)=>({partIndex,sizeBytes:bytes.length,
         startMs:partIndex?357000:0,endMs:partIndex?390000:363000}))};
     },
     async uploadTranscriptionPart({jobId,partIndex:i,uploadUrl}){
@@ -70,7 +70,7 @@ for(const lang of ['en','es'])test('Sermon Assistant 390 seconds, interrupt part
       remove(paths){paths.forEach(p=>files.delete(p));return {};}})},
     from(table){
       return {upsert(row){job=row;return {};},update(row){Object.assign(job,row);return this;},
-        eq(){return this;},in(){return this;},select(){return this;},single:()=>({data:job}),
+        eq(){return this;},in(){return this;},select(){return this;},single:()=>({data:job}),maybeSingle:()=>({data:job}),
         delete(){if(table==='sermon_transcripts')job=null;return this;}};
     },
     functions:{async invoke(name,{body}){
@@ -79,7 +79,7 @@ for(const lang of ['en','es'])test('Sermon Assistant 390 seconds, interrupt part
       assert.equal(partCount,2);assert.equal(files.get(storagePath),audio[i]);
       assert.equal(previousTail,i?first.slice(-300):'');
       calls.push(i);await pause();
-      if(calls.length===2)return {error:true};
+      if(calls.length===2)return {error:{context:Response.json({error:"audio_missing"},{status:404})}};
       files.delete(storagePath);
       return {data:{partIndex:i,text:i?boundary.normalize('NFD')+'. '+last:first}};
     }}

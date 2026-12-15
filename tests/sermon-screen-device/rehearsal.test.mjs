@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {JSDOM} from 'jsdom';
 import {indexedDB,IDBObjectStore} from 'fake-indexeddb';
-test('all fifteen device-screen scenarios rehearse with the exact browser driver and isolated boundaries',async()=>{
+test('all eighteen device-screen scenarios rehearse with the exact browser driver and isolated boundaries',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'https://recorder.invalid'});
  for(const name of ['window','document','HTMLElement','Node','NodeFilter','MutationObserver'])Object.defineProperty(globalThis,name,{value:dom.window[name],configurable:true});
  Object.defineProperty(dom.window,'indexedDB',{value:indexedDB});globalThis.IDBObjectStore=IDBObjectStore;
@@ -20,7 +20,7 @@ test('all fifteen device-screen scenarios rehearse with the exact browser driver
    if(o.finish){assert.equal(parts.size,0);files.clear();}
    return{originalsIntact:true,removed:!parts.has(o.token),temporaryFiles:parts.size,pendingUploads:uploads.size,stoppedUploads:stopped};
   },
-  prepareTranscriptionParts:async({fileName})=>{assert.ok(files.has(fileName));const token=crypto.randomUUID();parts.add(token);return{token,parts:[{partIndex:0,startMs:0,endMs:363000,sizeBytes:2048},{partIndex:1,startMs:357000,endMs:390000,sizeBytes:2048}]};},
+  prepareTranscriptionParts:async({fileName,token=crypto.randomUUID()})=>{assert.ok(files.has(fileName));parts.add(token);return{token,parts:[{partIndex:0,startMs:0,endMs:363000,sizeBytes:2048},{partIndex:1,startMs:357000,endMs:390000,sizeBytes:2048}]};},
   uploadTranscriptionPart:async({jobId})=>{if(hold){await new Promise((_,reject)=>uploads.set(jobId,reject)).finally(()=>uploads.delete(jobId));}return{success:true,uploadedBytes:2048,httpStatus:200};},
   cancelTranscriptionUploads:async({jobId})=>{if(uploads.has(jobId)){stopped++;uploads.get(jobId)(Error('cancelled'));await Promise.resolve();}return{settled:true};},
   cleanupTranscriptionParts:async({token})=>{parts.delete(token);},
@@ -40,7 +40,7 @@ test('all fifteen device-screen scenarios rehearse with the exact browser driver
  const dir=mkdtempSync(tmpdir()+'/screen-rehearsal-');writeFileSync(dir+'/suite.mjs',result.outputFiles[0].text);
  try{
   const {runCases}=await import(pathToFileURL(dir+'/suite.mjs').href);
-  const passed=await runCases((n,name)=>console.log('SCENARIO',n+1,name));assert.equal(passed.length,15);
+  const passed=await runCases((n,name)=>console.log('SCENARIO',n+1,name));assert.equal(passed.length,18);
   assert.equal(files.size,0);assert.equal(parts.size,0);assert.equal(uploads.size,0);
  }finally{dom.window.close();rmSync(dir,{recursive:true,force:true});}
 });

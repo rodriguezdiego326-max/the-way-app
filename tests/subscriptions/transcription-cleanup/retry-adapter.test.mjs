@@ -37,6 +37,7 @@ function lifecycle(platform = 'ios') {
   const modules = {
     '@capacitor/app': {App},
     '@capacitor/core': {Capacitor: {getPlatform: () => platform}},
+    '@/lib/transcriptionRecovery': {recoverAbandonedJobs: async () => {}},
     '@/lib/transcriptionCleanupRetry': {retryTerminalAudioCleanup: async id => { retries.push(id); }},
   };
   const exports = {};

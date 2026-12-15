@@ -1,0 +1,48 @@
+import { cancelTranscriptionJob, type TranscriptionJob } from '@/lib/sermonTranscription';
+import { forgetRecovery, listRecovery, pendingDispatch, rememberRecovery, setPendingDispatch, type RecoveryEntry } from '@/lib/transcriptionRecoveryJournal';
+
+// A live mount owns its job until it settles. Foreground/reopen recovery may
+// close abandoned jobs only; it cannot race an in-process upload or export.
+const live = new Set<string>();
+const recovering = new Map<string, Promise<boolean>>();
+export function beginDurableJob(job: TranscriptionJob, owner: string) {
+  rememberRecovery(localStorage, owner, job.recordingId, job.jobId);
+  live.add(job.jobId);
+  job.ownerId = owner;
+  job.token = job.jobId;
+  job.durability = {
+    pending: () => pendingDispatch(localStorage, owner, job.jobId),
+    mark: part => setPendingDispatch(localStorage, owner, job.jobId, part),
+  };
+}
+export function releaseDurableJob(job: TranscriptionJob, complete: boolean) {
+  if (complete && job.ownerId) forgetRecovery(localStorage, job.ownerId, job.jobId);
+  live.delete(job.jobId);
+}
+function recoverEntry(owner: string, entry: RecoveryEntry): Promise<boolean> {
+  if (live.has(entry.jobId)) return Promise.resolve(false);
+  const existing = recovering.get(entry.jobId);
+  if (existing) return existing;
+  const work = (async () => {
+    const job: TranscriptionJob = { ownerId: owner, recordingId: entry.recordingId,
+      jobId: entry.jobId, token: entry.jobId, parts: [], texts: [], cancelled: true };
+    // Never retry transcription after restart. Close the exact abandoned job,
+    // including its deterministic native folder; saved local transcripts survive.
+    if (!await cancelTranscriptionJob(job)) return false;
+    forgetRecovery(localStorage, owner, entry.jobId);
+    return true;
+  })();
+  recovering.set(entry.jobId, work);
+  void work.finally(() => recovering.delete(entry.jobId)).catch(() => undefined);
+  return work;
+}
+export async function recoverRecording(owner: string, recordingId: string): Promise<boolean> {
+  const entry = listRecovery(localStorage, owner).find(e => e.recordingId === recordingId);
+  return !entry || recoverEntry(owner, entry);
+}
+export async function recoverAbandonedJobs(owner: string): Promise<void> {
+  const entries = listRecovery(localStorage, owner).filter(e => !live.has(e.jobId)).slice(0, 10);
+  for (const entry of entries) {
+    if (!await recoverEntry(owner, entry)) break;
+  }
+}

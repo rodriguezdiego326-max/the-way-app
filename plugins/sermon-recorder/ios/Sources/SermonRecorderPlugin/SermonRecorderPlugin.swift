@@ -43,6 +43,8 @@ public class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDel
     }
 
     public override func load() {
+        // Best effort at launch; a failed sweep is retried before preparation.
+        try? Self.cleanAbandonedTranscriptionCache()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleAudioInterruption(_:)),

@@ -1,7 +1,7 @@
 name: Transcription native cleanup qualification
 on:
   push:
-    branches: [codex/a17-transcription-cleanup, codex/a17-sermon-screen-handoff]
+    branches: [codex/a17-transcription-cleanup, codex/a17-sermon-screen-handoff, codex/a17-durable-recovery]
     paths:
       - 'plugins/sermon-recorder/**'
       - 'tests/native-transcription/**'

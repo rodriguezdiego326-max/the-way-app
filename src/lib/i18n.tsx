@@ -1350,6 +1350,7 @@ const ES: Record<string, string> = {
   'Cancelling transcription…': 'Cancelando transcripción…',
   'Cancel Transcript': 'Cancelar transcripción',
   'Retry cleanup': 'Reintentar limpieza',
+  'A previous transcription request could not be confirmed. Cancel to safely clear this job before starting again.': 'No se pudo confirmar una solicitud de transcripción anterior. Cancela para limpiar esta tarea de forma segura antes de comenzar de nuevo.',
   'Your transcript is saved. Temporary audio cleanup is incomplete. Retry cleanup without transcribing again.': 'Tu transcripción está guardada. La limpieza del audio temporal está incompleta. Reintenta la limpieza sin volver a transcribir.',
   'Temporary transcription cleanup is incomplete. Your original recording is safe. Please retry cleanup.': 'La limpieza de los archivos temporales de transcripción está incompleta. Tu grabación original está a salvo. Vuelve a intentar la limpieza.',
   'Join or create a Circle in Together, then come back here to share a discussion.': 'Únete o crea un Círculo en Juntos y luego vuelve aquí para compartir una conversación.',

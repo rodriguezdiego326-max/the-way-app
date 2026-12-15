@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { DataExportError } from '@/lib/dataExport';
+import { listRecovery } from '@/lib/transcriptionRecoveryJournal';
 import { exportCleanupQueue } from '@/lib/transcriptionCleanupQueue';
 
 type Collector = (owner: string, signal?: AbortSignal) => Promise<Record<string, unknown>>;
@@ -33,8 +34,12 @@ export async function exportWithCleanupQueue(collect: Collector, owner: string, 
     await identity();
     if (Object.prototype.hasOwnProperty.call(base, 'local_device_data')) throw new DataExportError();
     const jobs = exportCleanupQueue(localStorage, owner);
+    const recovery = listRecovery(localStorage, owner).map(e => ({
+      recording_id: e.recordingId, job_id: e.jobId, pending_part: e.pendingPart,
+    }));
     const result = { ...base, local_device_data: { schema_version: 1, scope: 'this_device_only',
-      pending_completed_transcription_cleanup: jobs } };
+      pending_completed_transcription_cleanup: jobs,
+      ...(recovery.length ? { pending_transcription_recovery: recovery } : {}) } };
     if (new TextEncoder().encode(JSON.stringify(result)).length > 25 * 1024 * 1024) throw new DataExportError();
     await identity();
     return result;

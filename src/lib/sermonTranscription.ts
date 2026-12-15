@@ -62,6 +62,9 @@ export interface TranscriptionJob {
   cancelled: boolean;
   registered?: boolean;
   completedTranscript?: SermonTranscript;
+  // Shipping screens bind an owner-scoped durable dispatch marker.
+  durability?: { pending(): number | null; mark(part: number | null): void };
+  preparing?: boolean;
 }
 
 export function createTranscriptionJob(recordingId: string): TranscriptionJob {
@@ -133,9 +136,16 @@ async function saveServerState(job: TranscriptionJob, userId: string, status: 'p
     if (status !== 'processing') throw new TranscriptionError(TRANSCRIPT_FAILURE_MESSAGE);
     const { error } = await table.upsert(
       { ...state, user_id: userId, recording_id: job.recordingId, current_job_id: job.jobId },
-      { onConflict: 'user_id,recording_id' },
+      { onConflict: 'user_id,recording_id', ...(job.durability ? { ignoreDuplicates: true } : {}) },
     );
     if (error) throw new TranscriptionError(TRANSCRIPT_FAILURE_MESSAGE);
+    if (job.durability) {
+      // A locally recovered job must not replace an unrelated current job.
+      const { data, error: checkError } = await supabase.from('sermon_transcripts')
+        .select('current_job_id').eq('user_id', userId).eq('recording_id', job.recordingId)
+        .eq('current_job_id', job.jobId).maybeSingle();
+      if (checkError || data?.current_job_id !== job.jobId) throw new TranscriptionError(TRANSCRIPT_FAILURE_MESSAGE);
+    }
     job.registered = true;
   } else {
     // A delayed progress callback or retry must never recreate a closed or replaced job.
@@ -152,15 +162,18 @@ async function saveServerState(job: TranscriptionJob, userId: string, status: 'p
 
 async function deleteServerRows(job: TranscriptionJob) {
   await assertJobOwner(job);
-  const { error: partsError } = await supabase.from('sermon_transcript_parts').delete().eq('job_id', job.jobId).eq('user_id', job.ownerId);
-  if (partsError) console.warn('Transcript part rows could not be removed', partsError.message);
-  await assertJobOwner(job);
+  // Close the active-job row first. The FK cascades its parts and the
+  // active-job database guard prevents any late part from recreating them.
   const { error: rowError } = await supabase.from('sermon_transcripts').delete().eq('recording_id', job.recordingId).eq('current_job_id', job.jobId).eq('user_id', job.ownerId);
   if (rowError) console.warn('Transcript job row could not be removed', rowError.message);
+  await assertJobOwner(job);
+  const { error: partsError } = await supabase.from('sermon_transcript_parts').delete().eq('job_id', job.jobId).eq('user_id', job.ownerId);
+  if (partsError) console.warn('Transcript part rows could not be removed', partsError.message);
   return !partsError && !rowError;
 }
 
 async function removeLocalParts(job: TranscriptionJob) {
+  if (job.preparing) return false;
   if (!job.token) return true;
   try {
     await sermonRecorderNative.cleanupTranscriptionParts({ token: job.token });
@@ -206,7 +219,17 @@ function assertActive(job: TranscriptionJob) {
 
 async function prepareParts(job: TranscriptionJob, fileName: string, userId: string, onProgress: (p: TranscriptionProgress) => void) {
   onProgress({ stage: 'preparing' });
-  const prepared = await sermonRecorderNative.prepareTranscriptionParts({ fileName });
+  job.preparing = true;
+  let prepared;
+  try {
+    prepared = await sermonRecorderNative.prepareTranscriptionParts({
+      fileName, ...(job.durability ? { token: job.jobId } : {}),
+    });
+  } finally { job.preparing = false; }
+  if (job.durability && prepared.token !== job.jobId) {
+    // The native bridge must use the journaled token; refuse an untracked upload.
+    throw new TranscriptionStageError('native_prepare_failed');
+  }
   job.token = prepared.token;
   if (!Array.isArray(prepared.parts) || !prepared.parts.length || prepared.parts.length > MAX_PARTS) {
     await removeLocalParts(job);
@@ -225,7 +248,8 @@ async function uploadPendingParts(job: TranscriptionJob, userId: string, accessT
   const token = job.token;
   if (!token) throw new TranscriptionStageError('upload_failed');
   const partCount = job.parts.length;
-  const pending = job.parts.map((_, index) => index).filter((index) => job.texts[index] === undefined);
+  const uncertainPart = job.durability?.pending();
+  const pending = job.parts.map((_, index) => index).filter((index) => job.texts[index] === undefined && index !== uncertainPart);
 
   for (const index of pending) {
     assertActive(job);
@@ -252,6 +276,28 @@ async function transcribeParts(job: TranscriptionJob, userId: string, onProgress
     assertActive(job);
     await assertJobOwner(job);
     onProgress({ stage: 'transcribing', partIndex: index + 1, partCount });
+    if (job.durability) {
+      const pending = job.durability.pending();
+      if (pending !== null) {
+        // A lost response is not proof the provider was never called.
+        // Recover only an exact persisted result; otherwise leave the marker.
+        if (pending !== index) throw new TranscriptionStageError('edge_function_failed', { partIndex: index });
+        const { data: saved, error: lookupError } = await supabase.from('sermon_transcript_parts')
+          .select('text').eq('user_id', userId).eq('recording_id', job.recordingId)
+          .eq('job_id', job.jobId).eq('part_index', index).maybeSingle();
+        await assertJobOwner(job);
+        assertActive(job);
+        if (lookupError || typeof saved?.text !== 'string') {
+          throw new TranscriptionError('A previous transcription request could not be confirmed. Cancel to safely clear this job before starting again.');
+        }
+        job.durability.mark(null);
+        job.texts[index] = saved.text;
+        await saveServerState(job, userId, 'processing');
+        continue;
+      }
+      // Persist before dispatch. A failing write is a hard stop.
+      job.durability.mark(index);
+    }
     const previousTail = stitchTranscriptParts(job.texts.slice(0, index)).slice(-PREVIOUS_TAIL_CHARS);
     const { data, error } = await supabase.functions.invoke<{ partIndex: number; text: string }>('transcribe-sermon-part', {
       body: {
@@ -264,12 +310,22 @@ async function transcribeParts(job: TranscriptionJob, userId: string, onProgress
       },
     });
     assertActive(job);
-    if (error) throw await functionStageError(error, index);
+    if (error) {
+      // The shipping Edge handler returns audio_missing before any provider call.
+      // All other failures (including network and provider errors) are ambiguous.
+      const response = (error as { context?: unknown }).context;
+      if (job.durability && response instanceof Response && response.status === 404) {
+        const body = await response.clone().json().catch(() => null);
+        if (body?.error === 'audio_missing') job.durability.mark(null);
+      }
+      throw await functionStageError(error, index);
+    }
     await assertJobOwner(job);
     assertActive(job);
     if (data?.partIndex !== index || typeof data.text !== 'string') {
       throw new TranscriptionStageError('edge_function_failed', { partIndex: index });
     }
+    job.durability?.mark(null);
     job.texts[index] = data.text;
     await saveServerState(job, userId, 'processing');
   }
@@ -353,6 +409,7 @@ export async function runTranscriptionJob(
   if (job.ownerId && job.ownerId !== userId) throw new TranscriptionError(SIGN_IN_MESSAGE);
   job.ownerId = userId;
   assertActive(job);
+  job.durability?.pending();
   // A saved result is terminal: retry may clean up, but may never dispatch again.
   if (job.completedTranscript) return cleanupCompletedTranscript(job, userId);
   let phase: TranscriptionFailureStage = 'native_prepare_failed';

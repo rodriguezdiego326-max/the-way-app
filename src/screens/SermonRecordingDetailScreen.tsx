@@ -110,7 +110,7 @@ function OwnedRecordingDetail({ recordingId, fresh, interrupted, initialView = '
   }
 
   async function handleDelete() {
-    if (!meta || deleting) return;
+    if (!meta || deleting || !transcription.loaded) return;
     vibrate(15);
     setDeleting(true);
     setDeleteError(null);

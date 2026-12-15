@@ -1,3 +1,4 @@
+import { recoverAbandonedJobs } from '@/lib/transcriptionRecovery';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { retryTerminalAudioCleanup } from '@/lib/transcriptionCleanupRetry';
@@ -6,6 +7,7 @@ export function watchAudioCleanup(owner: string): () => void {
   let disposed = false;
   const retry = () => {
     if (disposed) return;
+    void recoverAbandonedJobs(owner).catch(() => console.warn('Interrupted transcription recovery remains pending'));
     void retryTerminalAudioCleanup(owner).catch(() => console.warn('Temporary audio cleanup remains pending'));
   };
   const visible = () => { if (document.visibilityState === 'visible') retry(); };

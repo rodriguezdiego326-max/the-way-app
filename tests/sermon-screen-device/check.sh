@@ -40,6 +40,6 @@ import json,sys,subprocess
 r=json.load(open('simulator-result.json'));print(json.dumps(r))
 assert r['status']=='PASS',r
 assert r['sourceCommit']==subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
-assert r['buildNumber']==int(sys.argv[1]) and r['simulator'] is True and r['completedCaseCount']==15
-assert len(r['passedCases'])==15 and r['realProviderCalls']==0 and r['nativeSplitting'] is True
+assert r['buildNumber']==int(sys.argv[1]) and r['simulator'] is True and r['completedCaseCount']==18
+assert len(r['passedCases'])==18 and r['realProviderCalls']==0 and r['nativeSplitting'] is True
 PYTHON

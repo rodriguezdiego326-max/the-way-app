@@ -12,6 +12,7 @@ const {createElement:h,act,StrictMode}=await import('react');
 const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url);
 const mocks={
+ '@/lib/transcriptionRecovery':`export const beginDurableJob=(job,owner)=>{job.ownerId=owner};export const releaseDurableJob=()=>{};export const recoverRecording=async()=>true;`,
  '@/lib/sermonRecordingStore':`export const getSermonTranscript=(...a)=>globalThis.__handoff.read(...a); export const deleteSermonTranscript=(...a)=>globalThis.__handoff.remove(...a);`,
  '@/lib/sermonTranscription':`export class TranscriptionCancelledError extends Error{}; export class TranscriptionError extends Error{};
  export const TRANSCRIPT_FAILURE_MESSAGE='Unable to finish transcript';

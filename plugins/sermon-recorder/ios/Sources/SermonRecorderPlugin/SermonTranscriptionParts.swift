@@ -17,6 +17,20 @@ extension SermonRecorderPlugin {
     static let transcriptionUploadHardLimitBytes: Int64 = 6_000_000
     static let transcriptionMinSplitSeconds: Double = 30
 
+    // Static once per native process, with synchronization before any export.
+    // A WebView remount does not sweep the cache of live jobs.
+    private static let startupCacheLock = NSLock()
+    private static var startupCacheCleaned = false
+
+    static func cleanAbandonedTranscriptionCache() throws {
+        startupCacheLock.lock()
+        defer { startupCacheLock.unlock() }
+        guard !startupCacheCleaned else { return }
+        let root = transcriptionCacheFolder(token: UUID().uuidString).deletingLastPathComponent()
+        try TranscriptionCacheCleanup.removeAbandonedDirectories(root)
+        startupCacheCleaned = true
+    }
+
     @objc func prepareTranscriptionParts(_ call: CAPPluginCall) {
         guard let fileName = call.getString("fileName"), let source = fileURL(for: fileName),
               FileManager.default.fileExists(atPath: source.path) else {
@@ -24,7 +38,21 @@ extension SermonRecorderPlugin {
             return
         }
 
+        let token = call.getString("token") ?? UUID().uuidString
+        guard UUID(uuidString: token) != nil else {
+            call.reject("This recording could not be prepared. Please try again.", "invalid_token")
+            return
+        }
+
         DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try Self.cleanAbandonedTranscriptionCache()
+            } catch {
+                DispatchQueue.main.async {
+                    call.reject("Temporary audio could not be cleaned up. Please try again.", "cleanup_failed")
+                }
+                return
+            }
             let asset = AVURLAsset(url: source)
             let durationSeconds = CMTimeGetSeconds(asset.duration)
             guard durationSeconds.isFinite, durationSeconds > 0 else {
@@ -40,7 +68,6 @@ extension SermonRecorderPlugin {
                 return
             }
 
-            let token = UUID().uuidString
             let folder = Self.transcriptionCacheFolder(token: token)
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

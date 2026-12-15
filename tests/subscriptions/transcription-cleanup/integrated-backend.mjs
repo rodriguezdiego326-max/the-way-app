@@ -18,7 +18,7 @@ export function backend(answers){
     rows:{sermon_transcripts:[],sermon_transcript_parts:[]},originals:new Set(),parts:new Set(),
     calls:{prepare:0,uploads:[],provider:[],invokes:[],cancel:0,cleanup:0,deletes:[],playback:0},
     localError:false,cloudError:false,deleteError:false,prepareGate:null,providerGate:null,
-    interruptBeforePart:null,interrupted:false,activeProvider:0,listeners:new Set(),control};
+    interruptBeforePart:null,interrupted:false,loseBeforePart:null,loseAfterPart:null,lost:false,activeProvider:0,listeners:new Set(),control};
   const store={
     download:async path=>({data:state.objects.get(path)??null}),
     list:async path=>({data:[...state.objects.keys()].filter(k=>k.startsWith(path+'/')).map(k=>({name:k.slice(path.length+1)}))}),
@@ -71,17 +71,19 @@ export function backend(answers){
   api.functions={invoke:async(name,{body})=>{
     assert.equal(name,'transcribe-sermon-part');state.calls.invokes.push(body.partIndex);
     if(body.partIndex===state.interruptBeforePart&&!state.interrupted){
-      state.interrupted=true;return{error:{context:Response.json({error:'synthetic_predispatch_interruption'},{status:503})}};
+      state.interrupted=true;return{error:{context:Response.json({error:'audio_missing'},{status:404})}};
     }
+    if(body.partIndex===state.loseBeforePart&&!state.lost){state.lost=true;return{error:new Error('synthetic unknown transport result')};}
     const token='synthetic-'+state.account;
     const response=await serve(new Request('https://offline.invalid',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(body)}));
+    if(body.partIndex===state.loseAfterPart&&!state.lost){assert.ok(response.ok);state.lost=true;return{error:new Error('synthetic response lost after persistence')};}
     return response.ok?{data:await response.json()}:{error:{context:response}};
   }};
   const native={
-    prepareTranscriptionParts:async({fileName})=>{
+    prepareTranscriptionParts:async({fileName,token=randomUUID()})=>{
       assert.ok(state.originals.has(fileName));state.calls.prepare++;
       await state.prepareGate?.promise;
-      const token=randomUUID();state.parts.add(token);
+      state.parts.add(token);
       return{token,parts:answers.map((_,partIndex)=>({partIndex,startMs:partIndex*6000,endMs:(partIndex+1)*6000,sizeBytes:16}))};
     },
     uploadTranscriptionPart:async({uploadUrl,partIndex})=>{
