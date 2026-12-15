@@ -91,17 +91,17 @@
     "knownDefectsWaived": false,
     "retentionPoliciesApproved": false,
     "releaseReady": false,
-    "physicalPhonePassClaimed": true,
+    "physicalPhonePassClaimed": false,
     "phoneTestReady": false,
     "newProviderCalls": 0,
     "providerCapUsd": 1,
     "productionChanged": false,
     "newSignedBuilds": 0,
     "appleUploads": 0,
-    "phoneTestScope": "clarify current app/build and Transaction record text; no additional purchase or restore",
+    "phoneTestScope": "No further unchanged StoreKit attempt. Native verification error 14 remains open; prepare qualified normal-app recovery candidate.",
     "checkoutCandidateReady": false,
-    "physicalPhonePassScope": "owner-reported Apple sandbox environment verification on original Build 281 only",
-    "checkoutCandidateNote": "The owner reports sandbox purchase success, but the expected ledger remains empty under its owner/bypass-RLS role. Existing signed Build 281 points to that project. Reconcile before restore or a new purchase; final paid-access integration is unqualified."
+    "physicalPhonePassScope": "No current Apple verification, purchase, restore, paid-access or normal-app physical PASS. Earlier owner-reported sandbox verification remains historical evidence only.",
+    "checkoutCandidateNote": "The latest environment verification failed before checkout. Earlier success-screen/empty-ledger discrepancy is still unreconciled. No purchase, Restore or checkout-bypass action is requested."
   },
   "logs": {
     "releaseOffline": {
@@ -167,5 +167,50 @@
     "existingSandboxTestsRerun": 31,
     "signedOrInstalled": false,
     "resolvesNativeVerificationFailure": false
+  },
+  "normalRecoveryDiagnostics": {
+    "reconciledPriorRuns": [
+      {
+        "codemagicBuildId": "6b21948150f74aa3957795c0",
+        "sourceCommit": "423f411c0e1e76551408db6ddb211be897501e79",
+        "status": "failed",
+        "lastFixedStage": "open-explore",
+        "nativeSnapshotRequested": true,
+        "nativeSnapshotReturned": false,
+        "rootCause": "not_established"
+      }
+    ],
+    "canceledRedundantRun": {
+      "codemagicBuildId": "6b21abe750f74aa39577a187",
+      "sourceCommit": "93b8cbaac9ce462cf7f3aa1d936ae4898f66ce43",
+      "status": "canceled_while_waiting_for_machine",
+      "githubRunId": 49647438793,
+      "signing": false,
+      "appleUpload": false
+    },
+    "currentUnsignedRun": {
+      "codemagicBuildId": "6b21ae9550f74aa39577a2ea",
+      "sourceCommit": "9b9ad34d12c761e95693ae51e7c3ad7a0bf7071c",
+      "branch": "codex/a17-normal-app-recovery-fix",
+      "githubRunId": 49649735263,
+      "controllerCommit": "ce86edfbc82488ea92d783a3f42fc88a893547f2",
+      "recoveryPinCommit": "4124ab45c7fd72f79ba406c1dfe7b08811973a40",
+      "lastObservedStatus": "waiting_for_machine",
+      "existingBuildIdPinned": true,
+      "machine": "mac_mini_m2",
+      "unsignedOnly": true,
+      "appleUpload": false
+    },
+    "localChecks": {
+      "actualAppNavigationAndExplicitAdoption": 1,
+      "existingSyntheticServiceBoundary": 2,
+      "controllerGuards": 2,
+      "webBuild": "PASS",
+      "nativeResultsPending": true,
+      "genuineProviderCalls": 0
+    },
+    "signingReplacementLaunched": false,
+    "installableNewBuildVerified": false,
+    "physicalPassClaimed": false
   }
 }
