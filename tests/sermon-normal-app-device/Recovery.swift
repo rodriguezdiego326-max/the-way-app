@@ -55,7 +55,10 @@ extension SermonRecorderPlugin {
                     #if targetEnvironment(simulator)
                     guard let stage = call.getString("stage"), [
                         "html-start", "script-blocked", "module-load-error", "entry-start",
-                        "storage-ready", "app-import-start", "app-import-ready", "initialization-error"
+                        "storage-ready", "app-import-start", "app-import-ready", "initialization-error",
+                        "rehearsal-start", "open-explore", "open-church", "open-assistant", "open-recording",
+                        "open-transcript", "transcript-visible", "adopt-recording", "adoption-verified",
+                        "runtime-error", "unhandled-rejection"
                     ].contains(stage) else { call.reject("Unsupported simulator stage"); return }
                     try RecoveryFixture.note(stage)
                     call.resolve()
@@ -68,6 +71,7 @@ extension SermonRecorderPlugin {
                           let detail = call.getString("detail") else {
                         call.reject("Invalid simulator report"); return
                     }
+                    try RecoveryFixture.note("report-" + stage + "-requested")
                     let report: [String: Any] = ["stage": stage, "detail": String(detail.prefix(64)), "sourcePrefix": "/*SOURCE_PREFIX*/",
                                                  "pid": Int(ProcessInfo.processInfo.processIdentifier), "nonce": RecoveryFixture.nonce,
                                                  "simulator": true, "physicalQualified": false]
@@ -117,9 +121,59 @@ public final class RecoverySharePlugin: CAPPlugin, CAPBridgedPlugin {
         let local = url.scheme == "capacitor" && url.host == RecoveryFixture.host
         #if targetEnvironment(simulator)
         try? RecoveryFixture.note(local ? "local-navigation" : "navigation-blocked")
+        if local {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+                self?.snapshotSimulatorUI()
+            }
+        }
         #endif
         return NSNumber(value: !local)
     }
+
+    #if targetEnvironment(simulator)
+    @MainActor
+    private func snapshotSimulatorUI() {
+        try? RecoveryFixture.note(UIApplication.shared.applicationState == .active
+                                  ? "native-app-active" : "native-app-inactive")
+        guard let webView = bridge?.webView else {
+            try? RecoveryFixture.note("webview-unavailable")
+            return
+        }
+        try? RecoveryFixture.note("snapshot-requested")
+        // Retain fixed UI markers only. Never copy rendered text or a screenshot.
+        let script = """
+        (() => {
+          const root = document.getElementById('root');
+          const buttons = Array.from(root?.querySelectorAll('button') ?? [], button => button.textContent.trim());
+          const heading = root?.querySelector('h1')?.textContent.trim();
+          const visible = document.visibilityState === 'visible';
+          return [
+            visible ? 'snapshot-visible' : 'snapshot-hidden',
+            root?.childElementCount ? 'snapshot-root-mounted' : 'snapshot-root-empty',
+            buttons.includes('Explore') && 'snapshot-explore',
+            buttons.some(label => label.startsWith('My Church')) && 'snapshot-church',
+            buttons.some(label => label.startsWith('Sermon Assistant')) && 'snapshot-assistant',
+            root?.textContent.includes('Tap to continue') && 'snapshot-splash',
+            heading === 'Could not load your profile' && 'snapshot-profile-error',
+            root?.textContent.includes('Loading...') && 'snapshot-loading',
+            Boolean(root?.querySelector('[role="alert"]')) && 'snapshot-render-error'
+          ].filter(Boolean).join(',');
+        })();
+        """
+        webView.evaluateJavaScript(script) { value, error in
+            guard error == nil, let status = value as? String else {
+                try? RecoveryFixture.note("snapshot-evaluation-failed")
+                return
+            }
+            let allowed = ["snapshot-visible", "snapshot-hidden", "snapshot-root-mounted", "snapshot-root-empty",
+                           "snapshot-explore", "snapshot-church", "snapshot-assistant", "snapshot-splash",
+                           "snapshot-profile-error", "snapshot-loading", "snapshot-render-error"]
+            for flag in status.split(separator: ",").map(String.init) where allowed.contains(flag) {
+                try? RecoveryFixture.note(flag)
+            }
+        }
+    }
+    #endif
 
     @objc public func canShare(_ call: CAPPluginCall) { call.resolve(["value": true]) }
 

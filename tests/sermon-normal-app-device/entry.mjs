@@ -75,11 +75,15 @@ async function initialize() {
   note('app-import-start');
   await import('../../src/main.tsx');
   note('app-import-ready');
-  if (files.simulator) await runSimulatorRehearsal(Boolean(relaunch));
+  if (files.simulator) {
+    note('rehearsal-start');
+    await runSimulatorRehearsal(Boolean(relaunch));
+  }
 }
 
 async function waitFor(check, label) {
-  for (let trial = 0; trial < 150; trial++) {
+  const deadline = performance.now() + 30_000;
+  while (performance.now() < deadline) {
     const value = check();
     if (value) return value;
     await new Promise(resolve => setTimeout(resolve, 200));
@@ -90,27 +94,32 @@ async function waitFor(check, label) {
 const buttons = () => [...document.querySelectorAll('#root button')];
 const pick = (label, prefix = false) => buttons().find(button => !button.disabled &&
   (prefix ? button.textContent.trim().startsWith(label) : button.textContent.trim() === label));
-async function click(label, prefix = false) { (await waitFor(() => pick(label, prefix), label)).click(); }
+async function click(stage, label, prefix = false) {
+  note(stage);
+  (await waitFor(() => pick(label, prefix), stage)).click();
+}
 async function openAssistant() {
-  await click('Explore');
-  await click('My Church', true);
-  await click('Sermon Assistant', true);
+  await click('open-explore', 'Explore');
+  await click('open-church', 'My Church', true);
+  await click('open-assistant', 'Sermon Assistant', true);
 }
 
 async function runSimulatorRehearsal(relaunch) {
   try {
     await openAssistant();
     if (relaunch) {
-      await click('Recover recording');
+      await click('adopt-recording', 'Recover recording');
       if (!(await listSermonRecordings(owner)).some(row => row.id === interruptedId)) {
         await waitFor(() => pick('Close') || document.querySelector('#root button[aria-label="Close"]'), 'Recovered detail');
         if (!(await listSermonRecordings(owner)).some(row => row.id === interruptedId)) throw Error('Capture adoption');
       }
+      note('adoption-verified');
       await bridge.probe({ command: 'simulatorReport', stage: 'passed', detail: 'normal_routes_transcript_reopen_and_capture_adoption' });
     } else {
-      await click('Generated Sermon', true);
-      await click('Transcript ready', true);
+      await click('open-recording', 'Generated Sermon', true);
+      await click('open-transcript', 'Transcript ready', true);
       await waitFor(() => document.querySelector('#root').textContent.includes(transcript), 'Normal transcript screen');
+      note('transcript-visible');
       await bridge.probe({ command: 'simulatorReport', stage: 'ready', detail: 'normal_routes_and_saved_transcript' });
     }
   } catch (error) {

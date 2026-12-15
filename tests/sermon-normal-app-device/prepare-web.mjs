@@ -21,7 +21,9 @@ const diagnostics = `(() => {
   });
   addEventListener('error', event => {
     if (event.target instanceof HTMLScriptElement && event.target.type === 'module') note('module-load-error');
+    else if (event instanceof ErrorEvent) note('runtime-error');
   }, true);
+  addEventListener('unhandledrejection', () => note('unhandled-rejection'));
   note('html-start');
 })();`;
 const diagnosticHash = createHash('sha256').update(diagnostics).digest('base64');

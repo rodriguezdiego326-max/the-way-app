@@ -67,7 +67,16 @@ from pathlib import Path
 folder = Path(sys.argv[1])
 stages = ('local-navigation', 'navigation-blocked', 'html-start', 'script-blocked',
           'module-load-error', 'entry-start', 'native-audio-started', 'native-audio-ready',
-          'storage-ready', 'app-import-start', 'app-import-ready', 'initialization-error')
+          'storage-ready', 'app-import-start', 'app-import-ready', 'initialization-error',
+          'rehearsal-start', 'open-explore', 'open-church', 'open-assistant',
+          'open-recording', 'open-transcript', 'transcript-visible', 'adopt-recording',
+          'adoption-verified', 'runtime-error', 'unhandled-rejection',
+          'native-app-active', 'native-app-inactive', 'webview-unavailable',
+          'snapshot-requested', 'snapshot-evaluation-failed', 'snapshot-visible',
+          'snapshot-hidden', 'snapshot-root-mounted', 'snapshot-root-empty',
+          'snapshot-explore', 'snapshot-church', 'snapshot-assistant', 'snapshot-splash',
+          'snapshot-profile-error', 'snapshot-loading', 'snapshot-render-error',
+          'report-ready-requested', 'report-passed-requested', 'report-stopped-requested')
 print(json.dumps({'status': 'NORMAL_RECOVERY_SIMULATOR_STARTUP',
                   'stages': [stage for stage in stages if (folder / f'recovery-note-{stage}').is_file()]}))
 PY

@@ -926,8 +926,8 @@ workflows:
           test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-diagnostics
           test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
           test "${CM_COMMIT:-}" = "$(git rev-parse HEAD)"
-          test "$(git rev-parse HEAD^)" = 7ce0968dff06f6b09adca1f2ab97a36de52a7892
-          git diff --exit-code HEAD^ HEAD -- . ':(exclude)codemagic.yaml'
+          test "$(git rev-parse HEAD^)" = d6c031e716074d0597694e04e7a26a01e94db17a
+          git diff --exit-code HEAD^ HEAD -- src ios plugins package.json package-lock.json tests/sermon-normal-app-delivery
           bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
           npm ci --ignore-scripts --no-audit --no-fund
           node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs
