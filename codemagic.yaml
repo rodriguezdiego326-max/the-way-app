@@ -850,37 +850,3 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
-
-  # Exact existing Build 341 IPA only. No rebuild, signing, new testers, or public release.
-  solapath-staging-341-owner-delivery:
-    name: SOLAPATH — Upload verified Build 341 to owner TestFlight
-    instance_type: mac_mini_m2
-    max_build_duration: 45
-    inputs:
-      reviewed_commit:
-        description: Exact reviewed delivery-control commit
-        type: string
-    integrations:
-      app_store_connect: SOLAPATH App Store Connect
-    environment:
-      groups:
-        - solapath_staging_ios_client
-      vars:
-        SOLAPATH_DELIVERY_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
-      node: "22"
-      xcode: latest
-    scripts:
-      - name: Prepare public key challenge for the verified owner delivery
-        script: |
-          set -eu
-          set +x
-          node --test scripts/test-deliver-staging-341.mjs scripts/test-owner-envelope.mjs
-          node scripts/deliver-staging-341.mjs --prepare
-      - name: Verify the exact existing IPA and deliver only to the existing owner
-        script: |
-          set -eu
-          set +x
-          node scripts/deliver-staging-341.mjs --deliver
-    artifacts:
-      - out/staging-341-delivery/*.json
-

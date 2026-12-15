@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "status": "OWNER_ONLY_TESTFLIGHT_DELIVERED",
+  "completedAt": "2026-12-15T00:42:27.814Z",
+  "sourceCommit": "dcce1576e98d285108e8fa50bd764635408c8636",
+  "sourceTree": "c55f919024963f9937ab46dd5d0277f91142f665",
+  "signedBuild": 341,
+  "version": "0.3.1",
+  "bundleId": "com.rfgforge.solapath.staging",
+  "appleAppId": "6845691284",
+  "appleBuildId": "3d06a44f-942f-4dbc-a5a1-a1c3789307f6",
+  "signingRun": "6b207c126ec480f3788ede1e",
+  "deliveryRun": "6b208abd6ec480f3788ee405",
+  "deliveryCommit": "d8ace1525e2aa868358c0617bd588c449da313ee",
+  "responseCommit": "1239417240051c8af1fb7aa011ba70a721177d34",
+  "controllerRun": 49430046783,
+  "controllerJob": 152152490809,
+  "ipaSha256": "9177f7b61ed6e5568408a91939d4d99866ab35cb28a8e4660b4e4bdde7c7841e",
+  "receiptSha256": "97d21cfd44c81198080ce6727b90668eae20d2b0247c630d686046af2fe7ffee",
+  "cipherSha256": "53928b1b84b5c9dc48bb5a628b08e4dd4ad6e7c818823cc870ca1287c7971fcd",
+  "audience": {
+    "groupId": "2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7",
+    "groupName": "SOLAPATH Staging - Owner",
+    "testerCount": 1,
+    "testerIdSha256": "5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad",
+    "individualAssignments": 0,
+    "automaticFutureDistribution": false
+  },
+  "appleState": {
+    "processingState": "VALID",
+    "buildAudienceType": "INTERNAL_ONLY",
+    "internalBuildState": "IN_BETA_TESTING",
+    "externalBuildState": "NOT_APPLICABLE",
+    "appleUploads": 1,
+    "newSignedBuildsDuringDelivery": 0
+  },
+  "qualification": {
+    "nativeScreenScenarios": 15,
+    "nativeScreenStatus": "PASS",
+    "simulator": true,
+    "nativeSplitting": true,
+    "actualIndexedDB": true,
+    "realProviderCalls": 0,
+    "syntheticServices": true,
+    "generatedAudioOnly": true,
+    "physicalIPhoneQualified": false,
+    "normalAppNavigationQualified": false,
+    "processDeathQualified": false,
+    "liveCloudQualified": false,
+    "releaseReady": false
+  },
+  "deliveryRecovery": {
+    "priorRun": "6b2088436ec480f3788ee2fa",
+    "priorStatus": "FAILED_BEFORE_APPLE_UPLOAD",
+    "diagnosis": "The delivery decryptor retained the old Build 332 source literal in its AES-GCM additional authenticated data.",
+    "repair": "Derive delivery AAD from the pinned Build 341 number and exact dcce1576 source; recover the same signed ciphertext without rebuilding.",
+    "additionalSigningRuns": 0,
+    "priorAppleUploads": 0
+  },
+  "billing": {
+    "providerCapUsd": 1,
+    "conservativeEstimateUsd": 0.117,
+    "actualBillingVerified": false
+  },
+  "note": "Installability is verified only through Apple/TestFlight owner availability. Physical-iPhone screen qualification still requires the owner to install Build 341, tap Run screen check once, and return the final screenshot."
+}
