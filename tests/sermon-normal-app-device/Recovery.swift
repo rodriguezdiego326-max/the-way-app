@@ -10,6 +10,18 @@ private enum RecoveryFixture {
     static let sample = Bundle.main.bundleURL.appendingPathComponent("public/sample-en.m4a")
     static let nonce = UUID().uuidString
     static var verifiedCopy: URL?
+
+    #if targetEnvironment(simulator)
+    static func documents() throws -> URL {
+        let folder = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask,
+                                                appropriateFor: nil, create: true)
+        return folder
+    }
+
+    static func note(_ stage: String) throws {
+        try Data().write(to: documents().appendingPathComponent("recovery-note-" + stage), options: .atomic)
+    }
+    #endif
 }
 
 extension SermonRecorderPlugin {
@@ -18,6 +30,9 @@ extension SermonRecorderPlugin {
             do {
                 switch call.getString("command") {
                 case "seed", "reopen":
+                    #if targetEnvironment(simulator)
+                    try RecoveryFixture.note("native-audio-started")
+                    #endif
                     let audio = try Data(contentsOf: RecoveryFixture.sample)
                     for name in RecoveryFixture.names {
                         guard let path = self.fileURL(for: name) else { throw URLError(.badURL) }
@@ -29,21 +44,34 @@ extension SermonRecorderPlugin {
                               try Data(contentsOf: path) == audio else { throw URLError(.cannotDecodeContentData) }
                     }
                     #if targetEnvironment(simulator)
+                    try RecoveryFixture.note("native-audio-ready")
                     let simulator = true
                     #else
                     let simulator = false
                     #endif
                     call.resolve(["pid": Int(ProcessInfo.processInfo.processIdentifier), "nonce": RecoveryFixture.nonce,
                                   "simulator": simulator])
+                case "simulatorNote":
+                    #if targetEnvironment(simulator)
+                    guard let stage = call.getString("stage"), [
+                        "html-start", "script-blocked", "module-load-error", "entry-start",
+                        "storage-ready", "app-import-start", "app-import-ready", "initialization-error"
+                    ].contains(stage) else { call.reject("Unsupported simulator stage"); return }
+                    try RecoveryFixture.note(stage)
+                    call.resolve()
+                    #else
+                    call.reject("Simulator only")
+                    #endif
                 case "simulatorReport":
                     #if targetEnvironment(simulator)
                     guard let stage = call.getString("stage"), ["ready", "passed", "stopped"].contains(stage),
-                          let detail = call.getString("detail"), let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+                          let detail = call.getString("detail") else {
                         call.reject("Invalid simulator report"); return
                     }
                     let report: [String: Any] = ["stage": stage, "detail": String(detail.prefix(64)), "sourcePrefix": "/*SOURCE_PREFIX*/",
                                                  "pid": Int(ProcessInfo.processInfo.processIdentifier), "nonce": RecoveryFixture.nonce,
                                                  "simulator": true, "physicalQualified": false]
+                    let folder = try RecoveryFixture.documents()
                     try JSONSerialization.data(withJSONObject: report).write(to: folder.appendingPathComponent("recovery-" + stage + ".json"), options: .atomic)
                     call.resolve()
                     #else
@@ -86,7 +114,11 @@ public final class RecoverySharePlugin: CAPPlugin, CAPBridgedPlugin {
 
     public override func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
         guard let url = navigationAction.request.url else { return NSNumber(value: true) }
-        return NSNumber(value: url.scheme != "capacitor" || url.host != RecoveryFixture.host)
+        let local = url.scheme == "capacitor" && url.host == RecoveryFixture.host
+        #if targetEnvironment(simulator)
+        try? RecoveryFixture.note(local ? "local-navigation" : "navigation-blocked")
+        #endif
+        return NSNumber(value: !local)
     }
 
     @objc public func canShare(_ call: CAPPluginCall) { call.resolve(["value": true]) }

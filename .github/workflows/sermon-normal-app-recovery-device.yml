@@ -1,7 +1,7 @@
 name: SOLAPATH normal-app recovery candidate
 on:
   push:
-    branches: [codex/a17-normal-app-recovery-device]
+    branches: [codex/a17-normal-app-recovery-diagnostics]
     paths:
       - '.github/workflows/sermon-normal-app-recovery-device.yml'
       - 'tests/sermon-normal-app-device/**'
@@ -26,7 +26,7 @@ jobs:
           node-version: '24.24.0'
       - name: Verify isolated scope and synthetic service checks
         run: |
-          git diff --exit-code 103fc4e8f27ffd3f380bc6137aa178bd4eabc857 HEAD -- src ios plugins package.json package-lock.json codemagic.yaml
+          git diff --exit-code f110c5cc7395ebf4a54109b893804a12733157fb HEAD -- src ios plugins package.json package-lock.json codemagic.yaml tests/sermon-normal-app-delivery
           npm ci --ignore-scripts --no-audit --no-fund
           node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs
       - name: Compile exact unsigned device target and rehearse the normal app across two processes

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,7 +8,24 @@ import { build } from 'vite';
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const directory = resolve('tests/sermon-normal-app-device');
 const origin = 'normal-recovery-' + source.slice(0, 12) + '.localhost';
-const policy = ["default-src 'none'", "connect-src 'self'", "script-src 'self'",
+// A hashed classic script can report a CSP or module-resource failure even
+// when the normal recovery entry module never begins evaluating.
+const diagnostics = `(() => {
+  const note = stage => {
+    globalThis.Capacitor?.nativePromise?.('SermonRecorder', 'probe',
+      { command: 'simulatorNote', stage })?.catch(() => {});
+  };
+  globalThis.__solapathRecoveryNote = note;
+  addEventListener('securitypolicyviolation', event => {
+    if (event.effectiveDirective.startsWith('script-src')) note('script-blocked');
+  });
+  addEventListener('error', event => {
+    if (event.target instanceof HTMLScriptElement && event.target.type === 'module') note('module-load-error');
+  }, true);
+  note('html-start');
+})();`;
+const diagnosticHash = createHash('sha256').update(diagnostics).digest('base64');
+const policy = ["default-src 'none'", "connect-src 'self'", `script-src 'self' 'sha256-${diagnosticHash}'`,
   "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "img-src 'self' data: blob:",
   "media-src 'self' blob:", "frame-src 'none'", "worker-src 'none'", "form-action 'none'", "base-uri 'none'"].join('; ');
 
@@ -39,11 +57,12 @@ await build({
       assert.equal([...html.matchAll(entry)].length, 1, 'Normal application entry point changed');
       return html.replace(/<link[^>]+(?:href="https?:[^"]*")[^>]*>\s*/gi, '')
         .replace(/<meta[^>]+(?:http-equiv="Content-Security-Policy"|content="https?:[^"]*")[^>]*>\s*/gi, '')
-        .replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">`)
+        .replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">\n<script>${diagnostics}</script>`)
         .replace(entry, '<script type="module" src="/normal-app-recovery-entry.mjs"></script>');
     } },
   }],
 });
 const html = readFileSync('out/normal-app-device-web/index.html', 'utf8');
 assert.ok(html.includes(policy));
+assert.ok(html.includes(`<script>${diagnostics}</script>`), 'Diagnostic script bytes must match the CSP hash');
 assert.doesNotMatch(html, /<(?:script|link)[^>]*(?:src|href)=["']https?:/i);

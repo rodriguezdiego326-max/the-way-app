@@ -43,18 +43,45 @@ report="$container/Documents"
 for stage in ready passed stopped; do test ! -e "$report/recovery-$stage.json"; done
 wait_for_stage() {
   for ((i=0; i<200; i++)); do
-    if [[ -f "$report/recovery-stopped.json" ]]; then cat "$report/recovery-stopped.json"; return 1; fi
+    if [[ -f "$report/recovery-stopped.json" ]]; then
+      cat "$report/recovery-stopped.json"
+      show_startup_notes
+      return 1
+    fi
     if [[ -f "$report/recovery-$1.json" ]]; then return 0; fi
+    if ! kill -0 "$2" 2>/dev/null; then
+      printf 'Simulator app process exited before reporting %s\n' "$1" >&2
+      show_startup_notes
+      return 1
+    fi
     sleep 1
   done
-  echo "Simulator stopped before reporting $1"
+  printf 'Simulator app did not report %s within 200 seconds\n' "$1" >&2
+  show_startup_notes
   return 1
 }
+show_startup_notes() {
+  python3 -B - "$report" <<'PY'
+import json, sys
+from pathlib import Path
+folder = Path(sys.argv[1])
+stages = ('local-navigation', 'navigation-blocked', 'html-start', 'script-blocked',
+          'module-load-error', 'entry-start', 'native-audio-started', 'native-audio-ready',
+          'storage-ready', 'app-import-start', 'app-import-ready', 'initialization-error')
+print(json.dumps({'status': 'NORMAL_RECOVERY_SIMULATOR_STARTUP',
+                  'stages': [stage for stage in stages if (folder / f'recovery-note-{stage}').is_file()]}))
+PY
+}
 first_launch=$(xcrun simctl launch "$device" "$bundle")
-wait_for_stage ready
+first_pid=${first_launch##*: }
+[[ "$first_pid" =~ ^[0-9]+$ ]]
+wait_for_stage ready "$first_pid"
 xcrun simctl terminate "$device" "$bundle"
+rm -f "$report"/recovery-note-*
 second_launch=$(xcrun simctl launch "$device" "$bundle")
-wait_for_stage passed
+second_pid=${second_launch##*: }
+[[ "$second_pid" =~ ^[0-9]+$ ]]
+wait_for_stage passed "$second_pid"
 xcrun simctl terminate "$device" "$bundle"
 python3 -B - "$report" "${first_launch##*: }" "${second_launch##*: }" <<'PY'
 import json, sys

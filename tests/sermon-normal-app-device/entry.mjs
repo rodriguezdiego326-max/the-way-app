@@ -8,8 +8,10 @@ const interruptedId = '50000000-0000-4000-8000-000000000005';
 const transcript = 'Local generated transcript for the SOLAPATH recovery check.';
 const metadataKey = 'solapath-normal-app-first-process';
 const bridge = registerPlugin('SermonRecorder');
+const note = stage => globalThis.__solapathRecoveryNote?.(stage);
 
 async function initialize() {
+  note('entry-start');
   if (location.protocol !== 'capacitor:' || location.hostname !== __RECOVERY_HOST__) {
     throw Error('Wrong app storage origin');
   }
@@ -44,6 +46,7 @@ async function initialize() {
     if (![...existing, ...pending].some(row => row.id === interruptedId)) await beginSermonCapture(owner, interruptedId);
     localStorage.setItem(metadataKey, JSON.stringify({ pid: files.pid, nonce: files.nonce }));
   }
+  note('storage-ready');
   const relaunch = first && first.pid !== files.pid && first.nonce !== files.nonce;
   const badge = document.createElement('details');
   badge.style.cssText = 'position:fixed;z-index:1000;right:6px;bottom:78px;padding:6px 10px;background:#182525;color:white;border-radius:6px';
@@ -69,7 +72,9 @@ async function initialize() {
     badge.append(button);
   }
   document.body.append(badge);
+  note('app-import-start');
   await import('../../src/main.tsx');
+  note('app-import-ready');
   if (files.simulator) await runSimulatorRehearsal(Boolean(relaunch));
 }
 
@@ -115,6 +120,7 @@ async function runSimulatorRehearsal(relaunch) {
 }
 
 initialize().catch(() => {
+  note('initialization-error');
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
   message.textContent = 'Offline recovery test stopped before opening SOLAPATH.';
