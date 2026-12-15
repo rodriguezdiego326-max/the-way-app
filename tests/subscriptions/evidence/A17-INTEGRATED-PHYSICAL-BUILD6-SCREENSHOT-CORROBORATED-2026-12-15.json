@@ -1,0 +1,23 @@
+{
+  "reviewDate": "2026-12-15",
+  "status": "OWNER_PHYSICAL_FIXTURE_PASS_SCREENSHOT_CORROBORATED",
+  "ownerScreenshotReviewed": true,
+  "receiptEvidenceCommit": "8e336b092aa6e7863cbb0c0640d32a4c24623f7d",
+  "deliveryEvidenceCommit": "c9ebb4ef907eb4b5473abb673fa59219f8ce16c1",
+  "controllerRun": 49596333633,
+  "codemagicBuildId": "6b2171dc50f74aa395778353",
+  "appleBuildId": "51f79bfa-0718-49e0-8219-a5db7eaf9834",
+  "scope": "INTEGRATED_GENERATED_PHYSICAL_FIXTURE",
+  "sourceCommit": "5b314dde65f277bdfa36e5d27202afee06f1bc7c",
+  "buildNumber": 6,
+  "screenTitle": "Integrated generated fixture checks passed",
+  "screenSourcePrefix": "5b314dde65f2",
+  "screenReceiptSha256": "d2351a778566dfd98fa1dccaa343d9e50b9e433c5951719da91a8647475f95f5",
+  "screenAndVerifiedReceiptDigestMatch": true,
+  "visibleLockUnlockAndRecoveryFieldsMatch": true,
+  "screenScenarioCount": 18,
+  "verifierStatus": "STRUCTURE_VERIFIED_NOT_AUTHENTICATED",
+  "actualHardwareAuthenticated": false,
+  "normalAppReleaseQualified": false,
+  "releaseReady": false
+}
