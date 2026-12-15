@@ -1,0 +1,31 @@
+{
+  "kind": "physical_iphone_candidate_build3_fail_closed",
+  "observedLocalDate": "2026-12-15",
+  "observedLocalTimeApproximate": "00:01 America/Chicago",
+  "sourceCommit": "620f76b46358a8fc0a756e24a49c21502d574555",
+  "candidateCacheSha256": "f7096f3496cdad230acd994a0345801195e54f38378da0da41f75376104fe0f3",
+  "appleBuildId": "fe6d2e71-499f-4991-a491-ddd4b2def36e",
+  "buildNumber": 3,
+  "ownerScreenshot": {
+    "libraryFileId": "libfile_841cd421ac70819199a538e301292f44",
+    "fileName": "IMG_4426.png",
+    "sha256": "4b8e424bc05e51d2a698705871aa4c6ada75f6668a67d583b8ec18261cdf9680"
+  },
+  "status": "STOPPED — preparation diagnostic",
+  "stage": "cache_prepare",
+  "error": "other",
+  "protectionStep": "directory_protection",
+  "legacy": "missing",
+  "url": "missing",
+  "backup": "not_observed",
+  "supportedDiagnosis": "The exact candidate setter and both metadata reads returned without throwing, but the actual verified directory strictly lacks observed protection via both APIs. The candidate threw its own ProtectionFailure. Backup check, output creation, lock denial, local share, process death and recovery were not reached. Does not prove directory unencrypted, setter failure, or regular-file failure.",
+  "priorBuild2StoppedPreserved": true,
+  "physicalQualification": false,
+  "lockEnforcementVerified": false,
+  "shareVerified": false,
+  "releaseReady": false,
+  "realProviderCalls": 0,
+  "shippingCacheChanged": false,
+  "ownerInstructions": "Do not retry, force-close, uninstall, or delete any existing fixture data. Leave Staging 341 unchanged.",
+  "next": "Design separate generated-only diagnostic matrix distinguishing directory metadata visibility from regular-file explicit protection, backup exclusion and lock enforcement; no missing metadata accepted as protection; no signing or Apple mutation until reviewed and separately approved."
+}
