@@ -8,6 +8,7 @@ const interruptedId = '50000000-0000-4000-8000-000000000005';
 const transcript = 'Local generated transcript for the SOLAPATH recovery check.';
 const metadataKey = 'solapath-normal-app-first-process';
 const bridge = registerPlugin('SermonRecorder');
+let bootstrapStage = 'origin';
 
 async function initialize() {
   if (location.protocol !== 'capacitor:' || location.hostname !== __RECOVERY_HOST__) {
@@ -26,7 +27,9 @@ async function initialize() {
   window.open = () => null;
 
   const first = JSON.parse(localStorage.getItem(metadataKey) ?? 'null');
+  bootstrapStage = 'native_seed';
   const files = await bridge.probe({ command: first ? 'reopen' : 'seed' });
+  bootstrapStage = 'local_records';
   const existing = await listSermonRecordings(owner);
   const pending = await listSermonCaptureIntents(owner);
   if (first) {
@@ -35,6 +38,7 @@ async function initialize() {
     }
     if (![...existing, ...pending].some(row => row.id === interruptedId)) throw Error('Recovery record missing');
   } else {
+    bootstrapStage = 'seed_metadata';
     if (!existing.some(row => row.id === completedId)) {
       const intent = pending.find(row => row.id === completedId) ?? await beginSermonCapture(owner, completedId);
       await finishSermonCapture(intent, 390000);
@@ -69,7 +73,9 @@ async function initialize() {
     badge.append(button);
   }
   document.body.append(badge);
+  bootstrapStage = 'mount_normal_app';
   await import('../../src/main.tsx');
+  bootstrapStage = 'normal_routes';
   if (files.simulator) await runSimulatorRehearsal(Boolean(relaunch));
 }
 
@@ -114,9 +120,14 @@ async function runSimulatorRehearsal(relaunch) {
   }
 }
 
-initialize().catch(() => {
+initialize().catch(async () => {
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
   message.textContent = 'Offline recovery test stopped before opening SOLAPATH.';
   document.body.append(message);
+  // Report a bounded stage, never an exception containing data or a success.
+  // A missing bridge still leaves the visible failure for the host screenshot.
+  if (bootstrapStage !== 'normal_routes') {
+    await bridge.probe({ command: 'simulatorReport', stage: 'stopped', detail: 'bootstrap_' + bootstrapStage }).catch(() => undefined);
+  }
 });

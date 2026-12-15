@@ -40,14 +40,23 @@ xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 report="$container/Documents"
+diagnostics=out/recorder-ios/normal-recovery-diagnostics
+mkdir -p "$diagnostics"
+capture_failure() {
+  for stage in ready passed stopped; do
+    if [[ -f "$report/recovery-$stage.json" ]]; then cp "$report/recovery-$stage.json" "$diagnostics/"; fi
+  done
+  xcrun simctl io "$device" screenshot "$diagnostics/simulator.png" >/dev/null 2>&1 || true
+}
 for stage in ready passed stopped; do test ! -e "$report/recovery-$stage.json"; done
 wait_for_stage() {
   for ((i=0; i<200; i++)); do
-    if [[ -f "$report/recovery-stopped.json" ]]; then cat "$report/recovery-stopped.json"; return 1; fi
+    if [[ -f "$report/recovery-stopped.json" ]]; then cat "$report/recovery-stopped.json"; capture_failure; return 1; fi
     if [[ -f "$report/recovery-$1.json" ]]; then return 0; fi
     sleep 1
   done
   echo "Simulator stopped before reporting $1"
+  capture_failure
   return 1
 }
 first_launch=$(xcrun simctl launch "$device" "$bundle")

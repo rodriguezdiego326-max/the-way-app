@@ -1,4 +1,37 @@
 workflows:
+  solapath-normal-recovery-bootstrap:
+    name: SOLAPATH — Unsigned normal-app startup diagnosis
+    instance_type: mac_mini_m2
+    max_build_duration: 35
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed unsigned diagnosis commit
+        type: string
+    environment:
+      xcode: "26.3"
+      node: "24"
+      vars:
+        NORMAL_RECOVERY_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Compile and exercise the isolated normal app without signing
+        script: |
+          set -euo pipefail
+          set +x
+          test "${CM_BRANCH:-}" = codex/a17-normal-app-bootstrap
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          test "$CM_COMMIT" = "$NORMAL_RECOVERY_COMMIT"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs
+          diagnostic_temp=$(mktemp -d)
+          trap 'rm -rf "$diagnostic_temp"' EXIT
+          export RUNNER_TEMP="$diagnostic_temp"
+          bash tests/sermon-normal-app-device/check.sh
+    artifacts:
+      - out/recorder-ios/normal-recovery-simulator.json
+      - out/recorder-ios/normal-recovery-manifest.json
+      - out/recorder-ios/normal-recovery-diagnostics/*
+
   solapath-ios-sermon-screen-device:
     name: SOLAPATH — Sermon screen simulator check and internal IPA only
     instance_type: mac_mini_m2
