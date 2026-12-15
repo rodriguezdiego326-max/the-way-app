@@ -22,7 +22,8 @@ function render(r){
  $('restart').onclick=()=>act('restart');
 }
 async function act(method){if(pending)return;pending=true;$('action').disabled=true;$('restart').disabled=true;
- try{render(await probe[method]());}catch{$('status').textContent='INCOMPLETE';$('title').textContent='Unable to read the check';$('message').textContent='Close and reopen this staging app. No pass has been recorded.';}
+ try{render(await probe[method]());}catch{$('action').hidden=true;$('restart').hidden=true;$('count').textContent='Physical-device result: pending';$('status').textContent='INCOMPLETE';$('title').textContent='Unable to read the check';$('message').textContent='Close and reopen this staging app. No pass has been recorded.';}
  finally{pending=false;$('action').disabled=false;$('restart').disabled=false;}}
 await act('status');timer=setInterval(()=>{if(!pending)act('status');},1500);
-window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+window.addEventListener('pageshow',()=>act('status'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)act('status');});

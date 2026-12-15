@@ -24,6 +24,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify diagnostic receipt rejection boundaries
         run: python3 -B tests/file-protection-device/verify_test.py
+      - name: Check offline UI sequencing with synthetic native responses
+        run: node tests/file-protection-device/ui.test.mjs
       - name: Compile device target and check simulator refusal without signing
         run: bash tests/file-protection-device/check.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

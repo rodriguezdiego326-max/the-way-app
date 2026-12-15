@@ -19,7 +19,7 @@ for(const f of ['Evidence.swift','Probe.swift'])cpSync(folder+'/'+f,src+'/'+f);
 writeFileSync(src+'/ProbeIdentity.swift',`enum ProbeIdentity { static let source = "${source}"; static let shipping = "${hash(shipping)}" }\n`);
 assert.deepEqual(readdirSync(src).sort(),['Evidence.swift','OriginalAudioExportCache.swift','Probe.swift','ProbeIdentity.swift']);
 assert.equal(hash(src+'/OriginalAudioExportCache.swift'),hash(shipping));
-const bundled=await build({entryPoints:[folder+'/main.mjs'],bundle:true,platform:'browser',target:'safari15',outfile:cwd+'/www/main.js',metafile:true});
+const bundled=await build({entryPoints:[folder+'/main.mjs'],bundle:true,format:'esm',platform:'browser',target:'safari15',outfile:cwd+'/www/main.js',metafile:true});
 const inputs=Object.keys(bundled.metafile.inputs);
 assert.ok(inputs.every(x=>x===folder+'/main.mjs'||x.startsWith('node_modules/@capacitor/core/')));
 for(const f of ['index.html','screen.css'])cpSync(folder+'/'+f,cwd+'/www/'+f);

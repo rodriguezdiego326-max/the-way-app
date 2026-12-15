@@ -50,7 +50,7 @@ public final class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     private var number: Int { Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0 }
     private var support: URL { files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("SOLAPATHFileProtectionProbe", isDirectory: true).appendingPathComponent(ProbeIdentity.source, isDirectory: true) }
+        .appendingPathComponent("SOLAPATHFileProtectionProbe", isDirectory: true).appendingPathComponent(ProbeIdentity.source, isDirectory: true).appendingPathComponent(String(number), isDirectory: true) }
     private var stateURL: URL { support.appendingPathComponent("state.json") }
     private var originals: URL { support.appendingPathComponent(saved!.evidence.run, isDirectory: true) }
     private var root: URL { files.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -121,7 +121,7 @@ public final class SermonRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         stageError = "verification_incomplete:" + ns.domain + ":" + String(ns.code)
         saved?.evidence.stop(stageError!)
         // Failure to save evidence never creates a pass or removes original data.
-        do { try persist() } catch { stageError = "evidence_write_incomplete" }
+        do { try persist(); if saved == nil { try report() } } catch { stageError = "evidence_write_incomplete" }
     }
     private func originalsMatch() throws -> Bool {
         guard let manifest else { return false }
