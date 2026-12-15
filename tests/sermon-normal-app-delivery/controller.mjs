@@ -101,7 +101,8 @@ async function main() {
   const pin = JSON.parse(readFileSync('tests/sermon-normal-app-delivery/native-qualification.json', 'utf8'));
   const proof = JSON.parse(readFileSync(`${directory}/qualification.json`, 'utf8'));
   require(proof.status === 'EXACT_UNSIGNED_NORMAL_RECOVERY_VERIFIED' && proof.sourceCommit === pin.sourceCommit &&
-    proof.runId === pin.runId && /^[a-f0-9]{64}$/.test(proof.artifactZipSha256), 'missing_exact_qualification');
+    proof.runId === pin.runId && proof.artifactZipSha256 === pin.artifactZipSha256 &&
+    proof.simulatorReceiptSha256 === pin.simulatorReceiptSha256, 'missing_exact_qualification');
   const api = createAPI(source);
   const ownerApp = (await api('GET', `/api/v3/apps/${app}`)).data;
   require(ownerApp?.id === app && ownerApp.team_id === team && ownerApp.archived === false &&

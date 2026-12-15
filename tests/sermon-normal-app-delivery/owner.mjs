@@ -9,7 +9,7 @@ import { makeToken } from '../../scripts/staging-apple-api-auth.mjs';
 export const APP = '6845691284';
 export const GROUP = '2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
 export const BUNDLE = 'com.rfgforge.solapath.staging';
-export const BRANCH = 'codex/a17-normal-app-recovery-sign';
+export const BRANCH = 'codex/a17-normal-app-recovery-file-sign';
 export const BUILD = 342;
 export const PRIOR = '3d06a44f-942f-4dbc-a5a1-a1c3789307f6';
 export const OWNER_HASH = '5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad';
