@@ -1,0 +1,38 @@
+name: SOLAPATH isolated diagnostic fixture signing and owner-only update
+on:
+  push:
+    branches: [codex/a17-fixture-diagnostic-sign-control]
+    paths:
+      - '.github/workflows/a17-fixture-diagnostic-sign.yml'
+      - 'scripts/a17-fixture-diagnostic-sign-controller.mjs'
+      - 'scripts/test-a17-fixture-diagnostic-sign-controller.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: a17-fixture-diagnostic-sign
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/a17-fixture-diagnostic-sign-control'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Check isolated signing launcher safeguards
+        run: node --test scripts/test-a17-fixture-diagnostic-sign-controller.mjs
+      - name: Launch or observe the single exact signing and owner-only delivery
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node scripts/a17-fixture-diagnostic-sign-controller.mjs
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fixture-diagnostic-sign-${{ github.run_id }}
+          path: out/fixture-diagnostic-sign-controller/*.json
+          if-no-files-found: ignore
+          retention-days: 7
