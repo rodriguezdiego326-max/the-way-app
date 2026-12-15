@@ -910,3 +910,30 @@ workflows:
           node -e 'const fs = require("node:fs"); for (const name of ["signed", "delivery"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync("out/normal-app-delivery/" + name + ".json", "utf8"))))'
     artifacts:
       - out/normal-app-delivery/*.json
+
+  solapath-normal-recovery-simulator-diagnostics:
+    name: SOLAPATH — Unsigned normal app recovery diagnostics
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      xcode: "26.3"
+      node: "24"
+    scripts:
+      - name: Compile and diagnose the generated app without signing
+        script: |
+          set -euo pipefail
+          set +x
+          test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-diagnostics
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          test "${CM_COMMIT:-}" = "$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD^)" = 7ce0968dff06f6b09adca1f2ab97a36de52a7892
+          git diff --exit-code HEAD^ HEAD -- . ':(exclude)codemagic.yaml'
+          bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs
+          RUNNER_TEMP="$(mktemp -d)"
+          export RUNNER_TEMP
+          trap 'rm -rf "$RUNNER_TEMP"' EXIT
+          bash tests/sermon-normal-app-device/check.sh
+    artifacts:
+      - out/recorder-ios/normal-recovery-simulator.json
