@@ -70,14 +70,25 @@ extension SermonRecorderPlugin {
             guard let original = fileURL(for: ids[4]), try Data(contentsOf: original) == sourceBytes else { throw URLError(.badURL) }
             if request == "audioExportPrepared" {
                 guard try Data(contentsOf: copy) == sourceBytes else { throw URLError(.badURL) }
-                var previousTypedCastAccepted = true
-                for url in [cache, copy] {
-                    let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-                    guard (attributes[.protectionKey] as? String) == FileProtectionType.complete.rawValue,
-                          try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true else { throw URLError(.noPermissionsToReadFile) }
-                    previousTypedCastAccepted = previousTypedCastAccepted && (attributes[.protectionKey] as? FileProtectionType == .complete)
-                }
-                audioProtection = ["completeRawValue": true, "excludedFromBackup": true, "previousTypedCastAccepted": previousTypedCastAccepted]
+                // Directories are type/exclusion boundaries only. Independently
+                // read both regular-file protection APIs using fresh resources.
+                let directory = try FileManager.default.attributesOfItem(atPath: cache.path)
+                let attributes = try FileManager.default.attributesOfItem(atPath: copy.path)
+                var freshDirectory = cache
+                var freshCopy = copy
+                freshDirectory.removeAllCachedResourceValues()
+                freshCopy.removeAllCachedResourceValues()
+                let folderValues = try freshDirectory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+                let fileValues = try freshCopy.resourceValues(forKeys: [.fileProtectionKey, .isExcludedFromBackupKey])
+                guard directory[.type] as? FileAttributeType == .typeDirectory,
+                      folderValues.isExcludedFromBackup == true,
+                      attributes[.type] as? FileAttributeType == .typeRegular,
+                      (attributes[.protectionKey] as? String) == FileProtectionType.complete.rawValue,
+                      fileValues.fileProtection == .complete,
+                      fileValues.isExcludedFromBackup == true else { throw URLError(.noPermissionsToReadFile) }
+                audioProtection = ["completeRawValue": true, "completeURLValue": true, "excludedFromBackup": true,
+                                   "directoryTypeAndExcluded": true, "directoryProtectionClaimed": false,
+                                   "previousTypedCastAccepted": attributes[.protectionKey] as? FileProtectionType == .complete]
             } else {
                 guard !FileManager.default.fileExists(atPath: copy.path) else { throw URLError(.badURL) }
             }

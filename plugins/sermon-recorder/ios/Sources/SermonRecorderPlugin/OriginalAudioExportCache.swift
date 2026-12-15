@@ -21,6 +21,68 @@ final class OriginalAudioExportCache {
         return (value as? String) == "NSFileProtectionComplete"
     }
 
+    // Physical matrix F2/F3 observed exact complete protection only at file creation.
+    // Do not infer file protection from a directory or a successful post-creation setter.
+    // Both fresh regular-file readbacks must independently report complete.
+    static func acceptsFileProtectionReadback(legacy: Any?, urlComplete: Bool?) -> Bool {
+        return isCompleteProtection(legacy) && urlComplete == true
+    }
+
+    static func classifyLegacyProtection(_ value: Any?) -> String {
+        guard let value = value else { return "missing" }
+        guard let text = value as? String else { return "non_string" }
+        if isCompleteProtection(text) { return "complete" }
+        if ["NSFileProtectionNone", "NSFileProtectionCompleteUnlessOpen", "NSFileProtectionCompleteUntilFirstUserAuthentication"].contains(text) { return "weaker_known" }
+        return "unrecognized"
+    }
+
+    struct ProtectionFailure: Error {
+        let stage: String
+        let legacy: String
+        let url: String
+        let backup: String
+    }
+
+    #if os(iOS)
+    static func verifyFileCompleteProtection(_ input: URL) throws {
+        let attributes = try FileManager.default.attributesOfItem(atPath: input.path)
+        guard attributes[.type] as? FileAttributeType == .typeRegular else { throw CocoaError(.fileReadInvalidFileName) }
+        let legacy = attributes[.protectionKey]
+        var fresh = input
+        fresh.removeAllCachedResourceValues()
+        let observed = try fresh.resourceValues(forKeys: [.fileProtectionKey]).fileProtection
+        let alternate = observed.map { $0 == .complete }
+        guard acceptsFileProtectionReadback(legacy: legacy, urlComplete: alternate) else {
+            throw ProtectionFailure(stage: "file_protection", legacy: classifyLegacyProtection(legacy),
+                                    url: alternate.map { $0 ? "complete" : "not_complete" } ?? "missing",
+                                    backup: "not_observed")
+        }
+    }
+
+    // A directory is a structural/backup-exclusion boundary only. No claim
+    // about its own protection metadata or inheritance of a protection class.
+    static func verifyDirectoryAndExclusion(_ input: URL) throws {
+        let attributes = try FileManager.default.attributesOfItem(atPath: input.path)
+        guard attributes[.type] as? FileAttributeType == .typeDirectory else { throw CocoaError(.fileReadInvalidFileName) }
+        try verifyBackupExclusion(input, stage: "directory_backup")
+    }
+
+    static func verifyFileAndExclusion(_ input: URL) throws {
+        try verifyFileCompleteProtection(input)
+        try verifyBackupExclusion(input, stage: "file_backup")
+    }
+
+    private static func verifyBackupExclusion(_ input: URL, stage: String) throws {
+        var fresh = input
+        fresh.removeAllCachedResourceValues()
+        let exclusion = try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+        guard exclusion == true else {
+            throw ProtectionFailure(stage: stage, legacy: "not_claimed", url: "not_claimed",
+                                    backup: exclusion.map { $0 ? "excluded" : "not_excluded" } ?? "missing")
+        }
+    }
+    #endif
+
     private func missing(_ error: Error) -> Bool {
         let e = error as NSError
         return e.domain == NSCocoaErrorDomain &&
@@ -51,17 +113,12 @@ final class OriginalAudioExportCache {
             return true
         }
     }
-    private func protect(_ input: URL) throws {
+    private func excludeFromBackup(_ input: URL) throws {
         #if os(iOS)
-        // Fail closed on protection/backup-attribute failure, even on a cache file.
-        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete.rawValue], ofItemAtPath: input.path)
-        let attributes = try FileManager.default.attributesOfItem(atPath: input.path)
-        guard Self.isCompleteProtection(attributes[.protectionKey]) else { throw CocoaError(.fileWriteNoPermission) }
         var url = input
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try url.setResourceValues(values)
-        guard try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true else { throw CocoaError(.fileWriteNoPermission) }
         #endif
     }
     private func remove(_ token: String) throws {
@@ -108,7 +165,10 @@ final class OriginalAudioExportCache {
               let inode = before[.systemFileNumber] as? NSNumber,
               let device = before[.systemNumber] as? NSNumber else { throw CocoaError(.fileReadUnknown) }
         _ = try directory(root, create: true)
-        try protect(root)
+        try excludeFromBackup(root)
+        #if os(iOS)
+        try Self.verifyDirectoryAndExclusion(root)
+        #endif
         // Only write an exclusive new pathname, never reuse an old export.
         do {
             _ = try files.attributesOfItem(atPath: output.path)
@@ -117,13 +177,34 @@ final class OriginalAudioExportCache {
         active.insert(token)
         var created = false
         do {
-            try Data().write(to: output, options: .withoutOverwriting)
+            // F2-style exclusive, nonempty protected write. Only a synthetic
+            // one-byte seed exists until both protection APIs and backup exclusion
+            // verify. Never create a sensitive unprotected temporary file.
+            #if os(iOS)
+            try Data([0]).write(to: output, options: [.withoutOverwriting, .completeFileProtection])
+            #else
+            try Data([0]).write(to: output, options: .withoutOverwriting)
+            #endif
             created = true
-            try protect(output)
+            #if os(iOS)
+            try Self.verifyFileCompleteProtection(output)
+            #endif
+            try excludeFromBackup(output)
+            #if os(iOS)
+            try Self.verifyFileAndExclusion(output)
+            #endif
+            let seed = try files.attributesOfItem(atPath: output.path)
+            guard seed[.type] as? FileAttributeType == .typeRegular,
+                  (seed[.size] as? NSNumber)?.int64Value == 1,
+                  let outputInode = seed[.systemFileNumber] as? NSNumber,
+                  let outputDevice = seed[.systemNumber] as? NSNumber else { throw CocoaError(.fileWriteUnknown) }
             let input = try FileHandle(forReadingFrom: source)
             defer { try? input.close() }
             let writer = try FileHandle(forWritingTo: output)
             defer { try? writer.close() }
+            // Truncate the verified seed in-place; never replace the protected inode.
+            try writer.truncate(atOffset: 0)
+            try writer.seek(toOffset: 0)
             var copied: Int64 = 0
             while let bytes = try input.read(upToCount: 1024 * 1024), !bytes.isEmpty {
                 copied += Int64(bytes.count)
@@ -131,10 +212,18 @@ final class OriginalAudioExportCache {
                 try writer.write(contentsOf: bytes)
             }
             try writer.synchronize()
+            try writer.close()
+            try input.close()
+            #if os(iOS)
+            try Self.verifyDirectoryAndExclusion(root)
+            try Self.verifyFileAndExclusion(output)
+            #endif
             let after = try files.attributesOfItem(atPath: source.path)
             let result = try files.attributesOfItem(atPath: output.path)
             guard after[.type] as? FileAttributeType == .typeRegular,
                   result[.type] as? FileAttributeType == .typeRegular,
+                  result[.systemFileNumber] as? NSNumber == outputInode,
+                  result[.systemNumber] as? NSNumber == outputDevice,
                   after[.systemFileNumber] as? NSNumber == inode,
                   after[.systemNumber] as? NSNumber == device,
                   (after[.modificationDate] as? Date) == (before[.modificationDate] as? Date),

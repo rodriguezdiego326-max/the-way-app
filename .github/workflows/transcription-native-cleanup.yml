@@ -1,7 +1,7 @@
 name: Transcription native cleanup qualification
 on:
   push:
-    branches: [codex/a17-transcription-cleanup, codex/a17-sermon-screen-handoff, codex/a17-durable-recovery]
+    branches: [codex/a17-transcription-cleanup, codex/a17-sermon-screen-handoff, codex/a17-durable-recovery, codex/a17-integrated-protected-export]
     paths:
       - 'plugins/sermon-recorder/**'
       - 'tests/native-transcription/**'
@@ -32,3 +32,7 @@ jobs:
       - name: Compile recorder plugin for unsigned simulator
         working-directory: plugins/sermon-recorder
         run: xcodebuild -scheme SermonRecorder -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
+      - name: Compile recorder plugin for unsigned iPhoneOS
+        if: github.ref == 'refs/heads/codex/a17-integrated-protected-export'
+        working-directory: plugins/sermon-recorder
+        run: xcodebuild -scheme SermonRecorder -destination 'generic/platform=iOS' -configuration Debug CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build

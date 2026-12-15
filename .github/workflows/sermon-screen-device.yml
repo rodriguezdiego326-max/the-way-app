@@ -1,7 +1,7 @@
 name: Sermon screen native qualification
 on:
   push:
-    branches: [codex/a17-sermon-screen-device, codex/a17-durable-recovery]
+    branches: [codex/a17-sermon-screen-device, codex/a17-durable-recovery, codex/a17-integrated-protected-export]
     paths:
       - "tests/sermon-screen-device/**"
       - "tests/recorder-ios/**"

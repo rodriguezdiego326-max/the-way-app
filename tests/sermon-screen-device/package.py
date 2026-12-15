@@ -67,6 +67,8 @@ def verify(opts):
     shutil.copyfile(ipa,dest/'SOLAPATH-Staging-Recorder.ipa')
     simulator=json.loads((out/'simulator-result.json').read_text())
     require(simulator['status']=='PASS' and simulator['sourceCommit']==commit and simulator['buildNumber']==number and simulator['completedCaseCount']==18 and simulator['realProviderCalls']==0 and simulator['simulator'] is True and simulator.get('processRestart',{}).get('ownerScoped') is True and simulator.get('processRestart',{}).get('deviceExportSnapshot') is True and simulator.get('processRestart',{}).get('deletionJournalSurvived') is True and simulator.get('processRestart',{}).get('exactDeletionRecovered') is True and simulator.get('processRestart',{}).get('audioExportCopyAndSweep') is True and simulator.get('processRestart',{}).get('audioExportProtectionVerified') is True, 'Missing simulator qualification')
+    proof=simulator['processRestart']
+    require(proof.get('audioExportDualReadbackVerified') is True and proof.get('audioExportDirectoryTypeAndExcluded') is True and proof.get('audioExportDirectoryProtectionClaimed') is False, 'Missing creation-protected regular-file qualification')
     record=dict(screenCheck=json.loads((out/'screen-check.json').read_text()),simulatorCheck=simulator,longform=json.loads((out/'speech.json').read_text()),sourceCommit=commit,buildNumber=number,bundleId=base.BUNDLE,ipaSha256=hashlib.sha256(ipa.read_bytes()).hexdigest(),
                 signedInternalOnly=True,simulatedTransport=True,generatedAudioOnly=True,directCloudCheck=False,nativeSplitting=True,deviceQualified=False,releaseReady=False)
     (dest/'verification.json').write_text(json.dumps(record,indent=2))

@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "status": "PHYSICAL_ISOLATED_GENERATED_FILE_CANDIDATE_PASS",
+  "observedLocalDate": "2026-12-15",
+  "timezone": "America/Chicago",
+  "sourceCommit": "3391adbed23a38101eaa8446f3dcbe94012a9e8f",
+  "sourceTree": "d50c4d05eb4e4cbcc2c9cb14ded8d0a2a1ba3616",
+  "unsignedQualifiedSource": "56f6cdc68259bebe2da30df43b783f9dda61f9de",
+  "candidateCacheSha256": "333a7bae45eaa88fbddfa68d0e9d6f0f6bc2fa889f748d0b666aa51d314f04fd",
+  "candidateHarnessSha256": "7097a543fd86cf6c90fefbd3697de2e7673cffe3c9d1344ceea62d2dce0036fe",
+  "shippingCacheSha256": "5b989bf03645efdaadfe45c056e1e9ace636da3e7c0683eb6615cfdd1fa86d8f",
+  "signing": {
+    "githubRunId": "49479981993",
+    "jobId": "152320811901",
+    "codemagicBuildId": "6b20decb6ec480f3788f03bc",
+    "artifactId": "16851138012",
+    "zipSha256": "a71ee0d9b03020e88066267c2658430efa2420068c3661a7a697fec8ec578999",
+    "receiptSha256": "b6d9ffde39610f6d2ec6f7b5f4609781ab231431603004aee91e119833dff99f",
+    "ipaSha256": "6664e63594ddf8786068e677d2c475becda437a298a4d7823ee22b210c4fdaa9",
+    "fixtureSha256": "1aada0506e7bd38d393be4ebc36c387006d72ed89328d25e6874a4f41123f349",
+    "appleAppId": "6847428040",
+    "buildId": "83773d81-9948-44e7-971c-d52f21fdda18",
+    "bundleId": "org.solapath.fixture.audioprotection",
+    "version": "1.0",
+    "buildNumber": 5,
+    "ownerOnly": true
+  },
+  "screenshots": [
+    {
+      "filename": "IMG_4429.png",
+      "sha256": "b61ce4a97d6dd8937aaef791639cde02191a96de801cfbf7f781e954e6457ae2",
+      "displayedLocalTime": "00:38",
+      "status": "File complete protection and backup exclusion verified"
+    },
+    {
+      "filename": "IMG_4430.png",
+      "sha256": "7416fc4689a327659c16afbcb3ab513c1d5ecc68919983cf24281543e6aa199c",
+      "displayedLocalTime": "00:40",
+      "status": "Lock denial and unlock byte identity verified",
+      "shareAttempt": "not verified; fixture offered local-only retry"
+    },
+    {
+      "filename": "IMG_4432.png",
+      "sha256": "b5a0dcbfbd3af53daa1aeaa929206adc42a4bcaa5c4c2dfb3a12f34c5f9572c4",
+      "displayedLocalTime": "00:42",
+      "status": "Creation-protected file fixture checks passed"
+    }
+  ],
+  "evidenceType": "Owner reported installation and supplied screenshots; exact source/cache prefixes match authenticated signed receipt; final screenshot reports successful programmatic receipt/relaunch checks; raw on-device receipt not collected.",
+  "verifiedByFinalScreenAndReviewedHarness": [
+    "dual complete regular-file protection and backup exclusion",
+    "directory type and exclusion",
+    "protected-data unavailable observed",
+    "fresh open denied while unavailable",
+    "unlocked exact byte identity",
+    "local custom UIKit activity complete",
+    "distinct process ID and nonce",
+    "abandoned copy removed",
+    "original and unrelated fixture preserved",
+    "repeated cleanup safe"
+  ],
+  "candidateOnly": true,
+  "physicalCandidateQualification": true,
+  "directoryProtectionClaimed": false,
+  "shippingCacheIntegrated": false,
+  "integratedSolapathReleaseQualification": false,
+  "releaseReady": false,
+  "generatedAudioOnly": true,
+  "microphoneUsed": false,
+  "realProviderCalls": 0,
+  "app341Unchanged": true,
+  "nextGate": "Port exact protected creation into shipping original-audio export cache on isolated integration branch, preserve policy and existing retention, qualify normal app integration and durable recovery offline; no signing without separate approval."
+}
