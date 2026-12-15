@@ -4,20 +4,19 @@ set +x
 umask 077
 cd "$(git rev-parse --show-toplevel)"
 test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}${GITHUB_ACTIONS:-}${PYTHONOPTIMIZE:-}"
-test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-sign
+test "${CM_BRANCH:-}" = codex/a17-normal-app-recovery-file-sign
 test "${CM_COMMIT:-}" = "$(git rev-parse HEAD)"
 test "${NORMAL_RECOVERY_COMMIT:-}" = "$CM_COMMIT"
 test "${CM_BUILD_DIR:-}" = "$(pwd)"
 verified_parent=$(cat tests/sermon-normal-app-delivery/qualified-parent.txt)
 [[ "$verified_parent" =~ ^[a-f0-9]{40}$ ]]
 test "$(git rev-parse HEAD^)" = "$verified_parent"
-git diff --exit-code "$verified_parent" HEAD -- src ios plugins tests/sermon-normal-app-device tests/sermon-screen-device tests/recorder-ios package.json package-lock.json ':(exclude)tests/sermon-normal-app-device/Recovery.swift'
-test "$(shasum -a 256 tests/sermon-normal-app-device/Recovery.swift | cut -d ' ' -f 1)" = 6fe0b2122b127e789a66dbea1a0a830c705462064ec2ee64e2da14381c5d020c
+git diff --exit-code "$verified_parent" HEAD -- src ios plugins tests/sermon-normal-app-device tests/sermon-screen-device tests/recorder-ios package.json package-lock.json
 bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
 mkdir -p out/normal-app-delivery
 node tests/sermon-normal-app-delivery/owner.mjs preflight
 npm ci --ignore-scripts --no-audit --no-fund
-node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs tests/sermon-normal-app-delivery/owner.test.mjs
+node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-normal-app-device/services.test.mjs tests/sermon-normal-app-device/app-navigation.test.mjs tests/subscriptions/transcription-cleanup/capture-recovery.test.mjs tests/sermon-normal-app-delivery/owner.test.mjs
 private=$(mktemp -d)
 trap 'rm -rf "$private"' EXIT
 export RUNNER_TEMP="$private"
