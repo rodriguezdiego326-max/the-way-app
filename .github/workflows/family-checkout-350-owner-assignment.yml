@@ -1,0 +1,99 @@
+name: SOLAPATH Staging Build 350 owner assignment
+on:
+  push:
+    branches: [codex/staging-family-checkout-350-distribution]
+    paths: ['.github/workflows/family-checkout-350-owner-assignment.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-staging-350-owner-assign
+  cancel-in-progress: false
+jobs:
+  assign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Assign the accepted build once and verify Apple readback
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        shell: bash
+        run: |
+          set -eu
+          set +x
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { setTimeout as wait } from 'node:timers/promises';
+          const branch = 'codex/staging-family-checkout-350-distribution';
+          const workflow = 'solapath-staging-checkout-350-owner-assign';
+          const source = process.env.GITHUB_SHA;
+          assertCommit(source);
+          function assertCommit(value) { if (!/^[a-f0-9]{40}$/.test(value ?? '')) throw Error('Invalid assignment ref'); }
+          const app = '6a873baf8b77c8db0eea5054';
+          const team = '6a873b6283f29eaf6ae84119';
+          const auth = process.env.CODEMAGIC_API_TOKEN;
+          assert(auth && process.env.GITHUB_REPOSITORY === 'rodriguezdiego326-max/the-way-app' &&
+            process.env.GITHUB_REF === 'refs/heads/' + branch);
+          async function api(path, method = 'GET', body) {
+            for (let attempt = 0; attempt < (method === 'GET' ? 5 : 1); attempt++) {
+              try {
+                const response = await fetch('https://codemagic.io' + path, {
+                  method, redirect: 'error', signal: AbortSignal.timeout(16000),
+                  headers: { 'x-auth-token': auth, 'Content-Type': 'application/json', Accept: 'application/json' },
+                  body: body ? JSON.stringify(body) : undefined,
+                });
+                assert(response.ok, 'Codemagic HTTP ' + response.status);
+                return await response.json();
+              } catch (error) {
+                if (method !== 'GET' || attempt === 4) throw error;
+                await wait(1500 * (attempt + 1));
+              }
+            }
+          }
+          const owner = (await api('/api/v3/apps/' + app)).data;
+          assert(owner?.id === app && owner.team_id === team && owner.archived === false);
+          const query = new URLSearchParams({ app_id: app, branch, workflow_id: workflow, page_size: '100' });
+          const inventory = await api('/api/v3/teams/' + team + '/builds?' + query);
+          assert(Array.isArray(inventory.data) && inventory.data.length < 5 && !inventory.cursor &&
+            inventory.data.every(run => ['failed', 'finished', 'canceled', 'timeout', 'skipped'].includes(run.status)),
+            'Owner check budget reached or a check is already active');
+          const launch = await api('/api/v3/apps/' + app + '/builds', 'POST', {
+            branch, workflow_id: workflow, inputs: { reviewed_commit: source },
+            labels: ['build-350-watch-' + process.env.GITHUB_RUN_ATTEMPT], ssh_access_enabled: false,
+          });
+          const id = launch.data?.id;
+          assert(/^[0-9a-f]{24}$/.test(id ?? ''));
+          console.log(JSON.stringify({ codemagicId: id }));
+          const runPath = '/api/v3/builds/' + id;
+          const deadline = Date.now() + 8 * 60 * 1000;
+          while (Date.now() < deadline) {
+            const run = (await api(runPath)).data;
+            assert(run?.id === id && run.app_id === app && run.workflow?.id === workflow && !run.pull_request);
+            if (run.commit?.hash) assert(run.commit.hash === source, 'Assignment source mismatch');
+            if (['finished', 'failed', 'canceled', 'timeout', 'skipped'].includes(run.status)) {
+              const actions = await api(runPath + '/actions?page_size=100');
+              let outcome;
+              for (const action of actions.data.filter(a => a.type === 'script' && a.finished_at)) {
+                assert(/^[a-zA-Z0-9_-]+$/.test(action.id));
+                const log = (await api(runPath + '/actions/' + action.id + '/log?max_bytes=65536')).data;
+                if (log?.state !== 'available') continue;
+                for (const line of log.text.split('\n')) {
+                  if (!line.startsWith('{')) continue;
+                  let entry;
+                  try { entry = JSON.parse(line); } catch { continue; }
+                  if (!/^(APPLE_350_|STAGING_350_)/.test(entry.status ?? '') || entry.buildNumber !== 350) continue;
+                  console.log(JSON.stringify(entry));
+                  if (['STAGING_350_OWNER_TESTFLIGHT_AVAILABLE', 'APPLE_350_STILL_PENDING',
+                    'APPLE_350_ASSIGNMENT_UNVERIFIED', 'STAGING_350_DISTRIBUTION_STOPPED'].includes(entry.status)) outcome = entry.status;
+                }
+              }
+              assert(outcome, 'Apple readback missing');
+              if (outcome !== 'STAGING_350_DISTRIBUTION_STOPPED') assert.equal(run.status, 'finished');
+              process.exit(0);
+            }
+            await wait(10000);
+          }
+          throw Error('Bounded assignment run did not finish');
+          JS
