@@ -1,0 +1,50 @@
+name: SOLAPATH owner-only Family expiry TestFlight upload
+on:
+  push:
+    branches: [codex/ios-staging-family-expiry-upload]
+    paths: ['.github/workflows/ios-staging-family-expiry-upload.yml']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: solapath-staging-family-expiry-348-upload
+  cancel-in-progress: false
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Wait for the exact unsigned iPhone and Simulator qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p out/staging-signin-control
+          for attempt in $(seq 1 60); do
+            gh api repos/rodriguezdiego326-max/the-way-app/actions/runs/49887908174 > out/staging-signin-control/qualification.json
+            test "$(jq -r .head_sha out/staging-signin-control/qualification.json)" = "443138ec1c532753eedef8d0cf0727e262a034d3"
+            if test "$(jq -r .status out/staging-signin-control/qualification.json)" = completed; then
+              test "$(jq -r .conclusion out/staging-signin-control/qualification.json)" = success
+              exit 0
+            fi
+            sleep 20
+          done
+          exit 1
+      - name: Launch and verify at most one internal-only Staging upload
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: node tests/sermon-normal-app-delivery/family-expiry-controller.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: staging-family-expiry-upload-${{ github.run_id }}
+          path: out/staging-signin-control/*.json
+          if-no-files-found: error
+          retention-days: 7
