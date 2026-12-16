@@ -97,10 +97,10 @@ class Guards(unittest.TestCase):
             argv = ["verify-staging-ios.py", "--sign-in-only", "--prepare", build]
             with patch.dict(os.environ, env, clear=True), patch.object(sys, "argv", argv), \
                     patch.object(native.subprocess, "check_output", return_value="fixture-source\n"), \
-                    patch.object(native, "latest", return_value=347), patch.object(native, "prepare") as prepare:
+                    patch.object(native, "latest", return_value=int(build) - 1), patch.object(native, "prepare") as prepare:
                 native.main()
-            prepare.assert_called_once_with(349)
-            self.assertEqual(environment_file.read_text(), "EXPECTED_BUILD_NUMBER=349\n")
+            prepare.assert_called_once_with(int(build))
+            self.assertEqual(environment_file.read_text(), f"EXPECTED_BUILD_NUMBER={build}\n")
             with self.assertRaisesRegex(ValueError, "Wrong signing context"):
                 native.checks({**env, "CM_BRANCH": "codex/ios-staging-sdk27-today"}, branch=native.SIGN_IN_BRANCH)
 
