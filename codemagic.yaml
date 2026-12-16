@@ -912,7 +912,7 @@ workflows:
       - out/normal-app-delivery/*.json
 
   solapath-ios-staging-signin:
-    name: SOLAPATH Staging sign-in check
+    name: SOLAPATH Staging iOS SDK 27 check
     instance_type: mac_mini_m2
     max_build_duration: 35
     inputs:
@@ -922,7 +922,7 @@ workflows:
     integrations:
       app_store_connect: SOLAPATH App Store Connect
     environment:
-      xcode: "26.3"
+      xcode: "27.2"
       node: "24"
       ios_signing:
         distribution_type: app_store
@@ -938,12 +938,12 @@ workflows:
         script: |
           set -eu
           set +x
-          test "$CM_BRANCH" = codex/ios-staging-today-qualification
+          test "$CM_BRANCH" = codex/ios-staging-sdk27-today
           test "$CM_COMMIT" = "$(git rev-parse HEAD)"
           test "$STAGING_SIGNIN_COMMIT" = "$CM_COMMIT"
-          test "$(git rev-parse HEAD^)" = d57b76f6281d9339f7c628d491b2967be4dda203
+          test "$(git rev-parse HEAD^)" = 3f4eae2252d16c671c7045e4695b5f09d035b5f7
           git diff --exit-code HEAD^ HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
-          bash tests/sermon-integrated-physical-sign/verify-toolchain.sh
+          bash tests/sermon-app-native/verify-sdk27-toolchain.sh
           mkdir -p out/normal-app-delivery
           node tests/sermon-normal-app-delivery/owner.mjs preflight
       - name: Build the isolated staging sign-in package
@@ -957,7 +957,7 @@ workflows:
             SOLAPATH_STAGING_PROJECT="$SOLAPATH_STAGING_PROJECT" node scripts/build-staging-ios.mjs --sign-in-only --build
           node scripts/verify-scripture-assets.mjs dist/bible
           node_modules/.bin/cap sync ios
-          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 345
+          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 346
       - name: Verify the internal archive and upload once to SOLAPATH Staging
         script: |
           set -eu

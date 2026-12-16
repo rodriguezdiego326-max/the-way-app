@@ -89,12 +89,17 @@ def main():
     toolchains = {
         'verify-dual': ('26.2', 'Xcode 26.3\nBuild version 17C529'),
         'verify-dual-sdk27': ('27.2', 'Xcode 27.2\nBuild version 27B52'),
+        'verify-staging-dual-sdk27': ('27.2', 'Xcode 27.2\nBuild version 27B52'),
     }
     dual = mode in toolchains
     require((mode == 'verify' and len(sys.argv) == 3) or (dual and len(sys.argv) == 4),
             'Expected prepare, xcode, verify APP, or a supported dual verification mode')
     expected_sdk, expected_xcode = toolchains.get(mode, (None, None))
     record = json.loads((out / 'prepared.json').read_text())
+    backend_origin = 'https://offline.invalid'
+    if mode == 'verify-staging-dual-sdk27':
+        backend_origin = 'https://axlfbhiedcrefyffmfvs.supabase.co'
+        require(record.get('backendOrigin') == backend_origin, 'Expected reviewed Staging V2 origin')
     require(record['sourceCommit'] == git('rev-parse', 'HEAD'), 'Source changed during qualification')
     require(not git('diff', '--name-only', '--', 'src', 'plugins'), 'Application or native source was modified')
     simulator = verify_package(Path(sys.argv[2]), record, 'iPhoneSimulator', expected_sdk=expected_sdk)
@@ -109,7 +114,7 @@ def main():
                   workflowRun=os.environ.get('GITHUB_RUN_ID'), attempt=os.environ.get('GITHUB_RUN_ATTEMPT'),
                   xcode=subprocess.check_output(['xcodebuild', '-version'], text=True).strip(),
                   bundledWebFileCount=len(record['webFiles']),
-                  backendOrigin='https://offline.invalid', applicationLaunched=False, signed=False,
+                  backendOrigin=backend_origin, applicationLaunched=False, signed=False,
                   appleUpload=False, providerCalls=0, physicalIPhonePass=False,
                   limitations=['Compilation and exact web payload packaging only; the full app was not launched.',
                                'Normal-screen runtime tests are separately qualified with synthetic service/native boundaries.',

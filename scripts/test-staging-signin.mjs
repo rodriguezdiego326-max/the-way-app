@@ -14,6 +14,7 @@ const post = data => ({ method: 'POST', headers: { 'Content-Type': 'application/
 test('the sign-in workflow is manual, scoped to Staging and capped to 35 minutes', () => {
   const job = parse(readFileSync('codemagic.yaml', 'utf8')).workflows['solapath-ios-staging-signin'];
   assert.equal(job.instance_type, 'mac_mini_m2');
+  assert.equal(job.environment.xcode, '27.2');
   assert.equal(job.max_build_duration, 35);
   assert.equal(job.environment.groups, undefined);
   assert.equal(job.environment.vars.SOLAPATH_STAGING_APPLE_ID, '6845691284');
@@ -59,4 +60,27 @@ test('the sign-in package allows only the exact fixture accounts and bounded rou
   await assert.rejects(send(login, post({ email: other, password: 'fixture' })), /fixture_required/);
   const wrong = restrictedFetch(origin, async () => Response.json({ ...user, id: SIGN_IN_FIXTURES[other] }), SIGN_IN_FIXTURES);
   await assert.rejects(wrong(auth + 'user'), /fixture_required/);
+});
+
+test('overlapping identical fixture password requests share one response, while later attempts still send', async () => {
+  const requests = [];
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const send = restrictedFetch(origin, async req => {
+    requests.push(await req.json());
+    await held;
+    return Response.json({ user });
+  }, SIGN_IN_FIXTURES);
+  const login = auth + 'token?grant_type=password';
+  const same = () => send(login, post({ email, password: 'fixture' }));
+  const first = same();
+  const duplicate = same();
+  const different = send(login, post({ email, password: 'different' }));
+  await new Promise(resolve => setImmediate(resolve));
+  release();
+  const responses = await Promise.all([first, duplicate, different]);
+  assert.deepEqual(await Promise.all(responses.map(response => response.json())), [{user}, {user}, {user}]);
+  assert.deepEqual(requests.map(body => body.password).sort(), ['different', 'fixture']);
+  assert.deepEqual(await (await same()).json(), {user});
+  assert.equal(requests.length, 3);
 });

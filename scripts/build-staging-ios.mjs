@@ -8,7 +8,7 @@ import {STAGING_REF} from './verify-subscription-staging-anonymous.mjs';
 import {STAGING_PUBLISHABLE_KEY} from './run-staging-expired-token-ci.mjs';
 import {ACTORS} from '../tests/subscriptions/transcription-cleanup/hosted/exercise.mjs';
 
-export const SIGN_IN_BRANCH = 'codex/ios-staging-today-qualification';
+export const SIGN_IN_BRANCH = 'codex/ios-staging-sdk27-today';
 export const SIGN_IN_FIXTURES = Object.freeze(Object.fromEntries(Object.entries(ACTORS).map(([label, id]) =>
   [`solapath-qualification-v2-a17-${label.toLowerCase()}@example.invalid`, id])));
 
@@ -56,6 +56,7 @@ export async function checkKey(key, request) {
 // Compiled as the first application import. Only local assets, disposable
 // sessions, startup reads and the reviewed deletion endpoint may use fetch.
 export function restrictedFetch(target, send, signInFixtures = null) {
+  const passwordInFlight = new Map();
   return async (input, init) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
@@ -67,6 +68,7 @@ export function restrictedFetch(target, send, signInFixtures = null) {
     const signInId = email => signInFixtures && Object.hasOwn(signInFixtures, address(email))
       ? signInFixtures[address(email)] : null;
     let expectedUser = null;
+    let passwordRequest = null;
     if (url.origin === target && !url.username && !url.password) {
       if (get) {
         allow = ['/auth/v1/user', '/rest/v1/profiles'].includes(url.pathname);
@@ -84,6 +86,9 @@ export function restrictedFetch(target, send, signInFixtures = null) {
           allow = !('phone' in body) && ((url.search === '?grant_type=refresh_token' &&
             typeof body.refresh_token === 'string') || (url.search === '?grant_type=password' &&
             (signInFixtures ? expectedUser !== null : synthetic.test(body.email)) && typeof body.password === 'string'));
+          if (allow && expectedUser && url.search === '?grant_type=password') {
+            passwordRequest = JSON.stringify([expectedUser, body.password]);
+          }
         }
       }
     }
@@ -93,7 +98,24 @@ export function restrictedFetch(target, send, signInFixtures = null) {
     const scopedRequest = signInFixtures && url.pathname === '/auth/v1/logout'
       ? new Request(target + '/auth/v1/logout?scope=local', {method: 'POST', headers: req.headers})
       : req;
-    const response = await send(new Request(scopedRequest, {redirect: 'error', credentials: 'omit'}));
+    const outbound = new Request(scopedRequest, {redirect: 'error', credentials: 'omit'});
+    let response;
+    if (passwordRequest) {
+      // Concurrent identical submissions for the test fixture should create one
+      // session. Each SDK caller gets its own readable copy of that response.
+      let pending = passwordInFlight.get(passwordRequest);
+      if (!pending) {
+        pending = Promise.resolve().then(() => send(outbound));
+        passwordInFlight.set(passwordRequest, pending);
+      }
+      try {
+        response = (await pending).clone();
+      } finally {
+        if (passwordInFlight.get(passwordRequest) === pending) passwordInFlight.delete(passwordRequest);
+      }
+    } else {
+      response = await send(outbound);
+    }
     if (response.ok && ['/auth/v1/token', '/auth/v1/user'].includes(url.pathname)) {
       const body = await response.clone().json();
       const user = url.pathname === '/auth/v1/token' ? body.user : body;
