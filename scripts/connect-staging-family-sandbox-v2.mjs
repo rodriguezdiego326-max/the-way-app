@@ -149,10 +149,12 @@ async function main() {
 
 main().catch(error => {
   const status = error?.httpStatusCode;
+  const apiError = error?.apiError;
   report('STAGING_FAMILY_SANDBOX_ROUTE_STOPPED', {
     step,
     reason: /^[a-z0-9_]+$/.test(error?.message ?? '') ? error.message : 'verification_or_transport_error',
     ...(Number.isInteger(status) && status >= 400 && status < 600 ? { appleHttpStatus: status } : {}),
+    ...(Number.isInteger(apiError) && apiError >= 4000000 && apiError <= 5999999 ? { appleErrorCode: apiError } : {}),
   });
   process.exitCode = 1;
 });
