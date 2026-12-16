@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { loadMembershipProducts, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
 import { loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerMembership, type CustomerBillingStatus } from '@/lib/customerAppleSubscriptions';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
-import { loadStagingSandboxPlan, type StagingSandboxPlan } from '@/lib/stagingSandboxPlan';
+import { loadStagingSandboxPlan, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
 
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {

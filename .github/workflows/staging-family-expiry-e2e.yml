@@ -22,7 +22,7 @@ jobs:
           node-version: '24.24.0'
       - name: Install locked app test dependencies
         run: npm ci --ignore-scripts
-      - name: Verify existing membership behavior
+      - name: Verify membership behavior outside the Staging fixture
         run: node --test scripts/test-membership-ui.mjs
       - name: Observe Family Monthly expire through the authenticated Membership screen
         run: node scripts/run-staging-family-expiry-e2e.mjs

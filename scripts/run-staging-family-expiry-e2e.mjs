@@ -55,14 +55,14 @@ async function renderedScreen() {
     '@/lib/i18n': "export const useLanguage=()=>({language:'en'});",
     '@/lib/supabase': 'export const supabase=globalThis.__familyExpiryStageClient;',
     '@/lib/privacyConfig':'export const openPrivacyPolicy=()=>{};',
+    '@/lib/appAdminEngine':'export const getAppAdminRole=async()=>null;',
     '@capacitor/core': "export const Capacitor={getPlatform:()=> 'web'};export const registerPlugin=()=>({});",
     '@capacitor/browser': 'export const Browser={open:async()=>{throw Error("unexpected_external_link")}};',
   };
   const built = await build({
     entryPoints:['src/screens/MembershipScreen.tsx'],bundle:true,write:false,format:'esm',
     platform:'node',mainFields:['module','main'],jsx:'automatic',
-    define:{'import.meta.env.MODE':JSON.stringify('staging-recovery'),
-      'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(stage)},
+    define:{'import.meta.env':JSON.stringify({MODE:'staging-recovery',VITE_SUPABASE_URL:stage})},
     plugins:[{name:'staging-e2e',setup(b){
       b.onResolve({filter:/^react(?:\/|$)/},args=>({path:pathToFileURL(require.resolve(args.path)).href,external:true}));
       b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>imports[args.path]?{path:args.path,namespace:'staging-e2e'}:undefined);
