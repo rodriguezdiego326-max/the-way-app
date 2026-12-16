@@ -12,6 +12,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
+    # Both approved slots are spent and the staging window is closed.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
