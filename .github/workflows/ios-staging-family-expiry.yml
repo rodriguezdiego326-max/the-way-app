@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          test "$(git rev-parse HEAD^)" = 16ad41089a98b89573154101cf2fd2b70154e702
+          test "$(git rev-parse HEAD^)" = 990d4140be6bc987051e0302a587845520f20805
           git diff --exit-code HEAD^ HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
           bash tests/sermon-app-native/verify-sdk27-toolchain.sh
       - run: npm ci --ignore-scripts --no-audit --no-fund
