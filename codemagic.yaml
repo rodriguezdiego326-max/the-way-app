@@ -949,7 +949,7 @@ workflows:
           test "$CM_BRANCH" = codex/ios-staging-today-smoke
           test "$CM_COMMIT" = "$(git rev-parse HEAD)"
           test "$STAGING_SIGNIN_COMMIT" = "$CM_COMMIT"
-          test "$(git rev-parse HEAD^)" = 9b43acdfca460f73d670df578763f3b9af23025b
+          test "$(git rev-parse HEAD^)" = cba71ebd2355412a13bc4eb0f932d9be94b6a316
           git diff --exit-code HEAD^ HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
           bash tests/sermon-app-native/verify-sdk27-toolchain.sh
           mkdir -p out/normal-app-delivery

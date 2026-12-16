@@ -15,7 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = "com.rfgforge.solapath.staging"
 BRANCH = "codex/ios-subscription-release-integration"
-SIGN_IN_BRANCH = "codex/ios-staging-sdk27-today"
+SIGN_IN_BRANCH = "codex/ios-staging-today-smoke"
 NATIVE = ROOT / "ios/App"
 PROJECT = NATIVE / "App.xcodeproj/project.pbxproj"
 SOURCE = "ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift"
