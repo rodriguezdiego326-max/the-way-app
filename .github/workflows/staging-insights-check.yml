@@ -1,0 +1,30 @@
+name: Bounded Staging Insights check
+on:
+  push:
+    branches: [codex/ios-insights-staging-run]
+    paths:
+      - .github/workflows/staging-insights-check.yml
+      - tests/subscriptions/transcription-cleanup/hosted/staging-insights-run.mjs
+permissions:
+  contents: read
+concurrency:
+  group: staging-transcription-storage
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/transcription-cleanup/staging-insights-guard.test.mjs
+      - name: Check the two generated transcripts through Staging V2
+        env:
+          SOLAPATH_STAGING_A17_PASSWORD_A: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_A }}
+          SOLAPATH_STAGING_A17_PASSWORD_B: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_B }}
+        run: node tests/subscriptions/transcription-cleanup/hosted/staging-insights-run.mjs
