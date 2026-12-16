@@ -920,12 +920,12 @@ workflows:
       - out/normal-app-delivery/*.json
 
   solapath-ios-storekit-reconciliation:
-    name: SOLAPATH — StoreKit reconciliation (Internal Only)
+    name: SOLAPATH — Sandbox plan verification (Internal Only)
     instance_type: mac_mini_m2
     max_build_duration: 35
     inputs:
       reviewed_commit:
-        description: Exact reviewed StoreKit reconciliation signing commit
+        description: Exact reviewed sandbox plan verification signing commit
         type: string
     integrations:
       app_store_connect: SOLAPATH App Store Connect
@@ -936,7 +936,7 @@ workflows:
         XCODE_PROJECT: ios/App/App.xcodeproj
         XCODE_SCHEME: App
         BUNDLE_ID: com.rfgforge.solapath
-        MIN_IOS_BUILD_NUMBER: "282"
+        MIN_IOS_BUILD_NUMBER: "283"
         STOREKIT_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
         VITE_ENCODER_GATEWAY_ENABLED: "true"
         VITE_ENCODER_GATEWAY_URL: "https://encoder-gateway-staging.up.railway.app"
@@ -957,10 +957,10 @@ workflows:
         script: |
           set -eu
           set +x
-          test "$CM_BRANCH" = "codex/ios-storekit-ack-sign"
+          test "$CM_BRANCH" = "codex/ios-sandbox-plan-verification"
           test "$CM_COMMIT" = "$STOREKIT_REVIEWED_COMMIT"
           test "$(git rev-parse HEAD)" = "$CM_COMMIT"
-          test "$(git rev-parse HEAD^)" = "1865cc19ad05d4c2fdf08ff8f3227dc098f777db"
+          test "$(git rev-parse HEAD^)" = "b19a727aa9b523556415b0e7ac49e5033e7dfbca"
           git diff --exit-code HEAD^ HEAD -- src plugins ios capacitor.config.ts package.json package-lock.json supabase
           test "${VITE_SUPABASE_URL%/}" = "https://tmdozaxdvammarxsxjai.supabase.co"
           grep -F 'private let productionCheckoutCompiled = false' plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift
@@ -969,7 +969,8 @@ workflows:
       - name: Allocate unused iOS build number
         script: |
           set -eu
-          PROJECT_BUILD_NUMBER=282 python3 scripts/allocate-ios-build.py
+          PROJECT_BUILD_NUMBER=283 python3 scripts/allocate-ios-build.py
+          grep -Fx 'EXPECTED_BUILD_NUMBER=283' "$CM_ENV"
       - name: Install dependencies
         script: |
           npm ci --ignore-scripts --no-audit --no-fund
@@ -988,6 +989,7 @@ workflows:
       - name: Subscription sandbox regression
         script: |
           npm run test:apple-sandbox
+          node --test tests/subscriptions/apple-sandbox-review-ui.test.mjs
           npm run test:membership
           node --test scripts/test-customer-apple-release.mjs
       - name: Scripture source and reader regression
@@ -1044,7 +1046,7 @@ workflows:
         script: |
           set -eu
           IPA=$(ls ios/App/build/ios/ipa/*.ipa | head -n 1)
-          test "$EXPECTED_BUILD_NUMBER" = 282
+          test "$EXPECTED_BUILD_NUMBER" = 283
           test "$SOLAPATH_APPLE_ID" = 6803636196
           EXTRACT_DIR=$(mktemp -d)
           trap 'rm -rf "$EXTRACT_DIR"' EXIT
@@ -1089,8 +1091,8 @@ workflows:
           node tests/sermon-normal-app-delivery/storekit-audience.mjs before-upload
           IPA=$(ls ios/App/build/ios/ipa/*.ipa)
           IPA_SHA=$(shasum -a 256 "$IPA" | awk '{print $1}')
-          printf '{"status":"STOREKIT_INTERNAL_ARCHIVE_VERIFIED","sourceCommit":"%s","buildNumber":282,"ipaSha256":"%s"}\n' "$CM_COMMIT" "$IPA_SHA" | tee out/storekit-delivery/signed.json
+          printf '{"status":"STOREKIT_INTERNAL_ARCHIVE_VERIFIED","sourceCommit":"%s","buildNumber":283,"ipaSha256":"%s"}\n' "$CM_COMMIT" "$IPA_SHA" | tee out/storekit-delivery/signed.json
           app-store-connect publish --path "$IPA" --enable-package-validation --altool-retries 1 --no-color
-          printf '{"status":"STOREKIT_INTERNAL_UPLOAD_ACCEPTED","sourceCommit":"%s","buildNumber":282,"ipaSha256":"%s"}\n' "$CM_COMMIT" "$IPA_SHA" | tee out/storekit-delivery/upload.json
+          printf '{"status":"STOREKIT_INTERNAL_UPLOAD_ACCEPTED","sourceCommit":"%s","buildNumber":283,"ipaSha256":"%s"}\n' "$CM_COMMIT" "$IPA_SHA" | tee out/storekit-delivery/upload.json
     artifacts:
       - out/storekit-delivery/*.json
