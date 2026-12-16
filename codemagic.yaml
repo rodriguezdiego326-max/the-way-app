@@ -1151,3 +1151,30 @@ workflows:
           env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY node --test tests/subscriptions/staging-sandbox-reconciliation/worker.test.mjs
           env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY npm ci --ignore-scripts
           node scripts/run-staging-sandbox-reconciliation.mjs
+
+  solapath-staging-sandbox-ownership:
+    name: SOLAPATH Staging Apple Sandbox account proof
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed read-only qualification commit
+        type: string
+    environment:
+      node: "24"
+      groups:
+        - solapath_apple_iap_probe
+      vars:
+        OWNERSHIP_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Read and verify the two exact Apple Sandbox receipts
+        script: |
+          set +x
+          set -eu
+          test "$CM_BRANCH" = "codex/staging-apple-sandbox-account-proof"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test "$CM_COMMIT" = "$OWNERSHIP_COMMIT"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY npm ci --ignore-scripts --no-audit --no-fund
+          node --check scripts/check-staging-sandbox-apple-ownership.mjs
+          node scripts/check-staging-sandbox-apple-ownership.mjs
