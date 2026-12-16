@@ -24,5 +24,5 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Verify membership behavior outside the Staging fixture
         run: node --test scripts/test-membership-ui.mjs
-      - name: Observe Family Monthly expire through the authenticated Membership screen
+      - name: Render the authenticated Membership screen through Family Monthly expiration
         run: node scripts/run-staging-family-expiry-e2e.mjs

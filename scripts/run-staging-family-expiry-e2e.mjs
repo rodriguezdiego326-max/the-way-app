@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
 import {build} from 'esbuild';
 import {JSDOM} from 'jsdom';
 import {createClient} from '@supabase/supabase-js';
@@ -65,7 +66,10 @@ async function renderedScreen() {
     define:{'import.meta.env':JSON.stringify({MODE:'staging-recovery',VITE_SUPABASE_URL:stage})},
     plugins:[{name:'staging-e2e',setup(b){
       b.onResolve({filter:/^react(?:\/|$)/},args=>({path:pathToFileURL(require.resolve(args.path)).href,external:true}));
-      b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>imports[args.path]?{path:args.path,namespace:'staging-e2e'}:undefined);
+      b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>{
+        if (imports[args.path]) return {path:args.path,namespace:'staging-e2e'};
+        if (args.path.startsWith('@/')) return b.resolve(resolve('src',args.path.slice(2)),{kind:args.kind});
+      });
       b.onLoad({filter:/.*/,namespace:'staging-e2e'},args=>({contents:imports[args.path],loader:'js'}));
     }}],
   });
