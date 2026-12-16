@@ -1135,3 +1135,32 @@ workflows:
           test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
           node --check scripts/configure-staging-family-sandbox-catalog.mjs
           node scripts/configure-staging-family-sandbox-catalog.mjs
+
+  solapath-staging-family-sandbox-connect:
+    name: SOLAPATH Staging V2 Sandbox route and one TEST
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    inputs:
+      reviewed_commit:
+        type: string
+        description: Exact reviewed Staging notification setup commit
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      node: "24"
+      groups:
+        - solapath_apple_iap_probe
+      vars:
+        ROUTE_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Connect only the Staging Sandbox route and verify one TEST delivery
+        script: |
+          set -eu
+          set +x
+          test "$CM_BRANCH" = "codex/staging-family-sandbox-setup"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test "$CM_COMMIT" = "$ROUTE_COMMIT"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY npm ci --ignore-scripts --no-audit --no-fund
+          node --check scripts/connect-staging-family-sandbox-v2.mjs
+          node scripts/connect-staging-family-sandbox-v2.mjs
