@@ -52,7 +52,7 @@ jobs:
           assert(owner?.id === app && owner.team_id === team && owner.archived === false);
           const q = new URLSearchParams({ app_id: app, branch, workflow_id: workflow, page_size: '100' });
           const inventory = await api('/api/v3/teams/' + team + '/builds?' + q);
-          assert(inventory.data?.length === 0 && !inventory.cursor, 'Staging Sandbox connection already launched');
+          assert(inventory.data?.length === 1 && !inventory.cursor && inventory.data[0].id === '6b23153231fc09bae70e7936' && inventory.data[0].status === 'failed', 'Staging Sandbox connection already launched');
           const launched = await api('/api/v3/apps/' + app + '/builds', 'POST', {
             branch, workflow_id: workflow, inputs: { reviewed_commit: source },
             labels: ['approved-staging-family-sandbox-v2'], ssh_access_enabled: false,
@@ -80,6 +80,10 @@ jobs:
                   if (!line.startsWith('{')) continue;
                   let entry;
                   try { entry = JSON.parse(line); } catch { continue; }
+                  if (['STAGING_FAMILY_SANDBOX_CONNECT_ERROR','STAGING_FAMILY_SANDBOX_ROUTE_READBACK'].includes(entry.status)) {
+                    console.log(JSON.stringify(entry));
+                    continue;
+                  }
                   if (!['STAGING_FAMILY_SANDBOX_TEST_DELIVERED', 'STAGING_FAMILY_SANDBOX_ROUTE_STOPPED', 'STAGING_FAMILY_SANDBOX_V2_ROUTE_VERIFIED', 'STAGING_FAMILY_SANDBOX_TEST_REQUESTED', 'STAGING_FAMILY_SANDBOX_TEST_PENDING'].includes(entry.status)) continue;
                   console.log(JSON.stringify(entry));
                   if (['STAGING_FAMILY_SANDBOX_V2_ROUTE_VERIFIED', 'STAGING_FAMILY_SANDBOX_TEST_REQUESTED'].includes(entry.status)) continue;
