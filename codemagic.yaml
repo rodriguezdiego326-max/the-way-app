@@ -965,6 +965,43 @@ workflows:
           node scripts/verify-scripture-assets.mjs dist/bible
           node_modules/.bin/cap sync ios
           python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 348
+      - name: Qualify exact unsigned iPhone and Simulator builds
+        script: |
+          set -euo pipefail
+          bash tests/sermon-app-native/verify-sdk27-toolchain.sh
+          python3 -B -m unittest discover -s tests/sermon-app-native -p 'test_*.py'
+          RUNNER_TEMP="$CM_BUILD_DIR/out/staging-unsigned"
+          mkdir -p "$RUNNER_TEMP"
+          python3 -B <<'PY'
+          import json
+          from pathlib import Path
+          from runpy import run_path
+          staging = run_path('scripts/verify-staging-ios.py')
+          verifier = run_path('tests/sermon-app-native/verify.py')
+          staging['check_plugin']()
+          out = Path('out/sermon-app-native')
+          out.mkdir(parents=True)
+          evidence = dict(sourceCommit=verifier['git']('rev-parse','HEAD'),
+                          applicationTree=verifier['git']('rev-parse','HEAD:src'),
+                          pluginTree=verifier['git']('rev-parse','HEAD:plugins'),
+                          backendOrigin='https://axlfbhiedcrefyffmfvs.supabase.co',
+                          webFiles=verifier['manifest'](Path('dist')))
+          (out / 'prepared.json').write_text(json.dumps(evidence))
+          PY
+          compile() {
+            xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+              -destination "generic/platform=$1" -derivedDataPath "$2" \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_ENTITLEMENTS= CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+              PRODUCT_BUNDLE_IDENTIFIER=com.rfgforge.solapath.staging build
+          }
+          simulator="$RUNNER_TEMP/StagingSDK27Simulator"
+          device="$RUNNER_TEMP/StagingSDK27Device"
+          compile 'iOS Simulator' "$simulator"
+          compile 'iOS' "$device"
+          python3 -B tests/sermon-app-native/verify.py verify-staging-dual-sdk27 \
+            "$simulator/Build/Products/Release-iphonesimulator/App.app" \
+            "$device/Build/Products/Release-iphoneos/App.app"
       - name: Verify the internal archive and upload once to SOLAPATH Staging
         script: |
           set -eu
