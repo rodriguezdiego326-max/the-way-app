@@ -9,7 +9,7 @@ const app = '6a873baf8b77c8db0eea5054';
 const team = '6a873b6283f29eaf6ae84119';
 const repository = 'rodriguezdiego326-max/the-way-app';
 const workflow = 'solapath-normal-recovery-owner';
-const control = 'codex/ios-insights-device-upload';
+const control = 'codex/ios-insights-device-upload-retry';
 const directory = 'out/normal-app-control';
 const buildId = /^[0-9a-f]{24}$/;
 const terminal = new Set(['finished', 'failed', 'canceled', 'timeout', 'skipped']);
@@ -51,7 +51,7 @@ function createAPI(source) {
   const token = process.env.CODEMAGIC_API_TOKEN;
   require(typeof token === 'string' && token.length > 8 && !/[\r\n]/.test(token), 'missing_token');
   const payload = { branch: BRANCH, workflow_id: workflow, inputs: { reviewed_commit: source },
-    labels: ['insights-343'], ssh_access_enabled: false };
+    labels: ['insights-343', 'preflight-correction'], ssh_access_enabled: false };
   return async (method, path) => {
     const allowed = method === 'GET' && (path === `/api/v3/apps/${app}` || path === inventory ||
       /^\/api\/v3\/builds\/[a-f0-9]{24}(?:\/actions\?page_size=100|\/actions\/[a-zA-Z0-9_-]+\/log\?max_bytes=65536)?$/.test(path));
@@ -105,6 +105,12 @@ async function main() {
   const ownerApp = (await api('GET', `/api/v3/apps/${app}`)).data;
   require(ownerApp?.id === app && ownerApp.team_id === team && ownerApp.archived === false &&
     [`https://github.com/${repository}`, `https://github.com/${repository}.git`, `git@github.com:${repository}.git`].includes(ownerApp.repository?.url), 'wrong_codemagic_app');
+  const predecessorId = '6b21d5b050f74aa39577b491';
+  const predecessor = (await api('GET', `/api/v3/builds/${predecessorId}`)).data;
+  require(predecessor?.id === predecessorId && predecessor.app_id === app &&
+    predecessor.workflow?.id === workflow && predecessor.branch === 'codex/ios-insights-device-sign' &&
+    predecessor.commit?.hash === '9547e3af9c9ce4d3eefa2c3c0668b291d0e5e1f2' &&
+    predecessor.status === 'failed', 'predecessor_must_be_failed');
   const pending = await api('GET', inventory);
   require(Array.isArray(pending.data) && pending.data.length <= 1 && !pending.cursor, 'ambiguous_build_inventory');
   let id = pending.data[0]?.id;

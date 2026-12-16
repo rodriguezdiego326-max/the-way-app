@@ -1,7 +1,7 @@
 name: SOLAPATH Insights iPhone build upload controller
 on:
   push:
-    branches: [codex/ios-insights-device-upload]
+    branches: [codex/ios-insights-device-upload-retry]
     paths:
       - '.github/workflows/sermon-normal-app-recovery-owner.yml'
       - 'tests/sermon-normal-app-delivery/reviewed-signing-commit.txt'
