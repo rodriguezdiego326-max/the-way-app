@@ -1,0 +1,48 @@
+name: SOLAPATH approved sandbox routing change
+on:
+  push:
+    branches: [codex/ios-sandbox-route-v2-once]
+    paths:
+      - '.github/workflows/apple-sandbox-route-v2-once.yml'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: solapath-apple-sandbox-route-v2-once
+  cancel-in-progress: false
+jobs:
+  update-sandbox-route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check the exact candidate and reachable Staging V2 endpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p out/apple-sandbox-route-control
+          gh api repos/rodriguezdiego326-max/the-way-app/compare/eab0ed6aca28baa4425d05b86ba26e1db8f06190...9ec1c12d4aae1e2731391bd7e98d7e9d728358dc > out/apple-sandbox-route-control/comparison.json
+          test "$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/apple-sandbox-lifecycle)" = 405
+      - name: Run and verify the Sandbox-only setting update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/sermon-normal-app-delivery/apple-sandbox-route-v2-controller.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: sandbox-route-${{ github.run_id }}
+          path: |
+            out/apple-sandbox-route-control/state.json
+            out/apple-sandbox-route-control/terminal.json
+            out/apple-sandbox-route-control/verified.json
+            out/apple-sandbox-route-control/apple-stop.json
+            out/apple-sandbox-route-control/failure.json
+          if-no-files-found: ignore
+          retention-days: 7
