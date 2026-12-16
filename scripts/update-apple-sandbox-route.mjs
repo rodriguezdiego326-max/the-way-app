@@ -26,7 +26,10 @@ export async function updateSandboxRoute(api) {
   }
   if (before.sandbox === stagingSandbox) return {changed: false, confirmed: true};
 
-  const patch = {data: {type: 'apps', id: appId, attributes: {subscriptionStatusUrlForSandbox: stagingSandbox}}};
+  const patch = {data: {type: 'apps', id: appId, attributes: {
+    subscriptionStatusUrlForSandbox: stagingSandbox,
+    subscriptionStatusUrlVersionForSandbox: 'V2',
+  }}};
   let patchError;
   try { await api('PATCH', patch); } catch (error) { patchError = error; }
 
@@ -39,6 +42,19 @@ export async function updateSandboxRoute(api) {
   throw Error('sandbox_update_unconfirmed');
 }
 
+export function appleErrorMetadata(payload) {
+  const reported = payload?.errors?.[0];
+  const code = reported?.code;
+  const pointer = reported?.source?.pointer;
+  return {
+    ...(typeof code === 'string' && /^(ENTITY_ERROR|STATE_ERROR)(\.[A-Z_]{1,35}){0,3}$/.test(code) ? {appleCode: code} : {}),
+    ...([
+      '/data/attributes/subscriptionStatusUrlForSandbox',
+      '/data/attributes/subscriptionStatusUrlVersionForSandbox',
+    ].includes(pointer) ? {applePointer: pointer} : {}),
+  };
+}
+
 async function main() {
   const token = makeToken(process.env);
   const api = async (method, body) => {
@@ -49,7 +65,11 @@ async function main() {
       headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
       body: body && JSON.stringify(body),
     });
-    if (!response.ok) throw Error('apple_' + method.toLowerCase() + '_http_' + response.status);
+    if (!response.ok) {
+      const error = Error('apple_' + method.toLowerCase() + '_http_' + response.status);
+      const detail = await response.json().catch(() => null);
+      throw Object.assign(error, appleErrorMetadata(detail));
+    }
     return method === 'GET' ? response.json() : null;
   };
   const result = await updateSandboxRoute(api);
@@ -68,7 +88,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const reason = /^(apple_[a-z]+_http_[1-5][0-9]{2}|unexpected_apple_app_or_version|unexpected_existing_sandbox_url|production_setting_changed_during_readback|sandbox_update_unconfirmed)$/.test(error.message)
       ? error.message
       : 'apple_configuration_check_failed';
-    console.error(JSON.stringify({status: 'APPLE_SANDBOX_ROUTE_STOPPED', reason}));
+    console.error(JSON.stringify({
+      status: 'APPLE_SANDBOX_ROUTE_STOPPED', reason,
+      ...(error.appleCode ? {appleCode: error.appleCode} : {}),
+      ...(error.applePointer ? {applePointer: error.applePointer} : {}),
+    }));
     process.exitCode = 1;
   });
 }
