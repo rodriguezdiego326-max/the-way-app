@@ -9,9 +9,9 @@ import { makeToken } from '../../scripts/staging-apple-api-auth.mjs';
 export const APP = '6845691284';
 export const GROUP = '2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
 export const BUNDLE = 'com.rfgforge.solapath.staging';
-export const BRANCH = 'codex/ios-staging-signin-qualification-retry';
-export const BUILD = 344;
-export const PRIOR = '42f4a7d0-abe5-4c16-a8d6-b889ed793abb';
+export const BRANCH = 'codex/ios-staging-today-qualification';
+export const BUILD = 345;
+export const PRIOR = '793b4191-7fcb-4194-9c0c-b97b6875c675';
 export const OWNER_HASH = '5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad';
 const GROUP_NAME = 'SOLAPATH Staging - Owner';
 const dir = 'out/normal-app-delivery';
@@ -49,7 +49,7 @@ const ids = rows => {
 export function checkPrior(builds, assigned) {
   require(builds.every(row => /^[1-9][0-9]*$/.test(row.attributes?.version)), 'invalid_build_numbers');
   const prior = builds.find(row => row.id === PRIOR);
-  require(prior?.attributes?.version === '343' && prior.attributes.processingState === 'VALID' &&
+  require(prior?.attributes?.version === String(BUILD - 1) && prior.attributes.processingState === 'VALID' &&
     prior.attributes.buildAudienceType === 'INTERNAL_ONLY' && assigned.some(row => row.id === PRIOR), 'prior_build_changed');
   require(builds.every(row => Number(row.attributes.version) < BUILD), 'build_number_not_fresh');
   return { builds: ids(builds), assigned: ids(assigned) };

@@ -8,7 +8,7 @@ import {STAGING_REF} from './verify-subscription-staging-anonymous.mjs';
 import {STAGING_PUBLISHABLE_KEY} from './run-staging-expired-token-ci.mjs';
 import {ACTORS} from '../tests/subscriptions/transcription-cleanup/hosted/exercise.mjs';
 
-export const SIGN_IN_BRANCH = 'codex/ios-staging-signin-qualification-retry';
+export const SIGN_IN_BRANCH = 'codex/ios-staging-today-qualification';
 export const SIGN_IN_FIXTURES = Object.freeze(Object.fromEntries(Object.entries(ACTORS).map(([label, id]) =>
   [`solapath-qualification-v2-a17-${label.toLowerCase()}@example.invalid`, id])));
 
@@ -123,6 +123,12 @@ export async function buildWeb(key, outDir = 'dist', {signIn = false} = {}) {
       name: 'isolated-staging-ios',
       enforce: 'pre',
       resolveId(id) {
+        // Keep the test's known hosted Auth restrictions from leaving the normal Today
+        // screen waiting on a daily walk that this bundle cannot fetch.
+        const normalToday = resolve('src/screens/TodayScreen');
+        if (signIn && [normalToday, normalToday + '.tsx', '@/screens/TodayScreen'].includes(id)) {
+          return resolve('tests/staging-signin-today/Today.tsx');
+        }
         if ([lock, '@capacitor/push-notifications', '@capacitor/browser'].includes(id)) return '\0' + id;
       },
       load(id) {
@@ -183,7 +189,7 @@ export function inspectWeb(root, key, {signIn = false} = {}) {
   requireSafe(entry, 'Missing local app entry');
   const script = readFileSync(join(root, entry), 'utf8');
   for (const mark of [origin, key, authPrefix(signIn), 'staging_ios_request_denied', 'staging_ios_fixture_required',
-    'staging_push_disabled', 'staging_browser_disabled', ...(signIn ? Object.values(SIGN_IN_FIXTURES) :
+    'staging_push_disabled', 'staging_browser_disabled', ...(signIn ? [...Object.values(SIGN_IN_FIXTURES), 'Offline Scripture reading', 'Lectura bíblica sin conexión'] :
       ['deletion-v1', 'Account options', 'Opciones de cuenta', 'Your profile was removed.', 'Se eliminó tu perfil.', 'Type DELETE', 'Escribe ELIMINAR'])]) {
     requireSafe(script.includes(mark), 'Incomplete staging client');
   }

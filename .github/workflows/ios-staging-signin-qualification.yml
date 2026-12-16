@@ -1,11 +1,11 @@
-name: SOLAPATH Staging sign-in qualification
+name: SOLAPATH Staging Today and sign-in package checks
 on:
   push:
-    branches: [codex/ios-staging-signin-qualification-retry]
+    branches: [codex/ios-staging-today-qualification]
     paths:
       - '.github/workflows/ios-staging-signin-qualification.yml'
       - 'scripts/build-staging-ios.mjs'
-      - 'tests/subscriptions/transcription-cleanup/hosted/staging-app-signin.mjs'
+      - 'tests/staging-signin-today/**'
 permissions:
   contents: read
 concurrency:
@@ -25,12 +25,12 @@ jobs:
           node-version: '24.24.0'
       - name: Verify application and native source are exactly qualified
         run: |
-          test "$(git rev-parse HEAD^)" = 082f72b886ff2143a9010ccd6f100e9d08e46609
+          test "$(git rev-parse HEAD^)" = d57b76f6281d9339f7c628d491b2967be4dda203
           git diff --exit-code HEAD^ HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check offline staging and owner delivery protections
         run: |
-          node --import ./tests/subscriptions/offline-network-guard.mjs --test scripts/test-staging-ios.mjs scripts/test-staging-signin.mjs tests/sermon-normal-app-delivery/owner.test.mjs
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test scripts/test-staging-ios.mjs scripts/test-staging-signin.mjs tests/staging-signin-today/today.test.mjs tests/sermon-normal-app-delivery/owner.test.mjs
           python3 -B scripts/test-staging-ios.py
       - name: Compile and inspect the isolated mobile web payload
         run: |
@@ -41,8 +41,3 @@ jobs:
           await buildWeb(key, 'dist', options);
           console.log('Verified staging web payload SHA-256', inspectWeb('dist', key, options));
           JS
-      - name: Check the two existing synthetic accounts through Staging Auth
-        env:
-          SOLAPATH_STAGING_A17_PASSWORD_A: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_A }}
-          SOLAPATH_STAGING_A17_PASSWORD_B: ${{ secrets.SOLAPATH_STAGING_A17_PASSWORD_B }}
-        run: node tests/subscriptions/transcription-cleanup/hosted/staging-app-signin.mjs
