@@ -6,7 +6,8 @@ import { parse } from 'yaml';
 import { configuration, origin, restrictedFetch, SIGN_IN_BRANCH, SIGN_IN_FIXTURES } from './build-staging-ios.mjs';
 import { STAGING_PUBLISHABLE_KEY } from './run-staging-expired-token-ci.mjs';
 
-const [email, other] = Object.keys(SIGN_IN_FIXTURES);
+const [email] = Object.keys(SIGN_IN_FIXTURES);
+const other = 'unapproved-family-expiry@example.invalid';
 const user = { email, id: SIGN_IN_FIXTURES[email] };
 const profile = `${origin}/rest/v1/profiles?select=*&id=eq.${user.id}`;
 const auth = `${origin}/auth/v1/`;
@@ -58,8 +59,8 @@ test('the sign-in package allows only the exact fixture accounts and bounded rou
     ['https://app.example.invalid/auth/v1/user'],
   ]) await assert.rejects(send(url, init), /request_denied/);
   assert.equal(requests.length, 5);
-  await assert.rejects(send(login, post({ email: other, password: 'fixture' })), /fixture_required/);
-  const wrong = restrictedFetch(origin, async () => Response.json({ ...user, id: SIGN_IN_FIXTURES[other] }), SIGN_IN_FIXTURES);
+  await assert.rejects(send(login, post({ email: other, password: 'fixture' })), /request_denied/);
+  const wrong = restrictedFetch(origin, async () => Response.json({ ...user, id: '00700000-0000-4000-8000-000000000001' }), SIGN_IN_FIXTURES);
   await assert.rejects(wrong(auth + 'user'), /fixture_required/);
 });
 
@@ -101,4 +102,14 @@ test('the real Today screen gets a local failure and retry without any hosted wa
   assert.equal(retry.data.passage_reference, 'John 1:5');
   await assert.rejects(send(origin + '/rest/v1/walks', post({ passage_reference: 'John 1:5' })), /request_denied/);
   await assert.rejects(send(origin + '/rest/v1/walk_reflections?select=*'), /request_denied/);
+});
+
+test('the device build allows only the named membership RPCs on Staging', async () => {
+  const send = restrictedFetch(origin, req => Response.json({path:new URL(req.url).pathname}), SIGN_IN_FIXTURES);
+  for (const name of ['get_my_staging_sandbox_membership','start_my_staging_family_expiry_test']) {
+    const path = '/rest/v1/rpc/' + name;
+    assert.deepEqual(await (await send(origin + path, post({}))).json(), {path});
+  }
+  await assert.rejects(send(origin + '/rest/v1/rpc/billing_arm_staging_sandbox_membership', post({})), /request_denied/);
+  assert.equal(Object.keys(SIGN_IN_FIXTURES).length, 1);
 });

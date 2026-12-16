@@ -920,7 +920,7 @@ workflows:
       - out/normal-app-delivery/*.json
 
   solapath-ios-staging-signin:
-    name: SOLAPATH Staging Today recovery check
+    name: SOLAPATH Staging Family expiry owner check
     instance_type: mac_mini_m2
     max_build_duration: 35
     inputs:
@@ -946,10 +946,9 @@ workflows:
         script: |
           set -eu
           set +x
-          test "$CM_BRANCH" = codex/ios-staging-today-smoke
+          test "$CM_BRANCH" = codex/ios-staging-family-expiry
           test "$CM_COMMIT" = "$(git rev-parse HEAD)"
           test "$STAGING_SIGNIN_COMMIT" = "$CM_COMMIT"
-          test "$(git rev-parse HEAD^)" = cba71ebd2355412a13bc4eb0f932d9be94b6a316
           git diff --exit-code HEAD^ HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
           bash tests/sermon-app-native/verify-sdk27-toolchain.sh
           mkdir -p out/normal-app-delivery
@@ -965,7 +964,7 @@ workflows:
             SOLAPATH_STAGING_PROJECT="$SOLAPATH_STAGING_PROJECT" node scripts/build-staging-ios.mjs --sign-in-only --build
           node scripts/verify-scripture-assets.mjs dist/bible
           node_modules/.bin/cap sync ios
-          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 347
+          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 348
       - name: Verify the internal archive and upload once to SOLAPATH Staging
         script: |
           set -eu

@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { loadMembershipProducts, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
 import { loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerMembership, type CustomerBillingStatus } from '@/lib/customerAppleSubscriptions';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
-import { loadStagingSandboxPlan, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
+import { loadStagingSandboxPlan, startStagingFamilyExpiryTest, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
 
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {
@@ -24,6 +24,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [linkError, setLinkError] = useState(false);
   const [billing, setBilling] = useState<CustomerBillingStatus>({ enabled: false });
   const [stagingPlan, setStagingPlan] = useState<StagingSandboxPlan | null>(null);
+  const [startingExpiry, setStartingExpiry] = useState(false);
+  const [expiryStartError, setExpiryStartError] = useState(false);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseNotice, setPurchaseNotice] = useState('');
   const ios = Capacitor.getPlatform() === 'ios';
@@ -54,6 +56,14 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     const timer = setTimeout(() => setAttempt(n => n + 1), Math.max(100, remaining + 150));
     return () => clearTimeout(timer);
   }, [stagingPlan]);
+  const beginExpiryTest = async () => {
+    setStartingExpiry(true); setExpiryStartError(false);
+    try {
+      if (await startStagingFamilyExpiryTest()) setAttempt(n => n + 1);
+      else setExpiryStartError(true);
+    } catch { setExpiryStartError(true); }
+    finally { setStartingExpiry(false); }
+  };
   const open = async (url: string) => {
     setLinkError(false);
     try { await Browser.open({ url }); } catch { setLinkError(true); }
@@ -88,6 +98,11 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         {stagingPlan ? <p className="text-sm text-ivory-300" data-testid="staging-membership-plan">
           {text('Sandbox plan:', 'Plan de prueba:')} {stagingPlan.familyAccess ? text('Family Monthly', 'Familiar mensual') : text('Free', 'Gratis')}
         </p> : billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
+        {stagingPlan?.deviceTestAvailable && <button type="button" className="btn-secondary"
+          disabled={startingExpiry} onClick={() => void beginExpiryTest()}>
+          {startingExpiry ? text('Starting test…', 'Iniciando prueba…') : text('Start 90-second expiry test', 'Iniciar prueba de 90 segundos')}
+        </button>}
+        {expiryStartError && <p role="status">{text('The expiry test could not start. Refresh plan details to check its status.', 'No se pudo iniciar la prueba. Actualiza los detalles del plan para consultar su estado.')}</p>}
         {(access?.owner || access?.subscription || access?.translation) && <p className="text-sm text-ivory-300">{text('Complimentary access does not automatically become paid and does not cancel an existing Apple subscription.', 'El acceso gratuito no se convierte automáticamente en acceso de pago ni cancela una suscripción existente de Apple.')}</p>}
         <p className="text-xs text-ivory-500">{text('Church grants cover the church’s plan, not members’ personal subscriptions.', 'Las concesiones para iglesias cubren el plan de la iglesia, no las suscripciones personales de sus miembros.')}</p>
       </section>

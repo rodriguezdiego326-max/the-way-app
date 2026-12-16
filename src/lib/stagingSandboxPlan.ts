@@ -5,6 +5,7 @@ export type StagingSandboxPlan = {
   familyAccess: boolean;
   expiresAt: string;
   evaluatedAt: string;
+  deviceTestAvailable?: boolean;
 };
 
 export async function loadStagingSandboxPlan(): Promise<StagingSandboxPlan | null> {
@@ -21,4 +22,15 @@ export async function loadStagingSandboxPlan(): Promise<StagingSandboxPlan | nul
   const active = Date.parse(data.expiresAt) > Date.parse(data.evaluatedAt);
   if (data.familyAccess !== active) return null;
   return data as StagingSandboxPlan;
+}
+
+export async function startStagingFamilyExpiryTest(): Promise<boolean> {
+  if (import.meta.env?.MODE !== 'staging-recovery' ||
+      import.meta.env?.VITE_SUPABASE_URL !== 'https://axlfbhiedcrefyffmfvs.supabase.co') return false;
+  const before = await supabase.auth.getSession();
+  if (before.error || !before.data.session?.user.id) return false;
+  const { data, error } = await supabase.rpc('start_my_staging_family_expiry_test')
+    .abortSignal(AbortSignal.timeout(15000));
+  const after = await supabase.auth.getSession();
+  return !error && !after.error && after.data.session?.user.id === before.data.session.user.id && data === true;
 }

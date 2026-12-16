@@ -6,11 +6,9 @@ import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {STAGING_REF} from './verify-subscription-staging-anonymous.mjs';
 import {STAGING_PUBLISHABLE_KEY} from './run-staging-expired-token-ci.mjs';
-import {ACTORS} from '../tests/subscriptions/transcription-cleanup/hosted/exercise.mjs';
 
-export const SIGN_IN_BRANCH = 'codex/ios-staging-today-smoke';
-export const SIGN_IN_FIXTURES = Object.freeze(Object.fromEntries(Object.entries(ACTORS).map(([label, id]) =>
-  [`solapath-qualification-v2-a17-${label.toLowerCase()}@example.invalid`, id])));
+export const SIGN_IN_BRANCH = 'codex/ios-staging-family-expiry';
+export const SIGN_IN_FIXTURES = Object.freeze({ 'family-expiry-sandbox@example.invalid': '38bd8279-0a13-462b-9563-45d5c830ea5d' });
 
 export const origin = 'https://' + STAGING_REF + '.supabase.co';
 const prefix = 'solapath_staging_recovery_auth_';
@@ -104,7 +102,10 @@ export function restrictedFetch(target, send, signInFixtures = null) {
         }
       } else if (req.method === 'POST') {
         allow = signInFixtures ? url.pathname === '/auth/v1/logout' : ['/auth/v1/logout', '/functions/v1/delete-account'].includes(url.pathname);
-        if (url.pathname === '/rest/v1/rpc/get_my_staging_sandbox_membership' && !url.search) allow = true;
+        if (signInFixtures && !url.search && [
+          '/rest/v1/rpc/get_my_staging_sandbox_membership',
+          '/rest/v1/rpc/start_my_staging_family_expiry_test',
+        ].includes(url.pathname)) allow = true;
         if (url.pathname === '/auth/v1/token') {
           const body = await req.clone().json();
           if (!body || typeof body !== 'object') throw new Error('staging_ios_request_denied');
