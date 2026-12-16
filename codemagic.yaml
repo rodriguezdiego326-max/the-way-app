@@ -1096,3 +1096,32 @@ workflows:
           printf '{"status":"STOREKIT_INTERNAL_UPLOAD_ACCEPTED","sourceCommit":"%s","buildNumber":283,"ipaSha256":"%s"}\n' "$CM_COMMIT" "$IPA_SHA" | tee out/storekit-delivery/upload.json
     artifacts:
       - out/storekit-delivery/*.json
+
+  solapath-apple-sandbox-route:
+    name: SOLAPATH — Apple Sandbox URL update
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed sandbox routing commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      node: "24"
+      vars:
+        REVIEWED_SANDBOX_ROUTE_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Verify candidate and update the single sandbox setting
+        script: |
+          set +x
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-sandbox-notification-route"
+          test "$CM_COMMIT" = "$REVIEWED_SANDBOX_ROUTE_COMMIT"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          node --test scripts/test-update-apple-sandbox-route.mjs
+          test "$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/apple-sandbox-lifecycle)" = 405
+          node scripts/update-apple-sandbox-route.mjs
+    artifacts:
+      - out/apple-sandbox-route/result.json
