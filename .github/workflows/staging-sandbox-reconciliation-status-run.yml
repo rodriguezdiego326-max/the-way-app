@@ -1,0 +1,63 @@
+name: SOLAPATH Staging sandbox reconciliation run
+on:
+  push:
+    branches: [codex/ios-staging-sandbox-reconciliation-status-run]
+    paths: ['.github/workflows/staging-sandbox-reconciliation-status-run.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-staging-sandbox-reconciliation-status-run
+  cancel-in-progress: false
+jobs:
+  launch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Launch one reviewed Codemagic reconciliation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          const repository = 'rodriguezdiego326-max/the-way-app';
+          const branch = 'codex/ios-staging-sandbox-reconciliation-status';
+          const sha = '29562e993a6c343d846de7c38a90ef1b60656da2';
+          const app = '6a873baf8b77c8db0eea5054';
+          const team = '6a873b6283f29eaf6ae84119';
+          const workflow = 'solapath-staging-sandbox-reconcile';
+          const hash = '56c904d4b764cf8529cc339a9cfa8a03e2d34b9413ec85097247deac86f4e1d9';
+          const token = process.env.CODEMAGIC_API_TOKEN;
+          assert.ok(token && !/[\r\n]/.test(token), 'missing Codemagic integration');
+          assert.equal(process.env.GITHUB_REPOSITORY, repository);
+          const head = execFileSync('gh', ['api',
+            'repos/' + repository + '/git/ref/heads/' + branch, '--jq', '.object.sha'],
+            {encoding:'utf8',timeout:25000}).trim();
+          assert.equal(head, sha, 'candidate branch moved');
+          async function api(path, payload) {
+            const response = await fetch('https://codemagic.io' + path, {
+              method: payload ? 'POST' : 'GET',
+              headers: {'x-auth-token': token, 'Content-Type':'application/json'},
+              redirect:'error',signal:AbortSignal.timeout(25000),
+              body: payload ? JSON.stringify(payload) : undefined,
+            });
+            assert.ok(payload ? response.status === 202 : response.ok, 'Codemagic HTTP ' + response.status);
+            return (await response.json()).data;
+          }
+          const config = await api('/api/v3/apps/' + app);
+          assert.equal(config.id, app);
+          assert.equal(config.team_id, team);
+          assert.ok(['https://github.com/' + repository,'https://github.com/' + repository + '.git',
+            'git@github.com:' + repository + '.git'].includes(config.repository.url));
+          const items = await api('/api/v3/teams/' + team + '/builds?' + new URLSearchParams({
+            app_id:app,branch,workflow_id:workflow,page_size:'100',
+          }));
+          assert.ok(Array.isArray(items) && items.length <= 1, 'ambiguous run inventory');
+          const run = items[0] ?? await api('/api/v3/apps/' + app + '/builds', {
+            branch,workflow_id:workflow,inputs:{expiry_hash:hash},
+            labels:['sandbox-reconciliation-status-approved-six'],ssh_access_enabled:false,
+          });
+          assert.match(run.id,/^[0-9a-f]{24}$/);
+          console.log(JSON.stringify({codemagicBuildId:run.id,sourceCommit:sha,existing:items.length===1}));
+          NODE
