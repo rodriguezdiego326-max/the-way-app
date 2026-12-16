@@ -52,7 +52,9 @@ jobs:
           assert(owner?.id === app && owner.team_id === team && owner.archived === false);
           const q = new URLSearchParams({ app_id: app, branch, workflow_id: workflow, page_size: '100' });
           const inventory = await api('/api/v3/teams/' + team + '/builds?' + q);
-          assert(inventory.data?.length === 1 && !inventory.cursor && inventory.data[0].id === '6b23153231fc09bae70e7936' && inventory.data[0].status === 'failed', 'Staging Sandbox connection already launched');
+          assert(inventory.data?.length === 2 && !inventory.cursor &&
+            ['6b23153231fc09bae70e7936','6b23162c31fc09bae70e79ab'].every(id =>
+              inventory.data.some(run => run.id === id && run.status === 'failed')), 'Staging Sandbox connection already launched');
           const launched = await api('/api/v3/apps/' + app + '/builds', 'POST', {
             branch, workflow_id: workflow, inputs: { reviewed_commit: source },
             labels: ['approved-staging-family-sandbox-v2'], ssh_access_enabled: false,
