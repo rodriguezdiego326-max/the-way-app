@@ -89,7 +89,7 @@ class Guards(unittest.TestCase):
         branch, = re.findall(r'^\s*test "\$CM_BRANCH" = (codex/[a-z0-9/-]+)$', workflow, re.MULTILINE)
         build, = re.findall(r"verify-staging-ios\.py --sign-in-only --prepare ([0-9]+)", workflow)
         self.assertEqual(branch, "codex/ios-staging-family-expiry")
-        self.assertEqual(build, "348")
+        self.assertEqual(build, "349")
         with tempfile.TemporaryDirectory() as path:
             environment_file = Path(path) / "builder-env"
             env = dict(**common, CM_BRANCH=branch, SOLAPATH_STAGING_APPLE_ID="6845691284",
@@ -99,8 +99,8 @@ class Guards(unittest.TestCase):
                     patch.object(native.subprocess, "check_output", return_value="fixture-source\n"), \
                     patch.object(native, "latest", return_value=347), patch.object(native, "prepare") as prepare:
                 native.main()
-            prepare.assert_called_once_with(348)
-            self.assertEqual(environment_file.read_text(), "EXPECTED_BUILD_NUMBER=348\n")
+            prepare.assert_called_once_with(349)
+            self.assertEqual(environment_file.read_text(), "EXPECTED_BUILD_NUMBER=349\n")
             with self.assertRaisesRegex(ValueError, "Wrong signing context"):
                 native.checks({**env, "CM_BRANCH": "codex/ios-staging-sdk27-today"}, branch=native.SIGN_IN_BRANCH)
 
