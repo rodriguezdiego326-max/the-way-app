@@ -1,0 +1,33 @@
+name: SOLAPATH read-only Today smoke monitor
+on:
+  push:
+    branches: [codex/ios-staging-today-smoke-monitor]
+    paths:
+      - '.github/workflows/ios-staging-today-smoke-monitor.yml'
+permissions:
+  contents: read
+concurrency:
+  group: solapath-staging-today-smoke-347-monitor
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 44
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Read the already accepted signing job and verify its receipts
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/sermon-normal-app-delivery/today-smoke-monitor.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: today-smoke-monitor-${{ github.run_id }}
+          path: out/staging-today-monitor/*.json
+          if-no-files-found: error
+          retention-days: 7
