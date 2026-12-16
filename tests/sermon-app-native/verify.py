@@ -26,7 +26,7 @@ def git(*args):
     return subprocess.check_output(['git', *args], text=True).strip()
 
 
-def verify_package(app, record, platform, *, check_sdk=False):
+def verify_package(app, record, platform, *, expected_sdk=None):
     info = plistlib.loads((app / 'Info.plist').read_bytes())
     bundle_id = 'com.rfgforge.solapath.staging'
     bundle_label = 'simulator' if platform == 'iPhoneSimulator' else 'device'
@@ -42,10 +42,12 @@ def verify_package(app, record, platform, *, check_sdk=False):
     require({'SermonRecorderPlugin', 'AppleSubscriptionsPlugin'}.issubset(classes), 'Required native plugins missing')
     executable = app / info['CFBundleExecutable']
     result = dict(bundleId=bundle_id, executableSha256=digest(executable), nativePluginClasses=classes)
-    if check_sdk:
+    if expected_sdk:
         platform_name = platform.lower()
         require(info.get('DTPlatformName') == platform_name, 'Unexpected native platform')
-        require(info.get('DTSDKName') == platform_name + '26.2', 'Unexpected native SDK')
+        require(info.get('DTSDKName') == platform_name + expected_sdk, 'Unexpected native SDK')
+        if expected_sdk == '27.2':
+            require(info.get('MinimumOSVersion') == '15.0', 'Unexpected minimum iOS target')
         architectures = subprocess.check_output(['xcrun', 'lipo', '-archs', str(executable)], text=True).split()
         require(architectures == ['arm64'], 'Expected an arm64 executable')
         result.update(platform=platform, sdk=info['DTSDKName'], architectures=architectures)
@@ -84,16 +86,21 @@ def main():
         (out / 'prepared.json').write_text(json.dumps(record, indent=2) + '\n')
         print('Prepared isolated simulator configuration; application source and plugin code are unchanged.')
         return
-    require((mode == 'verify' and len(sys.argv) == 3) or (mode == 'verify-dual' and len(sys.argv) == 4),
-            'Expected prepare, xcode, verify APP or verify-dual SIMULATOR DEVICE')
+    toolchains = {
+        'verify-dual': ('26.2', 'Xcode 26.3\nBuild version 17C529'),
+        'verify-dual-sdk27': ('27.2', 'Xcode 27.2\nBuild version 27B52'),
+    }
+    dual = mode in toolchains
+    require((mode == 'verify' and len(sys.argv) == 3) or (dual and len(sys.argv) == 4),
+            'Expected prepare, xcode, verify APP, or a supported dual verification mode')
+    expected_sdk, expected_xcode = toolchains.get(mode, (None, None))
     record = json.loads((out / 'prepared.json').read_text())
     require(record['sourceCommit'] == git('rev-parse', 'HEAD'), 'Source changed during qualification')
     require(not git('diff', '--name-only', '--', 'src', 'plugins'), 'Application or native source was modified')
-    dual = mode == 'verify-dual'
-    simulator = verify_package(Path(sys.argv[2]), record, 'iPhoneSimulator', check_sdk=dual)
+    simulator = verify_package(Path(sys.argv[2]), record, 'iPhoneSimulator', expected_sdk=expected_sdk)
     record.update(simulator)
     if dual:
-        device = verify_package(Path(sys.argv[3]), record, 'iPhoneOS', check_sdk=True)
+        device = verify_package(Path(sys.argv[3]), record, 'iPhoneOS', expected_sdk=expected_sdk)
         require(sorted(simulator['nativePluginClasses']) == sorted(device['nativePluginClasses']),
                 'Native plugin selection differs across targets')
         require(simulator['executableSha256'] != device['executableSha256'], 'Native executable reused across targets')
@@ -108,7 +115,7 @@ def main():
                                'Normal-screen runtime tests are separately qualified with synthetic service/native boundaries.',
                                'No installable TestFlight build or new physical-device result.'])
     if dual:
-        require(record['xcode'] == 'Xcode 26.3\nBuild version 17C529', 'Unexpected Xcode release')
+        require(record['xcode'] == expected_xcode, 'Unexpected Xcode release')
     (out / 'verification.json').write_text(json.dumps(record, indent=2) + '\n')
     print(json.dumps({key: record[key] for key in ['status', 'sourceCommit', 'bundledWebFileCount', 'executableSha256']}))
 

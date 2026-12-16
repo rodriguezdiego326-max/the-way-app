@@ -1,0 +1,72 @@
+name: SOLAPATH unsigned iOS SDK 27 qualification
+on:
+  push:
+    branches: [codex/ios-sdk27-qualification]
+    paths:
+      - '.github/workflows/ios-sdk27-qualification.yml'
+      - 'tests/sermon-app-native/**'
+permissions:
+  contents: read
+concurrency:
+  group: solapath-ios-sdk27-qualification
+  cancel-in-progress: false
+jobs:
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify runner and reviewed application source
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(xcodebuild -version)" = "$(printf 'Xcode 27.2\nBuild version 27B52')"
+          test "$(xcrun --sdk iphoneos --show-sdk-version)" = 27.2
+          test "$(xcrun --sdk iphonesimulator --show-sdk-version)" = 27.2
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = fd0267d776a80467b7f9005cb7fd6afd5225fa7d
+          git diff --exit-code HEAD^ HEAD -- src plugins ios capacitor.config.ts package.json package-lock.json codemagic.yaml supabase
+          python3 -B -m unittest discover -s tests/sermon-app-native -p 'test_*.py'
+          xcodebuild -version
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the complete app with an offline backend address
+        env:
+          VITE_SUPABASE_URL: https://offline.invalid
+          VITE_SUPABASE_ANON_KEY: synthetic-offline-compile
+        run: npm run build:web
+      - name: Prepare isolated native bundle without signing
+        run: |
+          python3 -B tests/sermon-app-native/verify.py prepare
+          node_modules/.bin/cap sync ios
+      - name: Compile and verify generic iPhone and Simulator targets
+        run: |
+          set -euo pipefail
+          compile() {
+            xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+              -destination "generic/platform=$1" -derivedDataPath "$2" \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= \
+              CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+              PRODUCT_BUNDLE_IDENTIFIER=com.rfgforge.solapath.staging build
+          }
+          simulator="$RUNNER_TEMP/SermonAppSimulator"
+          device="$RUNNER_TEMP/SermonAppDevice"
+          compile 'iOS Simulator' "$simulator"
+          compile 'iOS' "$device"
+          python3 -B tests/sermon-app-native/verify.py verify-dual-sdk27 \
+            "$simulator/Build/Products/Release-iphonesimulator/App.app" \
+            "$device/Build/Products/Release-iphoneos/App.app"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sermon-normal-app-unsigned-${{ github.run_id }}
+          path: out/sermon-app-native/verification.json
+          if-no-files-found: error
+          retention-days: 7
