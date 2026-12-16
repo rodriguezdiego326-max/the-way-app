@@ -171,9 +171,11 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard internalCheckoutEnabled, id == "com.rfgforge.solapath.plus.monthly", !internalAttemptInFlight else { throw Failure("internal_checkout_disabled") }
                     // Only exported with Apple TestFlight Internal Only distribution.
                     // This route tests Product.purchase without AppTransaction.refresh.
-                } else {
-                    try await requireSandbox() // Reject production BEFORE opening normal purchase sheet.
+                } else if !stagingCheckout {
+                    try await requireSandbox()
                 }
+                // The separately signed Staging archive is distributed through TestFlight Internal Only.
+                // StoreKit uses Sandbox for TestFlight. Verify its signed purchase below.
                 stage = "purchase_product_lookup"
                 guard let product = try await Product.products(for: [id]).first else { throw Failure("product_unavailable") }
                 guard product.type == .autoRenewable, let subscription = product.subscription else { throw Failure("product_unavailable") }
@@ -185,8 +187,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard eligible else { throw Failure("trial_unavailable") }
                 }
                 // Standard test still uses StoreKit pricing/offer selection. Apple may apply an eligible offer.
-                // Ordinary modes require verified AppTransaction; the internal-only route
-                // is distribution-restricted. All returned transactions must be verified sandbox.
+                // A transaction is returned only after StoreKit verifies a Sandbox purchase for this token.
                 stage = "purchase_checkout"
                 let restrictConcurrentCheckout = stagingCheckout || mode == "internal_diagnostic"
                 if restrictConcurrentCheckout {
