@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { useLanguage } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { loadMembershipProducts, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
+import { appleDiagnostic, loadMembershipProducts, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
 import { loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerMembership, type CustomerBillingStatus } from '@/lib/customerAppleSubscriptions';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import { loadStagingSandboxPlan, startStagingFamilyExpiryTest, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
@@ -111,11 +111,21 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           : status === 'pending' ? text('Apple is still processing the Sandbox purchase.', 'Apple todavía está procesando la compra de prueba.')
           : text('Sandbox purchase cancelled.', 'Compra de prueba cancelada.'));
       }
-    } catch {
-      setPurchaseNotice(action === 'manage'
-        ? text('Apple could not open subscription settings.', 'Apple no pudo abrir los ajustes de suscripción.')
-        : text('Could not verify the Sandbox purchase. Use Refresh Sandbox purchase to check again.',
-            'No se pudo verificar la compra de prueba. Usa Actualizar compra de prueba para volver a comprobarla.'));
+    } catch (error) {
+      const diagnostic = appleDiagnostic(error);
+      if (action === 'manage') {
+        setPurchaseNotice(text('Apple could not open subscription settings.', 'Apple no pudo abrir los ajustes de suscripción.'));
+      } else if (diagnostic !== 'apple_diagnostic_unavailable') {
+        setPurchaseNotice(text(
+          `StoreKit could not complete the Sandbox request. Code ${diagnostic}`,
+          `StoreKit no pudo completar la solicitud de prueba. Código ${diagnostic}`,
+        ));
+      } else {
+        setPurchaseNotice(text(
+          'Could not verify the Sandbox purchase. Use Refresh Sandbox purchase to check again.',
+          'No se pudo verificar la compra de prueba. Usa Actualizar compra de prueba para volver a comprobarla.',
+        ));
+      }
     } finally {
       setPurchaseBusy(false);
       setAttempt(n => n + 1);
