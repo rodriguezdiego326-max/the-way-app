@@ -11,6 +11,7 @@ async function load(path){
  return import('data:text/javascript;base64,'+Buffer.from(outputText).toString('base64'));
 }
 const {makeSandboxTestReceiver:make}=await load('./sandbox-test-receiver.ts');
+const {makeLifecycleForwarder}=await load('./hosted-sandbox/forward-lifecycle.ts');
 const {appleRootG3}=await load('../../supabase/functions/apple-subscription-sandbox/appleRoot.ts');
 const db=new PGlite();
 await db.exec('create role anon;create role authenticated;create role service_role;');
@@ -40,6 +41,51 @@ test('valid TEST receipt is durable, exact duplicate succeeds and conflicting pa
  assert.equal((await h(req())).status,200);
  assert.equal((await h(req('abc.def.different'))).status,503);
  assert.equal((await db.query('select count(*)::int n from sandbox_notification_candidate.receipts')).rows[0].n,1);
+});
+test('sandbox lifecycle reaches Staging V2 only after both Apple signatures and acknowledges a durable response',async()=>{
+ const tx='signed.transaction.proof';
+ const calls=[];
+ const approved={environment:'Sandbox',bundleId:data.bundleId,type:'Auto-Renewable Subscription',
+  inAppOwnershipType:'PURCHASED',productId:data.bundleId+'.plus.monthly'};
+ for(const status of [200,400,503]){
+  const h=make({now:()=>now,
+   verify:async()=>({...envelope,notificationType:'DID_RENEW',data:{...data,signedTransactionInfo:tx}}),
+   record:async()=>assert.fail('must preserve TEST-only local writes'),
+   forwardLifecycle:makeLifecycleForwarder(async jws=>{assert.equal(jws,tx);return approved;},
+    async (url,options)=>{calls.push([url,options]);return new Response(null,{status});}),
+  });
+  assert.equal((await h(req())).status,status===200?200:503);
+ }
+ assert.equal(calls.length,3);
+ for(const [url,options] of calls){
+  assert.equal(url,'https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/apple-sandbox-lifecycle');
+  assert.equal(options.redirect,'error');
+  assert.deepEqual(options.headers,{'Content-Type':'application/json'});
+  assert.deepEqual(JSON.parse(options.body),{signedPayload:'abc.def.ghi'});
+ }
+});
+test('TEST, wrong app and environment, missing signatures and mixed nested proof never forward',async()=>{
+ const tx='signed.transaction.proof';
+ for(const [outer,status] of [
+  [envelope,200],
+  [{...envelope,notificationType:'EXPIRED',data:{...data,environment:'Production',signedTransactionInfo:tx}},400],
+  [{...envelope,notificationType:'EXPIRED',data:{...data,bundleId:'wrong.app',signedTransactionInfo:tx}},400],
+  [{...envelope,notificationType:'EXPIRED'},400],
+ ]){
+  const h=make({verify:async()=>outer,record:async()=> 'stored',now:()=>now,
+   forwardLifecycle:async()=>assert.fail('must not forward')});
+  assert.equal((await h(req())).status,status);
+ }
+ for(const transaction of [
+  {environment:'Production',bundleId:data.bundleId},
+  {environment:'Sandbox',bundleId:'wrong.app'},
+  {environment:'Sandbox',bundleId:data.bundleId,type:'Consumable'},
+ ]){
+  const forward=makeLifecycleForwarder(async()=>transaction,async()=>assert.fail('must not send'));
+  assert.equal(await forward('abc.def.ghi',tx),'unsupported');
+ }
+ const forward=makeLifecycleForwarder(async()=>{throw Error('bad signature');},async()=>assert.fail('must not send'));
+ assert.equal(await forward('abc.def.ghi',tx),'unavailable');
 });
 test('wrong environment, app, event or unsupported signed metadata cannot write',async()=>{
  for(const patch of [{data:{...data,environment:'Production'}},{data:{...data,bundleId:'other'}},{data:{...data,appAppleId:1}},{notificationType:'DID_RENEW'},{data:undefined},{data:{...data,signedTransactionInfo:'a.b.c'}},{signedDate:now+60001},{notificationUUID:'bad'},{version:'1.0'}]){
