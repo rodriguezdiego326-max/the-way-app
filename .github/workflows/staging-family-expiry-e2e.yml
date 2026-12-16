@@ -1,0 +1,28 @@
+name: SOLAPATH Staging Family expiration
+on:
+  push:
+    branches: [codex/staging-family-expiry-e2e]
+    paths: ['.github/workflows/staging-family-expiry-e2e.yml']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: solapath-staging-family-expiry-e2e
+  cancel-in-progress: false
+jobs:
+  membership:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install locked app test dependencies
+        run: npm ci --ignore-scripts
+      - name: Verify existing membership behavior
+        run: node --test scripts/test-membership-ui.mjs
+      - name: Observe Family Monthly expire through the authenticated Membership screen
+        run: node scripts/run-staging-family-expiry-e2e.mjs
