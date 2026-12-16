@@ -918,3 +918,179 @@ workflows:
           node -e 'const fs = require("node:fs"); for (const name of ["signed", "delivery"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync("out/normal-app-delivery/" + name + ".json", "utf8"))))'
     artifacts:
       - out/normal-app-delivery/*.json
+
+  solapath-ios-storekit-reconciliation:
+    name: SOLAPATH — StoreKit reconciliation (Internal Only)
+    instance_type: mac_mini_m2
+    max_build_duration: 35
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed StoreKit reconciliation signing commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      groups:
+        - solapath_client
+      vars:
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+        BUNDLE_ID: com.rfgforge.solapath
+        MIN_IOS_BUILD_NUMBER: "282"
+        STOREKIT_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+        VITE_ENCODER_GATEWAY_ENABLED: "true"
+        VITE_ENCODER_GATEWAY_URL: "https://encoder-gateway-staging.up.railway.app"
+        VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: "rtmps://encoder.solapath.app:46286/live"
+        EXPECTED_MARKETING_VERSION: "0.3.1"
+      node: "24"
+      xcode: "27.2"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath
+    cache:
+      cache_paths:
+        - $HOME/.npm
+    scripts:
+      - name: Require the reviewed iOS SDK toolchain
+        script: /bin/bash tests/sermon-app-native/verify-sdk27-toolchain.sh
+      - name: Use only the reviewed source and verify the original app audience
+        script: |
+          set -eu
+          set +x
+          test "$CM_BRANCH" = "codex/ios-storekit-ack-sign"
+          test "$CM_COMMIT" = "$STOREKIT_REVIEWED_COMMIT"
+          test "$(git rev-parse HEAD)" = "$CM_COMMIT"
+          test "$(git rev-parse HEAD^)" = "1865cc19ad05d4c2fdf08ff8f3227dc098f777db"
+          git diff --exit-code HEAD^ HEAD -- src plugins ios capacitor.config.ts package.json package-lock.json supabase
+          test "${VITE_SUPABASE_URL%/}" = "https://tmdozaxdvammarxsxjai.supabase.co"
+          grep -F 'private let productionCheckoutCompiled = false' plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift
+          grep -F 'private let internalCheckoutCompiled = false' plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift
+          node tests/sermon-normal-app-delivery/storekit-audience.mjs preflight
+      - name: Allocate unused iOS build number
+        script: |
+          set -eu
+          PROJECT_BUILD_NUMBER=282 python3 scripts/allocate-ios-build.py
+      - name: Install dependencies
+        script: |
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Lint
+        script: |
+          npm run lint
+      - name: Typecheck
+        script: |
+          npm run typecheck
+      - name: Language contract
+        script: |
+          npm run test:language
+      - name: Email preview and unsubscribe page contract
+        script: |
+          node --test scripts/test-email-announcement-preview.mjs
+      - name: Subscription sandbox regression
+        script: |
+          npm run test:apple-sandbox
+          npm run test:membership
+          node --test scripts/test-customer-apple-release.mjs
+      - name: Scripture source and reader regression
+        script: |
+          set -eu
+          python3 scripts/test-rv1909-conversion.py
+          python3 scripts/test-web-conversion.py
+          python3 scripts/verify-scripture-editions.py
+          node --test scripts/test-bible-provider-identity.mjs scripts/test-scripture-status.mjs scripts/test-scripture-headings.mjs scripts/test-scripture-mark-alignment.mjs
+          node --test scripts/test-offline-bible.mjs
+          node scripts/test-auth-entry-recovery.mjs
+          node scripts/verify-scripture-assets.mjs
+      - name: Encoder transport regression
+        script: |
+          node --test scripts/test-custom-encoder-key-ui.mjs scripts/test-encoder-gateway-native-transport.mjs
+          node scripts/test-encoder-gateway-csp.mjs
+      - name: Build web application
+        script: |
+          npm run build:web
+      - name: Verify emitted Scripture assets
+        script: |
+          node scripts/verify-scripture-assets.mjs dist/bible
+      - name: Sync Capacitor iOS
+        script: |
+          set -eu
+          npx cap sync ios
+          node scripts/verify-scripture-assets.mjs ios/App/App/public/bible
+      - name: Verify Xcode project
+        script: |
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -list
+      - name: Assert Release version and build number
+        script: |
+          RELEASE_SETTINGS=$(xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" -configuration Release -showBuildSettings)
+          RELEASE_BUILD=$(echo "$RELEASE_SETTINGS" | awk -F' = ' '$1 ~ /^ *CURRENT_PROJECT_VERSION$/ {print $2; exit}')
+          RELEASE_MARKETING=$(echo "$RELEASE_SETTINGS" | awk -F' = ' '$1 ~ /^ *MARKETING_VERSION$/ {print $2; exit}')
+          if [ "$RELEASE_MARKETING" != "$EXPECTED_MARKETING_VERSION" ]; then
+            echo "Release MARKETING_VERSION is '$RELEASE_MARKETING', expected '$EXPECTED_MARKETING_VERSION'"
+            exit 1
+          fi
+          if [ "$RELEASE_BUILD" != "$EXPECTED_BUILD_NUMBER" ]; then
+            echo "Release CURRENT_PROJECT_VERSION is '$RELEASE_BUILD', expected '$EXPECTED_BUILD_NUMBER'"
+            exit 1
+          fi
+      - name: Apply provisioning profiles
+        script: |
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly":true,"destination":"export","manageAppVersionAndBuildNumber":false}'
+      - name: Build signed IPA
+        script: |
+          cd "$CM_BUILD_DIR/ios/App"
+          xcode-project build-ipa \
+            --project "App.xcodeproj" \
+            --scheme "App"
+      - name: Assert signed build identity, freshness and push entitlement
+        script: |
+          set -eu
+          IPA=$(ls ios/App/build/ios/ipa/*.ipa | head -n 1)
+          test "$EXPECTED_BUILD_NUMBER" = 282
+          test "$SOLAPATH_APPLE_ID" = 6803636196
+          EXTRACT_DIR=$(mktemp -d)
+          trap 'rm -rf "$EXTRACT_DIR"' EXIT
+          unzip -q "$IPA" -d "$EXTRACT_DIR"
+          APP=$(ls -d "$EXTRACT_DIR"/Payload/*.app | head -n 1)
+          codesign --verify --deep --strict "$APP"
+          SIGNED_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          SIGNED_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          SIGNED_BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          test "$SIGNED_BUILD" = "$EXPECTED_BUILD_NUMBER"
+          test "$SIGNED_VERSION" = "$EXPECTED_MARKETING_VERSION"
+          test "$SIGNED_BUNDLE" = "$BUNDLE_ID"
+          SIGNED_SDK=$(/usr/libexec/PlistBuddy -c "Print :DTSDKName" "$APP/Info.plist")
+          SIGNED_MINIMUM_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist")
+          if [ "$SIGNED_SDK" != iphoneos27.2 ] || [ "$SIGNED_MINIMUM_OS" != 15.0 ]; then
+            echo "Expected signed SDK iphoneos27.2 and minimum iOS 15.0; found $SIGNED_SDK and $SIGNED_MINIMUM_OS."
+            exit 1
+          fi
+          node scripts/verify-scripture-assets.mjs "$APP/public/bible"
+          DIAGNOSTIC=$(/usr/libexec/PlistBuddy -c 'Print :SolapathInternalCheckoutDiagnostic' "$APP/Info.plist" 2>/dev/null || true)
+          PRODUCTION=$(/usr/libexec/PlistBuddy -c 'Print :SolapathProductionCheckout' "$APP/Info.plist" 2>/dev/null || true)
+          test "$DIAGNOSTIC" != true
+          test "$PRODUCTION" != true
+          test "$(/usr/libexec/PlistBuddy -c 'Print :testFlightInternalTestingOnly' "$HOME/export_options.plist")" = true
+          echo "Internal-only export and disabled checkout markers verified."
+          LATEST=$(app-store-connect get-latest-build-number "$SOLAPATH_APPLE_ID" --platform IOS --all-versions --no-color)
+          case "$LATEST" in ""|*[!0-9]*) echo "Invalid Apple build-number response"; exit 1;; esac
+          if [ "$SIGNED_BUILD" -le "$LATEST" ]; then
+            echo "A newer Apple build appeared during compilation; stop before uploading and start a fresh build."
+            exit 1
+          fi
+          echo "Verified signed iOS version $SIGNED_VERSION ($SIGNED_BUILD)"
+          APS_ENV=$(codesign -d --entitlements :- "$APP" 2>/dev/null | plutil -extract aps-environment raw -o - -)
+          if [ "$APS_ENV" != "production" ]; then
+            echo "Signed build aps-environment is '$APS_ENV', expected 'production'"
+            exit 1
+          fi
+      - name: Upload the verified build once to the regular app’s internal audience
+        script: |
+          set -eu
+          set +x
+          node tests/sermon-normal-app-delivery/storekit-audience.mjs before-upload
+          IPA=$(ls ios/App/build/ios/ipa/*.ipa)
+          IPA_SHA=$(shasum -a 256 "$IPA" | awk '{print $1}')
+          printf '{"status":"STOREKIT_INTERNAL_ARCHIVE_VERIFIED","sourceCommit":"%s","buildNumber":282,"ipaSha256":"%s"}\n' "$CM_COMMIT" "$IPA_SHA" | tee out/storekit-delivery/signed.json
+          app-store-connect publish --path "$IPA" --enable-package-validation --altool-retries 1 --no-color
+          printf '{"status":"STOREKIT_INTERNAL_UPLOAD_ACCEPTED","sourceCommit":"%s","buildNumber":282,"ipaSha256":"%s"}\n' "$CM_COMMIT" "$IPA_SHA" | tee out/storekit-delivery/upload.json
+    artifacts:
+      - out/storekit-delivery/*.json
