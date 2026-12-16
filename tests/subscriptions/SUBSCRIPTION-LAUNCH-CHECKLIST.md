@@ -29,6 +29,12 @@ The release qualification branch carries the tested native recording inspection 
 
 **Build 343 offline Insights iPhone check PASS.** The owner reported steps 1–3 passed for [SOLAPATH Staging 0.3.1 (343)](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6845691284/testflight/ios/42f4a7d0-abe5-4c16-a8d6-b889ed793abb). The generated transcript remained visible after the intentional first failure. Try Again opened the generated Insights summary, and View Sermon Insights opened the same saved result after a force-close and reopen. The exact [iOS rehearsal](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49678508435) and [internal upload controller](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/49680531638) provide separate build evidence. The physical result applies to the owner-only offline fixture. Live Staging Insights and the final customer-app smoke check remain open.
 
+### Live Insights qualification
+
+The Edge candidate bounds the JSON body before parsing, rejects incomplete or refused results, prevents redirect from the configured provider URL, and sets `store: false` on the provider request. Responses carry `Cache-Control: no-store`. Transport exceptions stay out of application logs. The stream limit still accepts the full documented transcript and metadata lengths. The [offline handler tests](transcription-cleanup/sermon-insights-edge.test.mjs) check the exact handler with a simulated provider.
+
+Staging V2 has no deployed Insights endpoint. To qualify live behavior, confirm the approved staging account and provider scope, pin the reviewed handler, and use one generated transcript in English and one in Spanish. Count a dispatched request against the existing cap even if the caller times out. Confirm the returned structured data, owner isolation and request handling before scheduling an iPhone check. OpenAI's `store: false` controls later retrieval and API call logging for the request. Provider abuse-monitoring retention and the configured account policy require separate evidence. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data)
+
 ## Work moved after launch
 
 These are deferred tasks, **not passing tests** and not waivers of a known defect:

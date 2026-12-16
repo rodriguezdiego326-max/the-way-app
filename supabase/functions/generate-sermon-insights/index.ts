@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
@@ -12,6 +12,8 @@ const OPENAI_TIMEOUT_MS = 90_000;
 const MIN_TRANSCRIPT_CHARS = 200;
 const MAX_TRANSCRIPT_CHARS = 150_000;
 const MAX_METADATA_CHARS = 200;
+// Preserve the full character limits even if the JSON encodes each code unit as \uXXXX.
+const MAX_REQUEST_BYTES = 6 * (MAX_TRANSCRIPT_CHARS + 3 * MAX_METADATA_CHARS) + 2048;
 
 const LIMITS = {
   summaryChars: 3000,
@@ -89,8 +91,33 @@ const INSIGHTS_SCHEMA = {
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
+}
+
+async function readRequestBody(req: Request): Promise<{ raw: unknown } | "too_large"> {
+  if (Number(req.headers.get("content-length")) > MAX_REQUEST_BYTES) return "too_large";
+  const reader = req.body?.getReader();
+  if (!reader) throw new Error("Missing request body");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let bytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_REQUEST_BYTES) {
+        // Return immediately even if the sender does not close its stream.
+        void reader.cancel().catch(() => undefined);
+        return "too_large";
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return { raw: JSON.parse(text + decoder.decode()) };
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 function getOpenAIModel(): string {
@@ -245,13 +272,14 @@ Deno.serve(async (req: Request) => {
     const { data: userData, error: userError } = await userClient.auth.getUser(token);
     if (userError || !userData?.user) return json({ error: "unauthorized" }, 401);
 
-    let raw: unknown;
+    let body: Awaited<ReturnType<typeof readRequestBody>>;
     try {
-      raw = await req.json();
+      body = await readRequestBody(req);
     } catch {
       return json({ error: "invalid_request" }, 400);
     }
-    const input = parseRequest(raw);
+    if (body === "too_large") return json({ error: "request_too_large" }, 413);
+    const input = parseRequest(body.raw);
     if (!input) return json({ error: "invalid_request" }, 400);
 
     const model = getOpenAIModel();
@@ -263,6 +291,7 @@ Deno.serve(async (req: Request) => {
         headers: { Authorization: `Bearer ${openaiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           model,
+          store: false,
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: buildUserMessage(input) },
@@ -272,10 +301,11 @@ Deno.serve(async (req: Request) => {
           max_completion_tokens: 2000,
           ...(model === "gpt-6-luna" ? { reasoning_effort: "none" } : {}),
         }),
+        redirect: "error",
         signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
       });
-    } catch (cause) {
-      console.error("generate-sermon-insights: provider request failed", cause);
+    } catch {
+      console.error("generate-sermon-insights: provider request failed");
       return json({ error: "provider_unavailable" }, 502);
     }
 
@@ -285,8 +315,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const payload = await providerResponse.json().catch(() => null);
-    const message = payload?.choices?.[0]?.message;
-    const content = typeof message?.content === "string" && !message?.refusal ? message.content : null;
+    const choice = payload?.choices?.[0];
+    const message = choice?.message;
+    const content = choice?.finish_reason === "stop" && typeof message?.content === "string" && !message.refusal
+      ? message.content
+      : null;
     let parsed: unknown = null;
     try {
       parsed = content ? JSON.parse(content) : null;
@@ -304,14 +337,14 @@ Deno.serve(async (req: Request) => {
       JSON.stringify({ model, transcriptChars: input.transcript.length, status: providerResponse.status, durationMs: Date.now() - startedAt }),
     );
 
-    const body: SermonInsightsBody = {
+    const insightsBody: SermonInsightsBody = {
       ...insights,
       generatedAt: new Date().toISOString(),
       modelVersion: typeof payload?.model === "string" ? payload.model.slice(0, 100) : model,
     };
-    return json({ insights: body });
-  } catch (cause) {
-    console.error("generate-sermon-insights: unhandled error", cause);
+    return json({ insights: insightsBody });
+  } catch {
+    console.error("generate-sermon-insights: unhandled error");
     return json({ error: "server_error" }, 500);
   }
 });
