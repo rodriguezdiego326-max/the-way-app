@@ -7,6 +7,7 @@ export const PROJECT = 'axlfbhiedcrefyffmfvs';
 export const ORIGIN = `https://${PROJECT}.supabase.co`;
 export const ACTOR = '86282b29-ff25-40d3-a971-19405976320d';
 export const ENDPOINT = 'generate-sermon-insights';
+export const STAGING_OPENAI_SECRET = 'SOLAPATH_STAGING_INSIGHTS_OPENAI_API_KEY';
 export const TITLE = 'Generated Staging Sermon';
 export const FIXTURES = {
   English: 'This generated sermon exercise reflects on patience and kindness. A family listens to a neighbor, shares a meal, and chooses to respond gently during a disagreement. The speaker encourages returning to the passage and considering one concrete act of care during the coming week.',
@@ -34,7 +35,7 @@ export function stagingBundle(source) {
     '    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";',
     '    if (supabaseUrl !== STAGING_ORIGIN) return json({ error: "wrong_project" }, 503);\n' +
     '    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";');
-  source = replaceOnce(source, 'Deno.env.get("OPENAI_API_KEY")', 'Deno.env.get("A17_OPENAI_API_KEY")');
+  source = replaceOnce(source, 'Deno.env.get("OPENAI_API_KEY")', `Deno.env.get(${JSON.stringify(STAGING_OPENAI_SECRET)})`);
   source = replaceOnce(source, 'if (!supabaseUrl || !anonKey || !openaiKey)', 'if (!supabaseUrl || !anonKey)');
   source = replaceOnce(source, '    const model = getOpenAIModel();', `
     if (userData.user.id !== STAGING_ACTOR) return json({ error: "fixture_owner_required" }, 403);

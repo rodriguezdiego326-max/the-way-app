@@ -352,3 +352,94 @@ test('profile deletion erases associated seat records but does not reassign purc
  assert.equal((await db.query('select count(*)::int n from billing_candidate.observations')).rows[0].n,before);
  assert.equal(await check(person,session),false);
 });
+
+test('a restored database with active billing and old sessions can be isolated without losing billing evidence', async () => {
+ const continuing = id(941);
+ const departed = id(942);
+ const oldSession = id(943);
+ const notification = id(944);
+ const archiveTime = new Date();
+ const product = 'com.rfgforge.solapath.plus.monthly';
+ const disable = readFileSync(new URL('./release-host/emergency-disable.sql', import.meta.url), 'utf8');
+ const readLedgers = async instance => (await instance.query(`
+  select jsonb_build_object(
+   'lineages',(select jsonb_agg(to_jsonb(t) order by original_transaction_id) from billing_candidate.lineages t),
+   'owners',(select jsonb_agg(to_jsonb(t) order by transaction_id) from billing_candidate.transaction_owners t),
+   'observations',(select jsonb_agg(to_jsonb(t) order by original_transaction_id, observed_at)
+       from billing_candidate.observations t),
+   'inbox',(select jsonb_agg(to_jsonb(t) order by environment, notification_id)
+       from billing_candidate.notification_inbox t),
+   'refresh',(select jsonb_agg(to_jsonb(t) order by original_transaction_id)
+       from billing_candidate.refresh_jobs t)
+  )::text as evidence`)).rows[0].evidence;
+ async function asWorker(instance, statement, params = []) {
+  await instance.exec('set role service_role');
+  try {
+   return (await instance.query(statement, params)).rows;
+  } finally {
+   await instance.exec('reset role');
+  }
+ }
+
+ await db.query('insert into auth.users(id) values($1),($2)', [continuing, departed]);
+ await db.query('insert into auth.sessions(id,user_id) values($1,$2)', [oldSession, departed]);
+ const write = `select billing_candidate.record_observation($1,$2,$1,$3,$3,$4,1,$5,true,'Production') as result`;
+ for (const [original, account] of [['94101', continuing], ['94201', departed]]) {
+  const [stored] = await asWorker(db, write, [original, account, archiveTime, product, iso(archiveTime.getTime()+86400000)]);
+  assert.equal(stored.result, 'stored');
+ }
+ const [queued] = await asWorker(db,
+  `select billing_candidate.record_notification('Production',$1,$2,$3,'DID_RENEW','reconcile','94101','94101') as result`,
+  [notification, 'a'.repeat(64), archiveTime]);
+ assert.equal(queued.result, 'stored');
+
+ await db.exec(`
+  update billing_candidate.purchase_binding_config set enabled=true;
+  update billing_candidate.feature_enforcement_config set enabled=true;
+  update billing_candidate.grace_config set enabled=true;`);
+ let archive;
+ let before;
+ try {
+  before = await readLedgers(db);
+  archive = await db.dumpDataDir('gzip');
+  assert.ok(archive.size > 0);
+ } finally {
+  await db.exec(disable);
+ }
+ // Simulate the operator replaying an out-of-band post-backup account outcome
+ // in a private destination before giving restored services network access.
+ const restored = new PGlite({ loadDataDir: archive });
+ try {
+  assert.equal(await readLedgers(restored), before);
+  assert.deepEqual(await asWorker(restored, 'select public.billing_release_enabled() enabled'), [{enabled:true}]);
+  assert.deepEqual(
+   await asWorker(restored,'select public.billing_check_active_session($1,$2) active',[departed,oldSession]),
+   [{active:true}],
+  );
+
+  await restored.exec(disable);
+  await restored.exec(disable);
+  await restored.transaction(async tx => {
+   await tx.query('update auth.users set deleted_at=clock_timestamp() where id=$1', [departed]);
+   await tx.query('delete from auth.sessions where user_id=$1', [departed]);
+  });
+  assert.deepEqual(await asWorker(restored, 'select public.billing_release_enabled() enabled'), [{enabled:false}]);
+  const {rows:[{off}]} = await restored.query(`
+   select not exists(select 1 from billing_candidate.feature_enforcement_config where enabled)
+      and not exists(select 1 from billing_candidate.grace_config where enabled) as off`);
+  assert.equal(off,true);
+  assert.deepEqual(await asWorker(restored,'select * from public.billing_claim_notification()'), []);
+  assert.deepEqual(await asWorker(restored,'select * from public.billing_claim_refresh()'), []);
+  assert.deepEqual(
+   await asWorker(restored,'select public.billing_check_active_session($1,$2) active',[departed,oldSession]),
+   [{active:false}],
+  );
+  assert.deepEqual(
+   await asWorker(restored,'select billing_candidate.resolve_purchaser($1) retained',[continuing]),
+   [{retained:'personal_plus'}],
+  );
+  assert.equal(await readLedgers(restored), before);
+ } finally {
+  await restored.close();
+ }
+});

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { PGlite } from '@electric-sql/pglite';
 import ts from 'typescript';
-import { ACTOR, FIXTURES, ORIGIN, TITLE, stagingBundle } from './hosted/staging-insights-bundle.mjs';
+import { ACTOR, FIXTURES, ORIGIN, STAGING_OPENAI_SECRET, TITLE, stagingBundle } from './hosted/staging-insights-bundle.mjs';
 
 const source = readFileSync('supabase/functions/generate-sermon-insights/index.ts', 'utf8');
 const sql = readFileSync(new URL('./hosted/staging-insights-guard.sql', import.meta.url), 'utf8');
@@ -44,7 +44,10 @@ test('staging SQL reserves one attempt per language and rejects ordinary users a
 
 test('the exact staging bundle rejects other projects, accounts and inputs and cannot retry a spent slot', async () => {
   assert.throws(() => stagingBundle(source + '\n'), /exact qualified/);
-  const result = ts.transpileModule(stagingBundle(source), {
+  const bundle = stagingBundle(source);
+  assert.ok(bundle.includes(`Deno.env.get("${STAGING_OPENAI_SECRET}")`));
+  assert.doesNotMatch(bundle, /Deno\.env\.get\("(?:A17_OPENAI_API_KEY|OPENAI_API_KEY)"\)/);
+  const result = ts.transpileModule(bundle, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     reportDiagnostics: true,
   });
@@ -59,7 +62,7 @@ test('the exact staging bundle rejects other projects, accounts and inputs and c
     exports: {}, Request, Response, AbortSignal, TextDecoder, TextEncoder,
     Deno: { serve: value => { handler = value; }, env: {
       get: name => name === 'SUPABASE_URL' ? project
-        : name === 'A17_OPENAI_API_KEY' && !providerConfigured ? undefined : 'synthetic-key',
+        : name === STAGING_OPENAI_SECRET && !providerConfigured ? undefined : 'synthetic-key',
     } },
     console: { error() {}, log() {} },
     require: name => {
