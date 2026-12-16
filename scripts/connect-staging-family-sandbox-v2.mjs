@@ -10,6 +10,8 @@ import { validateConfig } from './probe-apple-sandbox-api.mjs';
 const route = 'https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/apple-staging-family-sandbox';
 const appPath = '/v1/apps/' + APP;
 const product = 'com.rfgforge.solapath.staging.family.monthly';
+const appFields = 'name,bundleId,subscriptionStatusUrl,subscriptionStatusUrlVersion,subscriptionStatusUrlForSandbox,subscriptionStatusUrlVersionForSandbox';
+const appReadPath = appPath + '?' + new URLSearchParams({ 'fields[apps]': appFields });
 const catalogPath = '/v1/subscriptionGroups/22716149/subscriptions?limit=50';
 const report = (status, fields = {}) => console.log(JSON.stringify({ status, ...fields }));
 let step = 'verify_staging_scope';
@@ -20,7 +22,17 @@ async function connect(path, data) {
     headers: { Authorization: 'Bearer ' + makeToken(process.env), 'Content-Type': 'application/json' },
     body: data ? JSON.stringify({ data }) : undefined,
   });
-  assert(response.ok, 'connect_http_' + response.status);
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    const first = error.errors?.[0];
+    report('STAGING_FAMILY_SANDBOX_CONNECT_ERROR', {
+      http: response.status,
+      code: typeof first?.code === 'string' && /^[a-z0-9._-]+$/i.test(first.code) ? first.code : null,
+      pointer: typeof first?.source?.pointer === 'string' && /^[a-z0-9_/-]+$/i.test(first.source.pointer) ? first.source.pointer : null,
+    });
+    throw Error('connect_http_' + response.status);
+  }
+  if (data) return;
   const raw = await response.text();
   assert(Buffer.byteLength(raw) < 1500000, 'connect_response_too_large');
   return JSON.parse(raw);
@@ -45,7 +57,7 @@ async function bounded(task) {
 
 async function main() {
   const [app, groups, testers, products] = await Promise.all([
-    connect(appPath), list(appPath + '/betaGroups?limit=200'),
+    connect(appReadPath), list(appPath + '/betaGroups?limit=200'),
     list('/v1/betaGroups/' + GROUP + '/betaTesters?limit=200'), list(catalogPath),
   ]);
   const audience = checkAudience(app.data, groups, testers);
@@ -60,18 +72,40 @@ async function main() {
   assert.equal(health.status, 405, 'unexpected_receiver_health_status');
 
   step = 'save_v2_sandbox_route';
+  let patchError;
   if (configured !== route || app.data.attributes.subscriptionStatusUrlVersionForSandbox !== 'V2') {
-    await connect(appPath, {
-      type: 'apps', id: APP, attributes: { subscriptionStatusUrlForSandbox: route, subscriptionStatusUrlVersionForSandbox: 'V2' },
-    });
+    try {
+      await connect(appPath, {
+        type: 'apps', id: APP, attributes: { subscriptionStatusUrlForSandbox: route, subscriptionStatusUrlVersionForSandbox: 'V2' },
+      });
+    } catch (error) {
+      patchError = error;
+    }
   }
-  const updated = await connect(appPath);
-  assert.equal(updated.data?.id, APP);
-  assert.equal(updated.data.attributes.bundleId, BUNDLE);
-  assert.equal(updated.data.attributes.subscriptionStatusUrl, app.data.attributes.subscriptionStatusUrl);
-  assert.equal(updated.data.attributes.subscriptionStatusUrlVersion, app.data.attributes.subscriptionStatusUrlVersion);
-  assert.equal(updated.data.attributes.subscriptionStatusUrlForSandbox, route);
-  assert.equal(updated.data.attributes.subscriptionStatusUrlVersionForSandbox, 'V2');
+  let updated;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    updated = await connect(appReadPath);
+    const attrs = updated.data?.attributes;
+    assert(updated.data?.id === APP && attrs?.bundleId === BUNDLE, 'wrong_staging_app_readback');
+    assert((attrs.subscriptionStatusUrl ?? null) === (app.data.attributes.subscriptionStatusUrl ?? null),
+      'production_url_changed');
+    if (attrs.subscriptionStatusUrl) {
+      assert(attrs.subscriptionStatusUrlVersion === app.data.attributes.subscriptionStatusUrlVersion,
+        'production_version_changed');
+    }
+    if (attrs.subscriptionStatusUrlForSandbox === route && attrs.subscriptionStatusUrlVersionForSandbox === 'V2') break;
+    await wait(2000);
+  }
+  const attrs = updated.data.attributes;
+  if (attrs.subscriptionStatusUrlForSandbox !== route || attrs.subscriptionStatusUrlVersionForSandbox !== 'V2') {
+    report('STAGING_FAMILY_SANDBOX_ROUTE_READBACK', {
+      sandboxUrlMatches: attrs.subscriptionStatusUrlForSandbox === route,
+      sandboxVersion: ['V1', 'V2'].includes(attrs.subscriptionStatusUrlVersionForSandbox) ? attrs.subscriptionStatusUrlVersionForSandbox : null,
+      productionUrlSet: Boolean(attrs.subscriptionStatusUrl),
+    });
+    if (patchError) throw patchError;
+    throw Error('sandbox_route_unconfirmed');
+  }
   report('STAGING_FAMILY_SANDBOX_V2_ROUTE_VERIFIED', { appId: APP, testerCount: audience.testerCount, route });
 
   step = 'apple_request_test';
