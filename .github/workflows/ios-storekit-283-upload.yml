@@ -1,0 +1,46 @@
+name: SOLAPATH one approved StoreKit internal upload
+on:
+  push:
+    branches: [codex/ios-sandbox-plan-upload]
+    paths:
+      - '.github/workflows/ios-storekit-283-upload.yml'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: solapath-storekit-283-upload
+  cancel-in-progress: false
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Read the native baseline qualification and candidate diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out/storekit-delivery-control
+          gh api repos/rodriguezdiego326-max/the-way-app/actions/runs/49735703855 > out/storekit-delivery-control/qualification.json
+          gh api repos/rodriguezdiego326-max/the-way-app/compare/68e8ace81cce545af898c89d22ff94aa5f17c7be...0c6f259f956cf81d972062d6b2eeb3240678e74f > out/storekit-delivery-control/comparison.json
+      - name: Launch and verify at most one internal upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/sermon-normal-app-delivery/storekit-283-controller.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: storekit-283-upload-${{ github.run_id }}
+          path: |
+            out/storekit-delivery-control/state.json
+            out/storekit-delivery-control/terminal.json
+            out/storekit-delivery-control/verified.json
+            out/storekit-delivery-control/failure.json
+          if-no-files-found: ignore
+          retention-days: 7
