@@ -14,6 +14,15 @@ const profile = `${origin}/rest/v1/profiles?select=*&id=eq.${user.id}`;
 const auth = `${origin}/auth/v1/`;
 const post = data => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
 
+test('the signed Staging checkout uses TestFlight Sandbox and validates the returned transaction', () => {
+  const plugin = readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift', 'utf8');
+  assert.match(plugin, /Bundle\.main\.bundleIdentifier == "com\.rfgforge\.solapath\.staging"\s*&&\s*\(Bundle\.main\.object\(forInfoDictionaryKey: "SolapathStagingFamilySandboxCheckout"\) as\? Bool\) == true/);
+  assert.match(plugin, /guard !stagingCheckout \|\| \(mode == "standard" && token == stagingAccountToken\)/);
+  assert.match(plugin, /else if !stagingCheckout \{\s*try await requireSandbox\(\)/);
+  assert.match(plugin, /transaction\.environment == \.sandbox/);
+  assert.match(plugin, /transaction\.appAccountToken == token, transaction\.productID == id/);
+});
+
 test('the sign-in workflow is manual, scoped to Staging and capped to 35 minutes', () => {
   const job = parse(readFileSync('codemagic.yaml', 'utf8')).workflows['solapath-ios-staging-signin'];
   assert.equal(job.instance_type, 'mac_mini_m2');
