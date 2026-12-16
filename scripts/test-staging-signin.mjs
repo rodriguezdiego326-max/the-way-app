@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import { parse } from 'yaml';
-import { configuration, origin, restrictedFetch, SIGN_IN_BRANCH, SIGN_IN_FIXTURES } from './build-staging-ios.mjs';
+import { build as viteBuild } from 'vite';
+import { configuration, origin, restrictedFetch, SIGN_IN_BRANCH, SIGN_IN_FIXTURES, stagingWebOptions } from './build-staging-ios.mjs';
 import { STAGING_PUBLISHABLE_KEY } from './run-staging-expired-token-ci.mjs';
 
 const [email] = Object.keys(SIGN_IN_FIXTURES);
@@ -112,4 +113,53 @@ test('the device build allows only the named membership RPCs on Staging', async 
   }
   await assert.rejects(send(origin + '/rest/v1/rpc/billing_arm_staging_sandbox_membership', post({})), /request_denied/);
   assert.equal(Object.keys(SIGN_IN_FIXTURES).length, 1);
+});
+
+
+test('the packaged Membership client can read and start only the dedicated Staging expiry test', async () => {
+  for (const signIn of [true, false]) {
+    const options = stagingWebOptions('sb_publishable_fixture_only', 'dist', {signIn});
+    const backend = {
+      name: 'offline-staging-membership-fixture',
+      resolveId(id) {
+        if (id === '@/lib/supabase') return '\0offline-staging-membership-fixture';
+      },
+      load(id) {
+        if (id !== '\0offline-staging-membership-fixture') return;
+        return `
+          const session = { data: { session: { user: { id: '${user.id}' } } }, error: null };
+          const plan = {
+            plan: 'free', familyAccess: false, deviceTestAvailable: true,
+            expiresAt: '2026-12-16T19:36:05.064Z', evaluatedAt: '2026-12-16T21:30:00.000Z',
+          };
+          export const supabase = {
+            auth: { getSession: async () => session },
+            rpc(name) {
+              if (!['get_my_staging_sandbox_membership', 'start_my_staging_family_expiry_test'].includes(name)) {
+                throw new Error('Unexpected Membership request');
+              }
+              return { abortSignal: async () => ({ data: name === 'get_my_staging_sandbox_membership' ? plan : true, error: null }) };
+            },
+          };
+        `;
+      },
+    };
+    const result = await viteBuild({
+      ...options,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [...options.plugins, backend],
+      build: {
+        write: false,
+        lib: { entry: 'src/lib/stagingSandboxPlan.ts', formats: ['es'], fileName: 'staging-membership-fixture' },
+      },
+    });
+    const chunk = (Array.isArray(result) ? result : [result]).flatMap(item => item.output)
+      .find(asset => asset.type === 'chunk' && asset.isEntry);
+    assert.ok(chunk, 'Expected a compiled Membership entry');
+    const compiled = await import('data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64'));
+    const plan = await compiled.loadStagingSandboxPlan();
+    assert.equal(plan?.deviceTestAvailable ?? null, signIn ? true : null);
+    assert.equal(await compiled.startStagingFamilyExpiryTest(), signIn);
+  }
 });
