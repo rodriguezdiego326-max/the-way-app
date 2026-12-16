@@ -104,6 +104,7 @@ export function restrictedFetch(target, send, signInFixtures = null) {
         }
       } else if (req.method === 'POST') {
         allow = signInFixtures ? url.pathname === '/auth/v1/logout' : ['/auth/v1/logout', '/functions/v1/delete-account'].includes(url.pathname);
+        if (url.pathname === '/rest/v1/rpc/get_my_staging_sandbox_membership' && !url.search) allow = true;
         if (url.pathname === '/auth/v1/token') {
           const body = await req.clone().json();
           if (!body || typeof body !== 'object') throw new Error('staging_ios_request_denied');

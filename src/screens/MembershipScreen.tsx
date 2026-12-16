@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { loadMembershipProducts, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
 import { loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerMembership, type CustomerBillingStatus } from '@/lib/customerAppleSubscriptions';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
+import { loadStagingSandboxPlan, type StagingSandboxPlan } from '@/lib/stagingSandboxPlan';
 
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {
@@ -22,13 +23,19 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [attempt, setAttempt] = useState(0);
   const [linkError, setLinkError] = useState(false);
   const [billing, setBilling] = useState<CustomerBillingStatus>({ enabled: false });
+  const [stagingPlan, setStagingPlan] = useState<StagingSandboxPlan | null>(null);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseNotice, setPurchaseNotice] = useState('');
   const ios = Capacitor.getPlatform() === 'ios';
   useEffect(() => {
     let active = true;
-    setLoading(true); setAccess(null); setProducts([]); setAccessError(false); setPriceError(false);
-    const status = Promise.resolve(supabase.rpc('get_my_membership_preview_status').abortSignal(AbortSignal.timeout(15000))).then(({ data, error }) => {
+    setLoading(true); setAccess(null); setProducts([]); setAccessError(false); setPriceError(false); setStagingPlan(null);
+    const status = loadStagingSandboxPlan().then(async plan => {
+      if (plan) {
+        if (active) setStagingPlan(plan);
+        return;
+      }
+      const { data, error } = await supabase.rpc('get_my_membership_preview_status').abortSignal(AbortSignal.timeout(15000));
       if (!active) return;
       if (error || !data || ['owner', 'subscription', 'translation'].some(key => typeof data[key] !== 'boolean')) setAccessError(true);
       else setAccess(data as Access);
@@ -41,6 +48,12 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     Promise.allSettled([status, catalog, billingStatus]).then(() => { clearTimeout(timer); if (active) setLoading(false); });
     return () => { active = false; clearTimeout(timer); };
   }, [attempt, ios]);
+  useEffect(() => {
+    if (!stagingPlan?.familyAccess) return;
+    const remaining = Date.parse(stagingPlan.expiresAt) - Date.parse(stagingPlan.evaluatedAt);
+    const timer = setTimeout(() => setAttempt(n => n + 1), Math.max(100, remaining + 150));
+    return () => clearTimeout(timer);
+  }, [stagingPlan]);
   const open = async (url: string) => {
     setLinkError(false);
     try { await Browser.open({ url }); } catch { setLinkError(true); }
@@ -70,9 +83,11 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       <h1 className="font-serif text-3xl text-ivory-50">{text('Grow in faith, together.', 'Crezcan juntos en la fe.')}</h1>
       <section className="premium-card p-5 space-y-3" aria-live="polite">
         <h2 className="font-medium text-ivory-100">{text('Your access', 'Tu acceso')}</h2>
-        <p className="text-sm text-ivory-300">{accessError ? text('We could not confirm your access. Please retry.', 'No pudimos confirmar tu acceso. Inténtalo de nuevo.') : !access ? text('Checking your access…', 'Consultando tu acceso…') : access.owner ? text('App owner · Full complimentary access', 'Propietario de la aplicación · Acceso completo gratuito') : access.subscription ? text('Complimentary personal subscription access', 'Acceso gratuito a la suscripción personal') : text('No personal subscription grant on file.', 'No hay una concesión de suscripción personal registrada.')}</p>
+        {!stagingPlan && <p className="text-sm text-ivory-300">{accessError ? text('We could not confirm your access. Please retry.', 'No pudimos confirmar tu acceso. Inténtalo de nuevo.') : !access ? text('Checking your access…', 'Consultando tu acceso…') : access.owner ? text('App owner · Full complimentary access', 'Propietario de la aplicación · Acceso completo gratuito') : access.subscription ? text('Complimentary personal subscription access', 'Acceso gratuito a la suscripción personal') : text('No personal subscription grant on file.', 'No hay una concesión de suscripción personal registrada.')}</p>}
         {access && !access.owner && access.translation && <p className="text-sm text-ivory-300">{text('Complimentary translation access', 'Acceso gratuito a la traducción')}</p>}
-        {billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
+        {stagingPlan ? <p className="text-sm text-ivory-300" data-testid="staging-membership-plan">
+          {text('Sandbox plan:', 'Plan de prueba:')} {stagingPlan.familyAccess ? text('Family Monthly', 'Familiar mensual') : text('Free', 'Gratis')}
+        </p> : billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
         {(access?.owner || access?.subscription || access?.translation) && <p className="text-sm text-ivory-300">{text('Complimentary access does not automatically become paid and does not cancel an existing Apple subscription.', 'El acceso gratuito no se convierte automáticamente en acceso de pago ni cancela una suscripción existente de Apple.')}</p>}
         <p className="text-xs text-ivory-500">{text('Church grants cover the church’s plan, not members’ personal subscriptions.', 'Las concesiones para iglesias cubren el plan de la iglesia, no las suscripciones personales de sus miembros.')}</p>
       </section>
