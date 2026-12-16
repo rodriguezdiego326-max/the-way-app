@@ -1,4 +1,4 @@
-// Sandbox TEST-only HTTP receiver candidate. No entitlement or purchase writes.
+// Sandbox notifications. TEST receipts stay local; a verified lifecycle event may be forwarded.
 import { createHash } from 'node:crypto';
 type Verified = Record<string, unknown>;
 type Receipt = { notificationId: string; payloadHash: string; signedAt: string };
@@ -6,7 +6,8 @@ type Reason = 'method_not_allowed'|'unsupported_content_type'|'missing_body'|'bo
  'invalid_body'|'invalid_json'|'invalid_signed_payload'|'verification_failed'|'invalid_envelope'|
  'unsupported_version'|'unsupported_notification_type'|'invalid_notification_id'|'invalid_signed_date'|
  'missing_data'|'bundle_id_mismatch'|'environment_mismatch'|'app_apple_id_mismatch'|
- 'unsupported_signed_metadata'|'receipt_stored'|'receipt_duplicate'|'receipt_conflict'|'persistence_unavailable';
+ 'unsupported_signed_metadata'|'receipt_stored'|'receipt_duplicate'|'receipt_conflict'|'persistence_unavailable'|
+ 'lifecycle_forwarded'|'lifecycle_forward_unavailable';
 type Diagnostic = {
  event:'apple_sandbox_test_receiver'; revision:'diagnostic-v2'; reason:Reason;
  httpStatus:number; verified:boolean; payloadHash?:string;
@@ -15,6 +16,7 @@ type Diagnostic = {
 type Dependencies = {
  verify: (jws:string)=>Promise<Verified>;
  record: (receipt:Receipt)=>Promise<'stored'|'already_stored'|'conflict'|'unknown'>;
+ forwardLifecycle?: (jws:string, signedTransaction:string)=>Promise<'forwarded'|'unsupported'|'unavailable'>;
  now: ()=>number;
  log?: (event:Diagnostic)=>void;
 };
@@ -66,7 +68,9 @@ export function makeSandboxTestReceiver(deps:Dependencies) {
   verified=true;
   if(!object(n))return finish(400,'invalid_envelope');
   if(n.version!=='2.0')return finish(400,'unsupported_version');
-  if(n.notificationType!=='TEST')return finish(400,'unsupported_notification_type');
+  const isTest=n.notificationType==='TEST';
+  const forward=isTest?undefined:deps.forwardLifecycle;
+  if(!isTest&&!forward)return finish(400,'unsupported_notification_type');
   if(typeof n.notificationUUID!=='string'||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(n.notificationUUID))return finish(400,'invalid_notification_id');
   if(typeof n.signedDate!=='number'||!Number.isSafeInteger(n.signedDate)||n.signedDate<=0||
      n.signedDate>deps.now()+60000||n.signedDate>8640000000000000)return finish(400,'invalid_signed_date');
@@ -75,6 +79,17 @@ export function makeSandboxTestReceiver(deps:Dependencies) {
   if(n.data.environment!=='Sandbox')return finish(400,'environment_mismatch');
   if(n.data.appAppleId!=null&&n.data.appAppleId!==6803636196)return finish(400,'app_apple_id_mismatch',
    {appAppleIdState:n.data.appAppleId===0?'zero':'unexpected'});
+  if(forward){
+   const transaction=n.data.signedTransactionInfo;
+   if(typeof transaction!=='string'||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(transaction))
+    return finish(400,'unsupported_signed_metadata');
+   try{
+    const result=await forward(jws,transaction);
+    if(result==='forwarded')return finish(200,'lifecycle_forwarded');
+    if(result==='unsupported')return finish(400,'unsupported_notification_type');
+   }catch{/* The notice is unacknowledged when delivery is uncertain. */}
+   return finish(503,'lifecycle_forward_unavailable');
+  }
   if(n.data.signedTransactionInfo!=null||n.data.signedRenewalInfo!=null)return finish(400,'unsupported_signed_metadata');
   try{
    const outcome=await deps.record({notificationId:n.notificationUUID.toLowerCase(),payloadHash,signedAt:new Date(n.signedDate).toISOString()});
