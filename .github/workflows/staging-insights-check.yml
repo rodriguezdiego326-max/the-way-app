@@ -12,6 +12,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
+    # The bilingual staging window is closed and the English slot remains consumed.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
