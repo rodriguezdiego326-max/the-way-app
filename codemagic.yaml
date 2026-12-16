@@ -1125,3 +1125,33 @@ workflows:
           node scripts/update-apple-sandbox-route.mjs
     artifacts:
       - out/apple-sandbox-route/result.json
+
+  solapath-staging-sandbox-reconcile:
+    name: SOLAPATH Staging — Sandbox expiry reconciliation
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    inputs:
+      expiry_hash:
+        description: SHA-256 of the verified Sandbox EXPIRED receipt
+        type: string
+      expiry_signed_at:
+        description: Signed UTC time of the verified EXPIRED notification
+        type: string
+    environment:
+      node: "24"
+      groups:
+        - solapath_apple_iap_probe
+      vars:
+        SOLAPATH_EXPIRY_RECEIPT_HASH: ${{ inputs.expiry_hash }}
+        SOLAPATH_EXPIRY_SIGNED_AT: ${{ inputs.expiry_signed_at }}
+    scripts:
+      - name: Qualify and reconcile the approved Sandbox batch
+        script: |
+          set +x
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-staging-sandbox-reconciliation"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY node --test tests/subscriptions/staging-sandbox-reconciliation/worker.test.mjs
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY npm ci --ignore-scripts
+          node scripts/run-staging-sandbox-reconciliation.mjs
