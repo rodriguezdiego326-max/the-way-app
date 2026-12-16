@@ -17,7 +17,7 @@ const dispatched = new Set();
 function validContext(env) {
   assert.equal(env.GITHUB_ACTIONS, 'true');
   assert.equal(env.GITHUB_REPOSITORY, 'rodriguezdiego326-max/the-way-app');
-  assert.equal(env.GITHUB_REF, 'refs/heads/codex/ios-insights-staging-run');
+  assert.equal(env.GITHUB_REF, 'refs/heads/codex/ios-insights-secret-preflight');
   assert.equal(env.GITHUB_EVENT_NAME, 'push');
   assert.equal(env.GITHUB_RUN_ATTEMPT, '1');
   assert.equal(env.GITHUB_SHA, env.GITHUB_WORKFLOW_SHA);
@@ -70,18 +70,11 @@ async function verify(language, token) {
   report.results.push(result);
   const response = await invoke(token, sample(language));
   result.status = response.status;
-  if (response.status !== 200) {
-    const error = response.payload?.error;
-    result.error = responseErrors.has(error) ? error : 'unclassified_response';
-    throw new Error('fixture_provider_check_failed');
-  }
-  const insights = response.payload?.insights;
-  assert.ok(insights?.summary?.trim().length > 0);
-  assert.ok(Array.isArray(insights.reflectionQuestions) && insights.reflectionQuestions.length >= 3);
-  assert.ok(insights.modelVersion === 'gpt-6-luna' || /^gpt-6-luna-\d{4}-\d{2}-\d{2}$/.test(insights.modelVersion));
+  const error = response.payload?.error;
+  result.error = responseErrors.has(error) ? error : 'unclassified_response';
+  assert.equal(response.status, 409);
+  assert.equal(result.error, 'staging_slot_closed');
   assert.equal(response.cached, false);
-  result.structuredOutput = true;
-  result.model = 'gpt-6-luna';
 }
 
 let stage = 'context';
@@ -113,6 +106,6 @@ try {
   const closed = await Promise.allSettled(clients.map(client => client.auth.signOut({ scope: 'local' })));
   report.signedOut = closed.length > 0 && closed.every(r => r.status === 'fulfilled' && !r.value.error);
   report.passed = report.passed && report.signedOut;
-  console.log('SOLAPATH_INSIGHTS_RESULT ' + JSON.stringify(report));
+  console.log('SOLAPATH_INSIGHTS_PREFLIGHT ' + JSON.stringify(report));
   if (!report.passed) process.exitCode = 1;
 }
