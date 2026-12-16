@@ -9,6 +9,8 @@ import { loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerM
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import { loadStagingSandboxPlan, startStagingFamilyExpiryTest, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
 
+import { loadStagingFamilyProduct, manageStagingFamilySubscription, purchaseStagingFamily, refreshStagingFamilyPurchase, stagingFamilyCheckoutEnabled } from '../lib/stagingFamilySandboxCheckout';
+
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const { language } = useLanguage();
@@ -16,6 +18,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const text = (en: string, spanish: string) => es ? spanish : en;
   const [annual, setAnnual] = useState(false);
   const [products, setProducts] = useState<AppleProduct[]>([]);
+  const [stagingPrice, setStagingPrice] = useState<string | null>(null);
   const [access, setAccess] = useState<Access | null>(null);
   const [accessError, setAccessError] = useState(false);
   const [priceError, setPriceError] = useState(false);
@@ -31,7 +34,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const ios = Capacitor.getPlatform() === 'ios';
   useEffect(() => {
     let active = true;
-    setLoading(true); setAccess(null); setProducts([]); setAccessError(false); setPriceError(false); setStagingPlan(null);
+    setLoading(true); setAccess(null); setProducts([]); setAccessError(false); setPriceError(false); setStagingPlan(null); setStagingPrice(null);
     const status = loadStagingSandboxPlan().then(async plan => {
       if (plan) {
         if (active) setStagingPlan(plan);
@@ -44,7 +47,15 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     }).catch(() => { if (active) setAccessError(true); });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => { if (ios) timer = setTimeout(() => reject(new Error('catalog_timeout')), 15000); });
-    const catalog = ios ? Promise.race([loadMembershipProducts(), timeout]).then(rows => { if (active) setProducts(rows); }).catch(() => { if (active) setPriceError(true); }) : Promise.resolve();
+    const loadPrices = async () => {
+      if (stagingFamilyCheckoutEnabled) {
+        const product = await loadStagingFamilyProduct();
+        if (active) setStagingPrice(product?.price ?? null);
+        return [];
+      }
+      return loadMembershipProducts();
+    };
+    const catalog = ios ? Promise.race([loadPrices(), timeout]).then(rows => { if (active) setProducts(rows); }).catch(() => { if (active) setPriceError(true); }) : Promise.resolve();
     setBilling({ enabled: false });
     const billingStatus = loadCustomerBillingStatus().then(value => { if (active) setBilling(value); });
     Promise.allSettled([status, catalog, billingStatus]).then(() => { clearTimeout(timer); if (active) setLoading(false); });
@@ -84,6 +95,32 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     } catch { setPurchaseNotice(text('Restoration unavailable. Please retry.', 'Restauración no disponible. Inténtalo de nuevo.')); }
     finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
   };
+  const stagingCheckout = async (action: 'purchase' | 'refresh' | 'manage') => {
+    setPurchaseBusy(true);
+    setPurchaseNotice('');
+    try {
+      if (action === 'manage') await manageStagingFamilySubscription();
+      else if (action === 'refresh') {
+        const verified = await refreshStagingFamilyPurchase();
+        setPurchaseNotice(verified
+          ? text('Sandbox receipt verified.', 'Recibo de prueba verificado.')
+          : text('No eligible Sandbox transactions were found.', 'No se encontraron transacciones de prueba elegibles.'));
+      } else {
+        const status = await purchaseStagingFamily();
+        setPurchaseNotice(status === 'verified' ? text('Sandbox receipt verified.', 'Recibo de prueba verificado.')
+          : status === 'pending' ? text('Apple is still processing the Sandbox purchase.', 'Apple todavía está procesando la compra de prueba.')
+          : text('Sandbox purchase cancelled.', 'Compra de prueba cancelada.'));
+      }
+    } catch {
+      setPurchaseNotice(action === 'manage'
+        ? text('Apple could not open subscription settings.', 'Apple no pudo abrir los ajustes de suscripción.')
+        : text('Could not verify the Sandbox purchase. Use Refresh Sandbox purchase to check again.',
+            'No se pudo verificar la compra de prueba. Usa Actualizar compra de prueba para volver a comprobarla.'));
+    } finally {
+      setPurchaseBusy(false);
+      setAttempt(n => n + 1);
+    }
+  };
   return <div className="app-container bg-ink-950 bg-parchment min-h-screen nav-safe-padding">
     <header className="px-6 pt-14 safe-top flex items-center justify-between">
       <button type="button" onClick={onBack} className="btn-ghost" aria-label={text('Back to profile', 'Volver al perfil')}><X size={20} /></button>
@@ -98,6 +135,25 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         {stagingPlan ? <p className="text-sm text-ivory-300" data-testid="staging-membership-plan">
           {text('Sandbox plan:', 'Plan de prueba:')} {stagingPlan.familyAccess ? text('Family Monthly', 'Familiar mensual') : text('Free', 'Gratis')}
         </p> : billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
+        {stagingPlan && ios && stagingFamilyCheckoutEnabled && <div className="space-y-3">
+          <p className="text-sm text-ivory-300">{stagingPrice
+            ? text(`Family Monthly (Sandbox) · ${stagingPrice}`, `Familiar mensual (prueba) · ${stagingPrice}`)
+            : loading ? text('Loading Sandbox price…', 'Cargando precio de prueba…')
+            : text('Sandbox price unavailable.', 'Precio de prueba no disponible.')}</p>
+          {!stagingPlan.familyAccess && <button type="button" className="btn-secondary"
+            disabled={!stagingPrice || purchaseBusy || loading} onClick={() => void stagingCheckout('purchase')}>
+            {text('Buy Family Monthly in Sandbox', 'Comprar Familiar mensual en pruebas')}
+          </button>}
+          <button type="button" className="btn-secondary" disabled={purchaseBusy || loading}
+            onClick={() => void stagingCheckout('refresh')}>
+            {text('Refresh Sandbox purchase', 'Actualizar compra de prueba')}
+          </button>
+          {stagingPlan.verifiedApplePurchase && <button type="button" className="btn-secondary"
+            disabled={purchaseBusy || loading} onClick={() => void stagingCheckout('manage')}>
+            {text('Manage Sandbox subscription', 'Gestionar suscripción de prueba')}
+          </button>}
+          {purchaseNotice && <p role="status" className="text-sm text-ivory-300">{purchaseNotice}</p>}
+        </div>}
         {stagingPlan?.deviceTestAvailable && <button type="button" className="btn-secondary"
           disabled={startingExpiry} onClick={() => void beginExpiryTest()}>
           {startingExpiry ? text('Starting test…', 'Iniciando prueba…') : text('Start 90-second expiry test', 'Iniciar prueba de 90 segundos')}
@@ -134,7 +190,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         <h2 className="font-medium text-ivory-100">{text('Purchase management', 'Administración de compras')}</h2>
         <button type="button" disabled={!billing.enabled || purchaseBusy || loading} onClick={() => { if (billing.enabled) void restore(); }} className="btn-secondary text-ivory-300">{billing.enabled ? text('Restore purchases', 'Restaurar compras') : text('Restore purchases — coming soon', 'Restaurar compras — próximamente')}</button>
         {!billing.enabled && <p className="text-sm text-ivory-300">{text('Purchase restoration in SOLAPATH will be available when memberships launch. You can review existing Apple subscriptions with Apple.', 'La restauración de compras en SOLAPATH estará disponible cuando se lancen las membresías. Puedes consultar las suscripciones existentes de Apple con Apple.')}</p>}
-        {purchaseNotice && <p role="status" className="text-sm text-ivory-300">{purchaseNotice}</p>}
+        {!stagingFamilyCheckoutEnabled && purchaseNotice && <p role="status" className="text-sm text-ivory-300">{purchaseNotice}</p>}
         <button type="button" className="btn-secondary" onClick={() => void open('https://apps.apple.com/account/subscriptions')}>{text('Manage Apple subscriptions', 'Administrar suscripciones de Apple')}</button>
         <p className="text-sm text-ivory-300">{text('Deleting your SOLAPATH account does not cancel an Apple subscription. To avoid future renewal charges, cancel through Apple. You may still delete your account without waiting for the subscription to expire.', 'Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple. Para evitar futuros cobros de renovación, cancélala con Apple. Puedes eliminar tu cuenta sin esperar a que venza la suscripción.')}</p>
         <p className="text-sm text-ivory-300">{text('If you have an active purchase but cannot access it, sign in to the original SOLAPATH account and use the Apple Account used for the purchase. Restore when available; do not buy again to resolve a verification problem.', 'Si tienes una compra activa pero no puedes acceder a ella, inicia sesión en la cuenta original de SOLAPATH y usa la cuenta de Apple con la que compraste. Restaura la compra cuando esté disponible; no vuelvas a comprar para resolver un problema de verificación.')}</p>
