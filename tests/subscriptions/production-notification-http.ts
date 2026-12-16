@@ -1,10 +1,11 @@
-/** Production ingress candidate: fixed Apple environment, no direct entitlement writes.
+/** Apple notification ingress candidates, without direct entitlement writes.
  * Verification infrastructure errors are retryable; malformed signed envelope is 400.
  * A future deployment must use Apple's official verifier, never a client-supplied status.
  */
 import {classifyNotification,type AppleVerifier,type InboxWriter} from './notification-policy';
 const reply=(status:number)=>new Response(null,{status,headers:{'Cache-Control':'no-store'}});
-export function makeProductionNotificationHandler(deps:{enabled:()=>Promise<boolean>;verifier:()=>AppleVerifier;record:InboxWriter;now?:()=>number}){
+type NotificationDependencies = {enabled:()=>Promise<boolean>;verifier:()=>AppleVerifier;record:InboxWriter;now?:()=>number};
+function makeNotificationHandler(environment: 'Production' | 'Sandbox', deps: NotificationDependencies) {
  return async(req:Request)=>{
   if(req.method!=='POST')return reply(405);
   if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return reply(415);
@@ -19,8 +20,17 @@ export function makeProductionNotificationHandler(deps:{enabled:()=>Promise<bool
    body=JSON.parse(raw+decoder.decode());
   }catch{return reply(400)}finally{reader.releaseLock()}
   let event;
-  try{event=await classifyNotification(body,deps.verifier(),{environment:'Production',appAppleId:6803636196,nowMs:(deps.now??Date.now)()})}
+  try{event=await classifyNotification(body,deps.verifier(),{environment,appAppleId:6803636196,nowMs:(deps.now??Date.now)()})}
   catch(e){return reply(e instanceof Error&&e.message==='invalid_apple_notification'?400:503)}
   try{const outcome=await deps.record(event);return reply(outcome==='stored'||outcome==='already_stored'?200:503)}catch{return reply(503)}
  };
+}
+
+export function makeProductionNotificationHandler(deps: NotificationDependencies) {
+ return makeNotificationHandler('Production', deps);
+}
+
+export function makeSandboxNotificationHandler(deps: Omit<NotificationDependencies, 'enabled'>) {
+ // The Sandbox writer checks the database release lock in the same statement as persistence.
+ return makeNotificationHandler('Sandbox', { ...deps, enabled: async () => true });
 }
