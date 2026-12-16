@@ -15,7 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = "com.rfgforge.solapath.staging"
 BRANCH = "codex/ios-subscription-release-integration"
-SIGN_IN_BRANCH = "codex/ios-staging-family-expiry"
+SIGN_IN_BRANCH = "codex/staging-family-signed-entitlement"
 NATIVE = ROOT / "ios/App"
 PROJECT = NATIVE / "App.xcodeproj/project.pbxproj"
 SOURCE = "ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift"
@@ -99,6 +99,8 @@ def prepare(number):
     info = NATIVE / "App/Info.plist"
     metadata = plistlib.loads(info.read_bytes())
     metadata["CFBundleDisplayName"] = "SOLAPATH Staging"
+    if os.environ.get("CM_BRANCH") == SIGN_IN_BRANCH and number == 350:
+        metadata["SolapathStagingFamilySandboxCheckout"] = True
     # Do not claim production sign-in callbacks when both apps are installed.
     metadata.pop("CFBundleURLTypes", None)
     # Disable APNs and reject any shared access group in the source or signed app.
@@ -196,6 +198,8 @@ def verify(opts, sign_in=False):
         info = plistlib.loads((app / "Info.plist").read_bytes())
         check_signed(info, plistlib.loads(rights), profile, number, opts, now)
         if sign_in:
+            require(info.get("SolapathStagingFamilySandboxCheckout") is True,
+                    "Missing the reviewed Staging Sandbox checkout marker")
             require(info.get("DTSDKName") == "iphoneos27.2" and info.get("MinimumOSVersion") == "15.0",
                     "Expected an iOS 27.2 archive with the existing iOS 15 deployment target")
         verify_signer(app, profile, opts["teamID"], now)
