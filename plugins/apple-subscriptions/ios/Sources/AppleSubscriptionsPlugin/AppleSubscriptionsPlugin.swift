@@ -23,10 +23,19 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "productionRestore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionFinish", returnType: CAPPluginReturnPromise)
     ]
-    private let productIDs: Set<String> = [
-        "com.rfgforge.solapath.plus.monthly", "com.rfgforge.solapath.plus.annual",
-        "com.rfgforge.solapath.family.monthly", "com.rfgforge.solapath.family.annual"
-    ]
+    private let stagingFamilyProduct = "com.rfgforge.solapath.staging.family.monthly"
+    private let stagingAccountToken = UUID(uuidString: "38bd8279-0a13-462b-9563-45d5c830ea5d")
+    private var stagingFamilyCheckoutEnabled: Bool {
+        Bundle.main.bundleIdentifier == "com.rfgforge.solapath.staging" &&
+        (Bundle.main.object(forInfoDictionaryKey: "SolapathStagingFamilySandboxCheckout") as? Bool) == true
+    }
+    private var productIDs: Set<String> {
+        if stagingFamilyCheckoutEnabled { return [stagingFamilyProduct] }
+        return [
+            "com.rfgforge.solapath.plus.monthly", "com.rfgforge.solapath.plus.annual",
+            "com.rfgforge.solapath.family.monthly", "com.rfgforge.solapath.family.annual"
+        ]
+    }
     // Default OFF. Only the internal-only export workflow may enable this marker.
     private let internalCheckoutCompiled = false // INTERNAL_CHECKOUT_BUILD_MARKER
     private var internalCheckoutEnabled: Bool {
@@ -65,9 +74,10 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
             result = try await AppTransaction.refresh()
         }
         // Never trust an unverified result or infer sandbox from a receipt filename.
+        let expectedBundle = stagingFamilyCheckoutEnabled ? "com.rfgforge.solapath.staging" : "com.rfgforge.solapath"
         guard case .verified(let app) = result,
               app.environment == .sandbox,
-              app.bundleID == "com.rfgforge.solapath" else {
+              app.bundleID == expectedBundle else {
             throw Failure("sandbox_required")
         }
     }
@@ -150,6 +160,10 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
               let mode = call.getString("mode"), ["trial", "standard", "internal_diagnostic"].contains(mode) else {
             call.reject("invalid_purchase_request"); return
         }
+        let stagingCheckout = stagingFamilyCheckoutEnabled
+        guard !stagingCheckout || (mode == "standard" && token == stagingAccountToken) else {
+            call.reject("invalid_purchase_request"); return
+        }
         Task { @MainActor in
             var stage = "purchase_sandbox_check"
             do {
@@ -174,13 +188,14 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 // Ordinary modes require verified AppTransaction; the internal-only route
                 // is distribution-restricted. All returned transactions must be verified sandbox.
                 stage = "purchase_checkout"
-                if mode == "internal_diagnostic" {
+                let restrictConcurrentCheckout = stagingCheckout || mode == "internal_diagnostic"
+                if restrictConcurrentCheckout {
                     guard !internalAttemptInFlight else { throw Failure("internal_checkout_busy") }
                     internalAttemptInFlight = true
                 }
-                defer { if mode == "internal_diagnostic" { internalAttemptInFlight = false } }
+                defer { if restrictConcurrentCheckout { internalAttemptInFlight = false } }
                 let purchaseResult: Product.PurchaseResult
-                if mode == "internal_diagnostic" {
+                if restrictConcurrentCheckout {
                     stage = "purchase_scene"
                     guard #available(iOS 17.0, *) else { throw Failure("scene_checkout_ios_17_required") }
                     guard let window = self.bridge?.viewController?.viewIfLoaded?.window,
@@ -201,7 +216,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard case .verified(let transaction) = result else { throw Failure("unverified_transaction") }
                     guard #available(iOS 16.0, *), transaction.environment == .sandbox else { throw Failure("sandbox_required") }
                     guard transaction.appAccountToken == token, transaction.productID == id else { throw Failure("account_mismatch") }
-                    call.resolve(["status": "purchased", "signedTransaction": result.jwsRepresentation])
+                    call.resolve(["status": "purchased", "transactionId": String(transaction.id), "signedTransaction": result.jwsRepresentation])
                     // Finish only after the server verifies this account and acknowledges the sample.
                 case .userCancelled: call.resolve(["status": "cancelled"])
                 case .pending: call.resolve(["status": "pending"])
@@ -214,10 +229,16 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
         var samples: [UInt64: String] = [:]
         for await result in Transaction.currentEntitlements {
-            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox { samples[tx.id] = result.jwsRepresentation }
+            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
+               !stagingFamilyCheckoutEnabled || tx.appAccountToken == stagingAccountToken {
+                samples[tx.id] = result.jwsRepresentation
+            }
         }
         for await result in Transaction.unfinished {
-            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox { samples[tx.id] = result.jwsRepresentation }
+            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
+               !stagingFamilyCheckoutEnabled || tx.appAccountToken == stagingAccountToken {
+                samples[tx.id] = result.jwsRepresentation
+            }
         }
         return Array(samples.values)
     }
@@ -237,11 +258,16 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     @objc func finish(_ call: CAPPluginCall) {
         guard let rawID = call.getString("transactionId"), let id = UInt64(rawID) else { call.reject("invalid_transaction"); return }
+        if stagingFamilyCheckoutEnabled {
+            guard let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken),
+                  token == stagingAccountToken else { call.reject("invalid_transaction"); return }
+        }
         Task {
             do {
                 guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
                 for await result in Transaction.unfinished {
-                    if case .verified(let tx) = result, tx.id == id, productIDs.contains(tx.productID), tx.environment == .sandbox {
+                    if case .verified(let tx) = result, tx.id == id, productIDs.contains(tx.productID), tx.environment == .sandbox,
+                       !stagingFamilyCheckoutEnabled || tx.appAccountToken == stagingAccountToken {
                         await tx.finish(); break
                     }
                 }
