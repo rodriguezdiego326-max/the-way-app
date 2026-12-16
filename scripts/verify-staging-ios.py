@@ -15,6 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = "com.rfgforge.solapath.staging"
 BRANCH = "codex/ios-subscription-release-integration"
+SIGN_IN_BRANCH = "codex/ios-staging-signin-qualification-retry"
 NATIVE = ROOT / "ios/App"
 PROJECT = NATIVE / "App.xcodeproj/project.pbxproj"
 SOURCE = "ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift"
@@ -28,7 +29,7 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def checks(env, simulator=False):
+def checks(env, simulator=False, branch=BRANCH):
     require(env.get("BUNDLE_ID") == BUNDLE
             and env.get("SOLAPATH_STAGING_PROJECT") == "axlfbhiedcrefyffmfvs"
             and env.get("EXPECTED_MARKETING_VERSION") == "0.3.1"
@@ -39,7 +40,7 @@ def checks(env, simulator=False):
                 and not env.get("CM_ENV") and not env.get("SOLAPATH_STAGING_APPLE_ID"),
                 "Expected offline simulator checkout")
     else:
-        require(env.get("CM_BRANCH") == BRANCH
+        require(env.get("CM_BRANCH") == branch
                 and re.fullmatch(r"[1-9][0-9]+", env.get("SOLAPATH_STAGING_APPLE_ID", "")),
                 "Wrong signing context")
 
@@ -179,7 +180,7 @@ def verify_signer(app, profile, team, now):
     require(start <= now < end, "IPA signing certificate is outside its validity period")
 
 
-def verify(opts):
+def verify(opts, sign_in=False):
     number = allocator.positive_number(os.environ["EXPECTED_BUILD_NUMBER"])
     ipa, = (NATIVE / "build/ios/ipa").glob("*.ipa")
     with tempfile.TemporaryDirectory() as folder:
@@ -195,7 +196,13 @@ def verify(opts):
         check_signed(plistlib.loads((app / "Info.plist").read_bytes()),
                      plistlib.loads(rights), profile, number, opts, now)
         verify_signer(app, profile, opts["teamID"], now)
-        subprocess.run(["node", "scripts/build-staging-ios.mjs", "--verify", str(app)], check=True)
+        command = ["node", "scripts/build-staging-ios.mjs"]
+        web_environment = None
+        if sign_in:
+            command.append("--sign-in-only")
+            allowed = ("PATH", "HOME", "CM_BRANCH", "BUNDLE_ID", "SOLAPATH_STAGING_PROJECT")
+            web_environment = {name: os.environ[name] for name in allowed}
+        subprocess.run([*command, "--verify", str(app)], check=True, env=web_environment)
         subprocess.run(["node", "scripts/verify-scripture-assets.mjs", str(app / "public/bible")], check=True)
     require(number > latest(), "Staging build number is no longer fresh")
     destination = ROOT / "verified-staging-ios"
@@ -207,30 +214,41 @@ def verify(opts):
 
 
 def main():
-    simulator = len(sys.argv) == 3 and sys.argv[1] == "--prepare-simulator"
-    checks(os.environ, simulator)
+    args = sys.argv[1:]
+    sign_in = bool(args and args[0] == "--sign-in-only")
+    if sign_in:
+        args = args[1:]
+    simulator = len(args) == 2 and args[0] == "--prepare-simulator"
+    require(not (sign_in and simulator), "Expected a signed staging target")
+    checks(os.environ, simulator, SIGN_IN_BRANCH if sign_in else BRANCH)
     directory, commit = ("GITHUB_WORKSPACE", "GITHUB_SHA") if simulator else ("CM_BUILD_DIR", "CM_COMMIT")
     require(Path(os.environ[directory]).resolve() == ROOT == Path.cwd()
             and os.environ[commit] == subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
             "Expected exact builder checkout")
     check_plugin()
     if simulator:
-        number = allocator.positive_number(sys.argv[2])
+        number = allocator.positive_number(args[1])
         require(number >= 282, "Invalid simulator build number")
         prepare(number)
         return
-    if sys.argv[1:] == ["--prepare"]:
+    if sign_in and len(args) == 2 and args[0] == "--prepare":
+        number = allocator.positive_number(args[1])
+        require(latest() == number - 1, "Reviewed staging build number is not fresh")
+    elif not sign_in and args == ["--prepare"]:
         number = staging_number(latest(), os.environ["PROJECT_BUILD_NUMBER"])
+    else:
+        number = None
+    if number is not None:
         prepare(number)
         with Path(os.environ["CM_ENV"]).open("a") as env:
             env.write(f"EXPECTED_BUILD_NUMBER={number}\n")
         return
     opts = plistlib.loads((Path.home() / "export_options.plist").read_bytes())
     check_export(opts)
-    if sys.argv[1:] == ["--verify"]:
-        verify(opts)
+    if args == ["--verify"]:
+        verify(opts, sign_in)
     else:
-        require(sys.argv[1:] == ["--check-export"], "Unknown staging command")
+        require(args == ["--check-export"], "Unknown staging command")
 
 
 if __name__ == "__main__":
