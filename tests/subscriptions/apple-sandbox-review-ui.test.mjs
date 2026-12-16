@@ -84,7 +84,8 @@ test('locked review explains verification beside each plan and cannot select che
     const plan = f.card(product.price);
     const review = f.button('Review standard sandbox purchase', plan);
     assert.equal(review.disabled, true);
-    assert.match(plan.textContent, /Verify Apple test environment above to enable purchase review/);
+    assert.match(plan.textContent, /Verify Apple sandbox to enable purchase review/);
+    assert.equal(f.button('Verify Apple test environment', plan).disabled, false);
     await act(async () => review.click());
   }
   assert.equal(f.group(), null); assert.equal(f.state.calls.length, 0);
@@ -104,7 +105,7 @@ test('a verification refresh failure clears prior verification and review withou
     const plan = f.card(product.price);
     assert.equal(f.button('Review standard sandbox purchase', plan).disabled, true);
     assert.equal(f.button('Review trial test', plan).disabled, true);
-    assert.match(plan.textContent, /Verify Apple test environment above to enable purchase review/);
+    assert.match(plan.textContent, /Verify Apple sandbox to enable purchase review/);
   }
   assert.equal(f.state.calls.length, 0);
 });
@@ -118,6 +119,32 @@ test('changing the selected plan replaces its review and cancel never purchases'
   assert.equal(f.card('$9.99').querySelector('[role="group"]'), null);
   await f.click('Cancel', f.group());
   assert.equal(f.group(), null); assert.equal(f.state.calls.length, 0);
+});
+
+test('plan-level verification reports its progress and failure where it was started, then unlocks review on retry', async t => {
+  const f = await fixture(t);
+  const plan = f.card('$5.99');
+  const otherPlan = f.card('$9.99');
+  const pending = Promise.withResolvers();
+  f.state.verifyEnvironment = () => pending.promise;
+  await f.click('Verify Apple test environment', plan);
+  assert.match(plan.querySelector('[role="status"]').textContent, /Verifying Apple sandbox/);
+  assert.equal(f.button('Review standard sandbox purchase', plan).disabled, true);
+  assert.equal(f.button('Verify Apple test environment', otherPlan).disabled, true);
+
+  const diagnostic = 'apple_sandbox_refresh_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:14';
+  await act(async () => pending.reject(Object.assign(Error('apple_operation_failed'), { code: diagnostic })));
+  assert.ok(plan.querySelector('[role="alert"]').textContent.includes(diagnostic));
+  assert.equal(otherPlan.querySelector('[role="alert"]'), null);
+  assert.equal(f.button('Review standard sandbox purchase', plan).disabled, true);
+
+  f.state.verifyEnvironment = async () => {};
+  await f.click('Verify Apple test environment', plan);
+  assert.equal(plan.querySelector('[role="alert"]'), null);
+  assert.match(plan.querySelector('[role="status"]').textContent, /Apple sandbox verified/);
+  await f.click('Review standard sandbox purchase', plan);
+  assert.ok(plan.contains(f.group()));
+  assert.equal(f.state.calls.length, 0);
 });
 
 test('only explicit Continue calls checkout once for the reviewed product while busy', async t => {
