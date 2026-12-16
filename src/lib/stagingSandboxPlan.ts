@@ -9,8 +9,7 @@ export type StagingSandboxPlan = {
 };
 
 export async function loadStagingSandboxPlan(): Promise<StagingSandboxPlan | null> {
-  if (import.meta.env?.MODE !== 'staging-recovery' ||
-      import.meta.env?.VITE_SUPABASE_URL !== 'https://axlfbhiedcrefyffmfvs.supabase.co') return null;
+  if (import.meta.env.MODE !== 'staging-recovery' || import.meta.env.VITE_STAGING_FAMILY_EXPIRY_TEST !== 'true') return null;
   const before = await supabase.auth.getSession();
   if (before.error || !before.data.session?.user.id) return null;
   const {data, error} = await supabase.rpc('get_my_staging_sandbox_membership')
@@ -25,8 +24,7 @@ export async function loadStagingSandboxPlan(): Promise<StagingSandboxPlan | nul
 }
 
 export async function startStagingFamilyExpiryTest(): Promise<boolean> {
-  if (import.meta.env?.MODE !== 'staging-recovery' ||
-      import.meta.env?.VITE_SUPABASE_URL !== 'https://axlfbhiedcrefyffmfvs.supabase.co') return false;
+  if (import.meta.env.MODE !== 'staging-recovery' || import.meta.env.VITE_STAGING_FAMILY_EXPIRY_TEST !== 'true') return false;
   const before = await supabase.auth.getSession();
   if (before.error || !before.data.session?.user.id) return false;
   const { data, error } = await supabase.rpc('start_my_staging_family_expiry_test')
