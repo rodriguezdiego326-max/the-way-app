@@ -105,12 +105,16 @@ test('the real Today screen gets a local failure and retry without any hosted wa
   await assert.rejects(send(origin + '/rest/v1/walk_reflections?select=*'), /request_denied/);
 });
 
-test('the device build allows only the named membership RPCs on Staging', async () => {
+test('the device build scopes Staging membership and Sandbox claim requests', async () => {
   const send = restrictedFetch(origin, req => Response.json({path:new URL(req.url).pathname}), SIGN_IN_FIXTURES);
   for (const name of ['get_my_staging_sandbox_membership','start_my_staging_family_expiry_test']) {
     const path = '/rest/v1/rpc/' + name;
     assert.deepEqual(await (await send(origin + path, post({}))).json(), {path});
   }
+  const checkout = '/functions/v1/apple-staging-family-checkout';
+  assert.deepEqual(await (await send(origin + checkout, post({ signedTransaction: 'fake.receipt.signature' }))).json(), {path: checkout});
+  await assert.rejects(send(origin + checkout + '?override=true', post({})), /request_denied/);
+  await assert.rejects(send(origin + '/functions/v1/apple-subscription-sandbox', post({})), /request_denied/);
   await assert.rejects(send(origin + '/rest/v1/rpc/billing_arm_staging_sandbox_membership', post({})), /request_denied/);
   assert.equal(Object.keys(SIGN_IN_FIXTURES).length, 1);
 });
