@@ -1116,7 +1116,7 @@ workflows:
         script: |
           set +x
           set -eu
-          test "$CM_BRANCH" = "codex/ios-sandbox-notification-route"
+          test "$CM_BRANCH" = "codex/ios-sandbox-notification-route-v2"
           test "$CM_COMMIT" = "$REVIEWED_SANDBOX_ROUTE_COMMIT"
           test "$CM_COMMIT" = "$(git rev-parse HEAD)"
           test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
