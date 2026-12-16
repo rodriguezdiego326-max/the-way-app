@@ -920,7 +920,7 @@ workflows:
       - out/normal-app-delivery/*.json
 
   solapath-ios-staging-signin:
-    name: SOLAPATH Staging Family Sandbox checkout
+    name: SOLAPATH Staging TestFlight Sandbox checkout fix
     instance_type: mac_mini_m2
     max_build_duration: 35
     inputs:
@@ -946,7 +946,7 @@ workflows:
         script: |
           set -eu
           set +x
-          test "$CM_BRANCH" = codex/staging-family-signed-entitlement
+          test "$CM_BRANCH" = codex/staging-family-testflight-checkout
           test "$CM_COMMIT" = "$(git rev-parse HEAD)"
           test "$STAGING_SIGNIN_COMMIT" = "$CM_COMMIT"
           git diff --exit-code HEAD^ HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
@@ -964,7 +964,7 @@ workflows:
             SOLAPATH_STAGING_PROJECT="$SOLAPATH_STAGING_PROJECT" node scripts/build-staging-ios.mjs --sign-in-only --build
           node scripts/verify-scripture-assets.mjs dist/bible
           node_modules/.bin/cap sync ios
-          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 350
+          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 351
       - name: Qualify exact unsigned iPhone and Simulator builds
         script: |
           set -euo pipefail
