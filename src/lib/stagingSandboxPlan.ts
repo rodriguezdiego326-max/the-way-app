@@ -6,6 +6,7 @@ export type StagingSandboxPlan = {
   expiresAt: string;
   evaluatedAt: string;
   deviceTestAvailable?: boolean;
+  verifiedApplePurchase?: boolean;
 };
 
 export async function loadStagingSandboxPlan(): Promise<StagingSandboxPlan | null> {
