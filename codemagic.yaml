@@ -918,3 +918,73 @@ workflows:
           node -e 'const fs = require("node:fs"); for (const name of ["signed", "delivery"]) console.log(JSON.stringify(JSON.parse(fs.readFileSync("out/normal-app-delivery/" + name + ".json", "utf8"))))'
     artifacts:
       - out/normal-app-delivery/*.json
+
+  solapath-ios-staging-signin:
+    name: SOLAPATH Staging Today recovery check
+    instance_type: mac_mini_m2
+    max_build_duration: 35
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed staging sign-in commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      xcode: "27.2"
+      node: "24"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath.staging
+      vars:
+        BUNDLE_ID: com.rfgforge.solapath.staging
+        SOLAPATH_STAGING_PROJECT: axlfbhiedcrefyffmfvs
+        SOLAPATH_STAGING_APPLE_ID: "6845691284"
+        EXPECTED_MARKETING_VERSION: "0.3.1"
+        STAGING_SIGNIN_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Verify source and the owner-only Apple inventory
+        script: |
+          set -eu
+          set +x
+          test "$CM_BRANCH" = codex/ios-staging-today-smoke
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test "$STAGING_SIGNIN_COMMIT" = "$CM_COMMIT"
+          test "$(git rev-parse HEAD^)" = 9b43acdfca460f73d670df578763f3b9af23025b
+          git diff --exit-code HEAD^ HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
+          bash tests/sermon-app-native/verify-sdk27-toolchain.sh
+          mkdir -p out/normal-app-delivery
+          node tests/sermon-normal-app-delivery/owner.mjs preflight
+      - name: Build the isolated staging sign-in package
+        script: |
+          set -eu
+          set +x
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test scripts/test-staging-ios.mjs scripts/test-staging-signin.mjs tests/subscriptions/today-scripture-preview.test.mjs tests/sermon-normal-app-delivery/owner.test.mjs
+          python3 -B scripts/test-staging-ios.py
+          env -i PATH="$PATH" HOME="$HOME" CM_BRANCH="$CM_BRANCH" BUNDLE_ID="$BUNDLE_ID" \
+            SOLAPATH_STAGING_PROJECT="$SOLAPATH_STAGING_PROJECT" node scripts/build-staging-ios.mjs --sign-in-only --build
+          node scripts/verify-scripture-assets.mjs dist/bible
+          node_modules/.bin/cap sync ios
+          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 347
+      - name: Verify the internal archive and upload once to SOLAPATH Staging
+        script: |
+          set -eu
+          set +x
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly":true,"destination":"export","manageAppVersionAndBuildNumber":false}'
+          python3 -B scripts/verify-staging-ios.py --sign-in-only --check-export
+          (cd ios/App && xcode-project build-ipa --project App.xcodeproj --scheme App)
+          python3 -B scripts/verify-staging-ios.py --sign-in-only --verify
+          node --input-type=module <<'JS'
+          import { createHash } from 'node:crypto';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { BUILD, BUNDLE } from './tests/sermon-normal-app-delivery/owner.mjs';
+          const ipa = 'verified-staging-ios/SOLAPATH-Staging.ipa';
+          const record = { status: 'STAGING_SIGNIN_SIGNED_INTERNAL_ONLY', sourceCommit: process.env.CM_COMMIT,
+            buildNumber: BUILD, bundleId: BUNDLE, version: '0.3.1', signedInternalOnly: true,
+            physicalQualified: false, providerCalls: 0,
+            ipaSha256: createHash('sha256').update(readFileSync(ipa)).digest('hex') };
+          writeFileSync('out/normal-app-delivery/signed.json', JSON.stringify(record) + '\n');
+          JS
+          node tests/sermon-normal-app-delivery/owner.mjs upload verified-staging-ios/SOLAPATH-Staging.ipa
+    artifacts:
+      - out/normal-app-delivery/*.json

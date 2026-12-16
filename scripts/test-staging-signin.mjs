@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createClient } from '@supabase/supabase-js';
+import { parse } from 'yaml';
+import { configuration, origin, restrictedFetch, SIGN_IN_BRANCH, SIGN_IN_FIXTURES } from './build-staging-ios.mjs';
+import { STAGING_PUBLISHABLE_KEY } from './run-staging-expired-token-ci.mjs';
+
+const [email, other] = Object.keys(SIGN_IN_FIXTURES);
+const user = { email, id: SIGN_IN_FIXTURES[email] };
+const profile = `${origin}/rest/v1/profiles?select=*&id=eq.${user.id}`;
+const auth = `${origin}/auth/v1/`;
+const post = data => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+
+test('the sign-in workflow is manual, scoped to Staging and capped to 35 minutes', () => {
+  const job = parse(readFileSync('codemagic.yaml', 'utf8')).workflows['solapath-ios-staging-signin'];
+  assert.equal(job.instance_type, 'mac_mini_m2');
+  assert.equal(job.environment.xcode, '27.2');
+  assert.equal(job.max_build_duration, 35);
+  assert.equal(job.environment.groups, undefined);
+  assert.equal(job.environment.vars.SOLAPATH_STAGING_APPLE_ID, '6845691284');
+  assert.equal(job.environment.ios_signing.bundle_identifier, 'com.rfgforge.solapath.staging');
+  assert.equal(job.environment.vars.SOLAPATH_STAGING_PROJECT, new URL(origin).hostname.split('.')[0]);
+  assert.ok(!job.triggering && !job.publishing);
+  assert.deepEqual(job.artifacts, ['out/normal-app-delivery/*.json']);
+  const env = { ...job.environment.vars, CM_BRANCH: SIGN_IN_BRANCH, SOLAPATH_STAGING_PUBLISHABLE_KEY: 'sb_publishable_fixture_only' };
+  assert.equal(configuration(env, { signIn: true }), STAGING_PUBLISHABLE_KEY);
+  const { SOLAPATH_STAGING_PUBLISHABLE_KEY: _builderKey, ...cleanEnv } = env;
+  assert.equal(configuration(cleanEnv, { signIn: true }), STAGING_PUBLISHABLE_KEY);
+  assert.throws(() => configuration(env), /Wrong staging identity/);
+});
+
+test('the sign-in package allows only the exact fixture accounts and bounded routes', async () => {
+  const requests = [];
+  const send = restrictedFetch(origin, async req => {
+    requests.push(req);
+    assert.equal(req.redirect, 'error');
+    assert.equal(req.credentials, 'omit');
+    return Response.json(req.url.includes('/token?') ? { user } : user);
+  }, SIGN_IN_FIXTURES);
+  const login = auth + 'token?grant_type=password';
+  await send(login, post({ email, password: 'fixture' }));
+  await send(auth + 'token?grant_type=refresh_token', post({ refresh_token: 'fixture' }));
+  await send(auth + 'user');
+  await send(profile);
+  await send(auth + 'logout?scope=global', { ...post({}), headers: { Authorization: 'Bearer synthetic' } });
+  assert.equal(requests.at(-1).url, auth + 'logout?scope=local');
+  assert.equal(requests.at(-1).headers.get('Authorization'), 'Bearer synthetic');
+  for (const [url, init] of [
+    [login, post({ email: 'other@example.invalid', password: 'fixture' })],
+    [login, post({ email, phone: 'fixture', password: 'fixture' })],
+    [auth + 'signup', post({ email, password: 'fixture' })],
+    [origin + '/functions/v1/delete-account', post({})],
+    [origin + '/functions/v1/generate-sermon-insights', post({})],
+    [origin + '/rest/v1/profiles?select=*'],
+    [profile + '&or=(id.not.is.null)'],
+    [profile, { method: 'PATCH', body: '{}' }],
+    ['https://app.example.invalid/auth/v1/user'],
+  ]) await assert.rejects(send(url, init), /request_denied/);
+  assert.equal(requests.length, 5);
+  await assert.rejects(send(login, post({ email: other, password: 'fixture' })), /fixture_required/);
+  const wrong = restrictedFetch(origin, async () => Response.json({ ...user, id: SIGN_IN_FIXTURES[other] }), SIGN_IN_FIXTURES);
+  await assert.rejects(wrong(auth + 'user'), /fixture_required/);
+});
+
+test('overlapping identical fixture password requests share one response, while later attempts still send', async () => {
+  const requests = [];
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const send = restrictedFetch(origin, async req => {
+    requests.push(await req.json());
+    await held;
+    return Response.json({ user });
+  }, SIGN_IN_FIXTURES);
+  const login = auth + 'token?grant_type=password';
+  const same = () => send(login, post({ email, password: 'fixture' }));
+  const first = same();
+  const duplicate = same();
+  const different = send(login, post({ email, password: 'different' }));
+  await new Promise(resolve => setImmediate(resolve));
+  release();
+  const responses = await Promise.all([first, duplicate, different]);
+  assert.deepEqual(await Promise.all(responses.map(response => response.json())), [{user}, {user}, {user}]);
+  assert.deepEqual(requests.map(body => body.password).sort(), ['different', 'fixture']);
+  assert.deepEqual(await (await same()).json(), {user});
+  assert.equal(requests.length, 3);
+});
+
+test('the real Today screen gets a local failure and retry without any hosted walk access', async () => {
+  const send = restrictedFetch(origin, () => assert.fail('Unexpected hosted walk request'), SIGN_IN_FIXTURES);
+  const route = `${origin}/rest/v1/walks?select=*&walk_date=eq.2026-12-15`;
+  await assert.rejects(send(route + '&or=(id.not.is.null)'), /request_denied/);
+  const client = createClient(origin, STAGING_PUBLISHABLE_KEY, {
+    global: { fetch: send },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const loadWalk = () => client.from('walks').select('*').eq('walk_date', '2026-12-15').maybeSingle();
+  assert.equal((await loadWalk()).error.code, 'staging_today_smoke_unavailable');
+  const retry = await loadWalk();
+  assert.equal(retry.error, null);
+  assert.equal(retry.data.passage_reference, 'John 1:5');
+  await assert.rejects(send(origin + '/rest/v1/walks', post({ passage_reference: 'John 1:5' })), /request_denied/);
+  await assert.rejects(send(origin + '/rest/v1/walk_reflections?select=*'), /request_denied/);
+});

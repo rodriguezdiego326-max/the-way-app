@@ -5,6 +5,12 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {STAGING_REF} from './verify-subscription-staging-anonymous.mjs';
+import {STAGING_PUBLISHABLE_KEY} from './run-staging-expired-token-ci.mjs';
+import {ACTORS} from '../tests/subscriptions/transcription-cleanup/hosted/exercise.mjs';
+
+export const SIGN_IN_BRANCH = 'codex/ios-staging-today-smoke';
+export const SIGN_IN_FIXTURES = Object.freeze(Object.fromEntries(Object.entries(ACTORS).map(([label, id]) =>
+  [`solapath-qualification-v2-a17-${label.toLowerCase()}@example.invalid`, id])));
 
 export const origin = 'https://' + STAGING_REF + '.supabase.co';
 const prefix = 'solapath_staging_recovery_auth_';
@@ -13,14 +19,21 @@ function requireSafe(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-export function configuration(env) {
-  requireSafe(env.CM_BRANCH === 'codex/ios-subscription-release-integration' &&
+function authPrefix(signIn) {
+  return signIn ? 'solapath_staging_signin_auth_' : prefix;
+}
+
+export function configuration(env, {signIn = false} = {}) {
+  const branch = signIn ? SIGN_IN_BRANCH : 'codex/ios-subscription-release-integration';
+  requireSafe(env.CM_BRANCH === branch &&
     env.BUNDLE_ID === 'com.rfgforge.solapath.staging' &&
     env.SOLAPATH_STAGING_PROJECT === STAGING_REF &&
     STAGING_REF === 'axlfbhiedcrefyffmfvs', 'Wrong staging identity');
   requireSafe(!Object.keys(env).some(name => /^(VITE_|SUPABASE_)/.test(name)),
     'Rejecting shared client or server settings');
-  const key = env.SOLAPATH_STAGING_PUBLISHABLE_KEY;
+  // The sign-in check uses the same public Staging V2 key as its verified
+  // Auth qualification. Legacy staging workflows keep their configured key.
+  const key = signIn ? STAGING_PUBLISHABLE_KEY : env.SOLAPATH_STAGING_PUBLISHABLE_KEY;
   requireSafe(typeof key === 'string' && /^sb_publishable_[A-Za-z0-9_-]{12,300}$/.test(key),
     'Expected a staging publishable key');
   return key;
@@ -42,7 +55,9 @@ export async function checkKey(key, request) {
 
 // Compiled as the first application import. Only local assets, disposable
 // sessions, startup reads and the reviewed deletion endpoint may use fetch.
-export function restrictedFetch(target, send) {
+export function restrictedFetch(target, send, signInFixtures = null) {
+  const passwordInFlight = new Map();
+  let returnWalkFailure = true;
   return async (input, init) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
@@ -50,25 +65,89 @@ export function restrictedFetch(target, send) {
     if (url.protocol === 'capacitor:' && url.host === 'localhost' && get) return send(req);
     let allow = false;
     const synthetic = /^[a-z0-9._+-]+@example\.invalid$/i;
+    const address = email => typeof email === 'string' ? email.toLowerCase() : '';
+    const signInId = email => signInFixtures && Object.hasOwn(signInFixtures, address(email))
+      ? signInFixtures[address(email)] : null;
+    let expectedUser = null;
+    let passwordRequest = null;
     if (url.origin === target && !url.username && !url.password) {
       if (get) {
+        // The normal Today screen gets a recoverable failure and then one generated reading.
+        // This read is handled locally. No walk, reflection or provider request reaches Staging.
+        if (signInFixtures && url.pathname === '/rest/v1/walks') {
+          const date = url.searchParams.get('walk_date')?.match(/^eq\.(\d{4}-\d{2}-\d{2})$/)?.[1];
+          if (url.searchParams.size !== 2 || url.searchParams.get('select') !== '*' || !date) {
+            throw new Error('staging_ios_request_denied');
+          }
+          if (returnWalkFailure) {
+            returnWalkFailure = false;
+            return Response.json({ code: 'staging_today_smoke_unavailable', message: 'Generated walk unavailable' }, { status: 503 });
+          }
+          return Response.json([{
+            id: '4af528e0-24d3-4ffa-aa57-6133ea38deea',
+            walk_date: date,
+            passage_reference: 'John 1:5',
+            estimated_minutes: 5,
+            reading_objective: null,
+            observation_prompt: null,
+            status: 'pending',
+            started_at: null,
+            finished_at: null,
+            created_at: `${date}T00:00:00.000Z`,
+          }]);
+        }
         allow = ['/auth/v1/user', '/rest/v1/profiles'].includes(url.pathname);
+        if (signInFixtures && url.pathname === '/rest/v1/profiles') {
+          const ids = url.searchParams.getAll('id');
+          allow = ids.length === 1 && Object.values(signInFixtures).some(id => ids[0] === 'eq.' + id) &&
+            Array.from(url.searchParams.keys()).every(name => name === 'select' || name === 'id');
+        }
       } else if (req.method === 'POST') {
-        allow = ['/auth/v1/logout', '/functions/v1/delete-account'].includes(url.pathname);
+        allow = signInFixtures ? url.pathname === '/auth/v1/logout' : ['/auth/v1/logout', '/functions/v1/delete-account'].includes(url.pathname);
         if (url.pathname === '/auth/v1/token') {
           const body = await req.clone().json();
+          if (!body || typeof body !== 'object') throw new Error('staging_ios_request_denied');
+          expectedUser = signInId(body.email);
           allow = !('phone' in body) && ((url.search === '?grant_type=refresh_token' &&
             typeof body.refresh_token === 'string') || (url.search === '?grant_type=password' &&
-            synthetic.test(body.email) && typeof body.password === 'string'));
+            (signInFixtures ? expectedUser !== null : synthetic.test(body.email)) && typeof body.password === 'string'));
+          if (allow && expectedUser && url.search === '?grant_type=password') {
+            passwordRequest = JSON.stringify([expectedUser, body.password]);
+          }
         }
       }
     }
     if (!allow) throw new Error('staging_ios_request_denied');
-    const response = await send(new Request(req, {redirect: 'error', credentials: 'omit'}));
+    // The ordinary app uses the SDK's default logout scope. The sign-in check
+    // only revokes the session created on this installation.
+    const scopedRequest = signInFixtures && url.pathname === '/auth/v1/logout'
+      ? new Request(target + '/auth/v1/logout?scope=local', {method: 'POST', headers: req.headers})
+      : req;
+    const outbound = new Request(scopedRequest, {redirect: 'error', credentials: 'omit'});
+    let response;
+    if (passwordRequest) {
+      // Concurrent identical submissions for the test fixture should create one
+      // session. Each SDK caller gets its own readable copy of that response.
+      let pending = passwordInFlight.get(passwordRequest);
+      if (!pending) {
+        pending = Promise.resolve().then(() => send(outbound));
+        passwordInFlight.set(passwordRequest, pending);
+      }
+      try {
+        response = (await pending).clone();
+      } finally {
+        if (passwordInFlight.get(passwordRequest) === pending) passwordInFlight.delete(passwordRequest);
+      }
+    } else {
+      response = await send(outbound);
+    }
     if (response.ok && ['/auth/v1/token', '/auth/v1/user'].includes(url.pathname)) {
       const body = await response.clone().json();
       const user = url.pathname === '/auth/v1/token' ? body.user : body;
-      if (!synthetic.test(user?.email) || user?.app_metadata?.solapath_fixture !== 'deletion-v1') {
+      const accepted = signInFixtures
+        ? Boolean(signInId(user?.email)) && signInId(user.email) === user.id && (!expectedUser || user.id === expectedUser)
+        : synthetic.test(user?.email) && user?.app_metadata?.solapath_fixture === 'deletion-v1';
+      if (!accepted) {
         throw new Error('staging_ios_fixture_required');
       }
     }
@@ -76,7 +155,7 @@ export function restrictedFetch(target, send) {
   };
 }
 
-export async function buildWeb(key, outDir = 'dist') {
+export async function buildWeb(key, outDir = 'dist', {signIn = false} = {}) {
   const {build} = await import('vite');
   const lock = 'virtual:staging-ios-lock';
   const settings = {
@@ -95,7 +174,8 @@ export async function buildWeb(key, outDir = 'dist') {
       },
       load(id) {
         if (id === '\0' + lock) return 'globalThis.fetch = (' + restrictedFetch.toString() +
-          ')(' + JSON.stringify(origin) + ', globalThis.fetch.bind(globalThis));';
+          ')(' + JSON.stringify(origin) + ', globalThis.fetch.bind(globalThis), ' +
+          JSON.stringify(signIn ? SIGN_IN_FIXTURES : null) + ');';
         if (id === '\0@capacitor/browser') return 'export const Browser={open:async()=>{throw Error("staging_browser_disabled")}}';
         if (id === '\0@capacitor/push-notifications') return [
           'const denied=async()=>({receive:"denied"});',
@@ -110,7 +190,7 @@ export async function buildWeb(key, outDir = 'dist') {
         // Vite substitutes the single allowed backend and hashes the assets.
         let next = code.replace(/\b(https?|wss?|rtmps?):\/\/[a-z0-9][\w.-]*(?::\d+)?/gi, '$1://service.invalid');
         if (id === resolve('src/main.tsx')) next = "import '" + lock + "';\n" + next;
-        if (id === resolve('src/lib/secureStorage.ts')) next = next.replace('solapath_auth_', prefix);
+        if (id === resolve('src/lib/secureStorage.ts')) next = next.replace('solapath_auth_', authPrefix(signIn));
         return next;
       },
       transformIndexHtml: {order: 'pre', handler(html) {
@@ -142,16 +222,17 @@ export function checkBytes(bytes, key) {
     'Disallowed service, storage prefix or credential');
 }
 
-export function inspectWeb(root, key) {
+export function inspectWeb(root, key, {signIn = false} = {}) {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   requireSafe(html.includes('http-equiv="Content-Security-Policy" content="' + policy + '"') &&
     !/https?:\/\//.test(html.replace(policy, '')), 'Unexpected staging policy');
   const entry = html.match(/<script\b[^>]*\bsrc="\.\/(assets\/[\w.-]+\.js)"/)?.[1];
   requireSafe(entry, 'Missing local app entry');
   const script = readFileSync(join(root, entry), 'utf8');
-  for (const mark of [origin, key, prefix, 'staging_ios_request_denied', 'staging_ios_fixture_required',
-    'staging_push_disabled', 'staging_browser_disabled', 'deletion-v1', 'Account options', 'Opciones de cuenta',
-    'Your profile was removed.', 'Se eliminó tu perfil.', 'Type DELETE', 'Escribe ELIMINAR']) {
+  for (const mark of [origin, key, authPrefix(signIn), 'staging_ios_request_denied', 'staging_ios_fixture_required',
+    'staging_push_disabled', 'staging_browser_disabled', ...(signIn ? [...Object.values(SIGN_IN_FIXTURES),
+      'staging_today_smoke_unavailable', 'Scripture is unavailable right now.', 'La Escritura no está disponible en este momento.'] :
+      ['deletion-v1', 'Account options', 'Opciones de cuenta', 'Your profile was removed.', 'Se eliminó tu perfil.', 'Type DELETE', 'Escribe ELIMINAR'])]) {
     requireSafe(script.includes(mark), 'Incomplete staging client');
   }
   const hash = createHash('sha256');
@@ -167,7 +248,7 @@ export function inspectWeb(root, key) {
   return hash.digest('hex');
 }
 
-export function inspectApp(app, key) {
+export function inspectApp(app, key, options) {
   requireSafe(app?.endsWith('.app'), 'Expected extracted staging app');
   const config = JSON.parse(readFileSync(join(app, 'capacitor.config.json'), 'utf8'));
   requireSafe(config.appId === 'com.rfgforge.solapath.staging' && config.appName === 'SOLAPATH Staging' &&
@@ -176,26 +257,39 @@ export function inspectApp(app, key) {
   for (const path of files(app)) {
     if (!path.startsWith('public/')) checkBytes(readFileSync(join(app, path)), key);
   }
-  const digest = inspectWeb('dist', key);
+  const digest = inspectWeb('dist', key, options);
   for (const root of ['ios/App/App/public', join(app, 'public')]) {
-    requireSafe(inspectWeb(root, key) === digest, 'Staging assets changed during packaging');
+    requireSafe(inspectWeb(root, key, options) === digest, 'Staging assets changed during packaging');
   }
   return digest;
 }
 
 async function main() {
-  const key = configuration(process.env);
-  const [mode, app] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const options = {signIn: args[0] === '--sign-in-only'};
+  if (options.signIn) args.shift();
+  const key = configuration(process.env, options);
+  const [mode, app] = args;
   if (mode === '--build') {
     await checkKey(key, fetch);
-    await buildWeb(key);
+    await buildWeb(key, 'dist', options);
   } else {
     requireSafe(mode === '--verify', 'Unknown staging command');
-    inspectApp(app, key);
+    inspectApp(app, key, options);
   }
-  console.log('Staging client web SHA-256', inspectWeb('dist', key));
+  console.log('Staging client web SHA-256', inspectWeb('dist', key, options));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(() => { console.error('Staging client verification failed. No upload permitted.'); process.exitCode = 1; });
+  const safeErrors = new Set([
+    'Wrong staging identity', 'Rejecting shared client or server settings', 'Expected a staging publishable key',
+    'Staging Auth must reject the invalid-key control', 'Staging Auth rejected client configuration',
+    'Unexpected staging policy', 'Missing local app entry', 'Incomplete staging client',
+    'Foreign Supabase host', 'Foreign client key', 'Disallowed service, storage prefix or credential',
+    'Unsafe native configuration', 'Staging assets changed during packaging',
+  ]);
+  main().catch(error => {
+    console.error(safeErrors.has(error?.message) ? error.message : 'Staging client verification failed.');
+    process.exitCode = 1;
+  });
 }
