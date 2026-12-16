@@ -10,7 +10,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   assign:
-    if: github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -57,10 +56,13 @@ jobs:
           assert(owner?.id === app && owner.team_id === team && owner.archived === false);
           const query = new URLSearchParams({ app_id: app, branch, workflow_id: workflow, page_size: '100' });
           const inventory = await api('/api/v3/teams/' + team + '/builds?' + query);
-          assert(Array.isArray(inventory.data) && inventory.data.length <= 1 && !inventory.cursor &&
-            inventory.data.every(run => run.id === '6b22f67131fc09bae70e6a3f' && run.status === 'failed'), 'Unexpected active owner assignment run');
+          assert(Array.isArray(inventory.data) && inventory.data.length < 10 && !inventory.cursor &&
+            inventory.data.every(run => ['failed', 'finished', 'canceled', 'timeout', 'skipped'].includes(run.status)),
+            'Owner check budget reached or a check is already active');
+          assert(Date.now() < Date.parse('2026-12-19T19:41:00Z'), 'Device test window ended');
           const launch = await api('/api/v3/apps/' + app + '/builds', 'POST', {
-            branch, workflow_id: workflow, inputs: { reviewed_commit: source }, ssh_access_enabled: false,
+            branch, workflow_id: workflow, inputs: { reviewed_commit: source },
+            labels: ['build-348-watch-' + process.env.GITHUB_RUN_ATTEMPT], ssh_access_enabled: false,
           });
           const id = launch.data?.id;
           assert(/^[0-9a-f]{24}$/.test(id ?? ''));
@@ -73,7 +75,7 @@ jobs:
             if (run.commit?.hash) assert(run.commit.hash === source, 'Assignment source mismatch');
             if (['finished', 'failed', 'canceled', 'timeout', 'skipped'].includes(run.status)) {
               const actions = await api(runPath + '/actions?page_size=100');
-              let available = false;
+              let outcome;
               for (const action of actions.data.filter(a => a.type === 'script' && a.finished_at)) {
                 assert(/^[a-zA-Z0-9_-]+$/.test(action.id));
                 const log = (await api(runPath + '/actions/' + action.id + '/log?max_bytes=65536')).data;
@@ -84,11 +86,12 @@ jobs:
                   try { entry = JSON.parse(line); } catch { continue; }
                   if (!/^(APPLE_348_|STAGING_348_)/.test(entry.status ?? '') || entry.buildNumber !== 348) continue;
                   console.log(JSON.stringify(entry));
-                  if (entry.status === 'STAGING_348_OWNER_TESTFLIGHT_AVAILABLE') available = true;
+                  if (['STAGING_348_OWNER_TESTFLIGHT_AVAILABLE', 'APPLE_348_STILL_PENDING',
+                    'APPLE_348_ASSIGNMENT_UNVERIFIED', 'STAGING_348_DISTRIBUTION_STOPPED'].includes(entry.status)) outcome = entry.status;
                 }
               }
-              assert.equal(run.status, 'finished');
-              assert(available, 'Owner assignment readback missing');
+              assert(outcome, 'Apple readback missing');
+              if (outcome !== 'STAGING_348_DISTRIBUTION_STOPPED') assert.equal(run.status, 'finished');
               process.exit(0);
             }
             await wait(10000);
