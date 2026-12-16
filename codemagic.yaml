@@ -1024,3 +1024,26 @@ workflows:
           node tests/sermon-normal-app-delivery/owner.mjs upload verified-staging-ios/SOLAPATH-Staging.ipa
     artifacts:
       - out/normal-app-delivery/*.json
+
+  solapath-staging-checkout-350-owner-assign:
+    name: SOLAPATH Staging Build 350 owner assignment
+    instance_type: mac_mini_m2
+    max_build_duration: 6
+    inputs:
+      reviewed_commit:
+        type: string
+        description: Exact commit for this Staging assignment
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      node: "24"
+      vars:
+        EXPIRY_DISTRIBUTION_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Verify and assign already uploaded Build 350 to its existing owner group
+        script: |
+          set -eu
+          set +x
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          node --check tests/sermon-normal-app-delivery/distribute-family-checkout.mjs
+          node tests/sermon-normal-app-delivery/distribute-family-checkout.mjs
