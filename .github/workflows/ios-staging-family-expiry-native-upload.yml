@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: solapath-staging-family-expiry-348-upload
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   upload:
     runs-on: ubuntu-24.04
