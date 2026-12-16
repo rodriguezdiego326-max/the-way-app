@@ -68,7 +68,7 @@ async function renderedScreen() {
       b.onResolve({filter:/^react(?:\/|$)/},args=>({path:pathToFileURL(require.resolve(args.path)).href,external:true}));
       b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>{
         if (imports[args.path]) return {path:args.path,namespace:'staging-e2e'};
-        if (args.path.startsWith('@/')) return b.resolve(resolve('src',args.path.slice(2)),{kind:args.kind});
+        if (args.path.startsWith('@/')) return {path:resolve('src',args.path.slice(2)+'.ts')};
       });
       b.onLoad({filter:/.*/,namespace:'staging-e2e'},args=>({contents:imports[args.path],loader:'js'}));
     }}],
