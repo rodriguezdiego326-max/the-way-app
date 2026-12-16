@@ -9,7 +9,7 @@ const app = '6a873baf8b77c8db0eea5054';
 const team = '6a873b6283f29eaf6ae84119';
 const repository = 'rodriguezdiego326-max/the-way-app';
 const workflow = 'solapath-normal-recovery-owner';
-const control = 'codex/a17-normal-app-recovery-control';
+const control = 'codex/ios-insights-device-upload';
 const directory = 'out/normal-app-control';
 const buildId = /^[0-9a-f]{24}$/;
 const terminal = new Set(['finished', 'failed', 'canceled', 'timeout', 'skipped']);
@@ -28,13 +28,11 @@ export function checkReceipts(signed, delivery, source) {
     signed.signedInternalOnly === true && signed.signedResourcesMatchUnsigned === true && signed.physicalQualified === false &&
     signed.providerCalls === 0 && signed.releaseReady === false &&
     [signed.ipaSha256, signed.signedExecutableSha256, signed.simulatorReceiptSha256].every(v => /^[0-9a-f]{64}$/.test(v)), 'wrong_signing_receipt');
-  require(delivery?.status === 'NORMAL_RECOVERY_OWNER_TESTFLIGHT_AVAILABLE' && delivery.sourceCommit === source &&
+  require(delivery?.status === 'INSIGHTS_INTERNAL_UPLOAD_ACCEPTED' && delivery.sourceCommit === source &&
     delivery.buildNumber === BUILD && delivery.version === signed.version && delivery.ipaSha256 === signed.ipaSha256 &&
-    delivery.priorBuildId === PRIOR && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(delivery.buildId) &&
-    delivery.buildId !== PRIOR && delivery.processingState === 'VALID' && delivery.buildAudienceType === 'INTERNAL_ONLY' &&
-    delivery.internalBuildState === 'IN_BETA_TESTING' && delivery.individualTesters === 0 && delivery.uploads === 1 &&
-    delivery.assignments === 1 && delivery.providerCalls === 0 && delivery.physicalQualified === false && delivery.releaseReady === false,
-  'wrong_delivery_receipt');
+    delivery.priorBuildId === PRIOR && delivery.bundleId === BUNDLE &&
+    delivery.uploads === 1 && delivery.assignments === 0 &&
+    delivery.processingVerified === false && delivery.physicalQualified === false, 'wrong_upload_receipt');
   assert.deepEqual(delivery.audience, { appId: appleApp, bundleId: BUNDLE, groupId: GROUP, testerIdSha256: OWNER_HASH,
     testerCount: 1, internalOnly: true, automaticDistribution: false });
   return { signed, delivery };
@@ -53,7 +51,7 @@ function createAPI(source) {
   const token = process.env.CODEMAGIC_API_TOKEN;
   require(typeof token === 'string' && token.length > 8 && !/[\r\n]/.test(token), 'missing_token');
   const payload = { branch: BRANCH, workflow_id: workflow, inputs: { reviewed_commit: source },
-    labels: ['normal-app-recovery-342'], ssh_access_enabled: false };
+    labels: ['insights-343'], ssh_access_enabled: false };
   return async (method, path) => {
     const allowed = method === 'GET' && (path === `/api/v3/apps/${app}` || path === inventory ||
       /^\/api\/v3\/builds\/[a-f0-9]{24}(?:\/actions\?page_size=100|\/actions\/[a-zA-Z0-9_-]+\/log\?max_bytes=65536)?$/.test(path));
@@ -83,13 +81,13 @@ async function terminalEvidence(api, id, source) {
       if (!line.startsWith('{')) continue;
       let item;
       try { item = JSON.parse(line); } catch { continue; }
-      if (!['NORMAL_RECOVERY_SIGNED_INTERNAL_ONLY', 'NORMAL_RECOVERY_OWNER_TESTFLIGHT_AVAILABLE'].includes(item.status)) continue;
+      if (!['NORMAL_RECOVERY_SIGNED_INTERNAL_ONLY', 'INSIGHTS_INTERNAL_UPLOAD_ACCEPTED'].includes(item.status)) continue;
       if (receipts.has(item.status)) assert.deepEqual(receipts.get(item.status), item);
       receipts.set(item.status, item);
     }
   }
   if (receipts.size !== 2) return null;
-  return checkReceipts(receipts.get('NORMAL_RECOVERY_SIGNED_INTERNAL_ONLY'), receipts.get('NORMAL_RECOVERY_OWNER_TESTFLIGHT_AVAILABLE'), source);
+  return checkReceipts(receipts.get('NORMAL_RECOVERY_SIGNED_INTERNAL_ONLY'), receipts.get('INSIGHTS_INTERNAL_UPLOAD_ACCEPTED'), source);
 }
 
 async function main() {
@@ -98,6 +96,11 @@ async function main() {
     env.GITHUB_REF === `refs/heads/${control}` && env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_RUN_ATTEMPT === '1', 'wrong_controller_context');
   const source = readFileSync('tests/sermon-normal-app-delivery/reviewed-signing-commit.txt', 'utf8').trim();
   require(/^[0-9a-f]{40}$/.test(source), 'invalid_reviewed_source');
+  const pin = JSON.parse(readFileSync('tests/sermon-normal-app-delivery/native-qualification.json', 'utf8'));
+  const proof = JSON.parse(readFileSync(`${directory}/qualification.json`, 'utf8'));
+  require(proof.status === 'EXACT_UNSIGNED_NORMAL_RECOVERY_VERIFIED' && proof.sourceCommit === pin.sourceCommit &&
+    proof.runId === pin.runId && proof.artifactZipSha256 === pin.artifactZipSha256 &&
+    proof.simulatorReceiptSha256 === pin.simulatorReceiptSha256, 'missing_exact_qualification');
   const api = createAPI(source);
   const ownerApp = (await api('GET', `/api/v3/apps/${app}`)).data;
   require(ownerApp?.id === app && ownerApp.team_id === team && ownerApp.archived === false &&

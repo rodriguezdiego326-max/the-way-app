@@ -1,5 +1,9 @@
 {
-  "runId": 49610368196,
-  "jobId": 152777699751,
-  "sourceCommit": "bb4c0ab72f42129a94c48c564a7206ec4181f566"
+  "runId": 49678508435,
+  "jobId": 153021205109,
+  "artifactId": 16944788578,
+  "sourceCommit": "d83d3bc3c47a306755b281774d2d774816c24837",
+  "workflowCommit": "d83d3bc3c47a306755b281774d2d774816c24837",
+  "artifactZipSha256": "ab843bbb6851a32102ec5ddbb3874f8c90ee90b709c56dae397d4a63ab075b76",
+  "simulatorReceiptSha256": "a04e3e1837fa5f8d19bca181b82313f1fc6ef3f128e3d9c997893770cd548abb"
 }
