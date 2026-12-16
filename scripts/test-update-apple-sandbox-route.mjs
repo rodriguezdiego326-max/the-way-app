@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {appId, previousSandbox, stagingSandbox, updateSandboxRoute} from './update-apple-sandbox-route.mjs';
+import {appId, appleErrorMetadata, previousSandbox, stagingSandbox, updateSandboxRoute} from './update-apple-sandbox-route.mjs';
 
 const app = (sandbox = previousSandbox, attributes = {}, id = appId) => ({data: {
   id, type: 'apps', attributes: {
@@ -18,7 +18,9 @@ test('patches only the reviewed sandbox URL and verifies the Apple readback', as
   });
   assert.deepEqual(calls, [
     {method: 'GET', body: undefined},
-    {method: 'PATCH', body: {data: {id: appId, type: 'apps', attributes: {subscriptionStatusUrlForSandbox: stagingSandbox}}}},
+    {method: 'PATCH', body: {data: {id: appId, type: 'apps', attributes: {
+      subscriptionStatusUrlForSandbox: stagingSandbox, subscriptionStatusUrlVersionForSandbox: 'V2',
+    }}}},
     {method: 'GET', body: undefined},
   ]);
   assert.deepEqual(result, {changed: true, confirmed: true});
@@ -63,4 +65,14 @@ test('checks an uncertain write once and fails on unexpected production drift', 
     if (method === 'PATCH') return null;
     return calls === 1 ? app() : app(stagingSandbox, {subscriptionStatusUrl: null});
   }), /production_setting_changed_during_readback/);
+});
+
+test('only logs a bounded Apple error code and the relevant sandbox field', () => {
+  const appleCode = 'ENTITY_ERROR.ATTRIBUTE.REQUIRED';
+  const applePointer = '/data/attributes/subscriptionStatusUrlVersionForSandbox';
+  assert.deepEqual(appleErrorMetadata({errors: [{
+    code: appleCode, source: {pointer: applePointer}, detail: 'Private error text',
+  }]}), {appleCode, applePointer});
+  assert.deepEqual(appleErrorMetadata({errors: [{code: 'unknown', source: {pointer: '/data/private'}}]}), {});
+  assert.deepEqual(appleErrorMetadata(null), {});
 });
