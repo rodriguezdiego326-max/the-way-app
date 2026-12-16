@@ -30,7 +30,7 @@ jobs:
           import { setTimeout as wait } from 'node:timers/promises';
           const branch = 'codex/ios-staging-family-expiry';
           const workflow = 'solapath-ios-staging-signin';
-          const source = '3e7e0e5bb709189eb66fe17faae0abff641bb9c1';
+          const source = '7ce93e656e4a30d66f745daf0eb982c20a72b921';
           const app = '6a873baf8b77c8db0eea5054';
           const team = '6a873b6283f29eaf6ae84119';
           const previous = '6b22ec3331fc09bae70e655e';
@@ -59,8 +59,9 @@ jobs:
           assert(owner?.id === app && owner.team_id === team && owner.archived === false);
           const query = new URLSearchParams({ app_id: app, branch, workflow_id: workflow, page_size: '100' });
           const inventory = await api('/api/v3/teams/' + team + '/builds?' + query);
-          assert(Array.isArray(inventory.data) && inventory.data.length === 1 && !inventory.cursor &&
-            inventory.data[0].id === previous && inventory.data[0].status === 'finished', 'Unexpected native build inventory');
+          assert(Array.isArray(inventory.data) && inventory.data.length === 2 && !inventory.cursor &&
+            inventory.data.some(run => run.id === previous && run.status === 'finished') &&
+            inventory.data.some(run => run.id === '6b23036931fc09bae70e70be' && run.status === 'failed'), 'Unexpected native build inventory');
           const launch = await api('/api/v3/apps/' + app + '/builds', 'POST', {
             branch, workflow_id: workflow, inputs: { reviewed_commit: source }, ssh_access_enabled: false,
             labels: ['solapath-staging-349-owner'],
