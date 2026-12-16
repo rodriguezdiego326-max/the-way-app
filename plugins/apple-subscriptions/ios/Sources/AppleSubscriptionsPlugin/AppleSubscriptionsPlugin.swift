@@ -201,7 +201,9 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard case .verified(let transaction) = result else { throw Failure("unverified_transaction") }
                     guard #available(iOS 16.0, *), transaction.environment == .sandbox else { throw Failure("sandbox_required") }
                     guard transaction.appAccountToken == token, transaction.productID == id else { throw Failure("account_mismatch") }
-                    call.resolve(["status": "purchased", "signedTransaction": result.jwsRepresentation])
+                    var proof = sandboxProof(transaction, signedTransaction: result.jwsRepresentation)
+                    proof["status"] = "purchased"
+                    call.resolve(proof)
                     // Finish only after the server verifies this account and acknowledges the sample.
                 case .userCancelled: call.resolve(["status": "cancelled"])
                 case .pending: call.resolve(["status": "pending"])
@@ -210,38 +212,58 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
             } catch { reject(call, error, stage: stage) }
         }
     }
-    private func transactionSamples() async throws -> [String] {
+    private func sandboxProof(_ transaction: Transaction, signedTransaction: String) -> [String: String] {
+        ["transactionId": String(transaction.id), "productId": transaction.productID,
+         "signedTransaction": signedTransaction]
+    }
+    private func transactionSamples(accountToken: UUID) async throws -> [[String: String]] {
         guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
-        var samples: [UInt64: String] = [:]
+        var samples: [UInt64: [String: String]] = [:]
         for await result in Transaction.currentEntitlements {
-            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox { samples[tx.id] = result.jwsRepresentation }
+            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
+               tx.appAccountToken == accountToken {
+                samples[tx.id] = sandboxProof(tx, signedTransaction: result.jwsRepresentation)
+            }
         }
         for await result in Transaction.unfinished {
-            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox { samples[tx.id] = result.jwsRepresentation }
+            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
+               tx.appAccountToken == accountToken {
+                samples[tx.id] = sandboxProof(tx, signedTransaction: result.jwsRepresentation)
+            }
         }
         return Array(samples.values)
     }
     @objc func transactions(_ call: CAPPluginCall) {
+        guard let rawToken = call.getString("accountToken"), let accountToken = UUID(uuidString: rawToken) else {
+            call.reject("invalid_account_token"); return
+        }
         Task {
-            do { call.resolve(["transactions": try await transactionSamples()]) }
+            do { call.resolve(["transactions": try await transactionSamples(accountToken: accountToken)]) }
             catch { reject(call, error, stage: "transactions") }
         }
     }
     @objc func restore(_ call: CAPPluginCall) {
+        guard let rawToken = call.getString("accountToken"), let accountToken = UUID(uuidString: rawToken) else {
+            call.reject("invalid_account_token"); return
+        }
         Task { @MainActor in
             do {
                 try await AppStore.sync() // Only from an explicit Restore button.
-                call.resolve(["transactions": try await transactionSamples()])
+                call.resolve(["transactions": try await transactionSamples(accountToken: accountToken)])
             } catch { reject(call, error, stage: "restore") }
         }
     }
     @objc func finish(_ call: CAPPluginCall) {
-        guard let rawID = call.getString("transactionId"), let id = UInt64(rawID) else { call.reject("invalid_transaction"); return }
+        guard let rawID = call.getString("transactionId"), let id = UInt64(rawID),
+              let rawToken = call.getString("accountToken"), let accountToken = UUID(uuidString: rawToken) else {
+            call.reject("invalid_transaction"); return
+        }
         Task {
             do {
                 guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
                 for await result in Transaction.unfinished {
-                    if case .verified(let tx) = result, tx.id == id, productIDs.contains(tx.productID), tx.environment == .sandbox {
+                    if case .verified(let tx) = result, tx.id == id, productIDs.contains(tx.productID),
+                       tx.environment == .sandbox, tx.appAccountToken == accountToken {
                         await tx.finish(); break
                     }
                 }

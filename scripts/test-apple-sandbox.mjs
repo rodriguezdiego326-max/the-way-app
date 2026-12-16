@@ -56,21 +56,41 @@ test('real Apple verifier rejects a forged or unsigned transaction', async () =>
   ]) await assert.rejects(() => verifier.verifyAndDecodeTransaction(token));
 });
 
-async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored', internalEnabled = false } = {}) {
+async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored', internalEnabled = false, acknowledgment = {}, switchDuring = '' } = {}) {
   const counts = { purchase: 0, finish: 0, verify: 0, products: 0, sandbox: 0, transactions: 0, restore: 0 };
   const purchaseArgs = [];
+  const finishArgs = [];
+  const restoreArgs = [];
+  const verifyArgs = [];
+  const proof = { transactionId: sample.transactionId, productId: sample.productId, signedTransaction: 'sample' };
+  let activeAccount = owner;
+  const switchAccount = () => { activeAccount = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; };
   const native = {
     products: async () => { counts.products++; return { products: [{ id: sample.productId, price: '$5.99' }] }; },
     checkSandbox: async () => { counts.sandbox++; if (sandboxError) throw { code: 'apple_sandbox_refresh_unknown:StoreKit.StoreKitError:1' }; return { environment }; },
     internalCheckoutStatus: async () => ({enabled:internalEnabled}),
     transactions: async () => { counts.transactions++; return { transactions: [] }; },
-    restore: async () => { counts.restore++; return { transactions: ['sample'] }; },
-    purchase: async (args) => { purchaseArgs.push(args); counts.purchase++; return { status, signedTransaction: 'sample' }; },
-    finish: async () => { counts.finish++; },
+    restore: async args => { restoreArgs.push(args); counts.restore++; return { transactions: [proof] }; },
+    purchase: async args => {
+      purchaseArgs.push(args);
+      counts.purchase++;
+      if (switchDuring === 'purchase') switchAccount();
+      return { status, ...proof };
+    },
+    finish: async args => { finishArgs.push(args); counts.finish++; },
   };
   const supabase = {
-    auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: owner } } : null } }) },
-    functions: { invoke: async () => { counts.verify++; return verificationError ? { error: new Error('rejected') } : { data: { ...describeVerifiedSample(sample, owner, now), persistence: persistenceOutcome === null ? undefined : { outcome: persistenceOutcome } } }; } },
+    auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: activeAccount }, access_token: 'fixture-owner-token' } : null } }) },
+    functions: { invoke: async (name, options) => {
+      verifyArgs.push([name, options]);
+      counts.verify++;
+      if (switchDuring === 'verification') switchAccount();
+      return verificationError ? { error: new Error('rejected') } : { data: {
+        ...describeVerifiedSample(sample, owner, now),
+        persistence: persistenceOutcome === null ? undefined : { outcome: persistenceOutcome },
+        ...acknowledgment,
+      } };
+    } },
   };
   const key = `__appleTest${Math.random().toString(36).slice(2)}`;
   globalThis[key] = { Capacitor: { getPlatform: () => platform }, registerPlugin: () => native, supabase, getAppAdminRole: async () => role };
@@ -79,7 +99,7 @@ async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = '
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   const module = await import('data:text/javascript;base64,' + Buffer.from(`const { Capacitor, registerPlugin, supabase, getAppAdminRole } = globalThis['${key}'];\n${outputText}`).toString('base64'));
   delete globalThis[key];
-  return { module, counts, purchaseArgs };
+  return { module, counts, purchaseArgs, finishArgs, restoreArgs, verifyArgs };
 }
 test('client blocks non-owner and non-iOS purchase attempts', async () => {
   for (const options of [{ role: 'APP_ADMIN' }, { role: null }, { platform: 'web' }]) {
@@ -101,10 +121,31 @@ test('failed server verification leaves the transaction unfinished for retry', a
   assert.equal(counts.finish, 0);
 });
 test('verified sandbox sample is acknowledged and finished without granting access', async () => {
-  const { module, counts } = await clientHarness();
+  const { module, counts, finishArgs, verifyArgs } = await clientHarness();
   const result = await module.testApplePurchase(sample.productId);
   assert.equal(result.status, 'verified'); assert.equal(result.samples[0].grantsAccess, false);
   assert.equal(counts.finish, 1);
+  assert.deepEqual(verifyArgs, [['apple-subscription-sandbox', {
+    body: { signedTransaction: 'sample' }, headers: { Authorization: 'Bearer fixture-owner-token' },
+  }]]);
+  assert.deepEqual(finishArgs, [{ accountToken: owner, transactionId: sample.transactionId }]);
+});
+test('a durable acknowledgment for a different sandbox transaction or product cannot finish checkout or restore', async () => {
+  for (const acknowledgment of [{ transactionId: '90000001' }, { productId: 'com.rfgforge.solapath.plus.annual' }]) {
+    const { module, finishArgs, restoreArgs } = await clientHarness({ acknowledgment });
+    await assert.rejects(module.testApplePurchase(sample.productId), /verification_failed/);
+    await assert.rejects(module.restoreAppleSamples(true), /verification_failed/);
+    assert.deepEqual(restoreArgs, [{ accountToken: owner }]);
+    assert.deepEqual(finishArgs, []);
+  }
+});
+test('switching accounts leaves the sandbox transaction unfinished before or after verification', async () => {
+  for (const switchDuring of ['purchase', 'verification']) {
+    const { module, counts, finishArgs } = await clientHarness({ switchDuring });
+    await assert.rejects(module.testApplePurchase(sample.productId), /account_changed/);
+    assert.equal(counts.verify, switchDuring === 'verification' ? 1 : 0);
+    assert.deepEqual(finishArgs, []);
+  }
 });
 test('catalog can load independently while Apple app verification fails', async () => {
   const { module, counts } = await clientHarness({ sandboxError: true });

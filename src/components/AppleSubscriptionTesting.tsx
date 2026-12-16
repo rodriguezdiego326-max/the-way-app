@@ -129,6 +129,7 @@ export default function AppleSubscriptionTesting() {
       <p>{s.productId}</p>
       <p>{t('Verified sandbox sample', 'Muestra sandbox verificada')}: {s.state === 'active_sample' ? t('Active at signed snapshot', 'Activa en la muestra firmada') : s.state === 'expired' ? t('Expired', 'Vencida') : s.state === 'revoked' ? t('Revoked', 'Revocada') : t('Replaced by an upgrade', 'Reemplazada por una mejora')}</p>
       <p>{t('Transaction record', 'Registro de transacción')}: {s.persistence.outcome === 'stored' ? t('Saved', 'Guardado') : t('Already saved', 'Ya guardado')}</p>
+      <p>{t('Reference ending in', 'Referencia terminada en')} {s.transactionId.slice(-6)}</p>
       <p>{t('Sample expiration', 'Vencimiento de la muestra')}: {new Date(s.expiresAt).toLocaleString(language === 'es' ? 'es-US' : 'en-US')}</p>
     </div>)}
   </section>;
