@@ -964,7 +964,7 @@ workflows:
             SOLAPATH_STAGING_PROJECT="$SOLAPATH_STAGING_PROJECT" node scripts/build-staging-ios.mjs --sign-in-only --build
           node scripts/verify-scripture-assets.mjs dist/bible
           node_modules/.bin/cap sync ios
-          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 348
+          python3 -B scripts/verify-staging-ios.py --sign-in-only --prepare 349
       - name: Qualify exact unsigned iPhone and Simulator builds
         script: |
           set -euo pipefail
