@@ -59,11 +59,13 @@ export default function TodayScreen({ profile, onStartWalk, onReadInApp, onConti
   const [todayWalk, setTodayWalk] = useState<Walk | null>(null);
   const [loading, setLoading] = useState(true);
   const [walkReason, setWalkReason] = useState<string | null>(null);
-  const [scriptureText, setScriptureText] = useState<string | null>(null);
-  const [scriptureLoading, setScriptureLoading] = useState(false);
-  const [heroVerses, setHeroVerses] = useState<string[] | null>(null);
+  const [scripture, setScripture] = useState<{
+    reference: string;
+    translation: BibleTranslation;
+    text: string | null;
+    preview: string[];
+  } | null>(null);
   const [heroShowsTwo, setHeroShowsTwo] = useState(true);
-  const [heroLoading, setHeroLoading] = useState(false);
   const heroScriptureRef = useRef<HTMLDivElement>(null);
   const [contextText, setContextText] = useState('');
   const [rememberContext, setRememberContext] = useState(false);
@@ -93,6 +95,13 @@ export default function TodayScreen({ profile, onStartWalk, onReadInApp, onConti
   const savedReflectionWalkIdRef = useRef<string | null>(null);
 
   const activeTranslation: BibleTranslation = typeof localStorage !== 'undefined' && localStorage.getItem('solapath_translation') === 'RV1909' ? 'RV1909' : 'WEB';
+  const passageReference = todayWalk?.passage_reference;
+  const currentScripture = scripture?.reference === passageReference && scripture?.translation === activeTranslation
+    ? scripture : null;
+  const scriptureText = currentScripture?.text ?? null;
+  const scriptureLoading = Boolean(passageReference) && currentScripture === null;
+  const heroVerses = currentScripture?.preview;
+  const heroLoading = passageReference ? scriptureLoading : loading;
 
 function localizeReference(ref: string, translation: string): string {
   const verseParts = ref.match(/^(.+?)\s+(\d+):(\d+)(?:[\u2013-](\d+))?/);
@@ -125,31 +134,6 @@ function localizeReference(ref: string, translation: string): string {
   useEffect(() => {
     loadOrCreateTodayWalkRef.current();
   }, [profile?.id]);
-
-  const loadScriptureText = useCallback(async (ref: string) => {
-    setScriptureLoading(true);
-    setScriptureText(null);
-    try {
-      const verseParts = ref.match(/^(.+?)\s+(\d+):(\d+)(?:[–-](\d+))?/);
-      if (verseParts) {
-        const book = verseParts[1];
-        const chapter = parseInt(verseParts[2]);
-        const verseStart = parseInt(verseParts[3]);
-        const verseEnd = verseParts[4] ? parseInt(verseParts[4]) : verseStart;
-        const result = await fetchVerses(book, chapter, verseStart, verseEnd, activeTranslation);
-        setScriptureText(result.verses.map((v) => v.text).join(' '));
-      } else {
-        const chapterParts = ref.match(/^(.+?)\s+(\d+)$/);
-        if (chapterParts) {
-          const book = chapterParts[1];
-          const chapter = parseInt(chapterParts[2]);
-          const chap = await fetchChapter(book, chapter, activeTranslation);
-          setScriptureText(chap.verses.map((v) => v.text).join(' '));
-        }
-      }
-    } catch { /* non-critical */ }
-    setScriptureLoading(false);
-  }, [activeTranslation]);
 
   const loadExistingReflection = useCallback(async (walkId: string, walkPassage: string, expectedLanguage: 'en' | 'es') => {
     // Skip stale fetches that would overwrite a row we just persisted for a
@@ -197,7 +181,6 @@ function localizeReference(ref: string, translation: string): string {
 
   useEffect(() => {
     if (todayWalk?.passage_reference) {
-      loadScriptureText(todayWalk.passage_reference);
       // Reset the stale-load guard when we switch to a walk that isn't the one
       // we just persisted, so normal hydration is allowed again.
       if (savedReflectionWalkIdRef.current && savedReflectionWalkIdRef.current !== todayWalk.id) {
@@ -210,7 +193,7 @@ function localizeReference(ref: string, translation: string): string {
       setReflectionResponse(null);
       setReflectionError(null);
     }
-  }, [todayWalk?.id, todayWalk?.passage_reference, activeTranslation, language, loadScriptureText, loadExistingReflection]);
+  }, [todayWalk?.id, todayWalk?.passage_reference, activeTranslation, language, loadExistingReflection]);
 
   useLayoutEffect(() => {
     const el = heroScriptureRef.current;
@@ -219,42 +202,39 @@ function localizeReference(ref: string, translation: string): string {
   }, [heroVerses, heroShowsTwo]);
 
   useEffect(() => {
-    if (!todayWalk?.passage_reference) return;
-    setHeroLoading(true);
-    setHeroVerses(null);
+    if (!passageReference) return;
+    let active = true;
     setHeroShowsTwo(true);
-    const ref = todayWalk.passage_reference;
-    const verseParts = ref.match(/^(.+?)\s+(\d+):(\d+)(?:[\u2013-](\d+))?/);
+    const saveScripture = (verses: { text: string }[]) => {
+      if (!active) return;
+      const texts = verses.map(({ text }) => text);
+      setScripture({
+        reference: passageReference,
+        translation: activeTranslation,
+        text: texts.join(' ') || null,
+        preview: texts.slice(0, 2).filter(Boolean),
+      });
+    };
+    const verseParts = passageReference.match(/^(.+?)\s+(\d+):(\d+)(?:[–-](\d+))?/);
+    const chapterParts = passageReference.match(/^(.+?)\s+(\d+)$/);
     if (verseParts) {
       const book = verseParts[1];
       const chapter = parseInt(verseParts[2]);
       const verseStart = parseInt(verseParts[3]);
       const verseEnd = verseParts[4] ? parseInt(verseParts[4]) : verseStart;
-      const heroEnd = Math.min(verseStart + 1, verseEnd);
-      fetchVerses(book, chapter, verseStart, heroEnd, activeTranslation)
-        .then(({ verses }) => {
-          const texts = verses.slice(0, 2).map((v) => v.text).filter(Boolean);
-          setHeroVerses(texts.length ? texts : null);
-        })
-        .catch(() => setHeroVerses(null))
-        .finally(() => setHeroLoading(false));
+      fetchVerses(book, chapter, verseStart, verseEnd, activeTranslation)
+        .then(({ verses }) => saveScripture(verses))
+        .catch(() => saveScripture([]));
+    } else if (chapterParts) {
+      const [, book, chapter] = chapterParts;
+      fetchChapter(book, parseInt(chapter), activeTranslation)
+        .then(({ verses }) => saveScripture(verses))
+        .catch(() => saveScripture([]));
     } else {
-      const chapterParts = ref.match(/^(.+?)\s+(\d+)$/);
-      if (chapterParts) {
-        const book = chapterParts[1];
-        const chapter = parseInt(chapterParts[2]);
-        fetchChapter(book, chapter, activeTranslation)
-          .then((chap) => {
-            const texts = chap.verses.slice(0, 2).map((v) => v.text).filter(Boolean);
-            setHeroVerses(texts.length ? texts : null);
-          })
-          .catch(() => setHeroVerses(null))
-          .finally(() => setHeroLoading(false));
-      } else {
-        setHeroLoading(false);
-      }
+      saveScripture([]);
     }
-  }, [todayWalk?.passage_reference, activeTranslation]);
+    return () => { active = false; };
+  }, [passageReference, activeTranslation]);
 
   function localDateKey(d: Date): string {
     const y = d.getFullYear();
@@ -732,9 +712,9 @@ function localizeReference(ref: string, translation: string): string {
         <div className="absolute inset-x-0 bottom-0 h-[260px] bg-gradient-to-t from-ink-950/95 via-ink-950/55 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 flex flex-col px-6 pb-6">
           <div ref={heroScriptureRef} className="max-h-[200px] overflow-hidden">
-            {heroLoading || !heroVerses ? (
-              <p className="max-w-[300px] font-serif text-lg leading-[1.45] text-ivory-300 italic">
-                {copy.loadingScripture}
+            {!heroVerses?.length ? (
+              <p role="status" className="max-w-[300px] font-serif text-lg leading-[1.45] text-ivory-300 italic">
+                {heroLoading ? copy.loadingScripture : copy.scriptureUnavailable}
               </p>
             ) : (
               <blockquote className="font-serif text-[1.15rem] leading-[1.45] text-ivory-50 font-medium italic drop-shadow-[0_1px_3px_rgba(31,27,22,0.5)]">

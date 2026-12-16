@@ -40,6 +40,7 @@
     "tests/subscriptions/billing-export.test.mjs",
     "tests/subscriptions/data-export-billing.test.mjs",
     "scripts/test-release-toolchain.mjs",
+    "tests/subscriptions/today-scripture-preview.test.mjs",
     "scripts/test-customer-apple-release.mjs",
     "scripts/test-membership-status.mjs",
     "scripts/test-membership-ui.mjs",

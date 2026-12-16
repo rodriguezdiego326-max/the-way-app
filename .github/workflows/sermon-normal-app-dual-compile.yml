@@ -5,10 +5,14 @@ on:
       - codex/a17-normal-app-unsigned-qualification
       - codex/ios-release-candidate-qualification
       - codex/ios-release-sdk27
+      - codex/ios-today-scripture-recovery
     paths:
       - '.github/workflows/sermon-normal-app-dual-compile.yml'
       - 'tests/sermon-app-native/**'
       - 'src/hooks/useSermonInsights.ts'
+      - 'src/screens/TodayScreen.tsx'
+      - 'src/lib/todayCopy.ts'
+      - 'tests/subscriptions/today-scripture-preview.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -34,11 +38,11 @@ jobs:
       - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-screen-device/rehearsal.test.mjs
       - run: python3 -B -m unittest discover -s tests/sermon-app-native -p 'test_*.py'
   compile:
-    runs-on: ${{ github.ref_name == 'codex/ios-release-sdk27' && 'xcode-27' || 'macos-15' }}
+    runs-on: ${{ (github.ref_name == 'codex/ios-release-sdk27' || github.ref_name == 'codex/ios-today-scripture-recovery') && 'xcode-27' || 'macos-15' }}
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: ${{ github.ref_name == 'codex/ios-release-sdk27' && '/Applications/Xcode_27.2.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
-      PACKAGE_VERIFICATION_MODE: ${{ github.ref_name == 'codex/ios-release-sdk27' && 'verify-dual-sdk27' || 'verify-dual' }}
+      DEVELOPER_DIR: ${{ (github.ref_name == 'codex/ios-release-sdk27' || github.ref_name == 'codex/ios-today-scripture-recovery') && '/Applications/Xcode_27.2.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
+      PACKAGE_VERIFICATION_MODE: ${{ (github.ref_name == 'codex/ios-release-sdk27' || github.ref_name == 'codex/ios-today-scripture-recovery') && 'verify-dual-sdk27' || 'verify-dual' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -52,10 +56,16 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          if [ "$GITHUB_REF_NAME" = codex/ios-release-sdk27 ]; then
+          if [ "$PACKAGE_VERIFICATION_MODE" = verify-dual-sdk27 ]; then
             /bin/bash tests/sermon-app-native/verify-sdk27-toolchain.sh
-            test "$(git rev-parse HEAD^)" = 082f72b886ff2143a9010ccd6f100e9d08e46609
-            git diff --exit-code HEAD^ HEAD -- src plugins ios capacitor.config.ts package.json package-lock.json supabase
+            if [ "$GITHUB_REF_NAME" = codex/ios-today-scripture-recovery ]; then
+              test "$(git rev-parse HEAD^)" = 44b32070ee882d70632d80d68bb6317d9b387f24
+              git diff --exit-code HEAD^ HEAD -- plugins ios capacitor.config.ts package.json package-lock.json codemagic.yaml supabase
+              test "$(git diff --name-only HEAD^ HEAD -- src)" = "$(printf 'src/lib/todayCopy.ts\nsrc/screens/TodayScreen.tsx')"
+            else
+              test "$(git rev-parse HEAD^)" = 082f72b886ff2143a9010ccd6f100e9d08e46609
+              git diff --exit-code HEAD^ HEAD -- src plugins ios capacitor.config.ts package.json package-lock.json supabase
+            fi
           else
             test "$(xcodebuild -version)" = "$(printf 'Xcode 26.3\nBuild version 17C529')"
             test "$(xcrun --sdk iphoneos --show-sdk-version)" = 26.2
