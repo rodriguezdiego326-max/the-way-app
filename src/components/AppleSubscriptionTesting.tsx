@@ -8,6 +8,7 @@ export default function AppleSubscriptionTesting() {
   const locked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [sandboxVerified, setSandboxVerified] = useState(false);
+  const [verificationPlanId, setVerificationPlanId] = useState<string | null>(null);
   const [internalAvailable, setInternalAvailable] = useState(false);
   const [internalAttempted, setInternalAttempted] = useState(false);
   const [internalConfirmed, setInternalConfirmed] = useState(false);
@@ -49,9 +50,10 @@ export default function AppleSubscriptionTesting() {
     const status = appleTrialStatus(p).eligibility;
     return status === 'eligible' ? t('Apple reports this account is eligible.', 'Apple indica que esta cuenta es elegible.') : status === 'ineligible' ? t('Apple reports this account is not eligible.', 'Apple indica que esta cuenta no es elegible.') : t('Account eligibility is unknown.', 'Se desconoce la elegibilidad de la cuenta.');
   };
-  const run = async (action: () => Promise<void>, loadingPlans = false) => {
+  const run = async (action: () => Promise<void>, options: { loadingPlans?: boolean; verificationPlanId?: string } = {}) => {
     if (locked.current) return;
     locked.current = true; setBusy(true); setError(''); setMessage('');
+    setVerificationPlanId(options.verificationPlanId ?? null);
     try { await action(); }
     catch (err) {
       const failure = err && typeof err === 'object' ? err as { message?: unknown; code?: unknown } : {};
@@ -64,12 +66,18 @@ export default function AppleSubscriptionTesting() {
         : code.includes('ios_16_required') || code.includes('ios_required') ? t('Use an iPhone with iOS 16 or later.', 'Usa un iPhone con iOS 16 o posterior.')
         : code.includes('app_owner_required') ? t('Only the signed-in app owner can run this test.', 'Solo el propietario de la aplicación puede realizar esta prueba.')
         : code.includes('trial_unavailable') ? t('Apple no longer confirms a seven-day trial. Reload the plans or use a fresh sandbox test account.', 'Apple ya no confirma una prueba de siete días. Recarga los planes o usa una nueva cuenta de prueba sandbox.')
-        : loadingPlans ? `${t('Unable to load Apple plans. No purchase was started. Diagnostic:', 'No se pudieron cargar los planes de Apple. No se inició ninguna compra. Diagnóstico:')} ${diagnostic}`
+        : options.loadingPlans ? `${t('Unable to load Apple plans. No purchase was started. Diagnostic:', 'No se pudieron cargar los planes de Apple. No se inició ninguna compra. Diagnóstico:')} ${diagnostic}`
         : code.includes('verification_failed_persistence') ? t('The server did not confirm a durable transaction record. Do not purchase again. Use Refresh purchases to retry safely.', 'El servidor no confirmó un registro duradero de la transacción. No vuelvas a comprar. Usa Actualizar compras para reintentar de forma segura.')
         : code.includes('verification_failed') || code.includes('unverified_transaction') || code.includes('account_mismatch') ? t('A purchase could not be verified. Do not purchase again. Use Refresh purchases to retry verification.', 'No se pudo verificar una compra. No vuelvas a comprar. Usa Actualizar compras para intentar verificarla de nuevo.')
         : `${t('Apple could not complete this action. Diagnostic:', 'Apple no pudo completar esta acción. Diagnóstico:')} ${diagnostic}`);
     } finally { locked.current = false; setBusy(false); }
   };
+  const verifySandbox = (planId?: string) => run(async () => {
+    setSelected(null);
+    setSandboxVerified(false);
+    await verifyAppleTestEnvironment();
+    setSandboxVerified(true);
+  }, { verificationPlanId: planId });
   return <section className="premium-card p-5 space-y-4">
     <h2 className="font-serif text-xl text-ivory-100">{t('Apple subscription testing', 'Pruebas de suscripción de Apple')}</h2>
     <p className="text-sm text-ivory-300">{t('App owner only · Apple Sandbox · No real charges. This checks checkout and signed transactions; it does not change anyone’s access. Your free access remains in place.', 'Solo el propietario · Sandbox de Apple · Sin cargos reales. Verifica compras y transacciones firmadas; no cambia el acceso de nadie. Tu acceso gratuito se mantiene.')}</p>
@@ -82,11 +90,8 @@ export default function AppleSubscriptionTesting() {
         const rows = await loadAppleProducts(); setProducts(rows);
         setInternalAvailable(await internalAppleCheckoutAvailable());
         if (!rows.length) setMessage(t('No products returned by Apple. Check product availability and Paid Apps agreement status in App Store Connect.', 'Apple no devolvió productos. Revisa su disponibilidad y el acuerdo de apps de pago en App Store Connect.'));
-      }, true)}>{t('Load Apple plans', 'Cargar planes de Apple')}</button>
-      <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => {
-        setSelected(null); setSandboxVerified(false);
-        await verifyAppleTestEnvironment(); setSandboxVerified(true);
-      })}>{t('Verify Apple test environment', 'Verificar entorno de prueba de Apple')}</button>
+      }, { loadingPlans: true })}>{t('Load Apple plans', 'Cargar planes de Apple')}</button>
+      <button className="btn-secondary" disabled={busy} onClick={() => void verifySandbox()}>{t('Verify Apple test environment', 'Verificar entorno de prueba de Apple')}</button>
       <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => {
         setSamples([]); const rows = await restoreAppleSamples(false); setSamples(rows);
         setMessage(rows.length ? t('Purchase samples verified.', 'Muestras de compra verificadas.') : t('No verified current or unfinished sandbox purchases found.', 'No se encontraron compras sandbox verificadas actuales ni pendientes.'));
@@ -98,8 +103,8 @@ export default function AppleSubscriptionTesting() {
       <button className="btn-secondary" disabled={busy || !sandboxVerified} onClick={() => void run(manageAppleSubscriptions)}>{t('Manage subscription', 'Administrar suscripción')}</button>
     </div>
     {internalAvailable && <p className="text-sm text-ivory-300">{t('Internal TestFlight diagnostic enabled. This does not verify AppTransaction or grant premium access. Use only the Apple internal TestFlight build.', 'Diagnóstico interno de TestFlight habilitado. No verifica AppTransaction ni concede acceso premium. Usa solo la versión interna de TestFlight de Apple.')}</p>}
-    {busy && <p role="status">{t('Working with Apple…', 'Conectando con Apple…')}</p>}
-    {error && <p role="alert" className="text-error">{error}</p>}
+    {busy && !verificationPlanId && <p role="status">{t('Working with Apple…', 'Conectando con Apple…')}</p>}
+    {error && !verificationPlanId && <p role="alert" className="text-error">{error}</p>}
     {message && <p role="status" className="text-ivory-200">{message}</p>}
     {products.map(p => <div key={p.id} className="rounded-xl border border-ink-600 p-4 space-y-2">
       <h3 className="text-ivory-100">{title(p)} — {p.price} {interval(p)}</h3>
@@ -107,7 +112,15 @@ export default function AppleSubscriptionTesting() {
       <p className="text-xs text-ivory-300">{t('Offer:', 'Oferta:')} {offerText(p)}</p>
       {p.introOfferIsFreeTrial === true && <p className="text-xs text-ivory-300">{durationText(p)}</p>}
       <p className="text-xs text-ivory-300">{t('Eligibility:', 'Elegibilidad:')} {eligibilityText(p)}</p>
-      {!sandboxVerified && <p className="text-sm text-ivory-300">{t('Verify Apple test environment above to enable purchase review.', 'Verifica el entorno de prueba de Apple arriba para habilitar la revisión de compra.')}</p>}
+      {verificationPlanId === p.id && <>
+        {busy && <p role="status">{t('Verifying Apple sandbox…', 'Verificando el entorno de pruebas de Apple…')}</p>}
+        {error && <p role="alert" className="text-error">{error}</p>}
+        {sandboxVerified && <p role="status">{t('Apple sandbox verified.', 'Sandbox de Apple verificado.')}</p>}
+      </>}
+      {!sandboxVerified && <div className="space-y-2">
+        <p className="text-sm text-ivory-300">{t('Verify Apple sandbox to enable purchase review.', 'Verifica el sandbox de Apple para habilitar la revisión de compra.')}</p>
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => void verifySandbox(p.id)}>{t('Verify Apple test environment', 'Verificar entorno de prueba de Apple')}</button>
+      </div>}
       <button className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed" disabled={busy || !sandboxVerified || !hasWeekTrial(p)} onClick={() => setSelected({ product: p, mode: 'trial' })}>{t('Review trial test', 'Revisar prueba')}</button>
       <button className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed" disabled={busy || !sandboxVerified} onClick={() => setSelected({ product: p, mode: 'standard' })}>{t('Review standard sandbox purchase', 'Revisar compra estándar sandbox')}</button>
       {internalAvailable && p.id === 'com.rfgforge.solapath.plus.monthly' && <button className="btn-secondary" disabled={busy || internalAttempted} onClick={() => { setInternalConfirmed(false); setSelected({ product: p, mode: 'internal_diagnostic' }); }}>{t('Review internal TestFlight checkout diagnostic', 'Revisar diagnóstico de compra interna de TestFlight')}</button>}
