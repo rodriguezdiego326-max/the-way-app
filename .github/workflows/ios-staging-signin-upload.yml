@@ -1,0 +1,40 @@
+name: SOLAPATH Staging sign-in upload
+on:
+  push:
+    branches: [codex/ios-staging-signin-upload]
+    paths:
+      - '.github/workflows/ios-staging-signin-upload.yml'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: solapath-staging-signin-344-upload
+  cancel-in-progress: false
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Read the successful qualification of the exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out/staging-signin-control
+          gh api repos/rodriguezdiego326-max/the-way-app/actions/runs/49699269123 > out/staging-signin-control/qualification.json
+      - name: Launch and verify at most one internal upload
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/sermon-normal-app-delivery/staging-signin-controller.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: staging-signin-upload-${{ github.run_id }}
+          path: out/staging-signin-control/*.json
+          if-no-files-found: error
+          retention-days: 7
