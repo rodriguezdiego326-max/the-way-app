@@ -7,7 +7,8 @@ import ts from 'typescript';
 import { ACTOR, FIXTURES, ORIGIN, STAGING_OPENAI_SECRET, TITLE, stagingBundle } from './hosted/staging-insights-bundle.mjs';
 
 const source = readFileSync('supabase/functions/generate-sermon-insights/index.ts', 'utf8');
-const sql = readFileSync(new URL('./hosted/staging-insights-guard.sql', import.meta.url), 'utf8');
+const originalSql = readFileSync(new URL('./hosted/staging-insights-guard.sql', import.meta.url), 'utf8');
+const replacementSql = readFileSync(new URL('./hosted/staging-insights-replacement-guard.sql', import.meta.url), 'utf8');
 
 test('staging SQL reserves one attempt per language and rejects ordinary users and expiry', async () => {
   const db = new PGlite();
@@ -20,9 +21,12 @@ test('staging SQL reserves one attempt per language and rejects ordinary users a
       create table auth.users (id uuid, email text);
       insert into auth.users values ('${ACTOR}', 'solapath-qualification-v2-a17-a@example.invalid');
     `);
-    await db.exec(sql);
+    await db.exec(originalSql);
+    await assert.rejects(db.exec(replacementSql), /Original staging window must be closed/);
+    await db.exec("update insights_staging_guard.sample_slots set closes_at=now()-interval '1 second'");
+    await db.exec(replacementSql);
     const claim = async language => (await db.query(
-      'select public.claim_staging_insights_sample($1) as claimed', [language],
+      'select public.claim_staging_insights_replacement_sample($1) as claimed', [language],
     )).rows[0].claimed;
     for (const role of ['anon', 'authenticated']) {
       await db.exec('set role ' + role);
@@ -30,11 +34,16 @@ test('staging SQL reserves one attempt per language and rejects ordinary users a
       await db.exec('reset role');
     }
     await db.exec('set role service_role');
+    assert.equal(await claim('English'), false);
+    await db.exec('reset role');
+    await db.exec("update insights_staging_guard.replacement_sample_slots set closes_at=now()+interval '10 minutes'");
+    await db.exec('set role service_role');
     assert.equal(await claim('English'), true);
+    assert.equal((await db.query("select public.claim_staging_insights_sample('English') as claimed")).rows[0].claimed, false);
     assert.equal(await claim('English'), false);
     assert.equal(await claim('French'), false);
     await db.exec('reset role');
-    await db.exec("update insights_staging_guard.sample_slots set closes_at=now()-interval '1 second' where language='Spanish'");
+    await db.exec("update insights_staging_guard.replacement_sample_slots set closes_at=now()-interval '1 second' where language='Spanish'");
     await db.exec('set role service_role');
     assert.equal(await claim('Spanish'), false);
   } finally {
@@ -70,7 +79,7 @@ test('the exact staging bundle rejects other projects, accounts and inputs and c
       return { createClient: () => ({
         auth: { getUser: async token => token ? { data: { user: { id: token === 'owner' ? ACTOR : 'peer' } } } : { error: true } },
         rpc: async (rpc, { sample_language: language }) => {
-          assert.equal(rpc, 'claim_staging_insights_sample');
+          assert.equal(rpc, 'claim_staging_insights_replacement_sample');
           if (used.has(language)) return { data: false };
           used.add(language);
           return { data: true };

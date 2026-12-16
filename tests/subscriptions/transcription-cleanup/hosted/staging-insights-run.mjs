@@ -17,7 +17,7 @@ const dispatched = new Set();
 function validContext(env) {
   assert.equal(env.GITHUB_ACTIONS, 'true');
   assert.equal(env.GITHUB_REPOSITORY, 'rodriguezdiego326-max/the-way-app');
-  assert.equal(env.GITHUB_REF, 'refs/heads/codex/ios-insights-staging-run');
+  assert.equal(env.GITHUB_REF, 'refs/heads/codex/ios-insights-replacement');
   assert.equal(env.GITHUB_EVENT_NAME, 'push');
   assert.equal(env.GITHUB_RUN_ATTEMPT, '1');
   assert.equal(env.GITHUB_SHA, env.GITHUB_WORKFLOW_SHA);
@@ -81,6 +81,13 @@ async function verify(language, token) {
   assert.ok(insights.modelVersion === 'gpt-6-luna' || /^gpt-6-luna-\d{4}-\d{2}-\d{2}$/.test(insights.modelVersion));
   assert.equal(response.cached, false);
   result.structuredOutput = true;
+  const prose = [insights.summary, ...insights.reflectionQuestions].join(' ').normalize('NFC').toLowerCase();
+  const words = new Set(prose.match(/\p{L}+/gu));
+  const markers = language === 'Spanish'
+    ? ['que', 'una', 'los', 'las', 'del', 'para', 'por', 'cómo', 'qué', 'puedes']
+    : ['the', 'and', 'you', 'your', 'with', 'can', 'how', 'what', 'this', 'that'];
+  result.expectedLanguageMarkers = markers.filter(word => words.has(word)).length >= 4;
+  assert.equal(result.expectedLanguageMarkers, true);
   result.model = 'gpt-6-luna';
 }
 
@@ -102,17 +109,20 @@ try {
   stage = 'generated_input_only';
   assert.equal((await invoke(ownerToken, { ...sample('English'), title: 'Different fixture' })).status, 400);
   report.checks.otherFixtureDenied = true;
-  stage = 'english';
-  await verify('English', ownerToken);
-  stage = 'spanish';
-  await verify('Spanish', ownerToken);
-  report.passed = true;
+  for (const language of ['English', 'Spanish']) {
+    try {
+      await verify(language, ownerToken);
+    } catch {
+      report.results.at(-1).failed = true;
+    }
+  }
+  report.passed = report.results.length === 2 && report.results.every(result => !result.failed);
 } catch {
   report.failedAt = stage;
 } finally {
   const closed = await Promise.allSettled(clients.map(client => client.auth.signOut({ scope: 'local' })));
   report.signedOut = closed.length > 0 && closed.every(r => r.status === 'fulfilled' && !r.value.error);
   report.passed = report.passed && report.signedOut;
-  console.log('SOLAPATH_INSIGHTS_RESULT ' + JSON.stringify(report));
+  console.log('SOLAPATH_INSIGHTS_REPLACEMENT_RESULT ' + JSON.stringify(report));
   if (!report.passed) process.exitCode = 1;
 }

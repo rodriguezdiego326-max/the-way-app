@@ -63,7 +63,7 @@ export function stagingBundle(source) {
     const gate = createClient(STAGING_ORIGIN, serviceRole, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: slot, error: claimError } = await gate.rpc("claim_staging_insights_sample", {
+    const { data: slot, error: claimError } = await gate.rpc("claim_staging_insights_replacement_sample", {
       sample_language: input.responseLanguage,
     });
     if (claimError) return json({ error: "staging_gate_unavailable" }, 503);
