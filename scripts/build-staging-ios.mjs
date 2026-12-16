@@ -157,15 +157,15 @@ export function restrictedFetch(target, send, signInFixtures = null) {
   };
 }
 
-export async function buildWeb(key, outDir = 'dist', {signIn = false} = {}) {
-  const {build} = await import('vite');
+export function stagingWebOptions(key, outDir = 'dist', {signIn = false} = {}) {
   const lock = 'virtual:staging-ios-lock';
   const settings = {
     VITE_SUPABASE_URL: origin, VITE_SUPABASE_ANON_KEY: key,
+    VITE_STAGING_FAMILY_EXPIRY_TEST: signIn ? 'true' : 'false',
     VITE_ENCODER_GATEWAY_ENABLED: 'false', VITE_ENCODER_GATEWAY_URL: '',
     VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: '', VITE_SOLAPATH_INVITE_BASE_URL: 'https://links.invalid',
   };
-  await build({
+  return {
     mode: 'staging-recovery', envDir: false, envPrefix: 'SOLAPATH_UNUSED_', build: {outDir, sourcemap: false},
     define: Object.fromEntries(Object.entries(settings).map(([k, v]) => ['import.meta.env.' + k, JSON.stringify(v)])),
     plugins: [{
@@ -200,7 +200,12 @@ export async function buildWeb(key, outDir = 'dist', {signIn = false} = {}) {
           .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">');
       }},
     }],
-  });
+  };
+}
+
+export async function buildWeb(key, outDir = 'dist', options = {}) {
+  const {build} = await import('vite');
+  await build(stagingWebOptions(key, outDir, options));
 }
 
 function files(root, path = '') {
