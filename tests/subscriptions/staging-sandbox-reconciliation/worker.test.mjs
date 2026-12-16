@@ -4,29 +4,24 @@ import {createHash} from 'node:crypto';
 import {makeSandboxReconciliationHandler} from './worker.ts';
 
 const now = Date.parse('2026-01-01T01:01:00Z');
-const signed = {expiryNotification: 'expiry.signed.data', latestTransaction: 'latest.signed.data'};
-const hash = createHash('sha256').update(signed.expiryNotification).digest('hex');
+const signed = {operation: 'commit', latestTransaction: 'latest.signed.data'};
+const hash = createHash('sha256').update('known.expiry.notification').digest('hex');
 const tx = {
   environment: 'Sandbox', bundleId: 'com.rfgforge.solapath', type: 'Auto-Renewable Subscription',
   inAppOwnershipType: 'PURCHASED', originalTransactionId: '123', transactionId: '789',
   productId: 'com.rfgforge.solapath.family.monthly', expiresDate: now - 20000, signedDate: now - 19000,
 };
-const event = {
-  version: '2.0', notificationType: 'EXPIRED', signedDate: now - 19000,
-  notificationUUID: '11111111-2222-4333-8444-555555555555',
-  data: {environment: 'Sandbox', bundleId: tx.bundleId, signedTransactionInfo: 'expired.signed.tx'},
-};
-const run = (deps, body = signed) => {
+const target = {expiryId:'11111111-2222-4333-8444-555555555555', original:'123', transaction:'789', product:tx.productId};
+const run = (deps, body = signed, selector = hash) => {
   const calls = [];
   const handler = makeSandboxReconciliationHandler({
     now: () => now,
-    isAuthorized: async value => { calls.push('authorization'); return value === hash; },
-    verifyNotification: async () => { calls.push('verify_notification'); return event; },
+    lookupTarget: async value => { calls.push('authorization'); return value === hash ? target : null; },
     verifyTransaction: async () => { calls.push('verify_transaction'); return tx; },
     commit: async proof => {
       calls.push('commit');
       assert.deepEqual(proof, {
-        p_hash: hash, p_expiry_id: event.notificationUUID, p_original: '123', p_transaction: '789',
+        p_hash: hash, p_expiry_id: target.expiryId, p_original: '123', p_transaction: '789',
         p_product: tx.productId, p_expires: new Date(tx.expiresDate).toISOString(),
         p_signed: new Date(tx.signedDate).toISOString(),
       });
@@ -35,7 +30,7 @@ const run = (deps, body = signed) => {
     ...deps,
   });
   const request = new Request('http://local.invalid', {
-    method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body),
+    method: 'POST', headers: {'content-type': 'application/json', 'x-solapath-expiry-selector': selector}, body: JSON.stringify(body),
   });
   return {response: handler(request), calls};
 };
@@ -45,11 +40,11 @@ test('exact Sandbox expiry commits the six receipts', async () => {
   const result = await response;
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), {status: 'completed', processed: 6, entitlement: 'expired'});
-  assert.deepEqual(calls, ['authorization', 'verify_notification', 'verify_transaction', 'verify_transaction', 'commit']);
+  assert.deepEqual(calls, ['authorization', 'verify_transaction', 'commit']);
 });
 
 test('unapproved payloads are refused before Apple verification or database writes', async () => {
-  const {response, calls} = run({}, {...signed, expiryNotification: 'other.signed.data'});
+  const {response, calls} = run({}, signed, 'a'.repeat(64));
   assert.equal((await response).status, 401);
   assert.deepEqual(calls, ['authorization']);
 });
@@ -72,4 +67,10 @@ test('a failed worker write is reported as unconfirmed', async () => {
 test('an identical proof may return the already-completed receipt', async () => {
   const {response} = run({commit: async () => ({status: 'already_completed', processed: 6, entitlement: 'expired'})});
   assert.deepEqual(await (await response).json(), {status: 'already_completed', processed: 6, entitlement: 'expired'});
+});
+
+test('the target lookup is authorized and read-only', async () => {
+  const {response, calls} = run({}, {operation:'target'});
+  assert.deepEqual(await (await response).json(), target);
+  assert.deepEqual(calls, ['authorization']);
 });

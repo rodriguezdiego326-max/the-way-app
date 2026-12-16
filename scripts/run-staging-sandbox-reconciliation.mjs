@@ -1,4 +1,4 @@
-// One Sandbox read of notification history and one current-status read.
+// Obtain current Sandbox status from Apple and hand its signed transaction to Staging.
 import {AppStoreServerAPIClient, Environment, SignedDataVerifier} from '@apple/app-store-server-library';
 import {createHash} from 'node:crypto';
 import {appleRootG3} from '../tests/subscriptions/hosted-sandbox/appleRoot.ts';
@@ -22,10 +22,19 @@ async function bounded(task) {
 
 async function main(env) {
   const hash = env.SOLAPATH_EXPIRY_RECEIPT_HASH;
-  const expirySignedAt = Date.parse(env.SOLAPATH_EXPIRY_SIGNED_AT ?? '');
-  requireTrue(/^[a-f0-9]{64}$/.test(hash ?? '') && Number.isSafeInteger(expirySignedAt)
-    && expirySignedAt > Date.now() - 29 * 86400000 && expirySignedAt < Date.now() - 90000,
-  'invalid_receipt_selector');
+  requireTrue(/^[a-f0-9]{64}$/.test(hash ?? ''), 'invalid_receipt_selector');
+  const invoke = async body => {
+    const response = await fetch(worker, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
+      headers: {'Content-Type': 'application/json', 'X-SOLAPATH-Expiry-Selector': hash},
+      body: JSON.stringify(body),
+    });
+    requireTrue(response.ok, 'staging_worker_http_' + response.status);
+    return response.json();
+  };
+  const target = await invoke({operation: 'target'});
+  requireTrue(/^[0-9]{1,30}$/.test(target?.original ?? '') && /^[0-9]{1,30}$/.test(target?.transaction ?? '')
+    && target.product === 'com.rfgforge.solapath.family.monthly', 'unexpected_staging_target');
   const credential = validateConfig(env);
   const environment = Environment.SANDBOX;
   const root = Buffer.from(appleRootG3, 'base64');
@@ -33,38 +42,20 @@ async function main(env) {
   const api = new AppStoreServerAPIClient(credential.privateKey, credential.keyId, credential.issuerId, bundle, environment);
   const verify = new SignedDataVerifier([root], true, environment, bundle, undefined);
 
-  const history = await bounded(api.getNotificationHistory(null, {
-    startDate: expirySignedAt - 90000,
-    endDate: expirySignedAt + 90000,
-    notificationType: 'EXPIRED',
-  }));
-  const matches = (history.notificationHistory ?? []).filter(event =>
-    typeof event.signedPayload === 'string' && sha256(event.signedPayload) === hash);
-  requireTrue(matches.length === 1, 'approved_expiry_not_in_apple_history');
-  const expiryNotification = matches[0].signedPayload;
-  const event = await bounded(verify.verifyAndDecodeNotification(expiryNotification));
-  requireTrue(event.notificationType === 'EXPIRED' && event.data?.bundleId === bundle
-    && event.data?.environment === environment && typeof event.data.signedTransactionInfo === 'string',
-  'unexpected_apple_expiry');
-  const expired = await bounded(verify.verifyAndDecodeTransaction(event.data.signedTransactionInfo));
-  requireTrue(expired.environment === environment && expired.bundleId === bundle
-    && /^[0-9]{1,30}$/.test(expired.originalTransactionId ?? ''), 'unexpected_expired_transaction');
-
-  const current = await bounded(api.getAllSubscriptionStatuses(expired.originalTransactionId));
+  const current = await bounded(api.getAllSubscriptionStatuses(target.original));
   requireTrue(current.bundleId === bundle && current.environment === environment, 'unexpected_apple_status_response');
   const entries = (current.data ?? []).flatMap(group => group.lastTransactions ?? [])
-    .filter(item => item.originalTransactionId === expired.originalTransactionId);
+    .filter(item => item.originalTransactionId === target.original);
   requireTrue(entries.length === 1 && entries[0].status === 2
     && typeof entries[0].signedTransactionInfo === 'string', 'apple_status_not_expired');
+  const transaction = await bounded(verify.verifyAndDecodeTransaction(entries[0].signedTransactionInfo));
+  requireTrue(transaction.environment === environment && transaction.bundleId === bundle
+    && transaction.originalTransactionId === target.original && transaction.transactionId === target.transaction
+    && transaction.productId === target.product && Number.isSafeInteger(transaction.expiresDate)
+    && transaction.expiresDate <= Date.now(), 'unexpected_apple_transaction');
   console.log(JSON.stringify({status: 'APPLE_SANDBOX_EXPIRED_VERIFIED', appleStatus: 2}));
 
-  const response = await fetch(worker, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({expiryNotification, latestTransaction: entries[0].signedTransactionInfo}),
-  });
-  requireTrue(response.ok, 'staging_worker_http_' + response.status);
-  const result = await response.json();
+  const result = await invoke({operation: 'commit', latestTransaction: entries[0].signedTransactionInfo});
   requireTrue(['completed', 'already_completed'].includes(result?.status)
     && result.processed === 6 && result.entitlement === 'expired', 'unexpected_staging_receipt');
   console.log(JSON.stringify({
@@ -73,7 +64,7 @@ async function main(env) {
 }
 
 main(process.env).catch(error => {
-  const safe = /^(invalid_receipt_selector|invalid_credential_configuration|invalid_apple_root|apple_timeout|approved_expiry_not_in_apple_history|unexpected_apple_expiry|unexpected_expired_transaction|unexpected_apple_status_response|apple_status_not_expired|staging_worker_http_[1-5][0-9]{2}|unexpected_staging_receipt)$/.test(error?.message ?? '');
+  const safe = /^(invalid_receipt_selector|invalid_credential_configuration|invalid_apple_root|apple_timeout|unexpected_staging_target|unexpected_apple_transaction|unexpected_apple_status_response|apple_status_not_expired|staging_worker_http_[1-5][0-9]{2}|unexpected_staging_receipt)$/.test(error?.message ?? '');
   const httpStatus = error?.httpStatusCode;
   console.error(JSON.stringify({
     status: 'SANDBOX_RECONCILIATION_STOPPED',

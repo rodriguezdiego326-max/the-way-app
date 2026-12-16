@@ -1,17 +1,13 @@
-import {createHash} from 'node:crypto';
-
 type ObjectValue = Record<string, unknown>;
 type Dependencies = {
-  isAuthorized: (hash: string) => Promise<boolean>;
-  verifyNotification: (jws: string) => Promise<unknown>;
+  lookupTarget: (hash: string) => Promise<unknown>;
   verifyTransaction: (jws: string) => Promise<unknown>;
   commit: (proof: ObjectValue) => Promise<unknown>;
   now?: () => number;
 };
 
 const bundleId = 'com.rfgforge.solapath';
-const appId = 6803636196;
-const maxBodyBytes = 140000;
+const maxBodyBytes = 67000;
 const object = (value: unknown): value is ObjectValue =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const jws = (value: unknown): value is string =>
@@ -72,38 +68,32 @@ export function makeSandboxReconciliationHandler(deps: Dependencies) {
 
     let body: unknown;
     try { body = await readBody(req); } catch { return json(400, {status: 'invalid_body'}); }
-    if (!object(body) || !jws(body.expiryNotification) || !jws(body.latestTransaction)) {
+    const hash = req.headers.get('x-solapath-expiry-selector') ?? '';
+    if (!object(body) || !/^[a-f0-9]{64}$/.test(hash)) return json(400, {status: 'invalid_body'});
+    if (body.operation !== 'target' && (body.operation !== 'commit' || !jws(body.latestTransaction))) {
       return json(400, {status: 'invalid_body'});
     }
-    const hash = createHash('sha256').update(body.expiryNotification).digest('hex');
-    try {
-      if (!await deps.isAuthorized(hash)) return json(401, {status: 'unknown_batch'});
-    } catch { return json(503, {status: 'stage_unavailable'}); }
+
+    let target: unknown;
+    try { target = await deps.lookupTarget(hash); }
+    catch { return json(503, {status: 'stage_unavailable'}); }
+    if (!object(target) || !uuid(target.expiryId) || !id(target.original)
+        || !id(target.transaction) || typeof target.product !== 'string') {
+      return json(401, {status: 'unknown_batch'});
+    }
+    if (body.operation === 'target') return json(200, target);
 
     const now = (deps.now ?? Date.now)();
-    let notification: unknown;
-    let embedded: ObjectValue | null;
     let latest: ObjectValue | null;
-    try {
-      notification = await deps.verifyNotification(body.expiryNotification);
-      if (!object(notification) || notification.version !== '2.0' || notification.notificationType !== 'EXPIRED'
-          || !uuid(notification.notificationUUID) || !date(notification.signedDate)
-          || notification.signedDate > now + 60000 || !object(notification.data)
-          || notification.data.environment !== 'Sandbox' || notification.data.bundleId !== bundleId
-          || (notification.data.appAppleId != null && notification.data.appAppleId !== appId)
-          || !jws(notification.data.signedTransactionInfo)) return json(400, {status: 'invalid_apple_proof'});
-      embedded = checkedTransaction(await deps.verifyTransaction(notification.data.signedTransactionInfo), now);
-      latest = checkedTransaction(await deps.verifyTransaction(body.latestTransaction), now);
-    } catch { return json(400, {status: 'invalid_apple_proof'}); }
+    try { latest = checkedTransaction(await deps.verifyTransaction(body.latestTransaction as string), now); }
+    catch { return json(400, {status: 'invalid_apple_proof'}); }
+    if (!latest || latest.originalTransactionId !== target.original || latest.transactionId !== target.transaction
+        || latest.productId !== target.product) return json(409, {status: 'subscription_snapshot_mismatch'});
 
-    if (!embedded || !latest ||
-        !['originalTransactionId', 'transactionId', 'productId', 'expiresDate'].every(k => embedded[k] === latest[k])) {
-      return json(409, {status: 'subscription_snapshot_mismatch'});
-    }
     try {
       const result = await deps.commit({
-        p_hash: hash, p_expiry_id: notification.notificationUUID, p_original: latest.originalTransactionId,
-        p_transaction: latest.transactionId, p_product: latest.productId,
+        p_hash: hash, p_expiry_id: target.expiryId, p_original: target.original,
+        p_transaction: target.transaction, p_product: target.product,
         p_expires: new Date(latest.expiresDate as number).toISOString(),
         p_signed: new Date(latest.signedDate as number).toISOString(),
       });

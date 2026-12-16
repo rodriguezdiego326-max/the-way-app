@@ -26,12 +26,11 @@ if (!certificate.verify(certificate.publicKey) || !certificate.raw.equals(root))
 const apple = new SignedDataVerifier([root], true, Environment.SANDBOX, 'com.rfgforge.solapath', undefined);
 const db = createClient(url, serviceKey, {auth: {persistSession: false, autoRefreshToken: false}});
 Deno.serve(makeSandboxReconciliationHandler({
-  isAuthorized: async hash => {
-    const {data, error} = await db.rpc('billing_sandbox_reconciliation_authorized', {p_hash: hash});
+  lookupTarget: async hash => {
+    const {data, error} = await db.rpc('billing_sandbox_reconciliation_target', {p_hash: hash});
     if (error) throw new Error('authorization_unavailable');
-    return data === true;
+    return data;
   },
-  verifyNotification: jws => apple.verifyAndDecodeNotification(jws),
   verifyTransaction: jws => apple.verifyAndDecodeTransaction(jws),
   commit: async proof => {
     const {data, error} = await db.rpc('billing_commit_sandbox_expiry', proof);
