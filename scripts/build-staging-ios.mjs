@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {STAGING_REF} from './verify-subscription-staging-anonymous.mjs';
 import {STAGING_PUBLISHABLE_KEY} from './run-staging-expired-token-ci.mjs';
 
-export const SIGN_IN_BRANCH = 'codex/ios-staging-family-expiry';
+export const SIGN_IN_BRANCH = 'codex/staging-family-signed-entitlement';
 export const SIGN_IN_FIXTURES = Object.freeze({ 'family-expiry-sandbox@example.invalid': '38bd8279-0a13-462b-9563-45d5c830ea5d' });
 
 export const origin = 'https://' + STAGING_REF + '.supabase.co';
@@ -105,6 +105,7 @@ export function restrictedFetch(target, send, signInFixtures = null) {
         if (signInFixtures && !url.search && [
           '/rest/v1/rpc/get_my_staging_sandbox_membership',
           '/rest/v1/rpc/start_my_staging_family_expiry_test',
+          '/functions/v1/apple-staging-family-checkout',
         ].includes(url.pathname)) allow = true;
         if (url.pathname === '/auth/v1/token') {
           const body = await req.clone().json();
@@ -162,6 +163,7 @@ export function stagingWebOptions(key, outDir = 'dist', {signIn = false} = {}) {
   const settings = {
     VITE_SUPABASE_URL: origin, VITE_SUPABASE_ANON_KEY: key,
     VITE_STAGING_FAMILY_EXPIRY_TEST: signIn ? 'true' : 'false',
+    VITE_STAGING_FAMILY_SANDBOX_CHECKOUT: signIn ? 'true' : 'false',
     VITE_ENCODER_GATEWAY_ENABLED: 'false', VITE_ENCODER_GATEWAY_URL: '',
     VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: '', VITE_SOLAPATH_INVITE_BASE_URL: 'https://links.invalid',
   };
