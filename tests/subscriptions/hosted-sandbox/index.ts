@@ -8,10 +8,11 @@ import { appleRootG3 } from './appleRoot.ts';
 import { makeSandboxTestReceiver } from './receiver.ts';
 import { X509Certificate } from './crypto-compat.ts';
 import { instrumentVerifier } from './verifier-diagnostics.ts';
+import { makeLifecycleForwarder } from './forward-lifecycle.ts';
 
 const url=Deno.env.get('SUPABASE_URL');
 const serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-if(!url||!serviceKey) throw new Error('missing_server_configuration');
+if(url!=='https://tmdozaxdvammarxsxjai.supabase.co'||!serviceKey) throw new Error('missing_sandbox_receiver_configuration');
 const root=Buffer.from(appleRootG3,'base64');
 if(createHash('sha256').update(root).digest('hex')!=='63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179') throw new Error('invalid_trust_root');
 const certificate=new X509Certificate(root);
@@ -23,6 +24,7 @@ Deno.serve(makeSandboxTestReceiver({
  now:Date.now,
  log:event=>console.info(JSON.stringify(event)),
  verify:async jws=>await verifier.verifyAndDecodeNotification(jws) as unknown as Record<string,unknown>,
+ forwardLifecycle:makeLifecycleForwarder(async jws=>await verifier.verifyAndDecodeTransaction(jws) as unknown as Record<string,unknown>),
  record:async receipt=>{
   const {data,error}=await db.rpc('record_apple_sandbox_test_receipt',{p_id:receipt.notificationId,p_hash:receipt.payloadHash,p_signed:receipt.signedAt});
   if(error)return 'unknown';
