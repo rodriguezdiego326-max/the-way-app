@@ -46,13 +46,14 @@ class VerificationBoundaryTests(unittest.TestCase):
     def write_config(self):
         (self.app / 'capacitor.config.json').write_text(json.dumps(self.config))
 
-    def run_verifier(self, source='synthetic-source', changed='', device=None):
+    def run_verifier(self, source='synthetic-source', changed='', device=None, sdk27=False):
+        xcode = 'Xcode 27.2\nBuild version 27B52' if sdk27 else 'Xcode 26.3\nBuild version 17C529'
         def git(*args):
             return changed if args[0] == 'diff' else source
         def command(args, **kwargs):
-            return 'arm64\n' if args[:3] == ['xcrun', 'lipo', '-archs'] else 'Xcode 26.3\nBuild version 17C529\n'
+            return 'arm64\n' if args[:3] == ['xcrun', 'lipo', '-archs'] else xcode + '\n'
         argv = ['verify.py', 'verify', str(self.app)] if device is None else [
-            'verify.py', 'verify-dual', str(self.app), str(device)]
+            'verify.py', 'verify-dual-sdk27' if sdk27 else 'verify-dual', str(self.app), str(device)]
         with patch.object(verifier, 'git', side_effect=git), \
              patch.object(verifier.subprocess, 'check_output', side_effect=command), \
              patch.object(verifier.sys, 'argv', argv), \
@@ -114,8 +115,8 @@ class VerificationBoundaryTests(unittest.TestCase):
         self.write_config()
         self.assert_rejected('native plugins missing')
 
-    def make_dual_packages(self):
-        self.info.update(DTPlatformName='iphonesimulator', DTSDKName='iphonesimulator26.2')
+    def make_dual_packages(self, sdk='26.2'):
+        self.info.update(DTPlatformName='iphonesimulator', DTSDKName='iphonesimulator' + sdk, MinimumOSVersion='15.0')
         self.write_info()
         device = Path('Device.app')
         (device / 'public').mkdir(parents=True)
@@ -123,7 +124,7 @@ class VerificationBoundaryTests(unittest.TestCase):
         (device / 'capacitor.config.json').write_bytes((self.app / 'capacitor.config.json').read_bytes())
         (device / 'App').write_bytes(b'different synthetic executable')
         info = {**self.info, 'CFBundleSupportedPlatforms': ['iPhoneOS'],
-                'DTPlatformName': 'iphoneos', 'DTSDKName': 'iphoneos26.2'}
+                'DTPlatformName': 'iphoneos', 'DTSDKName': 'iphoneos' + sdk}
         (device / 'Info.plist').write_bytes(plistlib.dumps(info))
         return device
 
@@ -134,6 +135,24 @@ class VerificationBoundaryTests(unittest.TestCase):
         self.assertEqual(record['targets']['device']['platform'], 'iPhoneOS')
         self.assertEqual(record['targets']['simulator']['platform'], 'iPhoneSimulator')
         self.assertFalse(record['physicalIPhonePass'])
+
+    def test_sdk27_keeps_ios15_minimum_and_verifies_both_sdks(self):
+        device = self.make_dual_packages('27.2')
+        self.run_verifier(device=device, sdk27=True)
+        record = json.loads((self.output / 'verification.json').read_text())
+        self.assertEqual(record['targets']['device']['sdk'], 'iphoneos27.2')
+        self.assertEqual(record['targets']['simulator']['sdk'], 'iphonesimulator27.2')
+        self.assertFalse(record['appleUpload'])
+
+    def test_sdk27_rejects_legacy_sdk_and_changed_deployment_target(self):
+        legacy = self.make_dual_packages()
+        self.assert_rejected('Unexpected native SDK', device=legacy, sdk27=True)
+        for app, platform in [(self.app, 'iphonesimulator'), (legacy, 'iphoneos')]:
+            path = app / 'Info.plist'
+            info = plistlib.loads(path.read_bytes())
+            info.update(DTSDKName=platform + '27.2', MinimumOSVersion='16.0')
+            path.write_bytes(plistlib.dumps(info))
+        self.assert_rejected('Unexpected minimum iOS target', device=legacy, sdk27=True)
 
     def test_wrong_device_sdk_cannot_publish_partial_success(self):
         device = self.make_dual_packages()

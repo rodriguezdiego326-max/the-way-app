@@ -722,7 +722,7 @@ workflows:
         VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: "rtmps://encoder.solapath.app:46286/live"
         EXPECTED_MARKETING_VERSION: "0.3.1"
       node: "22"
-      xcode: latest
+      xcode: "27.2"
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.rfgforge.solapath
@@ -730,6 +730,8 @@ workflows:
       cache_paths:
         - $HOME/.npm
     scripts:
+      - name: Require the reviewed iOS SDK toolchain
+        script: /bin/bash tests/sermon-app-native/verify-sdk27-toolchain.sh
       - name: Assert release branch and disabled production checkout
         script: |
           set -eu
@@ -823,6 +825,12 @@ workflows:
           test "$SIGNED_BUILD" = "$EXPECTED_BUILD_NUMBER"
           test "$SIGNED_VERSION" = "$EXPECTED_MARKETING_VERSION"
           test "$SIGNED_BUNDLE" = "$BUNDLE_ID"
+          SIGNED_SDK=$(/usr/libexec/PlistBuddy -c "Print :DTSDKName" "$APP/Info.plist")
+          SIGNED_MINIMUM_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist")
+          if [ "$SIGNED_SDK" != iphoneos27.2 ] || [ "$SIGNED_MINIMUM_OS" != 15.0 ]; then
+            echo "Expected signed SDK iphoneos27.2 and minimum iOS 15.0; found $SIGNED_SDK and $SIGNED_MINIMUM_OS."
+            exit 1
+          fi
           node scripts/verify-scripture-assets.mjs "$APP/public/bible"
           DIAGNOSTIC=$(/usr/libexec/PlistBuddy -c 'Print :SolapathInternalCheckoutDiagnostic' "$APP/Info.plist" 2>/dev/null || true)
           PRODUCTION=$(/usr/libexec/PlistBuddy -c 'Print :SolapathProductionCheckout' "$APP/Info.plist" 2>/dev/null || true)
