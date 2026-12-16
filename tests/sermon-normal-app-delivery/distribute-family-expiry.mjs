@@ -9,6 +9,13 @@ const buildList = '/v1/builds?filter[app]=' + APP + '&limit=200';
 const output = (status, extra = {}) => console.log(JSON.stringify({ status, buildNumber: BUILD, ...extra }));
 const assert = (condition, reason) => { if (!condition) throw Error(reason); };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const uploadedBuilds = app + '/buildUploads?' + new URLSearchParams({
+  'filter[cfBundleVersion]': String(BUILD),
+  'filter[cfBundleShortVersionString]': '0.3.1',
+  'filter[platform]': 'IOS',
+  'fields[buildUploads]': 'cfBundleVersion,cfBundleShortVersionString,createdDate,uploadedDate,platform,state,build',
+  limit: '10',
+});
 let buildId;
 let writeAttempted = false;
 
@@ -43,6 +50,26 @@ async function readInventory() {
   return { audience, candidate: candidates[0], assigned };
 }
 
+async function reportUpload() {
+  const uploads = await collection(uploadedBuilds);
+  assert(uploads.every(row => row.type === 'buildUploads' &&
+    row.attributes?.cfBundleVersion === String(BUILD) &&
+    row.attributes?.cfBundleShortVersionString === '0.3.1' &&
+    row.attributes?.platform === 'IOS'), 'wrong_upload_inventory');
+  if (!uploads.length) return { uploadState: 'NOT_LISTED' };
+  assert(uploads.length === 1 && uuid.test(uploads[0].id), 'ambiguous_348_upload');
+  const upload = uploads[0];
+  const state = upload.attributes.state;
+  const uploadState = typeof state === 'string' ? state : state?.state;
+  assert(['AWAITING_UPLOAD', 'PROCESSING', 'FAILED', 'COMPLETE'].includes(uploadState), 'unknown_upload_state');
+  const codes = details => Array.isArray(details) ? details.map(detail => detail.code)
+    .filter(code => typeof code === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(code)) : [];
+  return {
+    uploadId: upload.id, uploadState, uploadedDate: upload.attributes.uploadedDate,
+    errors: codes(state?.errors), warnings: codes(state?.warnings),
+  };
+}
+
 async function verifyCandidate(candidate) {
   assert(candidate?.type === 'builds' && uuid.test(candidate.id) && candidate.id !== PRIOR, 'unexpected_348_id');
   assert(candidate.attributes.buildAudienceType === 'INTERNAL_ONLY' && candidate.attributes.expired === false, 'unexpected_348_scope');
@@ -62,9 +89,20 @@ async function main() {
   assert(process.env.CM_BRANCH === 'codex/ios-staging-family-expiry-distribution' && process.env.CM_COMMIT === process.env.EXPIRY_DISTRIBUTION_COMMIT, 'wrong_ci_source');
   const deadline = Date.now() + 185000;
   let lastStatus;
+  let upload;
   do {
     const { audience, candidate, assigned } = await readInventory();
     const processingState = candidate?.attributes?.processingState || 'NOT_LISTED';
+    if (!upload || processingState !== lastStatus || Date.now() + 12000 >= deadline) {
+      try {
+        upload = await reportUpload();
+        output('APPLE_348_UPLOAD_STATUS', upload);
+      } catch (error) {
+        if (!/^apple_http_\d+$/.test(error.message)) throw error;
+        output('APPLE_348_UPLOAD_STATUS_UNAVAILABLE', { reason: error.message });
+      }
+      assert(upload?.uploadState !== 'FAILED', 'apple_confirmed_upload_failed');
+    }
     assert(!['FAILED', 'INVALID'].includes(processingState), 'apple_348_' + processingState.toLowerCase());
     if (processingState !== lastStatus) {
       output('APPLE_348_STATUS', { processingState });
@@ -87,7 +125,7 @@ async function main() {
         }
       }
     }
-    await wait(10000);
+    await wait(11000);
   } while (Date.now() < deadline);
   output(writeAttempted ? 'APPLE_348_ASSIGNMENT_UNVERIFIED' : 'APPLE_348_STILL_PENDING', { processingState: lastStatus, buildId });
   process.exitCode = 1;
