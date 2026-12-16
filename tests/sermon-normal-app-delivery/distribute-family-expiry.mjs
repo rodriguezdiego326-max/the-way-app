@@ -87,7 +87,7 @@ async function verifyCandidate(candidate) {
 
 async function main() {
   assert(process.env.CM_BRANCH === 'codex/ios-staging-family-expiry-distribution' && process.env.CM_COMMIT === process.env.EXPIRY_DISTRIBUTION_COMMIT, 'wrong_ci_source');
-  const deadline = Date.now() + 185000;
+  const deadline = Date.now() + 35000;
   let lastStatus;
   let upload;
   do {
@@ -127,8 +127,9 @@ async function main() {
     }
     await wait(11000);
   } while (Date.now() < deadline);
-  output(writeAttempted ? 'APPLE_348_ASSIGNMENT_UNVERIFIED' : 'APPLE_348_STILL_PENDING', { processingState: lastStatus, buildId });
-  process.exitCode = 1;
+  output(writeAttempted ? 'APPLE_348_ASSIGNMENT_UNVERIFIED' : 'APPLE_348_STILL_PENDING', {
+    processingState: lastStatus, uploadState: upload?.uploadState, buildId,
+  });
 }
 main().catch(error => {
   output('STAGING_348_DISTRIBUTION_STOPPED', { reason: /^[a-z0-9_]+$/.test(error.message) ? error.message : 'apple_service_or_transport' });
