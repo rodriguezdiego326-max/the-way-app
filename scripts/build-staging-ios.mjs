@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {STAGING_REF} from './verify-subscription-staging-anonymous.mjs';
 import {STAGING_PUBLISHABLE_KEY} from './run-staging-expired-token-ci.mjs';
 
-export const SIGN_IN_BRANCH = 'codex/staging-family-testflight-checkout';
+export const SIGN_IN_BRANCH = 'codex/staging-family-sandbox-restore';
 export const SIGN_IN_FIXTURES = Object.freeze({ 'family-expiry-sandbox@example.invalid': '38bd8279-0a13-462b-9563-45d5c830ea5d' });
 
 export const origin = 'https://' + STAGING_REF + '.supabase.co';
