@@ -1058,7 +1058,7 @@ workflows:
       - out/customer-sandbox/verified/SOLAPATH-Sandbox-356.ipa
       - out/customer-sandbox/verified/signed.json
 
-  solapath-356-audience-only:
+  solapath-356-audience-match:
     name: SOLAPATH 356 TestFlight audience only
     instance_type: mac_mini_m2
     max_build_duration: 5
@@ -1082,7 +1082,7 @@ workflows:
         script: |
           set -eu
           set +x
-          test "$CM_BRANCH" = "codex/customer-356-audience"
+          test "$CM_BRANCH" = "codex/customer-356-audience-match"
           test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
           test "$CM_COMMIT" = "$REVIEWED_COMMIT"
           test "$CM_COMMIT" = "$(git rev-parse HEAD)"

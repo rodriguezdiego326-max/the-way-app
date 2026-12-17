@@ -45,6 +45,27 @@ async function list(call,path,type){
   return rows;
 }
 
+const stage='/v1/apps/6845691284';
+const ownerGroup='2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
+function email(t){
+  const value=t.attributes?.email;
+  require(typeof value==='string' && /^[^@\s]+@[^@\s]+$/.test(value),'missing_address');
+  return value;
+}
+
+// Tester resource identifiers may differ by app. Anchor the comparison in the
+// existing, verified Staging owner group. Never serialize email addresses.
+async function verifiedAddress(call,identity){
+  const groups=await list(call,stage+'/betaGroups?limit=200','betaGroups');
+  const g=groups.find(x=>x.id===ownerGroup);
+  require(g?.attributes?.name==='SOLAPATH Staging - Owner' &&
+    g.attributes.isInternalGroup===true && g.attributes.hasAccessToAllBuilds===false &&
+    !g.attributes.publicLinkEnabled && !g.attributes.publicLink,'staging_group');
+  const members=await list(call,groupPath(ownerGroup)+'/betaTesters?fields[betaTesters]=email&limit=200','betaTesters');
+  require(members.length===1 && identity(members[0].id)===owner,'staging_identity');
+  return email(members[0]);
+}
+
 async function snapshot(call,identity){
   const {data}=await call('GET',root);
   require(data?.type==='apps' && data.id===app && data.attributes?.bundleId==='com.rfgforge.solapath','wrong_app');
@@ -66,16 +87,26 @@ async function snapshot(call,identity){
   const manual=named[0]?.id;
   async function members(id){
     if(!id)return [];
-    return (await list(call,groupPath(id)+'/betaTesters?limit=200','betaTesters')).map(t=>t.id);
+    return list(call,groupPath(id)+'/betaTesters?fields[betaTesters]=email&limit=200','betaTesters');
   }
   async function buildsFor(id){
     if(!id)return [];
     return (await list(call,groupPath(id)+'/builds?limit=200','builds')).map(t=>t.id);
   }
-  const [all,other,activeGroup,copied]=await Promise.all([members(old),members(manual),buildsFor(old),buildsFor(manual)]);
-  require(all.length>=1 && all.length<=2 && all.filter(id=>identity(id)===owner).length===1,'owner_mismatch');
-  const own=all.find(id=>identity(id)===owner);
+  const [testers,manualTesters,activeGroup,copied,address]=await Promise.all([
+    members(old),members(manual),buildsFor(old),buildsFor(manual),verifiedAddress(call,identity)]);
+  require(testers.length>=1 && testers.length<=2,'unexpected_count');
+  const exact=testers.filter(t=>email(t)===address);
+  require(exact.length===1 && testers.filter(t=>email(t).toLowerCase()===address.toLowerCase()).length===1,
+    'owner_mismatch');
+  const own=exact[0].id;
+  const all=testers.map(t=>t.id);
+  const other=manualTesters.map(t=>t.id);
   const peer=all.find(id=>id!==own);
+  for(const t of manualTesters){
+    require(email(t).toLowerCase()!==address.toLowerCase(),'owner_in_manual');
+    if(peer && peer===t.id)require(email(t)===email(testers.find(u=>u.id===peer)),'peer_changed');
+  }
   const active=[];
   for(const b of builds){
     const a=b.attributes;
@@ -85,7 +116,7 @@ async function snapshot(call,identity){
     if(Date.parse(a.expirationDate)>Date.now())active.push(b.id);
   }
   require(active.length>0 && active.every(id=>activeGroup.includes(id)),'incomplete_build_access');
-  return {old,manual,all,other,own,peer,active,copied};
+  return {old,manual,all,other,own,peer,active,copied,address};
 }
 
 // Run a fresh, separate preflight before any future upload. Never use a stale receipt.
@@ -111,8 +142,21 @@ export async function plan(call, options={}){
   const dest=created?.data?.id;
   require(created?.data?.type==='betaGroups' && uuid(dest) && dest!==old,'creation_unconfirmed');
   async function verify(stage){
-    const now=await snapshot(call,identity);
-    require(now.old===old && now.manual===dest && now.own===own && same(now.active,active),'inventory_changed');
+    // Only read again if Apple has not reflected the last acknowledged write.
+    // The full exact checks below are still mandatory. No write gets retried.
+    let now=await snapshot(call,identity);
+    if(options.waitForReadback){
+      for(const delay of [1000,2000,4000]){
+        const stale=(stage===0 && !now.manual) ||
+          (stage===1 && now.copied.length<active.length) ||
+          (stage===2 && now.other.length===0) ||
+          (stage===3 && now.all.length===2);
+        if(!stale)break;
+        await options.waitForReadback(delay);
+        now=await snapshot(call,identity);
+      }
+    }
+    require(now.old===old && now.manual===dest && now.own===own && now.address===before.address && same(now.active,active),'inventory_changed');
     require(same(now.all,stage===3?[own]:[own,peer]),'automatic_members_changed');
     require(same(now.copied,stage>=1?active:[]),'build_copy_mismatch');
     require(same(now.other,stage>=2?[peer]:[]),'manual_members_changed');
@@ -142,7 +186,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   let step='preflight';
   try{
     const e=process.env;
-    require(e.CM_BRANCH==='codex/customer-356-audience' && /^[a-f0-9]{40}$/.test(e.CM_COMMIT) &&
+    require(e.CM_BRANCH==='codex/customer-356-audience-match' && /^[a-f0-9]{40}$/.test(e.CM_COMMIT) &&
       e.REVIEWED_COMMIT===e.CM_COMMIT && !e.CM_PULL_REQUEST_NUMBER && !e.CM_TAG,'wrong_source');
     const apply=e.AUDIENCE_OPERATION==='preserve-current-builds-owner-future-only';
     const guarded=async(method,path,body)=>{
@@ -152,7 +196,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
       }
       return send(method,path,body);
     };
-    const result=e.AUDIENCE_OPERATION==='verify-only'?await verifyOwnerOnly(guarded):await plan(guarded,{apply});
+    const result=e.AUDIENCE_OPERATION==='verify-only'?await verifyOwnerOnly(guarded):await plan(guarded,{apply,waitForReadback:ms=>new Promise(ok=>setTimeout(ok,ms))});
     console.log(JSON.stringify({...result,source:e.CM_COMMIT}));
   }catch(error){
     console.log(JSON.stringify({status:'AUDIENCE_STOPPED',step,reason:/^[a-z_0-9]+$/.test(error.message)?error.message:'unknown'}));

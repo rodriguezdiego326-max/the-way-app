@@ -1,7 +1,7 @@
 name: TestFlight 356 audience offline checks
 on:
   push:
-    branches: [codex/customer-356-audience]
+    branches: [codex/customer-356-audience-match]
     paths:
       - 'codemagic.yaml'
       - 'tests/subscriptions/customer-sandbox/audience/**'
