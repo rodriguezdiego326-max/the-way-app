@@ -23,4 +23,26 @@ For a ready job or expired lease, inspect the existing worker result and review 
 
 The [December 17 hosted restore](STAGING-RECOVERY-20261217.md) passed 13 checks against the actual backup, including account binding and refund enforcement. Supabase confirmed the temporary copy was removed. No object files were available for a Storage recovery test.
 
-The hourly Staging watch is configured for 168 runs. It uses the [read-only alert query](staging-subscription-alert.sql). The first run recorded completion without a published result. The simulated mismatch and ready-queue cases returned the expected issue codes. Delivery to the operator still needs confirmation. For a delivery drill use an explicitly labeled one-time test, keep real subscription and worker data unchanged, and distinguish publication from device receipt.
+## Billing alert delivery · December 17, 2026
+
+**ChatGPT publication passed. Phone notification receipt is unconfirmed.** The [one-time test](staging-delivery-drill.sql) used the watch's decision logic with synthetic inputs on Staging V2. The scheduled task ran once and ended. The result for that run appeared in the intended ChatGPT conversation. The test did not create a real incident or exercise the recurring watch's six-hour suppression rule.
+
+| Central time | Evidence |
+| --- | --- |
+| 6:14:16 a.m. | Requested test time |
+| 6:16:46 a.m. | The control returned QUIET. The simulated ready job produced only REFRESH_JOBS_READY. Reference SP-1217-121646. |
+| 6:16:50 a.m. | ChatGPT recorded the matching result, 154 seconds after the scheduled time. The provider did not confirm device delivery. |
+| 6:17:25 a.m. | A separate manual check of the pinned watch query returned QUIET and MATCHED. |
+| 6:18:54 a.m. | A fresh manual check with the decoder included in the updated watch returned QUIET and MATCHED. Family was active. No jobs were ready, leases expired or reviews newly added. |
+
+### Watch response handling
+
+A separate hourly run completed at 6:16:10 a.m. with a check-unavailable message. It could not verify one Supabase row after retry. The original raw reply for that attempt was unavailable. A later response contained a null structuredContent field and an encoded JSON object in the text block. Its result field wrapped the row array in a notice and matching boundary lines.
+
+The hourly watch retains its 168-run schedule, pinned SQL, Staging-only scope, notification thresholds and suppression rule. Its instructions now include the [tested response decoder](read-billing-alert.mjs). It accepts the observed envelope and rejects malformed, ambiguous and contradictory results. After one safe retry, an unverifiable check still reports unavailable. A manual readback confirmed the saved instructions and a fresh response passed. Confirm the next scheduled execution independently before declaring the recurring run fixed.
+
+### Regression checks
+
+From this directory, run `node --test read-billing-alert.test.mjs` for 23 response tests. Run `node check-staging-alerts.mjs` to check the watch source pin and emit the read-only synthetic decision query. On Staging V2 the query returned 16 checks and zero failures. Both scripts passed on December 17.
+
+To confirm mobile delivery, match the labeled test reference to a ChatGPT notification outside the conversation. A visible conversation result alone confirms publication only. Keep any real watch-unavailable notification separate from this drill.
