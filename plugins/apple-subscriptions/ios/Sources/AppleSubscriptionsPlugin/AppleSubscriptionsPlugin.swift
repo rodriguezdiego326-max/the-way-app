@@ -231,58 +231,66 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
             } catch { reject(call, error, stage: stage) }
         }
     }
-    private func transactionSamples() async throws -> [String] {
+    private func transactionSamples(_ owner: UUID) async throws -> [String: Any] {
         guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
         let stagingCheckout = stagingFamilyCheckoutEnabled
-        var samples: [UInt64: (signedTransaction: String, purchaseDate: Date)] = [:]
+        var samples: [UInt64: (signedTransaction: String, purchaseDate: Date, productID: String)] = [:]
         for await result in Transaction.currentEntitlements {
             if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
-               !stagingCheckout || (tx.appAccountToken == stagingAccountToken && tx.revocationDate == nil) {
-                samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate)
+               tx.appAccountToken == owner, !stagingCheckout || tx.revocationDate == nil {
+                samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate, tx.productID)
             }
         }
         for await result in Transaction.unfinished {
             if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
-               !stagingCheckout || (tx.appAccountToken == stagingAccountToken && tx.revocationDate == nil) {
-                samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate)
+               tx.appAccountToken == owner, !stagingCheckout || tx.revocationDate == nil {
+                samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate, tx.productID)
             }
         }
-        guard stagingCheckout else { return samples.values.map { $0.signedTransaction } }
-        return samples.sorted { left, right in
+        if !stagingCheckout {
+            let proofs: [[String: String]] = samples.map { pair in
+                ["transactionId": String(pair.key), "productId": pair.value.productID,
+                 "signedTransaction": pair.value.signedTransaction]
+            }
+            return ["proofs": proofs]
+        }
+        let transactions = samples.sorted { left, right in
             if left.value.purchaseDate == right.value.purchaseDate { return left.key > right.key }
             return left.value.purchaseDate > right.value.purchaseDate
         }.map { $0.value.signedTransaction }
+        return ["transactions": transactions]
     }
     @objc func transactions(_ call: CAPPluginCall) {
+        // The separately signed Staging client uses its pinned fixture.
+        let owner = stagingFamilyCheckoutEnabled ? stagingAccountToken : call.getString("accountToken").flatMap { UUID(uuidString: $0) }
+        guard let owner = owner else { call.reject("invalid_account"); return }
         Task {
-            do { call.resolve(["transactions": try await transactionSamples()]) }
+            do { call.resolve(try await transactionSamples(owner)) }
             catch { reject(call, error, stage: "transactions") }
         }
     }
     @objc func restore(_ call: CAPPluginCall) {
-        if stagingFamilyCheckoutEnabled {
-            guard let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken),
-                  token == stagingAccountToken else { call.reject("invalid_restore_request"); return }
-        }
+        guard let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken),
+              !stagingFamilyCheckoutEnabled || token == stagingAccountToken else { call.reject("invalid_restore_request"); return }
         Task { @MainActor in
             do {
                 try await AppStore.sync() // Only from an explicit Restore button.
-                call.resolve(["transactions": try await transactionSamples()])
+                call.resolve(try await transactionSamples(token))
             } catch { reject(call, error, stage: "restore") }
         }
     }
     @objc func finish(_ call: CAPPluginCall) {
         guard let rawID = call.getString("transactionId"), let id = UInt64(rawID) else { call.reject("invalid_transaction"); return }
-        if stagingFamilyCheckoutEnabled {
-            guard let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken),
-                  token == stagingAccountToken else { call.reject("invalid_transaction"); return }
-        }
+        guard let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken),
+              !stagingFamilyCheckoutEnabled || token == stagingAccountToken else { call.reject("invalid_transaction"); return }
+        let product = stagingFamilyCheckoutEnabled ? stagingFamilyProduct : call.getString("productId")
+        guard let product = product, productIDs.contains(product) else { call.reject("invalid_product"); return }
         Task {
             do {
                 guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
                 for await result in Transaction.unfinished {
                     if case .verified(let tx) = result, tx.id == id, productIDs.contains(tx.productID), tx.environment == .sandbox,
-                       !stagingFamilyCheckoutEnabled || tx.appAccountToken == stagingAccountToken {
+                       tx.appAccountToken == token, tx.productID == product {
                         await tx.finish(); break
                     }
                 }

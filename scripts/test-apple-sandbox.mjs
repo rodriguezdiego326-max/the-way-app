@@ -56,21 +56,24 @@ test('real Apple verifier rejects a forged or unsigned transaction', async () =>
   ]) await assert.rejects(() => verifier.verifyAndDecodeTransaction(token));
 });
 
-async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored', internalEnabled = false } = {}) {
+async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored', internalEnabled = false, ack = {}, switchDuring = '', restoreProofs } = {}) {
   const counts = { purchase: 0, finish: 0, verify: 0, products: 0, sandbox: 0, transactions: 0, restore: 0 };
-  const purchaseArgs = [];
+  const purchaseArgs = [], finishArgs = [];
+  let account = owner;
+  const switchIf = phase => { if (switchDuring === phase) account = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeef'; };
+  const proof = { transactionId: sample.transactionId, productId: sample.productId, signedTransaction: 'fixture.tx.signature' };
   const native = {
     products: async () => { counts.products++; return { products: [{ id: sample.productId, price: '$5.99' }] }; },
     checkSandbox: async () => { counts.sandbox++; if (sandboxError) throw { code: 'apple_sandbox_refresh_unknown:StoreKit.StoreKitError:1' }; return { environment }; },
     internalCheckoutStatus: async () => ({enabled:internalEnabled}),
-    transactions: async () => { counts.transactions++; return { transactions: [] }; },
-    restore: async () => { counts.restore++; return { transactions: ['sample'] }; },
-    purchase: async (args) => { purchaseArgs.push(args); counts.purchase++; return { status, signedTransaction: 'sample' }; },
-    finish: async () => { counts.finish++; },
+    transactions: async () => { counts.transactions++; return { proofs: [] }; },
+    restore: async () => { counts.restore++; switchIf('restore'); return { proofs: restoreProofs ?? [proof] }; },
+    purchase: async (args) => { purchaseArgs.push(args); counts.purchase++; switchIf('purchase'); return { status, ...proof }; },
+    finish: async args => { finishArgs.push(args); counts.finish++; },
   };
   const supabase = {
-    auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: owner } } : null } }) },
-    functions: { invoke: async () => { counts.verify++; return verificationError ? { error: new Error('rejected') } : { data: { ...describeVerifiedSample(sample, owner, now), persistence: persistenceOutcome === null ? undefined : { outcome: persistenceOutcome } } }; } },
+    auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: account } } : null } }) },
+    functions: { invoke: async () => { counts.verify++; switchIf('verify'); return verificationError ? { error: new Error('rejected') } : { data: { ...describeVerifiedSample(sample, owner, now), ...ack, persistence: persistenceOutcome === null ? undefined : { outcome: persistenceOutcome } } }; } },
   };
   const key = `__appleTest${Math.random().toString(36).slice(2)}`;
   globalThis[key] = { Capacitor: { getPlatform: () => platform }, registerPlugin: () => native, supabase, getAppAdminRole: async () => role };
@@ -79,7 +82,7 @@ async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = '
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   const module = await import('data:text/javascript;base64,' + Buffer.from(`const { Capacitor, registerPlugin, supabase, getAppAdminRole } = globalThis['${key}'];\n${outputText}`).toString('base64'));
   delete globalThis[key];
-  return { module, counts, purchaseArgs };
+  return { module, counts, purchaseArgs, finishArgs };
 }
 test('client blocks non-owner and non-iOS purchase attempts', async () => {
   for (const options of [{ role: 'APP_ADMIN' }, { role: null }, { platform: 'web' }]) {
@@ -281,7 +284,8 @@ test('native internal diagnostic has default-off marker, signed plist gate and s
 test('internal diagnostic uses the active UIKit scene and cannot silently fall back to implicit presentation',()=>{
  const swift=fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
  const purchase=swift.slice(swift.indexOf('let purchaseResult: Product.PurchaseResult'),swift.indexOf('switch purchaseResult'));
- assert.match(purchase,/if mode == "internal_diagnostic"/);
+ assert.match(swift,/let restrictConcurrentCheckout = stagingCheckout \|\| mode == "internal_diagnostic"\s+if restrictConcurrentCheckout \{\s+guard !internalAttemptInFlight/);
+ assert.match(purchase,/let purchaseResult: Product\.PurchaseResult\s+if restrictConcurrentCheckout \{/);
  assert.match(purchase,/#available\(iOS 17.0, \*\)/);
  assert.match(purchase,/self\.bridge\?\.viewController\?\.viewIfLoaded\?\.window/);
  assert.match(purchase,/window\.isKeyWindow/);
@@ -296,4 +300,44 @@ test('a cancelled internal diagnostic never verifies or finishes a transaction',
  const r=await module.testApplePurchase(sample.productId,'internal_diagnostic');
  assert.equal(r.status,'cancelled');
  assert.equal(counts.purchase,1);assert.equal(counts.verify,0);assert.equal(counts.finish,0);
+});
+
+test('Sandbox checkout and restore require the exact transaction, product and environment', async () => {
+  for (const ack of [{transactionId: '200000123457'}, {productId: 'com.rfgforge.solapath.family.monthly'},
+      {environment:'Production'}, {grantsAccess:true}]) {
+    const f = await clientHarness({ack});
+    await assert.rejects(f.module.testApplePurchase(sample.productId), /verification_failed/);
+    await assert.rejects(f.module.restoreAppleSamples(true), /verification_failed/);
+    assert.equal(f.counts.finish, 0);
+  }
+});
+test('account changes during Apple or server work preserve unfinished transactions', async () => {
+  for (const switchDuring of ['purchase','restore','verify']) {
+    const f = await clientHarness({switchDuring});
+    const action = switchDuring === 'restore' ? f.module.restoreAppleSamples(true) : f.module.testApplePurchase(sample.productId);
+    await assert.rejects(action, /account_changed/);
+    assert.equal(f.counts.verify, switchDuring === 'verify' ? 1 : 0);
+    assert.equal(f.counts.finish, 0);
+  }
+});
+test('unidentified or wrong-bundle restore results cannot reach the server', async () => {
+  for (const restoreProofs of [['old-interface'],[null],Array(101).fill(null),
+      [{transactionId:'9',productId:'com.rfgforge.solapath.staging.family.monthly',signedTransaction:'fixture.tx.signature'}]]) {
+    const f = await clientHarness({restoreProofs});
+    await assert.rejects(f.module.restoreAppleSamples(true), /invalid_sandbox_proof/);
+    assert.equal(f.counts.verify + f.counts.finish, 0);
+  }
+});
+test('native finish is scoped to the same account, product and StoreKit identifier', async () => {
+  const f = await clientHarness();
+  await f.module.testApplePurchase(sample.productId);
+  await f.module.restoreAppleSamples(true);
+  const expected = {accountToken: owner, productId: sample.productId, transactionId: sample.transactionId};
+  assert.deepEqual(f.finishArgs, [expected,expected]);
+  const swift = fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
+  const read = swift.slice(swift.indexOf('private func transactionSamples'),swift.indexOf('@objc func transactions'));
+  assert.equal(read.match(/tx.appAccountToken == owner/g)?.length,2);
+  assert.ok(read.includes('return ["proofs": proofs]') && read.includes('return ["transactions": transactions]'));
+  const finish = swift.slice(swift.indexOf('@objc func finish'),swift.indexOf('@objc func manage'));
+  assert.match(finish,/tx\.id == id,[^]*tx\.environment == \.sandbox,[^]*tx\.appAccountToken == token, tx\.productID == product[^]*await tx\.finish/);
 });

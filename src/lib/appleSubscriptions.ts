@@ -15,21 +15,25 @@ export function appleTrialStatus(product: AppleProduct) {
   return { offer, eligibility, trialAvailable: offer === 'seven_day' && eligibility === 'eligible' };
 }
 export type VerifiedAppleSample = { verified: true; environment: 'Sandbox'; grantsAccess: false; persistence: { outcome: 'stored' | 'already_stored' }; transactionId: string; productId: string; expiresAt: string; state: 'active_sample' | 'expired' | 'revoked' | 'superseded' };
+type SandboxProof = { transactionId: string; productId: string; signedTransaction: string };
+const sandboxProduct = /^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/;
 const native = registerPlugin<{
   products(): Promise<{ products: AppleProduct[] }>;
   checkSandbox(): Promise<{ environment: string }>;
   internalCheckoutStatus(): Promise<{ enabled: boolean }>;
-  purchase(options: { productId: string; accountToken: string; mode: AppleTestMode }): Promise<{ status: string; signedTransaction?: string }>;
-  transactions(): Promise<{ transactions: string[] }>;
-  restore(): Promise<{ transactions: string[] }>;
-  finish(options: { transactionId: string }): Promise<void>;
+  purchase(options: { productId: string; accountToken: string; mode: AppleTestMode }): Promise<{ status: string; transactionId?: string; signedTransaction?: string }>;
+  transactions(options: { accountToken: string }): Promise<{ proofs: SandboxProof[] }>;
+  restore(options: { accountToken: string }): Promise<{ proofs: SandboxProof[] }>;
+  finish(options: { transactionId: string; productId: string; accountToken: string }): Promise<void>;
   manage(): Promise<void>;
 }>('AppleSubscriptions');
 
 async function requireOwner() {
   if (Capacitor.getPlatform() !== 'ios') throw new Error('ios_required');
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session || await getAppAdminRole() !== 'APP_OWNER') throw new Error('app_owner_required');
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session || await getAppAdminRole() !== 'APP_OWNER') throw new Error('app_owner_required');
+  const after = await supabase.auth.getSession();
+  if (after.error || after.data.session?.user.id !== session.user.id) throw new Error('account_changed');
   return session.user.id;
 }
 export async function loadAppleProducts() {
@@ -54,15 +58,26 @@ export function appleDiagnostic(error: unknown) {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
   return typeof code === 'string' && /^(apple_[a-z_]+:[A-Za-z0-9._]{1,80}:-?\d+(?::[A-Za-z0-9._]{1,80}:-?\d+)?|UNIMPLEMENTED|UNAVAILABLE)$/.test(code) ? code : 'apple_diagnostic_unavailable';
 }
-async function verifySample(signedTransaction: string): Promise<VerifiedAppleSample> {
+async function sameOwner(accountToken: string) {
+  if (await requireOwner() !== accountToken) throw new Error('account_changed');
+}
+async function verifySample(proof: SandboxProof, accountToken: string): Promise<VerifiedAppleSample> {
+  if (!proof || typeof proof.transactionId !== 'string' || !/^\d{1,30}$/.test(proof.transactionId) ||
+      typeof proof.productId !== 'string' || !sandboxProduct.test(proof.productId) ||
+      typeof proof.signedTransaction !== 'string' || proof.signedTransaction.length > 30000 ||
+      !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(proof.signedTransaction)) throw new Error('invalid_sandbox_proof');
+  await sameOwner(accountToken);
+  const { signedTransaction } = proof;
   const { data, error } = await supabase.functions.invoke('apple-subscription-sandbox', { body: { signedTransaction } });
-  if (error || data?.verified !== true || data?.environment !== 'Sandbox' || data?.grantsAccess !== false || typeof data?.transactionId !== 'string') throw new Error('verification_failed');
+  if (error || data?.verified !== true || data?.environment !== 'Sandbox' || data?.grantsAccess !== false ||
+      data.transactionId !== proof.transactionId || data.productId !== proof.productId) throw new Error('verification_failed');
   // A valid signature is not proof that the durable ledger write succeeded.
   // On an ambiguous or rejected write, preserve the unfinished transaction for retry.
   if (data.persistence?.outcome !== 'stored' && data.persistence?.outcome !== 'already_stored') {
     throw new Error('verification_failed_persistence');
   }
-  await native.finish({ transactionId: data.transactionId });
+  await sameOwner(accountToken);
+  await native.finish({ transactionId: proof.transactionId, productId: proof.productId, accountToken });
   return data;
 }
 export async function internalAppleCheckoutAvailable() {
@@ -71,6 +86,7 @@ export async function internalAppleCheckoutAvailable() {
 }
 export async function testApplePurchase(productId: string, mode: AppleTestMode = 'trial') {
   const accountToken = await requireOwner();
+  if (!sandboxProduct.test(productId)) throw new Error('invalid_product');
   if (mode === 'internal_diagnostic') {
     if (productId !== 'com.rfgforge.solapath.plus.monthly' || !await internalAppleCheckoutAvailable()) throw new Error('internal_checkout_disabled');
   } else {
@@ -78,16 +94,21 @@ export async function testApplePurchase(productId: string, mode: AppleTestMode =
     await verifyAppleTestEnvironment();
   }
   // Native code independently enforces the chosen checkout gate.
+  await sameOwner(accountToken);
   const result = await native.purchase({ productId, accountToken, mode });
   if (result.status === 'cancelled' || result.status === 'pending') return { status: result.status, samples: [] };
-  if (result.status !== 'purchased' || !result.signedTransaction) throw new Error('purchase_failed');
-  return { status: 'verified', samples: [await verifySample(result.signedTransaction)] };
+  if (result.status !== 'purchased' || !result.signedTransaction || !result.transactionId) throw new Error('purchase_failed');
+  return { status: 'verified', samples: [await verifySample({
+    productId, transactionId: result.transactionId, signedTransaction: result.signedTransaction,
+  }, accountToken)] };
 }
 export async function restoreAppleSamples(restore: boolean) {
-  await requireOwner();
-  const result = restore ? await native.restore() : await native.transactions();
+  const accountToken = await requireOwner();
+  const { proofs } = restore ? await native.restore({ accountToken }) : await native.transactions({ accountToken });
+  await sameOwner(accountToken);
+  if (!Array.isArray(proofs) || proofs.length > 100) throw new Error('invalid_sandbox_proof');
   const samples: VerifiedAppleSample[] = [];
-  for (const transaction of result.transactions) samples.push(await verifySample(transaction));
+  for (const proof of proofs) samples.push(await verifySample(proof, accountToken));
   return samples;
 }
 export async function manageAppleSubscriptions() { await requireOwner(); await native.manage(); }
