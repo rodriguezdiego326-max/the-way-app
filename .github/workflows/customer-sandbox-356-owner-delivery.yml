@@ -1,0 +1,26 @@
+name: SOLAPATH 356 owner-only TestFlight delivery
+on:
+  push:
+    branches: [codex/customer-356-owner-upload-control]
+    paths: ['.github/workflows/customer-sandbox-356-owner-delivery.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-customer-356-owner-delivery
+  cancel-in-progress: false
+jobs:
+  upload:
+    if: github.run_attempt == 1 && github.event.before == '505ce2d1bf85397f5e771bf7ae4830c11e78ad66' && github.actor == 'rodriguezdiego326-max'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test duplicate protection and receipt checks without credentials
+        run: node --test tests/subscriptions/customer-sandbox/delivery/controller.test.mjs
+      - name: Verify the signed archive and monitor one owner-only TestFlight submission
+        env:
+          PREVIOUS_HEAD: ${{ github.event.before }}
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/subscriptions/customer-sandbox/delivery/controller.mjs
