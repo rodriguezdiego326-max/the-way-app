@@ -28,6 +28,7 @@ test('explicit Staging restore uses Apple sync and the normal receipt acknowledg
   const traceKey = '__solapathOfflineRestoreTrace';
   const fixture = {
     name: 'offline-staging-restore',
+    enforce: 'pre',
     resolveId(id) {
       if (id === '@/lib/supabase' || id === '@capacitor/core') return '\0' + id;
     },
@@ -70,6 +71,7 @@ test('explicit Staging restore uses Apple sync and the normal receipt acknowledg
     .find(asset => asset.type === 'chunk' && asset.isEntry);
   assert.ok(chunk);
   const client = await import('data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64'));
+  assert.equal(client.stagingFamilyCheckoutEnabled, true);
   const trace = {account: user.id, samples: [], calls: [], switchAccount: false, failVerification: false};
   globalThis[traceKey] = trace;
   try {
