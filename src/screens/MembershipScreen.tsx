@@ -9,7 +9,7 @@ import { loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerM
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import { loadStagingSandboxPlan, stagingMembershipRecheckDelay, startStagingFamilyExpiryTest, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
 
-import { loadStagingFamilyProduct, manageStagingFamilySubscription, purchaseStagingFamily, refreshStagingFamilyPurchase, stagingFamilyCheckoutEnabled } from '../lib/stagingFamilySandboxCheckout';
+import { loadStagingFamilyProduct, manageStagingFamilySubscription, purchaseStagingFamily, refreshStagingFamilyPurchase, requestStagingFamilyRefund, stagingFamilyCheckoutEnabled } from '../lib/stagingFamilySandboxCheckout';
 
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {
@@ -28,12 +28,14 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [billing, setBilling] = useState<CustomerBillingStatus>({ enabled: false });
   const [stagingPlan, setStagingPlan] = useState<StagingSandboxPlan | null>(null);
   const [checkingStagingSubscription, setCheckingStagingSubscription] = useState(false);
+  const [stagingRefundCheckUntil, setStagingRefundCheckUntil] = useState(0);
   const [startingExpiry, setStartingExpiry] = useState(false);
   const [expiryStartError, setExpiryStartError] = useState(false);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseNotice, setPurchaseNotice] = useState('');
   const ios = Capacitor.getPlatform() === 'ios';
   const stagingRenewalPending = checkingStagingSubscription || Boolean(stagingPlan?.renewalCheckUntil);
+  const stagingRefundPending = Boolean(stagingPlan?.familyAccess) && Date.now() < stagingRefundCheckUntil;
   useEffect(() => {
     let active = true;
     setLoading(true); setAccess(null); setProducts([]); setAccessError(false); setPriceError(false); setStagingPlan(null); setStagingPrice(null); setCheckingStagingSubscription(false);
@@ -65,11 +67,13 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   }, [attempt, ios]);
   useEffect(() => {
     if (!stagingPlan) return;
-    const delay = stagingMembershipRecheckDelay(stagingPlan);
+    const renewalDelay = stagingMembershipRecheckDelay(stagingPlan);
+    const refundPending = stagingPlan.familyAccess && Date.now() < stagingRefundCheckUntil;
+    const delay = refundPending ? Math.min(2000, renewalDelay ?? 2000) : renewalDelay;
     if (delay === null) return;
     let current = true;
     const timer = setTimeout(async () => {
-      if (stagingPlan.verifiedApplePurchase) setCheckingStagingSubscription(true);
+      if (stagingPlan.verifiedApplePurchase && delay === renewalDelay) setCheckingStagingSubscription(true);
       const updated = await loadStagingSandboxPlan(4500).catch(() => null);
       if (!current) return;
       setStagingPlan(updated);
@@ -77,7 +81,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       setCheckingStagingSubscription(false);
     }, delay);
     return () => { current = false; clearTimeout(timer); };
-  }, [stagingPlan]);
+  }, [stagingPlan, stagingRefundCheckUntil]);
   const beginExpiryTest = async () => {
     setStartingExpiry(true); setExpiryStartError(false);
     try {
@@ -106,12 +110,21 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     } catch { setPurchaseNotice(text('Restoration unavailable. Please retry.', 'Restauración no disponible. Inténtalo de nuevo.')); }
     finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
   };
-  const stagingCheckout = async (action: 'purchase' | 'refresh' | 'restore' | 'manage') => {
+  const stagingCheckout = async (action: 'purchase' | 'refresh' | 'restore' | 'manage' | 'refund') => {
     setPurchaseBusy(true);
     setPurchaseNotice('');
     try {
-      if (action === 'manage') await manageStagingFamilySubscription();
-      else if (action === 'refresh' || action === 'restore') {
+      if (action === 'manage') {
+        await manageStagingFamilySubscription();
+      } else if (action === 'refund') {
+        const status = await requestStagingFamilyRefund();
+        if (status === 'submitted') {
+          setStagingRefundCheckUntil(Date.now() + 45000);
+          setPurchaseNotice(text('Sandbox refund request sent to Apple.', 'La solicitud de reembolso de prueba se envió a Apple.'));
+        } else {
+          setPurchaseNotice(text('Sandbox refund request cancelled.', 'Solicitud de reembolso de prueba cancelada.'));
+        }
+      } else if (action === 'refresh' || action === 'restore') {
         const verified = await refreshStagingFamilyPurchase(action === 'restore');
         if (verified) {
           setPurchaseNotice(action === 'restore'
@@ -135,6 +148,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           `StoreKit could not complete the Sandbox request. Code ${diagnostic}`,
           `StoreKit no pudo completar la solicitud de prueba. Código ${diagnostic}`,
         ));
+      } else if (action === 'refund') {
+        setPurchaseNotice(text('Apple could not confirm the refund request.', 'Apple no pudo confirmar la solicitud de reembolso.'));
       } else {
         setPurchaseNotice(text(
           'Could not verify the Sandbox purchase. Use Refresh Sandbox purchase to check again.',
@@ -182,6 +197,11 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           {stagingPlan.verifiedApplePurchase && <button type="button" className="btn-secondary"
             disabled={purchaseBusy || loading || stagingRenewalPending} onClick={() => void stagingCheckout('manage')}>
             {text('Manage Sandbox subscription', 'Gestionar suscripción de prueba')}
+          </button>}
+          {stagingPlan.familyAccess && stagingPlan.verifiedApplePurchase && <button type="button" className="btn-secondary"
+            disabled={purchaseBusy || loading || stagingRenewalPending || stagingRefundPending}
+            onClick={() => void stagingCheckout('refund')}>
+            {text('Request Sandbox refund', 'Solicitar reembolso de prueba')}
           </button>}
           {purchaseNotice && <p role="status" className="text-sm text-ivory-300">{purchaseNotice}</p>}
         </div>}
