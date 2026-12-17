@@ -6,7 +6,7 @@ const current = { id: PRIOR, type: 'builds', attributes: { version: String(BUILD
 const candidate = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', type: 'builds', attributes: { version: String(BUILD) } };
 const path = `/v1/betaGroups/${GROUP}/relationships/builds`;
 
-test('existing Build 352 is preserved and Build 353 must be absent before upload', () => {
+test('existing Build 353 is preserved and Build 354 must be absent before upload', () => {
   assert.deepEqual(checkPrior([current], [current]), { builds: [PRIOR], assigned: [PRIOR] });
   assert.throws(() => checkPrior([current, candidate], [current]), /not_fresh/);
   assert.throws(() => checkPrior([current], []), /prior_build/);
