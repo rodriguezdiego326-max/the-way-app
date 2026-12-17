@@ -1057,3 +1057,31 @@ workflows:
     artifacts:
       - out/customer-sandbox/verified/SOLAPATH-Sandbox-356.ipa
       - out/customer-sandbox/verified/signed.json
+
+  solapath-356-owner-upload:
+    name: SOLAPATH 356 — verified owner-only TestFlight upload
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    inputs:
+      reviewed_commit:
+        description: Reviewed upload source
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      xcode: "27.2"
+      node: "24"
+      vars:
+        REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Verify exact source and transfer before a single submission
+        script: |
+          set -eu
+          set +x
+          test "$CM_BRANCH" = "codex/customer-356-owner-upload"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          test "$CM_COMMIT" = "$REVIEWED_COMMIT"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          git diff --quiet HEAD
+          bash tests/sermon-app-native/verify-sdk27-toolchain.sh
+          node tests/subscriptions/customer-sandbox/delivery/upload.mjs
