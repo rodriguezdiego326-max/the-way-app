@@ -15,7 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = "com.rfgforge.solapath.staging"
 BRANCH = "codex/ios-subscription-release-integration"
-SIGN_IN_BRANCH = "codex/staging-family-sandbox-refund"
+SIGN_IN_BRANCH = "codex/staging-family-checkout-receipt-recovery"
 NATIVE = ROOT / "ios/App"
 PROJECT = NATIVE / "App.xcodeproj/project.pbxproj"
 SOURCE = "ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift"
@@ -99,7 +99,7 @@ def prepare(number):
     info = NATIVE / "App/Info.plist"
     metadata = plistlib.loads(info.read_bytes())
     metadata["CFBundleDisplayName"] = "SOLAPATH Staging"
-    if os.environ.get("CM_BRANCH") == SIGN_IN_BRANCH and number == 354:
+    if os.environ.get("CM_BRANCH") == SIGN_IN_BRANCH and number == 355:
         metadata["SolapathStagingFamilySandboxCheckout"] = True
     # Do not claim production sign-in callbacks when both apps are installed.
     metadata.pop("CFBundleURLTypes", None)
