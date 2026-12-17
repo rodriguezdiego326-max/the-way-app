@@ -1,0 +1,26 @@
+name: SOLAPATH 356 authorized audience update
+on:
+  push:
+    branches: [codex/customer-356-audience-match-control]
+    paths: ['.github/workflows/customer-sandbox-356-audience-run.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-customer-356-match-run
+  cancel-in-progress: false
+jobs:
+  audience:
+    if: github.run_attempt == 1 && github.event.before == 'acc801b81e539023f9eb56055e220c9a43fd6ff4' && github.actor == 'rodriguezdiego326-max'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test duplicate protection and receipt checks without credentials
+        run: node --test tests/subscriptions/customer-sandbox/audience/controller.test.mjs
+      - name: Monitor one five-minute TestFlight membership change without upload
+        env:
+          PREVIOUS_HEAD: ${{ github.event.before }}
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/subscriptions/customer-sandbox/audience/controller.mjs
