@@ -259,6 +259,32 @@ test('Verify stops on an account change during collection or a malformed proof',
   }
   assert.equal(await count(),0);
 });
+for(const initialPlan of ['free','family']){
+  test('Build 359: sync error 21 preserves '+initialPlan+' and allows a separate lookup without another sync',async()=>{
+    if(initialPlan==='family')assert.equal((await claim()).status,200);
+    const before=await client.sandboxStatus();
+    assert.equal(before.sandboxPlan,initialPlan);
+    assert.equal(before.checkoutEnabled,false);
+    const snapshot=()=>rows('select * from billing_candidate.customer_sandbox_receipts');
+    const ledger=await snapshot();
+    flow=[];
+    fx={readError:{code:'apple_restore_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:21',message:proof.signedTransaction}};
+    await assert.rejects(client.sandboxAction('restore'),e=>{
+      assert.equal(client.sandboxStepNotice(e,false),'Apple restore failed. (SKInternalErrorDomain:21)');
+      assert.equal(client.sandboxStepNotice(e,true),'No se pudieron restaurar las compras de Apple. (SKInternalErrorDomain:21)');
+      return true;
+    });
+    assert.deepEqual(flow,['status','restore']);
+    fx={proofs:[]};
+    assert.equal(await client.sandboxAction('refresh'),'empty');
+    const after=await client.sandboxStatus();
+    assert.deepEqual(flow,['status','restore','status','refresh','status']);
+    assert.equal(after.sandboxPlan,initialPlan);
+    assert.equal(after.expiresAt,before.expiresAt);
+    assert.equal(after.checkoutEnabled,false);
+    assert.deepEqual(await snapshot(),ledger);
+  });
+}
 test('Restore and receipt reading have distinct diagnostics and never print arbitrary bridge data',async()=>{
   fx={readError:{code:'apple_restore_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:21'}};
   await assert.rejects(client.sandboxAction('restore'),e=>client.sandboxStepNotice(e,false)==='Apple restore failed. (SKInternalErrorDomain:21)');

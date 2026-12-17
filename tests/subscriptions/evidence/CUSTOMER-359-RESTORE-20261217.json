@@ -1,0 +1,54 @@
+{
+  "status": "RESTORE_FAILED",
+  "buildUnderTest": 359,
+  "buildNumberVisibleInScreenshot": false,
+  "source": "42b3326e8cc8507ab3ea3861dbea857824acb5dc",
+  "bundle": "com.rfgforge.solapath",
+  "version": "0.3.1",
+  "observedMinuteCentral": "2026-12-17 17:26",
+  "action": "Restore Sandbox purchases",
+  "message": "Apple restore failed. (SKInternalErrorDomain:21)",
+  "plan": "Free",
+  "purchasesPaused": true,
+  "authenticationPrompt": "unknown",
+  "rootCause": "unknown",
+  "stagingV2": {
+    "fromUtc": "2026-12-17T23:24:00Z",
+    "toUtc": "2026-12-17T23:27:00Z",
+    "endpoint": "apple-customer-sandbox",
+    "requestSummary": [
+      {
+        "bytes": "19",
+        "http": "200",
+        "requests": 6,
+        "verb": "POST"
+      },
+      {
+        "bytes": "0",
+        "http": "204",
+        "requests": 5,
+        "verb": "OPTIONS"
+      }
+    ],
+    "receiptClaimObserved": false,
+    "ledgerCheck": {
+      "checked_ct": "2026-12-17 17:27:39.069721",
+      "paused": true,
+      "release_enabled": false,
+      "binding": false,
+      "enforcement": false,
+      "grace": false,
+      "test_receipts": 0,
+      "test_account_ready": true
+    }
+  },
+  "offlineTests": {
+    "passed": 110,
+    "failed": 0,
+    "simulatedSyncFailurePlans": [
+      "free",
+      "family"
+    ]
+  },
+  "physicalQualified": false
+}
