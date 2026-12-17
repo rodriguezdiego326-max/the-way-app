@@ -88,8 +88,8 @@ class Guards(unittest.TestCase):
         workflow = (native.ROOT / "codemagic.yaml").read_text().split("\n  solapath-ios-staging-signin:\n", 1)[1]
         branch, = re.findall(r'^\s*test "\$CM_BRANCH" = (codex/[a-z0-9/-]+)$', workflow, re.MULTILINE)
         build, = re.findall(r"verify-staging-ios\.py --sign-in-only --prepare ([0-9]+)", workflow)
-        self.assertEqual(branch, "codex/staging-family-sandbox-restore")
-        self.assertEqual(build, "352")
+        self.assertEqual(branch, "codex/staging-family-renewal-check")
+        self.assertEqual(build, "353")
         with tempfile.TemporaryDirectory() as path:
             environment_file = Path(path) / "builder-env"
             env = dict(**common, CM_BRANCH=branch, SOLAPATH_STAGING_APPLE_ID="6845691284",
