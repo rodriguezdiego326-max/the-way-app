@@ -1,6 +1,6 @@
 {
-  "status": "UPLOAD_ACCEPTED_AVAILABILITY_UNCONFIRMED",
-  "notificationAt": null,
+  "status": "OWNER_TESTFLIGHT_CONFIRMED_IN_APP_STORE_CONNECT",
+  "notificationAt": "2026-12-17T22:04:12+00:00",
   "source": "0d18519549f44caff6ec7bd846b807dbbef15ece",
   "appId": "6803636196",
   "bundle": "com.rfgforge.solapath",
@@ -18,12 +18,12 @@
   "uploadAttempts": 1,
   "deliveryWorkflow": "failure",
   "failedStep": "readback",
-  "lastObservedState": "NOT_LISTED",
+  "lastObservedState": "Testing",
   "reportedError": "processing_pending",
-  "postUploadOwnerOnlyVerified": false,
+  "postUploadOwnerOnlyVerified": true,
   "physicalQualified": false,
   "stagingCheck": {
-    "checked_ct": "2026-12-17 15:45:52.198752",
+    "checked_ct": "2026-12-17 16:04:59.595578",
     "paused": true,
     "release_enabled": false,
     "binding": false,
@@ -31,5 +31,20 @@
     "grace": false,
     "test_receipts": 0,
     "test_account_ready": true
+  },
+  "deliveryWorkflowLastObservedState": "NOT_LISTED",
+  "followUp": {
+    "method": "App Store Connect TestFlight UI and Apple availability email",
+    "observedAtCentral": "2026-12-17 16:04",
+    "uploadStatus": "Complete",
+    "binaryState": "Validated",
+    "internalOnly": true,
+    "assignedGroups": 1,
+    "groupName": "SOLAPATH Internal",
+    "testers": 1,
+    "invites": 1,
+    "ownerMatched": true,
+    "manualGroupAssigned": false,
+    "deviceTestPending": true
   }
 }
