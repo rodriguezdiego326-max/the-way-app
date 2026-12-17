@@ -25,7 +25,7 @@ The [December 17 hosted restore](STAGING-RECOVERY-20261217.md) passed 13 checks 
 
 ## Billing alert delivery · December 17, 2026
 
-**ChatGPT publication passed. Phone notification receipt is unconfirmed.** The [one-time test](staging-delivery-drill.sql) used the watch's decision logic with synthetic inputs on Staging V2. The scheduled task ran once and ended. The result for that run appeared in the intended ChatGPT conversation. The test did not create a real incident or exercise the recurring watch's six-hour suppression rule.
+**The owner received the hourly Staging Billing Watch notification on the iPhone. The one-time test appeared in ChatGPT, but the owner did not receive its push notification.** The [one-time test](staging-delivery-drill.sql) used the watch's decision logic with synthetic inputs on Staging V2. The scheduled task ran once and ended. The result for that run appeared in the intended ChatGPT conversation. The test did not create a real incident or exercise the recurring watch's six-hour suppression rule.
 
 | Central time | Evidence |
 | --- | --- |
@@ -34,15 +34,16 @@ The [December 17 hosted restore](STAGING-RECOVERY-20261217.md) passed 13 checks 
 | 6:16:50 a.m. | ChatGPT recorded the matching result, 154 seconds after the scheduled time. The provider did not confirm device delivery. |
 | 6:17:25 a.m. | A separate manual check of the pinned watch query returned QUIET and MATCHED. |
 | 6:18:54 a.m. | A fresh manual check with the decoder included in the updated watch returned QUIET and MATCHED. Family was active. No jobs were ready, leases expired or reviews newly added. |
+| 6:27:07 a.m. | A new read-only check returned QUIET and MATCHED with Family active, billing disabled and no new review work, ready jobs or expired leases. |
 
 ### Watch response handling
 
 A separate hourly run completed at 6:16:10 a.m. with a check-unavailable message. It could not verify one Supabase row after retry. The original raw reply for that attempt was unavailable. A later response contained a null structuredContent field and an encoded JSON object in the text block. Its result field wrapped the row array in a notice and matching boundary lines.
 
-The hourly watch retains its 168-run schedule, pinned SQL, Staging-only scope, notification thresholds and suppression rule. Its instructions now include the [tested response decoder](read-billing-alert.mjs). It accepts the observed envelope and rejects malformed, ambiguous and contradictory results. After one safe retry, an unverifiable check still reports unavailable. A manual readback confirmed the saved instructions and a fresh response passed. Confirm the next scheduled execution independently before declaring the recurring run fixed.
+The hourly watch retains its 168-run schedule, pinned SQL, Staging-only scope, notification thresholds and suppression rule. Its instructions now include the [tested response decoder](read-billing-alert.mjs). It accepts the observed envelope and rejects malformed, ambiguous and contradictory results. After one safe retry, an unverifiable check still reports unavailable. A manual readback confirmed the saved instructions and a fresh response passed. The same scheduled run ID later showed completion at 6:19:43 a.m. with no result attached. This does not establish a verified quiet run. Check a distinct scheduled run before declaring the recurring issue resolved.
 
 ### Regression checks
 
 From this directory, run `node --test read-billing-alert.test.mjs` for 23 response tests. Run `node check-staging-alerts.mjs` to check the watch source pin and emit the read-only synthetic decision query. On Staging V2 the query returned 16 checks and zero failures. Both scripts passed on December 17.
 
-To confirm mobile delivery, match the labeled test reference to a ChatGPT notification outside the conversation. A visible conversation result alone confirms publication only. Keep any real watch-unavailable notification separate from this drill.
+The owner reported receiving only the Staging Billing Watch notification. That confirms the watch can reach the phone. It does not verify push delivery of the simulated REFRESH_JOBS_READY alert (SP-1217-121646). Provider delivery status was unknown. The reason for the missing test push is undetermined. This check covers ChatGPT operator notifications and gives no evidence about push delivery from the SOLAPATH app.
