@@ -20,6 +20,7 @@ const native = registerPlugin<{
   restore(options: { accountToken: string }): Promise<{ transactions: string[] }>;
   finish(options: { transactionId: string; accountToken: string }): Promise<void>;
   manage(): Promise<void>;
+  stagingRefund(options: { accountToken: string }): Promise<{ status: string }>;
 }>('AppleSubscriptions');
 
 async function requireStagingAccount() {
@@ -82,4 +83,12 @@ export async function refreshStagingFamilyPurchase(explicitRestore = false) {
 export async function manageStagingFamilySubscription() {
   await requireStagingAccount();
   await native.manage();
+}
+
+export async function requestStagingFamilyRefund() {
+  await requireStagingAccount();
+  const { status } = await native.stagingRefund({ accountToken });
+  await requireStagingAccount();
+  if (status !== 'submitted' && status !== 'cancelled') throw new Error('sandbox_refund_unconfirmed');
+  return status;
 }
