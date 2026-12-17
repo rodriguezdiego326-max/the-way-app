@@ -1,0 +1,36 @@
+{
+  "status": "OWNER_TESTFLIGHT_VERIFIED",
+  "source": "42b3326e8cc8507ab3ea3861dbea857824acb5dc",
+  "build": 359,
+  "ipaSha256": "d104c460c01dd11171016b9e7dd709fb37df111c6eaa15a22ba062b9c9cf76cd",
+  "processing": "VALID",
+  "beta": "IN_BETA_TESTING",
+  "internalOnly": true,
+  "automaticTesters": 1,
+  "individualTesters": 0,
+  "manualAssignments": 0,
+  "attempts": 1,
+  "physicalQualified": false,
+  "version": "0.3.1",
+  "bundle": "com.rfgforge.solapath",
+  "notificationAt": "2026-12-17T22:55:42+00:00",
+  "deliveryRun": 50176900483,
+  "deliveryWorkflow": "success",
+  "deliveryCommit": "7b4b1e4287b8d5d670bb39c8000dd7224bc28858",
+  "preUploadOwnerOnly": true,
+  "priorOwnerOnlyBuilds": [
+    356,
+    357,
+    358
+  ],
+  "stagingCheck": {
+    "checked_ct": "2026-12-17 16:56:38.700726",
+    "paused": true,
+    "release_enabled": false,
+    "binding": false,
+    "enforcement": false,
+    "grace": false,
+    "test_receipts": 0,
+    "test_account_ready": true
+  }
+}
