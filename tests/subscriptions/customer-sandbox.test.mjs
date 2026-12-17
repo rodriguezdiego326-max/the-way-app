@@ -80,6 +80,7 @@ before(async()=>{
     restore:async input=>{
       assert.deepEqual(input,{accountToken:owner});
       flow.push('restore');
+      if(fx.switchAtRead)globalThis.activeOwner=other;
       if(fx.readError)throw fx.readError;
       return {proofs:fx.proofs??[proof]};
     },
@@ -162,22 +163,18 @@ test('pause defaults closed, rechecks after Sandbox confirmation, preserves Rest
   await run("update billing_candidate.customer_sandbox_window set opens_at=now()-interval '2 minutes',closes_at=now()-interval '1 minute'");
   assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
 });
-test('app receipt refresh failure still stops Restore and purchase before sync or checkout',async()=>{
+test('app receipt refresh failure and non-Sandbox environments still stop checkout',async()=>{
   await resume();
-  for(const action of ['restore','buy']){
-    flow=[];
-    fx={checkError:{code:'apple_sandbox_refresh_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:14',message:proof.signedTransaction}};
-    await assert.rejects(client.sandboxAction(action,product),e=>{
-      assert.equal(client.sandboxStepNotice(e,false),'Apple app receipt refresh failed. (SKInternalErrorDomain:14)');
-      assert.match(client.sandboxStepNotice(e,true),/^No se pudo actualizar .*SKInternalErrorDomain:14\)$/);
-      return true;
-    });
-    assert.deepEqual(flow,['status','sandbox']);
-  }
-  fx={env:'Production'};
-  for(const action of ['restore','buy']){
-    await assert.rejects(client.sandboxAction(action,product),e=>client.sandboxStepNotice(e,false)==='Could not confirm Apple Sandbox.');
-  }
+  fx={checkError:{code:'apple_sandbox_refresh_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:14',message:proof.signedTransaction}};
+  await assert.rejects(client.sandboxAction('buy',product),e=>{
+    assert.equal(client.sandboxStepNotice(e,false),'Apple app receipt refresh failed. (SKInternalErrorDomain:14)');
+    assert.match(client.sandboxStepNotice(e,true),/^No se pudo actualizar .*SKInternalErrorDomain:14\)$/);
+    return true;
+  });
+  assert.deepEqual(flow,['status','sandbox']);
+  flow=[];fx={env:'Production'};
+  await assert.rejects(client.sandboxAction('buy',product),e=>client.sandboxStepNotice(e,false)==='Could not confirm Apple Sandbox.');
+  assert.deepEqual(flow,['status','sandbox']);
   assert.equal(await count(),0);
 });
 test('native lookups return only verified Sandbox proofs matching the product and account',()=>{
@@ -199,23 +196,46 @@ test('Build 357 regression: Verify can read without refreshing AppTransaction or
   assert.equal(await count(),1);
   assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
 });
-test('Build 358 paused checkout: an empty Verify does not authorize or skip the Restore check',async()=>{
-  fx={proofs:[]};
+test('Build 358 regression: only explicit Restore syncs and it does not refresh the app receipt',async()=>{
+  fx={checkError:{code:'apple_sandbox_refresh_system:SKInternalErrorDomain:14'},proofs:[]};
   assert.equal(await client.sandboxAction('refresh'),'empty');
   assert.deepEqual(flow,['status','refresh']);
   flow=[];
-  fx.checkError={code:'apple_sandbox_refresh_system:SKInternalErrorDomain:14'};
-  await assert.rejects(client.sandboxAction('restore'),e=>
-    client.sandboxStepNotice(e,false)==='Apple app receipt refresh failed. (SKInternalErrorDomain:14)');
-  assert.deepEqual(flow,['status','sandbox']);
-  flow=[];
-  fx={proofs:[]};
   assert.equal(await client.sandboxAction('restore'),'empty');
-  assert.deepEqual(flow,['status','sandbox','restore']);
+  assert.deepEqual(flow,['status','restore']);
   const status=await client.sandboxStatus();
   assert.equal(status.sandboxPlan,'free');
   assert.equal(status.checkoutEnabled,false);
   assert.equal(await count(),0);
+  flow=[];fx.proofs=[proof];
+  assert.equal(await client.sandboxAction('restore'),'recorded');
+  assert.deepEqual(flow,['status','restore','status','verify','write','finish']);
+  assert.equal(await count(),1);
+});
+test('Restore is single-flight and rejects a changed account before claims',async()=>{
+  fx={switchAtRead:true};
+  const pending=client.sandboxAction('restore');
+  await assert.rejects(client.sandboxAction('restore'),/busy/);
+  await assert.rejects(pending,/sandbox_account_required/);
+  assert.deepEqual(flow,['status','restore']);
+  assert.equal(await count(),0);
+});
+test('Restore rejects foreign or invalid proofs while checkout is paused',async()=>{
+  const good=tx;
+  for(const patch of [{environment:'Production'},{environment:'Xcode'},{bundleId:bundle+'.staging'},
+    {appAccountToken:other},{appAccountToken:null},{productId:bundle+'.foreign.monthly'},{}]){
+    flow=[];tx={...good,...patch};fx={badSignature:!Object.keys(patch).length};
+    await assert.rejects(client.sandboxAction('restore'),/unconfirmed/);
+    assert.deepEqual(flow,['status','restore','status','verify']);
+    assert.equal(await count(),0);
+  }
+});
+test('native Restore calls Apple sync once before reading the filtered transaction list',()=>{
+  const swift=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+  const restore=swift.slice(swift.indexOf('@objc func restore('),swift.indexOf('@objc func finish('));
+  assert.equal(restore.split('try await AppStore.sync()').length,2);
+  assert.ok(restore.indexOf('transactionSamples(token)')>restore.indexOf('AppStore.sync()'));
+  assert.doesNotMatch(restore,/AppTransaction|requireSandbox|\.purchase\(|\.finish\(/);
 });
 test('Verify rejects wrong environment, bundle, account, product or signature before finish',async()=>{
   const good=tx;
@@ -242,6 +262,7 @@ test('Verify stops on an account change during collection or a malformed proof',
 test('Restore and receipt reading have distinct diagnostics and never print arbitrary bridge data',async()=>{
   fx={readError:{code:'apple_restore_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:21'}};
   await assert.rejects(client.sandboxAction('restore'),e=>client.sandboxStepNotice(e,false)==='Apple restore failed. (SKInternalErrorDomain:21)');
+  assert.deepEqual(flow,['status','restore']);
   for(const code of [undefined,'apple_transactions_native:private:1234','apple_transactions_native:SKErrorDomain:12345678',
     'apple_restore_system:SKErrorDomain:1','apple_transactions_system:SKErrorDomain:1'+owner.repeat(10)]){
     fx={readError:{code,message:proof.signedTransaction}};
@@ -298,6 +319,7 @@ test('production and wrong-project builds cannot send a request or start checkou
   for(const args of [['production',url],['customer-sandbox','https://example.invalid']]){
     const app=await compile(clientFile,...args);
     await assert.rejects(app.sandboxAction('buy',product),/sandbox_build_required/);
+    await assert.rejects(app.sandboxAction('restore'),/sandbox_build_required/);
   }
   assert.deepEqual(flow,[]);
 });

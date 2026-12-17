@@ -20,9 +20,9 @@ export async function inventory(read) {
   const identity = (await read(root)).data;
   require(identity?.type === 'apps' && identity.id === app && identity.attributes.bundleId === bundle,
     'wrong_apple_app');
-  const builds = await list('/v1/builds?filter[app]=' + app + '&filter[version]=358&limit=200');
+  const builds = await list('/v1/builds?filter[app]=' + app + '&filter[version]=359&limit=200');
   const uploads = await list(root + '/buildUploads?' + new URLSearchParams({
-    'filter[cfBundleVersion]': '358', 'filter[cfBundleShortVersionString]': '0.3.1',
+    'filter[cfBundleVersion]': '359', 'filter[cfBundleShortVersionString]': '0.3.1',
     'filter[platform]': 'IOS', limit: '10',
   }));
   require(!builds.length && !uploads.length, 'build_number_in_use');
@@ -45,7 +45,7 @@ export async function inventory(read) {
       manualOwnerGroups++;
     }
   }
-  return { status: 'CUSTOMER_SANDBOX_INVENTORY', build: 358, automaticGroups,
+  return { status: 'CUSTOMER_SANDBOX_INVENTORY', build: 359, automaticGroups,
     automaticTesters: automaticTesters.size, manualOwnerGroups, distribution: 'HOLD' };
 }
 

@@ -104,10 +104,10 @@ export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:
     if(action==='buy' && !product(productId)) throw Error('invalid_product');
     const first=await request();
     if(action==='buy' && !first.checkoutEnabled) throw Error('paused');
-    // Verify reads only StoreKit-verified Sandbox transactions for this account.
-    // AppTransaction.refresh() can fail independently of those signed purchases.
-    // Keep the app-level guard for checkout and explicit AppStore.sync().
-    if(action!=='refresh'){
+    // Only purchases require the app-level environment check. On explicit Restore,
+    // let StoreKit sync before reading the same verified Sandbox proofs as Verify.
+    // A successful sync alone never authorizes access or transaction finish.
+    if(action==='buy'){
       try{
         if((await native.checkSandbox()).environment!=='Sandbox') throw Error('sandbox_required');
       }catch(error){throw stepError('sandbox_check',error);}

@@ -7,7 +7,7 @@ import re
 import sys
 
 BUNDLE = 'com.rfgforge.solapath'
-BUILD = '358'
+BUILD = '359'
 LABEL = 'SOLAPATH Sandbox'
 ORIGIN = 'https://axlfbhiedcrefyffmfvs.supabase.co'
 FLAGS = ['SolapathProductionCheckout', 'SolapathInternalCheckoutDiagnostic', 'SolapathStagingFamilySandboxCheckout']
@@ -48,7 +48,8 @@ def prepare():
           'sb_publishable_', 'Internal test only.', 'Solo para pruebas internas.',
           'Could not confirm Apple Sandbox.', 'Apple app receipt refresh failed.',
           'Could not read Apple receipts.', 'Apple restore failed.', 'SKInternalErrorDomain',
-          'No eligible Sandbox transactions found for this account.', 'Receipt verification incomplete.']), 'missing sandbox client')
+          'Apple sync completed. No eligible Sandbox transactions found for this account.',
+          'Sincronización con Apple completada.', 'Restore incomplete.', 'Receipt verification incomplete.']), 'missing sandbox client')
     check(not any(x in js for x in ['apple-subscription-production', 'apple-staging-family-checkout',
           'apple-subscription-sandbox', 'sb_secret_', 'solapath_auth_']), 'wrong build or credentials')
     info = ROOT / 'Info.plist'
