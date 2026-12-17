@@ -82,3 +82,22 @@ test('only a durable record or matching retry is acknowledged', async () => {
     assert.equal((await handle(request())).status, status);
   }
 });
+
+test('audits a fixed rejection category without logging receipt or account data', async () => {
+  for (const [patch, outcome, expected] of [
+    [{ signedDate: decoded.purchaseDate - 1 }, 'recorded', 'signed_before_period'],
+    [{ purchaseDate: now + 1, signedDate: now + 2 }, 'recorded', 'period_not_started'],
+    [{ purchaseDate: now - 8000, expiresDate: now - 100 }, 'not_current', 'expired_unrecorded_receipt'],
+    [{ purchaseDate: now - 1200000 }, 'not_current', 'unclaimed_receipt_outside_checkout_window'],
+    [{ appAccountToken: null }, 'recorded', 'account_token_scope'],
+  ]) {
+    const audit = [];
+    const handle = makeStagingFamilyCheckout({
+      now: () => now, authenticate: async () => fixture,
+      verify: async () => ({ ...decoded, ...patch }), record: async () => outcome,
+      audit: category => audit.push(category),
+    });
+    assert.equal((await handle(request())).status, 409);
+    assert.deepEqual(audit, [expected]);
+  }
+});
