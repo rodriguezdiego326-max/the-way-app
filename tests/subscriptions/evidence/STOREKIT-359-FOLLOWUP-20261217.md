@@ -6,7 +6,7 @@ Draft for review. No submission made.
 
 SOLAPATH 0.3.1 (359), internal TestFlight, com.rfgforge.solapath. Related DTS case 24014448.
 
-On December 17, 2026 at approximately 5:26 p.m. Central (23:26 UTC), the tester tapped Restore Sandbox purchases on an iPhone. The app displayed “Apple restore failed. (SKInternalErrorDomain:21)”. The screen continued to show Free with new purchases paused.
+On December 17, 2026 at approximately 5:26 p.m. Central (23:26 UTC), the tester tapped Restore Sandbox purchases on an iPhone. The tester confirmed that Apple presented a sign-in prompt during Restore. We have no confirmation of the sign-in outcome. The app displayed “Apple restore failed. (SKInternalErrorDomain:21)”. The screen continued to show Free with new purchases paused.
 
 Build 358 previously completed a read of current entitlements and unfinished transactions without finding an eligible Sandbox transaction. Its separate Restore action stopped during AppTransaction.refresh() with SKInternalErrorDomain:14 before it reached sync. The tester reported Media & Purchases signed in and the Developer Sandbox Apple Account signed out during that earlier test.
 

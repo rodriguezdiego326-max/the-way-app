@@ -10,7 +10,9 @@
   "message": "Apple restore failed. (SKInternalErrorDomain:21)",
   "plan": "Free",
   "purchasesPaused": true,
-  "authenticationPrompt": "unknown",
+  "authenticationPrompt": "displayed",
+  "authenticationPromptSource": "owner follow-up",
+  "authenticationOutcome": "unknown",
   "rootCause": "unknown",
   "stagingV2": {
     "fromUtc": "2026-12-17T23:24:00Z",
