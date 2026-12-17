@@ -23,7 +23,7 @@ test('the signed Staging checkout uses TestFlight Sandbox and validates the retu
   assert.match(plugin, /transaction\.appAccountToken == token, transaction\.productID == id/);
 });
 
-test('explicit Staging restore uses Apple sync and the normal receipt acknowledgment', async () => {
+test('Staging StoreKit actions use the dedicated account and wait for verified receipts', async () => {
   const options = stagingWebOptions('sb_publishable_fixture_only', 'dist', {signIn: true});
   const traceKey = '__solapathOfflineRestoreTrace';
   const fixture = {
@@ -44,6 +44,11 @@ test('explicit Staging restore uses Apple sync and the normal receipt acknowledg
             return {transactions: trace().samples};
           },
           finish: async input => trace().calls.push(['finish', input]),
+          stagingRefund: async input => {
+            trace().calls.push(['refund', input]);
+            if (trace().switchAccount) trace().account = 'wrong-account';
+            return {status: trace().refundStatus};
+          },
           purchase: async () => { throw Error('Restore must never launch a purchase'); },
         });
       `;
@@ -72,7 +77,7 @@ test('explicit Staging restore uses Apple sync and the normal receipt acknowledg
   assert.ok(chunk);
   const client = await import('data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64'));
   assert.equal(client.stagingFamilyCheckoutEnabled, true);
-  const trace = {account: user.id, samples: [], calls: [], switchAccount: false, failVerification: false};
+  const trace = {account: user.id, samples: [], calls: [], switchAccount: false, failVerification: false, refundStatus: 'submitted'};
   globalThis[traceKey] = trace;
   try {
     assert.equal(await client.refreshStagingFamilyPurchase(), false);
@@ -93,7 +98,18 @@ test('explicit Staging restore uses Apple sync and the normal receipt acknowledg
     assert.deepEqual(trace.calls.splice(0).map(call => call[0]), ['restore', 'verify']);
     trace.switchAccount = true;
     await assert.rejects(client.refreshStagingFamilyPurchase(true), /staging_account_required/);
-    assert.deepEqual(trace.calls, [['restore', {accountToken: user.id}]]);
+    assert.deepEqual(trace.calls.splice(0), [['restore', {accountToken: user.id}]]);
+    await assert.rejects(client.requestStagingFamilyRefund(), /staging_account_required/);
+    assert.deepEqual(trace.calls, []);
+    trace.account = user.id;
+    await assert.rejects(client.requestStagingFamilyRefund(), /staging_account_required/);
+    assert.deepEqual(trace.calls.splice(0), [['refund', {accountToken: user.id}]]);
+    trace.account = user.id;
+    trace.switchAccount = false;
+    assert.equal(await client.requestStagingFamilyRefund(), 'submitted');
+    trace.refundStatus = 'cancelled';
+    assert.equal(await client.requestStagingFamilyRefund(), 'cancelled');
+    assert.deepEqual(trace.calls, [['refund', {accountToken: user.id}], ['refund', {accountToken: user.id}]]);
   } finally {
     delete globalThis[traceKey];
   }
