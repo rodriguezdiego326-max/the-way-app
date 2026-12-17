@@ -49,7 +49,11 @@ test('Staging StoreKit actions use the dedicated account and wait for verified r
             if (trace().switchAccount) trace().account = 'wrong-account';
             return {status: trace().refundStatus};
           },
-          purchase: async () => { throw Error('Restore must never launch a purchase'); },
+          purchase: async input => {
+            if (!trace().purchaseResult) throw Error('Restore must never launch a purchase');
+            trace().calls.push(['purchase', input]);
+            return trace().purchaseResult;
+          },
         });
       `;
       if (id === '\0@/lib/supabase') return `
@@ -60,6 +64,7 @@ test('Staging StoreKit actions use the dedicated account and wait for verified r
           }) },
           functions: { invoke: async (name, options) => {
             trace().calls.push(['verify', name, options]);
+            if (trace().rejectReceipt) return {data: null, error: {context: new Response(null, {status: 409})}};
             if (trace().failVerification) return {data: null, error: new Error('no acknowledgment')};
             return { data: { status: 'verified', environment: 'Sandbox', transactionId: '123',
               productId: 'com.rfgforge.solapath.staging.family.monthly' }, error: null };
@@ -109,7 +114,24 @@ test('Staging StoreKit actions use the dedicated account and wait for verified r
     assert.equal(await client.requestStagingFamilyRefund(), 'submitted');
     trace.refundStatus = 'cancelled';
     assert.equal(await client.requestStagingFamilyRefund(), 'cancelled');
-    assert.deepEqual(trace.calls, [['refund', {accountToken: user.id}], ['refund', {accountToken: user.id}]]);
+    assert.deepEqual(trace.calls.splice(0), [['refund', {accountToken: user.id}], ['refund', {accountToken: user.id}]]);
+
+    trace.failVerification = false;
+    const purchase = ['purchase', {
+      productId: 'com.rfgforge.solapath.staging.family.monthly', accountToken: user.id, mode: 'standard',
+    }];
+    trace.purchaseResult = {status: 'restore_required'};
+    assert.equal(await client.purchaseStagingFamily(), 'restore_required');
+    assert.deepEqual(trace.calls.splice(0), [purchase]);
+
+    trace.purchaseResult = {status: 'purchased', transactionId: '123', signedTransaction: 'fake.receipt.signature'};
+    trace.rejectReceipt = true;
+    assert.equal(await client.purchaseStagingFamily(), 'restore_required');
+    assert.deepEqual(trace.calls.splice(0).map(call => call[0]), ['purchase', 'verify']);
+
+    trace.rejectReceipt = false;
+    assert.equal(await client.purchaseStagingFamily(), 'verified');
+    assert.deepEqual(trace.calls.splice(0).map(call => call[0]), ['purchase', 'verify', 'finish']);
   } finally {
     delete globalThis[traceKey];
   }
