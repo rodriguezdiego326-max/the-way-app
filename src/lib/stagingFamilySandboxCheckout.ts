@@ -17,6 +17,7 @@ const native = registerPlugin<{
     signedTransaction?: string;
   }>;
   transactions(): Promise<{ transactions: string[] }>;
+  restore(options: { accountToken: string }): Promise<{ transactions: string[] }>;
   finish(options: { transactionId: string; accountToken: string }): Promise<void>;
   manage(): Promise<void>;
 }>('AppleSubscriptions');
@@ -65,9 +66,12 @@ export async function purchaseStagingFamily() {
   return 'verified';
 }
 
-export async function refreshStagingFamilyPurchase() {
+export async function refreshStagingFamilyPurchase(explicitRestore = false) {
   await requireStagingAccount();
-  const { transactions } = await native.transactions();
+  const { transactions } = explicitRestore
+    ? await native.restore({ accountToken })
+    : await native.transactions();
+  await requireStagingAccount();
   let verified = false;
   for (const signedTransaction of transactions.slice(0, 6)) {
     if (await verifyReceipt(signedTransaction)) verified = true;
