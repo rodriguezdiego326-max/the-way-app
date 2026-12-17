@@ -33,6 +33,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [expiryStartError, setExpiryStartError] = useState(false);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseNotice, setPurchaseNotice] = useState('');
+  const canPurchase = billing.enabled && billing.checkoutEnabled === true;
+  const checkoutPaused = billing.enabled && !canPurchase;
   const ios = Capacitor.getPlatform() === 'ios';
   const stagingRenewalPending = checkingStagingSubscription || Boolean(stagingPlan?.renewalCheckUntil);
   const stagingRefundPending = Boolean(stagingPlan?.familyAccess) && Date.now() < stagingRefundCheckUntil;
@@ -99,8 +101,13 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     try {
       const result = await purchaseCustomerMembership(productId);
       setPurchaseNotice(result === 'verified' ? text('Subscription verified.', 'Suscripción verificada.') : result === 'pending' ? text('Apple is still processing your purchase.', 'Apple todavía está procesando tu compra.') : text('Purchase cancelled.', 'Compra cancelada.'));
-    } catch { setPurchaseNotice(text('We could not confirm your purchase. Use Restore Purchases to retry verification; do not purchase again.', 'No pudimos confirmar tu compra. Usa Restaurar compras para volver a verificarla; no compres de nuevo.')); }
-    finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
+    } catch (error) {
+      if (error instanceof Error && error.message === 'checkout_paused') {
+        setPurchaseNotice(text('New purchases are paused. You can still restore purchases.', 'Las compras nuevas están en pausa. Aún puedes restaurar tus compras.'));
+      } else {
+        setPurchaseNotice(text('We could not confirm your purchase. Use Restore Purchases to retry verification; do not purchase again.', 'No pudimos confirmar tu compra. Usa Restaurar compras para volver a verificarla; no compres de nuevo.'));
+      }
+    } finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
   };
   const restore = async () => {
     setPurchaseBusy(true); setPurchaseNotice('');
@@ -238,8 +245,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           <h3 className="font-serif text-2xl text-ivory-100">{plan === 'plus' ? 'Personal Plus' : text('Family', 'Familia')}</h3>
           <p className="text-ivory-100 font-medium">{product ? `${product.price} ${annual ? text('per year, billed annually', 'al año, con cobro anual') : text('per month', 'al mes')}` : loading ? text('Loading price…', 'Cargando precio…') : text('Price unavailable', 'Precio no disponible')}</p>
           <ul className="space-y-2 text-sm text-ivory-300">{benefits.map(benefit => <li key={benefit} className="flex gap-2"><Check size={16} className="shrink-0 text-gold-300 mt-0.5" />{benefit}</li>)}</ul>
-          <p className="text-sm text-ivory-300">{trial ? text('Apple currently reports eligibility for a seven-day free trial. Eligibility will be checked again when subscriptions become available.', 'Apple indica actualmente que puedes recibir una prueba gratuita de siete días. Se comprobará de nuevo cuando estén disponibles las suscripciones.') : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.')}</p>
-          <button type="button" disabled={!billing.enabled || !product || loading || purchaseBusy} onClick={() => { if (billing.enabled && product) void checkout(product.id); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{billing.enabled ? (purchaseBusy ? text('Processing…', 'Procesando…') : text('Continue with Apple', 'Continuar con Apple')) : text('Subscriptions coming soon', 'Suscripciones próximamente')}</button>
+          <p className="text-sm text-ivory-300">{checkoutPaused ? text('You can still restore a previous purchase.', 'Aún puedes restaurar una compra anterior.') : trial ? text('Apple currently reports eligibility for a seven-day free trial. Eligibility will be checked again when subscriptions become available.', 'Apple indica actualmente que puedes recibir una prueba gratuita de siete días. Se comprobará de nuevo cuando estén disponibles las suscripciones.') : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.')}</p>
+          <button type="button" disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product.id); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutPaused ? text('New purchases paused', 'Compras nuevas en pausa') : canPurchase ? (purchaseBusy ? text('Processing…', 'Procesando…') : text('Continue with Apple', 'Continuar con Apple')) : text('Subscriptions coming soon', 'Suscripciones próximamente')}</button>
         </section>;
       })}
       <p className="text-sm text-ivory-300">{text('Apple bills auto-renewable subscriptions at the displayed price and interval unless you cancel. If Apple offers you a free trial, check its duration and renewal price before confirming. Cancel at least 24 hours before the trial ends if you do not want it to renew.', 'Apple cobra las suscripciones de renovación automática al precio y período indicados, salvo que las canceles. Si Apple te ofrece una prueba gratuita, comprueba su duración y precio de renovación antes de confirmar. Cancela al menos 24 horas antes de que termine la prueba si no deseas renovarla.')}</p>

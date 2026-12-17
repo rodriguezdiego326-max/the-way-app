@@ -11,6 +11,9 @@ type FamilyAction={action:'family_list'}|{action:'family_invite';familyId:string
 type Deps={
  family?:(account:string,action:FamilyAction)=>Promise<unknown>;
  enabled:()=>Promise<boolean>;
+ // This switch controls starting a new Apple sheet only. Signed receipts,
+ // restores and in-flight confirmations must still be verified during a pause.
+ checkoutEnabled?:()=>boolean;
  authenticate:(bearer:string)=>Promise<string|null>;
  apple:()=>Apple;
  write:(o:Observation)=>Promise<'stored'|'already_stored'|'ownership_conflict'|'rejected'|'stale'|'snapshot_conflict'>;
@@ -46,7 +49,9 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
     if(!enabled)return json({status:'disabled',checkoutEnabled:false});
     const plan=await deps.resolve(account);
     if(!['free','personal_plus','family'].includes(plan??''))return json({status:'unavailable'},503);
-    return json({status:'available',checkoutEnabled:true,plan});
+    let checkoutEnabled=false;
+    try{ checkoutEnabled=deps.checkoutEnabled?.()===true; }catch{ /* preserve access */ }
+    return json({status:'available',checkoutEnabled,plan});
    }catch{return json({status:'unavailable'},503)}
   }
   if(typeof b.action==='string'&&b.action.startsWith('family_')){

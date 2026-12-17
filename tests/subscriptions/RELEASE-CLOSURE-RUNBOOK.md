@@ -32,6 +32,28 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### Pausing new Apple purchases · December 17 candidate
+
+This candidate separates starting a purchase from verifying existing access. It has not been deployed. The native production lock stays off. Existing release approval, project identity, session, ledger and entitlement checks still apply. Do not turn on any release gate for this exercise.
+
+| State | Membership behavior |
+| --- | --- |
+| Any required release gate closed | Production purchases and Restore remain disabled. |
+| Release prerequisites satisfied, `SOLAPATH_NEW_PURCHASES_ENABLED` missing or anything except literal `true` | Keep the verified plan and Restore available. Disable both purchase buttons for both intervals. |
+| Release prerequisites satisfied and the new-purchase switch explicitly enabled | The app rechecks server status and account identity before opening StoreKit. |
+
+For an authorized checkout pause on a compatible deployment, set only the new-purchase switch to false on the subscription API. Leave the main billing gates, worker schedules, signed notification processing, feature enforcement, grace settings and content permissions unchanged. Recheck status across running instances. A switch change does not close an already presented Apple sheet, cancel auto-renewal, or prevent an outside purchase. A purchase can also pass its final check just before a pause propagates. Keep validating signed receipts and finish only after a matching durable acknowledgment. Preserve the ledger and queued work.
+
+**Compatibility requirement.** The prior client treated checkoutEnabled=false as an unavailable membership service. Qualify a matching client and server together before relying on this control. A previous server that returns true unconditionally cannot enforce the pause. Confirm this behavior on a separately authorized nonproduction candidate before release.
+
+1. Check an active subscription, a Free account and a Family recipient before the pause. Save aggregate evidence only.
+2. Pause, then refresh and try both plan intervals. Confirm no new sheet opens. Check same-account Restore, plan visibility, Family access, sign-out and a different account. Check that expiry and revocation still take effect and that signed renewals remain current.
+3. Compare account ownership, existing records, notification and refresh queues, and unresolved transactions. Investigate discrepancies before resuming. Resume only after confirming prerequisites and the intended environment. Never use this control to reopen a fully disabled release.
+
+The December 17 offline run passed 142 tests in 18 files using the network guard and local PGlite. Focused TypeScript checks passed for the Membership screen and assembled server modules. [Host test](checkout-pause.test.mjs) uses stubbed provider calls. [Client tests](../../scripts/test-customer-apple-release.mjs) cover a stale screen, in-flight purchase, account change and recovery. [UI tests](../../scripts/test-membership-ui.mjs) cover both languages. [API tests](authenticated-subscription-api.test.mjs) compare ledger contents across a pause and resume. This evidence excludes a hosted switch change, device test and actual StoreKit transaction.
+
+### Emergency shutdown
+
 For an authorized emergency drill, disable SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED, stop worker scheduling, clear SOLAPATH_BILLING_RELEASE_APPROVED and SOLAPATH_PRODUCTION_BILLING_ENABLED, then execute reviewed release-host/emergency-disable.sql as a trusted operator. Verify database switches OFF and observations unchanged. That script covers billing/feature/grace controls; it does not alter the separate Library rights switch. Do not bypass content rights as a billing rollback. Preserve records, avoid schema-drop rollback, and do not cancel/refund Apple subscriptions through this drill. Restore legitimate paid access through a verified recovery procedure before reactivation.
 
 ## 5. Obtain genuine Apple lifecycle evidence

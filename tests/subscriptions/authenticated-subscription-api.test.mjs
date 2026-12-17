@@ -14,7 +14,7 @@ const tx={environment:'Production',bundleId:bundle,type:'Auto-Renewable Subscrip
 async function rpc(sql,args=[],role='service_role'){await db.exec('set role '+role);try{return (await db.query(sql,args)).rows}finally{await db.exec('reset role')}}
 function fixture(){
  const calls=[];
- const deps={authenticate:async token=>token==='valid'?uid:token==='other'?other:null,enabled:async()=>{calls.push('gate');return (await rpc('select public.billing_release_enabled() enabled'))[0].enabled},
+ const deps={checkoutEnabled:()=>true,authenticate:async token=>token==='valid'?uid:token==='other'?other:null,enabled:async()=>{calls.push('gate');return (await rpc('select public.billing_release_enabled() enabled'))[0].enabled},
  apple:()=>{calls.push('apple');return {environment:'Production',appAppleId:6803636196,verifyAndDecodeTransaction:async jws=>({...tx,transactionId:jws==='old.proof.signature'?'7999':tx.transactionId}),getAllSubscriptionStatuses:async()=>({environment:'Production',appAppleId:6803636196,bundleId:bundle,data:[{lastTransactions:[{originalTransactionId:'7001',status:1,signedTransactionInfo:'current.tx.signature'}]}]})}},
  resolve:async id=>(await rpc('select public.billing_resolve_purchaser($1) p',[id]))[0].p,
  write:async o=>{calls.push('write');return (await rpc('select public.billing_bind_purchase($1,$2,$3,$4,$5,$6,$7) r',[o.originalTransactionId,o.accountId,o.transactionId,iso(o.observedAtMs),iso(o.signedAtMs),o.productId,iso(o.expiresAtMs)]))[0].r},now:()=>now};
@@ -37,6 +37,29 @@ test('claim uses session owner and durable result; returned ID matches presented
  assert.deepEqual(await (await f.handler(request({action:'status'}))).json(),{status:'available',checkoutEnabled:true,plan:'personal_plus'});
  assert.equal((await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'},'other'))).status,403);
  assert.deepEqual(await (await f.handler(request({action:'status'},'other'))).json(),{status:'available',checkoutEnabled:true,plan:'free'});
+});
+test('checkout pause preserves the ledger and allows verified receipt recovery only for its owner',async()=>{
+ const f=fixture();
+ const status=async(token='valid')=>(await f.handler(request({action:'status'},token))).json();
+ const snapshot=async()=> (await db.query('select * from billing_candidate.observations order by observed_at')).rows;
+ await db.exec('update billing_candidate.purchase_binding_config set enabled=true');
+ const seed=await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'}));
+ assert.equal(seed.status,200);
+ const initial=await snapshot();
+ assert.equal(initial.length,1);
+ const paused={status:'available',checkoutEnabled:false,plan:'personal_plus'};
+ for(const signal of [undefined,()=>false,()=>{throw Error('configuration unavailable')}]) {
+  f.deps.checkoutEnabled=signal;
+  assert.deepEqual(await status(),paused);
+ }
+ assert.deepEqual(await status('other'),{...paused,plan:'free'});
+ assert.equal((await f.handler(request({action:'status',checkoutEnabled:true}))).status,400);
+ assert.equal((await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'},'other'))).status,403);
+ const receipt=await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'}));
+ assert.deepEqual(await receipt.json(),{status:'already_bound',transactionId:'7999',environment:'Production'});
+ f.deps.checkoutEnabled=()=>true;
+ assert.deepEqual(await status(),{...paused,checkoutEnabled:true});
+ assert.deepEqual(await snapshot(),initial);
 });
 test('ambiguous storage or auth infrastructure failure never acknowledges a transaction',async()=>{
  const f=fixture();f.deps.write=async()=>{throw Error('private payload')};

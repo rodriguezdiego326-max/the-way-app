@@ -5,11 +5,11 @@ import {readFileSync} from 'node:fs';
 const account='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf7',other='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf8';
 const product='com.rfgforge.solapath.plus.monthly';
 async function harness(patch={}){
- const f={account,nativeEnabled:false,serverEnabled:false,platform:'ios',claim:{status:'bound',transactionId:'8001',environment:'Production'},purchase:{status:'purchased',transactionId:'8001',signedTransaction:'fixture.purchase.signature'},restored:[{transactionId:'8001',signedTransaction:'fixture.purchase.signature'}],calls:[],...patch};
+ const f={account,nativeEnabled:false,serverEnabled:false,checkoutEnabled:true,platform:'ios',claim:{status:'bound',transactionId:'8001',environment:'Production'},purchase:{status:'purchased',transactionId:'8001',signedTransaction:'fixture.purchase.signature'},restored:[{transactionId:'8001',signedTransaction:'fixture.purchase.signature'}],calls:[],...patch};
  globalThis.__customerRelease=f;
  const mocks={
- '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x])}});`,
- '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:true,plan:'personal_plus'}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
+ '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.pauseOnSheet)f.checkoutEnabled=false;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x])}});`,
+ '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:'personal_plus'}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
  const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
  const module=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64')+'#'+Math.random());
@@ -58,6 +58,38 @@ test('restore is explicit; unresolved transactions remain unfinished',async()=>{
  const g=await harness({nativeEnabled:true,serverEnabled:true});
  assert.deepEqual(await g.module.restoreCustomerMembership(false),{verified:1,unresolved:0});
  assert.ok(!g.f.calls.some(c=>c[0]==='restore'));
+});
+test('status is refreshed before purchase and pause preserves Restore and transaction recovery',async()=>{
+ const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true});
+ assert.equal((await m.loadCustomerBillingStatus()).checkoutEnabled,true);
+ f.checkoutEnabled=false;
+ await assert.rejects(m.purchaseCustomerMembership(product),/checkout_paused/);
+ assert.deepEqual(await m.loadCustomerBillingStatus(),{enabled:true,checkoutEnabled:false,plan:'personal_plus'});
+ assert.deepEqual(await m.restoreCustomerMembership(true),{verified:1,unresolved:0});
+ assert.deepEqual(await m.restoreCustomerMembership(false),{verified:1,unresolved:0});
+ assert.ok(!f.calls.some(c=>c[0]==='purchase'));
+ assert.equal(f.calls.filter(c=>c[0]==='finish').length,2);
+ f.checkoutEnabled=true;
+ assert.equal(await m.purchaseCustomerMembership(product),'verified');
+});
+test('a pause after StoreKit opens does not strand a durably acknowledged transaction',async()=>{
+ const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,pauseOnSheet:true});
+ assert.equal(await m.purchaseCustomerMembership(product),'verified');
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','purchase','claim','finish']);
+ await assert.rejects(m.purchaseCustomerMembership(product),/checkout_paused/);
+ assert.equal(f.calls.filter(c=>c[0]==='purchase').length,1);
+});
+test('paused Restore cannot finish a transaction for a different signed-in user',async()=>{
+ const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,checkoutEnabled:false,switchOnClaim:other});
+ assert.deepEqual(await m.restoreCustomerMembership(true),{verified:0,unresolved:1});
+ assert.ok(!f.calls.some(c=>c[0]==='finish'));
+});
+test('missing or non-boolean checkout permission never opens Apple',async()=>{
+ for(const checkoutEnabled of [null,undefined,1,'true']){
+  const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,checkoutEnabled});
+  await assert.rejects(m.purchaseCustomerMembership(product),/billing_disabled/);
+  assert.deepEqual(f.calls.map(c=>c[0]),['status']);
+ }
 });
 test('native release lock is false and production methods do not weaken sandbox guards',()=>{
  const source=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');

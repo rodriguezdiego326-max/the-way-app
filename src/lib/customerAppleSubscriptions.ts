@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 
 export type CustomerPlan = 'free' | 'personal_plus' | 'family';
-export type CustomerBillingStatus = { enabled: boolean; plan?: CustomerPlan };
+export type CustomerBillingStatus = { enabled: false } | { enabled: true; checkoutEnabled: boolean; plan: CustomerPlan };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
 type Result = { status: 'purchased' | 'cancelled' | 'pending'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
@@ -42,13 +42,15 @@ export async function loadCustomerBillingStatus(): Promise<CustomerBillingStatus
     if ((await native.productionCheckoutStatus()).enabled !== true) return { enabled: false };
     const s = await session();
     const data = await request(s.user.id, { action: 'status' });
-    if (data?.status !== 'available' || data.checkoutEnabled !== true || !['free','personal_plus','family'].includes(data.plan)) return { enabled: false };
-    return { enabled: true, plan: data.plan };
+    if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' || !['free','personal_plus','family'].includes(data.plan)) return { enabled: false };
+    return { enabled: true, checkoutEnabled: data.checkoutEnabled, plan: data.plan };
   } catch { return { enabled: false }; }
 }
 async function requireEnabled(account: string) {
-  if (!(await loadCustomerBillingStatus()).enabled) throw new Error('billing_disabled');
+  const status = await loadCustomerBillingStatus();
+  if (!status.enabled) throw new Error('billing_disabled');
   await sameAccount(account);
+  return status;
 }
 async function acknowledge(account: string, row: PurchaseProof) {
   if (!proof(row)) throw new Error('invalid_purchase_proof');
@@ -62,7 +64,9 @@ export async function purchaseCustomerMembership(productId: string): Promise<'ve
   busy = true;
   try {
     const account = (await session()).user.id;
-    await requireEnabled(account);
+    // Recheck even if the app rendered an enabled button before a pause.
+    const status = await requireEnabled(account);
+    if (!status.checkoutEnabled) throw new Error('checkout_paused');
     const result = await native.productionPurchase({ productId, accountToken: account });
     if (result.status === 'cancelled' || result.status === 'pending') return result.status;
     if (result.status !== 'purchased' || !result.transactionId || !result.signedTransaction) throw new Error('purchase_unconfirmed');

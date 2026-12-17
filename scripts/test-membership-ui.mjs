@@ -14,13 +14,13 @@ const fixture=globalThis.__membership={language:'en',error:false,access:{owner:f
 const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
- '@/lib/appleSubscriptions':`export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
+ '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
  '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){return globalThis.__membership.billing};export async function purchaseCustomerMembership(id){globalThis.__membership.purchases.push(id);return 'verified'};export async function restoreCustomerMembership(){globalThis.__membership.restores++;return {verified:1,unresolved:0}}`,
  '@/lib/privacyConfig':`export const openPrivacyPolicy=()=>{};`,
- '@capacitor/core':`export const Capacitor={getPlatform:()=> 'ios'};`,
+ '@capacitor/core':`export const Capacitor={getPlatform:()=> 'ios'};export const registerPlugin=()=>({});`,
  '@capacitor/browser':`export const Browser={open:async({url})=>globalThis.__membership.links.push(url)};`,
 };
-const result=await build({entryPoints:['src/screens/MembershipScreen.tsx'],bundle:true,write:false,format:'esm',platform:'node',mainFields:['module','main'],jsx:'automatic',plugins:[{name:'fixture',setup(b){
+const result=await build({entryPoints:['src/screens/MembershipScreen.tsx'],bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.env.MODE':'"production"'},mainFields:['module','main'],jsx:'automatic',plugins:[{name:'fixture',setup(b){
  b.onResolve({filter:/^react(?:\/|$)/},args=>({path:pathToFileURL(require.resolve(args.path)).href,external:true}));
  b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>fixtures[args.path]?{path:args.path,namespace:'fixture'}:undefined);
  b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:fixtures[args.path],loader:'js'}));
@@ -66,7 +66,7 @@ test('Spanish errors are recoverable and do not falsely report access or trial e
 });
 
 test('both purchase actions remain unavailable until billing release status is enabled',async()=>{
- fixture.language='en';fixture.error=false;fixture.billing={enabled:true,plan:'personal_plus'};
+ fixture.language='en';fixture.error=false;fixture.billing={enabled:true,checkoutEnabled:true,plan:'personal_plus'};
  const root=createRoot(host);await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));
  assert.match(host.textContent,/Verified paid plan: Personal Plus/);
  const buy=button('Continue with Apple');assert.equal(buy.disabled,false);
@@ -78,6 +78,29 @@ test('both purchase actions remain unavailable until billing release status is e
  assert.equal(button('Subscriptions coming soon').disabled,true);
  assert.equal(button('Restore purchases — coming soon').disabled,true);
  await act(async()=>root.unmount());
+});
+
+for(const [language,paused,restore,yearly] of [
+ ['en','New purchases paused','Restore purchases','Yearly'],
+ ['es','Compras nuevas en pausa','Restaurar compras','Anual'],
+]) test('checkout pause keeps the verified plan and Restore visible in '+language,async()=>{
+ fixture.language=language;fixture.billing={enabled:true,checkoutEnabled:false,plan:'family'};
+ fixture.access={owner:false,subscription:false,translation:false};fixture.error=false;
+ const root=createRoot(host), buys=fixture.purchases.length, restores=fixture.restores;
+ await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));
+ try {
+  assert.match(host.textContent,language==='en'?/Verified paid plan: Family/:/Plan de pago verificado: Familia/);
+  for(const yearlyMode of [false,true]){
+   if(yearlyMode)await act(async()=>button(yearly).click());
+   const actions=[...host.querySelectorAll('button')].filter(b=>b.textContent===paused);
+   assert.equal(actions.length,2);
+   for(const action of actions){assert.equal(action.disabled,true);action.click()}
+  }
+  assert.equal(fixture.purchases.length,buys);
+  assert.equal(button(restore).disabled,false);
+  await act(async()=>button(restore).click());
+  assert.equal(fixture.restores,restores+1);
+ } finally {await act(async()=>root.unmount())}
 });
 
 test('account deletion subscription disclosure remains bilingual and optional',async()=>{
