@@ -23,6 +23,80 @@ test('the signed Staging checkout uses TestFlight Sandbox and validates the retu
   assert.match(plugin, /transaction\.appAccountToken == token, transaction\.productID == id/);
 });
 
+test('explicit Staging restore uses Apple sync and the normal receipt acknowledgment', async () => {
+  const options = stagingWebOptions('sb_publishable_fixture_only', 'dist', {signIn: true});
+  const traceKey = '__solapathOfflineRestoreTrace';
+  const fixture = {
+    name: 'offline-staging-restore',
+    resolveId(id) {
+      if (id === '@/lib/supabase' || id === '@capacitor/core') return '\0' + id;
+    },
+    load(id) {
+      if (id === '\0@capacitor/core') return `
+        const trace = () => globalThis.${traceKey};
+        export const Capacitor = { getPlatform: () => 'ios' };
+        export const registerPlugin = () => ({
+          transactions: async () => { trace().calls.push('refresh'); return {transactions: []}; },
+          restore: async input => {
+            trace().calls.push(['restore', input]);
+            if (trace().switchAccount) trace().account = 'wrong-account';
+            return {transactions: trace().samples};
+          },
+          finish: async input => trace().calls.push(['finish', input]),
+          purchase: async () => { throw Error('Restore must never launch a purchase'); },
+        });
+      `;
+      if (id === '\0@/lib/supabase') return `
+        const trace = () => globalThis.${traceKey};
+        export const supabase = {
+          auth: { getSession: async () => ({
+            data: { session: { user: { id: trace().account }, access_token: 'offline-session' } }, error: null,
+          }) },
+          functions: { invoke: async (name, options) => {
+            trace().calls.push(['verify', name, options]);
+            if (trace().failVerification) return {data: null, error: new Error('no acknowledgment')};
+            return { data: { status: 'verified', environment: 'Sandbox', transactionId: '123',
+              productId: 'com.rfgforge.solapath.staging.family.monthly' }, error: null };
+          } },
+        };
+      `;
+    },
+  };
+  const result = await viteBuild({
+    ...options, configFile: false, logLevel: 'silent', plugins: [...options.plugins, fixture],
+    build: {write: false, lib: {entry: 'src/lib/stagingFamilySandboxCheckout.ts', formats: ['es']}},
+  });
+  const chunk = (Array.isArray(result) ? result : [result]).flatMap(item => item.output)
+    .find(asset => asset.type === 'chunk' && asset.isEntry);
+  assert.ok(chunk);
+  const client = await import('data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64'));
+  const trace = {account: user.id, samples: [], calls: [], switchAccount: false, failVerification: false};
+  globalThis[traceKey] = trace;
+  try {
+    assert.equal(await client.refreshStagingFamilyPurchase(), false);
+    assert.deepEqual(trace.calls.splice(0), ['refresh']);
+    assert.equal(await client.refreshStagingFamilyPurchase(true), false);
+    assert.deepEqual(trace.calls.splice(0), [['restore', {accountToken: user.id}]]);
+    trace.samples.push('fake.receipt.signature');
+    assert.equal(await client.refreshStagingFamilyPurchase(true), true);
+    assert.deepEqual(trace.calls.splice(0), [
+      ['restore', {accountToken: user.id}],
+      ['verify', 'apple-staging-family-checkout', {
+        body: {signedTransaction: 'fake.receipt.signature'}, headers: {Authorization: 'Bearer offline-session'},
+      }],
+      ['finish', {transactionId: '123', accountToken: user.id}],
+    ]);
+    trace.failVerification = true;
+    await assert.rejects(client.refreshStagingFamilyPurchase(true), /sandbox_receipt_verification_failed/);
+    assert.deepEqual(trace.calls.splice(0).map(call => call[0]), ['restore', 'verify']);
+    trace.switchAccount = true;
+    await assert.rejects(client.refreshStagingFamilyPurchase(true), /staging_account_required/);
+    assert.deepEqual(trace.calls, [['restore', {accountToken: user.id}]]);
+  } finally {
+    delete globalThis[traceKey];
+  }
+});
+
 test('the sign-in workflow is manual, scoped to Staging and capped to 35 minutes', () => {
   const job = parse(readFileSync('codemagic.yaml', 'utf8')).workflows['solapath-ios-staging-signin'];
   assert.equal(job.instance_type, 'mac_mini_m2');
