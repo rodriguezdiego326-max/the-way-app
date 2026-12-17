@@ -4,6 +4,7 @@ type Dependencies = {
   verify: (jws: string) => Promise<unknown>;
   record: (proof: Fields) => Promise<string>;
   now?: () => number;
+  audit?: (category: string) => void;
 };
 const fixture = '38bd8279-0a13-462b-9563-45d5c830ea5d';
 const bundle = 'com.rfgforge.solapath.staging';
@@ -65,23 +66,40 @@ export function makeStagingFamilyCheckout(deps: Dependencies) {
     try { tx = await deps.verify(body.signedTransaction); }
     catch { return json(503, { status: 'apple_verification_unavailable' }); }
     const now = (deps.now ?? Date.now)();
-    if (!object(tx) || tx.bundleId !== bundle || tx.environment !== 'Sandbox' || tx.productId !== product ||
-        typeof tx.appAccountToken !== 'string' || tx.appAccountToken.toLowerCase() !== fixture ||
-        tx.type !== 'Auto-Renewable Subscription' || tx.inAppOwnershipType !== 'PURCHASED' ||
-        tx.multiSeatInfo != null || (tx.isUpgraded != null && tx.isUpgraded !== false) || tx.revocationDate != null ||
-        !id(tx.originalTransactionId) || !id(tx.transactionId) ||
-        !ms(tx.purchaseDate) || !ms(tx.expiresDate) || !ms(tx.signedDate) ||
-        tx.expiresDate <= tx.purchaseDate || tx.signedDate < tx.purchaseDate ||
-        tx.purchaseDate > now || tx.signedDate > now + 60000) {
+    const rejectScope = (category: string) => {
+      deps.audit?.(category);
       return json(409, { status: 'signed_receipt_scope_mismatch' });
+    };
+    if (!object(tx) || tx.bundleId !== bundle || tx.environment !== 'Sandbox' || tx.productId !== product) {
+      return rejectScope('app_or_product_scope');
     }
+    if (typeof tx.appAccountToken !== 'string' || tx.appAccountToken.toLowerCase() !== fixture) {
+      return rejectScope('account_token_scope');
+    }
+    if (tx.type !== 'Auto-Renewable Subscription' || tx.inAppOwnershipType !== 'PURCHASED' ||
+        tx.multiSeatInfo != null || (tx.isUpgraded != null && tx.isUpgraded !== false)) {
+      return rejectScope('purchase_ownership_scope');
+    }
+    if (tx.revocationDate != null) return rejectScope('revoked_receipt');
+    if (!id(tx.originalTransactionId) || !id(tx.transactionId) ||
+        !ms(tx.purchaseDate) || !ms(tx.expiresDate) || !ms(tx.signedDate) ||
+        tx.expiresDate <= tx.purchaseDate) return rejectScope('invalid_receipt_fields');
+    if (tx.signedDate < tx.purchaseDate) return rejectScope('signed_before_period');
+    if (tx.purchaseDate > now) return rejectScope('period_not_started');
+    if (tx.signedDate > now + 60000) return rejectScope('signature_in_future');
     try {
       const outcome = await deps.record({
         p_account: fixture, p_original: tx.originalTransactionId, p_transaction: tx.transactionId,
         p_purchased: new Date(tx.purchaseDate).toISOString(), p_expires: new Date(tx.expiresDate).toISOString(),
         p_signed: new Date(tx.signedDate).toISOString(),
       });
-      if (!['recorded', 'already_recorded'].includes(outcome)) return json(409, { status: 'receipt_not_recorded' });
+      if (!['recorded', 'already_recorded'].includes(outcome)) {
+        const reason = outcome === 'not_current'
+          ? (tx.expiresDate <= now ? 'expired_unrecorded_receipt' : 'unclaimed_receipt_outside_checkout_window')
+          : outcome === 'conflict' ? 'claim_conflict' : 'claim_rejected';
+        deps.audit?.(reason);
+        return json(409, { status: 'receipt_not_recorded' });
+      }
       return json(200, {
         status: 'verified', environment: 'Sandbox', productId: product, transactionId: tx.transactionId,
       });
