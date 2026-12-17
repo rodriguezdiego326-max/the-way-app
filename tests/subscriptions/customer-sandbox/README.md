@@ -93,3 +93,14 @@ The [delivery run](https://github.com/rodriguezdiego326-max/the-way-app/actions/
 3. Tap **Verify receipts** once. Capture the exact result and any diagnostic code before leaving the app because returning to the foreground clears the notice. Do not tap Restore or any purchase option.
 
 An empty result confirms that the lookup completed without an eligible receipt. A recorded receipt needs an independent Staging ledger check. A failure requires the displayed stage and code before further testing. None of these outcomes by itself clears a paid release.
+
+### December 17 iPhone catalog result
+
+The two 2:53 p.m. Central screenshots supplied for the Build 357 check show the signed-in Sandbox screen, internal-test notice, Free plan and paused purchases. All four prices are visible across the screenshots. The screen does not display the installed build number. No button interaction or receipt result is established by these images.
+
+| Plan | Monthly | Annual |
+| --- | ---: | ---: |
+| Personal Plus | $5.99 | $49.99 |
+| Family | $9.99 | $89.99 |
+
+Staging V2 function logs from 2:49:05 through 2:54 p.m. Central showed three successful 19-byte status requests and no receipt submission. At 2:54:15 p.m. the fixture had zero receipts, no checkout window was configured and the Staging release gate was closed. Status requests alone cannot distinguish an empty lookup from a local failure. Capture the message above the Free card before switching apps. If already attempted, report that outcome without repeating the action. Leave Restore and purchases untouched.
