@@ -218,6 +218,10 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard case .verified(let transaction) = result else { throw Failure("unverified_transaction") }
                     guard #available(iOS 16.0, *), transaction.environment == .sandbox else { throw Failure("sandbox_required") }
                     guard transaction.appAccountToken == token, transaction.productID == id else { throw Failure("account_mismatch") }
+                    if stagingCheckout && transaction.revocationDate != nil {
+                        call.resolve(["status": "restore_required"])
+                        return
+                    }
                     call.resolve(["status": "purchased", "transactionId": String(transaction.id), "signedTransaction": result.jwsRepresentation])
                     // Finish only after the server verifies this account and acknowledges the sample.
                 case .userCancelled: call.resolve(["status": "cancelled"])
@@ -229,20 +233,25 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     private func transactionSamples() async throws -> [String] {
         guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
-        var samples: [UInt64: String] = [:]
+        let stagingCheckout = stagingFamilyCheckoutEnabled
+        var samples: [UInt64: (signedTransaction: String, purchaseDate: Date)] = [:]
         for await result in Transaction.currentEntitlements {
             if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
-               !stagingFamilyCheckoutEnabled || tx.appAccountToken == stagingAccountToken {
-                samples[tx.id] = result.jwsRepresentation
+               !stagingCheckout || (tx.appAccountToken == stagingAccountToken && tx.revocationDate == nil) {
+                samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate)
             }
         }
         for await result in Transaction.unfinished {
             if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
-               !stagingFamilyCheckoutEnabled || tx.appAccountToken == stagingAccountToken {
-                samples[tx.id] = result.jwsRepresentation
+               !stagingCheckout || (tx.appAccountToken == stagingAccountToken && tx.revocationDate == nil) {
+                samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate)
             }
         }
-        return Array(samples.values)
+        guard stagingCheckout else { return samples.values.map { $0.signedTransaction } }
+        return samples.sorted { left, right in
+            if left.value.purchaseDate == right.value.purchaseDate { return left.key > right.key }
+            return left.value.purchaseDate > right.value.purchaseDate
+        }.map { $0.value.signedTransaction }
     }
     @objc func transactions(_ call: CAPPluginCall) {
         Task {
