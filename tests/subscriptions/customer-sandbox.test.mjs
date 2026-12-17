@@ -71,14 +71,14 @@ before(async()=>{
     }),
   });
   globalThis.fakeNative={
-    checkSandbox:async()=>{flow.push('sandbox');if(fx.pause)await pause();return {environment:fx.env??'Sandbox'}},
+    checkSandbox:async()=>{flow.push('sandbox');if(fx.checkError)throw fx.checkError;if(fx.pause)await pause();return {environment:fx.env??'Sandbox'}},
     products:async()=>({products:[{id:product,price:'test'},{id:bundle+'.staging.family.monthly',price:'test'}]}),
     purchase:async input=>{
       assert.deepEqual(input,{accountToken:owner,productId:tx.productId,mode:'standard'});
       flow.push('buy');return {...proof,status:fx.purchase??'purchased'};
     },
-    restore:async()=>{flow.push('restore');return {proofs:[proof]}},
-    transactions:async()=>{flow.push('refresh');return {proofs:[proof]}},
+    restore:async()=>{flow.push('restore');if(fx.readError)throw fx.readError;return {proofs:fx.proofs??[proof]}},
+    transactions:async()=>{flow.push('refresh');if(fx.readError)throw fx.readError;return {proofs:fx.proofs??[proof]}},
     finish:async input=>{
       assert.deepEqual(input,{transactionId:proof.transactionId,accountToken:owner,productId:proof.productId});
       assert.equal(await count(),1);flow.push('finish');
@@ -150,6 +150,36 @@ test('pause defaults closed, rechecks after Sandbox confirmation, preserves Rest
   await resume();assert.equal((await client.sandboxStatus()).checkoutEnabled,true);
   await run("update billing_candidate.customer_sandbox_window set opens_at=now()-interval '2 minutes',closes_at=now()-interval '1 minute'");
   assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
+});
+test('Sandbox preflight failures stop before sync, proof collection and purchase',async()=>{
+  await resume();
+  for(const action of ['refresh','restore','buy']){
+    flow=[];
+    fx={checkError:{code:'apple_sandbox_refresh_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:14',message:proof.signedTransaction}};
+    await assert.rejects(client.sandboxAction(action,product),e=>{
+      assert.equal(client.sandboxStepNotice(e,false),'Apple app receipt refresh failed. (SKInternalErrorDomain:14)');
+      assert.match(client.sandboxStepNotice(e,true),/^No se pudo actualizar .*SKInternalErrorDomain:14\)$/);
+      return true;
+    });
+    assert.deepEqual(flow,['status','sandbox']);
+  }
+  fx={env:'Production'};
+  await assert.rejects(client.sandboxAction('refresh'),e=>client.sandboxStepNotice(e,false)==='Could not confirm Apple Sandbox.');
+  assert.equal(await count(),0);
+});
+test('Restore and receipt reading have distinct diagnostics and never print arbitrary bridge data',async()=>{
+  fx={readError:{code:'apple_restore_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:21'}};
+  await assert.rejects(client.sandboxAction('restore'),e=>client.sandboxStepNotice(e,false)==='Apple restore failed. (SKInternalErrorDomain:21)');
+  for(const code of [undefined,'apple_transactions_native:private:1234','apple_transactions_native:SKErrorDomain:12345678',
+    'apple_restore_system:SKErrorDomain:1','apple_transactions_system:SKErrorDomain:1'+owner.repeat(10)]){
+    fx={readError:{code,message:proof.signedTransaction}};
+    await assert.rejects(client.sandboxAction('refresh'),e=>client.sandboxStepNotice(e,false)==='Could not read Apple receipts.');
+  }
+  fx={proofs:[]};
+  assert.equal(await client.sandboxAction('refresh'),'empty');
+  assert.equal(client.sandboxStepNotice(new Error(proof.signedTransaction),false),null);
+  assert.equal(await count(),0);
+  assert.ok(!flow.includes('finish')&&!flow.includes('verify'));
 });
 test('unconfirmed or changed account stays unfinished and retry is idempotent',async()=>{
   fx.interrupt=true;

@@ -15,6 +15,33 @@ type Native = {
   finish(input:{accountToken:string;productId:string;transactionId:string}): Promise<void>;
 };
 const native=registerPlugin<Native>('AppleSubscriptions');
+type Step='sandbox_check'|'sandbox_refresh'|'transactions'|'restore';
+
+// Only expose a known operation and a bounded StoreKit error number on the device.
+// Never pass the native message, receipt, account, or arbitrary domain to the UI.
+class SandboxStepError extends Error {
+  constructor(readonly step:Step,readonly detail:string){
+    super('sandbox_step_failed');
+  }
+}
+function stepError(step:Step,error:unknown){
+  const code=(error as {code?:unknown}|null)?.code;
+  if(typeof code!=='string'||code.length>256)return new SandboxStepError(step,'');
+  if(step==='sandbox_check'&&code.startsWith('apple_sandbox_refresh_'))step='sandbox_refresh';
+  const known=code.startsWith('apple_'+step+'_') &&
+    code.match(/:(SKInternalErrorDomain|SKErrorDomain):(-?\d{1,5})(?=:|$)/);
+  return new SandboxStepError(step,known?' ('+known[1]+':'+known[2]+')':'');
+}
+export function sandboxStepNotice(error:unknown,es:boolean):string|null{
+  if(!(error instanceof SandboxStepError))return null;
+  const labels={
+    sandbox_check:['Could not confirm Apple Sandbox.','No se pudo confirmar el entorno de pruebas de Apple.'],
+    sandbox_refresh:['Apple app receipt refresh failed.','No se pudo actualizar el recibo de la app de Apple.'],
+    transactions:['Could not read Apple receipts.','No se pudieron leer los recibos de Apple.'],
+    restore:['Apple restore failed.','No se pudieron restaurar las compras de Apple.'],
+  };
+  return labels[error.step][es?1:0]+error.detail;
+}
 const product=(id:unknown):id is string=>typeof id==='string' && /^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/.test(id);
 const owner='38bd8279-0a13-462b-9563-45d5c830ea5d';
 const url='https://axlfbhiedcrefyffmfvs.supabase.co';
@@ -77,7 +104,9 @@ export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:
     if(action==='buy' && !product(productId)) throw Error('invalid_product');
     const first=await request();
     if(action==='buy' && !first.checkoutEnabled) throw Error('paused');
-    if((await native.checkSandbox()).environment!=='Sandbox') throw Error('sandbox_required');
+    try{
+      if((await native.checkSandbox()).environment!=='Sandbox') throw Error('sandbox_required');
+    }catch(error){throw stepError('sandbox_check',error);}
     await session();
     if(action==='buy' && productId){
       if(!(await request()).checkoutEnabled) throw Error('paused');
@@ -88,9 +117,12 @@ export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:
       await request({productId,transactionId:item.transactionId,signedTransaction:item.signedTransaction});
       return 'recorded';
     }
-    const {proofs}=await (action==='restore'?native.restore({accountToken:owner}):native.transactions({accountToken:owner}));
+    let proofs:Proof[];
+    try{
+      ({proofs}=await (action==='restore'?native.restore({accountToken:owner}):native.transactions({accountToken:owner})));
+      if(!Array.isArray(proofs) || proofs.length>100) throw Error('invalid_proofs');
+    }catch(error){throw stepError(action==='restore'?'restore':'transactions',error);}
     await session();
-    if(!Array.isArray(proofs) || proofs.length>100) throw Error('invalid_proofs');
     let unresolved=false;
     for(const proof of proofs){
       await session();

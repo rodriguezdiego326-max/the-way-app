@@ -67,3 +67,11 @@ Do not repeat the upload, add the manual group, or broaden automatic access whil
 Install 0.3.1 (356) under regular SOLAPATH in TestFlight. This replaces the regular app on the device. Leave SOLAPATH Staging 355 installed separately. Open SOLAPATH Sandbox, sign in with the designated Staging test account, and check for Test plan · Free, the paused purchases message, and four disabled price options for Personal Plus and Family, monthly and annual. Leave purchase, Verify receipts and Restore untouched.
 
 The 1:13 p.m. Central read-only Staging check confirmed the designated account was configured, the customer Sandbox receipt ledger for this account was empty, no window was configured and the release gate was closed. A visible catalog does not establish StoreKit environment verification. Genuine receipts, Restore across relaunch, refunds, plan changes and live pause behavior remain open. Production checkout remains locked.
+
+### Build 356 initial device evidence and diagnostic follow-up
+
+December 17, 2026, Central time. The designated Staging account signed in successfully at 1:28 p.m. The device showed the internal Sandbox label, Free, purchases paused and both Personal Plus prices. The screenshot cut off the Family options. The four-price check remains open.
+
+The device also showed the generic confirmation warning. Through 1:32:47 p.m., the Staging function logs after sign-in showed 13 successful status-sized POSTs and no receipt submissions. The account had zero customer Sandbox receipts and no checkout window was configured. This does not identify the failing operation or establish an Apple error code. Leave checkout paused. Collect the remaining prices and the action preceding the warning without repeating it.
+
+The follow-up source distinguishes Sandbox checks, app receipt refresh, receipt reading and Restore in both languages. It displays only a fixed operation label and an optional recognized StoreKit domain and short numeric code. No new telemetry or receipt logging was added. The change passed the focused TypeScript check and 56 offline tests. It is absent from the installed Build 356. Physical verification is pending.

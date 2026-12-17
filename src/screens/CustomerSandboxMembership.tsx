@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/customerSandboxSession';
-import { sandboxStatus, sandboxAction, sandboxProducts, type SandboxStatus } from '../lib/customerSandbox';
+import { sandboxStatus, sandboxAction, sandboxProducts, sandboxStepNotice, type SandboxStatus } from '../lib/customerSandbox';
 import type { AppleProduct } from '../lib/appleSubscriptions';
 
 export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;es:boolean}) {
@@ -43,6 +43,7 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
         t('Receipt recorded. Check the current test plan below.','Recibo registrado. Consulta el plan de prueba actual.'));
     }catch(e){
       setNotice(e instanceof Error && e.message==='paused'?t('New purchases are paused.','Las compras nuevas están en pausa.'):
+        sandboxStepNotice(e,es) ??
         t('Unable to confirm. Retry verification before buying again.','No se pudo confirmar. Reintenta la verificación antes de volver a comprar.'));
     }finally{setBusy(false);reload(n=>n+1);}
   }
