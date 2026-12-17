@@ -59,12 +59,13 @@ async function verifyReceipt(signedTransaction: string, expectedTransactionId?: 
 export async function purchaseStagingFamily() {
   await requireStagingAccount();
   const result = await native.purchase({ productId, accountToken, mode: 'standard' });
-  if (result.status === 'cancelled' || result.status === 'pending') return result.status;
-  if (result.status !== 'purchased' || !result.signedTransaction || !result.transactionId ||
-      !await verifyReceipt(result.signedTransaction, result.transactionId)) {
+  if (result.status === 'cancelled' || result.status === 'pending' || result.status === 'restore_required') {
+    return result.status;
+  }
+  if (result.status !== 'purchased' || !result.signedTransaction || !result.transactionId) {
     throw new Error('sandbox_receipt_verification_failed');
   }
-  return 'verified';
+  return await verifyReceipt(result.signedTransaction, result.transactionId) ? 'verified' : 'restore_required';
 }
 
 export async function refreshStagingFamilyPurchase(explicitRestore = false) {
