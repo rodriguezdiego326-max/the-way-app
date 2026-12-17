@@ -33,6 +33,25 @@ The manual Codemagic workflow `solapath-customer-sandbox-sign-only` takes the fu
 
 The [local export](ios/sign.sh) uses the isolated build, an internal-only export option and manual versioning. The [IPA verifier](ios/sign.py) checks app contents, Apple signing team, certificate, profile, entitlements and digest before collecting the package and receipt in Codemagic. There is no publishing step. Eight JavaScript checks and two Python checks for audience and signing behavior passed offline alongside the 54 client and receipt tests. These use synthetic inputs.
 
-**Distribution held.** Signing, the live audience and build availability require the separately authorized run. No upload, group change or assignment is part of this workflow. The regular internal group previously distributed automatically to two testers. Recheck the exact owner audience before any upload. Stop if any automatic group could receive this build.
+### Signed package verified · distribution held
 
-Only after owner-only delivery, check Staging sign-in, verified Apple Sandbox environment, paused status and pricing. Leave Buy, Verify receipts and Restore untouched for the initial sign-in check. Genuine receipt verification, Restore across relaunch, refund, plan changes, live pause and StoreKit behavior on the device remain unqualified. No public release or paid activation is approved by this record.
+On December 17 at 12:43 p.m. Central, one [signing run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50128947112) finished on [reviewed source 6a2ed18](https://github.com/rodriguezdiego326-max/the-way-app/commit/6a2ed183f2f2bcfd999c7c529c3a45764afe0fcf). Codemagic retained the internal-only 0.3.1 (356) IPA and its receipt. The signed iPhone package passed the Xcode 27.2 and iOS SDK 27.2 checks, profile and certificate checks, and all eight resource comparisons. [English and Spanish sign-in](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50065483787) rendered on the unsigned simulator build without credentials.
+
+At 12:45 p.m. Central the [read-only archive check](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50129715177) hashed all 13,022,835 bytes of the stored IPA in memory and matched the receipt. The signing log's certificate match was informational. The package remains with Codemagic. No public download link was created.
+
+| Item | Verified value |
+| --- | --- |
+| Codemagic run | `6b242cd431fc09bae70eead7` |
+| IPA | `SOLAPATH-Sandbox-356.ipa` |
+| SHA-256 | `b7dce6b383a8737e39f4bcaae8fa88666f7de18cb0b899d4f5525d58db0eeed1` |
+| Apple uploads | 0 |
+| Regular app automatic groups | 1 |
+| Distinct testers in automatic groups | 2 |
+| Manual groups matching the owner alone | 0 |
+| Physical device | Untested |
+
+**Block upload.** The regular app's TestFlight group would expose a new build to two testers through automatic distribution. A second owner group alone cannot prevent this. Apple describes [internal distribution behavior](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers). No Apple group, tester or distribution setting was changed. Staging Build 355 uses a different app, so its group cannot receive this package.
+
+Before any upload, obtain approval for audience changes, preserve existing tester access, and verify there are no automatic groups and exactly one manual internal group with the verified owner alone and no public link. Recheck build availability and the package digest just before upload. Keep assignment and upload separate from signing. Do not automatically re-enable broader distribution while this package could be shared.
+
+After verified owner delivery, first check the Staging sign-in, paused status, disabled purchase controls and all four product prices. Leave Buy, Verify receipts and Restore untouched for this first screen check. A visible catalog does not verify the StoreKit environment. The native Sandbox check occurs in the receipt, restore and enabled purchase paths. Genuine receipt confirmation, Restore across relaunch, refunds, plan changes and live pause behavior still need on-device evidence. Production checkout remains locked.
