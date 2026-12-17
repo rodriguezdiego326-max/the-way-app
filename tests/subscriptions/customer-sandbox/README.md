@@ -170,3 +170,16 @@ In the [delivered source](https://github.com/rodriguezdiego326-max/the-way-app/c
 The [Staging evidence](../evidence/CUSTOMER-359-RESTORE-20261217.json) covers 5:24 to 5:27 p.m. Central. The six POSTs were HTTP 200 and matched the 19-byte status request. No receipt claim was observed. The account had zero receipts at 5:27:39 and checkout was paused. The counts do not identify individual taps.
 
 All 110 offline tests passed, including two new [error 21 tests](../customer-sandbox.test.mjs) with simulated Free and Family states. They check that a sync error stays visible as a failure, preserves the ledger and does not trigger another sync. Restoration on a device remains unqualified. Keep checkout closed. Clarify how the prompt closed using the existing attempt only. See the [unsent StoreKit follow-up](../evidence/STOREKIT-359-FOLLOWUP-20261217.md).
+
+### Restore account and cancellation checks after Build 359
+
+The shipped [Swift bridge](https://github.com/rodriguezdiego326-max/the-way-app/blob/42b3326e8cc8507ab3ea3861dbea857824acb5dc/plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift) shares one catch between sync and transaction collection. The collector can throw a local version error on older devices. On iOS 16 and later its two transaction sequences use nonthrowing iteration. Only `AppStore.sync()` can throw a StoreKit error in that block. [Apple documents the authentication prompt](https://developer.apple.com/documentation/storekit/appstore/sync()) as part of sync. Its appearance does not establish how the prompt closed. Build 359 displayed the domain and number without the bridge’s StoreKit reason. Error 21 by itself cannot determine that reason.
+
+At 5:54 p.m. Central the read-only Staging V2 check found zero checkout windows and zero customer Sandbox receipts. Release, binding, enforcement and grace remained off.
+
+The [candidate source](https://github.com/rodriguezdiego326-max/the-way-app/commit/d64acdab734deea98a6f398a61c3a3ade22e0c42) changes two client behaviors.
+
+- The internal test client distinguishes an explicit StoreKit cancellation from other Restore failures in English and Spanish. It keeps bounded error numbers visible. The change adds no retries or new data collection.
+- The release client checks the SOLAPATH account again just before returning Restore or transaction recovery results. This covers empty lists and account changes during the final claim or finish. Previously these results could reach a different session. No cross-account access grant was observed.
+
+[Run 50187613428](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50187613428) passed all 132 offline tests with simulated StoreKit and local Postgres. Both billing clients passed focused TypeScript checks. These changes have not shipped. Restore on the iPhone remains unqualified. Keep checkout paused and retain the current account configuration. No retry is needed to clarify the existing prompt.

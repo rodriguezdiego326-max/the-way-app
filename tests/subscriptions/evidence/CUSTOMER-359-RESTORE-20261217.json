@@ -52,5 +52,25 @@
       "family"
     ]
   },
-  "physicalQualified": false
+  "physicalQualified": false,
+  "followUpStagingRead": {
+    "checked_ct": "2026-12-17 17:54:06.692188",
+    "windows": 0,
+    "sandbox_receipts": 0,
+    "release_enabled": false,
+    "binding": false,
+    "enforcement": false,
+    "grace": false
+  },
+  "postBuildSourceChecks": {
+    "source": "d64acdab734deea98a6f398a61c3a3ade22e0c42",
+    "workflowRun": 50187613428,
+    "job": 154776337266,
+    "testsPassed": 132,
+    "failed": 0,
+    "skipped": 0,
+    "billingClientsTypechecked": true,
+    "storeKit": "simulated",
+    "deliveredToDevice": false
+  }
 }
