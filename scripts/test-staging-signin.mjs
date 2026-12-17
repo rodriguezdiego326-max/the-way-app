@@ -227,7 +227,7 @@ test('the packaged Membership client can read and start only the dedicated Stagi
               if (!['get_my_staging_sandbox_membership', 'start_my_staging_family_expiry_test'].includes(name)) {
                 throw new Error('Unexpected Membership request');
               }
-              return { abortSignal: async () => ({ data: name === 'get_my_staging_sandbox_membership' ? plan : true, error: null }) };
+              return { abortSignal: async () => ({ data: name === 'get_my_staging_sandbox_membership' ? (globalThis.__offlineStagingPlan ?? plan) : true, error: null }) };
             },
           };
         `;
@@ -250,5 +250,30 @@ test('the packaged Membership client can read and start only the dedicated Stagi
     const plan = await compiled.loadStagingSandboxPlan();
     assert.equal(plan?.deviceTestAvailable ?? null, signIn ? true : null);
     assert.equal(await compiled.startStagingFamilyExpiryTest(), signIn);
+    if (!signIn) continue;
+    const endsAt = Date.parse('2026-12-17T01:48:46Z');
+    const iso = offset => new Date(endsAt + offset).toISOString();
+    try {
+      globalThis.__offlineStagingPlan = {
+        plan: 'free', familyAccess: false, verifiedApplePurchase: true,
+        expiresAt: iso(0), evaluatedAt: iso(1620), renewalCheckUntil: iso(30000),
+      };
+      const pending = await compiled.loadStagingSandboxPlan();
+      assert.equal(pending?.familyAccess, false);
+      assert.equal(pending?.renewalCheckUntil, iso(30000));
+      assert.equal(compiled.stagingMembershipRecheckDelay(pending), 2000);
+      globalThis.__offlineStagingPlan.evaluatedAt = iso(29500);
+      assert.equal(compiled.stagingMembershipRecheckDelay(await compiled.loadStagingSandboxPlan()), 650);
+      globalThis.__offlineStagingPlan.renewalCheckUntil = iso(30001);
+      assert.equal(await compiled.loadStagingSandboxPlan(), null);
+      globalThis.__offlineStagingPlan.renewalCheckUntil = iso(29000);
+      assert.equal(await compiled.loadStagingSandboxPlan(), null);
+      globalThis.__offlineStagingPlan.renewalCheckUntil = null;
+      assert.equal(compiled.stagingMembershipRecheckDelay(await compiled.loadStagingSandboxPlan()), null);
+      Object.assign(globalThis.__offlineStagingPlan, {plan: 'family', familyAccess: true, expiresAt: iso(300000)});
+      assert.equal(compiled.stagingMembershipRecheckDelay(await compiled.loadStagingSandboxPlan()), 270650);
+    } finally {
+      delete globalThis.__offlineStagingPlan;
+    }
   }
 });
