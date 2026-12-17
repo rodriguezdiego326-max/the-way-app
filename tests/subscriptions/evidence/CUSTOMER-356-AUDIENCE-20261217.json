@@ -1,0 +1,15 @@
+{
+  "status": "OWNER_ROUTING_VERIFIED",
+  "build": 356,
+  "source": "acc801b81e539023f9eb56055e220c9a43fd6ff4",
+  "automaticTesters": 1,
+  "manualTesters": 1,
+  "originalAccessPreserved": true,
+  "activeBuilds": 172,
+  "uploads": 0,
+  "reportedAt": "2026-12-17T19:05:56.6761377Z",
+  "githubRun": 50133650084,
+  "codemagicRun": "6b24324831fc09bae70eed76",
+  "appId": "6803636196",
+  "physicalQualified": false
+}

@@ -39,7 +39,7 @@ On December 17 at 12:43 p.m. Central, one [signing run](https://github.com/rodri
 
 At 12:45 p.m. Central the [read-only archive check](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50129715177) hashed all 13,022,835 bytes of the stored IPA in memory and matched the receipt. The signing log's certificate match was informational. The package remains with Codemagic. No public download link was created.
 
-| Item | Verified value |
+| At signing, before the audience change | Verified value |
 | --- | --- |
 | Codemagic run | `6b242cd431fc09bae70eead7` |
 | IPA | `SOLAPATH-Sandbox-356.ipa` |
@@ -50,8 +50,14 @@ At 12:45 p.m. Central the [read-only archive check](https://github.com/rodriguez
 | Manual groups matching the owner alone | 0 |
 | Physical device | Untested |
 
-**Block upload.** The regular app's TestFlight group would expose a new build to two testers through automatic distribution. A second owner group alone cannot prevent this. Apple describes [internal distribution behavior](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers). No Apple group, tester or distribution setting was changed. Staging Build 355 uses a different app, so its group cannot receive this package.
+### Owner-only automatic distribution verified
 
-Before any upload, obtain approval for audience changes, preserve existing tester access, and verify there are no automatic groups and exactly one manual internal group with the verified owner alone and no public link. Recheck build availability and the package digest just before upload. Keep assignment and upload separate from signing. Do not automatically re-enable broader distribution while this package could be shared.
+At 1:05 p.m. Central on December 17 the [authorized audience run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50133650084) verified the regular app had one automatic group with the owner as its only tester. The other tester now receives future builds by manual assignment through SOLAPATH Internal - Manual. All **172 active builds** were copied and the new membership was confirmed before removing only the old group membership. The final readback verified both memberships and both build lists. See the [redacted receipt](../evidence/CUSTOMER-356-AUDIENCE-20261217.json).
+
+The [first run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50132670509) stopped before writes because a Staging tester identifier could not confirm the regular app's owner. The [revised check](https://github.com/rodriguezdiego326-max/the-way-app/blob/acc801b81e539023f9eb56055e220c9a43fd6ff4/tests/subscriptions/customer-sandbox/audience/route.mjs) validates the pinned single owner in Staging and requires one exact email match within the regular group. It keeps email addresses in memory. [29 offline tests](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50133526978) covered identity ambiguity, stale reads, access preservation and incomplete changes. Staging membership was read only.
+
+**Upload still pending.** The approved arrangement replaces the earlier proposal for an empty automatic audience. Keep this group restricted to the owner while Build 356 can be shared. For separately authorized delivery, recheck the signed IPA digest and run the revised read-only `verifyOwnerOnly` check immediately before uploading. Stop on any change to the verified owner, automatic audience, existing build coverage or Build 356 availability. Do not repeat the membership change. The original signing inventory is historical and cannot establish owner identity across these apps.
+
+Once uploaded, Apple can automatically distribute the build. Confirm the processed build is internal-only with only the expected group and no individual testers. Do not assign it to the manual group. Staging 355 belongs to a different app. A 356 installation replaces the regular SOLAPATH app on that device.
 
 After verified owner delivery, first check the Staging sign-in, paused status, disabled purchase controls and all four product prices. Leave Buy, Verify receipts and Restore untouched for this first screen check. A visible catalog does not verify the StoreKit environment. The native Sandbox check occurs in the receipt, restore and enabled purchase paths. Genuine receipt confirmation, Restore across relaunch, refunds, plan changes and live pause behavior still need on-device evidence. Production checkout remains locked.
