@@ -135,9 +135,16 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         }
       } else {
         const status = await purchaseStagingFamily();
-        setPurchaseNotice(status === 'verified' ? text('Sandbox receipt verified.', 'Recibo de prueba verificado.')
-          : status === 'pending' ? text('Apple is still processing the Sandbox purchase.', 'Apple todavía está procesando la compra de prueba.')
-          : text('Sandbox purchase cancelled.', 'Compra de prueba cancelada.'));
+        if (status === 'restore_required') {
+          setPurchaseNotice(text(
+            'Use Restore Sandbox purchases to sync this purchase with Apple.',
+            'Usa Restaurar compras de prueba para sincronizar esta compra con Apple.',
+          ));
+        } else {
+          setPurchaseNotice(status === 'verified' ? text('Sandbox receipt verified.', 'Recibo de prueba verificado.')
+            : status === 'pending' ? text('Apple is still processing the Sandbox purchase.', 'Apple todavía está procesando la compra de prueba.')
+            : text('Sandbox purchase cancelled.', 'Compra de prueba cancelada.'));
+        }
       }
     } catch (error) {
       const diagnostic = appleDiagnostic(error);
@@ -150,10 +157,12 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         ));
       } else if (action === 'refund') {
         setPurchaseNotice(text('Apple could not confirm the refund request.', 'Apple no pudo confirmar la solicitud de reembolso.'));
+      } else if (action === 'restore') {
+        setPurchaseNotice(text('Could not restore Sandbox purchases.', 'No se pudieron restaurar las compras de prueba.'));
       } else {
         setPurchaseNotice(text(
-          'Could not verify the Sandbox purchase. Use Refresh Sandbox purchase to check again.',
-          'No se pudo verificar la compra de prueba. Usa Actualizar compra de prueba para volver a comprobarla.',
+          'Could not verify the Sandbox purchase. Use Restore Sandbox purchases to sync with Apple.',
+          'No se pudo verificar la compra de prueba. Usa Restaurar compras de prueba para sincronizar con Apple.',
         ));
       }
     } finally {
