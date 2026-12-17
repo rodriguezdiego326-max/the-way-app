@@ -1,0 +1,103 @@
+// Internal customer-bundle Sandbox build only. Never export a paid-access decision.
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { supabase } from '@/lib/supabase';
+import type { AppleProduct } from './appleSubscriptions';
+
+type Proof = { transactionId:string; productId:string; signedTransaction:string };
+type Native = {
+  checkSandbox(): Promise<{environment:string}>;
+  products(): Promise<{products:AppleProduct[]}>;
+  purchase(input:{accountToken:string;productId:string;mode:'standard'}): Promise<{
+    status:string;transactionId?:string;signedTransaction?:string;
+  }>;
+  transactions(input:{accountToken:string}): Promise<{proofs:Proof[]}>;
+  restore(input:{accountToken:string}): Promise<{proofs:Proof[]}>;
+  finish(input:{accountToken:string;productId:string;transactionId:string}): Promise<void>;
+};
+const native=registerPlugin<Native>('AppleSubscriptions');
+const product=(id:unknown):id is string=>typeof id==='string' && /^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/.test(id);
+const owner='38bd8279-0a13-462b-9563-45d5c830ea5d';
+const url='https://axlfbhiedcrefyffmfvs.supabase.co';
+const endpoint='apple-customer-sandbox';
+export type SandboxStatus={
+  sandboxPlan:'free'|'personal_plus'|'family';
+  checkoutEnabled:boolean;
+  expiresAt:string|null;
+  evaluatedAt:string;
+};
+async function session() {
+  if(import.meta.env.MODE!=='customer-sandbox' || import.meta.env.VITE_SUPABASE_URL!==url ||
+    Capacitor.getPlatform()!=='ios') throw Error('sandbox_build_required');
+  const {data,error}=await supabase.auth.getSession();
+  if(error || data.session?.user.id!==owner || !data.session.access_token) throw Error('sandbox_account_required');
+  return data.session;
+}
+async function request(proof?:Proof):Promise<SandboxStatus>{
+  if(proof!==undefined && (!proof || !product(proof.productId) || typeof proof.transactionId!=='string' ||
+    !/^\d{1,30}$/.test(proof.transactionId) || typeof proof.signedTransaction!=='string' ||
+    proof.signedTransaction.length>65536 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(proof.signedTransaction))) throw Error('invalid_proof');
+  const actor=await session();
+  const response=await fetch(url+'/functions/v1/'+endpoint,{
+    method:'POST',cache:'no-store',redirect:'error',
+    body:JSON.stringify(proof?{action:'claim',signedTransaction:proof.signedTransaction}:{action:'status'}),
+    headers:{Authorization:'Bearer '+actor.access_token,apikey:import.meta.env.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json'},
+    signal:AbortSignal.timeout(25000),
+  });
+  if(!response.ok) throw Error('sandbox_unavailable');
+  const data=await response.json();
+  await session();
+  if(data?.environment!=='Sandbox' || data.bundleId!=='com.rfgforge.solapath' ||
+    data.grantsAccess!==false || typeof data.checkoutEnabled!=='boolean' ||
+    !['free','personal_plus','family'].includes(data.sandboxPlan) ||
+    typeof data.evaluatedAt!=='string' || !Number.isFinite(Date.parse(data.evaluatedAt)) ||
+    (data.sandboxPlan==='free' ? data.expiresAt!==null : typeof data.expiresAt!=='string' ||
+      !(Date.parse(data.expiresAt)>Date.parse(data.evaluatedAt)))) throw Error('sandbox_unavailable');
+  if(proof){
+    if(!['recorded','already_recorded'].includes(data.status) ||
+      data.transactionId!==proof.transactionId || data.productId!==proof.productId) throw Error('unconfirmed');
+    await session();
+    await native.finish({accountToken:owner,transactionId:proof.transactionId,productId:proof.productId});
+  }else if(data.status!=='available') throw Error('sandbox_unavailable');
+  return {sandboxPlan:data.sandboxPlan,checkoutEnabled:data.checkoutEnabled,expiresAt:data.expiresAt,evaluatedAt:data.evaluatedAt};
+}
+export const sandboxStatus=()=>request();
+export async function sandboxProducts(){
+  await session();
+  const {products}=await native.products();
+  await session();
+  return products.filter(p=>product(p.id)&&typeof p.price==='string'&&p.price.length>0);
+}
+let busy=false;
+export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:string){
+  if(busy) throw Error('busy');
+  busy=true;
+  try{
+    await session();
+    if(action!=='restore' && action!=='refresh' && action!=='buy') throw Error('invalid_action');
+    if(action==='buy' && !product(productId)) throw Error('invalid_product');
+    const first=await request();
+    if(action==='buy' && !first.checkoutEnabled) throw Error('paused');
+    if((await native.checkSandbox()).environment!=='Sandbox') throw Error('sandbox_required');
+    await session();
+    if(action==='buy' && productId){
+      if(!(await request()).checkoutEnabled) throw Error('paused');
+      await session();
+      const item=await native.purchase({accountToken:owner,productId,mode:'standard'});
+      if(item.status==='cancelled' || item.status==='pending') return item.status;
+      if(item.status!=='purchased' || !item.transactionId || !item.signedTransaction) throw Error('unconfirmed');
+      await request({productId,transactionId:item.transactionId,signedTransaction:item.signedTransaction});
+      return 'recorded';
+    }
+    const {proofs}=await (action==='restore'?native.restore({accountToken:owner}):native.transactions({accountToken:owner}));
+    await session();
+    if(!Array.isArray(proofs) || proofs.length>100) throw Error('invalid_proofs');
+    let unresolved=false;
+    for(const proof of proofs){
+      await session();
+      try{if(!proof) throw Error('invalid_proof'); await request(proof);}
+      catch{unresolved=true;}
+    }
+    if(unresolved) throw Error('unconfirmed');
+    return proofs.length?'recorded':'empty';
+  }finally{busy=false;}
+}

@@ -1,0 +1,201 @@
+import {test,before,after,beforeEach} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+import {build} from 'esbuild';
+
+const db=new PGlite();
+const owner='38bd8279-0a13-462b-9563-45d5c830ea5d',sid='71000000-0000-4000-8000-000000000001',other='71000000-0000-4000-8000-000000000002';
+const url='https://axlfbhiedcrefyffmfvs.supabase.co',bundle='com.rfgforge.solapath';
+const product=bundle+'.family.monthly';
+const script=readFileSync(new URL('./customer-sandbox/install.sql',import.meta.url),'utf8');
+const run=async sql=>db.exec(sql);
+const rows=async (sql,values=[])=>(await db.query(sql,values)).rows;
+async function compile(path,mode='customer-sandbox',host=url){
+  const built=await build({entryPoints:[path],bundle:true,platform:'node',target:'es2022',format:'esm',write:false,
+    define:{'import.meta.env.MODE':JSON.stringify(mode),'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(host),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"','fetch':'globalThis.mockTransport'},
+    plugins:[{name:'local',setup(b){
+      b.onResolve({filter:/^(@capacitor\/core|@\/lib\/supabase)$/},a=>({path:a.path,namespace:'local'}));
+      b.onLoad({filter:/.*/,namespace:'local'},a=>({contents:a.path.startsWith('@capacitor')?
+        "export const Capacitor={getPlatform:()=>'ios'},registerPlugin=()=>globalThis.fakeNative;":
+        "export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:globalThis.activeOwner},access_token:'test'}}})}};"}));
+    }}]});
+  return import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+}
+const clientFile='src/lib/customerSandbox.ts';
+let client,handler,tx,flow,proof,fx;
+const pause=()=>run('delete from billing_candidate.customer_sandbox_window');
+const resume=()=>run("insert into billing_candidate.customer_sandbox_window(opens_at,closes_at) values(now()-interval '1 minute', now()+interval '15 minutes')");
+const http=(body,token='test')=>handler(new Request(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)}));
+const claim=()=>http({action:'claim',signedTransaction:proof.signedTransaction});
+const count=async()=>Number((await rows('select count(*) n from billing_candidate.customer_sandbox_receipts'))[0].n);
+async function asRole(role,action){
+  await run('set role '+role);
+  try{return await action()}finally{await run('reset role')}
+}
+before(async()=>{
+  await run(`
+    create role anon;create role authenticated;create role service_role;
+    create schema auth; create schema billing_candidate;
+    grant usage on schema billing_candidate to service_role;
+    create table auth.users(id uuid primary key,raw_app_meta_data jsonb);
+    insert into auth.users values ('${owner}','{"solapath_fixture":"staging-family-expiry-v1"}');
+    create table billing_candidate.staging_sandbox_membership_fixture(account_id uuid,singleton boolean);
+    insert into billing_candidate.staging_sandbox_membership_fixture values ('${owner}',true);
+    create table billing_candidate.purchase_binding_config as select true as singleton,false as enabled;
+    create table billing_candidate.feature_enforcement_config as table billing_candidate.purchase_binding_config;
+    create table billing_candidate.grace_config as table billing_candidate.purchase_binding_config;
+    create table billing_candidate.notification_inbox(environment text,original_transaction_id text,transaction_id text,
+      notification_type text,signed_at timestamptz default now());
+    create function billing_candidate.release_enabled() returns boolean language sql as 'select false';
+    create function billing_candidate.check_active_session(uuid,uuid) returns boolean language sql as $$
+      select $1='${owner}' and $2='${sid}' $$;
+  `);
+  await run(script);
+  const {customerSandbox}=await compile('tests/subscriptions/customer-sandbox/handler.ts');
+  handler=customerSandbox({
+    authenticate:async token=>token==='test'?{account:owner,session:sid}:token==='other'?{account:other,session:sid}:null,
+    verify:async value=>{
+      flow.push('verify');
+      if(value!==proof.signedTransaction||fx.badSignature)throw Error('private verifier detail');
+      if(fx.revoke)await run('update billing_candidate.purchase_binding_config set enabled=true');
+      return tx;
+    },
+    ledger:async(actor,payload)=>asRole('service_role',async()=>{
+      flow.push(payload?'write':'status');
+      const result=(await rows('select public.billing_customer_sandbox($1,$2,$3) as result',
+        [actor.account,actor.session,payload===null?null:JSON.stringify(payload)]))[0].result;
+      if(payload&&fx.interrupt)throw Error('lost response');
+      return result;
+    }),
+  });
+  globalThis.fakeNative={
+    checkSandbox:async()=>{flow.push('sandbox');if(fx.pause)await pause();return {environment:fx.env??'Sandbox'}},
+    products:async()=>({products:[{id:product,price:'test'},{id:bundle+'.staging.family.monthly',price:'test'}]}),
+    purchase:async input=>{
+      assert.deepEqual(input,{accountToken:owner,productId:tx.productId,mode:'standard'});
+      flow.push('buy');return {...proof,status:fx.purchase??'purchased'};
+    },
+    restore:async()=>{flow.push('restore');return {proofs:[proof]}},
+    transactions:async()=>{flow.push('refresh');return {proofs:[proof]}},
+    finish:async input=>{
+      assert.deepEqual(input,{transactionId:proof.transactionId,accountToken:owner,productId:proof.productId});
+      assert.equal(await count(),1);flow.push('finish');
+    }
+  };
+  globalThis.mockTransport=async (address,init)=>{
+    assert.equal(address,url+'/functions/v1/apple-customer-sandbox');
+    assert.equal(init.headers.Authorization,'Bearer test');
+    const body=JSON.parse(init.body);
+    const response=await http(body);
+    if(body.action==='claim'&&fx.accountSwitch)globalThis.activeOwner=other;
+    if(body.action==='claim'&&fx.alter)return Response.json({...await response.json(),...fx.alter});
+    return response;
+  };
+  client=await compile(clientFile);
+});
+after(async()=>{await db.close();delete globalThis.mockTransport;delete globalThis.fakeNative;delete globalThis.activeOwner});
+beforeEach(async()=>{
+  await run('truncate billing_candidate.customer_sandbox_receipts,billing_candidate.customer_sandbox_window,billing_candidate.notification_inbox;update billing_candidate.purchase_binding_config set enabled=false');
+  const now=Date.now();
+  tx={environment:'Sandbox',bundleId:bundle,productId:product,type:'Auto-Renewable Subscription',
+    appAccountToken:owner,inAppOwnershipType:'PURCHASED',transactionId:'123',originalTransactionId:'100',
+    purchaseDate:now-120000,expiresDate:now+1800000,signedDate:now-1000};
+  proof={productId:product,transactionId:'123',signedTransaction:'fixture.tx.signature'};
+  flow=[];fx={};globalThis.activeOwner=owner;
+});
+test('only service RPCs can touch receipts, and even service has no direct table rights',async()=>{
+  for(const role of ['anon','authenticated','service_role'])await asRole(role,async()=>{
+    await assert.rejects(rows('select * from billing_candidate.customer_sandbox_receipts'),/permission denied/);
+    await assert.rejects(rows('select * from billing_candidate.customer_sandbox_window'),/permission denied/);
+    if(role!=='service_role')await assert.rejects(rows('select public.billing_customer_sandbox(null,null,null)'),/permission denied/);
+  });
+  const denied=await rows("select public.billing_customer_sandbox($1,$2,null)->>'status' as state",[owner,other]);
+  assert.equal(denied[0].state,'denied');
+});
+test('account, request shape, environment and verified fields are required before storage',async()=>{
+  for(const token of ['other','invalid'])assert.ok([401,403].includes((await http({action:'status'},token)).status));
+  assert.equal((await http({action:'status',account:owner})).status,400);
+  assert.equal((await http({action:'claim',signedTransaction:'a.b.c',plan:'family'})).status,400);
+  assert.equal((await http({action:'claim',signedTransaction:'a'.repeat(70000)})).status,400);
+  const clean=tx;
+  for(const patch of [{appAccountToken:other},{environment:'Production'},{bundleId:bundle+'.staging'},
+    {productId:bundle+'.staging.family.monthly'},{inAppOwnershipType:'FAMILY_SHARED'},{multiSeatInfo:{}},
+    {purchaseDate:Date.now()+30000},{signedDate:Date.now()+90000},{expiresDate:Date.now()-1000},{transactionId:'oops'}]){
+    tx={...clean,...patch};assert.equal((await claim()).status,409);
+  }
+  tx=clean;fx.badSignature=true;
+  assert.equal((await claim()).status,503);assert.equal(await count(),0);
+});
+test('all four catalog items record the matching plan before native finish',async()=>{
+  assert.equal((await client.sandboxProducts()).length,1);
+  await resume();
+  for(const tier of ['family','plus'])for(const period of ['monthly','annual']){
+    await run('truncate billing_candidate.customer_sandbox_receipts');flow=[];
+    tx.productId=proof.productId=bundle+'.'+tier+'.'+period;
+    assert.equal(await client.sandboxAction('buy',tx.productId),'recorded');
+    assert.deepEqual(flow,['status','sandbox','status','buy','status','verify','write','finish']);
+    assert.equal((await client.sandboxStatus()).sandboxPlan,tier==='family'?'family':'personal_plus');
+  }
+});
+test('pause defaults closed, rechecks after Sandbox confirmation, preserves Restore and refresh',async()=>{
+  await assert.rejects(client.sandboxAction('buy',product),/paused/);
+  await resume();fx.pause=true;
+  await assert.rejects(client.sandboxAction('buy',product),/paused/);
+  assert.ok(!flow.includes('buy'));
+  assert.equal(await client.sandboxAction('restore'),'recorded');
+  assert.equal(await client.sandboxAction('refresh'),'recorded');
+  assert.equal(await count(),1);assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
+  await resume();assert.equal((await client.sandboxStatus()).checkoutEnabled,true);
+  await run("update billing_candidate.customer_sandbox_window set opens_at=now()-interval '2 minutes',closes_at=now()-interval '1 minute'");
+  assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
+});
+test('unconfirmed or changed account stays unfinished and retry is idempotent',async()=>{
+  fx.interrupt=true;
+  await assert.rejects(client.sandboxAction('restore'),/unconfirmed/);
+  assert.equal(await count(),1);
+  fx={accountSwitch:true};
+  await assert.rejects(client.sandboxAction('restore'),/unconfirmed/);
+  globalThis.activeOwner=owner;
+  for(const alter of [{transactionId:'999'},{productId:bundle+'.plus.annual'},{environment:'Production'},{grantsAccess:true}]){
+    fx={alter};await assert.rejects(client.sandboxAction('refresh'),/unconfirmed/);
+  }
+  assert.ok(!flow.includes('finish'));fx={};
+  assert.equal(await client.sandboxAction('refresh'),'recorded');
+  assert.equal(await count(),1);
+});
+test('revocation mid-request, cancelled and pending purchases cannot grant access',async()=>{
+  await resume();
+  for(const purchase of ['pending','cancelled']){
+    fx={purchase};assert.equal(await client.sandboxAction('buy',product),purchase);
+  }
+  fx={revoke:true};await assert.rejects(client.sandboxAction('restore'));
+  assert.equal(await count(),0);assert.ok(!flow.includes('finish'));
+});
+test('same-ID conflicts, signed invalidation and delayed replays fail closed',async()=>{
+  assert.equal((await claim()).status,200);
+  const clean={...tx};tx.productId=bundle+'.plus.annual';
+  assert.equal((await claim()).status,409);
+  tx={...clean,revocationDate:Date.now()};
+  assert.equal((await (await claim()).json()).sandboxPlan,'free');
+  tx=clean;assert.equal((await (await claim()).json()).sandboxPlan,'free');
+});
+test('renewal requires proof and refund or expiry never restores the earlier term',async()=>{
+  await claim();
+  await run("insert into billing_candidate.notification_inbox values('Sandbox','100','124','DID_RENEW',now()-interval '2 seconds')");
+  assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
+  tx.transactionId='124';tx.purchaseDate=Date.now()-3000;tx.signedDate=Date.now()-1000;
+  assert.equal((await (await claim()).json()).sandboxPlan,'family');
+  await run("update billing_candidate.customer_sandbox_receipts set expires_at=now()-interval '1 second' where transaction_id='124'");
+  assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
+  await run("update billing_candidate.customer_sandbox_receipts set expires_at=now()+interval '15 minutes' where transaction_id='124';insert into billing_candidate.notification_inbox values('Sandbox','100','124','REFUND',now())");
+  assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
+});
+test('production and wrong-project builds cannot send a request or start checkout',async()=>{
+  for(const args of [['production',url],['customer-sandbox','https://example.invalid']]){
+    const app=await compile(clientFile,...args);
+    await assert.rejects(app.sandboxAction('buy',product),/sandbox_build_required/);
+  }
+  assert.deepEqual(flow,[]);
+});

@@ -115,3 +115,51 @@ test('account deletion subscription disclosure remains bilingual and optional',a
  assert.match(source,/const confirmWord = es \? 'ELIMINAR' : 'DELETE'/);
  assert.match(source,/disabled=\{deleteConfirm !== confirmWord \|\| deleting\}/);
 });
+
+test('standard build excludes the dedicated customer Sandbox module',()=>{
+ assert.ok(!result.outputFiles[0].text.includes('apple-customer-sandbox'));
+ assert.ok(!result.outputFiles[0].text.includes('Internal test only.'));
+});
+
+test('customer Sandbox is clearly labeled in both languages, preserves Restore, and never calls paid billing',async()=>{
+ const sandbox=globalThis.__customerSandboxUI={enabled:false,actions:[],plan:'free'};
+ const local={
+  ...fixtures,
+  '@/lib/supabase':"export const supabase={auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}};",
+  '../lib/customerSandbox':`
+   const f=globalThis.__customerSandboxUI;
+   export const sandboxStatus=async()=>({sandboxPlan:f.plan,checkoutEnabled:f.enabled,expiresAt:null});
+   export const sandboxProducts=async()=>[{id:'com.rfgforge.solapath.family.monthly',price:'$'+'9.99'}];
+   export const sandboxAction=async(...args)=>{f.actions.push(args);f.plan='family';return 'recorded'};
+  `
+ };
+ const code=await build({entryPoints:['src/screens/MembershipScreen.tsx'],bundle:true,write:false,
+   format:'esm',platform:'node',mainFields:['module','main'],define:{'import.meta.env.MODE':'"customer-sandbox"'},jsx:'automatic',
+   plugins:[{name:'sandbox-ui',setup(b){
+    b.onResolve({filter:/^react(?:\/|$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
+    b.onResolve({filter:/.*/},a=>Object.hasOwn(local,a.path)?{path:a.path,namespace:'fixture'}:undefined);
+    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:local[a.path]}));
+   }}]});
+ const {default:Sandbox}=await import('data:text/javascript;base64,'+Buffer.from(code.outputFiles[0].text).toString('base64'));
+ const paidCount=fixture.purchases.length+fixture.restores;
+ for(const language of ['en','es']){
+   fixture.language=language;sandbox.enabled=false;sandbox.plan='free';sandbox.actions=[];
+   const es=language==='es',root=createRoot(host);
+   await act(async()=>root.render(createElement(Sandbox,{onBack:()=>{}})));
+   assert.match(host.textContent,/Apple Sandbox/);
+   assert.match(host.textContent,es?/Solo para pruebas internas/:/Internal test only/);
+   const buy=()=>[...host.querySelectorAll('button')].find(b=>b.textContent.includes('9.99'));
+   assert.ok(buy().disabled);
+   await act(async()=>button(es?'Restaurar compras de prueba':'Restore Sandbox purchases').click());
+   assert.equal(sandbox.actions[0][0],'restore');
+   assert.match(host.textContent,es?/Plan de prueba · Familia/:/Test plan · Family/);
+   sandbox.enabled=true;
+   await act(async()=>button(es?'Actualizar estado':'Reload status').click());
+   assert.equal(buy().disabled,false);
+   await act(async()=>buy().click());
+   assert.deepEqual(sandbox.actions[1],['buy','com.rfgforge.solapath.family.monthly']);
+   assert.equal(fixture.purchases.length+fixture.restores,paidCount);
+   await act(async()=>root.unmount());
+ }
+ delete globalThis.__customerSandboxUI;
+});

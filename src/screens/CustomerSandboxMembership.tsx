@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react';
+import { useLanguage } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase';
+import { sandboxStatus, sandboxAction, sandboxProducts, type SandboxStatus } from '../lib/customerSandbox';
+import type { AppleProduct } from '../lib/appleSubscriptions';
+
+export default function CustomerSandboxMembership({onBack}:{onBack:()=>void}) {
+  const {language}=useLanguage();
+  const t=(en:string,es:string)=>language==='es'?es:en;
+  const [status,setStatus]=useState<SandboxStatus|null>(null);
+  const [products,setProducts]=useState<AppleProduct[]>([]);
+  const [attempt,reload]=useState(0);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState('');
+  useEffect(()=>{
+    const reset=()=>{setStatus(null);setProducts([]);setNotice('');reload(n=>n+1);};
+    const {data}=supabase.auth.onAuthStateChange(event=>{
+      if(event==='SIGNED_OUT'||event==='SIGNED_IN'||event==='USER_UPDATED') reset();
+    });
+    const visible=()=>{if(document.visibilityState==='visible')reset();};
+    document.addEventListener('visibilitychange',visible);
+    return ()=>{data.subscription.unsubscribe();document.removeEventListener('visibilitychange',visible);};
+  },[]);
+  useEffect(()=>{
+    let active=true;
+    setLoading(true);setStatus(null);setProducts([]);
+    void sandboxStatus().then(s=>{if(active)setStatus(s);}).catch(()=>{}).finally(()=>{if(active)setLoading(false);});
+    void sandboxProducts().then(rows=>{if(active)setProducts(rows);}).catch(()=>{});
+    return ()=>{active=false;};
+  },[attempt]);
+  useEffect(()=>{
+    if(!status?.expiresAt)return;
+    const delay=Math.min(2147483000,Math.max(250,Date.parse(status.expiresAt)-Date.parse(status.evaluatedAt)+100));
+    const timer=setTimeout(()=>{setStatus(null);reload(n=>n+1);},delay);
+    return ()=>clearTimeout(timer);
+  },[status]);
+  async function run(action:'restore'|'refresh'|'buy',id?:string){
+    setBusy(true);setNotice('');
+    try{
+      const result=await sandboxAction(action,id);
+      setNotice(result==='pending'?t('Pending Apple approval.','Pendiente de aprobación de Apple.'):
+        result==='cancelled'?t('Cancelled.','Cancelado.'):
+        result==='empty'?t('No eligible receipts found.','No se encontraron recibos válidos.'):
+        t('Receipt recorded. Check the current test plan below.','Recibo registrado. Consulta el plan de prueba actual.'));
+    }catch(e){
+      setNotice(e instanceof Error && e.message==='paused'?t('New purchases are paused.','Las compras nuevas están en pausa.'):
+        t('Unable to confirm. Retry verification before buying again.','No se pudo confirmar. Reintenta la verificación antes de volver a comprar.'));
+    }finally{setBusy(false);reload(n=>n+1);}
+  }
+  return <main className="space-y-4 p-5 text-ivory-100">
+    <button className="btn-secondary" onClick={onBack}>{t('Back','Volver')}</button>
+    <h1 className="font-serif text-3xl">{t('Membership · Apple Sandbox','Membresía · Apple Sandbox')}</h1>
+    <p>{t('Internal test only. Your paid access stays unchanged.','Solo para pruebas internas. Tu acceso de pago no cambia.')}</p>
+    <p role="status">{notice}</p>
+    <section className="premium-card p-5 space-y-3">
+      <h2>{status?t('Test plan','Plan de prueba')+' · '+(status.sandboxPlan==='family'?t('Family','Familia'):
+        status.sandboxPlan==='personal_plus'?'Personal Plus':t('Free','Gratis')):
+        loading?t('Checking…','Verificando…'):t('Test account unavailable.','Cuenta de prueba no disponible.')}</h2>
+      {status&&!status.checkoutEnabled&&<p>{t('New purchases are paused. Restore is available.','Compras nuevas en pausa. Puedes restaurar tus compras.')}</p>}
+      <button className="btn-secondary" disabled={busy||loading} onClick={()=>reload(n=>n+1)}>{t('Reload status','Actualizar estado')}</button>
+      {status&&<>
+        <button className="btn-secondary" disabled={busy} onClick={()=>void run('refresh')}>{t('Verify receipts','Verificar recibos')}</button>
+        <button className="btn-secondary" disabled={busy} onClick={()=>void run('restore')}>{t('Restore Sandbox purchases','Restaurar compras de prueba')}</button>
+      </>}
+    </section>
+    {status&&products.map(p=><button className="btn-secondary w-full" key={p.id} disabled={busy||!status.checkoutEnabled}
+      onClick={()=>void run('buy',p.id)}>{t('Test','Probar')} · {p.id.includes('.family.')?t('Family','Familia'):'Personal Plus'} · {p.price} {p.id.endsWith('.annual')?t('per year','al año'):t('per month','al mes')}</button>)}
+  </main>;
+}
