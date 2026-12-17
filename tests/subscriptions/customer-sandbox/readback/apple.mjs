@@ -10,15 +10,15 @@ const apple='https://api.appstoreconnect.apple.com';
 const uuid=id=>typeof id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
 const require=(ok,reason)=>{if(!ok)throw Error(reason);};
 const groupPath=id=>'/v1/betaGroups/'+id;
-const pending=root+'/buildUploads?'+new URLSearchParams({
-  'filter[cfBundleVersion]':'357','filter[cfBundleShortVersionString]':'0.3.1','filter[platform]':'IOS',limit:'10'});
-const reserved='/v1/builds?filter[app]='+app+'&filter[version]=357&limit=200';
+const pending=version=>root+'/buildUploads?'+new URLSearchParams({
+  'filter[cfBundleVersion]':version,'filter[cfBundleShortVersionString]':'0.3.1','filter[platform]':'IOS',limit:'10'});
+const reserved=version=>'/v1/builds?filter[app]='+app+'&filter[version]='+version+'&limit=200';
 const available='/v1/builds?filter[app]='+app+'&filter[expired]=false&limit=200';
 
 async function list(call,path,type){
   // Labels are fixed here. Neither the URL nor any Apple data may reach logs.
-  const label=path===reserved?'candidate':path===available?'active_builds':
-    path===pending?'uploads':path.includes('/individualTesters?')?'individual_testers':
+  const label=path.includes('filter[version]=')?'candidate':path===available?'active_builds':
+    type==='buildUploads'?'uploads':path.includes('/individualTesters?')?'individual_testers':
     path.includes('/builds?')?'group_builds':path.includes('/betaTesters?')?'members':'groups';
   const rows=[];
   const ids=new Set();
@@ -31,7 +31,9 @@ async function list(call,path,type){
     require(Array.isArray(page?.data),'not_a_list');
     for(const r of page.data){
       require(r?.type===type,'wrong_type_'+label);
-      require(uuid(r.id),'invalid_id_'+label);
+      // Upload IDs are opaque and used only for counting. Never interpolate them into paths.
+      require(type==='buildUploads' ? typeof r.id==='string' && /^[a-zA-Z0-9._~+=/-]{1,256}$/.test(r.id) :
+        uuid(r.id),'invalid_id_'+label);
       require(!ids.has(r.id.toLowerCase()),'duplicate_'+label);
       ids.add(r.id.toLowerCase());
       rows.push(r);
@@ -70,12 +72,12 @@ async function verifiedAddress(call,identity){
   return email(members[0]);
 }
 
-async function snapshot(call,identity,candidate){
+async function snapshot(call,identity,candidate,target){
   const {data}=await call('GET',root);
   require(data?.type==='apps' && data.id===app && data.attributes?.bundleId==='com.rfgforge.solapath','wrong_app');
   const [groups,builds,existing,uploads]=await Promise.all([
     list(call,root+'/betaGroups?limit=200','betaGroups'),list(call,available,'builds'),
-    list(call,reserved,'builds'),list(call,pending,'buildUploads')]);
+    list(call,reserved(target),'builds'),list(call,pending(target),'buildUploads')]);
   if(!candidate)require(!existing.length && !uploads.length,'build_in_use');
   else require(existing.length===1 && existing[0].id===candidate && uploads.length<=1,'wrong_candidate');
   require(groups.every(g=>typeof g.attributes?.isInternalGroup==='boolean'),'unknown_group');
@@ -112,22 +114,25 @@ async function snapshot(call,identity,candidate){
     require(email(t).toLowerCase()!==address.toLowerCase(),'owner_in_manual');
     if(peer && peer===t.id)require(email(t)===email(testers.find(u=>u.id===peer)),'peer_changed');
   }
-  // Build 356 was the first owner-only upload. It must stay outside every
-  // other group. Older active builds must remain available to the manual tester.
-  const previous=builds.filter(b=>b.attributes?.version==='356');
-  require(previous.length===1 && previous[0].attributes.buildAudienceType==='INTERNAL_ONLY' &&
-    previous[0].attributes.processingState==='VALID' && activeGroup.includes(previous[0].id) &&
-    !copied.includes(previous[0].id),'prior_owner_build');
-  const prior=previous[0].id;
-  require(!(await list(call,'/v1/builds/'+prior+'/individualTesters?limit=200','betaTesters')).length,'prior_individual');
+  // Existing private builds must still belong exclusively to the automatic owner.
+  const prior=[];
+  for(const version of (target==='358'?['356','357']:['356'])){
+    const previous=builds.filter(b=>b.attributes?.version===version);
+    require(previous.length===1 && previous[0].attributes.buildAudienceType==='INTERNAL_ONLY' &&
+      previous[0].attributes.processingState==='VALID' && activeGroup.includes(previous[0].id) &&
+      !copied.includes(previous[0].id),'prior_owner_build');
+    const id=previous[0].id;
+    require(!(await list(call,'/v1/builds/'+id+'/individualTesters?limit=200','betaTesters')).length,'prior_individual');
+    prior.push(id);
+  }
   const active=[];
   for(const b of builds){
     if(candidate && b.id===candidate)continue;
     const a=b.attributes;
     if(['FAILED','INVALID'].includes(a?.processingState))continue;
     require(a?.processingState==='VALID' && a.expired===false && Number.isFinite(Date.parse(a.expirationDate)) &&
-      /^[1-9][0-9]*$/.test(a.version) && Number(a.version)<357,'unsettled_build');
-    if(b.id===prior)require(Date.parse(a.expirationDate)>Date.now(),'prior_expired');
+      /^[1-9][0-9]*$/.test(a.version) && Number(a.version)<Number(target),'unsettled_build');
+    if(prior.includes(b.id))require(Date.parse(a.expirationDate)>Date.now(),'prior_expired');
     else if(Date.parse(a.expirationDate)>Date.now())active.push(b.id);
   }
   require(active.length>0 && active.every(id=>activeGroup.includes(id)),'incomplete_build_access');
@@ -135,23 +140,27 @@ async function snapshot(call,identity,candidate){
   {
     for(const group of groups){
       const ids=group.id===old?activeGroup:group.id===manual?copied:await buildsFor(group.id);
-      require(group.id===old || !ids.includes(prior),'prior_group');
+      require(group.id===old || prior.every(id=>!ids.includes(id)),'prior_group');
       if(candidate && ids.includes(candidate)){
         require(group.id===old,'unintended_group');
         assigned=true;
       }
     }
   }
-  return {prior,old,manual,all,other,own,peer,active,copied,address,assigned};
+  return {prior:target==='357'?prior[0]:prior,old,manual,all,other,own,peer,active,copied,address,assigned};
 }
 
 // Run a fresh, separate preflight before any future upload. Never use a stale receipt.
 export async function verifyOwnerOnly(call,identity=sha,candidate=undefined){
-  const current=await snapshot(call,identity,candidate);
+  return checkAudience(call,identity,candidate,'357');
+}
+
+async function checkAudience(call,identity,candidate,target){
+  const current=await snapshot(call,identity,candidate,target);
   require(current.all.length===1 && current.all[0]===current.own && current.manual &&
     current.other.length===1 && current.other[0]!==current.own &&
     current.active.every(id=>current.copied.includes(id)), 'not_owner_only');
-  return {scope:sha(JSON.stringify([current.prior,current.old,current.manual,current.own,current.other[0],current.address])),assigned:current.assigned,status:'OWNER_ONLY_READBACK',build:357,automaticTesters:1,manualTesters:1,
+  return {scope:sha(JSON.stringify([current.prior,current.old,current.manual,current.own,current.other[0],current.address])),assigned:current.assigned,status:'OWNER_ONLY_READBACK',build:Number(target),automaticTesters:1,manualTesters:1,
     activeBuilds:current.active.length,uploads:0};
 }
 
@@ -168,12 +177,24 @@ export async function auditExisting357(call,identity=sha){
   return state==='OWNER_AVAILABLE'?'CURRENT_OWNER_ONLY':state;
 }
 
-async function inspect(call,before,started,identity){
-  const rows=await list(call,reserved,'builds');
+// This GET-only check is independent of the original upload job. It cannot
+// certify the audience during the interval between the two observations.
+export async function auditExisting358(call,identity=sha){
+  const state=await inspect(call,null,Date.parse('2026-12-17T21:15:35Z'),identity,'358');
+  if(state==='NOT_LISTED'){
+    const uploads=await list(call,pending('358'),'buildUploads');
+    require(uploads.length<=1,'duplicate_upload');
+    return uploads.length?'UPLOAD_PRESENT':state;
+  }
+  return state==='OWNER_AVAILABLE'?'CURRENT_OWNER_ONLY':state;
+}
+
+async function inspect(call,before,started,identity,target='357'){
+  const rows=await list(call,reserved(target),'builds');
   require(rows.length<=1,'duplicate_build');
   if(!rows.length)return 'NOT_LISTED';
   const {id,attributes:a}=rows[0];
-  require(a.version==='357' && !['FAILED','INVALID'].includes(a.processingState),'invalid_build');
+  require(a.version===target && !['FAILED','INVALID'].includes(a.processingState),'invalid_build');
   if(a.processingState!=='VALID')return 'PROCESSING';
   require(a.buildAudienceType==='INTERNAL_ONLY' && a.expired===false && Date.parse(a.expirationDate)>Date.now() &&
     Date.parse(a.uploadedDate)>=started-120000 && Date.parse(a.uploadedDate)<=Date.now()+120000,'unexpected_scope');
@@ -181,7 +202,7 @@ async function inspect(call,before,started,identity){
   const [appRecord,version,testers,beta,after]=await Promise.all([
     call('GET',path+'/app'),call('GET',path+'/preReleaseVersion'),
     list(call,path+'/individualTesters?limit=200','betaTesters'),call('GET',path+'/buildBetaDetail'),
-    verifyOwnerOnly(call,identity,id)]);
+    checkAudience(call,identity,id,target)]);
   require(appRecord.data?.id===app && version.data?.attributes?.version==='0.3.1' &&
     version.data.attributes.platform==='IOS' && testers.length===0,'wrong_release');
   if(before)require(after.scope===before.scope,'audience_changed');

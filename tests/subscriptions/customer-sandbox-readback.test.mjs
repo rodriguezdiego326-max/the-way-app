@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyOwnerOnly,verifyApple,auditExisting357} from './customer-sandbox/readback/apple.mjs';
+import {verifyOwnerOnly,verifyApple,auditExisting357,auditExisting358} from './customer-sandbox/readback/apple.mjs';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const stageGroup='2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7';
 const identity=x=>x===id(90)?'5d9793f39ab3d4eb8a8950ec459027f291812ec421b651fb7db708c1a6feecad':'';
@@ -10,7 +10,13 @@ const group=(key,name,auto)=>({type:'betaGroups',id:key,attributes:{name,isInter
 const build=(n,version)=>({type:'builds',id:id(n),attributes:{version,processingState:'VALID',
   uploadedDate:'2026-12-17T20:43:00Z',expired:false,expirationDate:'2100-01-01T00:00:00Z',buildAudienceType:'INTERNAL_ONLY'}});
 function client(opts={}){
-  const old=build(12,'283'),candidate=build(13,'357'),prior=build(14,'356');
+  const old=build(12,'283'),candidate=build(13,opts.next?'358':'357'),prior=build(14,'356');
+  const last=opts.next && !opts.missing357?[build(15,'357')]:[];
+  if(opts.next){
+    candidate.attributes.uploadedDate='2026-12-17T21:18:00Z';
+    candidate.attributes.processingState=opts.processing??'VALID';
+    if(opts.oldUpload)candidate.attributes.uploadedDate='2026-12-17T20:43:00Z';
+  }
   if(opts.priorPublic)prior.attributes.buildAudienceType='APP_STORE_ELIGIBLE';
   if(opts.publicBuild)candidate.attributes.buildAudienceType='APP_STORE_ELIGIBLE';
   const current=opts.uploaded?[candidate]:[];
@@ -25,12 +31,18 @@ function client(opts={}){
     if(path.includes(id(1)+'/betaTesters?'))return {data:[tester(80,opts.wrong?'another@example.invalid':owner),
       ...(opts.extra?[tester(81,'other@example.invalid')]:[])]};
     if(path.includes(id(2)+'/betaTesters?'))return {data:[tester(81,'other@example.invalid')]};
-    if(path.includes('filter[expired]'))return {data:[old,...(opts.noPrior?[]:[prior]),...current]};
+    if(opts.next && path.includes('filter[version]'))assert.match(path,/filter\[version\]=358&/);
+    if(opts.next && path.includes('buildUploads?')){
+      assert.equal(new URL(path,'https://example.invalid').searchParams.get('filter[cfBundleVersion]'),'358');
+      return {data:(opts.uploads??[]).map(id=>({id,type:'buildUploads'}))};
+    }
+    if(path.includes('filter[expired]'))return {data:[old,...last,...(opts.noPrior?[]:[prior]),...current]};
     if(path.includes('filter[version]'))return {data:current};
     if(path.includes('buildUploads?'))return {data:opts.pending?[{type:'buildUploads',id:id(91)}]:[]};
-    if(path.includes(id(1)+'/builds?'))return {data:[old,prior,...(opts.unassigned?[]:current)]};
-    if(path.includes(id(2)+'/builds?'))return {data:[...(opts.priorManual?[prior]:[]),...(opts.missing?[]:[old]),...(opts.manual?current:[])]};
+    if(path.includes(id(1)+'/builds?'))return {data:[old,prior,...last,...(opts.unassigned?[]:current)]};
+    if(path.includes(id(2)+'/builds?'))return {data:[...(opts.manual357?last:[]),...(opts.priorManual?[prior]:[]),...(opts.missing?[]:[old]),...(opts.manual?current:[])]};
     if(path.endsWith('/preReleaseVersion'))return {data:{attributes:{version:'0.3.1',platform:'IOS'}}};
+    if(path.includes(id(15)+'/individualTesters?'))return {data:opts.extra357?[tester(3,'other@example.invalid')]:[]};
     if(path.includes(id(14)+'/individualTesters?'))return {data:opts.priorTester?[tester(3,'other@example.invalid')]:[]};
     if(path.includes('/individualTesters?'))return {data:opts.individual?[tester(3,'other@example.invalid')]:[]};
     if(path.endsWith('/buildBetaDetail'))return {data:{attributes:{internalBuildState:'IN_BETA_TESTING'}}};
@@ -40,7 +52,7 @@ function client(opts={}){
 const before=()=>verifyOwnerOnly(client(),identity);
 const after=async(opts={})=>verifyApple(client({uploaded:true,...opts}),await before(),Date.parse('2026-12-17T20:35:03Z'),identity);
 // Use a fixed clock so checks are deterministic outside the TestFlight period.
-test.before(()=>{test.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-17T20:48:00Z')});});
+test.before(()=>{test.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-17T21:45:00Z')});});
 test.after(()=>test.mock.timers.reset());
 test('only the internal automatic owner sees the processed candidate',async()=>{
   assert.equal(await after(),'OWNER_AVAILABLE');
@@ -84,4 +96,20 @@ for(const [pathPart,label,type] of [
       await assert.rejects(auditExisting357(read,identity),{message:prefix+label});
     }
   });
+}
+
+const audit358=opts=>auditExisting358(client({next:true,uploaded:true,uploads:['opaque-358'],...opts}),identity);
+test('358 distinguishes upload records, processing, assignment and current access with GET alone',async()=>{
+  assert.equal(await audit358({uploaded:false,uploads:[]}),'NOT_LISTED');
+  assert.equal(await audit358({uploaded:false}),'UPLOAD_PRESENT');
+  assert.equal(await audit358({processing:'PROCESSING'}),'PROCESSING');
+  assert.equal(await audit358({unassigned:true}),'WAITING_FOR_TESTFLIGHT');
+  assert.equal(await audit358({}),'CURRENT_OWNER_ONLY');
+  await assert.rejects(audit358({processing:'FAILED'}),/invalid_build/);
+  await assert.rejects(audit358({uploaded:false,uploads:['a','b']}),/duplicate_upload/);
+  await assert.rejects(audit358({uploaded:false,uploads:['private@example.invalid']}),/invalid_id_uploads/);
+});
+for(const key of ['oldUpload','auto','wrong','extra','manual','individual','publicBuild','missing',
+  'noPrior','priorManual','priorTester','missing357','manual357','extra357']){
+  test('358 audience check rejects '+key,async()=>assert.rejects(audit358({[key]:true})));
 }
