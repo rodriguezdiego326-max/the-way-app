@@ -104,3 +104,11 @@ The two 2:53 p.m. Central screenshots supplied for the Build 357 check show the 
 | Family | $9.99 | $89.99 |
 
 Staging V2 function logs from 2:49:05 through 2:54 p.m. Central showed three successful 19-byte status requests and no receipt submission. At 2:54:15 p.m. the fixture had zero receipts, no checkout window was configured and the Staging release gate was closed. Status requests alone cannot distinguish an empty lookup from a local failure. Capture the message above the Free card before switching apps. If already attempted, report that outcome without repeating the action. Leave Restore and purchases untouched.
+
+### Build 357 receipt lookup and 358 candidate
+
+On December 17 at 2:55 p.m. Central, the iPhone displayed **Apple app receipt refresh failed. (SKInternalErrorDomain:14)** on the Verify receipts path. The client reports this stage when the fallback `AppTransaction.refresh()` fails. It stops before the transaction reader. The screenshot does not identify why Apple returned the error. From 2:54 through 2:56:10 p.m. Central, Staging V2 recorded three successful status-sized requests to the isolated endpoint and no receipt claim. At 2:56:37 p.m., the test ledger was empty and purchases remained paused.
+
+The 358 candidate changes only the Verify receipts path in the internal client. StoreKit still has to verify each Sandbox transaction for an allowed product and the designated account. Staging must verify its signature, bundle, environment, product and account, then acknowledge the same transaction before native finish. Restore and purchases retain their app-level Sandbox checks. A lookup with no eligible transactions proves neither a purchase nor working checkout.
+
+When 358 is available, check Free and paused on the regular Sandbox app, then use Verify receipts once. Capture the result before switching apps. Do not purchase or restore. Keep checkout closed pending separate qualification. The original 357 delivery audience readback is still open.

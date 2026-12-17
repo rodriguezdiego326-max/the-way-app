@@ -131,7 +131,7 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
    export const sandboxStatus=async()=>({sandboxPlan:f.plan,checkoutEnabled:f.enabled,expiresAt:null});
    export const sandboxProducts=async()=>[{id:'com.rfgforge.solapath.family.monthly',price:'$'+'9.99'}];
    export const sandboxStepNotice=(e,es)=>e===f.failure?(es?'Error de prueba':'Test failure'):null;
-   export const sandboxAction=async(...args)=>{f.actions.push(args);if(f.failure)throw f.failure;f.plan='family';return 'recorded'};
+   export const sandboxAction=async(...args)=>{f.actions.push(args);if(f.failure)throw f.failure;if(args[0]==='refresh')return 'empty';f.plan='family';return 'recorded'};
   `
  };
  const code=await build({entryPoints:['src/screens/CustomerSandboxMembership.tsx'],bundle:true,write:false,
@@ -157,6 +157,12 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
    assert.deepEqual(sandbox.actions.map(a=>a[0]),['refresh']);
    assert.ok(buy().disabled);
    sandbox.failure=null;sandbox.actions=[];
+   await act(async()=>button(es?'Verificar recibos':'Verify receipts').click());
+   assert.match(host.querySelector('[role=status]').textContent,es?/No se encontraron transacciones de prueba/:/No eligible Sandbox transactions/);
+   assert.match(host.textContent,es?/Plan de prueba · Gratis/:/Test plan · Free/);
+   assert.ok(buy().disabled);
+   assert.deepEqual(sandbox.actions.map(a=>a[0]),['refresh']);
+   sandbox.actions=[];
    await act(async()=>button(es?'Restaurar compras de prueba':'Restore Sandbox purchases').click());
    assert.doesNotMatch(host.textContent,/Test failure|Error de prueba/);
    assert.equal(sandbox.actions[0][0],'restore');

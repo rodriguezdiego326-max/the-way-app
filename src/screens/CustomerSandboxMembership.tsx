@@ -39,12 +39,13 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
       const result=await sandboxAction(action,id);
       setNotice(result==='pending'?t('Pending Apple approval.','Pendiente de aprobación de Apple.'):
         result==='cancelled'?t('Cancelled.','Cancelado.'):
-        result==='empty'?t('No eligible receipts found.','No se encontraron recibos válidos.'):
+        result==='empty'?t('No eligible Sandbox transactions found for this account.','No se encontraron transacciones de prueba válidas para esta cuenta.'):
         t('Receipt recorded. Check the current test plan below.','Recibo registrado. Consulta el plan de prueba actual.'));
     }catch(e){
       setNotice(e instanceof Error && e.message==='paused'?t('New purchases are paused.','Las compras nuevas están en pausa.'):
         sandboxStepNotice(e,es) ??
-        t('Unable to confirm. Retry verification before buying again.','No se pudo confirmar. Reintenta la verificación antes de volver a comprar.'));
+        (action==='refresh'?t('Receipt verification incomplete. Your paid access is unchanged.','Verificación de recibos incompleta. Tu acceso de pago no cambia.'):
+        t('Unable to confirm. Retry verification before buying again.','No se pudo confirmar. Reintenta la verificación antes de volver a comprar.')));
     }finally{setBusy(false);reload(n=>n+1);}
   }
   return <main className="space-y-4 p-5 text-ivory-100">

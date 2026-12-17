@@ -78,7 +78,13 @@ before(async()=>{
       flow.push('buy');return {...proof,status:fx.purchase??'purchased'};
     },
     restore:async()=>{flow.push('restore');if(fx.readError)throw fx.readError;return {proofs:fx.proofs??[proof]}},
-    transactions:async()=>{flow.push('refresh');if(fx.readError)throw fx.readError;return {proofs:fx.proofs??[proof]}},
+    transactions:async input=>{
+      assert.deepEqual(input,{accountToken:owner});
+      flow.push('refresh');
+      if(fx.readError)throw fx.readError;
+      if(fx.switchAtRead)globalThis.activeOwner=other;
+      return {proofs:fx.proofs??[proof]};
+    },
     finish:async input=>{
       assert.deepEqual(input,{transactionId:proof.transactionId,accountToken:owner,productId:proof.productId});
       assert.equal(await count(),1);flow.push('finish');
@@ -151,9 +157,9 @@ test('pause defaults closed, rechecks after Sandbox confirmation, preserves Rest
   await run("update billing_candidate.customer_sandbox_window set opens_at=now()-interval '2 minutes',closes_at=now()-interval '1 minute'");
   assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
 });
-test('Sandbox preflight failures stop before sync, proof collection and purchase',async()=>{
+test('app receipt refresh failure still stops Restore and purchase before sync or checkout',async()=>{
   await resume();
-  for(const action of ['refresh','restore','buy']){
+  for(const action of ['restore','buy']){
     flow=[];
     fx={checkError:{code:'apple_sandbox_refresh_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:14',message:proof.signedTransaction}};
     await assert.rejects(client.sandboxAction(action,product),e=>{
@@ -164,7 +170,50 @@ test('Sandbox preflight failures stop before sync, proof collection and purchase
     assert.deepEqual(flow,['status','sandbox']);
   }
   fx={env:'Production'};
-  await assert.rejects(client.sandboxAction('refresh'),e=>client.sandboxStepNotice(e,false)==='Could not confirm Apple Sandbox.');
+  for(const action of ['restore','buy']){
+    await assert.rejects(client.sandboxAction(action,product),e=>client.sandboxStepNotice(e,false)==='Could not confirm Apple Sandbox.');
+  }
+  assert.equal(await count(),0);
+});
+test('native lookups return only verified Sandbox proofs matching the product and account',()=>{
+  const swift=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+  const reader=swift.slice(swift.indexOf('private func transactionSamples('),swift.indexOf('@objc func restore('));
+  assert.match(reader,/Transaction\.currentEntitlements/);
+  assert.match(reader,/Transaction\.unfinished/);
+  assert.equal(reader.match(/if case \.verified\(let tx\) = result, productIDs\.contains\(tx\.productID\), tx\.environment == \.sandbox,\s+tx\.appAccountToken == owner/g)?.length,2);
+  assert.doesNotMatch(reader,/AppTransaction\.|AppStore\.sync|\.finish\(|\.purchase\(/);
+});
+test('Build 357 regression: Verify can read without refreshing AppTransaction or syncing',async()=>{
+  fx={checkError:{code:'apple_sandbox_refresh_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:14'},proofs:[]};
+  assert.equal(await client.sandboxAction('refresh'),'empty');
+  assert.deepEqual(flow,['status','refresh']);
+  assert.equal(await count(),0);
+  flow=[];fx.proofs=[proof];
+  assert.equal(await client.sandboxAction('refresh'),'recorded');
+  assert.deepEqual(flow,['status','refresh','status','verify','write','finish']);
+  assert.equal(await count(),1);
+  assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
+});
+test('Verify rejects wrong environment, bundle, account, product or signature before finish',async()=>{
+  const good=tx;
+  for(const patch of [{environment:'Production'},{environment:'Xcode'},{bundleId:bundle+'.staging'},
+    {appAccountToken:other},{appAccountToken:null},{productId:bundle+'.foreign.monthly'},{}]){
+    flow=[];tx={...good,...patch};fx={badSignature:!Object.keys(patch).length};
+    await assert.rejects(client.sandboxAction('refresh'),/unconfirmed/);
+    assert.deepEqual(flow,['status','refresh','status','verify']);
+    assert.equal(await count(),0);
+  }
+});
+test('Verify stops on an account change during collection or a malformed proof',async()=>{
+  fx={switchAtRead:true};
+  await assert.rejects(client.sandboxAction('refresh'),/sandbox_account_required/);
+  assert.deepEqual(flow,['status','refresh']);
+  globalThis.activeOwner=owner;
+  for(const proofs of [[null],[{...proof,signedTransaction:'malformed'}],Array(101).fill(proof)]){
+    flow=[];fx={proofs};
+    await assert.rejects(client.sandboxAction('refresh'));
+    assert.deepEqual(flow,['status','refresh']);
+  }
   assert.equal(await count(),0);
 });
 test('Restore and receipt reading have distinct diagnostics and never print arbitrary bridge data',async()=>{
