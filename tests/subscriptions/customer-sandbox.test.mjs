@@ -77,7 +77,12 @@ before(async()=>{
       assert.deepEqual(input,{accountToken:owner,productId:tx.productId,mode:'standard'});
       flow.push('buy');return {...proof,status:fx.purchase??'purchased'};
     },
-    restore:async()=>{flow.push('restore');if(fx.readError)throw fx.readError;return {proofs:fx.proofs??[proof]}},
+    restore:async input=>{
+      assert.deepEqual(input,{accountToken:owner});
+      flow.push('restore');
+      if(fx.readError)throw fx.readError;
+      return {proofs:fx.proofs??[proof]};
+    },
     transactions:async input=>{
       assert.deepEqual(input,{accountToken:owner});
       flow.push('refresh');
@@ -193,6 +198,24 @@ test('Build 357 regression: Verify can read without refreshing AppTransaction or
   assert.deepEqual(flow,['status','refresh','status','verify','write','finish']);
   assert.equal(await count(),1);
   assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
+});
+test('Build 358 paused checkout: an empty Verify does not authorize or skip the Restore check',async()=>{
+  fx={proofs:[]};
+  assert.equal(await client.sandboxAction('refresh'),'empty');
+  assert.deepEqual(flow,['status','refresh']);
+  flow=[];
+  fx.checkError={code:'apple_sandbox_refresh_system:SKInternalErrorDomain:14'};
+  await assert.rejects(client.sandboxAction('restore'),e=>
+    client.sandboxStepNotice(e,false)==='Apple app receipt refresh failed. (SKInternalErrorDomain:14)');
+  assert.deepEqual(flow,['status','sandbox']);
+  flow=[];
+  fx={proofs:[]};
+  assert.equal(await client.sandboxAction('restore'),'empty');
+  assert.deepEqual(flow,['status','sandbox','restore']);
+  const status=await client.sandboxStatus();
+  assert.equal(status.sandboxPlan,'free');
+  assert.equal(status.checkoutEnabled,false);
+  assert.equal(await count(),0);
 });
 test('Verify rejects wrong environment, bundle, account, product or signature before finish',async()=>{
   const good=tx;

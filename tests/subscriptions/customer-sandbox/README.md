@@ -128,3 +128,15 @@ The [single delivery job](https://github.com/rodriguezdiego326-max/the-way-app/a
 The [read-only checker](readback/apple.mjs) now supports `auditExisting358` with an authenticated Apple GET adapter. Its 44 offline tests passed. For this API check, require `CURRENT_OWNER_ONLY`. The live confirmation above used the App Store Connect interface. An upload record alone does not establish availability.
 
 At 16:04 Central the Staging test account had zero recorded receipts. Checkout remained paused and the release gate was closed. On the iPhone, proceed only when regular SOLAPATH shows 0.3.1 (358) in TestFlight. Leave Staging 355 installed. Check that the Sandbox screen shows Free and paused purchases. Tap **Verify receipts** once and capture the message before switching apps. Leave Restore and all plans untouched. An empty result demonstrates a completed lookup only.
+
+### Build 358 iPhone receipt lookup
+
+**PASS for the empty lookup.** On December 17 at 4:14 p.m. Central the owner reported tapping Verify receipts. The two screenshots show Free and paused purchases before and after. The second shows “No eligible Sandbox transactions found for this account.” The build number is absent from the images. The result matches the 358 client and did not display the earlier refresh error.
+
+The [Staging observations](../evidence/CUSTOMER-358-LOOKUP-20261217.json) cover 4:12 to 4:15:30 p.m. Central. All six POSTs to the isolated function were HTTP 200 with 19-byte requests, consistent with status checks. No claim was visible. At 4:15:59 the designated account had zero recorded receipts, checkout was paused and the release gate remained closed. The endpoint counts alone cannot identify a particular tap.
+
+Verify looks for matching StoreKit-verified current or unfinished Sandbox transactions. An empty set does not establish the absence of purchase history or verify a signed receipt. It also leaves the app receipt refresh failure unresolved for other actions.
+
+**Next device check** — On regular SOLAPATH 358, confirm Free and paused under the same Staging login. Use **Restore Sandbox purchases** once. This checks the app's Sandbox environment before requesting Apple sync. Record the exact notice and plan before switching apps. Stop on an unexpected account or purchase prompt, an error, or a recorded receipt. Do not retry or select a plan. Keep checkout closed. An empty Restore would confirm completion without a matching transaction. Only a separate known purchase can demonstrate restoration of access.
+
+The 62 offline customer Sandbox checks passed, including the [paused Verify and Restore regression](../customer-sandbox.test.mjs). The tests use simulated StoreKit responses and a local database.
