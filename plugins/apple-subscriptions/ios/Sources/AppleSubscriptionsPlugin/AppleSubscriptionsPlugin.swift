@@ -17,6 +17,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stagingRefund", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionCheckoutStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionPurchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionTransactions", returnType: CAPPluginReturnPromise),
@@ -288,6 +289,38 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 try await AppStore.showManageSubscriptions(in: scene)
                 call.resolve()
             } catch { reject(call, error, stage: "manage") }
+        }
+    }
+
+    @objc func stagingRefund(_ call: CAPPluginCall) {
+        guard stagingFamilyCheckoutEnabled, let rawToken = call.getString("accountToken"),
+              let token = UUID(uuidString: rawToken), token == stagingAccountToken else {
+            call.reject("staging_refund_unavailable")
+            return
+        }
+        Task { @MainActor in
+            do {
+                guard #available(iOS 16.0, *), !internalAttemptInFlight else { throw Failure("staging_refund_unavailable") }
+                guard let window = self.bridge?.viewController?.viewIfLoaded?.window,
+                      window.isKeyWindow, !window.isHidden, let scene = window.windowScene,
+                      scene.activationState == .foregroundActive,
+                      UIApplication.shared.applicationState == .active else { throw Failure("refund_scene_unavailable") }
+                internalAttemptInFlight = true
+                defer { internalAttemptInFlight = false }
+                for await candidate in Transaction.currentEntitlements {
+                    guard case .verified(let tx) = candidate, tx.environment == .sandbox,
+                          tx.productID == stagingFamilyProduct, tx.appAccountToken == token,
+                          tx.ownershipType == .purchased, tx.revocationDate == nil,
+                          let expiry = tx.expirationDate, expiry > Date() else { continue }
+                    switch try await tx.beginRefundRequest(in: scene) {
+                    case .success: call.resolve(["status": "submitted"])
+                    case .userCancelled: call.resolve(["status": "cancelled"])
+                    @unknown default: throw Failure("staging_refund_unconfirmed")
+                    }
+                    return
+                }
+                throw Failure("no_active_staging_purchase")
+            } catch { reject(call, error, stage: "staging_refund") }
         }
     }
 
