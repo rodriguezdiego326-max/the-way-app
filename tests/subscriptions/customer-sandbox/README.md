@@ -111,10 +111,20 @@ On December 17 at 2:55 p.m. Central, the iPhone displayed **Apple app receipt re
 
 The 358 candidate changes only the Verify receipts path in the internal client. StoreKit still has to verify each Sandbox transaction for an allowed product and the designated account. Staging must verify its signature, bundle, environment, product and account, then acknowledge the same transaction before native finish. Restore and purchases retain their app-level Sandbox checks. A lookup with no eligible transactions proves neither a purchase nor working checkout.
 
-When 358 is available, check Free and paused on the regular Sandbox app, then use Verify receipts once. Capture the result before switching apps. Do not purchase or restore. Keep checkout closed pending separate qualification. The original 357 delivery audience readback is still open.
+When 358 is available, check Free and paused on the regular Sandbox app, then use Verify receipts once. Capture the result before switching apps. Do not purchase or restore. Keep checkout closed pending separate qualification. The original 357 delivery readback stopped early. See the subsequent [current assignment check](#build-358-testflight-result).
 
 ### Build 358 unsigned verification
 
 The [unsigned check](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50156151772) passed 89 offline checks and inspected both 0.3.1 (358) packages. The simulator displayed sign-in in English and Spanish. The [delivery checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50156445943) passed 42 tests on the [dedicated source](https://github.com/rodriguezdiego326-max/the-way-app/commit/0d18519549f44caff6ec7bd846b807dbbef15ece). See the [verification record](../evidence/CUSTOMER-358-UNSIGNED-20261217.json). These checks do not exercise the physical Apple account.
 
 The delivery controller and inert [workflow template](delivery/owner-358.yml.template) are staged for review. The controller tests use synthetic responses. No Apple submission is part of unsigned verification. The proposed job checks that 356 and 357 are still private, rejects an existing 358 and verifies owner-only availability again after submission. It must stop before upload if the initial audience check fails. No new tester assignments are needed.
+
+### Build 358 TestFlight result
+
+At 15:45 Central on December 17, TestFlight availability for regular SOLAPATH 0.3.1 (358) was still unconfirmed. See the [redacted record](../evidence/CUSTOMER-358-TESTFLIGHT-20261217.json).
+
+The [single delivery job](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50159406599) checked the signature and owner-only automatic group before submitting the internal build. It verified that 356 and 357 remained restricted to the owner at that time. The upload command succeeded once. The job failed during the subsequent Apple check with `processing_pending` after the build remained `NOT_LISTED`. Do not resubmit. Final tester assignments for 358 remain unverified.
+
+The [read-only checker](readback/apple.mjs) now supports `auditExisting358` with an authenticated Apple GET adapter. Its 44 offline tests passed. Only `CURRENT_OWNER_ONLY` establishes current access for the owner alone. An upload record alone does not establish availability.
+
+At 15:45 Central the Staging test account had zero recorded receipts. Checkout remained paused and the release gate was closed. On the iPhone, proceed only when regular SOLAPATH shows 0.3.1 (358) in TestFlight. Leave Staging 355 installed. Check that the Sandbox screen shows Free and paused purchases. Tap **Verify receipts** once and capture the message before switching apps. Leave Restore and all plans untouched. An empty result demonstrates a completed lookup only.
