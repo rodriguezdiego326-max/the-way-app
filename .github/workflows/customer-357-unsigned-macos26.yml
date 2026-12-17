@@ -1,0 +1,51 @@
+name: Qualify Sandbox 357 unsigned on macOS 26
+on:
+  push:
+    branches: [codex/customer-357-unsigned-macos26]
+    paths: ['.github/workflows/customer-357-unsigned-macos26.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 413702d759baf1972e3bc074c1fdb5297276fff1
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = 413702d759baf1972e3bc074c1fdb5297276fff1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test isolated receipt and UI paths offline
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-concurrency=2 scripts/test-apple-sandbox.mjs scripts/test-membership-ui.mjs tests/subscriptions/customer-sandbox*.test.mjs
+      - name: Build and verify the isolated Capacitor package
+        run: bash tests/subscriptions/customer-sandbox/ios/prepare.sh
+      - name: Compile and inspect both unsigned applications
+        run: |
+          set -euo pipefail
+          if [[ -d /Applications/Xcode_27.2.app/Contents/Developer ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+            bash tests/sermon-app-native/verify-sdk27-toolchain.sh
+          else
+            DEVELOPER_DIR=$(python3 -B tests/sermon-app-native/verify.py xcode)
+          fi
+          export DEVELOPER_DIR
+          xcodebuild -version
+          for sdk in iphoneos iphonesimulator; do
+            platform=iPhoneOS
+            destination='generic/platform=iOS'
+            if [ "$sdk" = iphonesimulator ]; then
+              platform=iPhoneSimulator
+              destination='generic/platform=iOS Simulator'
+            fi
+            xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+              -destination "$destination" -derivedDataPath "$RUNNER_TEMP/CustomerDerived" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= \
+              CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build
+            python3 -B tests/subscriptions/customer-sandbox/ios/verify.py "$platform" \
+              "$RUNNER_TEMP/CustomerDerived/Build/Products/Release-$sdk/App.app"
+          done
+          bash tests/subscriptions/customer-sandbox/ios/simulator.sh
