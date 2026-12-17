@@ -31,6 +31,7 @@ Deno.serve(makeStagingFamilyCheckout({
     return error ? null : data.user?.id ?? null;
   },
   verify: jws => apple.verifyAndDecodeTransaction(jws),
+  audit: category => console.info('staging_family_checkout_receipt:', category),
   record: async proof => {
     const { data, error } = await db.rpc('billing_record_staging_family_sandbox_claim', proof);
     if (error || typeof data !== 'string') throw new Error('staging_checkout_write_failed');
