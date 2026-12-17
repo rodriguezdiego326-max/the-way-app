@@ -103,6 +103,15 @@ function replay() {
   sql = sql.replace('matches_expected_snapshot','simulation_matches');
   switch (preset) {
     case 'snapshot': return sql;
+    // Hold the plan constant to prove that provenance checks stand on their own.
+    case 'later-migration': return replace(sql, "where version <= '20261217015420'",
+      "where version <= '20261217061040'");
+    case 'changed-function': return replace(sql,
+      "split_part(statements[1],'$function$',2)", "split_part(statements[1],'$function$',2) || ' '");
+    case 'missing-test-event': return replace(sql, 'sandbox_events where received_at <= ' + cutoff,
+      'sandbox_events where received_at <= ' + cutoff + " and notification_type <> 'TEST'");
+    case 'private-grant': return replace(sql, "not has_schema_privilege(r.oid,'billing_candidate','USAGE,CREATE')",
+      "r.rolname <> 'authenticated'");
     case 'missing-refund': return replace(sql, 'sandbox_events where received_at <= ' + cutoff,
       'sandbox_events where received_at <= ' + cutoff + " and not (notification_type='REFUND' and received_at>'2026-12-17 06:00Z')");
     case 'wrong-owner': return replace(sql, 'select f.account_id from', 'select \'00000000-0000-0000-0000-000000000000\'::uuid as account_id from');
