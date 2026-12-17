@@ -250,6 +250,10 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
     @objc func restore(_ call: CAPPluginCall) {
+        if stagingFamilyCheckoutEnabled {
+            guard let rawToken = call.getString("accountToken"), let token = UUID(uuidString: rawToken),
+                  token == stagingAccountToken else { call.reject("invalid_restore_request"); return }
+        }
         Task { @MainActor in
             do {
                 try await AppStore.sync() // Only from an explicit Restore button.
