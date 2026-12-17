@@ -1,0 +1,20 @@
+{
+  "status": "UNSIGNED_QUALIFIED",
+  "build": 358,
+  "version": "0.3.1",
+  "bundle": "com.rfgforge.solapath",
+  "qualificationCommit": "5839f616dcf6bd429597405260d41a340511e1db",
+  "deliverySource": "0d18519549f44caff6ec7bd846b807dbbef15ece",
+  "unsignedRun": 50156151772,
+  "deliveryTestsRun": 50156445943,
+  "appAndMembershipChecks": 89,
+  "deliveryChecks": 42,
+  "simulatorSignIn": [
+    "en",
+    "es"
+  ],
+  "devicePackageInspected": true,
+  "simulatorPackageInspected": true,
+  "physicalQualified": false,
+  "appleUploads": 0
+}

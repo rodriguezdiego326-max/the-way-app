@@ -112,3 +112,9 @@ On December 17 at 2:55 p.m. Central, the iPhone displayed **Apple app receipt re
 The 358 candidate changes only the Verify receipts path in the internal client. StoreKit still has to verify each Sandbox transaction for an allowed product and the designated account. Staging must verify its signature, bundle, environment, product and account, then acknowledge the same transaction before native finish. Restore and purchases retain their app-level Sandbox checks. A lookup with no eligible transactions proves neither a purchase nor working checkout.
 
 When 358 is available, check Free and paused on the regular Sandbox app, then use Verify receipts once. Capture the result before switching apps. Do not purchase or restore. Keep checkout closed pending separate qualification. The original 357 delivery audience readback is still open.
+
+### Build 358 unsigned verification
+
+The [unsigned check](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50156151772) passed 89 offline checks and inspected both 0.3.1 (358) packages. The simulator displayed sign-in in English and Spanish. The [delivery checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50156445943) passed 42 tests on the [dedicated source](https://github.com/rodriguezdiego326-max/the-way-app/commit/0d18519549f44caff6ec7bd846b807dbbef15ece). See the [verification record](../evidence/CUSTOMER-358-UNSIGNED-20261217.json). These checks do not exercise the physical Apple account.
+
+The delivery controller and inert [workflow template](delivery/owner-358.yml.template) are staged for review. The controller tests use synthetic responses. No Apple submission is part of unsigned verification. The proposed job checks that 356 and 357 are still private, rejects an existing 358 and verifies owner-only availability again after submission. It must stop before upload if the initial audience check fails. No new tester assignments are needed.
