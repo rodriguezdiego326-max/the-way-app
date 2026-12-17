@@ -95,16 +95,20 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     } catch { setPurchaseNotice(text('Restoration unavailable. Please retry.', 'Restauración no disponible. Inténtalo de nuevo.')); }
     finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
   };
-  const stagingCheckout = async (action: 'purchase' | 'refresh' | 'manage') => {
+  const stagingCheckout = async (action: 'purchase' | 'refresh' | 'restore' | 'manage') => {
     setPurchaseBusy(true);
     setPurchaseNotice('');
     try {
       if (action === 'manage') await manageStagingFamilySubscription();
-      else if (action === 'refresh') {
-        const verified = await refreshStagingFamilyPurchase();
-        setPurchaseNotice(verified
-          ? text('Sandbox receipt verified.', 'Recibo de prueba verificado.')
-          : text('No eligible Sandbox transactions were found.', 'No se encontraron transacciones de prueba elegibles.'));
+      else if (action === 'refresh' || action === 'restore') {
+        const verified = await refreshStagingFamilyPurchase(action === 'restore');
+        if (verified) {
+          setPurchaseNotice(action === 'restore'
+            ? text('Sandbox restore completed.', 'Restauración de prueba completada.')
+            : text('Sandbox receipt verified.', 'Recibo de prueba verificado.'));
+        } else {
+          setPurchaseNotice(text('No eligible Sandbox transactions were found.', 'No se encontraron transacciones de prueba elegibles.'));
+        }
       } else {
         const status = await purchaseStagingFamily();
         setPurchaseNotice(status === 'verified' ? text('Sandbox receipt verified.', 'Recibo de prueba verificado.')
@@ -157,6 +161,10 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           <button type="button" className="btn-secondary" disabled={purchaseBusy || loading}
             onClick={() => void stagingCheckout('refresh')}>
             {text('Refresh Sandbox purchase', 'Actualizar compra de prueba')}
+          </button>
+          <button type="button" className="btn-secondary" disabled={purchaseBusy || loading}
+            onClick={() => void stagingCheckout('restore')}>
+            {text('Restore Sandbox purchases', 'Restaurar compras de prueba')}
           </button>
           {stagingPlan.verifiedApplePurchase && <button type="button" className="btn-secondary"
             disabled={purchaseBusy || loading} onClick={() => void stagingCheckout('manage')}>
