@@ -24,6 +24,6 @@ The [offline consumer check](check-membership-contract.mjs) sends the sanitized 
 
 ## Remaining release work
 
-The original app's older Build 281 diagnostic still lacks a matched durable acknowledgment. A later expired subscription in the notification ledger cannot prove which device, account or build finished that purchase. The regular-app sample verifier remains diagnostic and grants no paid access. Staging V2 has a customer-bundle lifecycle receiver and an expiry worker, but its interactive purchase verifier accepts the Staging bundle only.
+The original app's older Build 281 diagnostic still lacks a matched durable acknowledgment. A later expired subscription in the notification ledger cannot prove which device, account or build finished that purchase. The regular-app sample verifier remains diagnostic and grants no paid access.
 
-Prepare an isolated customer-bundle Sandbox claim and status path with account-bound persistence before the next signed owner test. Keep the customer billing release gates closed. Recheck actual purchase, Restore, account switching, pending transactions, propagation of the checkout pause, and plan changes on that matched candidate. Do not repeat these tests on the existing Build 355 to qualify the regular app.
+The [isolated customer Sandbox integration](../customer-sandbox/README.md) is installed on Staging V2 with checkout paused. Next, qualify a signed owner-only build of that separate test client. Do not repeat these tests on the existing Build 355 to qualify the regular app.

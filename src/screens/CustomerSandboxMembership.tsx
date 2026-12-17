@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useLanguage } from '@/lib/i18n';
-import { supabase } from '@/lib/supabase';
+import { supabase } from '../lib/customerSandboxSession';
 import { sandboxStatus, sandboxAction, sandboxProducts, type SandboxStatus } from '../lib/customerSandbox';
 import type { AppleProduct } from '../lib/appleSubscriptions';
 
-export default function CustomerSandboxMembership({onBack}:{onBack:()=>void}) {
-  const {language}=useLanguage();
-  const t=(en:string,es:string)=>language==='es'?es:en;
+export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;es:boolean}) {
+  const t=(en:string,spanish:string)=>es?spanish:en;
   const [status,setStatus]=useState<SandboxStatus|null>(null);
   const [products,setProducts]=useState<AppleProduct[]>([]);
   const [attempt,reload]=useState(0);
@@ -49,7 +47,7 @@ export default function CustomerSandboxMembership({onBack}:{onBack:()=>void}) {
     }finally{setBusy(false);reload(n=>n+1);}
   }
   return <main className="space-y-4 p-5 text-ivory-100">
-    <button className="btn-secondary" onClick={onBack}>{t('Back','Volver')}</button>
+    <button className="btn-secondary" onClick={onBack}>{t('Sign out','Cerrar sesión')}</button>
     <h1 className="font-serif text-3xl">{t('Membership · Apple Sandbox','Membresía · Apple Sandbox')}</h1>
     <p>{t('Internal test only. Your paid access stays unchanged.','Solo para pruebas internas. Tu acceso de pago no cambia.')}</p>
     <p role="status">{notice}</p>

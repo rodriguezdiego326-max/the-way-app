@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -12,15 +12,7 @@ import { loadStagingSandboxPlan, stagingMembershipRecheckDelay, startStagingFami
 import { loadStagingFamilyProduct, manageStagingFamilySubscription, purchaseStagingFamily, refreshStagingFamilyPurchase, requestStagingFamilyRefund, stagingFamilyCheckoutEnabled } from '../lib/stagingFamilySandboxCheckout';
 
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
-const CustomerSandbox = import.meta.env.MODE === 'customer-sandbox'
-  ? lazy(() => import('./CustomerSandboxMembership')) : null;
-
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {
-  if (CustomerSandbox) return <Suspense fallback={null}><CustomerSandbox onBack={onBack} /></Suspense>;
-  return <StandardMembershipScreen onBack={onBack} />;
-}
-
-function StandardMembershipScreen({ onBack }: { onBack: () => void }) {
   const { language } = useLanguage();
   const es = language === 'es';
   const text = (en: string, spanish: string) => es ? spanish : en;

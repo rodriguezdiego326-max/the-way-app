@@ -1,6 +1,6 @@
 // Internal customer-bundle Sandbox build only. Never export a paid-access decision.
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { supabase } from '@/lib/supabase';
+import { supabase, publicKey } from './customerSandboxSession';
 import type { AppleProduct } from './appleSubscriptions';
 
 type Proof = { transactionId:string; productId:string; signedTransaction:string };
@@ -40,7 +40,7 @@ async function request(proof?:Proof):Promise<SandboxStatus>{
   const response=await fetch(url+'/functions/v1/'+endpoint,{
     method:'POST',cache:'no-store',redirect:'error',
     body:JSON.stringify(proof?{action:'claim',signedTransaction:proof.signedTransaction}:{action:'status'}),
-    headers:{Authorization:'Bearer '+actor.access_token,apikey:import.meta.env.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json'},
+    headers:{Authorization:'Bearer '+actor.access_token,apikey:publicKey,'Content-Type':'application/json'},
     signal:AbortSignal.timeout(25000),
   });
   if(!response.ok) throw Error('sandbox_unavailable');

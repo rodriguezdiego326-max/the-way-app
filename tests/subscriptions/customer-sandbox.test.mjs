@@ -16,10 +16,10 @@ async function compile(path,mode='customer-sandbox',host=url){
     define:{'import.meta.env.MODE':JSON.stringify(mode),'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(host),
       'import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"','fetch':'globalThis.mockTransport'},
     plugins:[{name:'local',setup(b){
-      b.onResolve({filter:/^(@capacitor\/core|@\/lib\/supabase)$/},a=>({path:a.path,namespace:'local'}));
+      b.onResolve({filter:/^(@capacitor\/core|\.\/customerSandboxSession)$/},a=>({path:a.path,namespace:'local'}));
       b.onLoad({filter:/.*/,namespace:'local'},a=>({contents:a.path.startsWith('@capacitor')?
         "export const Capacitor={getPlatform:()=>'ios'},registerPlugin=()=>globalThis.fakeNative;":
-        "export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:globalThis.activeOwner},access_token:'test'}}})}};"}));
+        "export const publicKey='fixture',supabase={auth:{getSession:async()=>({data:{session:{user:{id:globalThis.activeOwner},access_token:'test'}}})}};"}));
     }}]});
   return import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
 }

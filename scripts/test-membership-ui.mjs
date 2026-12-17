@@ -125,7 +125,7 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
  const sandbox=globalThis.__customerSandboxUI={enabled:false,actions:[],plan:'free'};
  const local={
   ...fixtures,
-  '@/lib/supabase':"export const supabase={auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}};",
+  '../lib/customerSandboxSession':"export const supabase={auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}};",
   '../lib/customerSandbox':`
    const f=globalThis.__customerSandboxUI;
    export const sandboxStatus=async()=>({sandboxPlan:f.plan,checkoutEnabled:f.enabled,expiresAt:null});
@@ -133,7 +133,7 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
    export const sandboxAction=async(...args)=>{f.actions.push(args);f.plan='family';return 'recorded'};
   `
  };
- const code=await build({entryPoints:['src/screens/MembershipScreen.tsx'],bundle:true,write:false,
+ const code=await build({entryPoints:['src/screens/CustomerSandboxMembership.tsx'],bundle:true,write:false,
    format:'esm',platform:'node',mainFields:['module','main'],define:{'import.meta.env.MODE':'"customer-sandbox"'},jsx:'automatic',
    plugins:[{name:'sandbox-ui',setup(b){
     b.onResolve({filter:/^react(?:\/|$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
@@ -145,7 +145,7 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
  for(const language of ['en','es']){
    fixture.language=language;sandbox.enabled=false;sandbox.plan='free';sandbox.actions=[];
    const es=language==='es',root=createRoot(host);
-   await act(async()=>root.render(createElement(Sandbox,{onBack:()=>{}})));
+   await act(async()=>root.render(createElement(Sandbox,{es,onBack:()=>{}})));
    assert.match(host.textContent,/Apple Sandbox/);
    assert.match(host.textContent,es?/Solo para pruebas internas/:/Internal test only/);
    const buy=()=>[...host.querySelectorAll('button')].find(b=>b.textContent.includes('9.99'));
