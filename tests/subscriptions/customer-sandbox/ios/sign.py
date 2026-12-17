@@ -66,7 +66,7 @@ def inspect(ipa, options):
               'physicalQualified': False, 'audience': audience}
     directory = OUT / 'verified'
     directory.mkdir()
-    dest = directory / 'SOLAPATH-Sandbox-356.ipa'
+    dest = directory / 'SOLAPATH-Sandbox-357.ipa'
     shutil.copyfile(ipa, dest)
     check(digest(dest) == result['ipaSha256'], 'export changed')
     (directory / 'signed.json').write_text(json.dumps(result) + '\n')

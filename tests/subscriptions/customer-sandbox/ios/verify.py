@@ -7,7 +7,7 @@ import re
 import sys
 
 BUNDLE = 'com.rfgforge.solapath'
-BUILD = '356'
+BUILD = '357'
 LABEL = 'SOLAPATH Sandbox'
 ORIGIN = 'https://axlfbhiedcrefyffmfvs.supabase.co'
 FLAGS = ['SolapathProductionCheckout', 'SolapathInternalCheckoutDiagnostic', 'SolapathStagingFamilySandboxCheckout']
@@ -45,7 +45,9 @@ def prepare():
     js = '\n'.join(p.read_text() for p in dist.rglob('*.js'))
     check(set(re.findall(r'https://[a-z]{20}\.supabase\.co', js)) == {ORIGIN}, 'unexpected backend')
     check(all(x in js for x in ['apple-customer-sandbox', 'solapath_customer_sandbox_memory',
-          'sb_publishable_', 'Internal test only.', 'Solo para pruebas internas.']), 'missing sandbox client')
+          'sb_publishable_', 'Internal test only.', 'Solo para pruebas internas.',
+          'Could not confirm Apple Sandbox.', 'Apple app receipt refresh failed.',
+          'Could not read Apple receipts.', 'Apple restore failed.', 'SKInternalErrorDomain']), 'missing sandbox client')
     check(not any(x in js for x in ['apple-subscription-production', 'apple-staging-family-checkout',
           'apple-subscription-sandbox', 'sb_secret_', 'solapath_auth_']), 'wrong build or credentials')
     info = ROOT / 'Info.plist'
