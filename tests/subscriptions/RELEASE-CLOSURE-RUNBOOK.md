@@ -34,7 +34,7 @@ Replay schema and verify real Auth sessions, gateway checks, account revocation/
 
 ### Pausing new Apple purchases · December 17 candidate
 
-This candidate separates starting a purchase from verifying existing access. It has not been deployed. The native production lock stays off. Existing release approval, project identity, session, ledger and entitlement checks still apply. Do not turn on any release gate for this exercise.
+This candidate separates starting a purchase from verifying existing access. The customer deployment is unchanged. The native production build flag remains false. Existing release approval, project identity, session, ledger and entitlement checks still apply. Do not turn on any release gate for this exercise.
 
 | State | Membership behavior |
 | --- | --- |
@@ -51,6 +51,22 @@ For an authorized checkout pause on a compatible deployment, set only the new-pu
 3. Compare account ownership, existing records, notification and refresh queues, and unresolved transactions. Investigate discrepancies before resuming. Resume only after confirming prerequisites and the intended environment. Never use this control to reopen a fully disabled release.
 
 The December 17 offline run passed 142 tests in 18 files using the network guard and local PGlite. Focused TypeScript checks passed for the Membership screen and assembled server modules. [Host test](checkout-pause.test.mjs) uses stubbed provider calls. [Client tests](../../scripts/test-customer-apple-release.mjs) cover a stale screen, in-flight purchase, account change and recovery. [UI tests](../../scripts/test-membership-ui.mjs) cover both languages. [API tests](authenticated-subscription-api.test.mjs) compare ledger contents across a pause and resume. This evidence excludes a hosted switch change, device test and actual StoreKit transaction.
+
+#### Isolated Staging rehearsal on December 17, 2026
+
+**Passed in the hosted test function.** The matching client and assembled API from [2c63cd4](https://github.com/rodriguezdiego326-max/the-way-app/commit/2c63cd41466124e363dbe92952f6c461dca424ba) ran together on Staging V2. The [rehearsal builder](release-host/checkout-rehearsal.mjs) substitutes in-memory Auth, RPC, Apple verification and native adapters. It changes the purchase flag only inside that request. The deployed application, its environment variables and the existing Staging API were untouched.
+
+| Check | Observed result |
+| --- | --- |
+| Hosted membership history | [Read-only query](release-host/checkout-continuity.sql) returned Family, Free, Family, Free, Family and Family across active, expired, pre-refund, refunded, repurchased and renewed states. All three other Staging accounts were excluded at every checkpoint. Only the six plan labels went into the rehearsal. |
+| Hosted candidate | 26 checks passed. All four product attempts stopped before the simulated purchase call. The owner retained plan visibility, the simulated recipient could still list the seat and the unrelated account could not restore the purchase. Sign-out and an inactive session denied access. |
+| Recovery | Two matching acknowledgments preceded two simulated finishes. An ambiguous storage response left the transaction unfinished until retry. Reopening the purchase switch could not override a closed database gate. |
+| Continuity | At 06:53:53, 06:54:55 and 06:55:44 CST, all seven row sets matched by count and SHA-256. These included 6 claims, 32 events, 1 membership fixture, 3 observations, 14 inbox entries, 6 reviews and 3 refresh jobs. Release, binding, feature enforcement and grace stayed off. |
+| Cleanup | The first request exceeded the 25-second client timeout. A retry returned HTTP 200 with the exact expected report. The temporary JWT-protected function was removed. All nine original function IDs, versions, verification settings, timestamps and bundle hashes matched the preflight inventory. |
+
+The temporary module was restricted to Staging V2 with a 15-minute deadline and a random challenge. The deployed source matched SHA-256 `97918e8d7374a67c85595ab2be93d2440438f0711b9b8fe92cb44a534c0de152`. A fresh assembly uses a new challenge and deadline. For a local replay, run `node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/checkout-rehearsal.test.mjs`. The full focused run passed 144 tests, plus both TypeScript checks.
+
+**Still open.** Qualify the matched customer candidate against an isolated Sandbox service. Verify actual switch propagation, persisted access and Family authorization through the real account and ledger paths before the physical StoreKit test. This exercise did not validate Apple signatures, call Apple, test device delivery or switch a running application between states.
 
 ### Emergency shutdown
 
