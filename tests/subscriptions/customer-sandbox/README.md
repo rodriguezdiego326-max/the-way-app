@@ -137,6 +137,14 @@ The [Staging observations](../evidence/CUSTOMER-358-LOOKUP-20261217.json) cover 
 
 Verify looks for matching StoreKit-verified current or unfinished Sandbox transactions. An empty set does not establish the absence of purchase history or verify a signed receipt. It also leaves the app receipt refresh failure unresolved for other actions.
 
-**Next device check** — On regular SOLAPATH 358, confirm Free and paused under the same Staging login. Use **Restore Sandbox purchases** once. This checks the app's Sandbox environment before requesting Apple sync. Record the exact notice and plan before switching apps. Stop on an unexpected account or purchase prompt, an error, or a recorded receipt. Do not retry or select a plan. Keep checkout closed. An empty Restore would confirm completion without a matching transaction. Only a separate known purchase can demonstrate restoration of access.
+**Restore procedure used for the following check** — On regular SOLAPATH 358, confirm Free and paused under the same Staging login. Use **Restore Sandbox purchases** once. This checks the app's Sandbox environment before requesting Apple sync. Record the exact notice and plan before switching apps. Stop on an unexpected account or purchase prompt, an error, or a recorded receipt. Do not retry or select a plan. Keep checkout closed. An empty Restore would confirm completion without a matching transaction. Only a separate known purchase can demonstrate restoration of access.
 
 The 62 offline customer Sandbox checks passed, including the [paused Verify and Restore regression](../customer-sandbox.test.mjs). The tests use simulated StoreKit responses and a local database.
+
+### Build 358 iPhone Restore result
+
+**Blocked before Apple sync.** The owner identified Build 358 and selected Restore Sandbox purchases. The 4:18 p.m. Central screenshot on December 17 shows “Apple app receipt refresh failed. (SKInternalErrorDomain:14)” with Free and purchases paused. The [client](../../../src/lib/customerSandbox.ts) checks the app environment before calling native Restore. Its [native check](../../../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift) reported the refresh stage before Restore could call `AppStore.sync()`. This result leaves sync untested. The earlier empty Verify result still stands.
+
+From 4:17 through 4:19:30 p.m. Central the isolated Staging function saw four HTTP 200 POSTs of 19 bytes each, consistent with status requests, and no receipt claim. At 4:19:51 the designated account had zero test receipts, no checkout window and a closed release gate.
+
+The screenshot does not identify the active Apple account or establish the cause of the refresh error. [Apple’s TestFlight guidance](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox) distinguishes default TestFlight sandbox use from an explicit Sandbox Apple Account. Check only the sign-in states for Media & Purchases and the Developer sandbox account before considering a controlled retest. Keep account identifiers private, leave checkout paused and avoid repeat attempts.
