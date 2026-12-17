@@ -1057,3 +1057,39 @@ workflows:
     artifacts:
       - out/customer-sandbox/verified/SOLAPATH-Sandbox-356.ipa
       - out/customer-sandbox/verified/signed.json
+
+  solapath-356-audience-only:
+    name: SOLAPATH 356 TestFlight audience only
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    inputs:
+      reviewed_commit:
+        description: Full reviewed audience commit
+        type: string
+      operation:
+        description: Preview by default
+        type: string
+        default: preview
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      node: "24"
+      vars:
+        REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+        AUDIENCE_OPERATION: ${{ inputs.operation }}
+    scripts:
+      - name: Require the exact reviewed audience branch and run offline tests
+        script: |
+          set -eu
+          set +x
+          test "$CM_BRANCH" = "codex/customer-356-audience"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          test "$CM_COMMIT" = "$REVIEWED_COMMIT"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          git diff --quiet HEAD
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/customer-sandbox/audience/route.test.mjs
+      - name: Verify regular TestFlight audience and preserve existing builds
+        script: |
+          set -eu
+          set +x
+          node tests/subscriptions/customer-sandbox/audience/route.mjs

@@ -1,0 +1,23 @@
+name: TestFlight 356 audience offline checks
+on:
+  push:
+    branches: [codex/customer-356-audience]
+    paths:
+      - 'codemagic.yaml'
+      - 'tests/subscriptions/customer-sandbox/audience/**'
+      - '.github/workflows/customer-356-audience.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Rehearse membership changes and fail-closed verification without Apple credentials
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/customer-sandbox/audience/route.test.mjs
