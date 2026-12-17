@@ -1,0 +1,26 @@
+name: SOLAPATH 356 private signing and audience check
+on:
+  push:
+    branches: [codex/customer-sandbox-356-control]
+    paths: ['.github/workflows/customer-sandbox-356-private.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-customer-356-private
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.run_attempt == 1 && github.event.before == '6a2ed183f2f2bcfd999c7c529c3a45764afe0fcf' && github.actor == 'rodriguezdiego326-max'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test duplicate protection and receipt checks without credentials
+        run: node --test tests/subscriptions/customer-sandbox/control/controller.test.mjs
+      - name: Monitor one reviewed 15 minute private signing run without Apple publishing
+        env:
+          PREVIOUS_HEAD: ${{ github.event.before }}
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/subscriptions/customer-sandbox/control/controller.mjs
