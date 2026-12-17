@@ -285,6 +285,29 @@ for(const initialPlan of ['free','family']){
     assert.deepEqual(await snapshot(),ledger);
   });
 }
+test('Restore cancellation requires an explicit StoreKit cancellation from the Restore bridge',async()=>{
+  const swift=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+  assert.match(swift,/case \.userCancelled: reason = "cancelled"/);
+  for(const [code,en,es] of [
+    ['apple_restore_cancelled:StoreKit.StoreKitError:2','Apple restore canceled.','Se canceló la restauración de Apple.'],
+    ['apple_restore_cancelled:StoreKit.StoreKitError:2:SKInternalErrorDomain:21','Apple restore canceled. (SKInternalErrorDomain:21)','Se canceló la restauración de Apple. (SKInternalErrorDomain:21)'],
+    ['apple_restore_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:21','Apple restore failed. (SKInternalErrorDomain:21)','No se pudieron restaurar las compras de Apple. (SKInternalErrorDomain:21)'],
+    ['apple_transactions_cancelled:StoreKit.StoreKitError:2','Apple restore failed.','No se pudieron restaurar las compras de Apple.'],
+    ['apple_restore_cancelled:private text','Apple restore failed.','No se pudieron restaurar las compras de Apple.'],
+    ['apple_restore_cancelled:StoreKit.StoreKitError:2\nprivate','Apple restore failed.','No se pudieron restaurar las compras de Apple.'],
+  ]){
+    flow=[];
+    fx={readError:{code,message:proof.signedTransaction}};
+    await assert.rejects(client.sandboxAction('restore'),e=>{
+      assert.equal(client.sandboxStepNotice(e,false),en);
+      assert.equal(client.sandboxStepNotice(e,true),es);
+      return true;
+    });
+    assert.deepEqual(flow,['status','restore']);
+  }
+  assert.equal(await count(),0);
+  assert.equal((await client.sandboxStatus()).checkoutEnabled,false);
+});
 test('Restore and receipt reading have distinct diagnostics and never print arbitrary bridge data',async()=>{
   fx={readError:{code:'apple_restore_system:StoreKit.StoreKitError:0:SKInternalErrorDomain:21'}};
   await assert.rejects(client.sandboxAction('restore'),e=>client.sandboxStepNotice(e,false)==='Apple restore failed. (SKInternalErrorDomain:21)');

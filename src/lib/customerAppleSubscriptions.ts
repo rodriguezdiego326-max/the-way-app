@@ -87,6 +87,9 @@ export async function restoreCustomerMembership(explicitRestore: boolean): Promi
       await sameAccount(account);
       try { await acknowledge(account,row); verified++; } catch { unresolved++; }
     }
+    // The Apple prompt can outlive the session. Even an empty list or a
+    // completed final acknowledgement must belong to the current account.
+    await sameAccount(account);
     return { verified, unresolved };
   } finally { busy = false; }
 }

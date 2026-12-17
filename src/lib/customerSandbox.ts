@@ -15,7 +15,7 @@ type Native = {
   finish(input:{accountToken:string;productId:string;transactionId:string}): Promise<void>;
 };
 const native=registerPlugin<Native>('AppleSubscriptions');
-type Step='sandbox_check'|'sandbox_refresh'|'transactions'|'restore';
+type Step='sandbox_check'|'sandbox_refresh'|'transactions'|'restore'|'restore_cancelled';
 
 // Only expose a known operation and a bounded StoreKit error number on the device.
 // Never pass the native message, receipt, account, or arbitrary domain to the UI.
@@ -30,6 +30,11 @@ function stepError(step:Step,error:unknown){
   if(step==='sandbox_check'&&code.startsWith('apple_sandbox_refresh_'))step='sandbox_refresh';
   const known=code.startsWith('apple_'+step+'_') &&
     code.match(/:(SKInternalErrorDomain|SKErrorDomain):(-?\d{1,5})(?=:|$)/);
+  // The bridge maps StoreKitError.userCancelled to this reason. A prompt or
+  // an internal error number by itself says nothing about the user's choice.
+  if(step==='restore' && /^apple_restore_cancelled:[A-Za-z0-9._]{1,80}:-?\d{1,19}(?::[A-Za-z0-9._]{1,80}:-?\d{1,19})?$/.test(code)){
+    step='restore_cancelled';
+  }
   return new SandboxStepError(step,known?' ('+known[1]+':'+known[2]+')':'');
 }
 export function sandboxStepNotice(error:unknown,es:boolean):string|null{
@@ -38,6 +43,7 @@ export function sandboxStepNotice(error:unknown,es:boolean):string|null{
     sandbox_check:['Could not confirm Apple Sandbox.','No se pudo confirmar el entorno de pruebas de Apple.'],
     sandbox_refresh:['Apple app receipt refresh failed.','No se pudo actualizar el recibo de la app de Apple.'],
     transactions:['Could not read Apple receipts.','No se pudieron leer los recibos de Apple.'],
+    restore_cancelled:['Apple restore canceled.','Se canceló la restauración de Apple.'],
     restore:['Apple restore failed.','No se pudieron restaurar las compras de Apple.'],
   };
   return labels[error.step][es?1:0]+error.detail;

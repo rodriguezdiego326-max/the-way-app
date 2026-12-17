@@ -8,7 +8,7 @@ async function harness(patch={}){
  const f={account,nativeEnabled:false,serverEnabled:false,checkoutEnabled:true,platform:'ios',claim:{status:'bound',transactionId:'8001',environment:'Production'},purchase:{status:'purchased',transactionId:'8001',signedTransaction:'fixture.purchase.signature'},restored:[{transactionId:'8001',signedTransaction:'fixture.purchase.signature'}],calls:[],...patch};
  globalThis.__customerRelease=f;
  const mocks={
- '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.pauseOnSheet)f.checkoutEnabled=false;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x])}});`,
+ '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.pauseOnSheet)f.checkoutEnabled=false;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
  '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:'personal_plus'}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
  const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
@@ -81,8 +81,25 @@ test('a pause after StoreKit opens does not strand a durably acknowledged transa
 });
 test('paused Restore cannot finish a transaction for a different signed-in user',async()=>{
  const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,checkoutEnabled:false,switchOnClaim:other});
- assert.deepEqual(await m.restoreCustomerMembership(true),{verified:0,unresolved:1});
+ await assert.rejects(m.restoreCustomerMembership(true),/account_changed/);
  assert.ok(!f.calls.some(c=>c[0]==='finish'));
+});
+test('empty results belong only to the account that started Restore or transaction recovery',async()=>{
+ for(const explicit of [true,false]){
+  const opts={nativeEnabled:true,serverEnabled:true,checkoutEnabled:false,restored:[]};
+  const {module:m,f}=await harness({...opts,switchOnRead:other});
+  await assert.rejects(m.restoreCustomerMembership(explicit),/account_changed/);
+  assert.deepEqual(f.calls.map(c=>c[0]),['status',explicit?'restore':'transactions']);
+  f.switchOnRead=null;
+  f.account=account;
+  assert.deepEqual(await m.restoreCustomerMembership(explicit),{verified:0,unresolved:0});
+ }
+});
+test('a switch during the last finish cannot display the old account’s verified result',async()=>{
+ const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,checkoutEnabled:false,switchOnFinish:other});
+ await assert.rejects(m.restoreCustomerMembership(true),/account_changed/);
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','restore','claim','finish']);
+ assert.equal(f.calls.at(-1)[1].accountToken,account);
 });
 test('missing or non-boolean checkout permission never opens Apple',async()=>{
  for(const checkoutEnabled of [null,undefined,1,'true']){
