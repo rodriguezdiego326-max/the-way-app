@@ -77,3 +77,19 @@ The tester confirmed that **Verify receipts** triggered the generic confirmation
 The follow-up source distinguishes Sandbox checks, app receipt refresh, receipt reading and Restore in both languages. It displays only a fixed operation label and an optional recognized StoreKit domain and short numeric code. No new telemetry or receipt logging was added. The change passed the focused TypeScript check and 56 offline tests. It is absent from the installed Build 356. Physical verification is pending.
 
 [Unsigned iOS qualification](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50139988380/attempts/2) passed for [the diagnostic source](https://github.com/rodriguezdiego326-max/the-way-app/commit/e2d1d524d31e65a392067fb56ac45a9bf0a92ff2). The [first attempt](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50139988380/attempts/1) compiled both targets but could not confirm the English simulator sign-in labels. The unchanged rerun passed all 56 tests, both native package inspections and the English and Spanish simulator sign-in checks. No new signed build was uploaded. Receipt verification on the regular app remains open.
+
+### Build 357 TestFlight availability
+
+Apple's TestFlight notification confirmed the owner can test regular SOLAPATH 0.3.1 (357) on December 17 at 2:45 p.m. Central. The [unsigned iPhone and simulator checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50147797360) passed on the [exact candidate](https://github.com/rodriguezdiego326-max/the-way-app/commit/413702d759baf1972e3bc074c1fdb5297276fff1). See the [redacted record](../evidence/CUSTOMER-357-TESTFLIGHT-20261217.json).
+
+The [delivery run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50151582424) passed its owner-only preflight and accepted one upload. The subsequent Apple read failed with `invalid_row`. The notification confirms availability for the owner. It cannot establish the final tester list, device installation or StoreKit behavior. Do not repeat the upload. Keep checkout closed and leave memberships unchanged.
+
+[The read-only checker](readback/apple.mjs) separates current assignment from the original delivery proof. Its `auditExisting357` entry point needs an authenticated Apple GET adapter. It can check current access independently without claiming historical continuity. It distinguishes invalid resource types, malformed identifiers and duplicate identifiers with fixed collection labels. The original failure lacks that detail. The 29 [offline checks](../customer-sandbox-readback.test.mjs) use synthetic responses. No new live Apple audit has run.
+
+### Build 357 iPhone check
+
+1. Install 357 under regular SOLAPATH in TestFlight. Leave Staging 355 alone. Sign in with the designated Staging test account.
+2. Confirm the internal Sandbox label, Free and purchases paused before proceeding. Stop on any mismatch. Capture both Family prices and confirm that all four purchase buttons are disabled.
+3. Tap **Verify receipts** once. Capture the exact result and any diagnostic code before leaving the app because returning to the foreground clears the notice. Do not tap Restore or any purchase option.
+
+An empty result confirms that the lookup completed without an eligible receipt. A recorded receipt needs an independent Staging ledger check. A failure requires the displayed stage and code before further testing. None of these outcomes by itself clears a paid release.
