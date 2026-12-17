@@ -1,0 +1,27 @@
+name: Sandbox signing safeguards (offline)
+on:
+  push:
+    branches: [codex/subscription-checkout-pause]
+    paths:
+      - 'codemagic.yaml'
+      - 'tests/subscriptions/customer-sandbox/ios/**'
+      - '.github/workflows/customer-sandbox-signing-checks.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Validate the local export, certificate checks and audience policy with synthetic inputs
+        run: |
+          set -euo pipefail
+          bash -n tests/subscriptions/customer-sandbox/ios/sign.sh
+          python3 -B tests/subscriptions/customer-sandbox/ios/test_sign.py
+          node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/customer-sandbox/ios/*.test.mjs
