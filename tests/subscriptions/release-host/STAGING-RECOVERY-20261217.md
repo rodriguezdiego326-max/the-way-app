@@ -1,10 +1,48 @@
-# SOLAPATH Staging recovery rehearsal · December 17, 2026
+# SOLAPATH Staging database recovery · December 17, 2026
 
-**Read-only rehearsal passed. Physical restore remains untested.** No clone, in-place restore, schema change, queue write, Apple action or customer release occurred.
+**Hosted restore passed all 13 checks.** Supabase restored the December 17 backup to one temporary Micro project. The original Staging database stayed online. The temporary project was removed after verification.
+
+## Hosted results
+
+All times below are UTC on December 17. The source was SOLAPATH Staging V2 (`axlfbhiedcrefyffmfvs`). Supabase assigned the temporary copy `lbywcjslpexqmxtmuppd` in the same organization and region, ca-central-1. The restore history showed COMPLETED for that target. Spend Cap remained enabled.
+
+| UTC | Observation |
+|---|---|
+| 06:08:50 | Selected completed physical backup |
+| 12:01:29 | Submitted Restore to new project. The provider recorded creation at 12:01:29.59083. |
+| 12:01:40 | Supabase restore history timestamp |
+| 12:05:12 | Project still reported RESTORING |
+| 12:05:30 | First healthy observation, about four minutes from submission |
+| 12:05:32 | Unfiltered comparison complete, 13 checks, zero failures |
+| 12:05:37 | Independent counts confirmed 39 migrations ending at 20261217015420, five claims, 28 events and three refunds. Billing was disabled. |
+| 12:06:33 | Requested deletion of the verified temporary copy only |
+| 12:06:40 | Supabase project listing contained only the two original healthy projects |
+| 12:06:41 | Original Staging returned MATCHED and QUIET for Family with no ready jobs, expired leases or new review rows. |
+
+The [account and isolation inventory](staging-restore-inventory-20261217.sql) matched all four historical account IDs and creation times as a set. No extra users, Vault entries, database subscriptions, foreign servers, monitored outbound extensions or outbound trigger indicators were found. The clone listed zero Edge Functions. No app traffic, callback or worker was pointed at the clone. The original and restored databases each listed one private bucket and zero object rows. The source Storage dashboard also showed an empty bucket. Storage file recovery and complete service failover remain untested.
+
+The [exact verifier](staging-restore-20261217.sql) ran unchanged in a read-only transaction on the new database, before any application migrations. SHA-256 `9c97eac6da6fd7e40390d6624e3d73b737c4c88efb65df36130959bce3c96ea7`. Its returned row was
+
+```json
+{
+  "checks": 13,
+  "matches_expected_snapshot": true,
+  "failures": [],
+  "observed_plans": {
+    "snapshot": "free",
+    "after_expiry": "free",
+    "after_refund": "free",
+    "before_refund": "family",
+    "no_later_sale": "free"
+  }
+}
+```
+
+The copy existed for about five minutes. The dashboard quoted $9.68 per month for compute and $0 for additional disk. At $0.01344 per Micro hour, the estimate is one billed hour. Invoice and credits were not inspected. The Staging watch remained active and scoped to the original project. Delivery of a real alert is still unverified.
 
 ## Reference point
 
-The [Staging V2 dashboard](https://supabase.com/dashboard/project/axlfbhiedcrefyffmfvs/database/backups/restore-to-new-project) listed seven completed backups. The selected backup is **2026-12-17 06:08:50 UTC** (12:08:50 a.m. Central). The expected state was reconstructed from retained history. The contents of the physical backup have not been read.
+The [Staging V2 dashboard](https://supabase.com/dashboard/project/axlfbhiedcrefyffmfvs/database/backups/restore-to-new-project) listed seven completed backups. The selected backup is **2026-12-17 06:08:50 UTC** (12:08:50 a.m. Central). The expected state was reconstructed from retained history. The restored contents matched that independently prepared reference.
 
 | UTC | Evidence | Expected access |
 | ---|---|---|
@@ -32,16 +70,18 @@ Run `node tests/subscriptions/release-host/replay-staging-recovery.mjs snapshot`
 | billing-enabled | The simulated enabled flag caused billing_disabled to fail. |
 | alert-mismatch | ALERT with ENTITLEMENT_MISMATCH. |
 | alert-queue | ALERT with REFRESH_JOBS_READY. |
+| later-migration | Only migration_history failed. |
+| changed-function | Only membership_body failed. |
+| missing-test-event | Only events failed. |
+| private-grant | Only private_access failed. |
 | Unfiltered current database | The [restore verifier](staging-restore-20261217.sql) correctly rejected current Staging on claims, events, membership body, migration history and plan history. |
 
 The first watch run scheduled for 05:33 Central recorded completion without a published result. Notification delivery is unknown. An independent execution of pinned alert blob `7a6c62ce25bcf845c09903ef3942b1e21d180382` at 05:38:41 Central returned QUIET and MATCHED. No jobs were ready, no leases had expired, and no new review rows appeared. The retained synthetic baseline was six notification and three refresh reviews. Simulations tested alert decisions only. They did not send an incident notification. The watch has a finite 168-run hourly schedule.
 
-## Isolated provider drill
+The four additional simulations kept every plan probe unchanged, so they demonstrate checks that are independent of the displayed plan. All changes were confined to read-only query inputs or predicates.
 
-1. Confirm authorization for a new temporary paid target and its removal. Confirm the selected backup is still listed. If unavailable, derive a new reference from the replacement backup and rerun the controls before grading it. Never restore in place.
-2. Verify the destination is a separate project in the intended organization and region. Record the provider backup timestamp, source and new target references, compute tier, start time and isolation controls. Keep app traffic, Apple callbacks, outgoing integrations, workers, credentials and migrations disconnected. Review clone isolation for copied Auth data, roles and Vault material. Do not send email or exercise checkout.
-3. At database readiness, verify the new reference independently. Run only the unmodified [restore verifier](staging-restore-20261217.sql) there. Require one row with 13 checks, matches_expected_snapshot true and an empty failures list. Errors and unexpected results need investigation. Do not delete evidence or migrate the clone to make it pass.
-4. Confirm external isolation and provider provenance separately. Record elapsed recovery time and the independent Storage inventory. Empty object metadata is not a test of Storage byte recovery. Verify the original Staging plan and watch after the drill. Remove only the authorized temporary target, confirm removal and record compute duration.
-5. Retain aggregate results and unresolved differences. Keep production billing off and keep the hosted recovery gate open until actual restore evidence exists.
+## Repeating this drill on a different backup
+
+Use a separate authorized target. Rebuild expected digests and plan probes from the selected timestamp. Validate controls against the original before testing the isolated restore. Query all restored rows without replay filters, check isolation and provider identity separately, and preserve failure evidence before any corrective action. Remove only the temporary target and recheck the source.
 
 [Supabase clone scope](https://supabase.com/docs/guides/platform/clone-project) · [Compute billing](https://supabase.com/docs/guides/platform/manage-your-usage/compute) · [Staging operations guide](STAGING-SUBSCRIPTION-OPERATIONS.md)
