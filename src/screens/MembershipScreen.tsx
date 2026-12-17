@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { appleDiagnostic, loadMembershipProducts, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
 import { loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerMembership, type CustomerBillingStatus } from '@/lib/customerAppleSubscriptions';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
-import { loadStagingSandboxPlan, startStagingFamilyExpiryTest, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
+import { loadStagingSandboxPlan, stagingMembershipRecheckDelay, startStagingFamilyExpiryTest, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
 
 import { loadStagingFamilyProduct, manageStagingFamilySubscription, purchaseStagingFamily, refreshStagingFamilyPurchase, stagingFamilyCheckoutEnabled } from '../lib/stagingFamilySandboxCheckout';
 
@@ -27,14 +27,16 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [linkError, setLinkError] = useState(false);
   const [billing, setBilling] = useState<CustomerBillingStatus>({ enabled: false });
   const [stagingPlan, setStagingPlan] = useState<StagingSandboxPlan | null>(null);
+  const [checkingStagingSubscription, setCheckingStagingSubscription] = useState(false);
   const [startingExpiry, setStartingExpiry] = useState(false);
   const [expiryStartError, setExpiryStartError] = useState(false);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseNotice, setPurchaseNotice] = useState('');
   const ios = Capacitor.getPlatform() === 'ios';
+  const stagingRenewalPending = checkingStagingSubscription || Boolean(stagingPlan?.renewalCheckUntil);
   useEffect(() => {
     let active = true;
-    setLoading(true); setAccess(null); setProducts([]); setAccessError(false); setPriceError(false); setStagingPlan(null); setStagingPrice(null);
+    setLoading(true); setAccess(null); setProducts([]); setAccessError(false); setPriceError(false); setStagingPlan(null); setStagingPrice(null); setCheckingStagingSubscription(false);
     const status = loadStagingSandboxPlan().then(async plan => {
       if (plan) {
         if (active) setStagingPlan(plan);
@@ -62,10 +64,19 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     return () => { active = false; clearTimeout(timer); };
   }, [attempt, ios]);
   useEffect(() => {
-    if (!stagingPlan?.familyAccess) return;
-    const remaining = Date.parse(stagingPlan.expiresAt) - Date.parse(stagingPlan.evaluatedAt);
-    const timer = setTimeout(() => setAttempt(n => n + 1), Math.max(100, remaining + 150));
-    return () => clearTimeout(timer);
+    if (!stagingPlan) return;
+    const delay = stagingMembershipRecheckDelay(stagingPlan);
+    if (delay === null) return;
+    let current = true;
+    const timer = setTimeout(async () => {
+      if (stagingPlan.verifiedApplePurchase) setCheckingStagingSubscription(true);
+      const updated = await loadStagingSandboxPlan(4500).catch(() => null);
+      if (!current) return;
+      setStagingPlan(updated);
+      setAccessError(!updated);
+      setCheckingStagingSubscription(false);
+    }, delay);
+    return () => { current = false; clearTimeout(timer); };
   }, [stagingPlan]);
   const beginExpiryTest = async () => {
     setStartingExpiry(true); setExpiryStartError(false);
@@ -147,27 +158,29 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         {!stagingPlan && <p className="text-sm text-ivory-300">{accessError ? text('We could not confirm your access. Please retry.', 'No pudimos confirmar tu acceso. Inténtalo de nuevo.') : !access ? text('Checking your access…', 'Consultando tu acceso…') : access.owner ? text('App owner · Full complimentary access', 'Propietario de la aplicación · Acceso completo gratuito') : access.subscription ? text('Complimentary personal subscription access', 'Acceso gratuito a la suscripción personal') : text('No personal subscription grant on file.', 'No hay una concesión de suscripción personal registrada.')}</p>}
         {access && !access.owner && access.translation && <p className="text-sm text-ivory-300">{text('Complimentary translation access', 'Acceso gratuito a la traducción')}</p>}
         {stagingPlan ? <p className="text-sm text-ivory-300" data-testid="staging-membership-plan">
-          {text('Sandbox plan:', 'Plan de prueba:')} {stagingPlan.familyAccess ? text('Family Monthly', 'Familiar mensual') : text('Free', 'Gratis')}
+          {stagingRenewalPending
+            ? text('Checking Sandbox subscription…', 'Comprobando la suscripción de prueba…')
+            : <>{text('Sandbox plan:', 'Plan de prueba:')} {stagingPlan.familyAccess ? text('Family Monthly', 'Familiar mensual') : text('Free', 'Gratis')}</>}
         </p> : billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
         {stagingPlan && ios && stagingFamilyCheckoutEnabled && <div className="space-y-3">
           <p className="text-sm text-ivory-300">{stagingPrice
             ? text(`Family Monthly (Sandbox) · ${stagingPrice}`, `Familiar mensual (prueba) · ${stagingPrice}`)
             : loading ? text('Loading Sandbox price…', 'Cargando precio de prueba…')
             : text('Sandbox price unavailable.', 'Precio de prueba no disponible.')}</p>
-          {!stagingPlan.familyAccess && <button type="button" className="btn-secondary"
+          {!stagingPlan.familyAccess && !stagingRenewalPending && <button type="button" className="btn-secondary"
             disabled={!stagingPrice || purchaseBusy || loading} onClick={() => void stagingCheckout('purchase')}>
             {text('Buy Family Monthly in Sandbox', 'Comprar Familiar mensual en pruebas')}
           </button>}
-          <button type="button" className="btn-secondary" disabled={purchaseBusy || loading}
+          <button type="button" className="btn-secondary" disabled={purchaseBusy || loading || stagingRenewalPending}
             onClick={() => void stagingCheckout('refresh')}>
             {text('Refresh Sandbox purchase', 'Actualizar compra de prueba')}
           </button>
-          <button type="button" className="btn-secondary" disabled={purchaseBusy || loading}
+          <button type="button" className="btn-secondary" disabled={purchaseBusy || loading || stagingRenewalPending}
             onClick={() => void stagingCheckout('restore')}>
             {text('Restore Sandbox purchases', 'Restaurar compras de prueba')}
           </button>
           {stagingPlan.verifiedApplePurchase && <button type="button" className="btn-secondary"
-            disabled={purchaseBusy || loading} onClick={() => void stagingCheckout('manage')}>
+            disabled={purchaseBusy || loading || stagingRenewalPending} onClick={() => void stagingCheckout('manage')}>
             {text('Manage Sandbox subscription', 'Gestionar suscripción de prueba')}
           </button>}
           {purchaseNotice && <p role="status" className="text-sm text-ivory-300">{purchaseNotice}</p>}
