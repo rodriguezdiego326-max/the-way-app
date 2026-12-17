@@ -4,11 +4,11 @@ set +x
 umask 077
 cd "$(git rev-parse --show-toplevel)"
 test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}${GITHUB_ACTIONS:-}${PYTHONOPTIMIZE:-}"
-test "$CM_BRANCH" = codex/subscription-checkout-pause
+test "$CM_BRANCH" = codex/customer-359-owner-upload
 test "$CM_COMMIT" = "$(git rev-parse HEAD)"
 test "$REVIEWED_COMMIT" = "$CM_COMMIT"
 test "$CM_BUILD_DIR" = "$PWD"
-test "$(git cat-file commit HEAD | sed -n '2p')" = "parent 2855317c36b77d4e4928ddb0eeba7087116d4d95"
+test "$(git cat-file commit HEAD | sed -n '2p')" = "parent 807132844b31bc3cecd82f587b6aa5319623a634"
 test "$(git rev-parse HEAD:capacitor.config.ts)" = 11f882bc41fbbae22bb46cece0e27abe70057d29
 test "$(git rev-parse HEAD:ios)" = d7b92b2a4c633167953d484754c37df16b825856
 test "$(git rev-parse HEAD:package-lock.json)" = 422d2ec012ff9c2d134ca7f240f042d16b4f73d9
@@ -25,7 +25,7 @@ python3 -B "$dir/test_sign.py"
 node "$dir/audience.mjs"
 unset APP_STORE_CONNECT_PRIVATE_KEY APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_ISSUER_ID
 npm ci --ignore-scripts --no-audit --no-fund
-node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-concurrency=2 scripts/test-apple-sandbox.mjs scripts/test-membership-ui.mjs tests/subscriptions/customer-sandbox*.test.mjs "$dir/audience.test.mjs" "$dir/signing.test.mjs"
+node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-concurrency=2 scripts/test-apple-sandbox.mjs scripts/test-membership-ui.mjs tests/subscriptions/customer-sandbox*.test.mjs "$dir/audience.test.mjs" "$dir/signing.test.mjs" "$dir/../delivery/delivery.test.mjs"
 bash "$dir/prepare.sh"
 private=$(mktemp -d)
 trap 'rm -rf "$private"' EXIT
