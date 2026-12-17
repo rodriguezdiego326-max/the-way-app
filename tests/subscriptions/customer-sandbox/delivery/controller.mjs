@@ -2,12 +2,12 @@ import {execFileSync} from 'node:child_process';
 import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 
-const source = '0d18519549f44caff6ec7bd846b807dbbef15ece';
-const branch = 'codex/customer-358-owner-upload';
-const control = 'codex/customer-358-owner-upload-control';
+const source = '42b3326e8cc8507ab3ea3861dbea857824acb5dc';
+const branch = 'codex/customer-359-owner-upload';
+const control = 'codex/customer-359-owner-upload-control';
 const app = '6a873baf8b77c8db0eea5054';
 const team = '6a873b6283f29eaf6ae84119';
-const workflow = 'solapath-358-owner-upload';
+const workflow = 'solapath-359-owner-upload';
 const application = '/api/v3/apps/' + app;
 const inventory = '/api/v3/teams/' + team + '/builds?' +
   new URLSearchParams({app_id:app,branch,workflow_id:workflow,page_size:'100'});
@@ -31,7 +31,7 @@ export async function selectBuild(api, head) {
   if(api === liveAPI) emit({status:'SINGLE_UPLOAD_JOB_REQUEST',source});
   const launch = await api(application+'/builds','POST',{
     branch, workflow_id:workflow, inputs:{reviewed_commit:source},
-    ssh_access_enabled:false, labels:['solapath-358-owner-upload'],
+    ssh_access_enabled:false, labels:['solapath-359-owner-upload'],
   });
   check(idOK(launch.data?.id),'uncertain_launch');
   return launch.data.id;
@@ -59,15 +59,15 @@ async function liveAPI(path,method='GET',body) {
 
 const api=liveAPI;
 export function receipt(r,signed) {
-  check(signed?.status==='CUSTOMER_SANDBOX_SIGNED' && signed.build===358 && signed.source===source &&
+  check(signed?.status==='CUSTOMER_SANDBOX_SIGNED' && signed.build===359 && signed.source===source &&
     signed.bundle==='com.rfgforge.solapath' && signed.internalOnly===true && signed.appleUploads===0 &&
     signed.physicalQualified===false && /^[a-f0-9]{64}$/.test(signed.ipaSha256),'invalid_archive');
   const digest=signed.ipaSha256;
-  check(r?.status==='OWNER_TESTFLIGHT_VERIFIED' && r.build===358 && r.source===source &&
+  check(r?.status==='OWNER_TESTFLIGHT_VERIFIED' && r.build===359 && r.source===source &&
     r.ipaSha256===digest && r.processing==='VALID' && r.beta==='IN_BETA_TESTING' &&
     r.internalOnly===true && r.automaticTesters===1 && r.individualTesters===0 &&
     r.manualAssignments===0 && r.attempts===1 && r.physicalQualified===false,'invalid_receipt');
-  return {status:'OWNER_TESTFLIGHT_VERIFIED',source,build:358,ipaSha256:digest,processing:'VALID',
+  return {status:'OWNER_TESTFLIGHT_VERIFIED',source,build:359,ipaSha256:digest,processing:'VALID',
     beta:'IN_BETA_TESTING',internalOnly:true,automaticTesters:1,individualTesters:0,manualAssignments:0,
     attempts:1,physicalQualified:false};
 }
@@ -91,9 +91,9 @@ async function proof(path) {
         check(!result,'duplicate_receipt');
         result=r;
       }
-      if(r?.source!==source || r.build!==358)continue;
-      if(r.status==='PRIOR_OWNER_SCOPE_CONFIRMED' && r.priorBuilds?.join(',')==='356,357')
-        emit({status:r.status,priorBuilds:[356,357]});
+      if(r?.source!==source || r.build!==359)continue;
+      if(r.status==='PRIOR_OWNER_SCOPE_CONFIRMED' && r.priorBuilds?.join(',')==='356,357,358')
+        emit({status:r.status,priorBuilds:[356,357,358]});
       if(['OWNER_UPLOAD_START','OWNER_UPLOAD_UNCERTAIN','OWNER_UPLOAD_ACCEPTED'].includes(r.status))
         emit({status:r.status});
       if(r.status==='OWNER_PROCESSING' && ['NOT_LISTED','PROCESSING','WAITING_FOR_READBACK','WAITING_FOR_TESTFLIGHT'].includes(r.state))
