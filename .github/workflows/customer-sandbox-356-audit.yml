@@ -1,0 +1,20 @@
+name: Verify stored Sandbox 356 IPA without rebuilding
+on:
+  push:
+    branches: [codex/customer-sandbox-356-control]
+    paths: ['.github/workflows/customer-sandbox-356-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.actor == 'rodriguezdiego326-max'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the private archive digest in memory and check signing evidence
+        env:
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node tests/subscriptions/customer-sandbox/control/audit.mjs
