@@ -1057,3 +1057,34 @@ workflows:
     artifacts:
       - out/customer-sandbox/verified/SOLAPATH-Sandbox-357.ipa
       - out/customer-sandbox/verified/signed.json
+
+  solapath-357-owner-upload:
+    name: SOLAPATH Sandbox 357 — internal owner-only diagnostics
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed signing commit
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      xcode: "27.2"
+      node: "24"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath
+      vars:
+        REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Inspect regular app audience and sign the isolated internal package locally
+        script: bash tests/subscriptions/customer-sandbox/ios/sign.sh
+      - name: Confirm signature and audience, upload once and verify TestFlight availability
+        script: |
+          set -euo pipefail
+          set +x
+          git diff --quiet HEAD -- tests/subscriptions/customer-sandbox scripts/staging-apple-api-auth.mjs
+          cat out/customer-sandbox/verified/signed.json
+          node tests/subscriptions/customer-sandbox/delivery/upload.mjs
+    artifacts:
+      - out/customer-sandbox/verified/signed.json
