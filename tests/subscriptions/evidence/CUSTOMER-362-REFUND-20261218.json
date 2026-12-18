@@ -80,8 +80,8 @@
     },
     "testflightEmailConfirmed": true
   },
-  "device": "Purchase unconfirmed",
-  "refund": "Blocked — no new confirmed active purchase",
+  "device": "Staging verified a new Sandbox Family Monthly purchase on retry. Device readback pending.",
+  "refund": "Awaiting owner action and matching notification",
   "revocation": "Not tested live",
   "preDevice": {
     "checked_utc": "2026-12-18 07:41:54.524631+00",
@@ -249,7 +249,137 @@
         }
       ],
       "eventsSinceOpening": [],
-      "next": "Cold launch with purchases paused. Check both exact matches, Free status, and no new purchase. Remove the temporary exception before any further checkout."
+      "device": "02:36 Central, owner screenshot shows Test plan Free, purchases paused and Restore available.",
+      "verified": {
+        "checked_utc": "2026-12-18 08:36:44.502452+00",
+        "total": 12,
+        "unexpired": 0,
+        "matched": 2,
+        "last_match": "2026-12-18 08:36:15.201683+00",
+        "checkout_removed": true
+      },
+      "requests": [
+        {
+          "code": "200",
+          "len": "19",
+          "t": "2026-12-18T08:36:15.990000"
+        },
+        {
+          "code": "200",
+          "len": "5690",
+          "t": "2026-12-18T08:36:15.240000"
+        },
+        {
+          "code": "200",
+          "len": "5690",
+          "t": "2026-12-18T08:36:14.630000"
+        },
+        {
+          "code": "200",
+          "len": "19",
+          "t": "2026-12-18T08:36:14.054000"
+        }
+      ],
+      "remainingGaps": [],
+      "result": "Two expired renewals matched. Both claim responses were 200. No live credit, no new purchase. Device finish and the original failure cause cannot be inferred from HTTP responses.",
+      "rollbackApplied": "restore_customer_sandbox_after_expired_renewals_362",
+      "originalRoutineRestored": {
+        "own": true,
+        "hash": "62244828ac954beff4aa8db5c5a47efa",
+        "prosecdef": true,
+        "proconfig": [
+          "search_path=\"\""
+        ],
+        "anon_exec": false,
+        "authenticated_exec": false,
+        "service_exec": true
+      },
+      "postRollback": {
+        "checked_utc": "2026-12-18 08:37:00.186307+00",
+        "membership": {
+          "plan": "free",
+          "status": "available",
+          "expiresAt": null,
+          "evaluatedAt": "2026-12-18T08:37:00.186307+00:00",
+          "checkoutEnabled": false
+        },
+        "checkout_removed": true,
+        "release_controls_off": true,
+        "purchased_at": null,
+        "recorded_at": null,
+        "expires_at": null,
+        "invalidated": null,
+        "inside_original_period": null,
+        "total_receipts": 12,
+        "periods_since_purchase": 0,
+        "refund_during_recorded_period": null,
+        "revoke_during_recorded_period": null,
+        "subscribed_at": null,
+        "refund_at": null,
+        "revoke_at": null,
+        "expired_at": null,
+        "contrary_events": 0
+      }
     }
+  },
+  "attempt2": {
+    "window": {
+      "opens_at": "2026-12-18 08:37:28.110203+00",
+      "closes_at": "2026-12-18 08:47:28.110203+00",
+      "removed_at": "2026-12-18 08:38:57.255265+00"
+    },
+    "atOpening": {
+      "checked_utc": "2026-12-18 08:37:28.513332+00",
+      "membership": {
+        "plan": "free",
+        "status": "available",
+        "expiresAt": null,
+        "evaluatedAt": "2026-12-18T08:37:28.513332+00:00",
+        "checkoutEnabled": true
+      },
+      "checkout_removed": false,
+      "release_controls_off": true,
+      "purchased_at": null,
+      "recorded_at": null,
+      "expires_at": null,
+      "invalidated": null,
+      "inside_original_period": null,
+      "total_receipts": 12,
+      "periods_since_purchase": 0,
+      "refund_during_recorded_period": null,
+      "revoke_during_recorded_period": null,
+      "subscribed_at": null,
+      "refund_at": null,
+      "revoke_at": null,
+      "expired_at": null,
+      "contrary_events": 0
+    },
+    "afterClose": {
+      "checked_utc": "2026-12-18 08:38:57.680934+00",
+      "membership": {
+        "plan": "family",
+        "status": "available",
+        "expiresAt": "2026-12-18T09:08:37+00:00",
+        "evaluatedAt": "2026-12-18T08:38:57.680934+00:00",
+        "checkoutEnabled": false
+      },
+      "checkout_removed": true,
+      "release_controls_off": true,
+      "purchased_at": "2026-12-18 08:38:37+00",
+      "recorded_at": "2026-12-18 08:38:45.243449+00",
+      "expires_at": "2026-12-18 09:08:37+00",
+      "invalidated": false,
+      "inside_original_period": true,
+      "total_receipts": 13,
+      "periods_since_purchase": 1,
+      "refund_during_recorded_period": null,
+      "revoke_during_recorded_period": null,
+      "subscribed_at": "2026-12-18 08:38:39.614277+00",
+      "refund_at": null,
+      "revoke_at": null,
+      "expired_at": null,
+      "contrary_events": 0
+    },
+    "purchase": "One new verified Family Monthly receipt with matching Sandbox SUBSCRIBED. Closed early before refund instructions."
   }
 }
