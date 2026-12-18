@@ -1,75 +1,144 @@
 {
   "test": "Family Monthly automatic renewal recovery",
   "targetBuild": 361,
-  "devicePlanReported": "free",
-  "buildAndStoreAccountConfirmed": false,
-  "deviceButtonSequenceConfirmed": false,
-  "observedServerPlan": "free",
-  "sessionStartUtc": "2026-12-18T02:33:15.064505+00:00",
-  "ledger": {
-    "checked_utc": "2026-12-18 02:38:56.467867+00",
-    "current_family_periods": 0,
-    "transaction_count": 2,
-    "latest_recorded_utc": "2026-12-18 01:33:23.400893+00",
-    "latest_renewal_utc": "2026-12-18 02:28:54.444584+00",
-    "first_receipts": 1,
-    "matching_subscribed": 1,
-    "series_receipts": 2,
-    "latest_receipt_expiry": "2026-12-18 01:59:51+00",
-    "renewal_events": 3,
-    "distinct_renewals_matched": 1,
-    "renewals_without_receipt": 2,
-    "terminal_events": 0,
-    "queued_events": 4,
-    "window_removed": true,
-    "release_controls_off": true
+  "devicePlanReported": "family",
+  "deviceBuildConfirmed": true,
+  "deviceButtonSequenceConfirmed": true,
+  "testerReport": "Build 361 showed Family without any taps",
+  "outcome": "AUTOMATIC_RECOVERY_PASS",
+  "liveRollover": "PENDING",
+  "earlierServerCheck": {
+    "observedServerPlan": "free",
+    "sessionStartUtc": "2026-12-18T02:33:15.064505+00:00",
+    "ledger": {
+      "checked_utc": "2026-12-18 02:38:56.467867+00",
+      "current_family_periods": 0,
+      "transaction_count": 2,
+      "latest_recorded_utc": "2026-12-18 01:33:23.400893+00",
+      "latest_renewal_utc": "2026-12-18 02:28:54.444584+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 2,
+      "latest_receipt_expiry": "2026-12-18 01:59:51+00",
+      "renewal_events": 3,
+      "distinct_renewals_matched": 1,
+      "renewals_without_receipt": 2,
+      "terminal_events": 0,
+      "queued_events": 4,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "requestWindowStartUtc": "2026-12-18T02:22:00Z",
+    "requestWindowEndUtc": "2026-12-18T02:38:49.933145+00:00",
+    "observedPostsUtc": [
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:34:35.486000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:33:16.494000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:31:31.445000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:31:31.103000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:30:49.857000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:28:47.742000"
+      }
+    ],
+    "correction": "The tester corrected the device reading to Family. Free is retained only as an earlier server snapshot."
   },
-  "requestWindowStartUtc": "2026-12-18T02:22:00Z",
-  "requestWindowEndUtc": "2026-12-18T02:38:49.933145+00:00",
-  "endpoint": "apple-customer-sandbox",
-  "statusBodyBytes": 19,
-  "observedPostsUtc": [
-    {
-      "code": "200",
-      "len": "19",
-      "method": "POST",
-      "t": "2026-12-18T02:34:35.486000"
+  "recovery": {
+    "observedServerPlan": "family",
+    "checkout": false,
+    "match": {
+      "notification_type": "DID_RENEW",
+      "received_at": "2026-12-18 02:28:54.444584+00",
+      "state": "queued",
+      "distinct_period": true,
+      "same_test_account": true,
+      "same_product": true,
+      "purchased_at": "2026-12-18 02:29:51+00",
+      "expires_at": "2026-12-18 02:59:51+00",
+      "recorded_at": "2026-12-18 02:44:42.994721+00",
+      "invalidated": false
     },
-    {
-      "code": "200",
-      "len": "19",
-      "method": "POST",
-      "t": "2026-12-18T02:33:16.494000"
+    "ledger": {
+      "checked_utc": "2026-12-18 02:45:18.435098+00",
+      "current_family_periods": 1,
+      "transaction_count": 3,
+      "latest_recorded_utc": "2026-12-18 02:44:42.994721+00",
+      "latest_renewal_utc": "2026-12-18 02:28:54.444584+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 3,
+      "latest_receipt_expiry": "2026-12-18 02:59:51+00",
+      "renewal_events": 3,
+      "distinct_renewals_matched": 2,
+      "renewals_without_receipt": 1,
+      "terminal_events": 0,
+      "queued_events": 4,
+      "window_removed": true,
+      "release_controls_off": true
     },
-    {
-      "code": "200",
-      "len": "19",
-      "method": "POST",
-      "t": "2026-12-18T02:31:31.445000"
-    },
-    {
-      "code": "200",
-      "len": "19",
-      "method": "POST",
-      "t": "2026-12-18T02:31:31.103000"
-    },
-    {
-      "code": "200",
-      "len": "19",
-      "method": "POST",
-      "t": "2026-12-18T02:30:49.857000"
-    },
-    {
-      "code": "200",
-      "len": "19",
-      "method": "POST",
-      "t": "2026-12-18T02:28:47.742000"
-    }
-  ],
-  "outcome": "AUTOMATIC_RECOVERY_NOT_DEMONSTRATED",
+    "observedPostsUtc": [
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:44:44.196000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "method": "POST",
+        "t": "2026-12-18T02:44:43.900000"
+      },
+      {
+        "code": "200",
+        "len": "5690",
+        "method": "POST",
+        "t": "2026-12-18T02:44:43.048000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:44:41.493000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "method": "POST",
+        "t": "2026-12-18T02:44:41.066000"
+      }
+    ]
+  },
   "limits": [
-    "POST sizes are consistent with status reads. No signed claim reached the endpoint in the observed interval.",
-    "The endpoint does not report the client build, Sandbox sign-in state, or which StoreKit results the device saw.",
-    "Delivery of a renewal notification alone does not prove current access."
+    "Free at 20:38 and Family at 20:45 Central are separate server measurements. Exact device recovery trigger unknown.",
+    "One subsequent claim-sized POST returned HTTP 409. The rejected transaction and reason cannot be identified from these logs. The 19:59 renewal has no matching receipt.",
+    "No paid-access, notification worker, or uninterrupted renewal pass is implied."
   ]
 }
