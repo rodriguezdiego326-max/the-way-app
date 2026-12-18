@@ -175,6 +175,12 @@ All eight new English and Spanish app tests initially reproduced an active recov
 
 Both offline runs passed 858 checks each (667 subscription checks, 189 Apple and UI checks, two signing checks). The comparison preserves the Build 363 Sandbox client, screen and native marker. The updated regular entry point was bundled for tests. Strict TypeScript checking covered the Membership, billing and storage modules only. This result does not establish full normal-app compilation or device behavior.
 
+### Unsigned StoreKit bridge qualification
+
+[GitHub Actions run 50369778505](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50369778505) succeeded on [the isolated Build 363 source](https://github.com/rodriguezdiego326-max/the-way-app/commit/ebfd20f5e89f6184a69096682d77579df7323499). The Swift source matched the candidate with only its Sandbox build number changed from 362 to 363 before packaging. The test package preserved the production checkout lock.
+
+The run passed 218 isolated checks with zero failures or skips. Xcode 26.3 (17C529) compiled both iPhoneOS 26.2 and iPhoneSimulator 26.2. The inspector confirmed unsigned packages and eight resources in each. The simulator launched the isolated sign-in screen in English and Spanish. This establishes native compilation of the updated bridge and isolated startup. The 218 checks overlap earlier coverage and are separate from the 858 local checks. The run did not sign in, initiate a payment, validate the regular app UI or change the owner's installed build.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
