@@ -150,7 +150,12 @@
       "serverResult": "recovered_family",
       "notes": "Later customer claim did not create a third period. Transport metadata cannot attribute the first claim to a button tap or to a foreground event."
     },
-    "deviceRecovery": "Pending confirmation of when Family appeared relative to Restore. No automatic recovery pass inferred."
+    "deviceRecovery": {
+      "confirmed": "PASS. The 04:21 Central iPhone screenshot in response to the Restore check shows Receipt recorded, Test plan Family and purchases paused.",
+      "automatic": "Not established. Reopening, fresh launch and Verify had shown Free. The screenshot followed the manual Restore request. Neither claim metadata nor the screenshot establishes whether Family was visible before Restore.",
+      "checkout": "No repurchase. Both new receipt periods belong to the original series. Test-only access.",
+      "next": "Validate automatic recovery in a fresh, separately authorized retry sequence. Keep live grace separate."
+    }
   },
   "liveGrace": "Unverified. Grace access requires an independently verified deadline. This build only tests retry without grace.",
   "recoveryCandidate": {
