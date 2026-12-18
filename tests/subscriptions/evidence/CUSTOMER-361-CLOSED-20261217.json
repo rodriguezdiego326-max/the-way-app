@@ -126,7 +126,31 @@
   "findings": {
     "signedRenewalWithAppClosed": "PASS",
     "uninterruptedMembership": "FAIL",
-    "deviceComparison": "pending",
+    "deviceComparison": "PASS",
     "limits": "A timing-only observer matched a verified transaction against a unique stored Sandbox renewal and one contiguous prior receipt. It has no grant authority. The existing membership service returned Free while the new receipt was absent. No historical access was backfilled."
+  },
+  "deviceFollowup": {
+    "build": 361,
+    "reportedPlan": "Family",
+    "receiptRecordedUtc": "2026-12-18T04:41:09.561562Z",
+    "confirmedAtUtc": "2026-12-18T04:42:32.096797Z",
+    "observation_only": "matched",
+    "matchingReceipts": 1,
+    "verifiedSeriesReceipts": 7,
+    "activePeriods": 1,
+    "checkoutEnabled": false,
+    "extraRequest": "HTTP 409 after the successful receipt. Cause unknown."
+  },
+  "nextBaseline": {
+    "closedConfirmed": true,
+    "noticeUtc": "2026-12-18 04:58:58.743909+00",
+    "originalServer": {
+      "plan": "free",
+      "status": "available",
+      "expiresAt": null,
+      "evaluatedAt": "2026-12-18T04:59:54.391429+00:00",
+      "checkoutEnabled": false
+    },
+    "reason": "The original server was still installed. Confirmation for the rollback rehearsal expired. No live test of the new logic at this boundary."
   }
 }
