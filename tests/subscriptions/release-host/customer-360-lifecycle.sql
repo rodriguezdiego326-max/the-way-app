@@ -11,7 +11,7 @@ with initial as (
   select r.* from billing_candidate.customer_sandbox_receipts r
   where exists(select from initial a where a.original_id=r.original_id and a.account_id=r.account_id)
 ), events as (
-  select i.notification_type, i.state, i.received_at,
+  select i.transaction_id, i.notification_type, i.state, i.received_at,
     exists(select from initial a where a.transaction_id=i.transaction_id) as first_period,
     exists(select from period_receipts r where r.transaction_id=i.transaction_id) as recorded
   from billing_candidate.notification_inbox i
@@ -24,6 +24,7 @@ select statement_timestamp() as checked_utc,
   (select count(*) from period_receipts) as series_receipts,
   (select max(expires_at) from period_receipts where not invalidated) as latest_receipt_expiry,
   (select count(*) from events where notification_type='DID_RENEW') as renewal_events,
+  (select count(distinct transaction_id) from events where notification_type='DID_RENEW' and recorded and not first_period) as distinct_renewals_matched,
   (select count(*) from events where notification_type='DID_RENEW' and not recorded) as renewals_without_receipt,
   (select count(*) from events where notification_type in ('EXPIRED','REFUND','REVOKE')) as terminal_events,
   (select count(*) from events where state='queued') as queued_events,

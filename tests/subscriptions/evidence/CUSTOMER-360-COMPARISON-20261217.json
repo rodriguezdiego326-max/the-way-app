@@ -53,5 +53,27 @@
       "receiptCount": 1,
       "checkout": false
     }
+  },
+  "verifyReceipts": {
+    "result": "Receipt recorded and Family",
+    "timeCentral": "2026-12-17 19:24",
+    "claimSizePostUtc": "2026-12-18T01:24:05.453Z",
+    "http": 200,
+    "receiptCountAt012432Utc": 1,
+    "plan": "family",
+    "checkoutEnabled": false,
+    "duplicateCreated": false
+  },
+  "firstRenewal": {
+    "notification": "DID_RENEW",
+    "receivedUtc": "2026-12-18T01:29:44.468428Z",
+    "sameSubscription": true,
+    "newTransaction": true,
+    "checkedUtc": "2026-12-18T01:29:55.994710Z",
+    "plan": "free",
+    "checkout": false,
+    "receiptCount": 1,
+    "renewalReceiptMatched": false,
+    "queuedEventCount": 2
   }
 }
