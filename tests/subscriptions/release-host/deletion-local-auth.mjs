@@ -7,6 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {createClient} from '@supabase/supabase-js';
 import {buildBootstrap} from '../../../scripts/assemble-subscription-staging-bootstrap.mjs';
 import {buildDeletionExtension} from '../../../scripts/assemble-deletion-extension.mjs';
+import {reviewedFamilyTrigger} from './current-family-fixtures.mjs';
 import {rateDDL} from './staging-ask-rate.mjs';
 
 const origin='http://127.0.0.1:54321';
@@ -81,11 +82,46 @@ assert.equal(audits(),0);
 console.log('PASS unmarked caller and ended session rejected without deletion');
 const second=await login(account.credentials);
 assert.equal(state(account.id),intact);
+// Create the household with signed-in client calls. Only the paid seat and
+// voluntary review state are synthetic. The deletion endpoint remains unchanged.
+assert.equal(sql('select '+reviewedFamilyTrigger),'t');
+const one=result=>Array.isArray(result)?result[0]:result;
+const family=one(ok(await account.c.rpc('create_family_profile',{p_family_name:'Fixture'}),'create household'));
+assert.match(family.id,/^[a-f0-9-]{36}$/);
+const invite=one(ok(await account.c.rpc('create_family_invitation',{p_family_profile_id:family.id,p_expires_in_hours:24}),'invite'));
+const joined=ok(await peer.c.rpc('accept_family_invitation',{p_code:invite.invite_code}),'join');
+assert.equal(joined.status,'joined');
+sql(`insert into public.family_members(family_profile_id,nickname) values('${family.id}','Synthetic');
+ insert into public.family_walks(family_profile_id,topic,passage_reference) values('${family.id}','Shared','John 1');
+ insert into billing_candidate.adult_review_requests(membership_id,account_id)
+ select id,profile_id from public.family_account_memberships;
+ insert into billing_candidate.family_seats(family_id,purchaser_id,recipient_id,purchaser_membership_id,recipient_membership_id,state,accepted_at)
+ select a.family_profile_id,a.profile_id,b.profile_id,a.id,b.id,'accepted',now()
+ from public.family_account_memberships a join public.family_account_memberships b using(family_profile_id)
+ where a.role='OWNER' and b.role='ADULT';`);
+async function verifyHousehold(transferred){
+ const expected=transferred?peer.id:account.id;
+ const f=ok(await peer.c.from('family_profiles').select('id,profile_id').eq('id',family.id),'read household');
+ assert.ok(f.length===1&&f[0].profile_id===expected);
+ for(const name of ['family_members','family_walks']){
+  const rows=ok(await peer.c.from(name).select('id').eq('family_profile_id',family.id),'read shared items');
+  assert.equal(rows.length,1);
+ }
+ const actual=sql(`select (select count(*) from public.family_account_memberships where role='OWNER' and profile_id='${expected}'),
+  (select count(*) from public.family_account_memberships),
+  (select count(*) from billing_candidate.family_seats),
+  (select count(*) from billing_candidate.family_seats where state='accepted'),
+  (select count(*) from billing_candidate.adult_review_requests),
+  (select count(*) from billing_candidate.adult_review_requests where account_id='${peer.id}')`);
+ assert.equal(actual,transferred?'1|1|0|0|1|1':'1|2|1|1|2|1');
+}
+await verifyHousehold(false);
 sql(`create function private.stop_audit() returns trigger language plpgsql as $$begin raise exception 'fixture';end$$;
  create trigger stop_audit before insert on public.account_deletion_audit for each row execute function private.stop_audit();`);
 await invoke(account.token,500,'data');
 assert.equal(state(account.id),intact);
 assert.equal(audits(),0);
+await verifyHousehold(false);
 console.log('PASS late app-data error rolls back profiles, counters and legacy logs');
 sql(`drop trigger stop_audit on public.account_deletion_audit;
  create table private.local_hold(id uuid references auth.users(id) on delete restrict);
@@ -93,6 +129,7 @@ sql(`drop trigger stop_audit on public.account_deletion_audit;
 await invoke(account.token,500,'auth');
 assert.equal(state(account.id),'1|2|0|0|0|1');
 assert.equal(audits(),1);
+await verifyHousehold(true);
 console.log('PASS Auth interruption leaves daily quota tied to the remaining Auth identity');
 sql('drop table private.local_hold');
 await invoke(second.token,200);
@@ -103,4 +140,7 @@ await invoke(second.token,401);
 assert.equal(audits(),2);
 ok(await peer.c.auth.getUser(),'unrelated account still signed in');
 assert.equal(sql('select public.billing_release_enabled()'),'f');
+await verifyHousehold(true);
+assert.equal(sql('select '+reviewedFamilyTrigger),'t');
+console.log('PASS interrupted owner deletion preserved shared data, removed seat and transferred once through retry');
 console.log('PASS retry on second session, daily quota erased, both sessions ended, unrelated account preserved');

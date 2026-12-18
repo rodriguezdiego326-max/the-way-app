@@ -1,0 +1,122 @@
+// Disposable CLI stack only. No hosted client, upload, file delivery or external e-mail.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
+import {build} from 'esbuild';
+import {createClient} from '@supabase/supabase-js';
+import {buildBootstrap} from '../../../scripts/assemble-subscription-staging-bootstrap.mjs';
+import {buildExportSchema} from '../../../scripts/assemble-staging-export-schema.mjs';
+import {buildHostedPacket} from '../../../scripts/prepare-staging-export-hosted.mjs';
+import {matchExport} from '../../../scripts/run-staging-export-hosted.mjs';
+import {PROJECT,EMAILS,FIXTURE,LABELS,TABLES,read,hash,buildFixture} from '../staging-export/hosted/model.mjs';
+import {exportTrial,reviewedFamilyTrigger} from './current-family-fixtures.mjs';
+
+const origin='http://127.0.0.1:54321';
+const {API_URL,ANON_KEY,SERVICE_ROLE_KEY,GITHUB_RUN_ID,RUNNER_ENVIRONMENT}=process.env;
+assert.equal(API_URL,origin);
+assert.equal(RUNNER_ENVIRONMENT,'github-hosted');
+assert.match(GITHUB_RUN_ID,/^\d+$/);
+assert.ok(ANON_KEY&&SERVICE_ROLE_KEY);
+const sql=input=>execFileSync('docker',['exec','-i','supabase_db_exportlocal'+GITHUB_RUN_ID,
+ 'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],
+ {input,encoding:'utf8',timeout:45000}).trim();
+assert.equal(sql('select count(*) from auth.users'),'0');
+const ledger=readFileSync(process.argv[2],'utf8');
+const bootstrap=buildBootstrap().sql;
+assert.equal(hash(ledger),'5dc3cbdd12d59c895a13a100a8a39be26f290e1319412f192241aa1998d111ce');
+assert.equal(hash(bootstrap),'7204e87872adddbcc9e8b1db508f9e5dc2689ba04ff456703f215b3fffc50f3a');
+// The old SQL requires two transaction-local fixture settings. The only
+// connection used here is psql inside this job's throwaway container.
+const settings=purpose=>`set local solapath.staging_project='${PROJECT}';set local solapath.staging_purpose='${purpose}';`;
+sql(['begin;',bootstrap,ledger,settings('a17-export-v1'),buildExportSchema().body,
+ settings('a17-export-indexes-v1'),read('tests/subscriptions/staging-export/supporting-indexes.sql'),
+ "notify pgrst,'reload schema';commit;"].join('\n'));
+assert.equal(sql('select '+reviewedFamilyTrigger),'t');
+console.log('PASS export schema and indexes with exact current Family trigger');
+const client=(key=ANON_KEY,customFetch=fetch)=>createClient(origin,key,{
+ auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+ global:{fetch:(url,init)=>{assert.equal(new URL(url).origin,origin);return customFetch(url,{...init,redirect:'error'})}}
+});
+const admin=client(SERVICE_ROLE_KEY);
+const ok=({error,data},action)=>{if(error)throw Error(action+' failed, status '+error.status+', code '+error.code);return data};
+const credentials={},actorIds={},sessions={};
+for(const label of LABELS){
+ credentials[label]={email:EMAILS[label],password:randomBytes(30).toString('hex')};
+ const {user}=ok(await admin.auth.admin.createUser({...credentials[label],email_confirm:true}),'create');
+ actorIds[label]=user.id;
+}
+const input={projectRef:PROJECT,actorIds,nonce:randomBytes(16).toString('hex')};
+const {body,verify}=exportTrial(buildHostedPacket(input,execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()));
+sql('begin;'+settings(FIXTURE)+'\n'+body+'\ncommit;');
+sql(settings(FIXTURE).replaceAll('set local','set')+'\n'+verify);
+console.log('PASS synthetic three-account seed and independent column comparison');
+const fixture=buildFixture(input);
+const family=fixture.perActor.A.family_profiles[0].id;
+const built=await build({entryPoints:['src/lib/dataExport.ts'],tsconfig:'tsconfig.app.json',bundle:true,write:false,
+ format:'iife',globalName:'app',platform:'neutral',plugins:[{name:'local-auth',setup(b){
+  b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'client',namespace:'local'}));
+  b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=activeClient'}));
+ }}]});
+const exporter=new Function('activeClient',built.outputFiles[0].text+'\nreturn app;');
+let leave=false,pages=0;
+await delay(2000);
+for(const label of LABELS){
+ const c=client(ANON_KEY,async(url,init)=>{
+  const reply=await fetch(url,init);
+  const path=new URL(url).pathname;
+  if(label==='A'&&path==='/rest/v1/memories')pages++;
+  // Remove C from a second, independently signed-in client after shared
+  // data was read but before the exporter's final membership check.
+  if(label==='C'&&leave&&path==='/rest/v1/family_prayers'){
+   leave=false;
+   ok(await sessions.A.rpc('remove_family_adult',{p_family_profile_id:family,p_target_profile_id:actorIds.C}),'remove adult');
+  }
+  return reply;
+ });
+ const {user}=ok(await c.auth.signInWithPassword(credentials[label]),'login');
+ assert.equal(user.id,actorIds[label]);
+ sessions[label]=c;
+ const app=exporter(c);
+ const value=await app.exportUserData(user.id,AbortSignal.timeout(30000));
+ matchExport(value,fixture.expected[label],Date.now());
+ if(label==='A')assert.equal(pages,5);
+ await assert.rejects(app.exportUserData(actorIds[label==='A'?'B':'A']),/data_export_unavailable/);
+ console.log('PASS account '+label+' exact listed export and rejected other account');
+}
+let denied=0;
+for(const label of LABELS)for(const peer of LABELS.filter(x=>x!==label)){
+ for(const table of TABLES){
+  if(table.startsWith('family_')&&(peer==='C'||(label==='C'&&peer==='A')))continue;
+  const data=ok(await sessions[label].from(table).select('id').eq('id',fixture.perActor[peer][table][0].id),'isolation');
+  assert.equal(data.length,0);
+  denied++;
+ }
+}
+console.log('PASS scoped cross-account reads returning no rows:',denied);
+const c=exporter(sessions.C);
+const shared=()=>c.exportUserDataWithSharedHouseholds(actorIds.C,AbortSignal.timeout(30000));
+const before=await shared();
+const household=['family_profiles','family_members','family_walks','family_prayers'];
+for(const table of household)assert.deepEqual(before[table],fixture.expected.A[table]);
+for(const id of Object.values(actorIds))assert.ok(!JSON.stringify(before).includes(id));
+console.log('PASS shared adult receives only allowed household fields');
+sql(`insert into billing_candidate.family_seats(family_id,purchaser_id,recipient_id,purchaser_membership_id,recipient_membership_id,state,accepted_at)
+ select a.family_profile_id,a.profile_id,b.profile_id,a.id,b.id,'accepted',clock_timestamp()
+ from public.family_account_memberships a join public.family_account_memberships b using(family_profile_id)
+ where a.role='OWNER' and b.role='ADULT';`);
+assert.equal(sql("select count(*) from billing_candidate.family_seats where state='accepted'"),'1');
+leave=true;
+await assert.rejects(shared(),/data_export_unavailable/);
+assert.equal(leave,false);
+assert.equal(sql("select count(*) from billing_candidate.family_seats where state='revoked'"),'1');
+const after=await shared();
+for(const table of household)assert.deepEqual(after[table],[]);
+assert.deepEqual(after.profile,before.profile);
+assert.deepEqual((await exporter(sessions.A).exportUserDataWithSharedHouseholds(actorIds.A)).family_walks,before.family_walks);
+assert.equal(sql('select public.billing_release_enabled()'),'f');
+assert.equal(sql('select '+reviewedFamilyTrigger),'t');
+for(const session of Object.values(sessions))ok(await session.auth.signOut({scope:'local'}),'sign out');
+assert.equal(sql('select count(*) from auth.sessions'),'0');
+console.log('PASS removal during export discards the file, retires the seat, preserves personal and owner rows and ends sessions');
