@@ -11,8 +11,8 @@ export async function mirrorProviderDefaults(db){
  // This is not an assertion of the hosted projects' exact underlying ACLs.
  await db.exec('GRANT SELECT ON public.family_account_memberships,public.family_invitations,public.family_members,public.family_profiles,public.family_walks,public.profiles TO service_role;');
 }
-export async function openBillingFixture({seed=true}={}){
- const db=await openPushFixture();
+export async function openBillingFixture({seed=true,currentLedger=false}={}){
+ const db=await openPushFixture({currentLedger});
  try{
   await mirrorProviderDefaults(db);
   await db.transaction(tx=>tx.exec(target+buildBillingExportSchema().body));

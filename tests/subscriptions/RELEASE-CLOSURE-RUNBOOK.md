@@ -32,6 +32,33 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### Staging Family alignment and account continuity on December 18, 2026
+
+**Staging V2 now matches the Family candidate.** At 17:19 Central, the isolated project applied `staging_family_membership_retirement_and_owner_mfa` using the reviewed forward SQL below. The migration checks project identity, all 22 routine definitions and permissions, idle queues, closed checkout, disabled controls and the absence of active or pending seats. It changes two functions and adds one trigger function and its membership trigger. The previously revoked seat stayed revoked. No production project, Apple setting, TestFlight build, customer account or live approval changed.
+
+| Verification | Result |
+| --- | --- |
+| [Family definitions](release-host/family-readiness.sql) and [membership trigger and policies](release-host/family-wiring.sql) | 22 of 22 matched. The membership trigger was enabled for removal and changes to identity, account, household or role. Both restrictive insert policies remained attached. |
+| [Ask](release-host/ask-readiness.sql) and [ledger](release-host/ledger-readiness.sql) | 11 of 11 and 16 of 16 matched. |
+| Record comparison at 17:17, 17:19 and 17:24 Central | Identical row counts and ordered SHA-256 digests for 1,173 rows across 28 billing tables, six public Family tables and the Ask counter. The [historical plan checks](release-host/checkout-continuity.sql) passed and all ten Edge function versions were unchanged. |
+| [Public callable functions](launch-readiness/staging-callable-readback.sql) | All 13 signed-in privileged definitions matched and denied anonymous execution. The [two Staging-only Sandbox helpers](launch-readiness/staging-callable.test.mjs) supplement the earlier 11. The 90-second test had zero eligible accounts. The test invoked it only in memory. |
+| Security advisor | The same 43 policy information items and 13 signed-in function warnings remained. [RLS review](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy) and [privileged function review](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable) remain separate from source matching. |
+
+#### Export, departure and deletion
+
+[Signed-in tests](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50408865132) used independent, disposable Supabase projects. Both stacks were removed. All fixture accounts, invitations, history and seat state were synthetic. No hosted export or deletion rehearsal was run against populated Staging.
+
+- [Export](release-host/export-local-auth.mjs) used real local Auth, the app collector and PostgREST. All three listed exports matched their independent expected fields and values. The largest included 1,005 memories across five pages. All 108 cross-account checks returned zero rows. A permitted adult saw the four shared categories. When the owner removed that adult during the read, the collector rejected the incomplete result, the seat ended and a fresh export preserved personal records while excluding the former household.
+- [Deletion](release-host/deletion-local-auth.mjs) used signed-in household creation, invitation and acceptance. A late application error rolled back household and seat changes. An interruption at Auth deletion left ownership with the other adult, preserved the child and walk fixtures and removed the old seat. A second session completed cleanup without repeating the transfer.
+- The original empty-database installers still reject application triggers. The [current test adapter](release-host/current-family-fixtures.mjs) verifies exactly one reviewed trigger, its code, wiring and grants in a disposable database. It rejects alternatives, extra hooks and disabled hooks. Keep it out of hosted installers. Staging also has three communication triggers and existing data, so the empty-database procedures remain unsuitable there.
+- The [v7 export test](release-host/current-family-export.test.mjs) exercised 69 categories before and after departure with the current ledger and synthetic SQL sessions. Both parties retained only their own seat history. The unrelated account had none. These results cover the opt-in collector and do not establish device file delivery or a retention decision.
+
+#### Overlapping requests
+
+The [PostgreSQL run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50409432243) passed 1,128 app and subscription checks and 722 lifecycle checks, with no skips. [Ten two-session tests](release-host/family-concurrency.mjs) used real database processes and waited for confirmed lock contention. Concurrent invites allocated one seat, two accepts succeeded only once, and a committed cancellation, departure or approval withdrawal ended sharing. A rolled-back cancellation or departure allowed the waiting acceptance to finish. The disposable PostgreSQL server shut down after testing.
+
+The expanded local lifecycle suite passed 726 checks and the grace suite passed 181. These overlap the GitHub run. The supervised test still needs a fresh eligible paid period, the regular app's confirmed Apple settings, an Apple-signed deadline and a physical iPhone result. On Staging at 17:24 Central all 21 receipts matched, with no active receipt, open checkout window, new alert or signed grace deadline.
+
 ### Family sharing and owner MFA on December 18, 2026
 
 **Candidate verified in isolation.** [Source 9bb1950](https://github.com/rodriguezdiego326-max/the-way-app/commit/9bb19502bcd8ac1e6cfe35c88cc47f44f160bdab) passed [all three jobs](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50407488383). The regular job passed 1,115 app and subscription checks and 720 data lifecycle checks with no skips. It also passed type checking, the language contract, a normal web build using offline settings and separate comparisons of 134 Scripture and 67 cross-reference files. The two disposable Supabase stacks were removed. This source follows Build 363 and has no signed device result.
@@ -44,7 +71,7 @@ Replay schema and verify real Auth sessions, gateway checks, account revocation/
 - The previous owner exception allowed creation using the role alone. The new regression failed before the change. The candidate requires current owner authority and a verified second factor for that exception. Ordinary authorized subscribers and accepted adults passed with their normal sessions. After withdrawal, new profiles and walks were denied while the existing household rows remained visible. The local tables model household membership and row access only. Production data and actual child records were never used.
 - The [deletion rehearsal](release-host/deletion-local-auth.mjs) passed with the updated 14-module SQL package. It covered rollback, interruption after application cleanup, retry through the other session and preservation of the unrelated account.
 
-#### Staging V2 comparison and rollback preparation
+#### Earlier Staging V2 comparison and rollback preparation
 
 At 17:10 Central the read-only [Family report](release-host/family-readiness.sql) matched 19 of 22 functions. All 11 Ask and 16 ledger routines matched. The only seat was revoked. No Staging schema, account, attestation, seat, checkout setting or Apple configuration was changed.
 
@@ -61,7 +88,7 @@ The [offline generator](release-host/staging-family-assembly.mjs) prepares an at
 | Forward | `1f3a4f2a7dab236d5db0d586efd66af2a27c6cab395a36b99bfc58b435e4e7ee` |
 | Rollback | `a5e2aef7bd4ccbfbe80a5950df2c7a075bf2ce91042d65af4dd366b121276bda` |
 
-Before hosted rollout, reconcile historical installers that prohibit membership triggers. Keep historical replay separate. Verify the actual household policies and trigger on the target and repeat the signed-in lifecycle with independent test accounts. Do not use a live rollback to restore a revoked seat. Independent evidence handling, privacy terms and reviewer coverage remain open. Neither the household role nor the request itself establishes adulthood. No automated approvals or reviewer interface were added.
+The later Staging alignment above checked the installed household policies and trigger. Keep historical replay separate. Before customer rollout repeat the signed-in lifecycle on the final target with independent test accounts. Do not use a live rollback to restore a revoked seat. Independent evidence handling, privacy terms and reviewer coverage remain open. Neither the household role nor the request itself establishes adulthood. No automated approvals or reviewer interface were added.
 
 **Apple checkpoint.** Staging remained Free. All 21 receipts matched, with no unexpired period, signed grace deadline, open checkout window or new monitoring issue. The last receipt remains excluded after refund. Continue the separate [Build 363 procedure](customer-sandbox/billing-retry/grace/README.md#physical-check) no earlier than December 19 at 04:53 Central, with a fresh eligible paid Sandbox renewal.
 

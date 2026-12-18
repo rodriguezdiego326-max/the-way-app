@@ -10,8 +10,8 @@ export const installationId=i=>`40000000-0000-4000-8000-${String(i+1).padStart(1
 export const deliveryId=i=>`50000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`;
 export const stamp='2026-12-12T00:00:00Z';
 export const secret='SYNTHETIC_PUSH_PRIVATE_SENTINEL';
-export async function openPushFixture({seed=true}={}){
- const db=await openPersonalFixture();
+export async function openPushFixture({seed=true,currentLedger=false}={}){
+ const db=await openPersonalFixture({currentLedger});
  try{
   await db.transaction(tx=>tx.exec(target+packet.body));
   if(seed)await seedPush(db);

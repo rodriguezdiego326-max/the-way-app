@@ -1,3 +1,4 @@
+import {earliest,preflight} from './preflight-363.mjs';
 import {registerScreen} from './screen-cases.mjs';
 import {registerHistory} from './history-cases.mjs';
 import {test} from 'node:test';
@@ -340,6 +341,43 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     assert.equal(after.periods_with_refund,1);assert.equal(after.refunded_without_invalidation,0);
     assert.equal(after.unexpired_receipts,0);assert.equal(after.unexpired_with_refund,0);
     assert.equal(after.refunds_invalidated,1);assert.equal((await status()).plan,'free');
+  });
+  // Only the disposable clock changes. The generated management query has
+  // no inputs and cannot start checkout or change the tester's renewal state.
+  const snapshot=async(offset=-86400000)=>{
+    const sql=preflight.replace(earliest,iso(offset));
+    const result=(await db.exec(sql)).find(x=>x.rows.length);
+    assert.equal(result.rows.length,1);
+    return result.rows[0].next_check;
+  };
+  test('Build 363 waits for the full window despite an otherwise current paired receipt',async()=>{
+    assert.equal(earliest,'2026-12-19T10:53:00.000Z');
+    await db.exec("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes'");
+    await event('SUBSCRIBED','12');
+    assert.equal(await snapshot(600000),'wait_for_window');
+    assert.equal(await snapshot(-5000),'review_period');
+    assert.equal(await snapshot(),'compare_with_device_and_apple_settings');
+    assert.equal(await receipts(),1);
+  });
+  test('Build 363 does not reuse expired or empty history after the window',async()=>{
+    await event('DID_RENEW','12');
+    assert.equal(await snapshot(),'no_paid_period');
+    await db.exec('delete from billing_candidate.customer_sandbox_receipts');
+    assert.equal(await snapshot(),'no_paid_period');
+  });
+  test('Build 363 stops on open checkout even before the window elapses',async()=>{
+    await db.exec("insert into billing_candidate.customer_sandbox_window values(true,now(),now()+interval '1 minute')");
+    assert.equal(await snapshot(600000),'stop_check_controls');
+  });
+  test('Build 363 rejects a refunded period and incomplete event pairing',async()=>{
+    assert.equal(await snapshot(),'review_history');
+    await event('REFUND','12');
+    assert.equal(await snapshot(),'exclude_refunded_or_revoked');
+  });
+  test('Build 363 routes signed grace to observation instead of starting another test',async()=>{
+    await event('SUBSCRIBED','12');
+    await grace();
+    assert.equal(await snapshot(),'follow_existing_grace');
   });
   registerScreen({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,send,grace,source});
   registerHistory({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,source,history});

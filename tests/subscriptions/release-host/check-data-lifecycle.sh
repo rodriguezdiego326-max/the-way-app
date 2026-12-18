@@ -5,7 +5,7 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
  tests/subscriptions/*export*.test.mjs \
  tests/subscriptions/deletion-{extension,family-cascade,handler-db,live-translation-blocker,session-guard}.test.mjs \
  tests/subscriptions/{delete-account-edge,deletion-recovery-ui,full-deletion-rpc}.test.mjs \
- tests/subscriptions/release-host/current-family.test.mjs \
+ tests/subscriptions/release-host/current-family{,-export}.test.mjs \
  tests/subscriptions/ledger-{generation,recovery}.test.mjs \
  tests/subscriptions/staging-deletion/{guardrails,households}.test.mjs \
- tests/subscriptions/launch-readiness/public-definer-boundary.test.mjs
+ tests/subscriptions/launch-readiness/{public-definer-boundary,staging-callable}.test.mjs

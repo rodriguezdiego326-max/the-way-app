@@ -6,8 +6,8 @@ export const target=`SET LOCAL solapath.staging_project='${project}';SET LOCAL s
 export const stamp='2026-12-12T00:00:00Z';
 export const uuid=n=>`70000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 export const secret='SYNTHETIC_COMMUNITY_EXCLUDED';
-export async function openCommunityFixture({seed=true}={}){
- const db=await openBillingFixture({seed:false});
+export async function openCommunityFixture({seed=true,currentLedger=false}={}){
+ const db=await openBillingFixture({seed:false,currentLedger});
  try{
   await db.transaction(tx=>tx.exec(target+buildCommunityExportSchema().body));
   if(seed){await seedBilling(db);await seedCommunity(db);}

@@ -6,8 +6,8 @@ export {actorQuery,startSyntheticSession,INPUT};
 export const target=`SET LOCAL solapath.staging_project='${project}';SET LOCAL solapath.staging_purpose='${purpose}';`;
 export const ISSUED='2026-12-10T01:00:00+00:00',ACCEPTED='2026-12-10T01:01:00+00:00';
 export const uuid=n=>`80000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
-export async function openFormerHouseholdFixture({seed=true}={}){
- const db=await openCommunityFixture({seed:false});
+export async function openFormerHouseholdFixture({seed=true,currentLedger=false}={}){
+ const db=await openCommunityFixture({seed:false,currentLedger});
  try{
   await db.transaction(tx=>tx.exec(target+buildFormerHouseholdExportSchema().body));
   if(seed){await seedBilling(db);await seedCommunity(db);await seedFormerHousehold(db);}

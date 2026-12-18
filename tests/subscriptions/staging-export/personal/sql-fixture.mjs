@@ -1,13 +1,15 @@
+import {exportTrial} from '../../release-host/current-family-fixtures.mjs';
 // TEST ONLY: in-memory PostgreSQL, synthetic Auth and fixture inserts. Never hosted.
 import assert from 'node:assert/strict';
 import {openHostedFixture,INPUT,packet,target,sessionId} from '../hosted/offline-fixture.mjs';
 import {buildFixture} from '../hosted/model.mjs';
 import {buildPersonalExportSchema,project,purpose} from '../../../../scripts/assemble-staging-personal-export.mjs';
 import {personalRows,specs} from './synthetic-fixture.mjs';
-export async function openPersonalFixture({seed=true}={}){
- const db=await openHostedFixture();
+export async function openPersonalFixture({seed=true,currentLedger=false}={}){
+ const db=await openHostedFixture({currentLedger});
  try{
-  await db.exec(target.replaceAll('SET LOCAL','SET')+packet.sql);
+  if(currentLedger)await db.transaction(tx=>tx.exec(target+exportTrial(packet).body));
+  else await db.exec(target.replaceAll('SET LOCAL','SET')+packet.sql);
   await db.exec(`SET solapath.staging_project='${project}';SET solapath.staging_purpose='${purpose}';`+buildPersonalExportSchema().sql);
   if(seed){
    const old=buildFixture(INPUT);

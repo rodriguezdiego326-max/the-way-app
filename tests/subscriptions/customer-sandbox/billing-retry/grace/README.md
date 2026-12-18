@@ -45,7 +45,13 @@ On December 18 all 29 queued Sandbox events matched a receipt and none had been 
 
 For Build 363, wait until December 19, 2026 at 04:53 Central or later. The [recorded Sandbox change](grace-rehearsal-363.json) establishes the start of the waiting period. It does not establish the duration or renewal eligibility. The refunded December 18 receipt cannot be reused.
 
-Run [verify.sql](verify.sql), [observe.sql](observe.sql) and [history.sql](history.sql) on Staging V2. These reports are read-only. Check that there is one current eligible receipt, the settings are isolated, the checkout window is closed and the observation is `before_paid_end`. Compare the payment time and end with the same account's authenticated status. A different subscription event may already have removed access even if the receipt looks current. Stop for `review_series_conflict`, `ambiguous`, missing results or conflicting evidence. An early ordinary renewal alone cannot prove a new period.
+Generate the [one-statement preflight](preflight-363.mjs) from the repository root and run the printed read-only transaction on Staging V2. It combines [verify.sql](verify.sql), [observe.sql](observe.sql) and [history.sql](history.sql) at one database timestamp.
+
+```sh
+node tests/subscriptions/customer-sandbox/billing-retry/grace/preflight-363.mjs
+```
+
+Only `compare_with_device_and_apple_settings` identifies a fresh paid baseline for comparison. It does not certify eligibility or change renewals. `wait_for_window` means leave the tester alone. `follow_existing_grace` directs the operator to follow the existing signed interval. Stop for other results and inspect the three reports. These reports are read-only. Check that there is one current eligible receipt, the settings are isolated, the checkout window is closed and the observation is `before_paid_end`. Compare the payment time and end with the same account's authenticated status. A different subscription event may already have removed access even if the receipt looks current. Stop for `review_series_conflict`, `ambiguous`, missing results or conflicting evidence. An early ordinary renewal alone cannot prove a new period.
 
 Verify the regular app's [App Store Connect configuration](https://developer.apple.com/help/app-store-connect/manage-subscriptions/enable-billing-grace-period-for-auto-renewable-subscriptions). Test only in Sandbox with paid renewals. Keep all production settings untouched. Apple applies this setting to all auto-renewable subscriptions in that app. The [tester rate](https://developer.apple.com/help/app-store-connect/test-in-app-purchases/manage-sandbox-apple-account-settings) controls Sandbox timing.
 
