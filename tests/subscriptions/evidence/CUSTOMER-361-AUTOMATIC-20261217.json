@@ -6,7 +6,7 @@
   "deviceButtonSequenceConfirmed": true,
   "testerReport": "Build 361 showed Family without any taps",
   "outcome": "AUTOMATIC_RECOVERY_PASS",
-  "liveRollover": "EARLY_DOWNGRADE_PREVENTED_NEW_PERIOD_UNCONFIRMED",
+  "liveRollover": "NEW_PERIOD_MATCHED_SERVER_FREE_SAMPLE_DEVICE_UNCONFIRMED",
   "earlierServerCheck": {
     "observedServerPlan": "free",
     "sessionStartUtc": "2026-12-18T02:33:15.064505+00:00",
@@ -611,5 +611,160 @@
     ],
     "result": "REOPEN_RECOVERY_PASS",
     "scope": "A new receipt matched the most recent renewal after reopening the app. One further claim-sized request returned 409. No uninterrupted rollover inferred."
+  },
+  "timedRetry": {
+    "build": 361,
+    "deviceReport": null,
+    "samples": [
+      {
+        "time": "2026-12-18T03:57:59.762333+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:59:51+00:00",
+        "receipts": 5,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:58:51.552595+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:59:51+00:00",
+        "receipts": 5,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:59:19.430088+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:59:51+00:00",
+        "receipts": 5,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:59:42.505349+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:59:51+00:00",
+        "receipts": 5,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:59:49.411613+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:59:51+00:00",
+        "receipts": 5,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:59:53.173713+00:00",
+        "plan": "free",
+        "expiry": null,
+        "receipts": 5,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:59:55.542571+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T04:29:51+00:00",
+        "receipts": 6,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T04:00:01.469877+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T04:29:51+00:00",
+        "receipts": 6,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T04:00:16.457642+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T04:29:51+00:00",
+        "receipts": 6,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T04:00:41.470567+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T04:29:51+00:00",
+        "receipts": 6,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T04:01:01.906209+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T04:29:51+00:00",
+        "receipts": 6,
+        "notified": "2026-12-18 03:59:04.596656+00",
+        "checkout": false
+      }
+    ],
+    "matchedPeriod": {
+      "notified_utc": "2026-12-18 03:59:04.596656+00",
+      "notifications": 1,
+      "starts_utc": "2026-12-18 03:59:51+00",
+      "ends_utc": "2026-12-18 04:29:51+00",
+      "recorded_utc": "2026-12-18 03:59:55.126575+00",
+      "notification_lead_seconds": "46.403",
+      "receipt_delay_seconds": "4.127",
+      "period_match": "matched_current"
+    },
+    "ledger": {
+      "checked_utc": "2026-12-18 04:01:07.30337+00",
+      "current_family_periods": 1,
+      "transaction_count": 6,
+      "latest_recorded_utc": "2026-12-18 03:59:55.126575+00",
+      "latest_renewal_utc": "2026-12-18 03:59:04.596656+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 6,
+      "latest_receipt_expiry": "2026-12-18 04:29:51+00",
+      "renewal_events": 6,
+      "distinct_renewals_matched": 5,
+      "renewals_without_receipt": 1,
+      "terminal_events": 0,
+      "queued_events": 7,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "receiptEndpointPosts": [
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:59:56.030000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T03:59:55.796000"
+      },
+      {
+        "code": "200",
+        "len": "5690",
+        "t": "2026-12-18T03:59:55.165000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:59:54.586000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:59:54.244000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:59:52.932000"
+      }
+    ],
+    "scope": "Matched the next period without an early cutoff. The server returned Free at 03:59:53 UTC before the new claim. The device display and any manual interaction require separate confirmation. One further POST returned HTTP 409. Its transaction cannot be identified from these logs."
   }
 }

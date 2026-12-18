@@ -307,3 +307,7 @@ The [Staging V2 update](family-period-update.sql) was applied once and verified 
 ### Build 361 repeat recovery
 
 At 9:46:16 p.m. Central the isolated plan was Free. After reopening, the tester reported Family with purchases paused. At 9:46:54 the server recorded the fifth distinct transaction, matching the 9:29:18 renewal for the same test account, product and series. The verified period ends at 9:59:51. One more request returned 409. Staging showed Family at 9:47 with one current period and no checkout window. The 7:59 notification remains unmatched. This confirms recovery after reopening, separately from renewal while the app stays open.
+
+### Timed renewal check at 9:59 p.m. Central
+
+Apple sent DID_RENEW at 9:59:04.597. Family was still active at 9:59:49.412, just before expiry at 9:59:51. The server returned Free at 9:59:53.174. The matching renewal receipt arrived at 9:59:55.127, 4.127 seconds into the new period. Family was active at 9:59:55.543 and remained active at 10:01:01. The sixth distinct transaction matches the same account, product and series through 10:29:51. A separate 409 did not remove the current receipt. There was no checkout window and the release controls were off. Do not infer the phone display from server samples.
