@@ -29,7 +29,7 @@
     19
   ],
   "newAdvisories": 0,
-  "activePeriodUnchangedAndGapFilled": false,
+  "activePeriodUnchangedAndGapFilled": true,
   "periods": [
     {
       "received_at": "2026-12-18 11:34:02.165451+00",
@@ -44,13 +44,13 @@
     },
     {
       "received_at": "2026-12-18 12:04:05.984948+00",
-      "purchased_at": null,
-      "expires_at": null,
-      "recorded_at": null,
-      "adjacent": null,
-      "received_late": null,
-      "invalidated": null,
-      "active": null,
+      "purchased_at": "2026-12-18 12:04:48+00",
+      "expires_at": "2026-12-18 12:34:48+00",
+      "recorded_at": "2026-12-18 12:45:41.854899+00",
+      "adjacent": true,
+      "received_late": true,
+      "invalidated": false,
+      "active": false,
       "ordinary": true
     },
     {
@@ -58,7 +58,7 @@
       "purchased_at": "2026-12-18 12:34:48+00",
       "expires_at": "2026-12-18 13:04:48+00",
       "recorded_at": "2026-12-18 12:35:45.280273+00",
-      "adjacent": null,
+      "adjacent": true,
       "received_late": false,
       "invalidated": false,
       "active": true,
@@ -66,15 +66,15 @@
     }
   ],
   "history": {
-    "checked_at": "2026-12-18 12:44:18.131331+00",
-    "receipts": 19,
+    "checked_at": "2026-12-18 12:46:33.018043+00",
+    "receipts": 20,
     "series": 1,
-    "uniquely_matched_receipts": 19,
+    "uniquely_matched_receipts": 20,
     "ambiguous_periods": 0,
-    "notices_awaiting_receipt": 1,
+    "notices_awaiting_receipt": 0,
     "purchases": 3,
-    "regular_renewals": 13,
-    "recorded_after_expiry": 2,
+    "regular_renewals": 14,
+    "recorded_after_expiry": 3,
     "expirations": 1,
     "refunds_invalidated": 1,
     "retries": 3,
@@ -86,7 +86,7 @@
     "last_paid_end": "2026-12-18 13:04:48+00",
     "unexpired_receipts": 1,
     "isolated": true,
-    "pairing": "awaiting_receipt"
+    "pairing": "paired_history"
   },
   "app": {
     "status": "available",
@@ -96,8 +96,39 @@
   },
   "checkoutWindows": 0,
   "serverOnly": true,
-  "traffic": [],
-  "limits": "The owner reported Family and purchases paused on the initial check. No signed grace interval, interrupted renewal or delayed timer is established by these ordinary renewals.",
-  "status": "AWAITING_DEVICE_PROOF",
-  "scopeLimit": "Only the active immediate successor can support the repair. Leave an unmatched notice pending if StoreKit does not supply its proof. The server cannot identify which build submitted a receipt."
+  "traffic": [
+    {
+      "timestamp": "2026-12-18T12:45:43.041000",
+      "code": "200",
+      "bytes": "19"
+    },
+    {
+      "timestamp": "2026-12-18T12:45:41.891000",
+      "code": "200",
+      "bytes": "5690"
+    },
+    {
+      "timestamp": "2026-12-18T12:45:41.264000",
+      "code": "200",
+      "bytes": "5690"
+    },
+    {
+      "timestamp": "2026-12-18T12:45:40.454000",
+      "code": "200",
+      "bytes": "19"
+    },
+    {
+      "timestamp": "2026-12-18T12:45:40.049000",
+      "code": "200",
+      "bytes": "19"
+    }
+  ],
+  "limits": "Exactly one previously missing receipt appeared. No additional paid time. The log sizes and status codes do not identify transactions. This test cannot establish automatic renewal while the app is closed, grace, delayed recovery or paid production access.",
+  "status": "PASS_FOREGROUND_GAP_REPAIR",
+  "device": {
+    "time": "06:45 Central",
+    "testPlan": "Family",
+    "checkout": "New purchases are paused. Restore is available.",
+    "basis": "Owner screenshot after reopening Membership in the Build 363 test. The screenshot does not display the build number."
+  }
 }
