@@ -16,7 +16,7 @@ permissions:
   contents: read
 jobs:
   package:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '0b8bfd1f46c0b2c1200751864e252168a3b02682'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '7b5e25d1ab670f71f774ffeebd8f2d1b9ad187af'
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -37,23 +37,7 @@ jobs:
           DEVELOPER_DIR=$(python3 -B tests/sermon-app-native/verify.py xcode)
           export DEVELOPER_DIR
           xcodebuild -version
-          test "$(xcodebuild -version)" = 
-          for sdk in iphoneos iphonesimulator; do
-            platform=iPhoneOS
-            destination='generic/platform=iOS'
-            if [ "$sdk" = iphonesimulator ]; then
-              platform=iPhoneSimulator
-              destination='generic/platform=iOS Simulator'
-            fi
-            xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
-              -destination "$destination" -derivedDataPath "$RUNNER_TEMP/CustomerDerived" \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= \
-              CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build
-            python3 -B tests/subscriptions/customer-sandbox/ios/verify.py "$platform" \
-              "$RUNNER_TEMP/CustomerDerived/Build/Products/Release-$sdk/App.app"
-          done
-          bash tests/subscriptions/customer-sandbox/ios/simulator.sh
-Xcode 26.3\nBuild version 17C529'
+          test "$(xcodebuild -version)" = $'Xcode 26.3\nBuild version 17C529'
           for sdk in iphoneos iphonesimulator; do
             platform=iPhoneOS
             destination='generic/platform=iOS'
