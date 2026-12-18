@@ -2,12 +2,12 @@ import {execFileSync} from 'node:child_process';
 import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 
-const source = '136ccb7579a732cab77e0d17426757354d256348';
-const branch = 'codex/customer-361-owner-recovery';
-const control = 'codex/customer-361-owner-recovery-control';
+const source = '54b45dc919d4ec53b32e5f7b3b99a1cf4e2f951e';
+const branch = 'codex/customer-363-owner-renewal';
+const control = 'codex/customer-363-owner-renewal-control';
 const app = '6a873baf8b77c8db0eea5054';
 const team = '6a873b6283f29eaf6ae84119';
-const workflow = 'solapath-361-owner-recovery';
+const workflow = 'solapath-363-owner-renewal';
 const application = '/api/v3/apps/' + app;
 const inventory = '/api/v3/teams/' + team + '/builds?' +
   new URLSearchParams({app_id:app,branch,workflow_id:workflow,page_size:'100'});
@@ -16,10 +16,6 @@ const check = (ok,code) => { if(!ok) throw Error(code); };
 const emit = row => console.log(JSON.stringify(row));
 
 export async function selectBuild(api, head) {
-  const previous=(await api('/api/v3/builds/6b24915531fc09bae70f12dd')).data;
-  check(previous?.id==='6b24915531fc09bae70f12dd' && previous.app_id===app && previous.status==='failed' &&
-    previous.branch==='codex/customer-361-owner-upload' && previous.commit?.hash==='819db70abc69caf6b0e3a4159e92488773294cd6' &&
-    previous.workflow?.id==='solapath-361-owner-upload','prior_run_unconfirmed');
   const owner = (await api(application)).data;
   check(owner?.id === app && owner.team_id === team && owner.archived === false, 'unexpected_app');
   const prior = await api(inventory);
@@ -35,7 +31,7 @@ export async function selectBuild(api, head) {
   if(api === liveAPI) emit({status:'SINGLE_UPLOAD_JOB_REQUEST',source});
   const launch = await api(application+'/builds','POST',{
     branch, workflow_id:workflow, inputs:{reviewed_commit:source},
-    ssh_access_enabled:false, labels:['solapath-361-owner-recovery'],
+    ssh_access_enabled:false, labels:['solapath-363-owner-renewal'],
   });
   check(idOK(launch.data?.id),'uncertain_launch');
   return launch.data.id;
@@ -63,15 +59,15 @@ async function liveAPI(path,method='GET',body) {
 
 const api=liveAPI;
 export function receipt(r,signed) {
-  check(signed?.status==='CUSTOMER_SANDBOX_SIGNED' && signed.build===361 && signed.source===source &&
+  check(signed?.status==='CUSTOMER_SANDBOX_SIGNED' && signed.build===363 && signed.source===source &&
     signed.bundle==='com.rfgforge.solapath' && signed.internalOnly===true && signed.appleUploads===0 &&
     signed.physicalQualified===false && /^[a-f0-9]{64}$/.test(signed.ipaSha256),'invalid_archive');
   const digest=signed.ipaSha256;
-  check(r?.status==='OWNER_TESTFLIGHT_VERIFIED' && r.build===361 && r.source===source &&
+  check(r?.status==='OWNER_TESTFLIGHT_VERIFIED' && r.build===363 && r.source===source &&
     r.ipaSha256===digest && r.processing==='VALID' && r.beta==='IN_BETA_TESTING' &&
     r.internalOnly===true && r.automaticTesters===1 && r.individualTesters===0 &&
     r.manualAssignments===0 && r.attempts===1 && r.physicalQualified===false,'invalid_receipt');
-  return {status:'OWNER_TESTFLIGHT_VERIFIED',source,build:361,ipaSha256:digest,processing:'VALID',
+  return {status:'OWNER_TESTFLIGHT_VERIFIED',source,build:363,ipaSha256:digest,processing:'VALID',
     beta:'IN_BETA_TESTING',internalOnly:true,automaticTesters:1,individualTesters:0,manualAssignments:0,
     attempts:1,physicalQualified:false};
 }
@@ -95,9 +91,9 @@ async function proof(path) {
         check(!result,'duplicate_receipt');
         result=r;
       }
-      if(r?.source!==source || r.build!==361)continue;
-      if(r.status==='PRIOR_OWNER_SCOPE_CONFIRMED' && r.priorBuilds?.join(',')==='356,357,358,359,360')
-        emit({status:r.status,priorBuilds:[356,357,358,359,360]});
+      if(r?.source!==source || r.build!==363)continue;
+      if(r.status==='PRIOR_OWNER_SCOPE_CONFIRMED' && r.priorBuilds?.join(',')==='356,357,358,359,360,361,362')
+        emit({status:r.status,priorBuilds:[356,357,358,359,360,361,362]});
       if(['OWNER_UPLOAD_START','OWNER_UPLOAD_UNCERTAIN','OWNER_UPLOAD_ACCEPTED'].includes(r.status))
         emit({status:r.status});
       if(r.status==='OWNER_PROCESSING' && ['NOT_LISTED','PROCESSING','WAITING_FOR_READBACK','WAITING_FOR_TESTFLIGHT'].includes(r.state))
