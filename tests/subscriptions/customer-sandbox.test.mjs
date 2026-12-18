@@ -59,6 +59,10 @@ before(async()=>{
     authenticate:async token=>token==='test'?{account:owner,session:sid}:token==='other'?{account:other,session:sid}:null,
     verify:async value=>{
       flow.push('verify');
+      if(fx.expiredProof && value===fx.expiredProof.signedTransaction && !fx.badSignature){
+        return {...tx,transactionId:fx.expiredProof.transactionId,purchaseDate:tx.purchaseDate-1800000,
+          signedDate:tx.purchaseDate-1799000,expiresDate:tx.purchaseDate};
+      }
       if(value!==proof.signedTransaction||fx.badSignature)throw Error('private verifier detail');
       if(fx.revoke)await run('update billing_candidate.purchase_binding_config set enabled=true');
       return tx;
@@ -109,6 +113,7 @@ before(async()=>{
     assert.equal(init.headers.Authorization,'Bearer test');
     const body=JSON.parse(init.body);
     const response=await http(body);
+    if(body.action==='claim')fx.claimCodes?.push(response.status);
     if(body.action==='claim'&&fx.accountSwitch)globalThis.activeOwner=other;
     if(body.action==='claim'&&fx.alter)return Response.json({...await response.json(),...fx.alter});
     return response;
@@ -577,3 +582,26 @@ test('a late renewal read cannot re-enable a refunded Family period',async()=>{
   assert.equal((await familyClient.sandboxRenewalStatus(()=>true)).sandboxPlan,'free');
   assert.equal(await count(),1);
 });
+
+for(const expiredFirst of [false,true]){
+  test('automatic recovery keeps the matching renewal with an unrecorded expired receipt '+(expiredFirst?'first':'last'),async()=>{
+    const expiredProof={...proof,transactionId:'122',signedTransaction:'fixture.expired.signature'};
+    await run(`insert into billing_candidate.notification_inbox values
+      ('Sandbox','100','122','DID_RENEW',now()-interval '32 minutes'),
+      ('Sandbox','100','123','DID_RENEW',now()-interval '2 minutes')`);
+    fx={familyGate:true,expiredProof,claimCodes:[],
+      proofs:expiredFirst?[expiredProof,proof]:[proof,expiredProof]};
+    for(let i=0;i<2;i++){
+      flow=[];
+      fx.claimCodes=[];
+      const status=await familyClient.sandboxRenewalStatus(()=>true);
+      assert.deepEqual(fx.claimCodes,expiredFirst?[409,200]:[200,409]);
+      assert.equal(status.sandboxPlan,'family');
+      assert.equal(status.checkoutEnabled,false);
+      assert.equal(Date.parse(status.expiresAt),tx.expiresDate);
+      assert.deepEqual(await rows('select transaction_id from billing_candidate.customer_sandbox_receipts'),[{transaction_id:'123'}]);
+      assert.equal(flow.filter(stage=>stage==='finish').length,1);
+      assert.ok(!flow.some(stage=>['restore','buy','sandbox'].includes(stage)));
+    }
+  });
+}
