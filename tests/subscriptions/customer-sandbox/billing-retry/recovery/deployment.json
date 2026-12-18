@@ -71,5 +71,177 @@
     "recovered_end": null,
     "observation": "initial_family"
   },
-  "automaticRecovery": "Not yet verified on the iPhone."
+  "automaticRecovery": {
+    "result": "PASS on regular SOLAPATH Build 362 with Staging V2 and Apple Sandbox for Family Monthly. The owner confirmed Free changed to Family automatically with purchases paused. No new checkout, manual verification or restore was needed for this recovery.",
+    "testerSetting": "Owner confirmed Allow Purchases & Renewals off before expiry and restored to on afterward.",
+    "deviceReports": [
+      "Before expiry, Family and purchases paused.",
+      "When reporting the switch was back on, the owner reported Family. The exact instant of that view is unknown.",
+      "The follow-up device check explicitly confirmed the automatic Free to Family transition and purchases paused."
+    ],
+    "serverRetry": {
+      "checked_at": "2026-12-18 10:33:19.448433+00",
+      "plan": "free",
+      "paused": true,
+      "isolated": true,
+      "receipts": 15,
+      "new_periods": 1,
+      "unexpired": 0,
+      "purchased_at": "2026-12-18 10:03:07+00",
+      "expires_at": "2026-12-18 10:33:07+00",
+      "displayed_end": null,
+      "clean_start": true,
+      "failures": 1,
+      "failure_phase": "retry",
+      "failure_at": "2026-12-18 10:33:08.113352+00",
+      "recovery_notices": 0,
+      "ordinary_renewals": 0,
+      "recovered_periods": 0,
+      "recovered_end": null,
+      "observation": "retry_free"
+    },
+    "verifiedBeforeClaim": {
+      "failure_seen": "2026-12-18 10:33:08.113352+00",
+      "prior_expiry": "2026-12-18 10:33:07+00",
+      "recovery_seen": "2026-12-18 10:34:02.550645+00",
+      "purchased_at": "2026-12-18 10:34:00+00",
+      "expires_at": "2026-12-18 11:04:00+00",
+      "signed_at": "2026-12-18 10:34:01.947+00",
+      "recorded_at": null,
+      "active_receipt": false,
+      "times_match": null,
+      "observation": "proof_awaiting_authenticated_status"
+    },
+    "readOnlyBeforeApp": {
+      "checked_at": "2026-12-18 10:34:17.629539+00",
+      "plan": "free",
+      "paused": true,
+      "isolated": true,
+      "receipts": 15,
+      "new_periods": 1,
+      "unexpired": 0,
+      "purchased_at": "2026-12-18 10:03:07+00",
+      "expires_at": "2026-12-18 10:33:07+00",
+      "displayed_end": null,
+      "clean_start": true,
+      "failures": 1,
+      "failure_phase": "retry",
+      "failure_at": "2026-12-18 10:33:08.113352+00",
+      "recovery_notices": 1,
+      "ordinary_renewals": 0,
+      "recovered_periods": 0,
+      "recovered_end": null,
+      "observation": "waiting_or_inconclusive"
+    },
+    "firstReadback": {
+      "checked_at": "2026-12-18 10:34:23.697135+00",
+      "plan": "family",
+      "paused": true,
+      "isolated": true,
+      "receipts": 16,
+      "new_periods": 2,
+      "unexpired": 1,
+      "purchased_at": "2026-12-18 10:03:07+00",
+      "expires_at": "2026-12-18 10:33:07+00",
+      "displayed_end": "2026-12-18 11:04:00+00",
+      "clean_start": true,
+      "failures": 1,
+      "failure_phase": "retry",
+      "failure_at": "2026-12-18 10:33:08.113352+00",
+      "recovery_notices": 1,
+      "ordinary_renewals": 0,
+      "recovered_periods": 1,
+      "recovered_end": "2026-12-18 11:04:00+00",
+      "observation": "recovered_family"
+    },
+    "matchedProof": {
+      "failure_seen": "2026-12-18 10:33:08.113352+00",
+      "prior_expiry": "2026-12-18 10:33:07+00",
+      "recovery_seen": "2026-12-18 10:34:02.550645+00",
+      "purchased_at": "2026-12-18 10:34:00+00",
+      "expires_at": "2026-12-18 11:04:00+00",
+      "signed_at": "2026-12-18 10:34:01.947+00",
+      "recorded_at": "2026-12-18 10:34:19.890009+00",
+      "active_receipt": true,
+      "times_match": true,
+      "observation": "receipt_matches_verified_times"
+    },
+    "finalAudit": {
+      "v": {
+        "checked_at": "2026-12-18 10:35:06.858701+00",
+        "plan": "family",
+        "paused": true,
+        "isolated": true,
+        "receipts": 16,
+        "new_periods": 2,
+        "unexpired": 1,
+        "purchased_at": "2026-12-18 10:03:07+00",
+        "expires_at": "2026-12-18 10:33:07+00",
+        "displayed_end": "2026-12-18 11:04:00+00",
+        "clean_start": true,
+        "failures": 1,
+        "failure_phase": "retry",
+        "failure_at": "2026-12-18 10:33:08.113352+00",
+        "recovery_notices": 1,
+        "ordinary_renewals": 0,
+        "recovered_periods": 1,
+        "recovered_end": "2026-12-18 11:04:00+00",
+        "observation": "recovered_family"
+      },
+      "check": {
+        "scoped_routines": true,
+        "private_table": true,
+        "pending_or_historical": 1,
+        "receipts": 16,
+        "windows": 0,
+        "isolated": true
+      },
+      "audit": {
+        "series_count": 1,
+        "periods": 2,
+        "active": 1,
+        "matched_receipts": 1,
+        "seconds_from_notice_to_receipt": "17.339",
+        "enforcement_observations": 0
+      }
+    },
+    "httpUTC": [
+      {
+        "bytes": "19169",
+        "code": "200",
+        "endpoint": "/functions/v1/apple-sandbox-lifecycle",
+        "timestamp": "2026-12-18T10:33:08.133000",
+        "version": "9"
+      },
+      {
+        "bytes": "19106",
+        "code": "200",
+        "endpoint": "/functions/v1/apple-sandbox-lifecycle",
+        "timestamp": "2026-12-18T10:34:02.552000",
+        "version": "9"
+      },
+      {
+        "bytes": "19",
+        "code": "200",
+        "endpoint": "/functions/v1/apple-customer-sandbox",
+        "timestamp": "2026-12-18T10:34:19.927000",
+        "version": "2"
+      },
+      {
+        "bytes": "19",
+        "code": "200",
+        "endpoint": "/functions/v1/apple-customer-sandbox",
+        "timestamp": "2026-12-18T10:34:20.215000",
+        "version": "2"
+      },
+      {
+        "bytes": "19",
+        "code": "200",
+        "endpoint": "/functions/v1/apple-customer-sandbox",
+        "timestamp": "2026-12-18T10:34:20.679000",
+        "version": "2"
+      }
+    ],
+    "interpretation": "Verified recovery was pending with no matching receipt before the first authenticated status check. Three customer POSTs around recording were all status-sized, with no signed customer claim. The prior and new periods share the same original transaction. One new receipt matched all three signed times. Elapsed time includes waiting for a foreground check. No claim of background delivery, live grace coverage or production readiness."
+  }
 }

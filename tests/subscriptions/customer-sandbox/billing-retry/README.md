@@ -2,7 +2,13 @@
 
 Regular SOLAPATH Build 362 uses the designated synthetic account on Staging V2. The earlier [refund check](../../evidence/CUSTOMER-362-REFUND-20261218.json) passed on both server and iPhone. This next check is independent of the refunded period. Keep production, feature enforcement, purchase binding, and grace disabled. No access decision reads the evidence table.
 
-## Live result on December 18
+## Verified automatic recovery on December 18
+
+**PASS for regular Build 362 on Staging V2.** With checkout closed, the existing period ended at 10:33:07 UTC. Apple reported a failed renewal a second later and the server returned Free. After the tester restored renewals, Staging verified the recovery at 10:34:02 UTC. The first authenticated status check recorded a matching receipt at 10:34:19 UTC. The owner confirmed the automatic change from Free to Family with purchases paused. One new receipt was recorded. [Deployment and device evidence](recovery/deployment.json) includes the read-only checks and request metadata.
+
+The switch was restored to ON. This test covered a failed renewal without grace. Live billing grace and production access remain separate.
+
+## Earlier manual Restore check on December 18
 
 Staging recorded a matching retry at 10:00:45 UTC, a recovery notification at 10:03:12 UTC and the recovered transaction at 10:20:58 UTC. The signed period runs from 10:03:07 to 10:33:07 UTC. The membership readback returned recovered_family with checkout paused. Earlier automatic checks and Verify had shown Free. See [device and server evidence](evidence.json) for the distinction between server recovery and hands-free recovery. The [server fallback candidate](recovery/README.md) was not deployed during this observation.
 

@@ -4,7 +4,7 @@ Build 362 received a verified failure and a verified recovery. The device return
 
 ## Deployment on December 18
 
-Staging V2 now runs lifecycle v9 and customer v2. [Deployment checks](deployment.json) record source comparison, permissions and the existing Family period. The previous recovery came from a device receipt on v8 and v1. It does not prove automatic recovery with this change.
+Staging V2 now runs lifecycle v9 and customer v2. [Deployment checks](deployment.json) record source comparison, permissions and the existing Family period. The first recovery came from a device receipt on v8 and v1. A second retry on v9 and v2 passed automatically on the same iPhone. The proof was verified before the user returned to Membership, and the first status check recorded the recovered period.
 
 For a second retry on the already recovered 10:03:07 UTC period, use [the period-specific readback](follow-recovered-period.sql). It excludes the original recovery event from the new notice count and separates ordinary renewals from recovery. Both observation queries are read only. Recheck the purchase period and receipt count before adapting them for another attempt.
 

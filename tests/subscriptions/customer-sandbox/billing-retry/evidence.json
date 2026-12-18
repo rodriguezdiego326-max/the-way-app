@@ -152,7 +152,7 @@
     },
     "deviceRecovery": {
       "confirmed": "PASS. The 04:21 Central iPhone screenshot in response to the Restore check shows Receipt recorded, Test plan Family and purchases paused.",
-      "automatic": "Not established. Reopening, fresh launch and Verify had shown Free. The screenshot followed the manual Restore request. Neither claim metadata nor the screenshot establishes whether Family was visible before Restore.",
+      "automatic": "Unconfirmed for the first test on receiver v8. See the second test on lifecycle v9 in recovery/deployment.json.",
       "checkout": "No repurchase. Both new receipt periods belong to the original series. Test-only access.",
       "next": "Validate automatic recovery in a fresh, separately authorized retry sequence. Keep live grace separate."
     }
@@ -170,5 +170,12 @@
       "failed": 0,
       "scope": "Expiry and automatic recovery with the shipped Build 362 screen and client, synthetic English and Spanish fixtures. These checks overlap the 346-test suite."
     }
+  },
+  "repeatRecovery": {
+    "status": "PASS",
+    "dateUTC": "2026-12-18",
+    "device": "Build 362, Family Monthly switched from Free to Family automatically with checkout still paused.",
+    "evidence": "recovery/deployment.json",
+    "scope": "Staging V2 Apple Sandbox on the existing series, with grace and production enforcement disabled."
   }
 }
