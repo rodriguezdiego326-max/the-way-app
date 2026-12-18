@@ -1,4 +1,5 @@
 // Real password sessions on the one-use Supabase stack created by ask-local-auth.sh.
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {randomBytes,createHmac} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -25,6 +26,7 @@ assert.equal(sql("select count(*) from auth.users"),'0');
 const statements=[];
 await installReleaseFixture(s=>statements.push(s),{localSupabase:true});
 await installAskFixture(s=>statements.push(s));
+statements.push(readFileSync(new URL('./ask-allowance.sql',import.meta.url),'utf8'));
 prepareLogs(s=>statements.push(s));
 sql(['begin;',...statements,rateDDL,`
  alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text;
@@ -32,6 +34,8 @@ sql(['begin;',...statements,rateDDL,`
  revoke all on public.profiles from anon,authenticated,public,service_role;
  grant select(id,ai_processing_consent,ai_processing_consent_version) on public.profiles to service_role;
  update billing_candidate.usage_limits set daily_ask=2 where plan='free';
+ update billing_candidate.usage_limits set daily_ask=7 where plan='personal_plus';
+ update billing_candidate.usage_limits set daily_ask=11 where plan='family';
  notify pgrst,'reload schema';commit;`].join('\n'));
 console.log('PASS local schema installed with real auth.users and auth.sessions');
 await delay(2200);
@@ -152,6 +156,19 @@ const familySource=(await build({entryPoints:['src/lib/customerAppleSubscription
   ctx.onLoad({filter:/.*/,namespace:'local'},a=>({contents:mocks[a.path]}));
  }}]})).outputFiles[0].text;
 const appFor=device=>runInNewContext(familySource+'\nfamilyApp',{activeClient:device.c,setTimeout,clearTimeout});
+// Compare the customer app response with the account's counter through a separate SQL connection.
+async function checkBalance(device,account,plan,limit,remaining){
+ const before=used(account.id);
+ const status=await appFor(device).loadCustomerBillingStatus();
+ assert.equal(status.plan,plan);
+ assert.equal(status.checkoutEnabled,false);
+ assert.equal(status.askAllowance?.limit,limit);
+ assert.equal(status.askAllowance?.remaining,remaining);
+ assert.equal(remaining,Math.max(0,limit-before));
+ assert.equal(used(account.id),before);
+}
+await checkBalance(b,member,'free',2,0);
+await checkBalance(o,owner,'family',11,11);
 const purchaser=appFor(o),adult=appFor(b);
 const own=()=>purchaser.loadFamilySharing(owner.id),shared=()=>adult.loadFamilySharing(member.id);
 const invite=()=>purchaser.manageCustomerFamilySeat({action:'family_invite',familyId:family,recipientId:member.id},owner.id);
@@ -193,13 +210,16 @@ assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_accept',in
 await ask(b,403,'Deep study',true);
 assert.equal(await adult.manageCustomerFamilySeat({action:'family_accept',invitationId:seat},member.id),true);
 assert.equal((await shared()).plan,'free');
+await checkBalance(b,member,'free',7,5);
 assert.equal((await own()).seats[0].state,'accepted');
 await createContent(b,true);
 await visibleContent(o,2);
 await createContent(reviewerDevice,false);
 await visibleContent(reviewerDevice,0);
 await ask(b,200,'',true);
+await checkBalance(b,member,'free',7,4);
 assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_revoke',invitationId:seat},owner.id),true);
+await checkBalance(b,member,'free',2,0);
 await ask(b,403,'estudio profundo',true,'Spanish');
 assert.equal(await invite(),true);
 const nextSeat=(await shared()).seats[0].invitation_id;
@@ -212,12 +232,14 @@ await visibleContent(b,2);
 assert.equal((await own()).seats.length,0);
 assert.equal(await adult.updateFamilyReview(member.id,m2,'request'),false);
 assert.equal(await invite(),false);
+await checkBalance(b,member,'free',2,0);
 await ask(b,403,'estudio profundo',true,'Spanish');
 console.log('PASS actual seat client and Edge, consent withdrawal, cooldown and immediate loss of shared Deep study');
 assert.equal(used(member.id),3);
 assert.equal(used(owner.id),0);
 await ask(o,200,'',true);
 assert.equal(used(owner.id),1);
+await checkBalance(o,owner,'family',11,10);
 console.log('PASS separate Family allowances, invitation, adult acceptance and immediate removal');
 function totp(secret) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -239,6 +261,7 @@ sql(`insert into private.app_admins(profile_id,role) values ('${member.id}','APP
 await ask(b,403,'Deep study',true);
 await createContent(b,false);
 await verifyFactor(b);
+assert.equal((await appFor(b).loadCustomerBillingStatus()).askAllowance,undefined);
 await createContent(b,true);
 await createContent(b,false,crypto.randomUUID());
 async function verifyFactor(device){
@@ -255,6 +278,25 @@ await createContent(b,false);
 await visibleContent(b,3);
 console.log('PASS new profiles and walks require payment, sharing or current owner MFA, with existing household records preserved');
 console.log('PASS owner access requires real second factor and stops on role removal');
+// Synthetic normalized observations on this disposable database only. No StoreKit.
+let lineage=9700;
+for(const product of ['plus.monthly','plus.annual','family.monthly','family.annual']){
+ const account=await createAccount(),device=await signIn(account);
+ const plan=product.startsWith('plus.')?'personal_plus':'family',limit=plan==='family'?11:7;
+ const sku='com.rfgforge.solapath.'+product;
+ lineage++;
+ await checkBalance(device,account,'free',2,2);
+ assert.equal(rpc(`public.billing_bind_purchase('${lineage}','${account.id}','${lineage}',now()-interval '1 second',
+  now()-interval '2 seconds','${sku}',now()+interval '1 day')`),'stored');
+ await checkBalance(device,account,plan,limit,limit);
+ await ask(device,200,'',true);
+ await checkBalance(device,account,plan,limit,limit-1);
+ assert.equal(rpc(`billing_candidate.record_observation('${lineage}','${account.id}','${lineage}',now(),now(),
+  '${sku}',2,now(),false,'Production')`),'stored');
+ await ask(device,403,'Deep study',true);
+ await checkBalance(device,account,'free',2,1);
+ console.log('PASS signed-in app balance and Deep study before and after simulated expiration',product);
+}
 for(const table of ['ai_usage_log','audit_trail']){
  assert.equal(Number(sql('select count(*) from public.'+table)),accepted);
  const records=sql('select to_jsonb(t) from public.'+table+' t');

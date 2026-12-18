@@ -60,6 +60,33 @@ export function checkAskSessions({test,db,id,rpc}){
    await run();
   }finally{await db.exec('rollback')}
  });
+ scenario('the read-only balance follows active sessions, UTC reset and private overrides',async()=>{
+  await db.exec(read('./ask-allowance.sql'));
+  for(const name of ['billing_candidate.session_ask_allowance','public.billing_session_ask_allowance']){
+   for(const caller of ['anon','authenticated','service_role']){
+    const r=await db.query("select has_function_privilege($1::name,$2::text,'execute') ok",[caller,name+'(uuid,uuid,boolean)']);
+    assert.equal(r.rows[0].ok,caller==='service_role');
+   }
+  }
+  const balance=async(session=sid,aal2=false)=>(await rpc('select public.billing_session_ask_allowance($1,$2,$3) p',[user,session,aal2]))[0].p;
+  await db.exec("update billing_candidate.usage_limits set daily_ask=3 where plan='free'");
+  assert.equal(await balance(otherSid),null);
+  assert.equal((await balance()).remaining,3);
+  assert.equal(await used(),0);
+  assert.equal(await reserve(false,false),'allowed');
+  assert.equal((await balance()).remaining,2);
+  await db.query("update billing_candidate.daily_usage set day_utc=day_utc-1 where account_id=$1",[user]);
+  assert.equal((await balance()).remaining,3);
+  await role();
+  assert.equal(await balance(sid,true),null);
+  assert.equal((await balance()).remaining,3);
+  await db.query("insert into private.complimentary_access(profile_id,scope,note) values ($1,'full','fixture')",[user]);
+  assert.equal(await balance(),null);
+  await db.query("update private.complimentary_access set active=false where profile_id=$1",[user]);
+  await db.query("update auth.sessions set not_after=now()-interval '1 minute' where id=$1",[sid]);
+  assert.equal(await balance(),null);
+  assert.equal(await used(),1);
+ });
  scenario('Ask release allows only session-bound service requests and closes both legacy flag paths',async()=>{
   for(const caller of ['authenticated','anon','service_role']){
    for(const fn of ['billing_candidate.reserve_ask','public.billing_reserve_ask']){

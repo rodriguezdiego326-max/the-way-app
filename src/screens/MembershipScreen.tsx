@@ -43,6 +43,24 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [receiptProblem, setReceiptProblem] = useState(false);
   const unavailable = !billing.enabled && billing.unavailable === true && !stagingFamilyCheckoutEnabled;
   const dailyAsk = billing.enabled && billing.checkoutEnabled && !stagingFamilyCheckoutEnabled ? billing.dailyAsk : undefined;
+  const balance = billing.enabled && !stagingFamilyCheckoutEnabled ? billing.askAllowance : undefined;
+  // Do not keep a previous day's balance on screen during checkout or suspension.
+  useEffect(() => {
+    if (!balance) return;
+    const clear = () => setBilling(last => {
+      if (!last.enabled || last.askAllowance !== balance) return last;
+      return { ...last, askAllowance: undefined };
+    });
+    const expire = () => {
+      if (document.visibilityState !== 'visible' || balance.day !== new Date().toISOString().slice(0, 10)) clear();
+    };
+    const timer = window.setTimeout(clear, Math.max(0, Date.parse(balance.day + 'T00:00:00Z') + 86400000 - Date.now()));
+    document.addEventListener('visibilitychange', expire);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', expire);
+    };
+  }, [balance]);
   const checkoutPaused = billing.enabled && !dailyAsk;
   const askLimit = (n: number) => text(
     n === 1 ? '1 Ask SOLAPATH request per day' : `${n} Ask SOLAPATH requests per day`,
@@ -350,7 +368,12 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         <p className="text-xs text-ivory-500">{text('Church grants cover the church’s plan, not members’ personal subscriptions.', 'Las concesiones para iglesias cubren el plan de la iglesia, no las suscripciones personales de sus miembros.')}</p>
       </section>
       <h2 className="font-serif text-2xl text-ivory-100">{billing.enabled || unavailable ? text('Membership plans', 'Planes de membresía') : text('Upcoming plans', 'Próximos planes')}</h2>
-      {dailyAsk && <p className="text-sm text-ivory-300">{text(
+      {balance && balance.day === new Date().toISOString().slice(0, 10) &&
+        <p className="text-sm text-ivory-100">{text(
+          `Ask and reflections today · ${balance.remaining} of ${balance.limit} requests left`,
+          `Consultas y reflexiones de hoy · Quedan ${balance.remaining} de ${balance.limit} solicitudes`
+        )}</p>}
+      {(dailyAsk || balance) && <p className="text-sm text-ivory-300">{text(
         'Ask and AI responses to your daily reflections share one limit. It resets at 00:00 UTC. Each accepted request counts against your account, even if no answer arrives. Switching plans keeps today’s count.',
         'Las consultas y las respuestas de IA a tus reflexiones diarias comparten un límite. Se restablece a las 00:00 UTC. Cada consulta aceptada se descuenta de tu límite por cuenta, incluso sin respuesta. Si cambias de plan, se conserva el recuento de hoy.'
       )}</p>}

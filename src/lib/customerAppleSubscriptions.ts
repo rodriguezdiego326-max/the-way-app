@@ -17,7 +17,14 @@ function validLimits(value: unknown): value is DailyAskLimits {
   const { free, personal_plus, family } = value as DailyAskLimits;
   return [free, personal_plus, family].every(n => Number.isInteger(n) && n >= 1 && n <= 10000);
 }
-export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; dailyAsk?: DailyAskLimits; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
+type AskAllowance = Readonly<{ day: string; remaining: number; limit: number }>;
+function currentAllowance(value: unknown): AskAllowance | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const { day, remaining, limit } = value as AskAllowance;
+  if (day === new Date().toISOString().slice(0, 10) && Number.isInteger(limit) && limit > 0 && limit <= 10000 &&
+      Number.isInteger(remaining) && remaining >= 0 && remaining <= limit) return { day, remaining, limit };
+}
+export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; dailyAsk?: DailyAskLimits; askAllowance?: AskAllowance; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
 type Result = { status: 'purchased' | 'cancelled' | 'pending' | 'interrupted'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
@@ -172,6 +179,8 @@ async function readBillingStatus(inspectQueue: boolean, current?: () => boolean)
     await sameAccount(s.user.id);
     const dailyAsk = data.checkoutEnabled && validLimits(data.dailyAsk) ? data.dailyAsk : undefined;
     const status: CustomerBillingStatus = { enabled: true, checkoutEnabled: !!dailyAsk, plan: data.plan, ...local, ...(dailyAsk ? { dailyAsk } : {}) };
+    const allowance = currentAllowance(data.askAllowance);
+    if (allowance) status.askAllowance = allowance;
     if (inspectQueue && status.checkoutEnabled && !status.review && !status.reviewUnavailable) {
       try {
         if ((await readUnfinished(s.user.id)).length) status.receiptCheck = 'unfinished';

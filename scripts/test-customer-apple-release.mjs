@@ -964,3 +964,16 @@ test('terms must still match after the unfinished transaction check',async()=>{
  assert.equal(count(f,'purchase'),0);assert.equal(f.storage.size,0);
  assert.deepEqual((await m.loadCustomerBillingStatus()).dailyAsk,f.dailyAsk);
 });
+
+test('the app shows a current, bounded account balance even during a purchase pause',async()=>{
+ const {module:m,f}=await harness({...live});
+ const day=new Date().toISOString().slice(0,10),value={day,remaining:0,limit:17};
+ for(const askAllowance of [value,{...value,remaining:18},{...value,day:'2000-01-01'},
+   {...value,limit:0},{...value,remaining:-1},{...value,remaining:1.5},{...value,limit:10001},null]){
+  f.statusOverride={data:{status:'available',plan:'personal_plus',checkoutEnabled:false,askAllowance}};
+  const result=await m.loadCustomerBillingStatus();
+  assert.equal(result.checkoutEnabled,false);
+  assert.equal(result.plan,'personal_plus');
+  assert.deepEqual(result.askAllowance,askAllowance===value?value:undefined);
+ }
+});

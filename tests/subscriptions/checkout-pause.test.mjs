@@ -21,7 +21,7 @@ test('assembled release host pauses only new checkout and preserves every releas
     SOLAPATH_BILLING_EXPECTED_PROJECT_URL:project
   };
   let gate=true, handler, current=true, endDuring='';
-  const calls=[];
+  const calls=[],day=new Date().toISOString().slice(0,10);
   const dailyAsk={free:3,personal_plus:17,family:29};
   globalThis.__pauseHost={
     deno:{env:{get:key=>env[key]},serve:fn=>{handler=fn;}},
@@ -32,6 +32,8 @@ test('assembled release host pauses only new checkout and preserves every releas
         if(name===endDuring)current=false;
         if(name==='billing_check_active_session')return {data:current&&args.p_account===account&&args.p_session===session};
         if(name==='billing_checkout_ask_limits')return {data:dailyAsk};
+        if(name==='billing_session_ask_allowance'&&args.p_account===account&&args.p_session===session&&args.p_aal2===false)
+          return {data:{plan:'family',tier:'family',day,remaining:6,caps:dailyAsk}};
         if(name==='billing_release_enabled')return {data:gate};
         if(name==='billing_resolve_purchaser'&&args.p_account===account)return {data:'family'};
         if(name==='billing_list_family_seats'&&args.p_actor===account)return {data:[]};
@@ -74,6 +76,13 @@ test('assembled release host pauses only new checkout and preserves every releas
     assert.deepEqual(await request(),paused);
     assert.deepEqual(await request('family_list'),{status:'ok',result:[]});
   }
+  assert.ok(!calls.includes('billing_session_ask_allowance'));
+  env.SOLAPATH_ASK_ALLOWANCE_ENABLED='true';
+  assert.deepEqual(await request(),{...paused,askAllowance:{day,remaining:6,limit:29}});
+  env.SOLAPATH_APPROVED_ASK_LIMITS='v1:4:17:29';
+  assert.deepEqual(await request(),paused);
+  env.SOLAPATH_APPROVED_ASK_LIMITS='v1:3:17:29';
+  delete env.SOLAPATH_ASK_ALLOWANCE_ENABLED;
   env.SOLAPATH_NEW_PURCHASES_ENABLED='true';
   for(const key of ['SOLAPATH_BILLING_RELEASE_APPROVED','SOLAPATH_PRODUCTION_BILLING_ENABLED','SOLAPATH_BILLING_EXPECTED_PROJECT_URL']){
     const prior=env[key];delete env[key];
@@ -92,5 +101,5 @@ test('assembled release host pauses only new checkout and preserves every releas
     assert.deepEqual(await response.json(),{status:'unauthorized'});
   }
   assert.ok(calls.every(n=>['billing_check_active_session','billing_release_enabled',
-    'billing_checkout_ask_limits','billing_resolve_purchaser','billing_list_family_seats'].includes(n)));
+    'billing_checkout_ask_limits','billing_resolve_purchaser','billing_list_family_seats','billing_session_ask_allowance'].includes(n)));
 });

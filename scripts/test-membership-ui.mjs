@@ -116,12 +116,15 @@ for(const [language,paused,restore,yearly] of [
  ['en','New purchases paused','Restore purchases','Yearly'],
  ['es','Compras nuevas en pausa','Restaurar compras','Anual'],
 ]) test('checkout pause keeps the verified plan and Restore visible in '+language,async()=>{
- fixture.language=language;fixture.billing={enabled:true,checkoutEnabled:false,plan:'family'};
+ fixture.language=language;fixture.billing={enabled:true,checkoutEnabled:false,plan:'family',
+  askAllowance:{day:new Date().toISOString().slice(0,10),remaining:0,limit:29}};
  fixture.access={owner:false,subscription:false,translation:false};fixture.error=false;
  const root=createRoot(host), buys=fixture.purchases.length, restores=fixture.restores;
  await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));
  try {
   assert.match(host.textContent,language==='en'?/Verified paid plan: Family/:/Plan de pago verificado: Familia/);
+  assert.match(host.textContent,language==='en'?/0 of 29 requests left/:/Quedan 0 de 29 solicitudes/);
+  assert.match(host.textContent,/00:00 UTC/);
   for(const yearlyMode of [false,true]){
    if(yearlyMode)await act(async()=>button(yearly).click());
    const actions=[...host.querySelectorAll('button')].filter(b=>b.textContent===paused);

@@ -19,14 +19,25 @@ Deno.serve(makeAuthenticatedSubscriptionHandler({
   const client=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error}=await client.auth.getUser(token);
   if(error||!data.user||!uuid(data.user.id))return null;
-  // Only inspect the session ID after Auth has verified the bearer token.
-  let sid:unknown;
-  try{sid=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString('utf8')).session_id;}catch{return null;}
+  // Only inspect session and assurance after Auth has verified the bearer token.
+  let sid:unknown,aal2=false;
+  try{
+   const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString('utf8'));
+   sid=claims.session_id;
+   aal2=claims.aal==='aal2';
+  }catch{return null;}
   if(!uuid(sid))return null;
-  return {account:data.user.id,session:sid};
+  return {account:data.user.id,session:sid,aal2};
  },
  sessionActive:async (account,session)=>await rpc('billing_check_active_session',{p_account:account,p_session:session})===true,
  enabled:()=>releaseEnabled({billingEnabled:Deno.env.get('SOLAPATH_PRODUCTION_BILLING_ENABLED'),releaseApproved:Deno.env.get('SOLAPATH_BILLING_RELEASE_APPROVED'),projectUrl:url,expectedProjectUrl:Deno.env.get('SOLAPATH_BILLING_EXPECTED_PROJECT_URL')},()=>rpc('billing_release_enabled')),
+ askAllowance:async(account,session,aal2)=>{
+  const approved=Deno.env.get('SOLAPATH_APPROVED_ASK_LIMITS');
+  if(!approved||Deno.env.get('SOLAPATH_ASK_ALLOWANCE_ENABLED')!=='true')return null;
+  const row=await rpc('billing_session_ask_allowance',{p_account:account,p_session:session,p_aal2:aal2});
+  const caps=row?.caps;
+  return caps&&approved==='v1:'+caps.free+':'+caps.personal_plus+':'+caps.family?row:null;
+ },
  checkoutLimits:async()=>{
   // Changing a provisional seed must never change an offer automatically.
   const approved=Deno.env.get('SOLAPATH_APPROVED_ASK_LIMITS');

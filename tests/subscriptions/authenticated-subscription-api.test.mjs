@@ -214,3 +214,26 @@ test('a completed invitation cannot expose its identifier to a signed-out sessio
  const response=await f.handler(request({action:'family_invite',familyId:uid,recipientId:other}));
  assert.equal(sent,1);assert.equal(response.status,401);assert.deepEqual(await response.json(),{status:'unauthorized'});
 });
+
+test('a private balance cannot authorize checkout, leak a privileged tier or outlive the session',async()=>{
+ const {deps}=fixture(),day=iso(now).slice(0,10),body={action:'status',termsVersion:1};
+ const balance={plan:'free',tier:'personal_plus',day,caps:dailyAsk,remaining:5,account:other};
+ let count=0,active=true;
+ Object.assign(deps,{enabled:async()=>true,checkoutEnabled:()=>false,sessionActive:async()=>active,resolve:async()=>'free',
+  askAllowance:async(...args)=>{assert.deepEqual(args,[uid,sid,false]);count++;return balance}});
+ const handler=make(deps),read=async()=>await (await handler(request(body))).json();
+ assert.equal((await handler(request({...body,account:other}))).status,400);
+ await handler(request({action:'status'}));
+ assert.equal(count,0);
+ const paused={status:'available',checkoutEnabled:false,plan:'free'};
+ assert.deepEqual(await read(),{...paused,askAllowance:{day,remaining:5,limit:17}});
+ for(const patch of [{tier:'owner'},{tier:'family'},{day:'2000-01-01'},{remaining:-1},{remaining:18},{plan:'family'},{caps:null}]){
+  deps.askAllowance=async()=>({...balance,...patch});
+  assert.deepEqual(await read(),paused);
+ }
+ deps.askAllowance=async()=>{throw Error('unavailable')};
+ deps.checkoutEnabled=()=>true;
+ assert.deepEqual(await read(),{...paused,checkoutEnabled:true,dailyAsk});
+ deps.askAllowance=async()=>{active=false;return balance};
+ assert.equal((await handler(request(body))).status,401);
+});

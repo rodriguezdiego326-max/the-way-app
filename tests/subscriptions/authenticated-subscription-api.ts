@@ -11,11 +11,12 @@ type FamilyAction={action:'family_list'}|{action:'family_invite';familyId:string
 type Deps={
  family?:(account:string,action:FamilyAction)=>Promise<unknown>;
  enabled:()=>Promise<boolean>;
+ askAllowance?:(account:string,session:string,aal2:boolean)=>Promise<unknown>;
  checkoutLimits?:()=>Promise<unknown>;
  // This switch controls starting a new Apple sheet only. Signed receipts,
  // restores and in-flight confirmations must still be verified during a pause.
  checkoutEnabled?:()=>boolean;
- authenticate:(bearer:string)=>Promise<{account:string;session:string}|null>;
+ authenticate:(bearer:string)=>Promise<{account:string;session:string;aal2?:boolean}|null>;
  sessionActive:(account:string,session:string)=>Promise<boolean>;
  apple:()=>Apple;
  write:(o:Observation)=>Promise<'stored'|'already_stored'|'ownership_conflict'|'rejected'|'stale'|'snapshot_conflict'>;
@@ -36,6 +37,12 @@ async function readLimits(read:()=>Promise<unknown>){
    timer=setTimeout(()=>resolve(null),1500);
   })]);
  }finally{clearTimeout(timer)}
+}
+function publicLimits(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3)return;
+ const {free,personal_plus,family}=value as Record<string,number>;
+ if([free,personal_plus,family].every(n=>Number.isInteger(n)&&n>=1&&n<=10000))
+  return {free,personal_plus,family};
 }
 export function makeAuthenticatedSubscriptionHandler(deps:Deps){
  return async(req:Request):Promise<Response>=>{
@@ -67,20 +74,28 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
     if(!enabled)return json({status:'disabled',checkoutEnabled:false});
     const plan=await deps.resolve(account);
     // Older clients can still resolve access and recover paid receipts.
-    let dailyAsk;
-    try{
-     if(b.termsVersion===1&&deps.checkoutEnabled?.()===true&&deps.checkoutLimits){
-      const caps=await readLimits(deps.checkoutLimits);
-      if(caps&&typeof caps==='object'&&!Array.isArray(caps)&&Object.keys(caps).length===3){
-       const {free,personal_plus,family}=caps as Record<string,number>;
-       if([free,personal_plus,family].every(n=>Number.isInteger(n)&&n>=1&&n<=10000))
-        dailyAsk={free,personal_plus,family};
-      }
-     }
-    }catch{ /* Missing terms pause only new purchases. */ }
+    // Independent, bounded reads. A missing balance cannot change checkout or Restore.
+    const versioned=b.termsVersion===1;
+    const [terms,balance]=await Promise.all([
+     versioned&&deps.checkoutLimits?readLimits(async()=>deps.checkoutEnabled?.()===true?deps.checkoutLimits!():null).catch(()=>null):null,
+     versioned&&deps.askAllowance?readLimits(()=>deps.askAllowance!(account,session,identity.aal2===true)).catch(()=>null):null
+    ]);
     if(!await current())return unauthorized();
-    if(!['free','personal_plus','family'].includes(plan??''))return json({status:'unavailable'},503);
-    return json({status:'available',checkoutEnabled:!!dailyAsk,plan,dailyAsk});
+    if(!plan||!['free','personal_plus','family'].includes(plan))return json({status:'unavailable'},503);
+    const dailyAsk=publicLimits(terms);
+    let askAllowance;
+    if(balance&&typeof balance==='object'){
+     const row=balance as Record<string,unknown>;
+     const caps=publicLimits(row.caps);
+     const tier=row.tier===plan?plan:plan==='free'&&row.tier==='personal_plus'?'personal_plus':null;
+     const {day,remaining}=row;
+     if(row.plan===plan&&caps&&tier&&(!dailyAsk||JSON.stringify(caps)===JSON.stringify(dailyAsk))&&
+        day===new Date((deps.now??Date.now)()).toISOString().slice(0,10)&&
+        typeof remaining==='number'&&Number.isInteger(remaining)&&remaining>=0&&remaining<=caps[tier]){
+      askAllowance={day,remaining,limit:caps[tier]};
+     }
+    }
+    return json({status:'available',checkoutEnabled:!!dailyAsk,plan,dailyAsk,askAllowance});
    }catch{return json({status:'unavailable'},503)}
   }
   if(typeof b.action==='string'&&b.action.startsWith('family_')){

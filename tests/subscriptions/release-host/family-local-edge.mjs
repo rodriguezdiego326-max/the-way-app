@@ -25,5 +25,6 @@ assert.match(source,/billing_check_active_session/);
 process.stdout.write(String.raw`
 const localRoot=Deno.env.get('SUPABASE_URL');
 if(!/^http:\/\/(?:kong|supabase_kong_asklocal[0-9]+):8000$/.test(localRoot))throw Error('local stack required');
-const localEnv=key=>['SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY'].includes(key)?Deno.env.get(key):undefined;
+const localEnv=key=>['SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY'].includes(key)?Deno.env.get(key):
+ ({SOLAPATH_ASK_ALLOWANCE_ENABLED:'true',SOLAPATH_APPROVED_ASK_LIMITS:'v1:2:7:11'})[key];
 `+source);
