@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 // Offline only. Isolate each rehearsal in a transaction, including its DDL.
 import assert from 'node:assert/strict';
 import {assemble} from './staging-ledger-assembly.mjs';
@@ -50,6 +51,18 @@ export function checkStagingLedger({test,db,ledgerPreflight,id}){
    assert.equal(before.filter(r=>r.result==='missing').length,4);
    await run({up,down,before});
   }finally{await db.exec('rollback')}
+ });
+
+ test('Staging ledger read-only timing check verifies state and schedule for all ten examples',async()=>{
+  const sql=readFileSync(new URL('./ledger-timing.sql',import.meta.url),'utf8');
+  const statements=sqlStatements(sql);
+  assert.equal(statements.length,3);
+  assert.match(statements[0].text,/^begin read only;/i);
+  assert.match(statements[2].text,/^rollback;/i);
+  const [,result]=await db.exec(sql);
+  assert.equal(result.rows.length,10);
+  assert.equal(new Set(result.rows.map(r=>r.label)).size,10);
+  assert.deepEqual(result.rows.filter(r=>r.state_ok!==true||r.schedule_ok!==true),[]);
  });
 
  trial('forward, rollback and reapply preserve every table and verify both fingerprints',async({up,down,before})=>{

@@ -19,6 +19,10 @@ with owner as (
 ), matched as (
  select s.*,r.recorded_at,r.invalidated,r.transaction_id is not null as paired,
   r.recorded_at>=r.expires_at as late,
+  -- Staging V2 migration 20261218102348 installed recovery proof storage.
+  -- Use server receipt time. A backdated Apple signature cannot move a new notice into history.
+  s.received_at<timestamptz '2026-12-18 10:23:48+00' as before_tracking,
+  s.notification_type='DID_RENEW' and s.phase='recovery' as recovery_notice,
   r.purchased_at=s.purchased_at and r.signed_at=s.signed_at and r.expires_at=s.expires_at
    and exists(select from history prev join signals failed
      on failed.original_transaction_id=prev.original_id and failed.transaction_id=prev.transaction_id
@@ -48,8 +52,16 @@ with owner as (
     as refunded_without_invalidation,
   count(*) filter(where paired and notification_type='REFUND' and invalidated) as refunds_invalidated,
   count(*) filter(where paired and notification_type='DID_FAIL_TO_RENEW' and phase='retry') as retries,
-  count(*) filter(where paired and notification_type='DID_RENEW' and phase='recovery') as recoveries,
-  count(*) filter(where successor and phase='recovery') as proof_matches,
+  count(*) filter(where paired and recovery_notice) as recoveries,
+  count(*) filter(where recovery_notice and successor) as proof_matches,
+  count(*) filter(where recovery_notice and paired and prior_transaction is null
+    and before_tracking) as recoveries_before_tracking,
+  count(*) filter(where recovery_notice and not paired and prior_transaction is not null)
+    as recovery_proofs_pending,
+  count(*) filter(where recovery_notice and prior_transaction is null and before_tracking is not true)
+    as recovery_proofs_missing,
+  count(*) filter(where prior_transaction is not null and
+    (recovery_notice is not true or (paired and successor is not true))) as recovery_proofs_inconsistent,
   count(*) filter(where paired and phase='grace') as grace_notices,
   count(*) filter(where paired and phase='grace' and deadline is not null) as grace_deadlines,
   count(*) filter(where paired and notification_type='GRACE_PERIOD_EXPIRED') as grace_expirations,
@@ -77,6 +89,7 @@ select *,case
  when receipts=0 then 'no_matching_receipts'
  when series<>1 or ambiguous_periods>0 or unexpired_receipts>1 then 'review_history'
  when grace_notices<>grace_deadlines then 'review_grace_proof'
+ when recovery_proofs_missing>0 or recovery_proofs_inconsistent>0 then 'review_recovery_proof'
  when notices_awaiting_receipt>0 then 'awaiting_receipt'
  when receipts<>uniquely_matched_receipts then 'missing_notice'
  else 'paired_history' end as pairing

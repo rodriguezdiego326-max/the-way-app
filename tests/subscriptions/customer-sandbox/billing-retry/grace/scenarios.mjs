@@ -251,14 +251,54 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await grace();await send();
     const pending=await history();
     assert.equal(pending.pairing,'awaiting_receipt');
+    assert.equal(pending.recovery_proofs_pending,1);
+    assert.equal(pending.recovery_proofs_missing,0);
     assert.equal(pending.grace_notices,1);assert.equal(pending.grace_deadlines,1);
     assert.equal(pending.proof_matches,0);assert.equal(await receipts(),1);
     await status();
     const paired=await history();
     assert.equal(paired.pairing,'paired_history');assert.equal(paired.proof_matches,1);
+    assert.equal(paired.recovery_proofs_pending,0);
+    assert.equal(paired.recovery_proofs_inconsistent,0);
     assert.equal(paired.uniquely_matched_receipts,2);assert.equal(paired.recoveries,1);
     assert.equal(paired.unexpired_receipts,1);assert.equal(paired.regular_renewals,0);
     assert.equal(JSON.stringify(paired).includes(owner),false);
+  });
+  async function pairedRecovery(){
+    await event('SUBSCRIBED','12');await grace();await send();await status();
+    assert.equal((await history()).proof_matches,1);
+  }
+  test('history shows pre-tracking recovery separately and flags a new missing proof at cutover',async()=>{
+    await pairedRecovery();
+    await db.exec("delete from billing_candidate.sandbox_recovery_proofs");
+    await db.exec("update billing_candidate.notification_inbox set received_at='2026-12-18 10:23:47.999999+00' where notification_type='DID_RENEW'");
+    const old=await history();
+    assert.equal(old.pairing,'paired_history');assert.equal(old.recoveries_before_tracking,1);
+    assert.equal(old.proof_matches,0);assert.equal(old.recovery_proofs_missing,0);
+    await db.exec("update billing_candidate.notification_inbox set received_at='2026-12-18 10:23:48+00' where notification_type='DID_RENEW'");
+    const changed=await history();
+    assert.equal(changed.pairing,'review_recovery_proof');
+    assert.equal(changed.recoveries_before_tracking,0);assert.equal(changed.recovery_proofs_missing,1);
+    assert.equal(changed.receipts,2);assert.equal(changed.uniquely_matched_receipts,2);
+    assert.equal(await receipts(),2);
+  });
+  test('history never counts a conflicting recovery timestamp as historical or verified',async()=>{
+    await pairedRecovery();
+    await db.exec("update billing_candidate.sandbox_recovery_proofs set signed_at=signed_at+interval '1 second'");
+    const result=await history();
+    assert.equal(result.pairing,'review_recovery_proof');assert.equal(result.proof_matches,0);
+    assert.equal(result.recovery_proofs_inconsistent,1);assert.equal(result.recoveries_before_tracking,0);
+    assert.equal(result.recovery_proofs_missing,0);
+    assert.equal(JSON.stringify(result).includes(owner),false);
+  });
+  test('history requires earlier failure evidence and prioritizes isolation over recovery warnings',async()=>{
+    await pairedRecovery();
+    await db.exec("update billing_candidate.notification_inbox set received_at=now()+interval '1 minute' where notification_type='DID_FAIL_TO_RENEW'");
+    const result=await history();
+    assert.equal(result.pairing,'review_recovery_proof');
+    assert.equal(result.recovery_proofs_inconsistent,1);assert.equal(result.proof_matches,0);
+    await db.exec('update billing_candidate.grace_config set enabled=true');
+    assert.equal((await history()).pairing,'stop_controls_or_scope');
   });
   test('history reports missing notices, unmatched grace and unsafe controls separately',async()=>{
     assert.equal((await history()).pairing,'missing_notice');
