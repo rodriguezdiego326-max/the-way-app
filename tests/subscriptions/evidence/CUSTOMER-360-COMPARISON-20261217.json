@@ -74,6 +74,31 @@
     "checkout": false,
     "receiptCount": 1,
     "renewalReceiptMatched": false,
-    "queuedEventCount": 2
+    "queuedEventCount": 2,
+    "recovery": {
+      "recordedUtc": "2026-12-18T01:33:23.400893Z",
+      "http": 200,
+      "newPeriodUtc": "2026-12-18T01:29:51Z",
+      "expiresUtc": "2026-12-18T01:59:51Z",
+      "sameProduct": true,
+      "sameAccount": true,
+      "matchedRenewal": true,
+      "seriesReceiptCount": 2,
+      "unmatchedRenewalEvents": 0,
+      "screenCentral": "2026-12-17 19:33",
+      "devicePlan": "family",
+      "serverPlan": "family",
+      "receiptRecordedBanner": true,
+      "checkout": false,
+      "scope": "Result supplied in response to the Restore request. The same receipt submission is used by Verify receipts. The initiating button is not identified by the server or screenshot."
+    }
+  },
+  "restart": {
+    "testerReportedColdStart": true,
+    "lastSignInUtc": "2026-12-18T01:36:14.629519Z",
+    "screenCentral": "2026-12-17 19:36",
+    "devicePlan": "family",
+    "checkout": false,
+    "receipts": 2
   }
 }

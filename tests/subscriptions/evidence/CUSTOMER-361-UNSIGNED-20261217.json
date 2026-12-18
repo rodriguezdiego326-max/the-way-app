@@ -1,0 +1,25 @@
+{
+  "build": 361,
+  "version": "0.3.1",
+  "qualificationCommit": "3b6734d2b4f31b4c82e7543a0c27ceb6a297b690",
+  "deliverySource": "819db70abc69caf6b0e3a4159e92488773294cd6",
+  "deliveryBranch": "codex/customer-361-owner-upload",
+  "offlineRun": 50203092048,
+  "offlineTestsPassed": 149,
+  "typechecksPassed": true,
+  "deliveryTestsRun": 50203296164,
+  "deliveryTestsPassed": 65,
+  "controllerChecksLocal": 6,
+  "productionCheckout": false,
+  "allowedTestProduct": "com.rfgforge.solapath.family.monthly",
+  "appleUploadsAtQualification": 0,
+  "physicalQualified": false,
+  "status": "UNSIGNED_QUALIFIED",
+  "unsignedRun": 50203183565,
+  "unsignedXcode": "26.3",
+  "sdk": "26.2",
+  "simulatorSignIn": [
+    "en",
+    "es"
+  ]
+}
