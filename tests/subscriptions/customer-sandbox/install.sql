@@ -95,7 +95,11 @@ begin
       and ((i.transaction_id=latest.transaction_id and i.notification_type in
         ('REFUND','REVOKE','EXPIRED','DID_FAIL_TO_RENEW','GRACE_PERIOD_EXPIRED'))
         or (i.transaction_id is distinct from latest.transaction_id and i.signed_at>=latest.purchased_at
-          and i.notification_type in ('SUBSCRIBED','DID_RENEW','EXPIRED','REVOKE'))))
+          -- An early Sandbox renewal notice is not an effective period start.
+          -- Never extend the verified period or give credit for a missing receipt.
+          and (i.notification_type in ('SUBSCRIBED','EXPIRED','REVOKE')
+            or (i.notification_type='DID_RENEW'
+              and latest.product_id<>'com.rfgforge.solapath.family.monthly')))))
   then
     plan:=case when latest.product_id like 'com.rfgforge.solapath.family.%' then 'family' else 'personal_plus' end;
     valid_until:=latest.expires_at;
