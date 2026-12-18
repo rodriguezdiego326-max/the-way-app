@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/customerSandboxSession';
-import { sandboxRenewalStatus, watchSandboxTransactions, sandboxStatus, sandboxAction, sandboxProducts, sandboxStepNotice, type SandboxStatus } from '../lib/customerSandbox';
+import { canRequestFamilyRefund, requestFamilyRefund, sandboxRenewalStatus, watchSandboxTransactions, sandboxStatus, sandboxAction, sandboxProducts, sandboxStepNotice, type SandboxStatus } from '../lib/customerSandbox';
 import type { AppleProduct } from '../lib/appleSubscriptions';
 
 export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;es:boolean}) {
@@ -42,6 +42,21 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
     const timer=setTimeout(checkRenewal,delay);
     return ()=>clearTimeout(timer);
   },[status,checkRenewal]);
+  async function refund(){
+    if(manual.current || busy || loading || !canRequestFamilyRefund(status))return;
+    manual.current=true;
+    setBusy(true);setNotice('');
+    try{
+      const result=await requestFamilyRefund(status);
+      setNotice(result==='submitted'?
+        t('Sandbox refund requested. Awaiting confirmation from Apple.',
+          'Reembolso de prueba solicitado. Esperando la confirmación de Apple.'):
+        t('Refund request canceled.','Solicitud de reembolso cancelada.'));
+    }catch{
+      setNotice(t('Refund request unconfirmed. Reload status before continuing.',
+        'No se pudo confirmar la solicitud. Actualiza el estado antes de continuar.'));
+    }finally{manual.current=false;setBusy(false);reload({check:false});}
+  }
   async function run(action:'restore'|'refresh'|'buy',id?:string){
     manual.current=true;
     setBusy(true);setNotice('');
@@ -75,6 +90,8 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
       {status&&<>
         <button className="btn-secondary" disabled={busy} onClick={()=>void run('refresh')}>{t('Verify receipts','Verificar recibos')}</button>
         <button className="btn-secondary" disabled={busy} onClick={()=>void run('restore')}>{t('Restore Sandbox purchases','Restaurar compras de prueba')}</button>
+        {canRequestFamilyRefund(status)&&<button className="btn-secondary" disabled={busy||loading}
+          onClick={()=>void refund()}>{t('Request Sandbox refund','Solicitar reembolso de prueba')}</button>}
       </>}
     </section>
     {status&&products.map(p=><button className="btn-secondary w-full" key={p.id} disabled={busy||!status.checkoutEnabled}

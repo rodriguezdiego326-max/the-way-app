@@ -13,7 +13,7 @@ const run=async sql=>db.exec(sql);
 const rows=async (sql,values=[])=>(await db.query(sql,values)).rows;
 async function compile(path,mode='customer-sandbox',host=url,familyTest=false){
   const built=await build({entryPoints:[path],bundle:true,platform:'node',target:'es2022',format:'esm',write:false,
-    define:{'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':JSON.stringify(familyTest?'361':''),
+    define:{'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':JSON.stringify(familyTest?'362':''),
       'import.meta.env.MODE':JSON.stringify(mode),'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(host),
       'import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"','fetch':'globalThis.mockTransport'},
     plugins:[{name:'local',setup(b){
@@ -97,7 +97,7 @@ before(async()=>{
       return {proofs:fx.proofs??[proof]};
     },
     transactions:async input=>{
-      assert.deepEqual(input,{accountToken:owner});
+      assert.deepEqual(input,fx.refund?{accountToken:owner,refundOnly:true}:{accountToken:owner});
       flow.push('refresh');
       if(fx.readError)throw fx.readError;
       if(fx.switchAtRead)globalThis.activeOwner=other;
@@ -433,7 +433,7 @@ test('Sandbox catalog suppresses conflicting prices, wrong bundles and blank pri
   assert.deepEqual(flow,[]);
 });
 
-test('361 Family Monthly requires an explicit native gate and never retries app refresh',async()=>{
+test('362 Family Monthly requires an explicit native gate and never retries app refresh',async()=>{
   fx={familyGate:true,checkError:{code:'apple_sandbox_refresh_system:SKInternalErrorDomain:14'},
     catalog:[{id:product,price:'$9.99'},{id:bundle+'.family.annual',price:'$89.99'}]};
   assert.deepEqual(await familyClient.sandboxProducts(),[fx.catalog[0]]);
@@ -455,7 +455,7 @@ test('361 Family Monthly requires an explicit native gate and never retries app 
   assert.equal(await count(),1);
   assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'family');
 });
-test('361 fails closed on a pause or account change between the gate and the sheet',async()=>{
+test('362 fails closed on a pause or account change between the gate and the sheet',async()=>{
   await resume();fx={familyGate:true,switchAtGate:true};
   await assert.rejects(familyClient.sandboxAction('buy',product),/sandbox_account_required/);
   assert.deepEqual(flow,['status','family-gate']);
@@ -464,7 +464,7 @@ test('361 fails closed on a pause or account change between the gate and the she
   assert.deepEqual(flow,['status','family-gate','status']);
   assert.equal(await count(),0);
 });
-test('361 never finishes cancellation, pending, an invalid proof or a mismatched acknowledgement',async()=>{
+test('362 never finishes cancellation, pending, an invalid proof or a mismatched acknowledgement',async()=>{
   await resume();
   for(const purchase of ['pending','cancelled']){
     fx={familyGate:true,purchase};
@@ -484,9 +484,9 @@ test('361 never finishes cancellation, pending, an invalid proof or a mismatched
   assert.equal(await count(),1);
   assert.equal(flow.filter(x=>x==='finish').length,1);
 });
-test('361 native purchase is isolated, restricted to one SKU and retains signed transaction checks',()=>{
+test('362 native purchase is isolated, restricted to one SKU and retains signed transaction checks',()=>{
   const src=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
-  for(const fragment of ['self.notifyListeners("transactionsChanged", data: [:])','as? String) == "361"','customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER',
+  for(const fragment of ['self.notifyListeners("transactionsChanged", data: [:])','as? String) == "362"','customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER',
     'customerFamilyCompiled && !productionCheckoutCompiled && !internalCheckoutCompiled',
     'Bundle.main.bundleIdentifier == "com.rfgforge.solapath"','SolapathCustomerSandboxOnly',
     'guard familyTest == customerFamilyCompiled','customerFamilyEnabled && mode == "standard"',
@@ -645,4 +645,71 @@ test('the other Sandbox products retain conservative handling of unmatched renew
     await run("insert into billing_candidate.notification_inbox values('Sandbox','100','124','DID_RENEW',now())");
     assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
   }
+});
+
+async function activeRefund(){
+  fx.refund=true;
+  fx.familyGate=true;
+  assert.equal((await claim()).status,200);
+  const status=await familyClient.sandboxStatus();
+  const calls=[];
+  globalThis.fakeNative.customerFamilyRefund=async input=>{
+    calls.push(input);
+    return {status:fx.refundStatus??'cancelled'};
+  };
+  return {status,calls};
+}
+test('362 asks about the one active acknowledged monthly transaction while paused',async()=>{
+  const {status,calls}=await activeRefund();
+  flow=[];
+  assert.equal(await familyClient.requestFamilyRefund(status),'cancelled');
+  assert.deepEqual(calls,[{transactionId:tx.transactionId,accountToken:owner,expiresMs:String(tx.expiresDate)}]);
+  assert.deepEqual(flow,['status','family-gate','refresh','status','verify','write','status']);
+  assert.equal(await count(),1);
+  assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'family');
+});
+for(const reason of ['wrong build','personal','stale','new purchases enabled','gate disabled','account changed',
+  'no proof','two proofs','wrong product','invalid signature','wrong transaction','revoked','unknown response']){
+  test('362 refund guard: '+reason,async()=>{
+    const {status,calls}=await activeRefund();
+    const api=reason==='wrong build'?client:familyClient;
+    if(reason==='personal')status.sandboxPlan='personal_plus';
+    if(reason==='stale')status.expiresAt=new Date(tx.expiresDate+1000).toISOString();
+    if(reason==='new purchases enabled')await resume();
+    if(reason==='gate disabled')fx.familyGate=false;
+    if(reason==='account changed')fx.switchAtGate=true;
+    if(reason==='no proof')fx.proofs=[];
+    if(reason==='two proofs')fx.proofs=[proof,proof];
+    if(reason==='wrong product')fx.proofs=[{...proof,productId:bundle+'.family.annual'}];
+    if(reason==='invalid signature')fx.badSignature=true;
+    if(reason==='wrong transaction')fx.alter={transactionId:'456'};
+    if(reason==='revoked')tx.revocationDate=Date.now();
+    if(reason==='unknown response')fx.refundStatus='approved';
+    await assert.rejects(api.requestFamilyRefund(status));
+    assert.equal(calls.length,reason==='unknown response'?1:0);
+    assert.equal(await count(),1);
+  });
+}
+test('362 submission is pending Apple confirmation and blocks duplicate submission',async()=>{
+  const {status,calls}=await activeRefund();
+  fx.refundStatus='submitted';
+  const first=familyClient.requestFamilyRefund(status);
+  await assert.rejects(familyClient.requestFamilyRefund(status),/busy/);
+  assert.equal(await first,'submitted');
+  assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'family');
+  await assert.rejects(familyClient.requestFamilyRefund(status));
+  assert.equal(calls.length,1);
+  await run("insert into billing_candidate.notification_inbox values('Sandbox','100','123','REFUND',now())");
+  assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'free');
+});
+test('362 refund requires an active matching Sandbox entitlement before presentation',()=>{
+  const swift=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+  const block=swift.split('@objc func customerFamilyRefund')[1].split('@objc func stagingRefund')[0];
+  for(const gate of ['customerFamilyEnabled','token == stagingAccountToken','!internalAttemptInFlight',
+    'Transaction.currentEntitlements','case .verified(let tx)','tx.id == expected','tx.environment == .sandbox',
+    'tx.appAccountToken == token','tx.productID == "com.rfgforge.solapath.family.monthly"',
+    'tx.revocationDate == nil','!tx.isUpgraded','tx.ownershipType == .purchased','expiry.timeIntervalSinceNow > 60',
+    'scene.activationState == .foregroundActive','tx.beginRefundRequest(in: scene)','submittedFamilyRefund = expected'])
+    assert.ok(block.includes(gate),gate);
+  assert.doesNotMatch(block,/AppStore.sync|\.finish\(|\.purchase\(|Transaction.unfinished/);
 });

@@ -7,7 +7,7 @@ import re
 import sys
 
 BUNDLE = 'com.rfgforge.solapath'
-BUILD = '361'
+BUILD = '362'
 LABEL = 'SOLAPATH Sandbox'
 ORIGIN = 'https://axlfbhiedcrefyffmfvs.supabase.co'
 FLAGS = ['SolapathProductionCheckout', 'SolapathInternalCheckoutDiagnostic', 'SolapathStagingFamilySandboxCheckout']
@@ -46,7 +46,8 @@ def prepare():
           'SOLAPATH · Apple Sandbox' in html, 'incorrect root document')
     js = '\n'.join(p.read_text() for p in dist.rglob('*.js'))
     check(set(re.findall(r'https://[a-z]{20}\.supabase\.co', js)) == {ORIGIN}, 'unexpected backend')
-    check(all(x in js for x in ['apple-customer-sandbox', 'solapath_customer_sandbox_memory', 'customerFamilyStatus', 'customerFamilyTest', 'transactionsChanged',
+    check(all(x in js for x in ['apple-customer-sandbox', 'solapath_customer_sandbox_memory', 'customerFamilyStatus', 'customerFamilyTest', 'transactionsChanged', 'customerFamilyRefund',
+          'Request Sandbox refund', 'Solicitar reembolso de prueba',
           'sb_publishable_', 'Internal test only.', 'Solo para pruebas internas.',
           'Could not confirm Apple Sandbox.', 'Apple app receipt refresh failed.',
           'Could not read Apple receipts.', 'Apple restore failed.', 'SKInternalErrorDomain',

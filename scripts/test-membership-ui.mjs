@@ -172,6 +172,8 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
   '../lib/customerSandboxSession':"export const supabase={auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}};",
   '../lib/customerSandbox':`
    const f=globalThis.__customerSandboxUI;
+   export const canRequestFamilyRefund=s=>s?.sandboxPlan==="family"&&!s.checkoutEnabled;
+   export const requestFamilyRefund=async()=>{f.refunds++;return "submitted"};
    export const sandboxStatus=async()=>({sandboxPlan:f.plan,checkoutEnabled:f.enabled,expiresAt:null});
    export const watchSandboxTransactions=notify=>{f.notify=notify;return ()=>{f.notify=null}};
    export const sandboxRenewalStatus=async()=>{f.checks++;return sandboxStatus()};
@@ -200,9 +202,16 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
    await act(async()=>sandbox.notify());
    assert.match(host.textContent,es?/Plan de prueba · Familia/:/Test plan · Family/);
    assert.equal(sandbox.checks,2);
+   sandbox.refunds=0;
+   const refund=()=>button(es?'Solicitar reembolso de prueba':'Request Sandbox refund');
+   await act(async()=>refund().click());
+   assert.equal(sandbox.refunds,1);
+   assert.match(host.querySelector('[role=status]').textContent,es?/Esperando la confirmación/:/Awaiting confirmation/);
+   assert.match(host.textContent,es?/Plan de prueba · Familia/:/Test plan · Family/);
    sandbox.plan='free';
    await act(async()=>document.dispatchEvent(new window.Event('visibilitychange')));
    assert.equal(sandbox.checks,3);
+   assert.equal(refund(),undefined);
    assert.deepEqual(sandbox.actions,[]);
    assert.match(host.textContent,es?/Solo para pruebas internas/:/Internal test only/);
    const buy=()=>[...host.querySelectorAll('button')].find(b=>b.textContent.includes('9.99'));
@@ -233,6 +242,7 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
    sandbox.enabled=true;
    await act(async()=>button(es?'Actualizar estado':'Reload status').click());
    assert.equal(buy().disabled,false);
+   assert.equal(refund(),undefined);
    await act(async()=>buy().click());
    assert.deepEqual(sandbox.actions[1],['buy','com.rfgforge.solapath.family.monthly']);
    assert.equal(fixture.purchases.length+fixture.restores,paidCount);

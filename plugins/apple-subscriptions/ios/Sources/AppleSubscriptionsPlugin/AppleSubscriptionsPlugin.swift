@@ -18,6 +18,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "customerFamilyRefund", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stagingRefund", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionCheckoutStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionPurchase", returnType: CAPPluginReturnPromise),
@@ -51,7 +52,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         customerFamilyCompiled && !productionCheckoutCompiled && !internalCheckoutCompiled &&
         Bundle.main.bundleIdentifier == "com.rfgforge.solapath" &&
         (Bundle.main.object(forInfoDictionaryKey: "SolapathCustomerSandboxOnly") as? Bool) == true &&
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) == "361"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) == "362"
     }
     @objc func customerFamilyStatus(_ call: CAPPluginCall) {
         call.resolve(["enabled": customerFamilyEnabled])
@@ -257,7 +258,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
             } catch { reject(call, error, stage: stage) }
         }
     }
-    private func transactionSamples(_ owner: UUID) async throws -> [String: Any] {
+    private func transactionSamples(_ owner: UUID, refundOnly: Bool = false) async throws -> [String: Any] {
         guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
         let stagingCheckout = stagingFamilyCheckoutEnabled
         var samples: [UInt64: (signedTransaction: String, purchaseDate: Date, productID: String)] = [:]
@@ -267,10 +268,12 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate, tx.productID)
             }
         }
-        for await result in Transaction.unfinished {
-            if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
-               tx.appAccountToken == owner, !stagingCheckout || tx.revocationDate == nil {
-                samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate, tx.productID)
+        if !refundOnly {
+            for await result in Transaction.unfinished {
+                if case .verified(let tx) = result, productIDs.contains(tx.productID), tx.environment == .sandbox,
+                   tx.appAccountToken == owner, !stagingCheckout || tx.revocationDate == nil {
+                    samples[tx.id] = (result.jwsRepresentation, tx.purchaseDate, tx.productID)
+                }
             }
         }
         if !stagingCheckout {
@@ -290,8 +293,13 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         // The separately signed Staging client uses its pinned fixture.
         let owner = stagingFamilyCheckoutEnabled ? stagingAccountToken : call.getString("accountToken").flatMap { UUID(uuidString: $0) }
         guard let owner = owner else { call.reject("invalid_account"); return }
+        let refundOnly = call.getBool("refundOnly") == true
+        guard !refundOnly || (customerFamilyEnabled && owner == stagingAccountToken) else {
+            call.reject("customer_refund_unavailable")
+            return
+        }
         Task {
-            do { call.resolve(try await transactionSamples(owner)) }
+            do { call.resolve(try await transactionSamples(owner, refundOnly: refundOnly)) }
             catch { reject(call, error, stage: "transactions") }
         }
     }
@@ -332,6 +340,54 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 try await AppStore.showManageSubscriptions(in: scene)
                 call.resolve()
             } catch { reject(call, error, stage: "manage") }
+        }
+    }
+
+
+    // Only compiled into the marked customer Sandbox package. No purchase,
+    // subscription management, entitlement mutation or production fallback.
+    private var submittedFamilyRefund: UInt64?
+    @objc func customerFamilyRefund(_ call: CAPPluginCall) {
+        guard customerFamilyEnabled, !stagingFamilyCheckoutEnabled,
+              let token = call.getString("accountToken").flatMap({ UUID(uuidString: $0) }),
+              token == stagingAccountToken,
+              let raw = call.getString("transactionId"), let expected = UInt64(raw),
+              expected > 0, String(expected) == raw,
+              let end = call.getString("expiresMs").flatMap({ Int64($0) }) else {
+            call.reject("customer_refund_unavailable")
+            return
+        }
+        Task { @MainActor in
+            do {
+                guard #available(iOS 16.0, *), !internalAttemptInFlight, submittedFamilyRefund != expected
+                else { throw Failure("customer_refund_unavailable") }
+                internalAttemptInFlight = true
+                defer { internalAttemptInFlight = false }
+                for await candidate in Transaction.currentEntitlements {
+                    guard case .verified(let tx) = candidate, tx.id == expected,
+                          tx.environment == .sandbox, tx.appAccountToken == token,
+                          tx.productID == "com.rfgforge.solapath.family.monthly",
+                          tx.productType == .autoRenewable, tx.ownershipType == .purchased,
+                          tx.revocationDate == nil, !tx.isUpgraded, tx.purchaseDate <= Date(),
+                          let expiry = tx.expirationDate, expiry.timeIntervalSinceNow > 60,
+                          Int64((expiry.timeIntervalSince1970 * 1000).rounded()) == end
+                    else { continue }
+                    guard let window = self.bridge?.viewController?.viewIfLoaded?.window,
+                          window.isKeyWindow, !window.isHidden, let scene = window.windowScene,
+                          scene.activationState == .foregroundActive,
+                          UIApplication.shared.applicationState == .active
+                    else { throw Failure("refund_scene_unavailable") }
+                    switch try await tx.beginRefundRequest(in: scene) {
+                    case .success:
+                        submittedFamilyRefund = expected
+                        call.resolve(["status": "submitted"])
+                    case .userCancelled: call.resolve(["status": "cancelled"])
+                    @unknown default: throw Failure("customer_refund_unconfirmed")
+                    }
+                    return
+                }
+                throw Failure("no_active_family_purchase")
+            } catch { reject(call, error, stage: "customer_refund") }
         }
     }
 

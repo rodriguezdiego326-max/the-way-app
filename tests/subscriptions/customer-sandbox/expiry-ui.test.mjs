@@ -44,7 +44,7 @@ const built=await build({
   jsx:'automatic',platform:'node',format:'esm',
   define:{
     'import.meta.env.MODE':'"customer-sandbox"',
-    'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':'"361"',
+    'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':'"362"',
     'import.meta.env.VITE_SUPABASE_URL':'"https://axlfbhiedcrefyffmfvs.supabase.co"',
     fetch:'globalThis.__expiryFixture.transport',setTimeout:'globalThis.__expiryFixture.schedule',
     clearTimeout:'globalThis.__expiryFixture.cancel'

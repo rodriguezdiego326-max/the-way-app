@@ -4,7 +4,7 @@ set -euo pipefail
 set +x
 test ! -e dist
 test ! -e dist-customer-sandbox
-export VITE_CUSTOMER_FAMILY_TEST=361
+export VITE_CUSTOMER_FAMILY_TEST=362
 export VITE_SUPABASE_URL=https://axlfbhiedcrefyffmfvs.supabase.co
 VITE_CUSTOMER_SANDBOX_PUBLIC_KEY=$(node --input-type=module -e "import {STAGING_PUBLISHABLE_KEY as key} from './scripts/run-staging-expired-token-ci.mjs';if(!/^sb_publishable_[a-zA-Z0-9_-]{16,}$/.test(key))throw Error('invalid public configuration');process.stdout.write(key)")
 export VITE_CUSTOMER_SANDBOX_PUBLIC_KEY

@@ -6,13 +6,14 @@ import type { AppleProduct } from './appleSubscriptions';
 type Proof = { transactionId:string; productId:string; signedTransaction:string };
 type Native = {
   addListener(event:'transactionsChanged',notify:()=>void):Promise<{remove:()=>Promise<void>}>;
+  customerFamilyRefund(input:{accountToken:string;transactionId:string;expiresMs:string}):Promise<{status:string}>;
   customerFamilyStatus(): Promise<{enabled:boolean}>;
   checkSandbox(): Promise<{environment:string}>;
   products(): Promise<{products:AppleProduct[]}>;
   purchase(input:{accountToken:string;productId:string;mode:'standard';customerFamilyTest?:true}): Promise<{
     status:string;transactionId?:string;signedTransaction?:string;
   }>;
-  transactions(input:{accountToken:string}): Promise<{proofs:Proof[]}>;
+  transactions(input:{accountToken:string;refundOnly?:true}): Promise<{proofs:Proof[]}>;
   restore(input:{accountToken:string}): Promise<{proofs:Proof[]}>;
   finish(input:{accountToken:string;productId:string;transactionId:string}): Promise<void>;
 };
@@ -57,7 +58,7 @@ const catalogOrder = [
   'com.rfgforge.solapath.plus.monthly',
   'com.rfgforge.solapath.plus.annual',
 ];
-const familyOnly=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='361';
+const familyOnly=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='362';
 const familyMonthly='com.rfgforge.solapath.family.monthly';
 const product=(id:unknown):id is string=>typeof id==='string' && catalogOrder.includes(id);
 const owner='38bd8279-0a13-462b-9563-45d5c830ea5d';
@@ -76,7 +77,7 @@ async function session() {
   if(error || data.session?.user.id!==owner || !data.session.access_token) throw Error('sandbox_account_required');
   return data.session;
 }
-async function request(proof?:Proof):Promise<SandboxStatus>{
+async function request(proof?:Proof,refundCheck=false):Promise<SandboxStatus>{
   if(proof!==undefined && (!proof || !product(proof.productId) || typeof proof.transactionId!=='string' ||
     !/^\d{1,30}$/.test(proof.transactionId) || typeof proof.signedTransaction!=='string' ||
     proof.signedTransaction.length>65536 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(proof.signedTransaction))) throw Error('invalid_proof');
@@ -100,7 +101,9 @@ async function request(proof?:Proof):Promise<SandboxStatus>{
     if(!['recorded','already_recorded'].includes(data.status) ||
       data.transactionId!==proof.transactionId || data.productId!==proof.productId) throw Error('unconfirmed');
     await session();
-    await native.finish({accountToken:owner,transactionId:proof.transactionId,productId:proof.productId});
+    if(refundCheck){
+      if(data.status!=='already_recorded')throw Error('refund_unavailable');
+    }else await native.finish({accountToken:owner,transactionId:proof.transactionId,productId:proof.productId});
   }else if(data.status!=='available') throw Error('sandbox_unavailable');
   return {sandboxPlan:data.sandboxPlan,checkoutEnabled:data.checkoutEnabled,expiresAt:data.expiresAt,evaluatedAt:data.evaluatedAt};
 }
@@ -119,6 +122,45 @@ export async function sandboxProducts(){
   });
 }
 let busy=false;
+let submittedPeriod:string|undefined;
+export function canRequestFamilyRefund(s:SandboxStatus|null){
+  return familyOnly && s?.sandboxPlan==='family' && s.checkoutEnabled===false &&
+    !!s.expiresAt && s.expiresAt!==submittedPeriod && Date.parse(s.expiresAt)-Date.parse(s.evaluatedAt)>60000;
+}
+
+// A status alone cannot identify a transaction. Recheck the matching proof
+// through the Sandbox endpoint, then require the same active period at presentation.
+export async function requestFamilyRefund(displayed:SandboxStatus|null){
+  if(busy)throw Error('busy');
+  if(!canRequestFamilyRefund(displayed))throw Error('refund_unavailable');
+  busy=true;
+  try{
+    const current=async()=>{
+      const s=await request();
+      if(!canRequestFamilyRefund(s)||s.expiresAt!==displayed?.expiresAt)throw Error('refund_unavailable');
+      return s;
+    };
+    const first=await current();
+    if((await native.customerFamilyStatus()).enabled!==true) throw Error('refund_unavailable');
+    await session();
+    const {proofs}=await native.transactions({accountToken:owner,refundOnly:true});
+    if(!Array.isArray(proofs)||proofs.length>100)throw Error('refund_unavailable');
+    const matches=proofs.filter(p=>p?.productId===familyMonthly);
+    if(matches.length!==1)throw Error('refund_unavailable');
+    const proof=matches[0];
+    const accepted=await request(proof,true);
+    if(!canRequestFamilyRefund(accepted)||accepted.expiresAt!==first.expiresAt)throw Error('refund_unavailable');
+    await current();
+    await session();
+    const result=await native.customerFamilyRefund({accountToken:owner,transactionId:proof.transactionId,
+      expiresMs:String(Date.parse(first.expiresAt!))});
+    if(result.status==='cancelled')return 'cancelled';
+    if(result.status!=='submitted')throw Error('refund_unconfirmed');
+    submittedPeriod=first.expiresAt!;
+    return 'submitted';
+  }finally{busy=false;}
+}
+
 export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:string){
   if(busy) throw Error('busy');
   busy=true;
