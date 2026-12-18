@@ -228,7 +228,50 @@
       "unchangedAuth": true
     },
     "serviceWriteDisabled": true,
-    "phoneCatchUp": "pending"
+    "phoneCatchUp": {
+      "device": "Build 361, 12:35 a.m. Central screenshot shows Family, purchases paused and Restore available.",
+      "currentPeriod": "PASS",
+      "receiptCountBefore": 9,
+      "receiptCountAfter": 10,
+      "currentFamilyPeriods": 1,
+      "receiptRecordedUtc": "2026-12-18 06:34:39.412591+00",
+      "matchingFirstDeviceReceipt": false,
+      "matchingSecondDeviceReceipt": true,
+      "transactionCount": 10,
+      "checkoutEnabled": false,
+      "planAfterRetiringTest": "family",
+      "expiryAfterRetiringTest": "2026-12-18T06:59:51+00:00",
+      "originalStatusRestored": false,
+      "serviceWritesDisabled": false,
+      "endpointPosts": [
+        {
+          "code": "200",
+          "len": "19",
+          "t": "2026-12-18T06:34:40.895000"
+        },
+        {
+          "code": "409",
+          "len": "5690",
+          "t": "2026-12-18T06:34:40.360000"
+        },
+        {
+          "code": "200",
+          "len": "5690",
+          "t": "2026-12-18T06:34:39.450000"
+        },
+        {
+          "code": "409",
+          "len": "5690",
+          "t": "2026-12-18T06:34:38.584000"
+        },
+        {
+          "code": "200",
+          "len": "19",
+          "t": "2026-12-18T06:34:37.416000"
+        }
+      ],
+      "limits": "No device match for the first, already expired period in this pair. Two POSTs returned HTTP 409. Transaction identities for those responses are unknown."
+    }
   },
   "conclusion": "Two consecutive Staging renewals passed while the app was closed. Both periods were individually verified. Zero current device periods at the checkpoint is expected. The app had yet to submit the two new receipts. Status was sampled. This does not certify continuous access between samples, expiry, revocation or production."
 }
