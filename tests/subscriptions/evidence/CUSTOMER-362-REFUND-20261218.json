@@ -180,7 +180,76 @@
     "device": {
       "sheet": "No Apple purchase sheet appeared",
       "afterCheckoutClosed": "Free — no eligible transactions",
-      "source": "Owner report"
+      "source": "Owner report",
+      "allowPurchasesAndRenewals": "On when checked after the attempt"
+    },
+    "reconciliation": {
+      "scope": "Staging V2 only. The installed owner build is unchanged. No new checkout authorized.",
+      "hypothesis": "Two unmatched DID_RENEW events could explain the paired 409s. A successful match would identify historical transactions, but would not establish why the Apple purchase sheet did not appear.",
+      "before": "2026-12-18 08:33:37.81517+00",
+      "applied": "customer_sandbox_reconcile_two_expired_renewals_362",
+      "expiresUtc": "2026-12-19T06:00:00Z",
+      "rollback": "tests/subscriptions/customer-sandbox/expired-recovery/revert.sql",
+      "tests": "17 in-memory regression checks passed with synthetic proofs. Verified apply and exact rollback. Real signature verification is unchanged.",
+      "after": {
+        "checked_utc": "2026-12-18 08:33:39.665399+00",
+        "membership": {
+          "plan": "free",
+          "status": "available",
+          "expiresAt": null,
+          "evaluatedAt": "2026-12-18T08:33:39.665399+00:00",
+          "checkoutEnabled": false
+        },
+        "checkout_removed": true,
+        "release_controls_off": true,
+        "purchased_at": null,
+        "recorded_at": null,
+        "expires_at": null,
+        "invalidated": null,
+        "inside_original_period": null,
+        "total_receipts": 10,
+        "periods_since_purchase": 0,
+        "refund_during_recorded_period": null,
+        "revoke_during_recorded_period": null,
+        "subscribed_at": null,
+        "refund_at": null,
+        "revoke_at": null,
+        "expired_at": null,
+        "contrary_events": 0
+      },
+      "routine": {
+        "own": true,
+        "hash": "8edd9ac1a421fdd47c788c5f9718f8e7",
+        "prosecdef": true,
+        "proconfig": [
+          "search_path=\"\""
+        ],
+        "anon_exec": false,
+        "authenticated_exec": false,
+        "service_exec": true
+      },
+      "gaps": [
+        {
+          "gap_start": "2026-12-18 01:59:51+00",
+          "gap_end": "2026-12-18 02:29:51+00",
+          "received_at": "2026-12-18 01:59:03.715542+00",
+          "signed_at": "2026-12-18 01:59:02.637+00",
+          "state": "queued",
+          "recorded": false,
+          "terminal": true
+        },
+        {
+          "gap_start": "2026-12-18 05:59:51+00",
+          "gap_end": "2026-12-18 06:29:51+00",
+          "received_at": "2026-12-18 05:59:03.537988+00",
+          "signed_at": "2026-12-18 05:59:02.348+00",
+          "state": "queued",
+          "recorded": false,
+          "terminal": true
+        }
+      ],
+      "eventsSinceOpening": [],
+      "next": "Cold launch with purchases paused. Check both exact matches, Free status, and no new purchase. Remove the temporary exception before any further checkout."
     }
   }
 }
