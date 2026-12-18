@@ -7,7 +7,7 @@ import re
 import sys
 
 BUNDLE = 'com.rfgforge.solapath'
-BUILD = '362'
+BUILD = '363'
 LABEL = 'SOLAPATH Sandbox'
 ORIGIN = 'https://axlfbhiedcrefyffmfvs.supabase.co'
 FLAGS = ['SolapathProductionCheckout', 'SolapathInternalCheckoutDiagnostic', 'SolapathStagingFamilySandboxCheckout']

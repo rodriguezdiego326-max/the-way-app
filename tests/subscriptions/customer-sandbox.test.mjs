@@ -13,7 +13,7 @@ const run=async sql=>db.exec(sql);
 const rows=async (sql,values=[])=>(await db.query(sql,values)).rows;
 async function compile(path,mode='customer-sandbox',host=url,familyTest=false){
   const built=await build({entryPoints:[path],bundle:true,platform:'node',target:'es2022',format:'esm',write:false,
-    define:{'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':JSON.stringify(familyTest?'362':''),
+    define:{'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':JSON.stringify(familyTest?'363':''),
       'import.meta.env.MODE':JSON.stringify(mode),'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(host),
       'import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"','fetch':'globalThis.mockTransport'},
     plugins:[{name:'local',setup(b){
@@ -433,7 +433,7 @@ test('Sandbox catalog suppresses conflicting prices, wrong bundles and blank pri
   assert.deepEqual(flow,[]);
 });
 
-test('362 Family Monthly requires an explicit native gate and never retries app refresh',async()=>{
+test('363 Family Monthly requires an explicit native gate and never retries app refresh',async()=>{
   fx={familyGate:true,checkError:{code:'apple_sandbox_refresh_system:SKInternalErrorDomain:14'},
     catalog:[{id:product,price:'$9.99'},{id:bundle+'.family.annual',price:'$89.99'}]};
   assert.deepEqual(await familyClient.sandboxProducts(),[fx.catalog[0]]);
@@ -455,7 +455,7 @@ test('362 Family Monthly requires an explicit native gate and never retries app 
   assert.equal(await count(),1);
   assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'family');
 });
-test('362 fails closed on a pause or account change between the gate and the sheet',async()=>{
+test('363 fails closed on a pause or account change between the gate and the sheet',async()=>{
   await resume();fx={familyGate:true,switchAtGate:true};
   await assert.rejects(familyClient.sandboxAction('buy',product),/sandbox_account_required/);
   assert.deepEqual(flow,['status','family-gate']);
@@ -464,7 +464,7 @@ test('362 fails closed on a pause or account change between the gate and the she
   assert.deepEqual(flow,['status','family-gate','status']);
   assert.equal(await count(),0);
 });
-test('362 never finishes cancellation, pending, an invalid proof or a mismatched acknowledgement',async()=>{
+test('363 never finishes cancellation, pending, an invalid proof or a mismatched acknowledgement',async()=>{
   await resume();
   for(const purchase of ['pending','cancelled']){
     fx={familyGate:true,purchase};
@@ -484,9 +484,9 @@ test('362 never finishes cancellation, pending, an invalid proof or a mismatched
   assert.equal(await count(),1);
   assert.equal(flow.filter(x=>x==='finish').length,1);
 });
-test('362 native purchase is isolated, restricted to one SKU and retains signed transaction checks',()=>{
+test('363 native purchase is isolated, restricted to one SKU and retains signed transaction checks',()=>{
   const src=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
-  for(const fragment of ['self.notifyListeners("transactionsChanged", data: [:])','as? String) == "362"','customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER',
+  for(const fragment of ['self.notifyListeners("transactionsChanged", data: [:])','as? String) == "363"','customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER',
     'customerFamilyCompiled && !productionCheckoutCompiled && !internalCheckoutCompiled',
     'Bundle.main.bundleIdentifier == "com.rfgforge.solapath"','SolapathCustomerSandboxOnly',
     'guard familyTest == customerFamilyCompiled','customerFamilyEnabled && mode == "standard"',
@@ -659,7 +659,7 @@ async function activeRefund(){
   };
   return {status,calls};
 }
-test('362 asks about the one active acknowledged monthly transaction while paused',async()=>{
+test('363 asks about the one active acknowledged monthly transaction while paused',async()=>{
   const {status,calls}=await activeRefund();
   flow=[];
   assert.equal(await familyClient.requestFamilyRefund(status),'cancelled');
@@ -670,7 +670,7 @@ test('362 asks about the one active acknowledged monthly transaction while pause
 });
 for(const reason of ['wrong build','personal','stale','new purchases enabled','gate disabled','account changed',
   'no proof','two proofs','wrong product','invalid signature','wrong transaction','revoked','unknown response']){
-  test('362 refund guard: '+reason,async()=>{
+  test('363 refund guard: '+reason,async()=>{
     const {status,calls}=await activeRefund();
     const api=reason==='wrong build'?client:familyClient;
     if(reason==='personal')status.sandboxPlan='personal_plus';
@@ -690,7 +690,7 @@ for(const reason of ['wrong build','personal','stale','new purchases enabled','g
     assert.equal(await count(),1);
   });
 }
-test('362 submission is pending Apple confirmation and blocks duplicate submission',async()=>{
+test('363 submission is pending Apple confirmation and blocks duplicate submission',async()=>{
   const {status,calls}=await activeRefund();
   fx.refundStatus='submitted';
   const first=familyClient.requestFamilyRefund(status);
@@ -702,7 +702,7 @@ test('362 submission is pending Apple confirmation and blocks duplicate submissi
   await run("insert into billing_candidate.notification_inbox values('Sandbox','100','123','REFUND',now())");
   assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'free');
 });
-test('362 refund requires an active matching Sandbox entitlement before presentation',()=>{
+test('363 refund requires an active matching Sandbox entitlement before presentation',()=>{
   const swift=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
   const block=swift.split('@objc func customerFamilyRefund')[1].split('@objc func stagingRefund')[0];
   for(const gate of ['customerFamilyEnabled','token == stagingAccountToken','!internalAttemptInFlight',
@@ -714,7 +714,7 @@ test('362 refund requires an active matching Sandbox entitlement before presenta
   assert.doesNotMatch(block,/AppStore.sync|\.finish\(|\.purchase\(|Transaction.unfinished/);
 });
 
-test('362 old proofs only: two unmatched expired renewals leave Free without acknowledging either',async()=>{
+test('363 old proofs only: two unmatched expired renewals leave Free without acknowledging either',async()=>{
   const end=Date.now()-3600000;
   for(let i=0;i<12;i++){
     const start=end-(12-i)*1800000;

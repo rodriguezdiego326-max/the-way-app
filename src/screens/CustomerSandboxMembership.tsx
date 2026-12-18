@@ -39,7 +39,7 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
   useEffect(()=>{
     if(!status?.expiresAt)return;
     const delay=Math.min(2147483000,Math.max(250,Date.parse(status.expiresAt)-Date.parse(status.evaluatedAt)+100));
-    const endedAt=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='362' &&
+    const endedAt=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='363' &&
       status.sandboxPlan==='family' && !status.checkoutEnabled && !familyRefundSubmitted(status)
       ? Date.parse(status.expiresAt) : undefined;
     const timer=setTimeout(()=>checkRenewal(endedAt),delay);

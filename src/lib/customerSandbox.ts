@@ -76,7 +76,7 @@ const catalogOrder = [
   'com.rfgforge.solapath.plus.monthly',
   'com.rfgforge.solapath.plus.annual',
 ];
-const familyOnly=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='362';
+const familyOnly=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='363';
 const familyMonthly='com.rfgforge.solapath.family.monthly';
 const product=(id:unknown):id is string=>typeof id==='string' && catalogOrder.includes(id);
 const owner='38bd8279-0a13-462b-9563-45d5c830ea5d';

@@ -1032,7 +1032,7 @@ workflows:
       - out/normal-app-delivery/*.json
 
   solapath-customer-sandbox-sign-only:
-    name: SOLAPATH Sandbox 362 — private signing only
+    name: SOLAPATH Sandbox 363 — private signing only
     instance_type: mac_mini_m2
     max_build_duration: 15
     inputs:
@@ -1055,5 +1055,5 @@ workflows:
       - name: Report verified build and distribution hold
         script: cat out/customer-sandbox/verified/signed.json
     artifacts:
-      - out/customer-sandbox/verified/SOLAPATH-Sandbox-362.ipa
+      - out/customer-sandbox/verified/SOLAPATH-Sandbox-363.ipa
       - out/customer-sandbox/verified/signed.json

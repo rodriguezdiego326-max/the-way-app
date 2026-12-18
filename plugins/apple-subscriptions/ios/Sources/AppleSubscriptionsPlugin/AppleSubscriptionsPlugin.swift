@@ -52,7 +52,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         customerFamilyCompiled && !productionCheckoutCompiled && !internalCheckoutCompiled &&
         Bundle.main.bundleIdentifier == "com.rfgforge.solapath" &&
         (Bundle.main.object(forInfoDictionaryKey: "SolapathCustomerSandboxOnly") as? Bool) == true &&
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) == "362"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) == "363"
     }
     @objc func customerFamilyStatus(_ call: CAPPluginCall) {
         call.resolve(["enabled": customerFamilyEnabled])
