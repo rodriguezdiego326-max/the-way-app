@@ -1,0 +1,75 @@
+{
+  "test": "Family Monthly automatic renewal recovery",
+  "targetBuild": 361,
+  "devicePlanReported": "free",
+  "buildAndStoreAccountConfirmed": false,
+  "deviceButtonSequenceConfirmed": false,
+  "observedServerPlan": "free",
+  "sessionStartUtc": "2026-12-18T02:33:15.064505+00:00",
+  "ledger": {
+    "checked_utc": "2026-12-18 02:38:56.467867+00",
+    "current_family_periods": 0,
+    "transaction_count": 2,
+    "latest_recorded_utc": "2026-12-18 01:33:23.400893+00",
+    "latest_renewal_utc": "2026-12-18 02:28:54.444584+00",
+    "first_receipts": 1,
+    "matching_subscribed": 1,
+    "series_receipts": 2,
+    "latest_receipt_expiry": "2026-12-18 01:59:51+00",
+    "renewal_events": 3,
+    "distinct_renewals_matched": 1,
+    "renewals_without_receipt": 2,
+    "terminal_events": 0,
+    "queued_events": 4,
+    "window_removed": true,
+    "release_controls_off": true
+  },
+  "requestWindowStartUtc": "2026-12-18T02:22:00Z",
+  "requestWindowEndUtc": "2026-12-18T02:38:49.933145+00:00",
+  "endpoint": "apple-customer-sandbox",
+  "statusBodyBytes": 19,
+  "observedPostsUtc": [
+    {
+      "code": "200",
+      "len": "19",
+      "method": "POST",
+      "t": "2026-12-18T02:34:35.486000"
+    },
+    {
+      "code": "200",
+      "len": "19",
+      "method": "POST",
+      "t": "2026-12-18T02:33:16.494000"
+    },
+    {
+      "code": "200",
+      "len": "19",
+      "method": "POST",
+      "t": "2026-12-18T02:31:31.445000"
+    },
+    {
+      "code": "200",
+      "len": "19",
+      "method": "POST",
+      "t": "2026-12-18T02:31:31.103000"
+    },
+    {
+      "code": "200",
+      "len": "19",
+      "method": "POST",
+      "t": "2026-12-18T02:30:49.857000"
+    },
+    {
+      "code": "200",
+      "len": "19",
+      "method": "POST",
+      "t": "2026-12-18T02:28:47.742000"
+    }
+  ],
+  "outcome": "AUTOMATIC_RECOVERY_NOT_DEMONSTRATED",
+  "limits": [
+    "POST sizes are consistent with status reads. No signed claim reached the endpoint in the observed interval.",
+    "The endpoint does not report the client build, Sandbox sign-in state, or which StoreKit results the device saw.",
+    "Delivery of a renewal notification alone does not prove current access."
+  ]
+}
