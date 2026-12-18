@@ -1,15 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {receipt,selectBuild} from './controller.mjs';
-const source='42b3326e8cc8507ab3ea3861dbea857824acb5dc';
+const source='8ae4fb51bcc9ca7bc8a4e7292c04ca33f284172d';
 const app='6a873baf8b77c8db0eea5054', team='6a873b6283f29eaf6ae84119';
 const id='0'.repeat(24);
-const current={id,app_id:app,workflow:{id:'solapath-359-owner-upload'},
-  branch:'codex/customer-359-owner-upload',commit:{hash:source}};
-const signed={source,status:'OWNER_TESTFLIGHT_VERIFIED',build:359,automaticTesters:1,individualTesters:0,
+const current={id,app_id:app,workflow:{id:'solapath-360-owner-upload'},
+  branch:'codex/customer-360-owner-upload',commit:{hash:source}};
+const signed={source,status:'OWNER_TESTFLIGHT_VERIFIED',build:360,automaticTesters:1,individualTesters:0,
   manualAssignments:0,attempts:1,physicalQualified:false,extra:'private',processing:'VALID',beta:'IN_BETA_TESTING',
   internalOnly:true,ipaSha256:'b7dce6b383a8737e39f4bcaae8fa88666f7de18cb0b899d4f5525d58db0eeed1'};
-const archive={status:'CUSTOMER_SANDBOX_SIGNED',build:359,source,bundle:'com.rfgforge.solapath',
+const archive={status:'CUSTOMER_SANDBOX_SIGNED',build:360,source,bundle:'com.rfgforge.solapath',
   internalOnly:true,physicalQualified:false,appleUploads:0,ipaSha256:signed.ipaSha256};
 function mock(prior,fail=false){
   const writes=[];
@@ -29,7 +29,7 @@ test('only reviewed delivery job',async()=>{
   const {api,writes}=mock([]);
   assert.equal(await selectBuild(api,()=>source),id);
   assert.deepEqual(writes,[{branch:current.branch,workflow_id:current.workflow.id,inputs:{reviewed_commit:source},
-    ssh_access_enabled:false,labels:['solapath-359-owner-upload']}]);
+    ssh_access_enabled:false,labels:['solapath-360-owner-upload']}]);
 });
 test('existing run is adopted',async()=>{
   const {api,writes}=mock([current]);
