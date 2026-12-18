@@ -6,7 +6,7 @@
   "deviceButtonSequenceConfirmed": true,
   "testerReport": "Build 361 showed Family without any taps",
   "outcome": "AUTOMATIC_RECOVERY_PASS",
-  "liveRollover": "PENDING",
+  "liveRollover": "UNCONFIRMED_NO_PHONE_REQUEST_DURING_OBSERVATION",
   "earlierServerCheck": {
     "observedServerPlan": "free",
     "sessionStartUtc": "2026-12-18T02:33:15.064505+00:00",
@@ -159,5 +159,150 @@
     ],
     "replayVerified": true,
     "observed": "The isolated client accepted and finished the valid renewal and did not finish the expired transaction. One transaction remained stored after replay. The evidence cannot identify the cause of the live 409."
+  },
+  "boundary": {
+    "observations": [
+      {
+        "time": "2026-12-18T02:58:00.465055+00:00",
+        "plan": "family",
+        "checkout": false,
+        "receipts": 3,
+        "latestEvent": "2026-12-18 02:28:54.444584+00",
+        "latestReceiptRecorded": "2026-12-18 02:44:42.994721+00"
+      },
+      {
+        "time": "2026-12-18T02:59:30.489376+00:00",
+        "plan": "free",
+        "checkout": false,
+        "receipts": 3,
+        "latestEvent": "2026-12-18 02:58:55.998749+00",
+        "latestReceiptRecorded": null
+      },
+      {
+        "time": "2026-12-18T02:59:48.566246+00:00",
+        "plan": "free",
+        "checkout": false,
+        "receipts": 3,
+        "latestEvent": "2026-12-18 02:58:55.998749+00",
+        "latestReceiptRecorded": null
+      },
+      {
+        "time": "2026-12-18T02:59:54.444723+00:00",
+        "plan": "free",
+        "checkout": false,
+        "receipts": 3,
+        "latestEvent": "2026-12-18 02:58:55.998749+00",
+        "latestReceiptRecorded": null
+      },
+      {
+        "time": "2026-12-18T03:00:06.599286+00:00",
+        "plan": "free",
+        "checkout": false,
+        "receipts": 3,
+        "latestEvent": "2026-12-18 02:58:55.998749+00",
+        "latestReceiptRecorded": null
+      },
+      {
+        "time": "2026-12-18T03:00:35.804714+00:00",
+        "plan": "free",
+        "checkout": false,
+        "receipts": 3,
+        "latestEvent": "2026-12-18 02:58:55.998749+00",
+        "latestReceiptRecorded": null
+      },
+      {
+        "time": "2026-12-18T03:01:02.611046+00:00",
+        "plan": "free",
+        "checkout": false,
+        "receipts": 3,
+        "latestEvent": "2026-12-18 02:58:55.998749+00",
+        "latestReceiptRecorded": null
+      }
+    ],
+    "deviceForeground": "unknown",
+    "notificationUtc": "2026-12-18 02:58:55.998749+00",
+    "previousExpiryUtc": "2026-12-18 02:59:51+00",
+    "problem": "Server returned Free before the recorded expiry. No request to the client receipt endpoint was observed from 20:58 through 21:01 Central.",
+    "beforeAndAfterRuleReplay": [
+      {
+        "moment": "2026-12-18 02:58:00+00",
+        "prior_family": true,
+        "candidate_family": true
+      },
+      {
+        "moment": "2026-12-18 02:59:30+00",
+        "prior_family": false,
+        "candidate_family": true
+      },
+      {
+        "moment": "2026-12-18 02:59:48+00",
+        "prior_family": false,
+        "candidate_family": true
+      },
+      {
+        "moment": "2026-12-18 02:59:51+00",
+        "prior_family": false,
+        "candidate_family": false
+      },
+      {
+        "moment": "2026-12-18 03:01:02+00",
+        "prior_family": false,
+        "candidate_family": false
+      }
+    ]
+  },
+  "stagingFix": {
+    "commit": "005939b1cfccde7784ef146faad20fb83bbd648f",
+    "offlineRun": 50214021308,
+    "offlineTestsPassed": 154,
+    "typesPassed": true,
+    "scope": "Staging V2 isolated Family Monthly clock only",
+    "changeAndRollbackRehearsed": true,
+    "readback": {
+      "applied": true,
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "role_checks": true
+    },
+    "statusAfter": {
+      "checked_ct": "2026-12-17 21:04:48.998757",
+      "windows": 0,
+      "sandbox_receipts": 3,
+      "release_enabled": false,
+      "binding": false,
+      "enforcement": false,
+      "grace": false,
+      "info": {
+        "login": "2026-12-18T02:33:15.064505+00:00",
+        "membership": {
+          "plan": "free",
+          "status": "available",
+          "expiresAt": null,
+          "evaluatedAt": "2026-12-18T03:04:48.998757+00:00",
+          "checkoutEnabled": false
+        }
+      }
+    },
+    "ledgerAfter": {
+      "checked_utc": "2026-12-18 03:04:49.389773+00",
+      "current_family_periods": 0,
+      "transaction_count": 3,
+      "latest_recorded_utc": "2026-12-18 02:44:42.994721+00",
+      "latest_renewal_utc": "2026-12-18 02:58:55.998749+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 3,
+      "latest_receipt_expiry": "2026-12-18 02:59:51+00",
+      "renewal_events": 4,
+      "distinct_renewals_matched": 2,
+      "renewals_without_receipt": 2,
+      "terminal_events": 0,
+      "queued_events": 5,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "deviceRetest": "pending"
   }
 }
