@@ -32,6 +32,39 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### Family sharing and owner MFA on December 18, 2026
+
+**Candidate verified in isolation.** [Source 9bb1950](https://github.com/rodriguezdiego326-max/the-way-app/commit/9bb19502bcd8ac1e6cfe35c88cc47f44f160bdab) passed [all three jobs](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50407488383). The regular job passed 1,115 app and subscription checks and 720 data lifecycle checks with no skips. It also passed type checking, the language contract, a normal web build using offline settings and separate comparisons of 134 Scripture and 67 cross-reference files. The two disposable Supabase stacks were removed. This source follows Build 363 and has no signed device result.
+
+#### What the Family tests establish
+
+- The [English and Spanish panel](../../src/components/family/FamilySubscriptionSeats.tsx) now offers a voluntary personal review request, status and confirmed withdrawal. It collects no birth date, document or free text. An account change, failed seat list or lost response stops further actions until a fresh read. The [nine UI checks](family-seat-ui.test.mjs) also cover duplicate taps, disabled builds and a slow response from a previous account.
+- The [local Auth scenario](release-host/ask-local-auth.mjs) used password sessions, a separate reviewer with a real TOTP challenge, PostgREST and the local Edge runtime. An applicant could request only their own review. A missing independent check or missing second factor prevented approval. Only the synthetic reviewer attested to synthetic applicants. Two approvals produced two audit entries. An unrelated user saw no seat.
+- The test supplied a synthetic Family purchase and simulated only the native build marker in the Family client. The [local handler](release-host/family-local-edge.mjs) accepts only the isolated CLI host, excludes Apple credentials and leaves new purchases disabled. The purchaser could invite only after both approvals. The recipient gained Deep Study only after acceptance and retained a Free personal plan. Removal and subsequent eligibility withdrawal each stopped shared access. Immediate reapplication was denied. Five of 16 Ask calls succeeded as intended with the simulated AI provider. An additional ended-session check was denied.
+- The previous owner exception allowed creation using the role alone. The new regression failed before the change. The candidate requires current owner authority and a verified second factor for that exception. Ordinary authorized subscribers and accepted adults passed with their normal sessions. After withdrawal, new profiles and walks were denied while the existing household rows remained visible. The local tables model household membership and row access only. Production data and actual child records were never used.
+- The [deletion rehearsal](release-host/deletion-local-auth.mjs) passed with the updated 14-module SQL package. It covered rollback, interruption after application cleanup, retry through the other session and preservation of the unrelated account.
+
+#### Staging V2 comparison and rollback preparation
+
+At 17:10 Central the read-only [Family report](release-host/family-readiness.sql) matched 19 of 22 functions. All 11 Ask and 16 ledger routines matched. The only seat was revoked. No Staging schema, account, attestation, seat, checkout setting or Apple configuration was changed.
+
+| Outstanding difference | Candidate behavior |
+| --- | --- |
+| Seat acceptance | Lock the memberships first and recheck invitation status, expiry and both membership IDs in the final update. |
+| Missing membership retirement trigger and function | End pending and accepted seats on departure or a change in membership identity or role. Rejoining cannot restore prior consent. |
+| Family creation exception | Require MFA for privileged access while preserving household, session and ordinary entitlement checks. |
+
+The [offline generator](release-host/staging-family-assembly.mjs) prepares an atomic update and the exact earlier definitions for rollback. The [rehearsal](release-host/staging-family.test.mjs) verified all 22 routines, trigger wiring and preservation of household, revoked seat and receipt fixtures. It rejected changed privileges, an incorrect target, open controls, active or pending seats, and a malformed trigger. A failed postcondition left the original definitions intact. These three checks passed in a separate 131-test local run that overlaps the GitHub suites.
+
+| Generated output | SHA-256 |
+| --- | --- |
+| Forward | `1f3a4f2a7dab236d5db0d586efd66af2a27c6cab395a36b99bfc58b435e4e7ee` |
+| Rollback | `a5e2aef7bd4ccbfbe80a5950df2c7a075bf2ce91042d65af4dd366b121276bda` |
+
+Before hosted rollout, reconcile historical installers that prohibit membership triggers. Keep historical replay separate. Verify the actual household policies and trigger on the target and repeat the signed-in lifecycle with independent test accounts. Do not use a live rollback to restore a revoked seat. Independent evidence handling, privacy terms and reviewer coverage remain open. Neither the household role nor the request itself establishes adulthood. No automated approvals or reviewer interface were added.
+
+**Apple checkpoint.** Staging remained Free. All 21 receipts matched, with no unexpired period, signed grace deadline, open checkout window or new monitoring issue. The last receipt remains excluded after refund. Continue the separate [Build 363 procedure](customer-sandbox/billing-retry/grace/README.md#physical-check) no earlier than December 19 at 04:53 Central, with a fresh eligible paid Sandbox renewal.
+
 ### Signed-in Ask and account cleanup on December 18, 2026
 
 **Verified in disposable Supabase projects.** The [Ask run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50404562704) used [source fd438bd](https://github.com/rodriguezdiego326-max/the-way-app/commit/fd438bde95f5b90a3bfc729f9dd5392b4d6b129f). The [follow-up run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50405391842) used [source 22a3b00](https://github.com/rodriguezdiego326-max/the-way-app/commit/22a3b000eff2b67225433ddb5c557554869ddccc). The follow-up passed 1,083 regression checks, 10 PostgreSQL tests, 12 HTTP and permissions checks, and 703 data lifecycle checks. A download timed out on the first attempt. The retry passed the pinned archive digest check. Type checking, language checks, the offline web build and comparison of 134 Bible and 67 cross-reference files passed. These runs use isolated Linux runners. No hosted account, paid provider, customer receipt or TestFlight build participated.
@@ -51,7 +84,8 @@ The December 9 database fingerprint stopped the independent deletion suite befor
 | Offline input | SHA-256 | Use |
 | --- | --- | --- |
 | December 9 package | `d550644492cf86bfadc2c8235c1c9eaeb19b0d1143ed433bf6c46ac30e72465c` | Replay historical scripts whose original preconditions prohibit any application trigger. |
-| December 18 package | `5687ef9f7aa1a91fafc52bfe01499a0f2755307afbb0a2d8a1714b5544ddffab` | Default for the current ledger, account RPC, session boundary, recovery and Family checks. |
+| December 18 package | `5687ef9f7aa1a91fafc52bfe01499a0f2755307afbb0a2d8a1714b5544ddffab` | Earlier December 18 checks before the Family MFA change. |
+| December 18 Family MFA package | `5dc3cbdd12d59c895a13a100a8a39be26f290e1319412f192241aa1998d111ce` | Current ledger, deletion and Family checks. |
 
 The [offline fixture](isolated-ledger-fixture.mjs) checks the archive and the SQL inside it before using the historical package. The [version checks](ledger-generation.test.mjs) confirm that the earlier export seed and both earlier deletion scripts still refuse the current database with its Family trigger in place. No installation guard or trigger was disabled. The offline export bundle also supplies inert transcription settings at import time. Running all 254 affected checks first exposed 189 setup failures. All 254 subsequently passed and are included in the expanded suite.
 

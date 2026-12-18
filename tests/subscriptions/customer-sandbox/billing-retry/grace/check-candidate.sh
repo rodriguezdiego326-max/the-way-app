@@ -49,6 +49,7 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
   tests/subscriptions/release-host/ask-access-timeouts.mjs \
   tests/subscriptions/release-host/ask-rate-concurrency.mjs \
   tests/subscriptions/release-feature-access.test.mjs \
+  tests/subscriptions/release-host/staging-family.test.mjs \
   tests/subscriptions/release-host-integration.test.mjs
 node --import ./tests/subscriptions/offline-network-guard.mjs --test \
   scripts/test-apple-sandbox.mjs scripts/test-membership-ui.mjs scripts/test-customer-apple-release.mjs
