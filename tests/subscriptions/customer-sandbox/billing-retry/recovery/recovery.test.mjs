@@ -9,9 +9,11 @@ import {fileURLToPath} from 'node:url';
 import { customerSandbox } from '../../handler.ts';
 
 const source=name=>readFileSync(new URL(name,import.meta.url),'utf8');
-const built=await build({entryPoints:[fileURLToPath(new URL('recovery.ts',import.meta.url))],
+const withGrace=new URL(import.meta.url).searchParams.has('grace');
+const built=await build({entryPoints:[fileURLToPath(new URL(withGrace?'../grace/recovery.ts':'recovery.ts',import.meta.url))],
   bundle:true,write:false,format:'esm',platform:'node',
   plugins:[{name:'assemble-policy',setup(b){
+    b.onResolve({filter:/production-notification-http/},()=>({path:fileURLToPath(new URL('production-notification-http.ts',import.meta.url))}));
     b.onResolve({filter:/notification-policy\.ts$/},()=>({path:fileURLToPath(new URL('../../../notification-policy.ts',import.meta.url))}));
   }}]});
 const {recoveryReceiver}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
@@ -85,6 +87,7 @@ $function$;
   `);
   await db.exec(source('../install.sql'));
   await db.exec(source('install.sql'));
+  if(withGrace)await db.exec(source('../grace/install.sql'));
   const guard=(await db.exec(source('verify.sql'))).find(r=>r.rows.length).rows[0];
   assert.deepEqual(guard,{scoped_routines:true,private_table:true,pending_or_historical:0,receipts:0,windows:0,isolated:true});
 });
@@ -226,6 +229,10 @@ test('an earlier recovered period is a valid anchor but cannot satisfy a second 
   assert.equal(await receipts(),2);
   assert.equal((await query('select prior_transaction from billing_candidate.sandbox_recovery_proofs')).prior_transaction,'12');
 });
+if(withGrace){
+  const {register}=await import('../grace/scenarios.mjs');
+  register({db,owner,session,status,inspect,query,receipts,iso,now,tx,app,uuid,event,send,source,recoveryReceiver});
+}
 test('restoring original endpoints leaves previous evidence and receipts intact',async()=>{
   await fail();await send();
   await db.exec(source('disable.sql'));

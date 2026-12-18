@@ -1,0 +1,123 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+
+export function register({db,owner,session,status,inspect,query,receipts,iso,now,tx,app,uuid,event,send,source,recoveryReceiver}){
+  const paid={...tx,transactionId:'12',purchaseDate:now-1980000,expiresDate:now-180000,price:9990,signedDate:now-179900};
+  const renewal={environment:'Sandbox',originalTransactionId:'11',productId:paid.productId,
+    appAccountToken:owner,renewalDate:paid.expiresDate,gracePeriodExpiresDate:now+1620000,
+    signedDate:now-179900,isInBillingRetryPeriod:true};
+  const signed='renewal.test.data';
+  async function grace({transaction={},renew={},data={},outer={},bad='',id=9}={}){
+    const verifier={
+      async verifyAndDecodeNotification(){
+        if(bad==='outer')throw Error('outer');
+        return {version:'2.0',notificationUUID:uuid(id),signedDate:now-179800,
+          notificationType:'DID_FAIL_TO_RENEW',subtype:'GRACE_PERIOD',
+          data:{...app,signedTransactionInfo:'inner.test.data',signedRenewalInfo:signed,status:4,...data},...outer};
+      },
+      async verifyAndDecodeTransaction(input){
+        if(bad==='inner'||input!=='inner.test.data')throw Error('inner');
+        return {...paid,...transaction};
+      },
+      async verifyAndDecodeRenewalInfo(input){
+        if(bad==='renewal'||input!==signed)throw Error('renewal');
+        return {...renewal,...renew};
+      }
+    };
+    let failure;
+    const handler=recoveryReceiver(verifier,async(name,args)=>{
+      try{
+        assert.ok(['billing_record_family_grace','billing_record_sandbox_retry','billing_record_sandbox_lifecycle'].includes(name));
+        assert.equal(JSON.stringify(args).includes('.test.data'),false);
+        const cols=Object.keys(args).map((k,i)=>k+' => $'+(i+1)).join(',');
+        return (await query('select public.'+name+'('+cols+') as outcome',Object.values(args))).outcome;
+      }catch(e){failure=e;throw e}
+    });
+    const res=await handler(new Request('https://example.invalid',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({signedPayload:'outer.test.data'+id})}));
+    if(failure)throw failure;
+    return res.status;
+  }
+  const proofs=async()=>Number((await query('select count(*) as n from billing_candidate.sandbox_family_grace')).n);
+  test('private evidence and restricted functions',async()=>{
+    const guard=(await db.exec(source('../grace/verify.sql'))).find(r=>r.rows.length).rows[0];
+    assert.equal(guard.status_hash,'c0b74c52d95818c8553f32fb0ffa54a1');
+    assert.ok(guard.scoped_routines && guard.private_table && guard.private_reader && guard.isolated);
+    assert.equal(guard.grace_rows,0);
+  });
+  const observe=async()=>(await db.exec(source('../grace/observe.sql'))).find(r=>r.rows.length).rows[0].observation;
+  test('read-only checks distinguish a missing signature from a verified deadline',async()=>{
+    await grace({data:{signedRenewalInfo:null}});assert.equal(await observe(),'grace_unverified');
+  });
+  test('observer follows grace then its signed expiration event',async()=>{
+    await grace();assert.equal(await observe(),'signed_grace_active');
+    await event('GRACE_PERIOD_EXPIRED','12');assert.equal(await observe(),'grace_expiry_event');
+  });
+  test('only the signed deadline bridges the paid expiry, replay remains idempotent',async()=>{
+    await db.exec('set role service_role');
+    assert.equal(await grace(),200);assert.equal(await grace(),200);
+    assert.equal((await inspect()).plan,'free');
+    const a=await status();
+    assert.equal(a.status,'available');assert.equal(a.checkoutEnabled,false);assert.equal(a.plan,'family');
+    assert.equal(a.basis,'verified_sandbox_grace');assert.equal(Date.parse(a.expiresAt),renewal.gracePeriodExpiresDate);
+    assert.equal((await status(owner,owner)).status,'denied');
+    assert.equal((await status(session)).status,'denied');
+    await db.exec('reset role');
+    assert.equal(await proofs(),1);assert.equal(await receipts(),1);
+    assert.equal((await query("select expires_at from billing_candidate.customer_sandbox_receipts")).expires_at.getTime(),paid.expiresDate);
+  });
+  for(const bad of ['outer','inner','renewal'])test('grace rejects bad '+bad+' signature',async()=>{
+    assert.equal(await grace({bad}),503);assert.equal(await proofs(),0);
+    assert.equal((await status()).plan,'free');
+  });
+  for(const [name,input] of Object.entries({
+    status:{data:{status:3}},missing:{data:{signedRenewalInfo:null}},missingToken:{transaction:{appAccountToken:null}},
+    wrongAccount:{transaction:{appAccountToken:session},renew:{appAccountToken:session}},
+    wrongToken:{renew:{appAccountToken:session}},missingDate:{renew:{renewalDate:null}},
+    otherProduct:{renew:{productId:'another'}},foreignSeries:{renew:{originalTransactionId:'55'}},
+    otherReceipt:{transaction:{transactionId:'54'}},production:{renew:{environment:'Production'}},
+    oldProof:{renew:{signedDate:now-3600000}},expired:{renew:{gracePeriodExpiresDate:now-1}},
+    later:{renew:{gracePeriodExpiresDate:now+9000000}},unpaid:{transaction:{price:0}},
+    wrongDate:{renew:{renewalDate:now-170000}},movedPurchase:{transaction:{purchaseDate:now-1990000}},
+    noRetry:{renew:{isInBillingRetryPeriod:false}},trial:{transaction:{offerDiscountType:'FREE_TRIAL'}},
+    shared:{transaction:{inAppOwnershipType:'FAMILY_SHARED'}},superseded:{transaction:{isUpgraded:true}},
+    revoked:{transaction:{revocationDate:now-190000}},plainRetry:{outer:{subtype:undefined}}
+  }))test('no grace for '+name,async()=>{
+    assert.equal(await grace(input),200);assert.equal(await proofs(),0);assert.equal((await status()).plan,'free');
+  });
+  for(const kind of ['REFUND','REVOKE','EXPIRED','GRACE_PERIOD_EXPIRED','DID_FAIL_TO_RENEW'])test(kind+' overrides grace',async()=>{
+    await grace();assert.equal((await status()).plan,'family');
+    await event(kind,'12');assert.equal((await status()).plan,'free');
+  });
+  for(const phase of ['during','after'])test('verified payment '+phase+' grace replaces deadline with paid expiry',async()=>{
+    await grace();assert.equal((await status()).basis,'verified_sandbox_grace');
+    if(phase==='after'){
+      await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'GRACE_PERIOD_EXPIRED','reconcile','11','12')",
+        [uuid(5),'b'.repeat(64),iso(-50000)]);
+      assert.equal((await status()).plan,'free');
+    }
+    assert.equal(await send(),200);
+    const s=await status();assert.equal(s.plan,'family');assert.equal(s.basis,undefined);
+    assert.equal(Date.parse(s.expiresAt),tx.expiresDate);assert.equal(await receipts(),2);
+    await event('REFUND');assert.equal((await status()).plan,'free');
+  });
+  test('clock alone ends grace without a terminal event',async()=>{
+    await grace();assert.equal((await status()).plan,'family');
+    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 second'");
+    assert.equal((await status()).plan,'free');assert.equal(await receipts(),1);
+  });
+  for(const role of ['anon','authenticated'])test('deny grace writer to '+role,async()=>{
+    await db.exec('set role '+role);await assert.rejects(grace(),/permission denied/);
+    await assert.rejects(proofs(),/permission denied/);
+  });
+  test('grace and receipt reconciliation stop while checkout is open',async()=>{
+    await grace();await db.exec("insert into billing_candidate.customer_sandbox_window values(true,now(),now()+interval '1 minute')");
+    assert.equal((await status()).plan,'free');
+  });
+
+  test('guarded rollback restores the earlier status source',async()=>{
+    await db.exec(source('../grace/disable.sql'));
+    assert.equal((await query("select md5(prosrc) as h from pg_proc where oid='billing_candidate.recover_sandbox_status(uuid,uuid)'::regprocedure")).h,'2758607330b033b7f895e19eeacae55d');
+    assert.equal((await status()).plan,'free');
+  });
+}
