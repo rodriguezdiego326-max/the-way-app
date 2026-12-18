@@ -1,0 +1,33 @@
+name: SOLAPATH Sandbox grace API check
+on:
+  push:
+    branches: [codex/ios-sandbox-grace-362-control]
+    paths: ['.github/workflows/sandbox-grace-once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-grace-362-once
+  cancel-in-progress: false
+jobs:
+  grace:
+    if: github.run_attempt == 1 && github.event.before == 'fe380a6ad9367e40e81056288eb3c58b6c927ec7' && github.actor == 'rodriguezdiego326-max'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check exact API source and staging readiness without Codemagic credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          node --test scripts/test-sandbox-grace.mjs
+          mkdir -p out/apple-sandbox-grace-control
+          gh api repos/rodriguezdiego326-max/the-way-app/compare/6af6707d93997a5ee3ce797354818ad08e8a60d9...fe380a6ad9367e40e81056288eb3c58b6c927ec7 > out/apple-sandbox-grace-control/comparison.json
+          test "$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/apple-sandbox-lifecycle)" = 405
+      - name: Monitor the single API-only run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+        run: node scripts/sandbox-grace-control.mjs
