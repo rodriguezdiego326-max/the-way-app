@@ -68,9 +68,9 @@ async function run(){
  if(workerError)throw workerError;
  return {http:res.status,...await res.json()};
 }
-async function notice(type='DID_FAIL_TO_RENEW'){
+async function notice(type='DID_FAIL_TO_RENEW',signed=now-100){
  const n=++serial;
- const args={p_id:id(n),p_hash:n.toString(16).padStart(64,'0'),p_signed:iso(now-100),
+ const args={p_id:id(n),p_hash:n.toString(16).padStart(64,'0'),p_signed:iso(signed),
   p_type:type,p_kind:'reconcile',p_original:original,p_transaction:tx.transactionId};
  assert.equal(await rpc('billing_record_notification',args),'stored');
  return args;
@@ -379,4 +379,116 @@ test('a full notification batch leaves the next renewal unleased and reports the
  assert.deepEqual(await run(),{http:200,status:'drained',notificationCommitted:1,refreshCommitted:0});
  assert.equal((await one("select count(*)::int n from billing_candidate.notification_inbox where state='completed'")).n,6);
  assert.equal((await one('select count(*)::int n from billing_candidate.family_seats')).n,1);
+});
+
+// A later fetch does not make a tied transaction signature newer. The
+// notification is a wake-up signal, never the authority for a reversal.
+async function refundedPeriod({paid=true,status=5}={}){
+ if(paid){successor();tx.purchaseDate=now-1000;}
+ entry.status=status;
+ tx.signedDate=now-300;
+ tx.revocationDate=now-350;
+ const refund=await notice('REFUND',now-250);
+ assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),denied);
+ assert.equal(await ask(),'upgrade_required');
+ assert.equal(await rpc('billing_record_notification',refund),'already_stored');
+ delete tx.revocationDate;
+ return refund;
+}
+for(const path of ['notification','refresh','restore'])test(path+' cannot reinstate a refund on a tied signature',async()=>{
+ await refundedPeriod();
+ entry.status=1;
+ const before=await one('select count(*)::int n from billing_candidate.observations');
+ if(path==='restore'){
+  assert.equal(await rpc('billing_bind_purchase',{p_original:original,p_account:owner,p_transaction:tx.transactionId,
+   p_observed:iso(Date.now()),p_signed:iso(tx.signedDate),p_product:product,p_expires:iso(tx.expiresDate)}),'stale');
+ }else{
+  if(path==='notification')await notice('REFUND_REVERSED');
+  else await exec("insert into billing_candidate.refresh_jobs(original_transaction_id,state) values('100','queued')");
+  assert.deepEqual(await run(),{http:503,status:'retry',notificationCommitted:0,refreshCommitted:0});
+ }
+ assert.deepEqual(await one('select count(*)::int n from billing_candidate.observations'),before);
+ assert.deepEqual(await state(),denied);
+ assert.equal(await ask(),'upgrade_required');
+});
+test('signed revocation takes precedence over an active status even on a later lookup',async()=>{
+ await refundedPeriod({status:1});
+ await notice('DID_RENEW');
+ assert.equal((await run()).status,'retry');
+ assert.deepEqual(await state(),denied);
+});
+test('verified reversal restores the same paid period once and a late refund notice only checks current status',async()=>{
+ const refund=await refundedPeriod();
+ const end=tx.expiresDate;
+ entry.status=1;tx.signedDate=now;
+ const reversal=await notice('REFUND_REVERSED',now);
+ assert.equal((await run()).notificationCommitted,1);
+ assert.equal(await rpc('billing_record_notification',reversal),'already_stored');
+ assert.equal(await rpc('billing_record_notification',refund),'already_stored');
+ assert.equal((await run()).notificationCommitted,0);
+ await notice('REFUND',now-200);
+ assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+ assert.equal(await ask(),'allowed');
+ assert.equal((await one('select count(*)::int n from billing_candidate.family_seats')).n,1);
+ assert.equal(+(await one('select expires_at from billing_candidate.observations order by observed_at desc limit 1')).expires_at,end);
+});
+for(const tied of ['transaction','renewal','neither'])test('grace after refund needs two newer signatures, tied: '+tied,async()=>{
+ await refundedPeriod({paid:false});
+ entry.status=4;
+ if(tied!=='transaction')tx.signedDate=now;
+ renewal.signedDate=tied==='renewal'?now-300:now;
+ await notice('REFUND_REVERSED');
+ const result=await run();
+ if(tied!=='neither'){
+  assert.equal(result.status,'retry');assert.equal(await evidence(),0);
+  assert.deepEqual(await state(),denied);assert.equal(await ask(),'upgrade_required');
+  return;
+ }
+ assert.equal(result.notificationCommitted,1);
+ assert.equal(await evidence(),1);
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+ assert.equal(await ask(),'allowed');
+ const saved=await one('select expires_at,grace_expires_at from billing_candidate.observations join billing_candidate.grace_evidence using(original_transaction_id,observed_at)');
+ assert.equal(+saved.expires_at,tx.expiresDate);assert.equal(+saved.grace_expires_at,deadline);
+});
+
+test('late reversal of an expired subscription cannot restart an unpaid period',async()=>{
+ await refundedPeriod({paid:false});
+ tx.signedDate=now;entry.status=1;
+ await notice('REFUND_REVERSED',now);
+ assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),denied);
+ assert.equal(await ask(),'upgrade_required');
+ assert.deepEqual(await planned(),[]);
+});
+test('a retry after conflicting evidence restores only on a fresh verified lookup',async()=>{
+ await refundedPeriod();entry.status=1;
+ const pending=await notice('REFUND_REVERSED');
+ assert.equal((await run()).status,'retry');
+ assert.deepEqual(await state(),denied);
+ assert.equal(await rpc('billing_record_notification',pending),'already_stored');
+ assert.deepEqual(await one("select state,attempts,available_at>now() delayed from billing_candidate.notification_inbox where notification_id=$1",[pending.p_id]),
+  {state:'queued',attempts:1,delayed:true});
+ assert.equal((await run()).notificationCommitted,0);
+ await db.query('update billing_candidate.notification_inbox set available_at=now() where notification_id=$1',[pending.p_id]);
+ tx.signedDate=now;
+ assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+ assert.equal((await run()).notificationCommitted,0);
+});
+test('a later refund closes access again after a verified reversal',async()=>{
+ await refundedPeriod();
+ entry.status=1;tx.signedDate=now-150;
+ await notice('REFUND_REVERSED');assert.equal((await run()).notificationCommitted,1);
+ assert.equal((await state()).shared,house);
+ entry.status=5;tx.signedDate=now;tx.revocationDate=now;
+ await notice('REFUND',now);assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),denied);
+ entry.status=1;delete tx.revocationDate;
+ await notice('DID_RENEW',now-100);
+ assert.equal((await run()).status,'retry');
+ assert.deepEqual(await state(),denied);
+ assert.equal(await ask(),'upgrade_required');
 });

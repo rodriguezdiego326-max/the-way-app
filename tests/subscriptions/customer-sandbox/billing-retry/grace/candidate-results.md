@@ -83,6 +83,14 @@ Two additional tests exposed a misleading empty-queue response. With six renewal
 
 The [offline suite](check-candidate.sh) passed in the candidate and again with the Build 363 client source substituted locally. Each run passed 610 subscription checks, 60 Apple and Membership checks and two signing checks. The coordinator also passed strict TypeScript checking. These are local simulations with no deployment or new Apple evidence.
 
+### Refund replay and reversal rehearsal
+
+A later lookup could restore a refunded transaction when the transaction signature tied the revocation timestamp. The grace path also rejected every subsequent version of a refunded transaction. Six offline cases reproduced these issues before the fix.
+
+The candidate treats a notification as a prompt to verify the current subscription. A signed revocation overrides a conflicting active status. To restore the same transaction, the ledger requires a verified eligible transaction signed after the last revocation. Grace also requires newer signed renewal evidence and all existing policy checks. This is a conservative local rule for ambiguous evidence. A distinct renewal can qualify independently. See Apple’s [notification types](https://developer.apple.com/documentation/appstoreservernotifications/notificationtype) and [notification timestamp guidance](https://developer.apple.com/documentation/appstoreservernotifications/signeddate).
+
+The isolated run passed 14 new checks, including duplicate and late notices, a second refund, an intervening denial, retry after a conflict, Restore with an old receipt, and expiry without payment. The reversal preserved the paid end and original Family seat. Strict TypeScript checks passed for the coordinator and purchase binding. The full suite passed 624 subscription, 60 Apple and Membership, and two signing checks in each of the candidate and the local Build 363 client configuration. Apple responses were simulated. No device reversal, deployment or production data change was involved.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.

@@ -73,3 +73,23 @@ test('expired and stale observations cannot grant access even if originally elig
  assert.equal(await store({original:'100006',transaction:'200006',observed:iso(now-3600000),signed:iso(now-3600000)}),'stored');
  assert.equal(await resolve(),'free');
 });
+
+test('a same-transaction refund survives intervening denials but does not block a distinct renewal',async()=>{
+ const period={original:'700001',transaction:'700002',account:'bb60bd46-25f0-4baa-abe0-000000000009',signed:iso(now-60000)};
+ const write=(offset,patch={})=>store({...period,observed:iso(now-offset),...patch});
+ assert.equal(await write(59000,{status:5,eligible:false}),'stored');
+ assert.equal(await write(58000,{status:3,eligible:false}),'stored');
+ assert.equal(await write(57000),'stale');
+ assert.equal(await resolve(period.account),'free');
+ assert.equal(await write(56000,{transaction:'700003'}),'stored');
+ assert.equal(await resolve(period.account),'personal_plus');
+ assert.equal(await write(55000),'stale');
+ assert.equal(await resolve(period.account),'personal_plus');
+});
+
+test('revocation lookup remains private to the ledger',async()=>{
+ for(const role of ['anon','authenticated','service_role']){
+  const result=await db.query("select has_function_privilege($1::name,'billing_candidate.is_newer_than_revocation(text,text,timestamptz)','execute') ok",[role]);
+  assert.equal(result.rows[0].ok,false);
+ }
+});

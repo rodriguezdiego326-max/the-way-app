@@ -44,6 +44,20 @@ alter table billing_candidate.observations enable row level security;
 alter table billing_candidate.transaction_owners enable row level security;
 revoke all on all tables in schema billing_candidate from public, anon, authenticated, service_role;
 
+-- A later fetch may repeat the same signed transaction. Resolve ties in
+-- favor of revocation until a strictly newer verified version is available.
+-- Look across intervening denials, but never block a distinct renewal.
+create index revoked_transaction_signatures on billing_candidate.observations
+ (original_transaction_id,transaction_id,signed_at) where apple_status=5;
+create function billing_candidate.is_newer_than_revocation(p_original text,p_transaction text,p_signed timestamptz)
+returns boolean language sql stable security invoker set search_path='' as $$
+ select p_signed is not null and not exists(
+  select 1 from billing_candidate.observations o
+  where o.original_transaction_id=p_original and o.transaction_id=p_transaction
+   and o.apple_status=5 and o.signed_at>=p_signed
+ )
+$$;
+
 -- One atomic write, serialized per subscription lineage. Only a trusted
 -- server may call this after verifying the Apple response and the policy.
 create function billing_candidate.record_observation(
@@ -83,6 +97,8 @@ begin
       then return 'already_stored'; else return 'snapshot_conflict'; end if;
     end if;
   end if;
+  if p_eligible and not billing_candidate.is_newer_than_revocation(p_original,p_transaction,p_signed)
+  then return 'stale'; end if;
   insert into billing_candidate.transaction_owners values (p_transaction,p_original) on conflict do nothing;
   select original_transaction_id into v_transaction_lineage from billing_candidate.transaction_owners
     where transaction_id=p_transaction;

@@ -83,9 +83,12 @@ export async function reconcileBoundPurchaser(original:string,accountId:string,d
    return verdict.reason==='stale_snapshot'?'retry':'review';
   }
   if(!id(tx.transactionId)||typeof tx.productId!=='string'||typeof tx.signedDate!=='number'||typeof tx.expiresDate!=='number')return 'review';
+  // Keep the effective revocation in the ledger even if the enclosing
+  // status still says active. The signed transaction overrides that status.
+  const effectiveStatus=!verdict.eligible&&verdict.reason==='revoked'?5:entry.status;
   const result=await deps.commit({accountId,originalTransactionId:original,
    transactionId:tx.transactionId,observedAtMs,signedAtMs:tx.signedDate,productId:tx.productId,
-   appleStatus:entry.status,expiresAtMs:tx.expiresDate,eligible:verdict.eligible,environment:'Production',...(grace?{grace}:{})});
+   appleStatus:effectiveStatus,expiresAtMs:tx.expiresDate,eligible:verdict.eligible,environment:'Production',...(grace?{grace}:{})});
   return result==='committed'?'committed':'retry';
  }catch{return 'retry';}
 }

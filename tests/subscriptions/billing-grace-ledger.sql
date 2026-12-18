@@ -44,8 +44,11 @@ begin
  -- Never bind a new owner from grace evidence.
  perform 1 from billing_candidate.lineages l where l.original_transaction_id=p_original and l.account_id=p_account for update;
  if not found then return 'rejected'; end if;
- if exists(select 1 from billing_candidate.observations o where o.original_transaction_id=p_original
- and o.transaction_id=p_transaction and o.apple_status=5) then return 'rejected'; end if;
+ -- A confirmed reversal can restore grace only when both verified signatures
+ -- postdate the revocation. Never combine an old renewal with a new transaction.
+ if p_signed is null or not billing_candidate.is_newer_than_revocation(
+  p_original,p_transaction,least(p_signed,p_renewal_signed))
+ then return 'rejected'; end if;
  select * into prior from billing_candidate.grace_evidence g where g.original_transaction_id=p_original
  order by g.renewal_signed_at desc,g.observed_at desc limit 1;
  if found and (p_renewal_signed<prior.renewal_signed_at or

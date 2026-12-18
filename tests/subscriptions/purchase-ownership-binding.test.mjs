@@ -88,3 +88,22 @@ test('database rejects stale or expired request and transaction collision; priva
   await assert.rejects(rpc('update billing_candidate.purchase_binding_config set enabled=true',[],role),/permission denied/);
  }
 });
+
+test('Restore with an old receipt retries tied status and accepts a newer verified reversal',async()=>{
+ await db.exec('begin');
+ try{
+  await db.exec('truncate billing_candidate.lineages cascade;update billing_candidate.purchase_binding_config set enabled=true');
+  const t=Date.now()-2000;
+  const args=[original,owner,base.transactionId,iso(t),iso(t),product,5,iso(base.expiresDate),false,'Production'];
+  assert.equal((await rpc('select billing_candidate.record_observation($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) r',args))[0].r,'stored');
+  const proof={purchaseDate:now-60*day,expiresDate:now-30*day,transactionId:'7999'};
+  for(const signedDate of [t-1,t,t+1]){
+   const f=fixture({proof,current:{signedDate}});
+   assert.equal(await bind(owner,proofJws,f.apple,f.writer,{enabled:true,now:()=>t+1000}),signedDate>t?'bound':'retry');
+   assert.deepEqual(f.calls,['proof','status','current','write']);
+   assert.equal(await resolve(owner),signedDate>t?'personal_plus':'free');
+   assert.equal(await resolve(other),'free');
+  }
+  assert.equal(await count('observations'),2);
+ }finally{await db.exec('rollback')}
+});
