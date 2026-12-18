@@ -155,7 +155,7 @@
       "invalid_request": "denied"
     },
     "audit": {
-      "checked_at": "2026-12-18 11:05:21.214558+00",
+      "checked_at": "2026-12-18 11:07:28.498317+00",
       "periods": 3,
       "distinct_periods": 3,
       "series": 1,
@@ -235,9 +235,10 @@
         "version": "2"
       }
     ],
-    "device": "Tester renewals restored to ON, waiting for phone display result.",
+    "device": "Owner confirmed tester renewals restored to ON. On reopening regular Build 362 with the same login, Test plan showed Family automatically with purchases paused. No device check during the Free interval.",
     "interpretation": "At 11:04 UTC Apple sent DID_FAIL_TO_RENEW without the grace subtype. No signed grace deadline was recorded. The active receipt followed a signed BILLING_RECOVERY event. The first four logged customer requests were status-sized. A larger request consistent with a client claim completed about 2.9 seconds after the receipt was recorded. These are HTTP log timestamps and sizes only. One additional receipt matched the signed times. Both successful recoveries belong to the prior series. This demonstrates ordinary retry handling on v10. Live grace retention and grace expiration are still unverified.",
-    "next": "Leave tester renewals on. On a later eligible Family period, verify the same preconditions again before testing. Only signed_grace_active beyond the paid expiry qualifies. If ordinary retry persists after the Apple configuration window, inspect duration and eligible renewal type before further attempts. Neither attribute was populated by the API. No production enablement."
+    "next": "Leave tester renewals on. On a later eligible Family period, verify the same preconditions again before testing. Only signed_grace_active beyond the paid expiry qualifies. If ordinary retry persists after the Apple configuration window, inspect duration and eligible renewal type before further attempts. Neither attribute was populated by the API. No production enablement.",
+    "ordinaryRecovery": "PASS"
   },
   "preRenewal": {
     "device": "Owner reported Family, purchases paused, dedicated tester renewals switched off.",
