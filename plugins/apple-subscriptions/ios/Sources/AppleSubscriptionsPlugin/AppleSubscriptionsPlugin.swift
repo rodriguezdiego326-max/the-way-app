@@ -11,6 +11,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "products", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkSandbox", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "customerFamilyStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "internalCheckoutStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "transactions", returnType: CAPPluginReturnPromise),
@@ -42,6 +43,18 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     private var internalCheckoutEnabled: Bool {
         internalCheckoutCompiled && Bundle.main.bundleIdentifier == "com.rfgforge.solapath" &&
         (Bundle.main.object(forInfoDictionaryKey: "SolapathInternalCheckoutDiagnostic") as? Bool) == true
+    }
+    // Only the isolated TestFlight Internal Only package enables this marker.
+    // It authorizes a single test SKU, never an entitlement.
+    private let customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER
+    private var customerFamilyEnabled: Bool {
+        customerFamilyCompiled && !productionCheckoutCompiled && !internalCheckoutCompiled &&
+        Bundle.main.bundleIdentifier == "com.rfgforge.solapath" &&
+        (Bundle.main.object(forInfoDictionaryKey: "SolapathCustomerSandboxOnly") as? Bool) == true &&
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) == "360"
+    }
+    @objc func customerFamilyStatus(_ call: CAPPluginCall) {
+        call.resolve(["enabled": customerFamilyEnabled])
     }
     private var internalAttemptInFlight = false
     @objc func internalCheckoutStatus(_ call: CAPPluginCall) {
@@ -162,6 +175,12 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("invalid_purchase_request"); return
         }
         let stagingCheckout = stagingFamilyCheckoutEnabled
+        let familyTest = call.getBool("customerFamilyTest") == true
+        guard familyTest == customerFamilyCompiled,
+              !familyTest || (customerFamilyEnabled && mode == "standard" &&
+                  id == "com.rfgforge.solapath.family.monthly" && token == stagingAccountToken) else {
+            call.reject("invalid_customer_family_test"); return
+        }
         guard !stagingCheckout || (mode == "standard" && token == stagingAccountToken) else {
             call.reject("invalid_purchase_request"); return
         }
@@ -172,10 +191,10 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard internalCheckoutEnabled, id == "com.rfgforge.solapath.plus.monthly", !internalAttemptInFlight else { throw Failure("internal_checkout_disabled") }
                     // Only exported with Apple TestFlight Internal Only distribution.
                     // This route tests Product.purchase without AppTransaction.refresh.
-                } else if !stagingCheckout {
+                } else if !stagingCheckout && !familyTest {
                     try await requireSandbox()
                 }
-                // The separately signed Staging archive is distributed through TestFlight Internal Only.
+                // The separate Staging and customer Family tests require internal-only exports.
                 // StoreKit uses Sandbox for TestFlight. Verify its signed purchase below.
                 stage = "purchase_product_lookup"
                 guard let product = try await Product.products(for: [id]).first else { throw Failure("product_unavailable") }
@@ -190,7 +209,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 // Standard test still uses StoreKit pricing/offer selection. Apple may apply an eligible offer.
                 // A transaction is returned only after StoreKit verifies a Sandbox purchase for this token.
                 stage = "purchase_checkout"
-                let restrictConcurrentCheckout = stagingCheckout || mode == "internal_diagnostic"
+                let restrictConcurrentCheckout = stagingCheckout || familyTest || mode == "internal_diagnostic"
                 if restrictConcurrentCheckout {
                     guard !internalAttemptInFlight else { throw Failure("internal_checkout_busy") }
                     internalAttemptInFlight = true
@@ -218,6 +237,13 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard case .verified(let transaction) = result else { throw Failure("unverified_transaction") }
                     guard #available(iOS 16.0, *), transaction.environment == .sandbox else { throw Failure("sandbox_required") }
                     guard transaction.appAccountToken == token, transaction.productID == id else { throw Failure("account_mismatch") }
+                    if familyTest {
+                        guard transaction.revocationDate == nil, !transaction.isUpgraded,
+                              transaction.ownershipType == .purchased,
+                              let expiry = transaction.expirationDate, expiry > Date() else {
+                            throw Failure("inactive_family_transaction")
+                        }
+                    }
                     if stagingCheckout && transaction.revocationDate != nil {
                         call.resolve(["status": "restore_required"])
                         return

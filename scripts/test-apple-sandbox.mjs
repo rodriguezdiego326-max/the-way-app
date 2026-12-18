@@ -284,7 +284,7 @@ test('native internal diagnostic has default-off marker, signed plist gate and s
 test('internal diagnostic uses the active UIKit scene and cannot silently fall back to implicit presentation',()=>{
  const swift=fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
  const purchase=swift.slice(swift.indexOf('let purchaseResult: Product.PurchaseResult'),swift.indexOf('switch purchaseResult'));
- assert.match(swift,/let restrictConcurrentCheckout = stagingCheckout \|\| mode == "internal_diagnostic"\s+if restrictConcurrentCheckout \{\s+guard !internalAttemptInFlight/);
+ assert.match(swift,/let restrictConcurrentCheckout = stagingCheckout \|\| familyTest \|\| mode == "internal_diagnostic"\s+if restrictConcurrentCheckout \{\s+guard !internalAttemptInFlight/);
  assert.match(purchase,/let purchaseResult: Product\.PurchaseResult\s+if restrictConcurrentCheckout \{/);
  assert.match(purchase,/#available\(iOS 17.0, \*\)/);
  assert.match(purchase,/self\.bridge\?\.viewController\?\.viewIfLoaded\?\.window/);

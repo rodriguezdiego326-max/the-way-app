@@ -5,9 +5,10 @@ import type { AppleProduct } from './appleSubscriptions';
 
 type Proof = { transactionId:string; productId:string; signedTransaction:string };
 type Native = {
+  customerFamilyStatus(): Promise<{enabled:boolean}>;
   checkSandbox(): Promise<{environment:string}>;
   products(): Promise<{products:AppleProduct[]}>;
-  purchase(input:{accountToken:string;productId:string;mode:'standard'}): Promise<{
+  purchase(input:{accountToken:string;productId:string;mode:'standard';customerFamilyTest?:true}): Promise<{
     status:string;transactionId?:string;signedTransaction?:string;
   }>;
   transactions(input:{accountToken:string}): Promise<{proofs:Proof[]}>;
@@ -55,6 +56,8 @@ const catalogOrder = [
   'com.rfgforge.solapath.plus.monthly',
   'com.rfgforge.solapath.plus.annual',
 ];
+const familyOnly=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='360';
+const familyMonthly='com.rfgforge.solapath.family.monthly';
 const product=(id:unknown):id is string=>typeof id==='string' && catalogOrder.includes(id);
 const owner='38bd8279-0a13-462b-9563-45d5c830ea5d';
 const url='https://axlfbhiedcrefyffmfvs.supabase.co';
@@ -107,6 +110,7 @@ export async function sandboxProducts(){
   await session();
   // Keep Apple's localized price attached to its own ID. Omit ambiguous entries.
   return catalogOrder.flatMap(id=>{
+    if(familyOnly && id!==familyMonthly)return [];
     const matches=products.filter(p=>p?.id===id);
     if(matches.length!==1)return [];
     const item=matches[0];
@@ -120,22 +124,25 @@ export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:
   try{
     await session();
     if(action!=='restore' && action!=='refresh' && action!=='buy') throw Error('invalid_action');
-    if(action==='buy' && !product(productId)) throw Error('invalid_product');
+    if(action==='buy' && (!product(productId) || (familyOnly && productId!==familyMonthly))) throw Error('invalid_product');
     const first=await request();
     if(action==='buy' && !first.checkoutEnabled) throw Error('paused');
-    // Only purchases require the app-level environment check. On explicit Restore,
-    // let StoreKit sync before reading the same verified Sandbox proofs as Verify.
-    // A successful sync alone never authorizes access or transaction finish.
+    // The isolated test uses its native package marker and still requires
+    // a StoreKit-verified Sandbox transaction and matching server receipt.
+    // Never fall back to this path after ordinary app verification fails.
     if(action==='buy'){
       try{
-        if((await native.checkSandbox()).environment!=='Sandbox') throw Error('sandbox_required');
+        if(familyOnly){
+          if((await native.customerFamilyStatus()).enabled!==true) throw Error('family_test_disabled');
+        }else if((await native.checkSandbox()).environment!=='Sandbox') throw Error('sandbox_required');
       }catch(error){throw stepError('sandbox_check',error);}
     }
     await session();
     if(action==='buy' && productId){
       if(!(await request()).checkoutEnabled) throw Error('paused');
       await session();
-      const item=await native.purchase({accountToken:owner,productId,mode:'standard'});
+      const item=await native.purchase({accountToken:owner,productId,mode:'standard',
+        ...(familyOnly?{customerFamilyTest:true as const}:{})});
       if(item.status==='cancelled' || item.status==='pending') return item.status;
       if(item.status!=='purchased' || !item.transactionId || !item.signedTransaction) throw Error('unconfirmed');
       await request({productId,transactionId:item.transactionId,signedTransaction:item.signedTransaction});

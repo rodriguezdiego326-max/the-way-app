@@ -7,7 +7,7 @@ import re
 import sys
 
 BUNDLE = 'com.rfgforge.solapath'
-BUILD = '359'
+BUILD = '360'
 LABEL = 'SOLAPATH Sandbox'
 ORIGIN = 'https://axlfbhiedcrefyffmfvs.supabase.co'
 FLAGS = ['SolapathProductionCheckout', 'SolapathInternalCheckoutDiagnostic', 'SolapathStagingFamilySandboxCheckout']
@@ -37,6 +37,8 @@ def prepare():
     swift = SOURCE.read_text()
     for flag in ('internalCheckoutCompiled', 'productionCheckoutCompiled'):
         check(len(re.findall(r'private let '+flag+r' = false\b', swift)) == 1, 'checkout marker changed')
+    marker = 'private let customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER'
+    check(swift.count(marker)==1 and 'as? String) == "'+BUILD+'"' in swift, 'wrong Family test source')
     dist = Path('dist')
     files = manifest(dist)
     html = (dist / 'index.html').read_text()
@@ -44,7 +46,7 @@ def prepare():
           'SOLAPATH · Apple Sandbox' in html, 'incorrect root document')
     js = '\n'.join(p.read_text() for p in dist.rglob('*.js'))
     check(set(re.findall(r'https://[a-z]{20}\.supabase\.co', js)) == {ORIGIN}, 'unexpected backend')
-    check(all(x in js for x in ['apple-customer-sandbox', 'solapath_customer_sandbox_memory',
+    check(all(x in js for x in ['apple-customer-sandbox', 'solapath_customer_sandbox_memory', 'customerFamilyStatus', 'customerFamilyTest',
           'sb_publishable_', 'Internal test only.', 'Solo para pruebas internas.',
           'Could not confirm Apple Sandbox.', 'Apple app receipt refresh failed.',
           'Could not read Apple receipts.', 'Apple restore failed.', 'SKInternalErrorDomain',
@@ -55,6 +57,8 @@ def prepare():
     info = ROOT / 'Info.plist'
     values = plistlib.loads(info.read_bytes())
     check(values['CFBundleDisplayName'] == 'SOLAPATH' and not any(values.get(k) for k in FLAGS), 'wrong target')
+    check('SolapathCustomerSandboxOnly' not in values, 'preconfigured test target')
+    SOURCE.write_text(swift.replace(marker,marker.replace('= false','= true')))
     values['CFBundleDisplayName'] = LABEL
     values['SolapathCustomerSandboxOnly'] = True
     info.write_bytes(plistlib.dumps(values))

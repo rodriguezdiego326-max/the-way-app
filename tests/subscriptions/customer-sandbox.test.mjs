@@ -11,9 +11,10 @@ const product=bundle+'.family.monthly';
 const script=readFileSync(new URL('./customer-sandbox/install.sql',import.meta.url),'utf8');
 const run=async sql=>db.exec(sql);
 const rows=async (sql,values=[])=>(await db.query(sql,values)).rows;
-async function compile(path,mode='customer-sandbox',host=url){
+async function compile(path,mode='customer-sandbox',host=url,familyTest=false){
   const built=await build({entryPoints:[path],bundle:true,platform:'node',target:'es2022',format:'esm',write:false,
-    define:{'import.meta.env.MODE':JSON.stringify(mode),'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(host),
+    define:{'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':JSON.stringify(familyTest?'360':''),
+      'import.meta.env.MODE':JSON.stringify(mode),'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(host),
       'import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"','fetch':'globalThis.mockTransport'},
     plugins:[{name:'local',setup(b){
       b.onResolve({filter:/^(@capacitor\/core|\.\/customerSandboxSession)$/},a=>({path:a.path,namespace:'local'}));
@@ -24,7 +25,7 @@ async function compile(path,mode='customer-sandbox',host=url){
   return import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
 }
 const clientFile='src/lib/customerSandbox.ts';
-let client,handler,tx,flow,proof,fx;
+let client,familyClient,handler,tx,flow,proof,fx;
 const pause=()=>run('delete from billing_candidate.customer_sandbox_window');
 const resume=()=>run("insert into billing_candidate.customer_sandbox_window(opens_at,closes_at) values(now()-interval '1 minute', now()+interval '15 minutes')");
 const http=(body,token='test')=>handler(new Request(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)}));
@@ -71,10 +72,17 @@ before(async()=>{
     }),
   });
   globalThis.fakeNative={
+    customerFamilyStatus:async()=>{
+      flow.push('family-gate');
+      if(fx.pause)await pause();
+      if(fx.switchAtGate)globalThis.activeOwner=other;
+      return {enabled:fx.familyGate};
+    },
     checkSandbox:async()=>{flow.push('sandbox');if(fx.checkError)throw fx.checkError;if(fx.pause)await pause();return {environment:fx.env??'Sandbox'}},
     products:async()=>({products:fx.catalog??[{id:product,price:'test'},{id:bundle+'.staging.family.monthly',price:'test'}]}),
     purchase:async input=>{
-      assert.deepEqual(input,{accountToken:owner,productId:tx.productId,mode:'standard'});
+      assert.deepEqual(input,{accountToken:owner,productId:tx.productId,mode:'standard',
+        ...(fx.familyGate===true?{customerFamilyTest:true}:{})});
       flow.push('buy');return {...proof,status:fx.purchase??'purchased'};
     },
     restore:async input=>{
@@ -106,6 +114,7 @@ before(async()=>{
     return response;
   };
   client=await compile(clientFile);
+  familyClient=await compile(clientFile,'customer-sandbox',url,true);
 });
 after(async()=>{await db.close();delete globalThis.mockTransport;delete globalThis.fakeNative;delete globalThis.activeOwner});
 beforeEach(async()=>{
@@ -416,4 +425,68 @@ test('Sandbox catalog suppresses conflicting prices, wrong bundles and blank pri
     {id:bundle+'.family.annual',price:'  '},{id:bundle+'.staging.family.monthly',price:'$9.99'},null];
   assert.deepEqual(await client.sandboxProducts(),[annual]);
   assert.deepEqual(flow,[]);
+});
+
+test('360 Family Monthly requires an explicit native gate and never retries app refresh',async()=>{
+  fx={familyGate:true,checkError:{code:'apple_sandbox_refresh_system:SKInternalErrorDomain:14'},
+    catalog:[{id:product,price:'$9.99'},{id:bundle+'.family.annual',price:'$89.99'}]};
+  assert.deepEqual(await familyClient.sandboxProducts(),[fx.catalog[0]]);
+  for(const id of ['family.annual','plus.monthly','plus.annual','staging.family.monthly']){
+    await assert.rejects(familyClient.sandboxAction('buy',bundle+'.'+id),/invalid_product/);
+  }
+  assert.deepEqual(flow,[]);
+  await assert.rejects(familyClient.sandboxAction('buy',product),/paused/);
+  assert.deepEqual(flow,['status']);
+  await resume();
+  for(const gate of [undefined,false,'true',1]){
+    flow=[];fx.familyGate=gate;
+    await assert.rejects(familyClient.sandboxAction('buy',product),/sandbox_step_failed/);
+    assert.deepEqual(flow,['status','family-gate']);
+  }
+  flow=[];fx.familyGate=true;
+  assert.equal(await familyClient.sandboxAction('buy',product),'recorded');
+  assert.deepEqual(flow,['status','family-gate','status','buy','status','verify','write','finish']);
+  assert.equal(await count(),1);
+  assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'family');
+});
+test('360 fails closed on a pause or account change between the gate and the sheet',async()=>{
+  await resume();fx={familyGate:true,switchAtGate:true};
+  await assert.rejects(familyClient.sandboxAction('buy',product),/sandbox_account_required/);
+  assert.deepEqual(flow,['status','family-gate']);
+  globalThis.activeOwner=owner;flow=[];fx={familyGate:true,pause:true};
+  await assert.rejects(familyClient.sandboxAction('buy',product),/paused/);
+  assert.deepEqual(flow,['status','family-gate','status']);
+  assert.equal(await count(),0);
+});
+test('360 never finishes cancellation, pending, an invalid proof or a mismatched acknowledgement',async()=>{
+  await resume();
+  for(const purchase of ['pending','cancelled']){
+    fx={familyGate:true,purchase};
+    assert.equal(await familyClient.sandboxAction('buy',product),purchase);
+  }
+  const valid=tx;
+  for(const patch of [{appAccountToken:other},{environment:'Production'},{bundleId:bundle+'.staging'},{}]){
+    tx={...valid,...patch};fx={familyGate:true,badSignature:!Object.keys(patch).length};
+    await assert.rejects(familyClient.sandboxAction('buy',product));
+    assert.equal(await count(),0);
+  }
+  tx=valid;fx={familyGate:true,alter:{transactionId:'666'}};
+  await assert.rejects(familyClient.sandboxAction('buy',product),/unconfirmed/);
+  assert.ok(!flow.includes('finish'));
+  await pause();fx={};
+  assert.equal(await familyClient.sandboxAction('refresh'),'recorded');
+  assert.equal(await count(),1);
+  assert.equal(flow.filter(x=>x==='finish').length,1);
+});
+test('360 native purchase is isolated, restricted to one SKU and retains signed transaction checks',()=>{
+  const src=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+  for(const fragment of ['customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER',
+    'customerFamilyCompiled && !productionCheckoutCompiled && !internalCheckoutCompiled',
+    'Bundle.main.bundleIdentifier == "com.rfgforge.solapath"','SolapathCustomerSandboxOnly',
+    'guard familyTest == customerFamilyCompiled','customerFamilyEnabled && mode == "standard"',
+    'id == "com.rfgforge.solapath.family.monthly" && token == stagingAccountToken',
+    'else if !stagingCheckout && !familyTest','guard case .verified(let transaction) = result',
+    'transaction.environment == .sandbox','transaction.appAccountToken == token, transaction.productID == id',
+    'transaction.revocationDate == nil, !transaction.isUpgraded','transaction.ownershipType == .purchased',
+    'let expiry = transaction.expirationDate, expiry > Date()'])assert.ok(src.includes(fragment),fragment);
 });
