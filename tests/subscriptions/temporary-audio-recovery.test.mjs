@@ -40,7 +40,7 @@ async function setup(t,count=3){
  const original=join(root,'recording.m4a'),parts=join(root,'parts');
  const bytes=Buffer.alloc(8193,75),hash=digest(bytes);
  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
- const f=globalThis.__audio={owner,requests:[],local:new Map(),objects:new Map(),unexpectedCalls:0,original,parts};
+ const f=globalThis.__audio={owner,requests:[],nativeCalls:0,local:new Map(),objects:new Map(),unexpectedCalls:0,original,parts};
  f.unexpected=()=>{f.unexpectedCalls++;throw Error('unexpected dispatch')};
  t.after(()=>{
   try{
@@ -109,9 +109,9 @@ async function setup(t,count=3){
  f.client={storage:client.storage,from:client.from.bind(client),functions:{invoke:f.unexpected},
   auth:{getSession:async()=>({data:{session:{user:{id:f.owner},access_token:'fixture'}},error:f.authError?Error('stale'):null})}};
  f.native={
-  cancelTranscriptionUploads:async args=>{assert.deepEqual(args,{jobId:job});return {settled:!f.uploading}},
+  cancelTranscriptionUploads:async args=>{f.nativeCalls++;assert.deepEqual(args,{jobId:job});return {settled:!f.uploading}},
   cleanupTranscriptionParts:async args=>{
-   assert.deepEqual(args,{token:job});if(f.localFails)throw Error('offline');
+   f.nativeCalls++;assert.deepEqual(args,{token:job});if(f.localFails)throw Error('offline');
    rmSync(parts,{recursive:true,force:true});
   },
   uploadTranscriptionPart:f.unexpected,
@@ -245,5 +245,26 @@ for(const mode of ['lost response','lost dispatch marker','stale session']){
   f.dropWrite=f.authError=false;m.releaseDurableJob(j,false);
   assert.ok(await (await restart()).recoverRecording(owner,recording));
   assert.equal(calls,mode==='lost response'?1:0);
+ });
+}
+
+for(const mode of ['signed out','other account','session error','late session change']){
+ test('an abandoned job waits for its owner before touching local audio / '+mode,async t=>{
+  const f=await setup(t);
+  f.m.rememberRecovery(localStorage,owner,recording,job);
+  const normal=f.client.auth.getSession;
+  if(mode==='signed out')f.client.auth.getSession=async()=>({data:{session:null},error:null});
+  if(mode==='other account')f.owner=other;
+  if(mode==='session error')f.authError=true;
+  if(mode==='late session change')f.switchAtList=true;
+  assert.equal(await f.m.recoverRecording(owner,recording),false);
+  assert.ok(f.local.has(key));assert.equal(f.objects.size,5);
+  if(mode!=='late session change'){
+   assert.equal(f.nativeCalls,0);assert.deepEqual(f.requests,[]);
+   assert.ok(existsSync(f.parts));
+  }
+  f.owner=owner;f.authError=f.switchAtList=false;f.client.auth.getSession=normal;
+  assert.equal(await f.m.recoverRecording(owner,recording),true);
+  assert.ok(!existsSync(f.parts));assert.ok(!f.local.has(key));
  });
 }

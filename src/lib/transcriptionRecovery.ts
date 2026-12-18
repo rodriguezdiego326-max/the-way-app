@@ -1,3 +1,4 @@
+import { supabase } from '@/lib/supabase';
 import { isSermonAccountErasureActive } from '@/lib/sermonRecordingStore';
 import { cancelTranscriptionJob, type TranscriptionJob } from '@/lib/sermonTranscription';
 import { forgetRecovery, listRecovery, pendingDispatch, rememberRecovery, setPendingDispatch, type RecoveryEntry } from '@/lib/transcriptionRecoveryJournal';
@@ -33,11 +34,22 @@ function recoverEntry(owner: string, entry: RecoveryEntry): Promise<boolean> {
       ? existing.work : Promise.resolve(false);
   }
   const work = (async () => {
+    // A late foreground event can belong to a previous login. Check before
+    // calling native cancellation, which can remove parts even without a session.
+    const stillOwned = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        return !error && data.session?.user.id === owner && !live.has(entry.jobId) &&
+          listRecovery(localStorage, owner).some(row =>
+            row.jobId === entry.jobId && row.recordingId === entry.recordingId);
+      } catch { return false; }
+    };
+    if (!await stillOwned()) return false;
     const job: TranscriptionJob = { ownerId: owner, recordingId: entry.recordingId,
       jobId: entry.jobId, token: entry.jobId, parts: [], texts: [], cancelled: true };
     // Never retry transcription after restart. Close the exact abandoned job,
     // including its deterministic native folder; saved local transcripts survive.
-    if (!await cancelTranscriptionJob(job)) return false;
+    if (!await cancelTranscriptionJob(job) || !await stillOwned()) return false;
     forgetRecovery(localStorage, owner, entry.jobId);
     return true;
   })();

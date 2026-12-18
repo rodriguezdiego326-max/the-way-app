@@ -43,3 +43,4 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
 node --import ./tests/subscriptions/offline-network-guard.mjs --test \
   scripts/test-apple-sandbox.mjs scripts/test-membership-ui.mjs scripts/test-customer-apple-release.mjs
 python3 -B tests/subscriptions/customer-sandbox/ios/test_sign.py
+node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/recording-restart.test.mjs
