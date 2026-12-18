@@ -1,0 +1,50 @@
+{
+  "scope": "Regular SOLAPATH Build 363 owner Sandbox, Staging V2 only",
+  "state": "PRECHECK_ONLY",
+  "precheck": {
+    "checked_at": "2026-12-18 13:10:16.810096+00",
+    "purchased_at": "2026-12-18 13:04:48+00",
+    "expires_at": "2026-12-18 13:34:48+00",
+    "invalidated": false,
+    "within_period": true,
+    "isolated": true,
+    "receipts": 21,
+    "receipts_since_start": 1,
+    "plan": "family",
+    "status": "available",
+    "checkout": false,
+    "plan_end": "2026-12-18 13:34:48+00",
+    "matched_renewals": 1,
+    "refunds": 0,
+    "signed_refund": null,
+    "received_refund": null,
+    "revocations": 0,
+    "conflicts": 0,
+    "observation": "active_no_refund_notice"
+  },
+  "runs": {
+    "environments": [
+      "QA branch",
+      "Build 363 source plus the same test and SQL files locally"
+    ],
+    "countsPerEnvironment": {
+      "subscriptions": 562,
+      "additional": 60,
+      "python": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "syntheticRefundFlowsPerLanguage": [
+      "matched server refund",
+      "previous transaction refund",
+      "cancellation",
+      "wrong proof",
+      "device revocation with no server event"
+    ],
+    "languages": [
+      "en",
+      "es"
+    ]
+  },
+  "limits": "No physical refund result on Build 363 yet. A pending message is a submission acknowledgment. Verify the specific signed REFUND and Free before the original expiry. Observe the device separately. Do not infer a polling callback from the final plan alone."
+}

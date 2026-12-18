@@ -36,7 +36,7 @@ async function compile(){
   return (await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'))).default;
 }
 
-export function registerScreen({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,send,grace,source}){
+export function registerScreen({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,send,grace,source}){
  describe('Membership through HTTP and the combined Sandbox ledger',()=>{
   let dom,Screen,act,createElement,createRoot;
   const fx={owner,native:{}};
@@ -51,8 +51,14 @@ export function registerScreen({db,owner,session,status,inspect,query,receipts,i
     dom.window.close();
     for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT','__bridge'])delete globalThis[key];
   });
-  for(const es of [false,true])for(const flow of ['ordinary','declined','retry','grace','unsigned','expired','oldFirst','currentFirst']){
+  const refundFlows=['refundNotice','refundPrevious','refundCancel','refundMismatch','refundDevice'];
+  for(const es of [false,true])for(const flow of [...refundFlows,'ordinary','declined','retry','grace','unsigned','expired','oldFirst','currentFirst']){
    test((es?'ES ':'EN ')+flow,async()=>{
+    const refund=refundFlows.includes(flow);
+    // The client scopes submission to an expiry. Use a unique end for each case.
+    const end=now+1770000+(refund?(1+refundFlows.indexOf(flow)+(es?10:0))*1000:0);
+    const sheets=[];
+    let revoked=false;
     const timers=new Map(),calls=[],finished=[],answers=[];
     const proof={productId:tx.productId,transactionId:tx.transactionId,signedTransaction:'synthetic.signed.proof'};
     const gapFlow=flow==='oldFirst'||flow==='currentFirst';
@@ -64,16 +70,23 @@ export function registerScreen({db,owner,session,status,inspect,query,receipts,i
       async addListener(_,fn){notify=fn;return {remove(){notify=undefined}}},
       async products(){return {products:[{id:tx.productId,price:'$9.99'}]}},
       async customerFamilyStatus(){return {enabled:true}},
-      async transactions(){lookups++;return {proofs:samples}},
+      async transactions(options){
+        lookups++;
+        if(options.refundOnly && refund)return {proofs:[flow==='refundMismatch'?old:proof]};
+        return {proofs:samples};
+      },
       async finish(item){finished.push(item.transactionId)},
-      purchase:block,restore:block,customerFamilyRefund:block
+      purchase:block,restore:block,customerFamilyRefund:refund?async args=>{
+        sheets.push(args);
+        return {status:flow==='refundCancel'?'cancelled':'submitted'};
+      }:block
     });
     const handler=customerSandbox({
       authenticate:async t=>t==='fixture'?{account:owner,session}:null,
       verify:async jws=>jws===old.signedTransaction?
         {...tx,transactionId:'14',purchaseDate:now-1830000,signedDate:now-1829000,expiresDate:now-30000}:
         jws===proof.signedTransaction&&flow!=='declined'?
-        {...tx,purchaseDate:now-30000,signedDate:now-27500,expiresDate:now+1770000}:null,
+        {...tx,purchaseDate:now-30000,signedDate:now-27500,expiresDate:end,...(revoked?{revocationDate:now}: {})}:null,
       ledger:async(actor,sample)=>sample===null?status(actor.account,actor.session):inspect(sample)
     });
     fx.schedule=(fn,ms)=>{timers.set(fn,ms);return fn};
@@ -121,6 +134,13 @@ export function registerScreen({db,owner,session,status,inspect,query,receipts,i
             and proname in ('customer_sandbox','recover_sandbox_status','family_grace_deadline')
           loop execute replace(f.body,'statement_timestamp()', 'current_setting(''fixture.clock'')::timestamptz'); end loop;
         end $clock$;`);
+      if(refund){
+        clock=now;
+        await query("insert into billing_candidate.customer_sandbox_receipts values('13','11',$1,$2,$3,$4,$5,false,$5)",
+          [owner,tx.productId,iso(-30000),new Date(end).toISOString(),iso(-27500)]);
+        await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'DID_RENEW','reconcile','11','13')",
+          [uuid(4),'c'.repeat(64),iso(-73000)]);
+      }
       if(gapFlow){
         clock=now;
         await query("update billing_candidate.customer_sandbox_receipts set expires_at=$1,purchased_at=$2,signed_at=$3 where transaction_id='12'",
@@ -132,6 +152,52 @@ export function registerScreen({db,owner,session,status,inspect,query,receipts,i
       await sync();await db.exec('set role service_role');
       await render(()=>root.render(createElement(Screen,{es,onBack(){}})));
       expectPlan(true);
+      if(refund){
+        const button=()=>[...host.querySelectorAll('button')].find(b=>b.textContent===
+          (es?'Solicitar reembolso de prueba':'Request Sandbox refund'));
+        const message=()=>host.textContent.includes(es?'No vuelvas a enviar':'No need to submit again');
+        const polls=()=>[...timers].filter(([,delay])=>delay===30000);
+        await render(()=>button().click());
+        expectPlan(true);
+        const submitted=flow!=='refundCancel'&&flow!=='refundMismatch';
+        assert.equal(message(),submitted);
+        assert.equal(Boolean(button()),!submitted);
+        assert.equal(polls().length,submitted?1:0);
+        assert.deepEqual(sheets,flow==='refundMismatch'?[]:[
+          {accountToken:owner,transactionId:proof.transactionId,expiresMs:String(end)}]);
+        assert.deepEqual(finished,[]);
+        if(submitted){
+          await render(()=>document.dispatchEvent(new window.Event('visibilitychange')));
+          assert.equal(message(),true);assert.equal(button(),undefined);
+          assert.equal(polls().length,1);
+          if(flow==='refundDevice'){
+            samples=[proof];revoked=true;
+            await render(notify);
+          }else{
+            await event('REFUND',flow==='refundNotice'?'13':'12');
+            const [[fire]]=polls();timers.delete(fire);
+            clock+=30000;await sync();
+            const start=calls.length;
+            await render(fire);
+            assert.deepEqual(calls.slice(start),['status']);
+          }
+          const retained=flow==='refundPrevious';
+          expectPlan(retained);assert.equal(message(),retained);
+          assert.equal(polls().length,retained?1:0);
+          // An old unrevoked proof cannot undo a refund or device revocation.
+          samples=[proof];revoked=false;
+          await render(notify);
+          expectPlan(retained);assert.equal(message(),retained);
+          assert.equal(sheets.length,1);assert.equal(button(),undefined);
+        }
+        for(const [code,body] of answers){
+          if(flow==='refundMismatch'&&code===409)continue;
+          assert.equal(code,200);assert.equal(body.grantsAccess,false);assert.equal(body.checkoutEnabled,false);
+        }
+        await db.exec('reset role');
+        assert.equal(await receipts(),2);assert.equal(forbidden,0);
+        return;
+      }
       if(gapFlow){
         assert.deepEqual(calls,['status','claim','claim','status']);
         assert.deepEqual(finished,flow==='oldFirst'?['13']:['13','14']);
