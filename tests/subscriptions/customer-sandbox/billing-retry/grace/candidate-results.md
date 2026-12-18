@@ -29,7 +29,18 @@ There was one invalidated refund, one expiration and three ordinary failed renew
 
 [Redacted result](ordinary-renewal.json) · [Read-only query](follow-ordinary.sql)
 
-## Outstanding device checks
+## Build 363 follow-up on December 18
 
-1. After the Apple configuration window, use an eligible paid Sandbox period for a separate grace test. Leave tester renewals on until the next supervised attempt. Accept only a signed grace deadline and Family on the same device after the paid end. Keep recovery within grace and expiration without payment as separate results.
-2. Check the bounded delayed recovery and refund behavior on a future owner-only build. Before signing, allocate a new version and review fresh build-specific source, signing and distribution guards. Build 362 cannot exercise the added timers.
+The [owner-only delivery](delivery-363.json) passed the first Family check on the regular app. The previous period was still missing from the receipt history. After the [Staging repair](history-repair.md), the 06:45 Central screenshot showed Family and paused checkout. Staging recorded the missing 06:04:48 to 06:34:48 period at 06:45:41 Central. All 20 receipts matched distinct Apple events, with one current period. Its original end remained 07:04:48. See the [redacted result](gap-363.json) and [read-only check](check-gap-363.sql). The screenshot is associated with Build 363 by the device test instructions.
+
+### Combined screen and ledger checks
+
+The current check-candidate.sh run passed 552 subscription tests, 60 additional checks and 2 Python checks on each of the QA source and the delivered Build 363 source with the test and SQL changes applied locally. These totals include 16 new [screen scenarios](screen-cases.mjs). They connect the real membership screen and client to the HTTP handler and the combined in-memory PostgreSQL schema. Session, Apple verification outputs, StoreKit bridge and timer progression are simulated. The test clock overrides are confined to rolled-back local transactions. No Apple request or build was needed.
+
+Both languages cover a fresh proof after an ordinary renewal, a rejected proof, delayed billing recovery, a verified grace deadline, a missing renewal signature, expiration, and both arrival orders for a late receipt. An older proof arriving first remains unfinished until the same series has a current successor and the app gets the proof again. A late receipt never extends that successor. The live ordering cannot be inferred from HTTP sizes alone.
+
+### Outstanding physical checks
+
+1. Use [rollover-363.sql](rollover-363.sql) for the period ending at 13:04:48 UTC on December 18. Confirm a single anchor, paused checkout and 20 receipts before the boundary. Keep Membership visible from 07:04 to 07:06 Central, with tester renewals on. Record any temporary Free state and the final plan without pressing buttons. Check for a matched current successor, retry, expiration or missing receipt. A screenshot alone cannot prove a timer fired. A missed observation can be repeated on a later verified period.
+2. Keep live grace separate. After the configuration window, require a signed deadline and an on-device result after the original period ends. Verify recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
+3. Delayed server polling and the updated refund display still need independent live evidence. This rollover check requires no refund, purchase, Restore or settings change.

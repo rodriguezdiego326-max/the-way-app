@@ -1,3 +1,4 @@
+import {registerScreen} from './screen-cases.mjs';
 import {registerHistory} from './history-cases.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -160,6 +161,7 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     assert.equal(row.recorded_after_expiry,1);assert.equal(row.unexpired_receipts,0);
     assert.equal((await status()).plan,'free');
   });
+  registerScreen({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,send,grace,source});
   registerHistory({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,source,history});
   test('guarded rollback restores the earlier status source',async()=>{
     await db.exec(source('../grace/disable.sql'));
