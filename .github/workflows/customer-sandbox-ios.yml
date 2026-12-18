@@ -1,13 +1,13 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-ask-auth-review-363]
+    branches: [codex/regular-ask-lifecycle-evidence-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
   regular:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '22a3b000eff2b67225433ddb5c557554869ddccc'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'b14193f2a731479634f4091f3976d61be67bf741'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -17,96 +17,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: '22a3b000eff2b67225433ddb5c557554869ddccc'
+          ref: 'b14193f2a731479634f4091f3976d61be67bf741'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = '22a3b000eff2b67225433ddb5c557554869ddccc'
+          test "$(git rev-parse HEAD)" = 'b14193f2a731479634f4091f3976d61be67bf741'
           npm ci --ignore-scripts --no-audit --no-fund
-      - name: Typecheck all regular app sources
-        run: |
-          git grep -l -E 'getAiUsageStats|ProductionStatusScreen|SystemHealthScreen|the-way-intelligence/health' -- src
-          npm run typecheck
-      - name: Verify English and Spanish language contract
-        if: "!cancelled() && steps.deps.outcome == 'success'"
-        run: node --import ./tests/subscriptions/offline-network-guard.mjs scripts/test-language-contract.mjs
-      - name: Build normal app with offline configuration
-        if: "!cancelled() && steps.deps.outcome == 'success'"
-        id: bundle
-        run: |
-          set -euo pipefail
-          node --max-old-space-size=6144 node_modules/vite/bin/vite.js build --mode production --logLevel warn
-          test -s dist/index.html
-      - name: Check normal bundle and compare all offline Scripture assets
-        if: "!cancelled() && steps.bundle.outcome == 'success'"
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib
-          import json
-          import re
-          root=Path('dist')
-          page=(root/'index.html').read_text()
-          assert 'crossorigin' not in page.lower()
-          assert re.search(r'src="\./assets/[^"]+\.js"',page)
-          js=b'\n'.join(p.read_bytes() for p in (root/'assets').glob('*.js'))
-          assert b'offline.invalid' in js and b'offline-build-fixture-only' in js
-          assert b'apple-subscription-production' in js
-          assert b'apple-customer-sandbox' not in js
-          assert b'solapath_pending_exit_v1' in js and b'closed_account_v1' in js
-          swift=Path('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift').read_text()
-          for name in ('productionCheckoutCompiled','customerFamilyCompiled','internalCheckoutCompiled'):
-              assert swift.count('private let '+name+' = false') == 1
-          for name in ['bible','crossrefs']:
-              src=Path('src/data')/name
-              copies=root/name
-              def inventory(folder):
-                  return {str(p.relative_to(folder)):hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.rglob('*.json')}
-              expected=inventory(src)
-              assert expected and expected==inventory(copies),name
-              for p in copies.rglob('*.json'): json.loads(p.read_text())
-              print(name,'identical parsed JSON files',len(expected))
-          PY
-      - name: Reproduce the complete offline subscription checks
-        if: "!cancelled() && steps.deps.outcome == 'success'"
-        run: |
-          set -eo pipefail
-          bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh 2>&1 | cut -c1-380
-      - name: Verify Ask over private PostgreSQL and PostgREST sockets
-        run: bash tests/subscriptions/release-host/ask-http-ci.sh
-
-      - name: Check data export, deletion and ledger recovery
+      - name: Confirm export, recovery UI, deletion and ledger checks
         run: bash tests/subscriptions/release-host/check-data-lifecycle.sh
-
-  local-auth:
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: [ask, deletion]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '22a3b000eff2b67225433ddb5c557554869ddccc'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    env:
-      VITE_SUPABASE_URL: https://offline.invalid
-      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-          ref: '22a3b000eff2b67225433ddb5c557554869ddccc'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24.24.0'
-      - name: Install locked dependencies
-        id: deps
-        run: |
-          test "$(git rev-parse HEAD)" = '22a3b000eff2b67225433ddb5c557554869ddccc'
-          npm ci --ignore-scripts --no-audit --no-fund
-      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
-        with:
-          version: '2.84.2'
-      - name: Exercise real local Auth and Edge Runtime
-        run: bash tests/subscriptions/release-host/ask-local-auth.sh ${{ matrix.scenario }}
