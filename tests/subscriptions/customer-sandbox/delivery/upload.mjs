@@ -75,7 +75,7 @@ async function monitor(before,started){
 
 async function main(){
   const e=process.env;
-  check(e.CM_BRANCH==='codex/customer-361-owner-upload' && e.REVIEWED_COMMIT===e.CM_COMMIT &&
+  check(e.CM_BRANCH==='codex/customer-361-owner-recovery' && e.REVIEWED_COMMIT===e.CM_COMMIT &&
     e.CM_COMMIT===execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim() &&
     !e.CM_TAG && !e.CM_PULL_REQUEST_NUMBER && !e.GITHUB_ACTIONS,'wrong_context');
   phase='signature';
