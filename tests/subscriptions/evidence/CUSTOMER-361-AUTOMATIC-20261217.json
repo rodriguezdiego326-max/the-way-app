@@ -507,5 +507,109 @@
     "observedClientPosts": 0,
     "foregroundState": "unconfirmed",
     "outcome": "No early downgrade at sampled times. No matching new period by 03:31:08 UTC. Uninterrupted renewal is unverified."
+  },
+  "retryAfterPeriodChange": {
+    "build": 361,
+    "deviceReport": "Family with purchases paused",
+    "before": {
+      "checked_ct": "2026-12-17 21:46:16.496855",
+      "windows": 0,
+      "sandbox_receipts": 4,
+      "release_enabled": false,
+      "binding": false,
+      "enforcement": false,
+      "grace": false,
+      "info": {
+        "login": "2026-12-18T02:33:15.064505+00:00",
+        "membership": {
+          "plan": "free",
+          "status": "available",
+          "expiresAt": null,
+          "evaluatedAt": "2026-12-18T03:46:16.496855+00:00",
+          "checkoutEnabled": false
+        }
+      }
+    },
+    "after": {
+      "checked_ct": "2026-12-17 21:47:00.346211",
+      "windows": 0,
+      "sandbox_receipts": 5,
+      "release_enabled": false,
+      "binding": false,
+      "enforcement": false,
+      "grace": false,
+      "info": {
+        "login": "2026-12-18T02:33:15.064505+00:00",
+        "membership": {
+          "plan": "family",
+          "status": "available",
+          "expiresAt": "2026-12-18T03:59:51+00:00",
+          "evaluatedAt": "2026-12-18T03:47:00.346211+00:00",
+          "checkoutEnabled": false
+        }
+      }
+    },
+    "matchedPeriod": {
+      "notified_utc": "2026-12-18 03:29:18.243713+00",
+      "notifications": 1,
+      "starts_utc": "2026-12-18 03:29:51+00",
+      "ends_utc": "2026-12-18 03:59:51+00",
+      "recorded_utc": "2026-12-18 03:46:54.081586+00",
+      "notification_lead_seconds": "32.756",
+      "receipt_delay_seconds": "1023.082",
+      "period_match": "matched_current"
+    },
+    "ledger": {
+      "checked_utc": "2026-12-18 03:47:08.96693+00",
+      "current_family_periods": 1,
+      "transaction_count": 5,
+      "latest_recorded_utc": "2026-12-18 03:46:54.081586+00",
+      "latest_renewal_utc": "2026-12-18 03:29:18.243713+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 5,
+      "latest_receipt_expiry": "2026-12-18 03:59:51+00",
+      "renewal_events": 5,
+      "distinct_renewals_matched": 4,
+      "renewals_without_receipt": 1,
+      "terminal_events": 0,
+      "queued_events": 6,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "observedPostsUtc": [
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:46:55.566000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T03:46:55.109000"
+      },
+      {
+        "code": "200",
+        "len": "5690",
+        "t": "2026-12-18T03:46:54.112000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:46:53.286000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:46:52.840000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:46:51.625000"
+      }
+    ],
+    "result": "REOPEN_RECOVERY_PASS",
+    "scope": "A new receipt matched the most recent renewal after reopening the app. One further claim-sized request returned 409. No uninterrupted rollover inferred."
   }
 }
