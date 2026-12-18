@@ -29,6 +29,13 @@ const hardening=selected(migration('20261204051947_harden_owner_overrides_and_re
 ]);
 const sessionSql='select public.billing_reserve_session_ask($1,$2,$3,$4) result';
 
+export async function installAskFixture(exec){
+ await exec('create table public.church_profiles(id uuid primary key);'+grants);
+ await exec('revoke all on private.complimentary_access from public,anon,authenticated;');
+ await exec(migration('20261201004905_membership_preview_status')+hardening);
+ await exec(read('./ask-session.sql'));
+}
+
 export function checkAskSessions({test,db,id,rpc}){
  test('strict Ask handler type check includes both local gates and a minimal Deno runtime declaration',()=>{
   execFileSync(process.execPath,[createRequire(import.meta.url).resolve('typescript/bin/tsc'),
@@ -45,10 +52,7 @@ export function checkAskSessions({test,db,id,rpc}){
  const scenario=(name,run)=>test(name,async()=>{
   await db.exec('begin');
   try{
-   await db.exec('create table public.church_profiles(id uuid primary key);'+grants);
-   await db.exec('revoke all on private.complimentary_access from public,anon,authenticated;');
-   await db.exec(migration('20261201004905_membership_preview_status')+hardening);
-   await db.exec(read('./ask-session.sql'));
+   await installAskFixture(sql=>db.exec(sql));
    await db.exec('update billing_candidate.purchase_binding_config set enabled=true');
    await db.query('insert into auth.users(id) values ($1),($2)',[user,other]);
    await db.query('insert into public.profiles(id) values ($1),($2)',[user,other]);

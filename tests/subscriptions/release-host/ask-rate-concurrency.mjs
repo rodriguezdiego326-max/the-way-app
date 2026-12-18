@@ -1,4 +1,4 @@
-// Exercise the actual Ask handler. Supabase HTTP, Auth, daily reservation and
+// Exercise the actual Ask handler. For the short-term tests, Auth, daily reservation and
 // generation are local fakes. Each bucket operation runs real PostgreSQL SQL.
 import {test,after} from 'node:test';
 import {runInNewContext} from 'node:vm';
@@ -7,17 +7,20 @@ import {execFile} from 'node:child_process';
 import {PGlite} from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
 import {rateDDL} from './staging-ask-rate.mjs';
-import {bundleHandler} from './ask-session-checks.mjs';
+import {installReleaseFixture} from './release-fixture.mjs';
+import {checkDailyAllowance} from './ask-daily-concurrency.mjs';
+import {bundleHandler,installAskFixture} from './ask-session-checks.mjs';
 
 const socket=process.env.SOLAPATH_DISPOSABLE_SOCKET;
 const db=socket?null:new PGlite();
 after(async()=>{await db?.close()});
+const psql=['-X','-qAt','-h',socket,'-p','5432','-d','ask_fixture','-v','ON_ERROR_STOP=1'];
+const options={env:{PATH:process.env.PATH,LC_ALL:'C'},timeout:12000};
 const query=async sql=>{
  if(db)return (await db.exec(sql)).at(-1).rows.map(r=>r.item);
  // Only the socket of the disposable cluster created by ask-rate-postgres.sh.
  assert.match(socket,/^\/tmp\/solapath-ask-[A-Za-z0-9]+$/);
- const result=await promisify(execFile)('psql',['-X','-qAt','-h',socket,'-p','5432','-d','ask_fixture','-v','ON_ERROR_STOP=1','-c',sql],
-  {env:{PATH:process.env.PATH,LC_ALL:'C'},timeout:12000});
+ const result=await promisify(execFile)('psql',[...psql,'-c',sql],options);
  return result.stdout.trim().split('\n').filter(Boolean).map(s=>JSON.parse(s));
 };
 const user='20ad2247-41fa-43a5-a8a8-96d6baf791cc',session=crypto.randomUUID();
@@ -25,8 +28,10 @@ const bearer='mock.'+Buffer.from(JSON.stringify({sub:user,session_id:session,aal
 const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'local-only',
  SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED:'true',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',AI_RETRY_COUNT:'0'};
 const source=(await bundleHandler()).outputFiles[0].text;
-await query(`create role anon; create role authenticated; create role service_role bypassrls;
- create table public.profiles(id uuid primary key);
+await installReleaseFixture(query);
+await installAskFixture(query);
+await query(`alter role service_role bypassrls;
+ insert into auth.users(id) values('${user}');
  insert into public.profiles values('${user}');
  ${rateDDL}`);
 const table='public.rate_limit_buckets';
@@ -127,3 +132,6 @@ test('Ask refill handles fractional balances without crossing the threshold earl
   assert.deepEqual(await round({initial:0,count:1,elapsed}),{codes:[status],writes:n,allowed:n,generated:n,balance:[left]});
  }
 });
+
+// Exercise the daily RPC separately so that the short-term guard cannot mask a double spend.
+checkDailyAllowance({query,source,env,user,session,psql:socket?psql:null,options});
