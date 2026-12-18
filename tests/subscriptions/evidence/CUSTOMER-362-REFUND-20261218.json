@@ -81,8 +81,8 @@
     "testflightEmailConfirmed": true
   },
   "device": "Owner reported successful purchase and Family on Build 362. Screenshot shows Apple purchase success at 02:38 Central.",
-  "refund": "Apple submission confirmed by owner screenshot at 02:41 Central. Awaiting transaction-specific decision at 02:43.",
-  "revocation": "Not tested live",
+  "refund": "PASS — matching Sandbox REFUND received at 08:51:12 UTC, 1044.7 seconds before scheduled expiry.",
+  "revocation": "PASS on Staging for refund-based removal of Family. Client confirmation after REFUND pending. No separate REVOKE observed.",
   "preDevice": {
     "checked_utc": "2026-12-18 07:41:54.524631+00",
     "membership": {
@@ -449,6 +449,54 @@
       ],
       "note": "The renewal status change matched both transaction identifiers. The usage inquiry was routed to manual review without stored transaction identifiers. Neither proves a refund. No consumption information sent."
     },
-    "sourceUpdate": "Future owner-only source. Show the submission notice for the same Family period after foregrounding. While visible and paused, recheck status every 30 seconds up to 20 times per period per mount. No StoreKit calls from polling. 291 offline tests and isolated TypeScript passed. No new TestFlight build."
+    "sourceUpdate": "Future owner-only source. Show the submission notice for the same Family period after foregrounding. While visible and paused, recheck status every 30 seconds up to 20 times per period per mount. No StoreKit calls from polling. 291 offline tests and isolated TypeScript passed. No new TestFlight build.",
+    "confirmation": {
+      "state": {
+        "checked_utc": "2026-12-18 08:51:32.510513+00",
+        "membership": {
+          "plan": "free",
+          "status": "available",
+          "expiresAt": null,
+          "evaluatedAt": "2026-12-18T08:51:32.510513+00:00",
+          "checkoutEnabled": false
+        },
+        "checkout_removed": true,
+        "release_controls_off": true,
+        "purchased_at": "2026-12-18 08:38:37+00",
+        "recorded_at": "2026-12-18 08:38:45.243449+00",
+        "expires_at": "2026-12-18 09:08:37+00",
+        "invalidated": false,
+        "inside_original_period": true,
+        "total_receipts": 13,
+        "periods_since_purchase": 1,
+        "refund_during_recorded_period": true,
+        "revoke_during_recorded_period": null,
+        "subscribed_at": "2026-12-18 08:38:39.614277+00",
+        "refund_at": "2026-12-18 08:51:12.3303+00",
+        "revoke_at": null,
+        "expired_at": null,
+        "contrary_events": 0
+      },
+      "checks": {
+        "checked_at": "2026-12-18 08:51:32.90708+00",
+        "checks": 8,
+        "passed": true,
+        "failed": null
+      },
+      "event": {
+        "checked_utc": "2026-12-18 08:51:48.496357+00",
+        "receipt_flag": false,
+        "notification_type": "REFUND",
+        "kind": "reconcile",
+        "state": "queued",
+        "signed_at": "2026-12-18 08:51:11.371+00",
+        "received_at": "2026-12-18 08:51:12.3303+00",
+        "seconds_before_expiry": "1044.7",
+        "paused": true
+      },
+      "endpointStatus": 200,
+      "deviceRequestsAfter084310Through085148": [],
+      "interpretation": "Status was Free while the original purchased period still had time left. The signed REFUND matched both transaction and original transaction. The status routine reads the inbox directly. The historical receipt invalidated flag was still false and the event was queued. This demonstrates refund enforcement at read time, not processing of a separate REVOKE, queue completion or a production cutover."
+    }
   }
 }
