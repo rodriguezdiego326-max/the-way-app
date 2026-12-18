@@ -1057,3 +1057,29 @@ workflows:
     artifacts:
       - out/customer-sandbox/verified/SOLAPATH-Sandbox-362.ipa
       - out/customer-sandbox/verified/signed.json
+
+  solapath-apple-sandbox-grace:
+    name: SOLAPATH — Verify Sandbox grace only
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    inputs:
+      reviewed_commit:
+        description: Reviewed commit for the single Sandbox setting
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      node: "24"
+      vars:
+        GRACE_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+    scripts:
+      - name: Verify grace safeguards and apply Sandbox only
+        script: |
+          set +x
+          set -eu
+          test "$CM_BRANCH" = "codex/ios-sandbox-grace-362-api"
+          test "$CM_COMMIT" = "$GRACE_REVIEWED_COMMIT"
+          test "$CM_COMMIT" = "$(git rev-parse HEAD)"
+          test -z "${CM_TAG:-}${CM_PULL_REQUEST_NUMBER:-}"
+          node --test scripts/test-sandbox-grace.mjs
+          node scripts/sandbox-grace.mjs
