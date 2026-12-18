@@ -13,6 +13,7 @@ const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url);
 const bundle=await build({
  stdin:{resolveDir:process.cwd(),contents:`
+ export {default as Dashboard} from './src/screens/AIUsageDashboardScreen.tsx';
  export {default as System} from './src/screens/SystemHealthScreen.tsx';
  export {default as Intelligence} from './src/screens/ProductionStatusScreen.tsx';
  export * from './src/lib/serviceDiagnostics.ts';`},
@@ -30,7 +31,7 @@ const bundle=await build({
     }};`}));
  }}]
 });
-const {System,Intelligence,checkAskStatus,getAiUsageStats}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const {System,Intelligence,Dashboard,checkAskStatus,getAiUsageStats,getUsageDetails}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const host=document.getElementById('root');
 after(()=>{delete globalThis.__diag;delete globalThis.__diagnosticFetch;dom.window.close()});
 function setup(lang='en'){
@@ -127,3 +128,33 @@ for(const lang of ['en','es']){
   assert.equal(s.calls.length,1);
  });
 }
+test('Dashboard prevents partial usage and missing costs from appearing as zero',async()=>{
+ const s=setup();
+ s.result=()=>({data:[
+  {success:false,input_tokens:7,output_tokens:0,estimated_cost:0,model:'fixtureA',request_latency_ms:100},
+  {success:true,input_tokens:null,output_tokens:10,estimated_cost:null,model:'fixtureB',request_latency_ms:null}
+ ]});
+ const data=await getUsageDetails(new AbortController().signal);
+ assert.equal(data.totalInputTokens,null);assert.equal(data.totalOutputTokens,10);
+ assert.equal(data.avgLatency,100);assert.equal(data.totalCost,null);
+ assert.equal(data.byModel[0].cost,0);assert.equal(data.byModel[1].cost,null);
+ assert.equal(s.reads.length,1);
+ assert.doesNotMatch(s.reads[0].columns,/\*|session|user|profile|error|prompt/);
+});
+for(const lang of ['en','es'])test(lang+' dashboard recovers from unavailable data and supports older timing fields',async t=>{
+ const s=setup(lang),es=lang==='es';
+ s.result=()=>({error:{code:'42501',message:'sensitive-fixture'}});
+ await mount(t,Dashboard);
+ assert.match(host.textContent,es?/Datos de uso no disponibles/:/Usage is unavailable/);
+ assert.doesNotMatch(host.textContent,/sensitive-fixture|\$0/);
+ assert.equal(s.reads.length,1);
+ s.result=(_,q)=>q.columns.includes('request_latency_ms')||q.columns.includes('estimated_cost')?
+  {error:{code:'42703'}}:{data:[{model:'fixture1',success:true,latency_ms:51,output_tokens:1,input_tokens:9}]};
+ await act(async()=>host.querySelectorAll('button')[1].click());
+ assert.match(host.textContent,/51 ms \(1\)/);
+ assert.match(host.textContent,/fixture1/);
+ assert.doesNotMatch(host.textContent,/NaN|undefined|\$0\.0000/);
+ assert.equal(s.calls.length,0);
+ await act(async()=>s.listener('SIGNED_OUT'));
+ assert.doesNotMatch(host.textContent,/fixture1/);
+});

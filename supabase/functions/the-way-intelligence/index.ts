@@ -924,6 +924,37 @@ async function checkRateLimit(identifier: string): Promise<"allowed" | "limited"
 // COST TRACKING
 // ============================================================
 
+// These optional writes must not delay an answer indefinitely or cause a
+// second generation. Only the destination and a fixed failure code are logged.
+async function writeAskRecord(table: "ai_usage_log" | "audit_trail", record: Record<string, unknown>) {
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const base = Deno.env.get("SUPABASE_URL");
+  const warn = (code: string) => console.warn("ASK_RECORD_FAILED", table, code);
+  if (!base || !key) { warn("configuration"); return; }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1500);
+  try {
+    const response = await fetch(`${base}/rest/v1/${table}`, {
+      method: "POST", signal: controller.signal, redirect: "error",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify(record),
+    });
+    void response.body?.cancel().catch(() => {});
+    if (!response.ok) {
+      warn(response.status === 401 || response.status === 403 ? "denied"
+        : response.status >= 500 ? "unavailable" : "rejected");
+    }
+  } catch {
+    warn(controller.signal.aborted ? "timeout" : "transport");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Approximate counts only. Actual provider consumption cannot be inferred from
+// message length, and these values must never be used for billing a customer.
+const estimatedTokens = (n: number) => Number.isFinite(n) ? Math.max(0, Math.ceil(n)) : 0;
+
 async function logUsage(params: {
   sessionId: string | undefined;
   provider: string;
@@ -935,25 +966,17 @@ async function logUsage(params: {
   success: boolean;
   errorCode?: string;
 }): Promise<void> {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  try {
-    await fetch(`${supabaseUrl}/rest/v1/ai_usage_log`, {
-      method: "POST",
-      headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json", "Prefer": "return=minimal" },
-      body: JSON.stringify({
-        session_id: params.sessionId || "anonymous",
-        provider: params.provider,
-        model: params.model,
-        input_tokens: params.inputTokens,
-        output_tokens: params.outputTokens,
-        retrieval_operations: params.retrievalOps,
-        request_latency_ms: params.latencyMs,
-        success: params.success,
-        error_code: params.errorCode,
-      }),
-    });
-  } catch { /* non-critical */ }
+  await writeAskRecord("ai_usage_log", {
+    session_id: params.sessionId || "anonymous",
+    provider: params.provider,
+    model: params.model,
+    input_tokens: estimatedTokens(params.inputTokens),
+    output_tokens: estimatedTokens(params.outputTokens),
+    retrieval_operations: params.retrievalOps,
+    request_latency_ms: Math.max(0, params.latencyMs),
+    success: params.success,
+    error_code: params.errorCode,
+  });
 }
 
 // ============================================================
@@ -970,26 +993,18 @@ async function logAudit(params: {
   sourceUnavailable: boolean;
   warnings: string[];
 }): Promise<void> {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  try {
-    await fetch(`${supabaseUrl}/rest/v1/audit_trail`, {
-      method: "POST",
-      headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json", "Prefer": "return=minimal" },
-      body: JSON.stringify({
-        query_id: params.queryId,
-        model_version: VERSIONS.model,
-        retrieved_source_ids: params.retrievedSourceIds,
-        validators_passed: params.validatorsPassed,
-        validators_failed: params.validatorsFailed,
-        response_version: VERSIONS.app,
-        provider: params.provider,
-        confidence_state: params.confidenceState,
-        source_unavailable: params.sourceUnavailable,
-        warnings: params.warnings,
-      }),
-    });
-  } catch { /* non-critical */ }
+  await writeAskRecord("audit_trail", {
+    query_id: params.queryId,
+    model_version: VERSIONS.model,
+    retrieved_source_ids: params.retrievedSourceIds,
+    validators_passed: params.validatorsPassed,
+    validators_failed: params.validatorsFailed,
+    response_version: VERSIONS.app,
+    provider: params.provider,
+    confidence_state: params.confidenceState,
+    source_unavailable: params.sourceUnavailable,
+    warnings: params.warnings,
+  });
 }
 
 // ============================================================

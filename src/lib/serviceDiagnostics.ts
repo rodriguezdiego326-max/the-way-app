@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabase } from '@/lib/supabase';
 
 export type UsageSample = {
   totalRequests: number;
@@ -101,3 +101,48 @@ export async function readDiagnostics(token: string, signal: AbortSignal, includ
 }
 
 export type Diagnostics = Awaited<ReturnType<typeof readDiagnostics>>;
+
+type Metric = Record<string, unknown>;
+const total = (rows: Metric[], column: string) => {
+  const values = rows.map(r => r[column]);
+  return values.length && values.every(finite) ? values.reduce((sum, n) => sum + n, 0) : null;
+};
+
+// The usage dashboard includes all visible providers, unlike the narrower
+// connectivity view. Totals with missing inputs must never be presented as zero.
+export async function getUsageDetails(signal: AbortSignal) {
+  const read = async (latency: string, cost: boolean) => {
+    const fields = 'model,created_at,success,input_tokens,output_tokens,' + latency + (cost ? ',estimated_cost' : '');
+    const { data, error } = await supabase.from('ai_usage_log').select(fields)
+      .order('created_at', { ascending: false }).limit(500).abortSignal(signal);
+    return { data: data as unknown as Metric[] | null, error, latency };
+  };
+  let sample = await read('request_latency_ms', true);
+  // Retry only undefined columns. A denied or failed read is never an empty sample.
+  for (const [latency, cost] of [['latency_ms', true], ['request_latency_ms', false], ['latency_ms', false]] as const) {
+    if (signal.aborted || !columnMissing(sample.error)) break;
+    sample = await read(latency, cost);
+  }
+  const { data, error, latency } = sample;
+  if (signal.aborted || error || !Array.isArray(data) || data.some(r => typeof r?.success !== 'boolean')) return null;
+  const name = (r: Metric) => typeof r.model === 'string' && /^[a-z0-9_.:-]{1,96}$/i.test(r.model) ? r.model : '—';
+  const grouped = new Map<string, Metric[]>();
+  for (const row of data) {
+    const model = name(row);
+    if (!grouped.has(model)) grouped.set(model, []);
+    grouped.get(model)!.push(row);
+  }
+  const times = data.map(row => row[latency]).filter(finite);
+  return {
+    totalRequests: data.length,
+    failureRate: data.length ? data.filter(row => !row.success).length / data.length : null,
+    avgLatency: times.length ? times.reduce((a,b) => a+b, 0) / times.length : null,
+    latencySamples: times.length,
+    totalInputTokens: total(data, 'input_tokens'),
+    totalOutputTokens: total(data, 'output_tokens'),
+    totalCost: total(data, 'estimated_cost'),
+    byModel: Array.from(grouped, ([model, rows]) => ({ model, count: rows.length, cost: total(rows, 'estimated_cost') })),
+    recent: data.slice(0, 10).map(row => ({ model: name(row), success: row.success === true,
+      time: typeof row.created_at === 'string' && Number.isFinite(Date.parse(row.created_at)) ? row.created_at : null })),
+  };
+}

@@ -162,7 +162,7 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
  };
  runInNewContext(bundle.outputFiles[0].text,{
   Deno:{env:{get:key=>env[key]},serve:fn=>{handler=fn}},fetch:transport,
-  Response,Request,URL,TextEncoder,TextDecoder,crypto,atob,btoa,setTimeout,clearTimeout
+  Response,Request,URL,TextEncoder,TextDecoder,crypto,atob,btoa,AbortController,setTimeout,clearTimeout
  });
  let last;
  const send=async(claims={},raw,extra={})=>{
@@ -238,6 +238,7 @@ async function exerciseProvider(user){
  const marker='sensitive-fixture';
  const telemetry=[],unexpected=[],timers=new Set();
  let handler,reply,calls=0;
+ let write=()=>new Response(null,{status:201});
  let rate=(_,options)=>Response.json(options.method?[{tokens:19}]:[]);
  const transport=async(target,options={})=>{
   if(target==='https://api.openai.com/v1/chat/completions'){calls++;return reply()}
@@ -248,7 +249,7 @@ async function exerciseProvider(user){
   if(path==='/rest/v1/rate_limit_buckets')return rate(target,options);
   if(/^\/rest\/v1\/(retrieval_cache|library_sources|source_chunks)$/.test(path))return Response.json([]);
   if(path==='/rest/v1/ai_usage_log'||path==='/rest/v1/audit_trail'){
-   telemetry.push(JSON.parse(options.body));return Response.json([]);
+   telemetry.push(JSON.parse(options.body));return write(path,options);
   }
   unexpected.push(path);throw Error('unexpected fixture call');
  };
@@ -295,6 +296,39 @@ async function exerciseProvider(user){
   assert.equal(body.provider,'development-fallback');assert.equal(body.validation_passed,true);
   assert.ok(telemetry.some(row=>row.success===false&&row.error_code===code),code);
  }
+ const initialWrite=write;
+ reply=()=>answer('Accepted answer.');
+ for(const [problem,expected] of [[400,'rejected'],[403,'denied'],[503,'unavailable'],['offline','transport'],['stall','timeout']]){
+  const recorded=[];
+  write=(path,options)=>{
+   recorded.push({path,options});
+   if(problem==='offline')throw Error(marker);
+   if(problem==='stall'){
+    for(const timer of timers)timer();
+    if(options.signal.aborted)throw Error(marker);
+   }
+   return new Response(marker,{status:problem});
+  };
+  const [status,body]=await send();
+  assert.equal(status,200);assert.equal(body.answer_summary,'Accepted answer.');assert.equal(calls,1);
+  assert.deepEqual(recorded.map(r=>r.path),['/rest/v1/ai_usage_log','/rest/v1/audit_trail']);
+  for(const {path,options} of recorded){
+   assert.equal(options.redirect,'error');
+   assert.equal(options.headers.Prefer,'return=minimal');
+   assert.equal(options.headers.Authorization,'Bearer fixture');
+   assert.doesNotMatch(options.body,/What is hope|Accepted answer|fixture-only|Bearer/);
+   const row=JSON.parse(options.body);
+   if(path.endsWith('ai_usage_log')){
+    assert.equal(row.session_id,user);
+    assert.ok(Number.isInteger(row.input_tokens)&&row.input_tokens>0);
+    assert.equal(row.output_tokens,Math.ceil('Accepted answer.'.length/4));
+   }else assert.equal(row.query_id,body.query_id);
+  }
+  assert.deepEqual(telemetry.filter(Array.isArray),[
+   ['ASK_RECORD_FAILED','ai_usage_log',expected],['ASK_RECORD_FAILED','audit_trail',expected]
+  ]);
+ }
+ write=initialWrite;
  const initial=rate;
  const bucket={tokens:3,last_refill_at:new Date().toISOString()};
  env.SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED='true';
