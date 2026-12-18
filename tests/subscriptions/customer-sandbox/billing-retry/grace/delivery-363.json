@@ -1,0 +1,67 @@
+{
+  "scope": "SOLAPATH 0.3.1 (363), regular app, internal Sandbox with Staging V2 only",
+  "controller": "9ae078ecdd2c0f3921346c3832a58e8601bd2b2f",
+  "workflowRun": 50290194794,
+  "job": 155118122351,
+  "codemagic": {
+    "id": "6b251f6e6ab779f54a4367f2",
+    "maximumMinutes": 25,
+    "runCount": 1,
+    "approvedBuildTimeUSD": 2.38,
+    "status": "finished"
+  },
+  "checks": {
+    "prior": [
+      356,
+      357,
+      358,
+      359,
+      360,
+      361,
+      362
+    ],
+    "uploadAccepted": true,
+    "processing": [
+      "NOT_LISTED",
+      "WAITING_FOR_TESTFLIGHT"
+    ]
+  },
+  "receipt": {
+    "status": "OWNER_TESTFLIGHT_VERIFIED",
+    "source": "54b45dc919d4ec53b32e5f7b3b99a1cf4e2f951e",
+    "build": 363,
+    "ipaSha256": "2ac4068b974d6ebd4478992c52248b1849eb7465fefb02ef77e28a789f1b2e5d",
+    "processing": "VALID",
+    "beta": "IN_BETA_TESTING",
+    "internalOnly": true,
+    "automaticTesters": 1,
+    "individualTesters": 0,
+    "manualAssignments": 0,
+    "attempts": 1,
+    "physicalQualified": false
+  },
+  "preDevice": {
+    "checked_at": "2026-12-18 12:05:02.356181+00",
+    "receipts": 18,
+    "series": 1,
+    "uniquely_matched_receipts": 18,
+    "ambiguous_periods": 0,
+    "notices_awaiting_receipt": 1,
+    "purchases": 3,
+    "regular_renewals": 12,
+    "recorded_after_expiry": 2,
+    "expirations": 1,
+    "refunds_invalidated": 1,
+    "retries": 3,
+    "recoveries": 3,
+    "proof_matches": 2,
+    "grace_notices": 0,
+    "grace_deadlines": 0,
+    "grace_expirations": 0,
+    "last_paid_end": "2026-12-18 12:04:48+00",
+    "unexpired_receipts": 0,
+    "isolated": true,
+    "pairing": "awaiting_receipt"
+  },
+  "device": "Awaiting iPhone confirmation on Build 363. Paid access, grace and automatic recovery on this binary have not been established."
+}
