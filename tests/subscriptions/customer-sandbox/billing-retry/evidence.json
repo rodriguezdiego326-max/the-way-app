@@ -70,7 +70,6 @@
   "liveRetry": {
     "test": "Regular Build 362, December 18, 2026. Staging V2, Sandbox only.",
     "retry": "PASS. Signed failure without grace and observed Free. Owner restored the tester switch to ON.",
-    "recovery": "OPEN. Signed DID_RENEW / BILLING_RECOVERY for a different transaction in the same series received 10:03:12.159183 UTC. Free after reopen and fresh launch. Manual Verify found no eligible Sandbox transactions.",
     "afterVerify": {
       "checked_at": "2026-12-18 10:18:33.807561+00",
       "plan": "free",
@@ -100,7 +99,58 @@
         "requests": 29
       }
     ],
-    "interpretation": "All observed payload lengths match status requests. No new signed receipt reached the customer endpoint in this window. The reason the device returned no eligible proof remains unknown. This is a historical pre-fix observation."
+    "interpretation": "All observed payload lengths match status requests. No new signed receipt reached the customer endpoint in this window. The reason the device returned no eligible proof remains unknown. This is a historical pre-fix observation.",
+    "earlyRecovery": "OPEN. Signed DID_RENEW / BILLING_RECOVERY for a different transaction in the same series received 10:03:12.159183 UTC. Free after reopen and fresh launch. Manual Verify found no eligible Sandbox transactions.",
+    "serverRecovery": {
+      "status": "PASS",
+      "record": {
+        "purchased_at": "2026-12-18 10:03:07+00",
+        "recorded_at": "2026-12-18 10:20:58.884785+00",
+        "expires_at": "2026-12-18 10:33:07+00",
+        "signed_at": "2026-12-18 10:20:58.061+00",
+        "invalidated": false,
+        "recovery_received": "2026-12-18 10:03:12.159183+00",
+        "phase": "recovery",
+        "delay_seconds": "1066.73"
+      },
+      "gate": {
+        "checked_at": "2026-12-18 10:21:20.418392+00",
+        "plan": "family",
+        "paused": true,
+        "isolated": true,
+        "receipts": 15,
+        "new_periods": 2,
+        "unexpired": 1,
+        "purchased_at": "2026-12-18 09:30:44+00",
+        "expires_at": "2026-12-18 10:00:44+00",
+        "displayed_end": "2026-12-18 10:33:07+00",
+        "clean_start": true,
+        "failures": 1,
+        "failure_phase": "retry",
+        "failure_at": "2026-12-18 10:00:45.716388+00",
+        "recovery_notices": 1,
+        "recovered_periods": 1,
+        "recovered_end": "2026-12-18 10:33:07+00",
+        "observation": "recovered_family"
+      },
+      "observedCustomerClaim": {
+        "bytes": 5690,
+        "http": 200,
+        "atUTC": "2026-12-18T10:20:58.923Z"
+      },
+      "source": "Existing customer endpoint v1 and notification receiver v8. No new checkout or backend change. The device supplied the signed transaction 17m47s after the recovery notification. Elapsed time includes the interval before the next device action."
+    },
+    "receiptRecheck": {
+      "postUTC": "2026-12-18T10:21:26.848Z",
+      "payloadBytes": 5690,
+      "http": 200,
+      "receiptsAfter": 15,
+      "distinctNewPeriods": 2,
+      "distinctOriginalSeries": 1,
+      "serverResult": "recovered_family",
+      "notes": "Later customer claim did not create a third period. Transport metadata cannot attribute the first claim to a button tap or to a foreground event."
+    },
+    "deviceRecovery": "Pending confirmation of when Family appeared relative to Restore. No automatic recovery pass inferred."
   },
   "liveGrace": "Unverified. Grace access requires an independently verified deadline. This build only tests retry without grace.",
   "recoveryCandidate": {
@@ -108,6 +158,12 @@
     "failed": 0,
     "skipped": 0,
     "newProofTests": 38,
-    "scope": "In-memory PostgreSQL, real classifier and HTTP routing with synthetic Apple verifier, browser fixtures for English and Spanish. Both staged edge entry points bundled with npm externals. No live Deno or TestFlight pass inferred."
+    "scope": "In-memory PostgreSQL, real classifier and HTTP routing with synthetic Apple verifier, browser fixtures for English and Spanish. Both staged edge entry points bundled with npm externals. No live Deno or TestFlight pass inferred.",
+    "shippedUi": {
+      "source": "58692f6e9030237f85634b61f80badb95bf8801b",
+      "tests": 20,
+      "failed": 0,
+      "scope": "Expiry and automatic recovery with the shipped Build 362 screen and client, synthetic English and Spanish fixtures. These checks overlap the 346-test suite."
+    }
   }
 }

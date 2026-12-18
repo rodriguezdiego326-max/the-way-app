@@ -2,6 +2,10 @@
 
 Regular SOLAPATH Build 362 uses the designated synthetic account on Staging V2. The earlier [refund check](../../evidence/CUSTOMER-362-REFUND-20261218.json) passed on both server and iPhone. This next check is independent of the refunded period. Keep production, feature enforcement, purchase binding, and grace disabled. No access decision reads the evidence table.
 
+## Live result on December 18
+
+Staging recorded a matching retry at 10:00:45 UTC, a recovery notification at 10:03:12 UTC and the recovered transaction at 10:20:58 UTC. The signed period runs from 10:03:07 to 10:33:07 UTC. The membership readback returned recovered_family with checkout paused. Earlier automatic checks and Verify had shown Free. See [device and server evidence](evidence.json) for the distinction between server recovery and hands-free recovery. The [server fallback candidate](recovery/README.md) was not deployed during this observation.
+
 ## Before a physical test
 
 Use [permissions.sql](permissions.sql) and [readback.sql](readback.sql) on Staging V2. The December 18 baseline is 13 receipts. Require Free, paused checkout, no active receipts, verified controls and no unexpected events. The readback uses this specific baseline only. If another attempt occurs, pin its actual opening time and review the baseline separately.
