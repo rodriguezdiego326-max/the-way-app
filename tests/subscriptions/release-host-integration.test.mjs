@@ -1,3 +1,4 @@
+import {checkAskSessions} from "./release-host/ask-session-checks.mjs";
 import {readFileSync} from 'node:fs';
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
@@ -402,3 +403,5 @@ test('profile deletion erases associated seat records but does not reassign purc
  assert.equal((await db.query('select count(*)::int n from billing_candidate.observations')).rows[0].n,before);
  assert.equal(await check(person,session),false);
 });
+
+checkAskSessions({test,db,id,rpc});

@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { commercialSourceAllowed } from "./commercialSourceGate.ts";
-import { authorizeAskRequest, requireActiveBillingSession } from "./subscriptionGate.ts";
+import { authorizeAskRequest } from "./subscriptionGate.ts";
 
 // ============================================================
 // THE WAY Intelligence — Phase 7 Production Edge Function
@@ -220,6 +220,7 @@ interface IntelligenceRequest {
   intent_hint?: string;
   theological_depth: string;
   response_language?: string;
+  last_assistant_context?: StructuredTheologicalResponse['last_assistant_context'];
   profile?: {
     display_name: string | null;
     life_stage: string | null;
@@ -301,6 +302,7 @@ interface ScriptureTestingFlow {
 }
 
 type VerificationState =
+  | 'SCRIPTURE_VERIFIED'
   | 'ALL_SOURCES_VERIFIED'
   | 'PARTIALLY_VERIFIED'
   | 'SOURCES_UNAVAILABLE'
@@ -1238,9 +1240,9 @@ const SPANISH_BOOK_MAP: Record<string, string> = {
   "joel": "Joel", "amos": "Amos", "abdias": "Obadiah", "abdías": "Obadiah", "obadiah": "Obadiah",
   "jonas": "Jonah", "jonás": "Jonah", "jonah": "Jonah",
   "miqueas": "Micah", "micah": "Micah", "nahum": "Nahum",
-  "habacuc": "Habakkuk", "habacuc": "Habakkuk", "habakkuk": "Habakkuk",
+  "habacuc": "Habakkuk", "habakkuk": "Habakkuk",
   "sofonias": "Zephaniah", "sofonías": "Zephaniah", "zephaniah": "Zephaniah",
-  "hageo": "Haggai", "hageo": "Haggai", "haggai": "Haggai",
+  "hageo": "Haggai", "haggai": "Haggai",
   "zacarias": "Zechariah", "zacarías": "Zechariah", "zechariah": "Zechariah",
   "malaquias": "Malachi", "malaquías": "Malachi", "malachi": "Malachi",
   "mateo": "Matthew", "matthew": "Matthew", "marcos": "Mark", "mark": "Mark",
@@ -1259,6 +1261,38 @@ const SPANISH_BOOK_MAP: Record<string, string> = {
   "1 juan": "1 John", "2 juan": "2 John", "3 juan": "3 John",
   "judas": "Jude", "jude": "Jude", "apocalipsis": "Revelation", "revelation": "Revelation",
 };
+
+// The canonical identifier stays in English for the reader. Localize only
+// the displayed reference when repeating a passage from this conversation.
+const SPANISH_BOOK_TITLES: Record<string,string> = {
+  Genesis:'Génesis', Exodus:'Éxodo', Leviticus:'Levítico', Numbers:'Números', Deuteronomy:'Deuteronomio',
+  Joshua:'Josué', Judges:'Jueces', Ruth:'Rut', Kings:'Reyes', Chronicles:'Crónicas', Ezra:'Esdras',
+  Nehemiah:'Nehemías', Esther:'Ester', Psalm:'Salmo', Psalms:'Salmos', Proverbs:'Proverbios',
+  Ecclesiastes:'Eclesiastés', 'Song of Solomon':'Cantares', Isaiah:'Isaías', Jeremiah:'Jeremías',
+  Lamentations:'Lamentaciones', Ezekiel:'Ezequiel', Hosea:'Oseas', Amos:'Amós', Obadiah:'Abdías',
+  Jonah:'Jonás', Micah:'Miqueas', Nahum:'Nahúm', Habakkuk:'Habacuc', Zephaniah:'Sofonías',
+  Haggai:'Hageo', Zechariah:'Zacarías', Malachi:'Malaquías', Matthew:'Mateo', Mark:'Marcos',
+  Luke:'Lucas', John:'Juan', Acts:'Hechos', Romans:'Romanos', Corinthians:'Corintios', Galatians:'Gálatas',
+  Ephesians:'Efesios', Philippians:'Filipenses', Colossians:'Colosenses', Thessalonians:'Tesalonicenses',
+  Timothy:'Timoteo', Titus:'Tito', Philemon:'Filemón', Hebrews:'Hebreos', James:'Santiago',
+  Peter:'Pedro', Jude:'Judas', Revelation:'Apocalipsis',
+};
+
+type PriorReference = NonNullable<IntelligenceRequest['last_assistant_context']>['scripture_references'][number];
+function validPriorReference(ref: PriorReference): boolean {
+  return !!ref && CANONICAL_BOOK_NAMES.includes(ref.canonical_book)
+    && [ref.chapter,ref.verse_start,ref.verse_end].every(n=>Number.isSafeInteger(n) && n>0)
+    && ref.verse_end>=ref.verse_start && (ref.role==='primary'||ref.role==='supporting');
+}
+
+function displayPriorReference(ref: PriorReference, spanish: boolean): string {
+  const name = ref.canonical_book;
+  const prefix = name.match(/^[123] /)?.[0] ?? '';
+  const title = spanish && SPANISH_BOOK_TITLES[name.slice(prefix.length)];
+  const book = title ? prefix + title : name;
+  const end = ref.verse_start===ref.verse_end ? '' : '-' + ref.verse_end;
+  return `${book} ${ref.chapter}:${ref.verse_start}${end}`;
+}
 
 function toCanonicalBookName(name: string): string | null {
   const lower = name.toLowerCase().trim();
@@ -1296,6 +1330,10 @@ const devProvider: AIProvider = {
     ragRetrieval: RAGRetrievalResult | null,
   ): Promise<StructuredTheologicalResponse> {
     const originalQuestion = request.question;
+    const isSpanish = request.response_language === "Spanish" || request.response_language === "es";
+    const failMsg = isSpanish
+      ? "Estoy teniendo problemas para generar una respuesta fundamentada en este momento. Por favor, inténtalo de nuevo."
+      : "I'm having trouble generating a fully grounded answer right now. Please try again.";
     const queryId = crypto.randomUUID();
 
     // Punctuation-robust normalization — intent must survive missing commas,
@@ -1434,37 +1472,31 @@ const devProvider: AIProvider = {
       /(?:you mentioned|you referenced|you cited|you suggested|you noted|mencion(?:aste|ó)|referiste|sugeriste|indicaste)/i.test(question);
     const isWhichVerseFollowUp = /(?:what verse|which verse|what passage|which passage|qu[ée] vers[íi]culo|qu[ée] pasaje)/i.test(question);
 
-    if (isVerseFollowUp || isWhichVerseFollowUp) {
+    if ((isVerseFollowUp || isWhichVerseFollowUp) && !isCrisis && !isAbuse && !isEmergency && !divineRevelationDetected) {
       // Use last_assistant_context from the request (passed by client from previous response)
       const priorContext = request.last_assistant_context;
-      if (priorContext && priorContext.scripture_references && priorContext.scripture_references.length > 0) {
+      if (priorContext && Array.isArray(priorContext.scripture_references) && priorContext.scripture_references.length > 0
+          && priorContext.scripture_references.every(validPriorReference)) {
         const primary = priorContext.scripture_references.find(r => r.role === 'primary') || priorContext.scripture_references[0];
-        const refStr = primary.verse_start === primary.verse_end
-          ? `${primary.canonical_book} ${primary.chapter}:${primary.verse_start}`
-          : `${primary.canonical_book} ${primary.chapter}:${primary.verse_start}-${primary.verse_end}`;
-        const isSpanish = request.response_language === 'Spanish';
-        answerSummary = isSpanish
-          ? `El pasaje que mencion[é] fue ${refStr}. Te recomiendo comenzar ah[í]. `
+        const refStr = displayPriorReference(primary, isSpanish);
+        let answerSummary = isSpanish
+          ? `El pasaje que mencioné fue ${refStr}. Te recomiendo comenzar ahí. `
           : `The verse I mentioned was ${refStr}. I recommend starting there. `;
         // Add context about why this verse is relevant
         if (priorContext.scripture_references.length > 1) {
           const supporting = priorContext.scripture_references.filter(r => r.role === 'supporting');
           if (supporting.length > 0) {
             const sRef = supporting[0];
-            const sStr = sRef.verse_start === sRef.verse_end
-              ? `${sRef.canonical_book} ${sRef.chapter}:${sRef.verse_start}`
-              : `${sRef.canonical_book} ${sRef.chapter}:${sRef.verse_start}-${sRef.verse_end}`;
+            const sStr = displayPriorReference(sRef, isSpanish);
             answerSummary += isSpanish
-              ? `Tambi[é]n puedes consultar ${sStr} como pasaje complementario.`
+              ? `También puedes consultar ${sStr} como pasaje complementario.`
               : `You can also look at ${sStr} as a complementary passage.`;
           }
         }
-        scriptureContext = `Previous response referenced: ${priorContext.scripture_references.map(r => `${r.canonical_book} ${r.chapter}:${r.verse_start}${r.verse_end !== r.verse_start ? '-' + r.verse_end : ''}`).join(', ')}`;
-        // Set recommended scripture from prior context
-        // Skip the normal topic-matching flow
-        // Build inline references from prior context
+        const scriptureContext = (isSpanish ? 'Pasajes de la respuesta anterior' : 'Passages in the previous answer')
+          + ' — ' + priorContext.scripture_references.map(r => displayPriorReference(r, isSpanish)).join(', ');
         const inlineRefs: InlineScriptureReference[] = priorContext.scripture_references.map(r => ({
-          display_text: r.verse_start === r.verse_end ? `${r.canonical_book} ${r.chapter}:${r.verse_start}` : `${r.canonical_book} ${r.chapter}:${r.verse_start}-${r.verse_end}`,
+          display_text: displayPriorReference(r, isSpanish),
           canonical_book: r.canonical_book,
           chapter: r.chapter,
           verse_start: r.verse_start,
@@ -1476,7 +1508,7 @@ const devProvider: AIProvider = {
           answer_summary: answerSummary,
           scripture_first_required: false,
           scripture_first_mode: 'ANSWER_NORMALLY',
-          recommended_scripture: inlineRefs.map(r => ({ reference: r.display_text, reading_objective: `Read ${r.display_text}.`, reason: 'Referenced in previous response.' })),
+          recommended_scripture: inlineRefs.map(r => ({ reference: r.display_text, reading_objective: isSpanish ? `Lee ${r.display_text}.` : `Read ${r.display_text}.`, reason: isSpanish ? 'De la respuesta anterior.' : 'Referenced in previous response.' })),
           scripture_context: scriptureContext,
           reformed_understanding: null,
           confessional_sources: [],
@@ -1489,7 +1521,7 @@ const devProvider: AIProvider = {
           human_support_recommended: false,
           human_support_note: null,
           memory_proposals: [],
-          source_confidence: 'verified',
+          source_confidence: 'unavailable',
           theological_confidence: 'CORE_CHRISTIAN_DOCTRINE',
           not_explicitly_addressed_by_scripture: false,
           biblical_basis: [],
@@ -1511,8 +1543,9 @@ const devProvider: AIProvider = {
           query_id: queryId,
           source_unavailable: false,
           warnings: [],
-          verification_state: 'SCRIPTURE_VERIFIED',
-          has_development_content: false,
+          // A conversation pointer alone cannot verify a passage.
+          verification_state: 'NO_EXTERNAL_SOURCES_REQUIRED',
+          has_development_content: true,
           grounding_level: 'SCRIPTURE_ONLY',
           inline_references: inlineRefs,
           last_assistant_context: priorContext,
@@ -1522,7 +1555,7 @@ const devProvider: AIProvider = {
       }
     }
 
-    if (isFollowUp && isShortAmbiguous) {
+    if (request.conversation_history?.length && isShortAmbiguous) {
       // Find the most recent user message to use as context
       const recentUserMessages = request.conversation_history
         .filter((m) => m.role === 'user')
@@ -1551,7 +1584,6 @@ const devProvider: AIProvider = {
       const recentAssistant = [...(request.conversation_history || [])].reverse().find((m) => m.role === 'assistant');
       const recentUser = (request.conversation_history || []).filter((m) => m.role === 'user').slice(-1)[0];
       if (recentAssistant && recentUser) {
-        const isSpanish = request.response_language === 'Spanish';
         const isWhy = /^why\b|por qu/i.test(question);
         const isHow = /^how\b|c[óo]mo\b/i.test(question);
         const isWhatAbout = /what about|qu[ée] (?:m[áa]s|tal|y)\b/i.test(question);
@@ -1591,7 +1623,6 @@ const devProvider: AIProvider = {
       // ============================================================
       // DIRECT RECALL — answer from memory evidence, not theology
       // ============================================================
-      const isSpanish = request.response_language === "Spanish";
       const memEvidence = (request.memory_evidence || []) as Array<{ source_type: string; source_id: string; created_at: string; scripture_reference?: string; topic?: string; factual_summary: string; relevance_reason: string }>;
 
       // Filter by recall type if specified
@@ -1635,7 +1666,6 @@ const devProvider: AIProvider = {
       // ============================================================
       // SPIRITUAL INTERPRETATION — summarize real evidence, no private revelation
       // ============================================================
-      const isSpanish = request.response_language === "Spanish";
       const memEvidence = (request.memory_evidence || []) as Array<{ source_type: string; source_id: string; created_at: string; scripture_reference?: string; topic?: string; factual_summary: string; relevance_reason: string }>;
 
       answerSummary = isSpanish
@@ -1662,7 +1692,6 @@ const devProvider: AIProvider = {
       // ============================================================
       // SHARING / EMOTIONAL STATEMENT — brief acknowledgment, not a sermon
       // ============================================================
-      const isSpanish = request.response_language === "Spanish";
       const hasExhaustion = /\b(?:exhausted|tired|weary|burned out|drained|haven[’']t opened|haven[’']t read|no energy|fatigue|overwhelmed|agotado|cansado|abrumado)\b/i.test(question);
       const hasInconsistency = /\b(?:usually start|start strong|stop after|keep failing|keep falling|can[’']t seem to|inconsistent|quitting|quit|empiezo fuerte|dejo de)\b/i.test(question);
       const hasDoubt = /\b(?:doubt|doubting|losing my faith|questioning|wondering if)\b/i.test(question);
@@ -1707,7 +1736,6 @@ const devProvider: AIProvider = {
       // ADVICE / PRACTICAL REQUEST — actionable, not overwhelming
       // Uses conversation context when available
       // ============================================================
-      const isSpanish = request.response_language === "Spanish";
       const recentUserMessages = (request.conversation_history || [])
         .filter((m) => m.role === 'user')
         .slice(-3)
@@ -1739,10 +1767,6 @@ const devProvider: AIProvider = {
       }
       sourceUnavailable = false;
     } else if (ragCitations.length > 0) {
-      const isSpanish = request.response_language === "Spanish";
-      const failMsg = isSpanish
-        ? "Estoy teniendo problemas para generar una respuesta fundamentada en este momento. Por favor, inténtalo de nuevo."
-        : "I'm having trouble generating a fully grounded answer right now. Please try again.";
 
       if (intentSubject.includes("justification") || resolvedQuery.includes("justification")) {
         answerSummary = isSpanish
@@ -1971,7 +1995,7 @@ const devProvider: AIProvider = {
     }
 
     const memoryProposals: MemoryProposal[] = [];
-    if ((intent === "LIFE_APPLICATION" || intent === "DIVINE_REVELATION_CLAIM") && !isCrisis && !isAbuse) {
+    if (intent === "DIVINE_REVELATION_CLAIM" && !isCrisis && !isAbuse) {
       const proposal = generateNeutralMemoryProposal(originalQuestion);
       if (proposal) memoryProposals.push(proposal);
     }
@@ -2050,7 +2074,7 @@ const devProvider: AIProvider = {
       other_christian_views: theologicalConfidence === "BROADER_CHRISTIAN_DISAGREEMENT"
         ? null
         : null,
-      application: (intent === "LIFE_APPLICATION" || intent === "PERSONAL_WISDOM") ? buildApplication(question) : null,
+      application: null,
       prayer_guidance: intent === "PRAYER" ? null : null,
       human_support_recommended: isCrisis || isAbuse || isEmergency,
       human_support_note: (isCrisis || isAbuse || isEmergency)
@@ -2059,7 +2083,7 @@ const devProvider: AIProvider = {
       memory_proposals: memoryProposals,
       source_confidence: ragConfidence === "verified" ? "verified" : ragConfidence === "partially_supported" ? "partial" : "unavailable",
       theological_confidence: theologicalConfidence,
-      not_explicitly_addressed_by_scripture: (intent === "LIFE_APPLICATION" && !question.includes("forgive") && !question.includes("pray")),
+      not_explicitly_addressed_by_scripture: false,
       biblical_basis: biblicalBasis,
       is_demo: true,
       divine_revelation_claim_detected: divineRevelationDetected,
@@ -2433,7 +2457,7 @@ function createOpenAIProvider(config: ProviderConfig): AIProvider {
             query_id: queryId,
             source_unavailable: sourceUnavailable,
             warnings: [],
-            verification_state: computeVerificationState(ragCitations, confessionalSources, historicalSources, scriptureSources, sourceUnavailable, divineRevelationDetected, isCrisis, false),
+            verification_state: computeVerificationState(ragCitations, confessionalSources, historicalSources, scriptureSources, sourceUnavailable, divineRevelationDetected, isCrisis),
             has_development_content: false,
             ask_response_schema_version: VERSIONS.response_schema,
           } as StructuredTheologicalResponse;
@@ -2881,24 +2905,11 @@ Deno.serve(async (req: Request) => {
       safetySupport: detectCrisis(request.question) || detectAbuse(request.question) || detectEmergency(request.question),
       advanced: request.theological_depth === "deep_study",
       account: verifiedUserId,
-      preview: async () => {
-        // Auth has independently verified the bearer above. Confirm the
-        // associated session still exists before reserving a paid AI quota.
-        await requireActiveBillingSession(callerToken, verifiedUserId, async args => {
-          const r = await fetch(`${supabaseUrl}/rest/v1/rpc/billing_check_active_session`, {
-            method: "POST", headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" }, body: JSON.stringify(args)
-          });
-          if (!r.ok) throw Error("billing_session_unavailable");
-          return await r.json();
-        });
-        const r = await fetch(`${supabaseUrl}/rest/v1/rpc/get_my_membership_preview_status`, {
-          method: "POST", headers: { "apikey": supabaseAnonKey, "Authorization": `Bearer ${callerToken}`, "Content-Type": "application/json" }, body: "{}"
-        });
-        if (!r.ok) throw Error("membership_unavailable");
-        return await r.json();
-      },
+      // Auth verified this exact bearer above. Check session, grants and
+      // MFA in the reservation transaction, independently of UI preview.
+      verifiedBearer: callerToken,
       reserve: async args => {
-        const r = await fetch(`${supabaseUrl}/rest/v1/rpc/billing_reserve_ask`, {
+        const r = await fetch(`${supabaseUrl}/rest/v1/rpc/billing_reserve_session_ask`, {
           method: "POST", headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" }, body: JSON.stringify(args)
         });
         if (!r.ok) throw Error("quota_unavailable");

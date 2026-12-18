@@ -53,7 +53,7 @@ test('Ask gate preserves safety and disabled paths without reserving daily usage
  let calls=0;
  for(const [enabled,safetySupport] of [[true,true],[false,false]]){
   assert.equal(await gate({enabled,safetySupport,advanced:true,account:uid,
-   preview:async()=>{calls++;return {owner:false,subscription:false}},reserve:async()=>{calls++;return 'limit_reached'}}),'allowed');
+   verifiedBearer:'',reserve:async()=>{calls++;return 'limit_reached'}}),'allowed');
  }
  assert.equal(calls,0);
 });
@@ -68,8 +68,9 @@ for(const lang of ['English','Spanish']){
    ['disabled',503,es?/verificar tu acceso/:/verify your access/]
   ]){
    const error=await gate({enabled:true,safetySupport:false,advanced:true,account:uid,
-    preview:async()=>({owner:false,subscription:false}),reserve:async args=>{
-     assert.deepEqual(args,{p_account:uid,p_owner:false,p_complimentary:false,p_advanced:true});
+    verifiedBearer:'fixture.'+Buffer.from(JSON.stringify({sub:uid,session_id:other,aal:'aal1'})).toString('base64url')+'.fixture',
+    reserve:async args=>{
+     assert.deepEqual(args,{p_account:uid,p_session:other,p_aal2:false,p_advanced:true});
      return result;
     }});
    globalThis.__askTransport=async()=>{calls++;return Response.json({error,message:'private fixture'},{status})};
