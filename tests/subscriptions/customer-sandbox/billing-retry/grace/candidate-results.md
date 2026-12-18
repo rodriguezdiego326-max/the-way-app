@@ -159,6 +159,14 @@ Both offline configurations passed 845 checks each, with 667 subscription, 176 A
 
 Swift checks inspected source only. Native compilation, real StoreKit timing and physical validation of this candidate remain open. The installed Build 363 is unchanged. No upload or production deployment was performed.
 
+### Preserve purchase reminders across sign-out failures
+
+The session and checkout adapters use separate keys under the same plugin prefix. When session deletion failed, the fallback could clear every key under that prefix, including pending reminders for other accounts. A silent deletion failure could also leave a session behind. Session cleanup now verifies removal and retries only that key once. If removal remains unconfirmed, it reports a generic error without device details.
+
+Three new tests failed on the old adapter. Four adapter cases now cover transient errors, permanent errors, silent failures and already absent keys. A fifth test exercises the installed Supabase sign-out client and Capacitor web adapter with simulated local storage and a fake logout endpoint. It checks session, user and verifier removal and preserves two distinct account reminders during ordinary logout, retry and recovery after a persistent failure.
+
+Each offline configuration passed 850 checks (667 subscription, 181 Apple and Membership, two signing), with zero skips. Targeted strict TypeScript validation passed. Native Keychain behavior still needs a device check. On the next appropriate internal candidate, verify that sign-out and relaunch cannot show another account’s reminder, then sign back in as the original owner and verify the pending reminder still prevents a duplicate checkout. Use simulated pending evidence for this check.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.

@@ -304,7 +304,7 @@ test('a slow pre-purchase lookup cannot clear a new review using stale Family st
  release();await old;
  assert.equal(f.storage.size,1);await assert.rejects(m.purchaseCustomerMembership(product),/checkout_review/);
 });
-test('the storage adapter uses a separate device-only key and never clears unrelated keys',async()=>{
+async function withStorageAdapter(run){
  const code=readFileSync('src/lib/secureStorage.ts','utf8');
  const saved=new Map([['session','safe']]),ops=[];
  const plugin={setKeyPrefix:async p=>ops.push(p),setDefaultKeychainAccess:async v=>ops.push(v),
@@ -317,15 +317,39 @@ test('the storage adapter uses a separate device-only key and never clears unrel
     b.onResolve({filter:/^@aparajita/},args=>({path:args.path,namespace:'fake'}));
     b.onLoad({filter:/.*/,namespace:'fake'},()=>({contents:"export const SecureStorage=globalThis.__testKeys,KeychainAccess={whenUnlockedThisDeviceOnly:'this-device'}"}));
    }}]});
-  const {checkoutStorage:store}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+  const {checkoutStorage:store,secureStorageAdapter:auth}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random());
+  await run({store,auth,plugin,saved,ops});
+ }finally{delete globalThis.__testKeys}
+}
+test('the storage adapter uses a separate device-only key and never clears unrelated keys',()=>withStorageAdapter(async({store,saved,ops})=>{
   await assert.rejects(store.write('session','oops'));
   const key='a'.repeat(64);await store.write(key,'pending');
   assert.equal(await store.read(key),'pending');
   await assert.rejects(store.remove(key));
   assert.equal(saved.get('session'),'safe');assert.equal(saved.size,2);
   assert.deepEqual(ops,['solapath_auth_','this-device',false]);
- }finally{delete globalThis.__testKeys}
-});
+}));
+for(const mode of ['temporary','persistent','silent','absent'])test('session removal protects both accounts’ reminders on '+mode+' storage result',()=>withStorageAdapter(async({store,auth,plugin,saved})=>{
+ const first='a'.repeat(64),second='b'.repeat(64),calls=[];
+ await store.write(first,'pending');await store.write(second,'unconfirmed');
+ if(mode==='absent')saved.delete('session');
+ plugin.removeItem=async key=>{
+  calls.push(key);
+  if(mode==='persistent'||(mode==='temporary'&&calls.length===1))throw Error('private device details');
+  if(mode!=='silent')saved.delete(key);
+ };
+ let clears=0;plugin.clear=async()=>{clears++;saved.clear()};
+ if(mode==='persistent'||mode==='silent'){
+  await assert.rejects(auth.removeItem('session'),{message:'Auth session could not be removed'});
+  assert.equal(saved.get('session'),'safe');
+ }else{
+  await auth.removeItem('session');
+  assert.equal(saved.has('session'),false);
+ }
+ assert.equal(clears,0);
+ assert.deepEqual(calls,mode==='absent'?['session']:['session','session']);
+ assert.equal(await store.read(first),'pending');assert.equal(await store.read(second),'unconfirmed');
+}));
 
 test('account switch before handoff cancels this attempt without leaving a false reminder',async()=>{
  const {module:m,f}=await harness({...live,switchOnSave:other});
@@ -660,4 +684,52 @@ test('a hidden screen cannot retire its pending review on a late reply',async()=
  await until(()=>count(f,'status')>earlier);visible=false;
  gate.resume();await slow;
  assert.equal(f.storage.size,1);
+});
+
+test('Supabase sign-out removes only auth keys and can retry after storage failure',async t=>{
+ const {createClient}=await import('@supabase/supabase-js');
+ const items=new Map(),key='offline-session',first='a'.repeat(64),second='b'.repeat(64);
+ let failures=0;
+ const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ t.after(()=>{
+  if(original)Object.defineProperty(globalThis,'localStorage',original);
+  else delete globalThis.localStorage;
+ });
+ // Use the installed Capacitor web adapter. Only its backing store and
+ // the Supabase logout endpoint are simulated.
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+  getItem:k=>items.get(k)??null,setItem:(k,v)=>items.set(k,v),
+  removeItem:k=>{
+   if(k.endsWith(key)&&failures>0){failures--;throw Error('offline')}
+   items.delete(k);
+  },
+  key:i=>Array.from(items.keys())[i],get length(){return items.size}
+ }});
+ const bundle=await build({entryPoints:['src/lib/secureStorage.ts'],write:false,platform:'node',
+  format:'esm',bundle:true,mainFields:['module','main']});
+ const {secureStorageAdapter:auth,checkoutStorage:store}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+ await store.write(first,'pending');await store.write(second,'unconfirmed');
+ for(const n of [0,1,2]){
+  let requests=0;
+  await auth.setItem(key,JSON.stringify({access_token:'synthetic',refresh_token:'fixture',
+   expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'test'}}));
+  const client=createClient('https://offline.invalid','test',{
+   auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storageKey:key,storage:auth},
+   global:{fetch:async url=>{
+    assert.equal(new URL(url).pathname,'/auth/v1/logout');requests++;
+    return new Response(null,{status:204});
+   }}
+  });
+  assert.equal((await client.auth.getSession()).data.session?.user.id,'test');
+  await auth.setItem(key+'-code-verifier','fixture');await auth.setItem(key+'-user','fixture');
+  failures=n;
+  if(n===2){
+   await assert.rejects(client.auth.signOut({scope:'local'}),/Auth session could not be removed/);
+   assert.ok(await auth.getItem(key));
+  }
+  assert.equal((await client.auth.signOut({scope:'local'})).error,null);
+  for(const suffix of ['','-code-verifier','-user'])assert.equal(await auth.getItem(key+suffix),null);
+  assert.equal(await store.read(first),'pending');assert.equal(await store.read(second),'unconfirmed');
+  assert.equal(items.size,2);assert.equal(requests,n===2?2:1);
+ }
 });

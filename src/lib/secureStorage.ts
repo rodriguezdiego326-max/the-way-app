@@ -42,18 +42,18 @@ export const secureStorageAdapter = {
 
   async removeItem(key: string): Promise<void> {
     await secureStorageReady;
-    if (initError) return;
-    try {
-      await SecureStorage.removeItem(key);
-    } catch {
+    if (initError) throw new Error('Auth session could not be removed');
+    // The plugin prefix also contains device-local purchase reminders.
+    // Retry only this session key and verify that it is gone.
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        await SecureStorage.clear();
-      } catch (fallbackErr) {
-        const msg =
-          fallbackErr instanceof Error ? fallbackErr.message : 'unknown error';
-        throw new Error(`Auth session could not be removed: ${msg}`);
+        await SecureStorage.removeItem(key);
+        if (await SecureStorage.getItem(key) === null) return;
+      } catch {
+        // Never include device or session details in the reported error.
       }
     }
+    throw new Error('Auth session could not be removed');
   },
 };
 
