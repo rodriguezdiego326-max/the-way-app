@@ -64,6 +64,8 @@ export async function fetchIntelligenceResponse(
 
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const es = responseLanguage === 'Spanish' || responseLanguage === 'es';
+  const retryMessage = es ? 'No se pudo obtener una respuesta. Inténtalo de nuevo.' : 'Something went wrong. Please try again.';
   const response = await fetch(
     `${supabaseUrl}/functions/v1/the-way-intelligence`,
     {
@@ -74,14 +76,13 @@ export async function fetchIntelligenceResponse(
       },
       body: JSON.stringify(request),
     },
-  );
+  ).catch(() => { throw new Error(retryMessage); });
 
   if (!response.ok) {
-    const es = responseLanguage === 'Spanish' || responseLanguage === 'es';
     const status = response.status;
     const detail = await response.json().catch(() => null);
     const code = detail?.error;
-    let errorMessage = es ? 'No se pudo obtener una respuesta. Inténtalo de nuevo.' : 'Something went wrong. Please try again.';
+    let errorMessage = retryMessage;
     // A daily reservation and a short rate limit both use 429. Only the
     // explicit daily code can establish when the limit resets.
     if (status === 429 && code === 'limit_reached') {
@@ -104,15 +105,20 @@ export async function fetchIntelligenceResponse(
         : 'SOLAPATH needs your permission to process this question with AI.';
     } else if (status === 401) {
       errorMessage = es ? 'Inicia sesión y vuelve a intentarlo.' : 'Please sign in and try again.';
-    } else if (typeof detail?.message === 'string' && detail.message.trim()) {
-      errorMessage = detail.message;
+    } else if (status === 503 && code === 'Consent check unavailable') {
+      errorMessage = es ? 'No pudimos verificar tu permiso para usar IA. Inténtalo de nuevo.' : 'We couldn’t verify your AI permission. Please try again.';
     } else if (status === 403) {
       errorMessage = es ? 'No tienes acceso a esta función.' : 'You do not have access to this feature.';
     }
     throw new Error(errorMessage);
   }
 
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
+  if (data?.validation_passed !== true || typeof data.answer_summary !== 'string' || !data.answer_summary.trim()) {
+    throw new Error(retryMessage);
+  }
+  // Discard legacy diagnostics before the UI saves the structured payload.
+  delete data._provider_error;
   return data as StructuredTheologicalResponse;
 }
 

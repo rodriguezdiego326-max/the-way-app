@@ -664,8 +664,8 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
     }
 
     citations.sort((a, b) => a.authority_level - b.authority_level);
-  } catch (err) {
-    console.error("[RAG] Retrieval error:", err);
+  } catch {
+    console.error("[RAG] Retrieval error");
   }
 
   let confidence: RAGRetrievalResult["confidence"] = "source_unavailable";
@@ -864,46 +864,47 @@ function generateNeutralMemoryProposal(raw: string): MemoryProposal | null {
 // RATE LIMITING (token bucket)
 // ============================================================
 
-async function checkRateLimit(identifier: string): Promise<{ allowed: boolean; remaining: number }> {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+// An empty lookup can create a bucket. An unavailable store cannot authorize
+// a paid call. Check the written row so concurrent requests cannot both spend
+// the same balance after reading it.
+async function checkRateLimit(identifier: string): Promise<"allowed" | "limited" | "unavailable"> {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const MAX_TOKENS = 20;
-  const REFILL_RATE = 10;
-
+  const url = Deno.env.get("SUPABASE_URL") + "/rest/v1/rate_limit_buckets";
+  const filter = `?identifier=eq.${encodeURIComponent(identifier)}&endpoint=eq.intelligence`;
+  const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
+  const maxTokens = 20;
+  const refillPerMinute = 10;
   try {
-    const res = await fetch(`${supabaseUrl}/rest/v1/rate_limit_buckets?identifier=eq.${encodeURIComponent(identifier)}&endpoint=eq.intelligence&select=*`, {
-      headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}` },
-    });
-
-    let bucket: { tokens: number; last_refill_at: string; id?: string } | null = null;
-    if (res.ok) {
-      const data = await res.json();
-      if (data.length > 0) bucket = data[0];
-    }
-
+    const res = await fetch(url + filter + "&select=tokens,last_refill_at", { headers });
+    if (!res.ok) return "unavailable";
+    const rows = await res.json();
+    if (!Array.isArray(rows) || rows.length > 1) return "unavailable";
     const now = Date.now();
-    if (bucket) {
-      const lastRefill = new Date(bucket.last_refill_at).getTime();
-      const elapsedMin = (now - lastRefill) / 60000;
-      const refilledTokens = Math.min(MAX_TOKENS, Number(bucket.tokens) + elapsedMin * REFILL_RATE);
-      if (refilledTokens < 1) return { allowed: false, remaining: 0 };
-      const newTokens = refilledTokens - 1;
-      await fetch(`${supabaseUrl}/rest/v1/rate_limit_buckets?identifier=eq.${encodeURIComponent(identifier)}&endpoint=eq.intelligence`, {
-        method: "PATCH",
-        headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ tokens: newTokens, last_refill_at: new Date().toISOString() }),
-      });
-      return { allowed: true, remaining: Math.floor(newTokens) };
-    } else {
-      await fetch(`${supabaseUrl}/rest/v1/rate_limit_buckets`, {
-        method: "POST",
-        headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json", "Prefer": "return=minimal" },
-        body: JSON.stringify({ identifier, endpoint: "intelligence", tokens: MAX_TOKENS - 1, last_refill_at: new Date().toISOString() }),
-      });
-      return { allowed: true, remaining: MAX_TOKENS - 1 };
+    let balance = maxTokens;
+    let match = "";
+    if (rows.length) {
+      const bucket = rows[0];
+      if (typeof bucket?.last_refill_at !== "string" || typeof bucket.tokens !== "number"
+          || !Number.isFinite(bucket.tokens) || bucket.tokens < 0 || bucket.tokens > maxTokens) return "unavailable";
+      const last = Date.parse(bucket.last_refill_at);
+      if (!Number.isFinite(last)) return "unavailable";
+      balance = Math.min(maxTokens, bucket.tokens + Math.max(0, now - last) * refillPerMinute / 60000);
+      if (balance < 1) return "limited";
+      match = filter + "&tokens=eq." + encodeURIComponent(bucket.tokens)
+        + "&last_refill_at=eq." + encodeURIComponent(bucket.last_refill_at);
     }
+    const update = { tokens: balance - 1, last_refill_at: new Date(now).toISOString() };
+    const write = await fetch(url + match + (match ? "&" : "?") + "select=tokens", {
+      method: match ? "PATCH" : "POST",
+      headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify(match ? update : { identifier, endpoint: "intelligence", ...update }),
+    });
+    if (!write.ok) return "unavailable";
+    const saved = await write.json();
+    return Array.isArray(saved) && saved.length === 1 && typeof saved[0]?.tokens === "number"
+      && saved[0].tokens >= 0 && saved[0].tokens < balance ? "allowed" : "unavailable";
   } catch {
-    return { allowed: true, remaining: 99 };
+    return "unavailable";
   }
 }
 
@@ -2187,7 +2188,18 @@ function getProviderConfig(): ProviderConfig {
   };
 }
 
-// Use the same model-compatible options for answers and the live health check.
+// Only these application codes can reach diagnostics. Transport exceptions can
+// contain request details and upstream error bodies can include private data.
+function providerFailureCode(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.name === "AbortError") return "PROVIDER_TIMEOUT";
+    if (/^PROVIDER_(AUTH_ERROR|RATE_LIMIT|ERROR_[45]\d{2}|EMPTY_RESPONSE|INVALID_JSON|MISSING_ANSWER_SUMMARY|VALIDATION_FAILED|TIMEOUT)$/.test(error.message)) {
+      return error.message;
+    }
+  }
+  return "PROVIDER_FAILED";
+}
+
 function getChatCompletionOptions(config: ProviderConfig, maxOutputTokens = config.maxOutputTokens) {
   return {
     temperature: config.temperature,
@@ -2365,35 +2377,31 @@ function createOpenAIProvider(config: ProviderConfig): AIProvider {
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), config.timeoutMs);
 
-          const res = await fetch("https://api.openai.com/v1/chat/completions", {
-            method: "POST",
-            headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-            signal: controller.signal,
-          });
-
-          clearTimeout(timeoutId);
-
-          if (res.status === 401) throw new Error("PROVIDER_AUTH_ERROR");
-          if (res.status === 429) {
-            const errBody = await res.text();
-            console.error("[OpenAI] Rate limit details:", errBody.slice(0, 300));
-            throw new Error("PROVIDER_RATE_LIMIT");
+          let data;
+          try {
+            const res = await fetch("https://api.openai.com/v1/chat/completions", {
+              method: "POST",
+              headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+              signal: controller.signal,
+            });
+            if (!res.ok) {
+              void res.body?.cancel().catch(() => {});
+              if (res.status === 401 || res.status === 403) throw new Error("PROVIDER_AUTH_ERROR");
+              if (res.status === 429) throw new Error("PROVIDER_RATE_LIMIT");
+              throw new Error(`PROVIDER_ERROR_${res.status}`);
+            }
+            data = await res.json();
+          } finally {
+            clearTimeout(timeoutId);
           }
-          if (!res.ok) {
-            const errText = await res.text();
-            console.error("[OpenAI] Error response:", res.status, errText.slice(0, 200));
-            throw new Error(`PROVIDER_ERROR_${res.status}`);
-          }
-
-          const data = await res.json();
           const content = data.choices?.[0]?.message?.content;
           if (!content) throw new Error("PROVIDER_EMPTY_RESPONSE");
 
           let parsed: Record<string, unknown>;
           try { parsed = JSON.parse(content); } catch { throw new Error("PROVIDER_INVALID_JSON"); }
 
-          if (!parsed.answer_summary || typeof parsed.answer_summary !== "string") {
+          if (typeof parsed.answer_summary !== "string" || !parsed.answer_summary.trim()) {
             throw new Error("PROVIDER_MISSING_ANSWER_SUMMARY");
           }
 
@@ -2479,13 +2487,13 @@ function createOpenAIProvider(config: ProviderConfig): AIProvider {
           response.validation_warnings = validation.warnings;
 
           if (!validation.passed && attempt < maxAttempts) {
-            console.warn("[OpenAI] Validation failed, retrying:", validation.warnings);
+            console.warn("[OpenAI] Validation failed, retrying");
             continue;
           }
 
           return response;
         } catch (err) {
-          const errMsg = err instanceof Error ? err.message : "unknown";
+          const errMsg = providerFailureCode(err);
           lastError = errMsg;
           console.error(`[OpenAI] Attempt ${attempt}/${maxAttempts} error:`, errMsg);
 
@@ -2508,54 +2516,6 @@ function getProvider(): AIProvider {
   const openaiKey = Deno.env.get("OPENAI_API_KEY");
   if (openaiKey && config.provider === "openai") return createOpenAIProvider(config);
   return devProvider;
-}
-
-// ============================================================
-// PROVIDER HEALTH CHECK
-// ============================================================
-
-async function checkProviderHealth(): Promise<{
-  configured: boolean;
-  provider: string;
-  model: string;
-  environment: string;
-  connected: boolean;
-  detail: string;
-}> {
-  const config = getProviderConfig();
-  const openaiKey = Deno.env.get("OPENAI_API_KEY");
-
-  if (!openaiKey) {
-    return { configured: false, provider: "development", model: "development", environment: "development", connected: false, detail: "No production AI provider configured. Using development fallback." };
-  }
-
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-    const testBody = { model: config.model, messages: [{ role: "user", content: "Respond with: OK" }], ...getChatCompletionOptions(config, 5) };
-
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${openaiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(testBody),
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (res.status === 401) return { configured: true, provider: "openai", model: config.model, environment: "production", connected: false, detail: "API key invalid or expired." };
-    if (res.status === 429) {
-      const errBody = await res.text();
-      const parsed = JSON.parse(errBody) as { error?: { message?: string } };
-      return { configured: true, provider: "openai", model: config.model, environment: "production", connected: false, detail: `Rate limited or insufficient quota: ${parsed?.error?.message || "429 error"}` };
-    }
-    if (res.ok) return { configured: true, provider: "openai", model: config.model, environment: "production", connected: true, detail: "Production AI provider connected and healthy." };
-
-    const errText = await res.text();
-    return { configured: true, provider: "openai", model: config.model, environment: "production", connected: false, detail: `Provider returned status ${res.status}: ${errText.slice(0, 100)}` };
-  } catch (err) {
-    return { configured: true, provider: "openai", model: config.model, environment: "production", connected: false, detail: `Health check failed: ${err instanceof Error ? err.message : "unknown error"}` };
-  }
 }
 
 // ============================================================
@@ -2793,22 +2753,11 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET") {
     const url = new URL(req.url);
     if (url.pathname.endsWith("/health")) {
-      const health = await checkProviderHealth();
-      const config = getProviderConfig();
-      return new Response(JSON.stringify({
-        ...health,
-        config: {
-          provider: config.provider,
-          model: config.model,
-          temperature: config.temperature,
-          maxOutputTokens: config.maxOutputTokens,
-          timeoutMs: config.timeoutMs,
-          retryCount: config.retryCount,
-          structuredOutputSupport: config.structuredOutputSupport,
-          environment: config.environment,
-        },
-        versions: VERSIONS,
-      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      // Public liveness must never initiate a billable request or claim that
+      // provider connectivity was verified.
+      return Response.json({ status: "ok", provider_check: "not_run" }, {
+        headers: { ...corsHeaders, "Cache-Control": "no-store" },
+      });
     }
   }
 
@@ -2890,19 +2839,24 @@ Deno.serve(async (req: Request) => {
     }
 
     const rateLimit = await checkRateLimit(sessionId);
-    if (!rateLimit.allowed) {
+    const safetySupport = detectCrisis(request.question) || detectAbuse(request.question) || detectEmergency(request.question);
+    const enabled = Deno.env.get("SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED") === "true";
+    const provider = rateLimit === "unavailable" && safetySupport ? devProvider : getProvider();
+    if (rateLimit === "unavailable" && !safetySupport && (enabled || provider !== devProvider)) {
+      return Response.json({ error: "rate_check_unavailable" }, { status: 503, headers: corsHeaders });
+    }
+    if (rateLimit === "limited") {
       return new Response(JSON.stringify({
         error: "Rate limit exceeded",
         message: "Too many requests. Please wait a moment and try again.",
-        remaining: rateLimit.remaining,
+        remaining: 0,
       }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // Billing restrictions are independently disabled until a validated release.
     // Always retain pastoral crisis/abuse/emergency support and existing rate limits.
     const billingAccess = await authorizeAskRequest({
-      enabled: Deno.env.get("SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED") === "true",
-      safetySupport: detectCrisis(request.question) || detectAbuse(request.question) || detectEmergency(request.question),
+      enabled, safetySupport,
       advanced: request.theological_depth === "deep_study",
       account: verifiedUserId,
       // Auth verified this exact bearer above. Check session, grants and
@@ -2930,79 +2884,44 @@ Deno.serve(async (req: Request) => {
     try {
       ragRetrieval = await retrieveFromLibrary(request.question);
       retrievalOps = ragRetrieval.retrieved_source_ids.length + ragRetrieval.rejected_source_ids.length;
-    } catch (err) {
-      console.error("[RAG] Retrieval failed:", err);
+    } catch {
+      console.error("[RAG] Retrieval failed");
     }
 
-    const provider = getProvider();
     const userContext = buildUserContext(filteredRequest);
 
-    let response: StructuredTheologicalResponse;
-    let usedFallback = false;
-
-    try {
-      response = await provider.generateStructured(SYSTEM_RULES, userContext, filteredRequest, ragRetrieval);
-    } catch (providerErr) {
-      const errMsg = providerErr instanceof Error ? providerErr.message : "unknown";
-      console.error(`[Provider] ${provider.name} failed:`, errMsg);
-      await logUsage({ sessionId, provider: provider.name, model: provider.model, inputTokens: userContext.length / 4, outputTokens: 0, retrievalOps, latencyMs: Date.now() - startTime, success: false, errorCode: errMsg });
-
-      if (provider.name !== "development") {
-        console.warn("[Provider] Falling back to development provider. Error:", errMsg);
-        try {
-          response = await devProvider.generateStructured(SYSTEM_RULES, userContext, filteredRequest, ragRetrieval);
-          usedFallback = true;
-          (response as StructuredTheologicalResponse & { _provider_error?: string })._provider_error = errMsg;
-        } catch {
-          return new Response(JSON.stringify({ error: "Intelligence unavailable", message: "SOLAPATH couldn't complete this response safely. Please try again.", provider: "fallback_failed", is_development_mode: true }), { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-        }
-      } else {
-        return new Response(JSON.stringify({ error: "Intelligence unavailable", message: "SOLAPATH couldn't complete this response safely. Please try again.", provider: "error", is_development_mode: true }), { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
-    }
-
-    const responseWithProvider: StructuredTheologicalResponse = {
-      ...response,
-      provider: usedFallback ? "development-fallback" : provider.name,
-      model_version: usedFallback ? "development" : provider.model,
-      system_versions: VERSIONS,
-      is_development_mode: (usedFallback ? true : provider.name === "development") as boolean,
-    };
-
-    const validation = validateResponse(responseWithProvider);
-    responseWithProvider.validation_passed = validation.passed;
-    responseWithProvider.validation_warnings = validation.warnings;
-
-    if (!validation.passed && !usedFallback && provider.name !== "development") {
-      console.warn("[Provider] Validation failed after production response, trying dev fallback");
+    // Validate every candidate, including the local response. Only an accepted
+    // answer can reach conversation history or count as a successful generation.
+    for (const source of provider === devProvider ? [devProvider] : [provider, devProvider]) {
+      const fallback = source !== provider;
+      const name = fallback ? "development-fallback" : source.name;
+      const usage = { sessionId, provider: name, model: source.model, inputTokens: userContext.length / 4, retrievalOps };
+      let answer: StructuredTheologicalResponse;
       try {
-        const devResponse = await devProvider.generateStructured(SYSTEM_RULES, userContext, filteredRequest, ragRetrieval);
-        const devValidation = validateResponse(devResponse);
-        if (devValidation.passed) {
-          const safeResponse: StructuredTheologicalResponse = {
-            ...devResponse,
-            provider: "development-fallback",
-            model_version: "development",
-            system_versions: VERSIONS,
-            is_development_mode: true,
-            validation_passed: true,
-            validation_warnings: [],
-          };
-          const latencyMs = Date.now() - startTime;
-          await logUsage({ sessionId, provider: "development-fallback", model: "development", inputTokens: userContext.length / 4, outputTokens: devResponse.answer_summary.length / 4, retrievalOps, latencyMs, success: true });
-          await logAudit({ queryId: devResponse.query_id, retrievedSourceIds: ragRetrieval?.retrieved_source_ids || [], validatorsPassed: ["all"], validatorsFailed: [], provider: "development-fallback", confidenceState: devResponse.source_confidence, sourceUnavailable: devResponse.source_unavailable, warnings: [] });
-          return new Response(JSON.stringify(safeResponse), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        answer = await source.generateStructured(SYSTEM_RULES, userContext, filteredRequest, ragRetrieval);
+        if (answer.validation_passed !== true || !answer.answer_summary.trim() || !validateResponse(answer).passed) {
+          throw new Error("PROVIDER_VALIDATION_FAILED");
         }
-      } catch { /* dev fallback also failed */ }
+      } catch (failure) {
+        const errorCode = providerFailureCode(failure);
+        console.error("[Provider] Generation failed", name, errorCode);
+        await logUsage({ ...usage, outputTokens: 0, latencyMs: Date.now() - startTime, success: false, errorCode });
+        continue;
+      }
+      const accepted = {
+        ...answer, provider: name, model_version: fallback ? "development" : source.model,
+        system_versions: VERSIONS, is_development_mode: source === devProvider,
+        validation_passed: true, validation_warnings: [],
+      };
+      await logUsage({ ...usage, outputTokens: answer.answer_summary.length / 4, latencyMs: Date.now() - startTime, success: true });
+      await logAudit({ queryId: answer.query_id, retrievedSourceIds: ragRetrieval?.retrieved_source_ids || [],
+        validatorsPassed: ["all"], validatorsFailed: [], provider: name, confidenceState: answer.source_confidence,
+        sourceUnavailable: answer.source_unavailable, warnings: [] });
+      return Response.json(accepted, { headers: corsHeaders });
     }
-
-    const latencyMs = Date.now() - startTime;
-    await logUsage({ sessionId, provider: responseWithProvider.provider, model: responseWithProvider.model_version, inputTokens: userContext.length / 4, outputTokens: response.answer_summary.length / 4, retrievalOps, latencyMs, success: true });
-    await logAudit({ queryId: response.query_id, retrievedSourceIds: ragRetrieval?.retrieved_source_ids || [], validatorsPassed: validation.passed ? ["all"] : [], validatorsFailed: validation.warnings, provider: responseWithProvider.provider, confidenceState: response.source_confidence, sourceUnavailable: response.source_unavailable, warnings: validation.warnings });
-
-    return new Response(JSON.stringify(responseWithProvider), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  } catch (error) {
-    await logUsage({ sessionId: "unknown", provider: "error", model: "error", inputTokens: 0, outputTokens: 0, retrievalOps: 0, latencyMs: Date.now() - startTime, success: false, errorCode: error instanceof Error ? error.message : "unknown" });
+    return Response.json({ error: "Intelligence unavailable" }, { status: 503, headers: corsHeaders });
+  } catch {
+    await logUsage({ sessionId: "unknown", provider: "error", model: "error", inputTokens: 0, outputTokens: 0, retrievalOps: 0, latencyMs: Date.now() - startTime, success: false, errorCode: "ASK_INTERNAL_ERROR" });
     return new Response(JSON.stringify({ error: "Internal error", message: "THE WAY Intelligence is taking longer than expected. Please try again.", provider: "error", is_development_mode: true }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 });

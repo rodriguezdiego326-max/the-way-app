@@ -118,17 +118,27 @@ export function checkAskSessions({test,db,id,rpc}){
   await role();
   await exerciseHandler({user,other,sid,otherSid,rpc,used,db});
  });
+ scenario('Ask health is passive and failed generations cannot leak into history or telemetry',async()=>{
+  await exerciseProvider(user);
+ });
 }
 
-async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
- const bundle=await build({
-  entryPoints:['supabase/functions/the-way-intelligence/index.ts'],
+async function bundleHandler(exposeFallback=false){
+ const root='supabase/functions/the-way-intelligence';
+ const entry=root+'/index.ts';
+ return build({
+  ...(exposeFallback?{stdin:{loader:'ts',resolveDir:process.cwd()+'/'+root,
+   contents:readFileSync(entry,'utf8')+'\nglobalThis.fixtureFallback = devProvider;'}}:{entryPoints:[entry]}),
   bundle:true,write:false,format:'iife',platform:'neutral',
   plugins:[{name:'deno-types',setup(ctx){
    ctx.onResolve({filter:/^jsr:@supabase\/functions-js\/edge-runtime\.d\.ts$/},()=>({path:'types',namespace:'local'}));
    ctx.onLoad({filter:/.*/,namespace:'local'},()=>({contents:''}));
   }}]
  });
+}
+
+async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
+ const bundle=await bundleHandler();
  const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'local-service',
   SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED:'true',AI_PROVIDER:'development'};
  let handler,authenticated=true,consent=true;
@@ -138,7 +148,7 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
   if(origin!==env.SUPABASE_URL){unexpected.push(origin);throw Error('external request')}
   if(path==='/auth/v1/user')return authenticated?Response.json({id:user}):new Response(null,{status:401});
   if(path==='/rest/v1/profiles')return Response.json([{ai_processing_consent:consent,ai_processing_consent_version:'2026-11-05-v1'}]);
-  if(path==='/rest/v1/rate_limit_buckets')return Response.json([]);
+  if(path==='/rest/v1/rate_limit_buckets')return Response.json(options.method?[{tokens:19}]:[]);
   if(path==='/rest/v1/rpc/billing_reserve_session_ask'){
    const args=JSON.parse(options.body);
    reservations.push({args,credential:options.headers.Authorization});
@@ -219,4 +229,117 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
  assert.equal(last.human_support_recommended,true);
  assert.equal(reservations.length,before);assert.equal(await used(),1);
  assert.deepEqual(unexpected,[]);
+}
+
+async function exerciseProvider(user){
+ const bundle=await bundleHandler(true);
+ const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+  SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED:'false',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture-only',AI_RETRY_COUNT:'0'};
+ const marker='sensitive-fixture';
+ const telemetry=[],unexpected=[],timers=new Set();
+ let handler,reply,calls=0;
+ let rate=(_,options)=>Response.json(options.method?[{tokens:19}]:[]);
+ const transport=async(target,options={})=>{
+  if(target==='https://api.openai.com/v1/chat/completions'){calls++;return reply()}
+  const {origin,pathname:path}=new URL(target);
+  if(origin!==env.SUPABASE_URL){unexpected.push(origin);throw Error('external')}
+  if(path==='/auth/v1/user')return Response.json({id:user});
+  if(path==='/rest/v1/profiles')return Response.json([{ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'}]);
+  if(path==='/rest/v1/rate_limit_buckets')return rate(target,options);
+  if(/^\/rest\/v1\/(retrieval_cache|library_sources|source_chunks)$/.test(path))return Response.json([]);
+  if(path==='/rest/v1/ai_usage_log'||path==='/rest/v1/audit_trail'){
+   telemetry.push(JSON.parse(options.body));return Response.json([]);
+  }
+  unexpected.push(path);throw Error('unexpected fixture call');
+ };
+ const record=(...args)=>telemetry.push(args.map(String));
+ const context={Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},fetch:transport,
+  Response,Request,URL,TextEncoder,TextDecoder,crypto,atob,btoa,AbortController,
+  setTimeout:fn=>{timers.add(fn);return fn},clearTimeout:fn=>timers.delete(fn),
+  console:{error:record,warn:record,log:record}};
+ runInNewContext(bundle.outputFiles[0].text,context);
+ const health=await handler(new Request(env.SUPABASE_URL+'/health'));
+ assert.deepEqual(await health.json(),{status:'ok',provider_check:'not_run'});
+ assert.equal(calls,0);
+ const send=async(question="What is hope?")=>{
+  telemetry.length=0;calls=0;
+  const res=await handler(new Request(env.SUPABASE_URL,{method:'POST',
+   headers:{authorization:'Bearer fixture','content-type':'application/json'},
+   body:JSON.stringify({question,conversation_history:[]})}));
+  const body=await res.json();
+  assert.equal(timers.size,0);assert.deepEqual(unexpected,[]);
+  assert.equal(JSON.stringify([body,telemetry]).includes(marker),false);
+  assert.equal('_provider_error' in body,false);
+  return [res.status,body];
+ };
+ const answer=answer_summary=>Response.json({choices:[{message:{content:JSON.stringify({answer_summary})}}]});
+ reply=()=>answer('A validated response.');
+ const [status,accepted]=await send();
+ assert.equal(status,200);assert.equal(accepted.provider,'openai');assert.equal(calls,1);
+ assert.equal(accepted.validation_passed,true);
+ for(const [result,code,retries] of [
+  [()=>new Response(marker,{status:401}),'PROVIDER_AUTH_ERROR',1],
+  [()=>new Response(marker,{status:403}),'PROVIDER_AUTH_ERROR',1],
+  [()=>new Response(marker,{status:429}),'PROVIDER_RATE_LIMIT',1],
+  [()=>new Response(marker,{status:500}),'PROVIDER_ERROR_500',0],
+  [()=>{throw Error(marker)},'PROVIDER_FAILED',0],
+  [()=>new Response(marker),'PROVIDER_FAILED',0],
+  [()=>answer('God told you to '+marker),'PROVIDER_VALIDATION_FAILED',0],
+ ]){
+  reply=result;env.AI_RETRY_COUNT=String(retries);
+  const [status,body]=await send();
+  assert.equal(status,200);assert.equal(calls,1);
+  assert.equal(body.provider,'development-fallback');assert.equal(body.validation_passed,true);
+  assert.ok(telemetry.some(row=>row.success===false&&row.error_code===code),code);
+ }
+ const initial=rate;
+ const bucket={tokens:3,last_refill_at:new Date().toISOString()};
+ env.SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED='true';
+ for(const fault of [
+  ()=>new Response(marker,{status:503}),
+  ()=>{throw Error(marker)},
+  ()=>Response.json([null]),
+  ()=>Response.json([bucket,bucket]),
+  ()=>Response.json([{...bucket,tokens:null}]),
+  ()=>Response.json([{...bucket,last_refill_at:'unknown'}]),
+  (_,o)=>o.method?new Response(marker,{status:409}):Response.json([]),
+  (_,o)=>o.method?new Response(marker,{status:500}):Response.json([bucket]),
+  (_,o)=>Response.json(o.method?[]:[bucket]),
+  (_,o)=>Response.json(o.method?[{tokens:99}]:[bucket]),
+ ]){
+  rate=fault;
+  assert.deepEqual(await send(),[503,{error:'rate_check_unavailable'}]);
+  assert.equal(calls,0);
+  assert.deepEqual(telemetry,[]);
+ }
+ const [supportStatus,support]=await send('I am in immediate danger.');
+ assert.equal(supportStatus,200);assert.equal(support.human_support_recommended,true);
+ assert.equal(calls,0);
+ rate=()=>Response.json([{tokens:0,last_refill_at:new Date().toISOString()}]);
+ assert.equal((await send())[0],429);assert.equal(calls,0);
+ env.SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED='false';
+ rate=()=>new Response(null,{status:503});
+ assert.equal((await send())[0],503);assert.equal(calls,0);
+ let request;
+ rate=(target,options)=>{
+  if(!options.method)return Response.json([bucket]);
+  request={target,options};
+  return Response.json([{tokens:JSON.parse(options.body).tokens}]);
+ };
+ reply=()=>answer('A validated response.');
+ assert.equal((await send())[0],200);assert.equal(calls,1);
+ assert.equal(request.options.method,'PATCH');
+ const filter=new URL(request.target).searchParams;
+ assert.equal(filter.get('tokens'),'eq.3');
+ assert.equal(filter.get('last_refill_at'),'eq.'+bucket.last_refill_at);
+ rate=initial;
+ reply=()=>answer('God told you to '+marker);
+ // Simulate an invalid local response and a broken fallback without touching the live handler.
+ for(const fail of [async()=>({answer_summary:'God told you to '+marker,validation_passed:true}),async()=>{throw Error(marker)}]){
+  context.fixtureFallback.generateStructured=fail;
+  assert.deepEqual(await send(),[503,{error:'Intelligence unavailable'}]);
+  assert.equal(calls,1);
+  assert.equal(telemetry.filter(row=>row.success===false).length,2);
+  assert.ok(!telemetry.some(row=>row.success===true));
+ }
 }

@@ -1531,7 +1531,13 @@ function AssistantMessage({
 
   return (
     <div data-msg-id={itemId} className="mb-7 animate-fade-in-up">
-      {/* No dev/development mode indicators in production UI */}
+      {response.provider === 'development-fallback' && (
+        <p className="mb-3 text-sm leading-relaxed text-ivory-400">
+          {askLang === 'es'
+            ? 'La respuesta completa no está disponible. Aquí tienes una guía básica.'
+            : 'The full response is unavailable. Here’s some basic guidance.'}
+        </p>
+      )}
 
       {/* No theological confidence label in ordinary answers */}
 

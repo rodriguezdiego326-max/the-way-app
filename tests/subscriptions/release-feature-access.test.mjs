@@ -89,7 +89,24 @@ for(const lang of ['English','Spanish']){
    globalThis.__askTransport=async()=>Response.json({error},{status});
    await assert.rejects(send(),message);
   }
-  globalThis.__askTransport=async()=>Response.json({answer_summary:'ok'});
-  assert.deepEqual(await send(),{answer_summary:'ok'});
+  const valid={answer_summary:'ok',validation_passed:true};
+  globalThis.__askTransport=async()=>Response.json({...valid,_provider_error:'private fixture'});
+  assert.deepEqual(await send(),valid);
+ });
+ test(lang+' Ask protects history from rejected answers and private service errors',async t=>{
+  t.after(()=>delete globalThis.__askTransport);
+  const send=()=>ask('question',null,'simple',[],undefined,lang);
+  for(const reply of [
+   ()=>Response.json({message:'private fixture'},{status:503}),
+   ()=>Response.json({message:'private fixture'},{status:500}),
+   ()=>{throw Error('private fixture')},
+   ()=>new Response('private fixture'),
+   ()=>Response.json({answer_summary:'private fixture',validation_passed:false}),
+   ()=>Response.json({answer_summary:'private fixture'}),
+   ()=>Response.json({answer_summary:' ',validation_passed:true}),
+  ]){
+   globalThis.__askTransport=async()=>reply();
+   await assert.rejects(send(),es?/^Error: No se pudo obtener una respuesta/:/^Error: Something went wrong/);
+  }
  });
 }
