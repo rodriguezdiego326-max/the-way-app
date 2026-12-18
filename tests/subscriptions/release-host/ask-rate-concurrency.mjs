@@ -1,5 +1,6 @@
 // Exercise the actual Ask handler. For the short-term tests, Auth, daily reservation and
 // generation are local fakes. Each bucket operation runs real PostgreSQL SQL.
+import {readFileSync} from 'node:fs';
 import {test,after} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {promisify} from 'node:util';
@@ -30,6 +31,7 @@ const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SU
 const source=(await bundleHandler()).outputFiles[0].text;
 await installReleaseFixture(query);
 await installAskFixture(query);
+await query(readFileSync(new URL('./ask-allowance.sql',import.meta.url),'utf8'));
 await query(`alter role service_role bypassrls;
  insert into auth.users(id) values('${user}');
  insert into public.profiles values('${user}');

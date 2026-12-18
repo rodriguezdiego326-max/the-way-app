@@ -171,7 +171,7 @@ export default function ProfileHubScreen({ profile, onBack, onProfileUpdate }: P
           <BookOpen size={20} className="text-gold-300 shrink-0" />
           <div className="flex-1">
             <p className="text-ivory-100 font-medium text-sm">{t('Membership')}</p>
-            <p className="text-ivory-600 text-xs">{t('Your access and upcoming plans')}</p>
+            <p className="text-ivory-600 text-xs">{t('Your access and membership plans')}</p>
           </div>
           <ChevronRight size={16} className="text-ivory-600 shrink-0" />
         </button>

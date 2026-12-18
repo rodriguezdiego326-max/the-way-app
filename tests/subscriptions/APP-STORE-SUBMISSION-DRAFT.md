@@ -4,6 +4,12 @@ Status: INTERNAL DRAFT ONLY. Not submitted. Do not claim launch readiness or use
 Current execution order and evidence: [Subscription launch checklist](SUBSCRIPTION-LAUNCH-CHECKLIST.md). Apple support-case closure is not a release criterion; verified purchase, restore and entitlement behavior are required regardless of case status.
 
 December 15 authenticated readback: Paid Apps Agreement, bank account and U.S. tax form are Active. The four products and membership group remain Prepare for Submission. All four show only English (U.S.) localization and an unfilled review screenshot upload slot. Apple multiseat purchases and Apple Business/School purchase channels are enabled; reconcile these with the intended launch scope before submission. Do not treat SOLAPATH's two-adult household implementation as verification of Apple's distinct multiseat purchases. No App Store settings were changed. See [sanitized current configuration evidence](evidence/APPLE-LAUNCH-READBACK-2026-12-15.json). These observations supersede assumptions in older drafts, not the requirement to verify the final customer-facing terms.
+## English and Spanish listing drafts
+
+[App name, subtitle, promotional text, keywords and description](app-store-listing.draft.json) are review copy for the proposed subscription version. The Spanish draft uses the Mexico locale as a working choice for U.S. Spanish review. It does not change territories or App Store Connect. Confirm the actual locales, licensed content, approved features and renewal terms before using the copy. Hold both descriptions until the advertised benefits work on the signed build. Leave out any unapproved product or benefit.
+
+The [listing tests](../../scripts/test-apple-sandbox.mjs) count keyword bytes in UTF-8 and check the text fields against Apple’s [app information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information) and [platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information). They also check for shared usage limits, automatic renewal, account deletion guidance and the policy links. Approval of these fields is still pending.
+
 ## Product metadata draft
 All prices must be read from StoreKit / App Store Connect per storefront, not hardcoded. The four product IDs are existing development references; review final availability before submission.
 | Product ID | English display name | Spanish display name | English description | Spanish description |
@@ -50,12 +56,26 @@ Hold for review until the signed customer build and the public support path are 
 English: Optional memberships bring together personalized discipleship, advanced study, and family discipleship tools. Review your plan and manage purchases in Membership. Bible reading, personal prayer and access to your existing data remain available.
 Spanish: Las membresías opcionales reúnen herramientas de discipulado personalizado, estudio avanzado y discipulado familiar. Consulta tu plan y administra tus compras en Membresía. La lectura bíblica, la oración personal y el acceso a tus datos existentes siguen disponibles.
 ## Draft reviewer instructions (future enabled, approved candidate only)
-1. Sign in with the dedicated review account provided securely in App Store Connect (not a real user's account).
-2. Profile > Membership. Review localized plan benefits, current Apple prices and subscription terms. Use Apple sandbox checkout and restore.
-3. Verify active access, pending/cancelled purchase behavior and restoration. Manage subscriptions via Apple's system interface.
-4. For the Family plan, use dedicated eligible test household accounts to verify one additional seat, invitation acceptance and revocation; never use real children's data.
-5. Bible, prayer, existing data and church role permissions remain independent of personal subscription status.
-6. Review privacy policy, terms, subscription management and deletion path. No live payment data, real user records, test passwords or secret keys in this repository.
+1. Sign in with the primary review account supplied in the App Review sign-in fields. On Today, tap the circular initial in the upper right, then Membership. In Spanish, follow Hoy → your initial → Membresía.
+2. Select Monthly or Yearly. Compare Personal Plus and Family. The price and renewal interval come from Apple. The daily allowance applies to Ask and AI responses to reflections together.
+3. Complete a Sandbox purchase and return to Membership. Verify the paid plan. In Ask, try Deep study, then reopen Membership to see the remaining allowance. Declining the AI permission should still allow Bible reading and personal prayer.
+4. On the same SOLAPATH and Apple accounts, use Check receipts and Restore purchases to recover the existing purchase. Do not buy it again. Manage Apple subscriptions opens Apple’s subscription controls.
+5. For the Family review, use the separate prequalified adult account supplied privately. The purchaser invites the adult and the adult accepts. Verify shared access, then revoke it. A shared adult’s own paid plan can still read Free. Use only synthetic household data.
+6. Find account controls under You → Privacy & Data. Use the separate disposable review account for deletion. Deletion does not cancel Apple renewal.
+
+**Before pasting the notes** verify all paths on the submitted build, supply the separate accounts through App Store Connect, and remove any unavailable step. Never commit sign-in details or transaction proofs.
+
+## Public page follow-up
+
+On December 18 the desktop support page linked to the signed-out deletion instructions. The email action had the expected subject. Terms, Privacy and the return link to Support opened correctly. No email was sent. The visible pages still did not explain billing or purchase restoration. No web copy was changed.
+
+| Page | Change to review before release |
+|---|---|
+| Support | Add the bilingual recovery guidance above and a signed-out channel for billing support. The current general feedback path requires app access. |
+| Terms | Explain renewal, cancellation, price and trial eligibility for the final offering. Verify the applicable license agreement link. |
+| Privacy | Describe account-linked transaction evidence, renewal notifications, daily counters, adult reviews and deletion exceptions after retention decisions. Reconcile the existing minimal-audit statement with the actual billing records. |
+| Delete data | Explain that deleting a SOLAPATH account leaves Apple renewal in place. Keep the deletion path available independently of cancellation. Confirm the stated processing period and backup treatment. |
+
 ## Submission checklist — not yet completed
 - New app version, subscription group and intended initial subscriptions in same draft; first subscription review requirement: https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase
 - Review current guidelines including subscription disclosures, access and restoration: https://developer.apple.com/app-store/review/guidelines/

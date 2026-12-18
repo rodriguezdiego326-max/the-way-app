@@ -384,3 +384,24 @@ test('submission draft covers four regular SKUs with short localized names, inte
     for(const description of descriptions)assert.ok(description.length>0 && description.length<=45,description);
   }
 });
+
+test('storefront drafts meet field limits in both languages and explain shared usage and renewal',()=>{
+ const versions=JSON.parse(fs.readFileSync(new URL('../tests/subscriptions/app-store-listing.draft.json',import.meta.url),'utf8'));
+ assert.deepEqual(Object.keys(versions),['en-US','es-MX']);
+ for(const [locale,copy] of Object.entries(versions)){
+  const {name,subtitle,promotionalText,keywords,description}=copy;
+  assert.equal(name,'SOLAPATH');
+  for(const [field,max] of [[name,30],[subtitle,30],[promotionalText,170],[description,4000]]){
+   assert.ok(field.trim()===field&&field.length>=2&&field.length<=max);
+  }
+  assert.ok(Buffer.byteLength(keywords,'utf8')<=100);
+  const words=keywords.toLowerCase().split(',');
+  assert.equal(new Set(words).size,words.length);
+  assert.ok(words.every(w=>w.length>=3&&w.trim()===w&&w!=='solapath'));
+  for(const path of ['/privacy','/terms'])assert.ok(description.includes('https://solapath.app'+path));
+  assert.match(description,locale==='en-US'?/share a daily limit/:/comparten un límite diario/);
+  assert.match(description,locale==='en-US'?/renew automatically/:/renuevan automáticamente/);
+  assert.match(description,locale==='en-US'?/does not cancel renewal/:/no cancela la renovación/);
+  assert.doesNotMatch(JSON.stringify(copy),/sandbox|testflight|unlimited|sin límite|free trial|prueba gratis|\$\d/i);
+ }
+});

@@ -13,6 +13,14 @@ export function checkDailyAllowance({query,source,env,user,session,psql,options}
  const usage='billing_candidate.daily_usage';
  const read=()=>query(`reset role; select json_build_array(day_utc-${today},used) item from ${usage}
   where account_id='${user}' order by day_utc`);
+ async function checkRemaining(expected,sessions=[session,second]){
+  for(const sid of sessions){
+   const [row]=await query(`reset role; set role service_role;
+    select public.billing_session_ask_allowance('${user}','${sid}',false) item`);
+   assert.equal(row?.remaining,expected);
+  }
+  await query('reset role');
+ }
  async function setup(cap,used=0){
   await query(`reset role;
    update billing_candidate.purchase_binding_config set enabled=true;
@@ -103,7 +111,9 @@ export function checkDailyAllowance({query,source,env,user,session,psql,options}
  for(const [label,cap,used] of [['first UTC question',1,0],['last daily question',5,4]]){
   test('Ask two sessions competing for the '+label+' allow exactly one generation',async()=>{
    await setup(cap,used);
+   await checkRemaining(1);
    const results=await contend();
+   await checkRemaining(0);
    assert.deepEqual(results.sort((a,b)=>a[0]-b[0]),[ok,limited]);
    assert.deepEqual(await read(),[[-1,cap],[0,cap]]);
   });
@@ -111,12 +121,14 @@ export function checkDailyAllowance({query,source,env,user,session,psql,options}
  if(psql)test('Ask a rolled-back reservation releases the last question to the waiting session',async()=>{
   await setup(5,4);
   assert.deepEqual(await contend(true),[unavailable,ok]);
+  await checkRemaining(0);
   assert.deepEqual(await read(),[[-1,5],[0,5]]);
  });
  test('Ask a lost reservation reply cannot retry, generate or spend twice across devices',async()=>{
   await setup(5,4);
   assert.deepEqual(await send(session,{drop:true}),unavailable);
   assert.deepEqual(await send(second),limited);
+  await checkRemaining(0);
   assert.deepEqual(await read(),[[-1,5],[0,5]]);
  });
  test('Ask an expired session and an ineligible deep question leave the last attempt available',async()=>{
@@ -125,7 +137,9 @@ export function checkDailyAllowance({query,source,env,user,session,psql,options}
   assert.deepEqual(await send(session),unavailable);
   assert.deepEqual(await send(second,{advanced:true}),[403,'upgrade_required',0]);
   assert.deepEqual(await read(),[[-1,5],[0,4]]);
+  await checkRemaining(1,[second]);
   assert.deepEqual(await send(second),ok);
+  await checkRemaining(0,[second]);
   assert.deepEqual(await read(),[[-1,5],[0,5]]);
  });
  test('Ask a shared adult spends a separate allowance and loses deep study immediately on seat revocation',async()=>{
@@ -145,11 +159,14 @@ export function checkDailyAllowance({query,source,env,user,session,psql,options}
   assert.match(seat,/^[a-f0-9-]{36}$/);
   assert.deepEqual(await send(session),limited);
   assert.deepEqual(await rpc(`public.billing_accept_family_seat('${user}','${seat}')`),[true]);
+  await checkRemaining(1);
   assert.deepEqual(await send(second,{advanced:true}),ok);
+  await checkRemaining(0);
   assert.deepEqual(await send(session),limited);
   assert.deepEqual(await rpc(`public.billing_revoke_family_seat('${buyer}','${seat}')`),[true]);
   assert.deepEqual(await send(second,{advanced:true}),[403,'upgrade_required',0]);
   assert.deepEqual(await send(session),limited);
+  await checkRemaining(0);
   assert.deepEqual(await read(),[[-1,1],[0,2]]);
   assert.deepEqual(await query(`select to_jsonb(used) item from ${usage} where account_id='${buyer}'`),[]);
  });
