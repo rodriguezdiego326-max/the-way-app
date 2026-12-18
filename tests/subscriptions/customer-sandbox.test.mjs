@@ -369,6 +369,7 @@ test('same-ID conflicts, signed invalidation and delayed replays fail closed',as
 });
 test('renewal requires proof and refund or expiry never restores the earlier term',async()=>{
   await claim();
+  await run("update billing_candidate.customer_sandbox_receipts set expires_at=now()-interval '1 second' where transaction_id='123'");
   await run("insert into billing_candidate.notification_inbox values('Sandbox','100','124','DID_RENEW',now()-interval '2 seconds')");
   assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
   tx.transactionId='124';tx.purchaseDate=Date.now()-3000;tx.signedDate=Date.now()-1000;
@@ -605,3 +606,43 @@ for(const expiredFirst of [false,true]){
     }
   });
 }
+
+test('an early renewal preserves only the verified Family Monthly period through its original expiry',async()=>{
+  tx.expiresDate=Date.now()+55000;
+  assert.equal((await claim()).status,200);
+  await run("insert into billing_candidate.notification_inbox values('Sandbox','100','124','DID_RENEW',now())");
+  const current=await client.sandboxStatus();
+  assert.equal(current.sandboxPlan,'family');
+  assert.equal(Date.parse(current.expiresAt),tx.expiresDate);
+  assert.equal(current.checkoutEnabled,false);
+  assert.equal(await count(),1);
+  await run("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp() where transaction_id='123'");
+  const elapsed=await client.sandboxStatus();
+  assert.equal(elapsed.sandboxPlan,'free');
+  assert.equal(elapsed.expiresAt,null);
+  assert.equal(await count(),1);
+});
+test('a renewal event alone cannot grant a period or mask a terminal event',async()=>{
+  await run("insert into billing_candidate.notification_inbox values('Sandbox','100','124','DID_RENEW',now())");
+  assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
+  await claim();
+  for(const type of ['REFUND','REVOKE','EXPIRED','DID_FAIL_TO_RENEW','GRACE_PERIOD_EXPIRED']){
+    await rows("insert into billing_candidate.notification_inbox values('Sandbox','100','123',$1,now())",[type]);
+    assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
+    await run("delete from billing_candidate.notification_inbox where transaction_id='123'");
+  }
+  for(const type of ['SUBSCRIBED','REVOKE','EXPIRED']){
+    await rows("insert into billing_candidate.notification_inbox values('Sandbox','100','125',$1,now())",[type]);
+    assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
+    await run("delete from billing_candidate.notification_inbox where transaction_id='125'");
+  }
+});
+test('the other Sandbox products retain conservative handling of unmatched renewal signals',async()=>{
+  for(const suffix of ['plus.monthly','plus.annual','family.annual']){
+    await run("truncate billing_candidate.customer_sandbox_receipts,billing_candidate.notification_inbox");
+    tx.productId=bundle+'.'+suffix;
+    assert.equal((await claim()).status,200);
+    await run("insert into billing_candidate.notification_inbox values('Sandbox','100','124','DID_RENEW',now())");
+    assert.equal((await client.sandboxStatus()).sandboxPlan,'free');
+  }
+});
