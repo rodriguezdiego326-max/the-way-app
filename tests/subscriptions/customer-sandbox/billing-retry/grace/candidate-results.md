@@ -181,6 +181,30 @@ Both offline runs passed 858 checks each (667 subscription checks, 189 Apple and
 
 The run passed 218 isolated checks with zero failures or skips. Xcode 26.3 (17C529) compiled both iPhoneOS 26.2 and iPhoneSimulator 26.2. The inspector confirmed unsigned packages and eight resources in each. The simulator launched the isolated sign-in screen in English and Spanish. This establishes native compilation of the updated bridge and isolated startup. The 218 checks overlap earlier coverage and are separate from the 858 local checks. The run did not sign in, initiate a payment, validate the regular app UI or change the owner's installed build.
 
+### Restart protection and purchase reminders after account deletion
+
+[Source 118dc99](https://github.com/rodriguezdiego326-max/the-way-app/commit/118dc99bcadb599cfbc8fec30a7bcdf7b84de688) passed [the regular app checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50373414081) with 877 offline checks. Six restart cases and six deletion cases failed before the fixes. Ten restart scenarios across English and Spanish and nine deletion scenarios now cover these paths.
+
+- An interrupted sign-out records a device-local digest of the account ID. When that account returns, the app shows a retry screen before opening private content or starting billing recovery. A different account can continue. Protection across a restart depends on Web Crypto and available local storage.
+- After confirmed server deletion, the client removes only the deleted account’s purchase reminder and checks that removal succeeded. If storage is locked or silently fails, the device retries cleanup without another server deletion. It checks the current session again before signing out.
+- The deletion retry queue lives in memory. A forced exit between server success and reminder removal can leave a reminder behind. Verify that interruption path and secure storage on the signed candidate. Tests used simulated accounts and device storage.
+
+### StoreKit price and trial checks
+
+Six added checks failed on the previous candidate and passed after [the catalog changes](https://github.com/rodriguezdiego326-max/the-way-app/commit/1634c87e412a295113e2707c506e28bdd08a7916). A session change or authentication error discards the catalog. Duplicate product IDs and unusable prices disable the affected selections. Valid localized prices retain their original formatting. An explicit free offer, eligibility, a single seven-day period and enabled checkout are required for trial text with the selected renewal interval and price. The draft and customer cards avoid promising a second adult before household qualification.
+
+[Submission preparation](../../../APP-STORE-SUBMISSION-DRAFT.md) covers all four regular products and both languages. Public help links opened on desktop. Subscription-specific support copy remains a draft. Verify signed customer screens, App Store fields, supported benefits and actual offer terms before publishing.
+
+### Regular app validation for 1634c87
+
+[GitHub Actions run 50374324019](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50374324019) checked out the exact catalog source. It passed full TypeScript checking, English and Spanish language checks, and the regular web bundle build with offline configuration. The output contained the expected regular billing client and excluded the customer Sandbox endpoint. The native checkout flags remained off. All 134 Bible and 67 cross-reference JSON files parsed and matched their source bytes.
+
+All 883 checks passed (667 subscription, 214 Apple and UI, two signing tests). Both local runs also passed 883 each, one on the candidate and one retaining the Build 363 Sandbox client, screen and native marker. These are repeat runs of the same tests. Neither the web bundle nor the comparison establishes a signed iPhone result. The support copy was added afterward and the metadata check was repeated.
+
+### Read-only Sandbox check at 13:44 Central
+
+The staging watch returned QUIET with no new reviews. The fixture was Free with zero checkout windows and zero active periods. All 21 receipts matched uniquely. The most recent receipt remains excluded by the refund even though its separate invalidation flag is false. There were no grace notices or signed deadlines. The private reader, table and routine checks passed. The production switches stayed off in this fixture.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
