@@ -1,0 +1,177 @@
+// Real password sessions on the one-use Supabase stack created by ask-local-auth.sh.
+import assert from 'node:assert/strict';
+import {randomBytes,createHmac} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+import {build} from 'esbuild';
+import {runInNewContext} from 'node:vm';
+import {createClient} from '@supabase/supabase-js';
+import {installReleaseFixture} from './release-fixture.mjs';
+import {installAskFixture} from './ask-session-checks.mjs';
+import {prepareLogs} from './ask-log-fixture.mjs';
+import {rateDDL} from './staging-ask-rate.mjs';
+
+const origin='http://127.0.0.1:54321';
+const endpoint=origin+'/functions/v1/the-way-intelligence';
+const {API_URL,ANON_KEY,SERVICE_ROLE_KEY,GITHUB_RUN_ID,RUNNER_ENVIRONMENT}=process.env;
+assert.equal(API_URL,origin);
+assert.equal(RUNNER_ENVIRONMENT,'github-hosted');
+assert.match(GITHUB_RUN_ID,/^\d+$/);
+assert.ok(ANON_KEY&&SERVICE_ROLE_KEY);
+const sql=input=>execFileSync('docker',['exec','-i','supabase_db_asklocal'+GITHUB_RUN_ID,
+ 'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],
+ {input,encoding:'utf8',timeout:15000}).trim();
+assert.equal(sql("select count(*) from auth.users"),'0');
+const statements=[];
+await installReleaseFixture(s=>statements.push(s),{localSupabase:true});
+await installAskFixture(s=>statements.push(s));
+prepareLogs(s=>statements.push(s));
+sql(['begin;',...statements,rateDDL,`
+ alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text;
+ alter table public.profiles enable row level security;
+ revoke all on public.profiles from anon,authenticated,public,service_role;
+ grant select(id,ai_processing_consent,ai_processing_consent_version) on public.profiles to service_role;
+ update billing_candidate.usage_limits set daily_ask=2 where plan='free';
+ notify pgrst,'reload schema';commit;`].join('\n'));
+console.log('PASS local schema installed with real auth.users and auth.sessions');
+await delay(2200);
+const client=(key=ANON_KEY)=>createClient(origin,key,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}});
+const admin=client(SERVICE_ROLE_KEY);
+const ok=({error,data},action)=>{if(error)throw Error(action+' failed, status '+error.status);return data};
+const uuid=/^[a-f0-9-]{36}$/;
+async function createAccount(){
+ const credentials={email:crypto.randomUUID()+'@example.com',password:randomBytes(30).toString('hex')};
+ const {user}=ok(await admin.auth.admin.createUser({...credentials,email_confirm:true}),'create');
+ assert.match(user.id,uuid);
+ sql(`insert into public.profiles(id,ai_processing_consent,ai_processing_consent_version) values('${user.id}',true,'2026-11-05-v1')`);
+ return {credentials,id:user.id};
+}
+async function signIn(account){
+ const c=client();
+ const {session}=ok(await c.auth.signInWithPassword(account.credentials),'login');
+ assert.ok(session?.user?.id===account.id);
+ const claims=JSON.parse(Buffer.from(session.access_token.split('.')[1],'base64url'));
+ assert.equal(claims.aal,'aal1');
+ assert.match(claims.session_id,uuid);
+ assert.equal(sql(`select count(*) from auth.sessions where id='${claims.session_id}' and user_id='${account.id}'`),'1');
+ return {c,sid:claims.session_id,token:session.access_token};
+}
+const bundle=(await build({entryPoints:['src/lib/intelligenceService.ts'],bundle:true,format:'iife',
+ globalName:'askClient',write:false,platform:'neutral',define:{
+ 'import.meta.env.VITE_SUPABASE_URL':'origin','import.meta.env.VITE_SUPABASE_ANON_KEY':'key'},
+ plugins:[{name:'live-local-session',setup(ctx){
+  ctx.onResolve({filter:/^\.\/supabase$/},()=>({path:'local',namespace:'test'}));
+  ctx.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export const supabase=activeClient'}));
+ }}]})).outputFiles[0].text;
+let accepted=0,requests=0;
+async function ask(device,status,expected='',deep=false,language='English'){
+ let response,calls=0;
+ const transport=async(url,init)=>{
+  assert.equal(url,endpoint);
+  calls++;requests++;
+  response=await fetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(15000)});
+  return response;
+ };
+ const app=runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,fetch:transport});
+ let result,message;
+ try{result=await app.fetchIntelligenceResponse('What is hope?',null,deep?'deep_study':'simple',[],undefined,language)}
+ catch(e){message=e.message}
+ assert.equal(calls,1);
+ assert.equal(response?.status,status,'Ask request '+requests+' HTTP '+response?.status+', expected '+status);
+ if(status===200){
+  assert.equal(result?.answer_summary,'A local fixture response.');
+  assert.equal(result.automatic_reflection_retry_allowed,false);
+  accepted++;
+ }else assert.ok(!result&&message?.includes(expected),'unexpected localized denial at '+requests);
+}
+const used=id=>Number(sql(`select coalesce(sum(used),0) from billing_candidate.daily_usage where account_id='${id}'`));
+const owner=await createAccount(),member=await createAccount();
+const a=await signIn(member),b=await signIn(member),o=await signIn(owner);
+assert.ok(a.sid!==b.sid);
+console.log('PASS independent local logins on two accounts and three sessions');
+const health=await fetch(endpoint+'/health',{headers:{apikey:ANON_KEY,Authorization:'Bearer '+a.token}});
+assert.equal(health.status,200,'local Edge health HTTP '+health.status);
+assert.equal((await health.json()).provider_check,'not_run');
+await ask(a,503,'verify your access');
+assert.equal(used(member.id),0);
+sql('update billing_candidate.purchase_binding_config set enabled=true');
+await ask(a,200);
+ok(await b.c.auth.refreshSession(),'refresh');
+await ask(b,200);
+await ask(a,429,'límite diario',false,'Spanish');
+assert.equal(used(member.id),2);
+assert.equal(used(owner.id),0);
+console.log('PASS closed release, token refresh, shared daily quota and Spanish daily limit');
+sql(`update public.profiles set ai_processing_consent=false where id='${member.id}'`);
+await ask(b,403,'permiso',false,'Spanish');
+sql(`update public.profiles set ai_processing_consent=true where id='${member.id}'`);
+ok(await a.c.auth.signOut({scope:'local'}),'local sign out');
+assert.equal(sql(`select count(*) from auth.sessions where id='${a.sid}'`),'0');
+await ask(a,401,'sign in');
+const revoked=await fetch(endpoint,{method:'POST',headers:{apikey:ANON_KEY,Authorization:'Bearer '+a.token,
+ 'Content-Type':'application/json'},body:JSON.stringify({question:'What is hope?'})});
+assert.ok([401,503].includes(revoked.status),'revoked session HTTP '+revoked.status);
+assert.equal(used(member.id),2);
+await ask(b,429,'daily limit');
+console.log('PASS withdrawn consent, sign-out, ended bearer denied and second session retained');
+const family=crypto.randomUUID(),m1=crypto.randomUUID(),m2=crypto.randomUUID();
+const rpc=expression=>sql('set role service_role;select '+expression);
+sql(`insert into public.family_account_memberships values
+ ('${m1}','${family}','${owner.id}','OWNER'),('${m2}','${family}','${member.id}','ADULT');
+ insert into billing_candidate.family_adult_eligibility(membership_id,account_id,expires_at)
+ values ('${m1}','${owner.id}',now()+interval '1 day'),('${m2}','${member.id}',now()+interval '1 day')`);
+assert.equal(rpc(`public.billing_bind_purchase('9501','${owner.id}','9601',now(),now()-interval '1 second',
+ 'com.rfgforge.solapath.family.monthly',now()+interval '1 day')`),'stored');
+const seat=rpc(`public.billing_invite_family_seat('${owner.id}','${family}','${member.id}')`);
+assert.match(seat,uuid);
+await ask(b,403,'Deep study',true);
+assert.equal(rpc(`public.billing_accept_family_seat('${member.id}','${seat}')`),'t');
+await ask(b,200,'',true);
+assert.equal(rpc(`public.billing_revoke_family_seat('${owner.id}','${seat}')`),'t');
+await ask(b,403,'estudio profundo',true,'Spanish');
+assert.equal(used(member.id),3);
+assert.equal(used(owner.id),0);
+await ask(o,200,'',true);
+assert.equal(used(owner.id),1);
+console.log('PASS separate Family allowances, invitation, adult acceptance and immediate removal');
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let value = 0, bits = 0;
+  const bytes = [];
+  for (const char of secret.replace(/=+$/, '').toUpperCase()) {
+    const index = alphabet.indexOf(char);
+    assert.ok(index >= 0, 'invalid local TOTP secret');
+    value = (value << 5) | index;
+    bits += 5;
+    if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const digest = createHmac('sha1', Buffer.from(bytes)).update(counter).digest();
+  return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1000000).padStart(6,'0');
+}
+sql(`insert into private.app_admins(profile_id,role) values ('${member.id}','APP_OWNER')`);
+await ask(b,403,'Deep study',true);
+const factor=ok(await b.c.auth.mfa.enroll({factorType:'totp',friendlyName:'local test'}),'MFA enrollment');
+const wait=30000-Date.now()%30000;
+if(wait<4000)await delay(wait+100);
+ok(await b.c.auth.mfa.challengeAndVerify({factorId:factor.id,code:totp(factor.totp.secret)}),'MFA challenge');
+await ask(b,200,'',true);
+sql(`update private.app_admins set active=false where profile_id='${member.id}'`);
+await ask(b,403,'Deep study',true);
+assert.equal(used(member.id),4);
+console.log('PASS owner access requires real second factor and stops on role removal');
+for(const table of ['ai_usage_log','audit_trail']){
+ assert.equal(Number(sql('select count(*) from public.'+table)),accepted);
+ const records=sql('select to_jsonb(t) from public.'+table+' t');
+ for(const secret of [owner.id,member.id,a.sid,b.sid,o.sid,'What is hope?','A local fixture response.','Bearer '])
+  assert.ok(!records.includes(secret),'unexpected private information in '+table);
+ const {error}=await o.c.from(table).select('provider');
+ assert.ok(error,'direct signed-in access to logs');
+}
+assert.equal(sql('select count(*) from public.ai_usage_log where user_id is not null or session_id is not null'),'0');
+sql('update billing_candidate.purchase_binding_config set enabled=false');
+await ask(o,503,'verify your access');
+assert.equal(used(owner.id),1);
+console.log('PASS optional record privacy and shutdown with active sessions');
+console.log('Real client calls:',requests,'accepted:',accepted,'plus one revoked session check');

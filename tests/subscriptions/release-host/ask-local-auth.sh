@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Never link to a hosted project. Start from an empty temporary CLI workspace.
+set -euo pipefail
+umask 077
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+test "$(supabase --version)" = 2.84.2
+unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD OPENAI_API_KEY
+export SUPABASE_TELEMETRY_DISABLED=true
+root="$PWD"
+work="$(mktemp -d)"
+cd "$work"
+project="asklocal${GITHUB_RUN_ID}"
+[[ "$project" =~ ^asklocal[0-9]+$ ]]
+if docker inspect "supabase_db_$project" >/dev/null 2>&1; then exit 1; fi
+cleanup() {
+  cd "$work"
+  supabase stop --no-backup > stop.log 2>&1 || { echo "Local shutdown failed"; return 1; }
+  if docker inspect "supabase_db_$project" >/dev/null 2>&1; then return 1; fi
+  rm -rf -- "$work"
+  echo "Disposable Supabase stack removed"
+}
+supabase init >/dev/null
+python3 - "$project" <<'PY'
+import sys,pathlib,re
+p=pathlib.Path('supabase/config.toml')
+s=p.read_text()
+s,n=re.subn(r'(?m)^project_id\s*=.*$', 'project_id = "'+sys.argv[1]+'"',s,count=1)
+assert n==1
+s,n=re.subn(r'(?ms)^\[auth\.mfa\.totp\]\s*\n.*?(?=^\[|\Z)','[auth.mfa.totp]\nenroll_enabled = true\nverify_enabled = true\n\n',s,count=1)
+assert n==1
+p.write_text(s+'\n[functions.the-way-intelligence]\nverify_jwt = true\n')
+PY
+mkdir -p supabase/functions/the-way-intelligence
+(cd "$root" && node tests/subscriptions/release-host/ask-local-edge.mjs) >supabase/functions/the-way-intelligence/index.ts
+trap cleanup EXIT
+echo 'Starting local Auth, API gateway, PostgREST, database and Edge Runtime'
+if ! supabase start --exclude realtime,storage-api,imgproxy,inbucket,postgres-meta,studio,logflare,vector,supavisor >start.log 2>&1; then
+  grep -Ei 'error|unhealthy|failed|fatal|timeout|refused|invalid|unknown|unexpected' start.log | tail -10 | sed -E 's/(eyJ[A-Za-z0-9._-]+|sb_secret_[A-Za-z0-9_-]+)/[redacted]/g' | cut -c1-180 || true
+  exit 1
+fi
+supabase status -o env >local.env
+set -a
+source local.env
+set +a
+test "$API_URL" = http://127.0.0.1:54321
+test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY"
+cd "$root"
+node tests/subscriptions/release-host/ask-local-auth.mjs

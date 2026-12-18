@@ -14,15 +14,17 @@ const ownerSql = [
   assert.equal(parts.length,2,label);
   return sqlStatements(parts[1])[0].text;
 }).join('\n');
-export async function installReleaseFixture(exec){
- await exec(`create role anon;create role authenticated;create role service_role;
+export async function installReleaseFixture(exec,{localSupabase=false}={}){
+ if(!localSupabase)await exec(`create role anon;create role authenticated;create role service_role;
 create schema auth;create schema private;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
 grant usage on schema auth,private to authenticated;
 create table auth.users(id uuid primary key,banned_until timestamptz,deleted_at timestamptz);
 create table auth.sessions(id uuid primary key,user_id uuid references auth.users,not_after timestamptz);
-create table public.profiles(id uuid primary key references auth.users);
+`);
+ else await exec('create schema if not exists private;grant usage on schema private to authenticated;');
+ await exec(`create table public.profiles(id uuid primary key references auth.users);
 create table public.family_account_memberships(id uuid primary key,family_profile_id uuid not null,profile_id uuid not null unique references public.profiles,role text not null check(role in ('OWNER','ADULT')),unique(family_profile_id,profile_id));
 create function private.is_family_account_member(p_family uuid) returns boolean language sql stable security definer as $$ select exists(select 1 from public.family_account_memberships m where m.family_profile_id=p_family and m.profile_id=auth.uid()) $$;
 ${ownerSql}
