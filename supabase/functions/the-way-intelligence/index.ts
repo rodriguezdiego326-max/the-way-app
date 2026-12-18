@@ -887,13 +887,15 @@ async function checkRateLimit(identifier: string): Promise<"allowed" | "limited"
       if (typeof bucket?.last_refill_at !== "string" || typeof bucket.tokens !== "number"
           || !Number.isFinite(bucket.tokens) || bucket.tokens < 0 || bucket.tokens > maxTokens) return "unavailable";
       const last = Date.parse(bucket.last_refill_at);
-      if (!Number.isFinite(last)) return "unavailable";
+      if (!Number.isFinite(last) || last > now) return "unavailable";
       balance = Math.min(maxTokens, bucket.tokens + Math.max(0, now - last) * refillPerMinute / 60000);
       if (balance < 1) return "limited";
       match = filter + "&tokens=eq." + encodeURIComponent(bucket.tokens)
         + "&last_refill_at=eq." + encodeURIComponent(bucket.last_refill_at);
     }
-    const update = { tokens: balance - 1, last_refill_at: new Date(now).toISOString() };
+    // Match the six decimal places on the request counter. Never accept an
+    // arbitrary decrement or silently round a small fraction up to a full token.
+    const update = { tokens: Math.floor((balance - 1) * 1e6) / 1e6, last_refill_at: new Date(now).toISOString() };
     const write = await fetch(url + match + (match ? "&" : "?") + "select=tokens", {
       method: match ? "PATCH" : "POST",
       headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
@@ -902,7 +904,7 @@ async function checkRateLimit(identifier: string): Promise<"allowed" | "limited"
     if (!write.ok) return "unavailable";
     const saved = await write.json();
     return Array.isArray(saved) && saved.length === 1 && typeof saved[0]?.tokens === "number"
-      && saved[0].tokens >= 0 && saved[0].tokens < balance ? "allowed" : "unavailable";
+      && saved[0].tokens === update.tokens ? "allowed" : "unavailable";
   } catch {
     return "unavailable";
   }

@@ -1,3 +1,4 @@
+import {assembleRate} from "./staging-ask-rate.mjs";
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {sqlStatements} from '../../../scripts/assemble-subscription-staging-bootstrap.mjs';
@@ -53,7 +54,7 @@ export function checkStagingAsk({test,db,id,rpc}){
    const before=await summary();
    assert.equal(before.filter(r=>r.result==='missing').length,7);
    assert.equal(before.filter(r=>r.result==='review_service').length,2);
-   await run({up,down,before});
+   await run({up,down,before,fixture,original});
   }finally{await db.exec('rollback')}
  });
  trial('aligns 11 routines and preserves all counters and receipts through rollback',async({up,down,before})=>{
@@ -130,5 +131,72 @@ export function checkStagingAsk({test,db,id,rpc}){
   await db.query("insert into private.complimentary_access(profile_id,scope,note) values ($1,'subscription','fixture')",[id(774)]);
   await reject(down,/private and empty/);
   assert.equal((await rows('select count(*) n from private.complimentary_access'))[0].n,1);
+ });
+ const reportRate=async()=>{
+  const inventory=sqlStatements(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'))[2].text;
+  return (await rows(inventory)).find(x=>x.relation==='rate_limit_buckets').result;
+ };
+ const rateTrial=(title,run)=>trial('request counter '+title,async({up,original,fixture})=>{
+  const setup=assembleRate('forward'),revert=assembleRate('rollback');
+  await reject(setup,/unexpected staging fingerprint/);
+  const install=setup.replace(original,fixture),undo=revert.replace(original,fixture);
+  await reject(install,/unexpected Ask functions/);
+  await db.exec(up);
+  await reject(install,/unexpected service authority/);
+  await db.exec('alter role service_role bypassrls');
+  assert.equal(await reportRate(),'missing');
+  const originalRows=await inventory();
+  await db.exec(install);
+  assert.equal(await reportRate(),'catalog_match');
+  await run({install,undo});
+  assert.deepEqual(await inventory(),originalRows);
+ });
+ rateTrial('restricts access and permits exact balance writes only for the service',async()=>{
+  await db.query('insert into public.profiles(id) values($1)',[id(771)]);
+  for(const r of ['anon','authenticated']){
+   await reject('set local role '+r+';select tokens from public.rate_limit_buckets',/permission denied/);
+   await reject('set local role '+r+';update public.rate_limit_buckets set tokens=20',/permission denied/);
+  }
+  const insert="insert into public.rate_limit_buckets(identifier,endpoint,tokens,last_refill_at) values($1,'intelligence',19,now()) returning tokens";
+  assert.equal(Number((await rpc(insert,[id(771)]))[0].tokens),19);
+  const update="update public.rate_limit_buckets set tokens=18.001234,last_refill_at=now() where identifier=$1 and endpoint='intelligence' and tokens=19 returning tokens";
+  assert.equal(Number((await rpc(update,[id(771)]))[0].tokens),18.001234);
+  assert.deepEqual(await rpc(update,[id(771)]),[]);
+  for(const query of ['delete from public.rate_limit_buckets','update public.rate_limit_buckets set identifier=null','select profile_id from public.rate_limit_buckets'])
+   await reject('set local role service_role;'+query,/permission denied/);
+ });
+ rateTrial('blocks duplicates, invalid values and rollback over real state',async({install,undo})=>{
+  await reject(install,/already present/);
+  await db.query('insert into public.profiles(id) values($1)',[id(771)]);
+  const insert="insert into public.rate_limit_buckets(identifier,endpoint,tokens,last_refill_at) values('"+id(771)+"','intelligence',19,now())";
+  await reject(insert.replace(id(771),id(772)),/foreign key/);
+  await reject(insert.replace('intelligence','other'),/check constraint/);
+  await reject(insert.replace(id(771),id(771).toUpperCase()),/check constraint/);
+  await db.exec(insert);
+  await reject(insert,/duplicate key/);
+  for(const value of ['-1','21',"'NaN'"])
+   await reject('update public.rate_limit_buckets set tokens='+value,/check constraint/);
+  await reject(undo,/unexpected or populated/);
+  await db.query('delete from public.profiles where id=$1',[id(771)]);
+  assert.deepEqual(await rows('select * from public.rate_limit_buckets'),[]);
+  await db.exec(undo);
+  assert.equal(await reportRate(),'missing');
+  await db.exec(install);
+ });
+ rateTrial('detects column grants, lost precision, duplicate risk and open checkout',async({undo})=>{
+  for(const [change,expected] of [
+   ['grant select(tokens) on public.rate_limit_buckets to authenticated','review_client_access'],
+   ['grant update(identifier) on public.rate_limit_buckets to service_role','review_service'],
+   ['alter table public.rate_limit_buckets alter column tokens type integer','review_bucket_precision'],
+   ['alter table public.rate_limit_buckets drop constraint rate_limit_buckets_pkey','review_bucket_uniqueness'],
+  ]){
+   await db.exec('savepoint before_change;'+change);
+   assert.equal(await reportRate(),expected);
+   await reject(undo,/unexpected or populated/);
+   await db.exec('rollback to before_change; release savepoint before_change');
+  }
+  await db.exec('insert into billing_candidate.customer_sandbox_window values(true)');
+  await reject(undo,/controls or queues not idle/);
+  await db.exec('delete from billing_candidate.customer_sandbox_window');
  });
 }

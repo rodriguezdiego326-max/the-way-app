@@ -123,7 +123,7 @@ export function checkAskSessions({test,db,id,rpc}){
  });
 }
 
-async function bundleHandler(exposeFallback=false){
+export async function bundleHandler(exposeFallback=false){
  const root='supabase/functions/the-way-intelligence';
  const entry=root+'/index.ts';
  return build({
@@ -302,6 +302,9 @@ async function exerciseProvider(user){
   ()=>Response.json([bucket,bucket]),
   ()=>Response.json([{...bucket,tokens:null}]),
   ()=>Response.json([{...bucket,last_refill_at:'unknown'}]),
+  ()=>Response.json([{...bucket,last_refill_at:new Date(Date.now()+60000).toISOString()}]),
+  (_,o)=>Response.json(o.method?[{tokens:0}]:[bucket]),
+  (_,o)=>Response.json(o.method?[{tokens:18}]:[]),
   (_,o)=>o.method?new Response(marker,{status:409}):Response.json([]),
   (_,o)=>o.method?new Response(marker,{status:500}):Response.json([bucket]),
   (_,o)=>Response.json(o.method?[]:[bucket]),
