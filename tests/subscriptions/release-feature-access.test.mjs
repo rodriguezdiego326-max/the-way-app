@@ -33,3 +33,62 @@ test('unavailable paid data fails closed; church translation is independent',asy
  assert.equal((await run(uid,'ask_solapath_advanced',null,d)).reason,'access_unavailable');
  assert.equal((await run(uid,'live_translation_church',family,d)).allowed,true);
 });
+
+// Run the actual Ask gate and client with a local transport. No provider, user or API key.
+const askBundle=await build({
+ stdin:{contents:`
+   export {fetchIntelligenceResponse} from './src/lib/intelligenceService.ts';
+   export {authorizeAskRequest} from './supabase/functions/the-way-intelligence/subscriptionGate.ts';
+ `,resolveDir:process.cwd()},
+ bundle:true,write:false,format:'esm',platform:'node',
+ define:{'import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"',fetch:'globalThis.__askTransport'},
+ plugins:[{name:'ask-session',setup(ctx){
+  ctx.onResolve({filter:/^\.\/supabase$/},()=>({path:'session',namespace:'local'}));
+  ctx.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase={auth:{getSession:async()=>({data:{session:{access_token:"fixture"}}})}}'}));
+ }}],
+});
+const {fetchIntelligenceResponse:ask,authorizeAskRequest:gate}=await import('data:text/javascript;base64,'+Buffer.from(askBundle.outputFiles[0].text).toString('base64'));
+
+test('Ask gate preserves safety and disabled paths without reserving daily usage',async()=>{
+ let calls=0;
+ for(const [enabled,safetySupport] of [[true,true],[false,false]]){
+  assert.equal(await gate({enabled,safetySupport,advanced:true,account:uid,
+   preview:async()=>{calls++;return {owner:false,subscription:false}},reserve:async()=>{calls++;return 'limit_reached'}}),'allowed');
+ }
+ assert.equal(calls,0);
+});
+for(const lang of ['English','Spanish']){
+ const es=lang==='Spanish';
+ test(lang+' Ask explains the daily reset, study access and service outages without retrying',async t=>{
+  t.after(()=>delete globalThis.__askTransport);
+  let calls=0;
+  for(const [result,status,message] of [
+   ['limit_reached',429,es?/límite diario.*00:00 UTC/:/daily limit.*00:00 UTC/],
+   ['upgrade_required',403,es?/estudio profundo.*nivel/i:/deep study.*level/i],
+   ['disabled',503,es?/verificar tu acceso/:/verify your access/]
+  ]){
+   const error=await gate({enabled:true,safetySupport:false,advanced:true,account:uid,
+    preview:async()=>({owner:false,subscription:false}),reserve:async args=>{
+     assert.deepEqual(args,{p_account:uid,p_owner:false,p_complimentary:false,p_advanced:true});
+     return result;
+    }});
+   globalThis.__askTransport=async()=>{calls++;return Response.json({error,message:'private fixture'},{status})};
+   await assert.rejects(ask('question',null,'deep_study',[],undefined,lang),message);
+  }
+  assert.equal(calls,3);
+ });
+ test(lang+' Ask separates brief throttling, consent and success from daily exhaustion',async t=>{
+  t.after(()=>delete globalThis.__askTransport);
+  const send=()=>ask('question',null,'simple',[],undefined,lang);
+  for(const [error,status,message] of [
+   ['Rate limit exceeded',429,es?/un momento/:/a moment/],
+   ['ai_consent_required',403,es?/permiso/:/permission/],
+   ['limit_reached',503,es?/inténtalo de nuevo/i:/try again/i]
+  ]){
+   globalThis.__askTransport=async()=>Response.json({error},{status});
+   await assert.rejects(send(),message);
+  }
+  globalThis.__askTransport=async()=>Response.json({answer_summary:'ok'});
+  assert.deepEqual(await send(),{answer_summary:'ok'});
+ });
+}

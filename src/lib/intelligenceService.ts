@@ -77,16 +77,37 @@ export async function fetchIntelligenceResponse(
   );
 
   if (!response.ok) {
-    let errorMessage = 'Something went wrong. Please try again.';
-    try {
-      const errData = await response.json();
-      if (errData?.message) errorMessage = errData.message;
-    } catch {
-      // Response wasn't JSON — use status-based message
-      if (response.status === 401) errorMessage = 'Please sign in and try again.';
-      else if (response.status === 403) errorMessage = 'You do not have access to this feature.';
-      else if (response.status === 429) errorMessage = 'Too many requests. Please wait a moment and try again.';
-      else if (response.status >= 500) errorMessage = 'Something went wrong. Please try again.';
+    const es = responseLanguage === 'Spanish' || responseLanguage === 'es';
+    const status = response.status;
+    const detail = await response.json().catch(() => null);
+    const code = detail?.error;
+    let errorMessage = es ? 'No se pudo obtener una respuesta. Inténtalo de nuevo.' : 'Something went wrong. Please try again.';
+    // A daily reservation and a short rate limit both use 429. Only the
+    // explicit daily code can establish when the limit resets.
+    if (status === 429 && code === 'limit_reached') {
+      errorMessage = es
+        ? 'Alcanzaste el límite diario de consultas. Se restablece a las 00:00 UTC.'
+        : 'You’ve reached your daily limit for Ask SOLAPATH. It resets at 00:00 UTC.';
+    } else if (status === 429) {
+      errorMessage = es ? 'Espera un momento y vuelve a intentarlo.' : 'Too many requests. Please wait a moment and try again.';
+    } else if (status === 403 && code === 'upgrade_required') {
+      errorMessage = es
+        ? 'El estudio profundo requiere otro plan. Elige otro nivel de estudio para continuar.'
+        : 'Deep study requires a different plan. Choose another study level to continue.';
+    } else if (status === 503 && code === 'unavailable') {
+      errorMessage = es
+        ? 'No pudimos verificar tu acceso. Inténtalo de nuevo más tarde.'
+        : 'We couldn’t verify your access. Please try again later.';
+    } else if (status === 403 && code === 'ai_consent_required') {
+      errorMessage = es
+        ? 'SOLAPATH necesita tu permiso para procesar la consulta con IA.'
+        : 'SOLAPATH needs your permission to process this question with AI.';
+    } else if (status === 401) {
+      errorMessage = es ? 'Inicia sesión y vuelve a intentarlo.' : 'Please sign in and try again.';
+    } else if (typeof detail?.message === 'string' && detail.message.trim()) {
+      errorMessage = detail.message;
+    } else if (status === 403) {
+      errorMessage = es ? 'No tienes acceso a esta función.' : 'You do not have access to this feature.';
     }
     throw new Error(errorMessage);
   }
