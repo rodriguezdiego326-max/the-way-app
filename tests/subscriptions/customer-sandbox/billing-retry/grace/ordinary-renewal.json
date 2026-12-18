@@ -1,0 +1,126 @@
+{
+  "scope": "Regular SOLAPATH Build 362 on Staging V2, Family Monthly Apple Sandbox",
+  "result": "PASS",
+  "userReport": "Family, purchases paused",
+  "notificationAndReceipt": {
+    "notification_type": "DID_RENEW",
+    "phase": null,
+    "signed_at": "2026-12-18 11:34:00.012+00",
+    "received_at": "2026-12-18 11:34:02.165451+00",
+    "prior_end": "2026-12-18 11:34:48+00",
+    "purchased_at": "2026-12-18 11:34:48+00",
+    "expires_at": "2026-12-18 12:04:48+00",
+    "recorded_at": "2026-12-18 11:38:32.699925+00",
+    "invalidated": false,
+    "current": true,
+    "continuous": true,
+    "received_in_period": true
+  },
+  "history": {
+    "checked_at": "2026-12-18 11:39:52.623537+00",
+    "receipts": 18,
+    "series": 1,
+    "uniquely_matched_receipts": 18,
+    "ambiguous_periods": 0,
+    "notices_awaiting_receipt": 0,
+    "purchases": 3,
+    "regular_renewals": 12,
+    "recorded_after_expiry": 2,
+    "expirations": 1,
+    "refunds_invalidated": 1,
+    "retries": 3,
+    "recoveries": 3,
+    "proof_matches": 2,
+    "grace_notices": 0,
+    "grace_deadlines": 0,
+    "grace_expirations": 0,
+    "last_paid_end": "2026-12-18 12:04:48+00",
+    "unexpired_receipts": 1,
+    "isolated": true,
+    "pairing": "paired_history"
+  },
+  "controls": {
+    "scoped_routines": true,
+    "private_table": true,
+    "grace_rows": 0,
+    "private_reader": true,
+    "status_hash": "c0b74c52d95818c8553f32fb0ffa54a1",
+    "pending_or_historical": 2,
+    "receipts": 18,
+    "windows": 0,
+    "isolated": true
+  },
+  "status": {
+    "unchanged": true,
+    "plan": "family",
+    "checkout": "false",
+    "expires": "2026-12-18T12:04:48+00:00",
+    "invalid_request": "denied"
+  },
+  "httpUTC": [
+    {
+      "bytes": "19067",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-sandbox-lifecycle",
+      "timestamp": "2026-12-18T11:34:02.772000",
+      "version": "10"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T11:38:30.397000",
+      "version": "2"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T11:38:31.625000",
+      "version": "2"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T11:38:31.941000",
+      "version": "2"
+    },
+    {
+      "bytes": "5690",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T11:38:32.739000",
+      "version": "2"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T11:38:33.432000",
+      "version": "2"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T11:39:23.464000",
+      "version": "2"
+    },
+    {
+      "bytes": "5690",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T11:39:23.943000",
+      "version": "2"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T11:39:24.298000",
+      "version": "2"
+    }
+  ],
+  "limits": "Automatic on foreground, with device receipt. The earlier server-only check returned Free until receipt ingestion. This cannot establish uninterrupted background access, grace or production behavior."
+}

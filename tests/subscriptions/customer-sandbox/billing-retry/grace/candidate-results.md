@@ -25,10 +25,11 @@ There was one invalidated refund, one expiration and three ordinary failed renew
 
 ## Follow-up on the first ordinary renewal
 
-At 05:34:02 Central, Staging accepted an ordinary DID_RENEW for the same series. The previous paid period ended at 05:34:48. At 05:34:55 there were 17 matched receipts, zero unexpired receipts and one renewal waiting for a receipt. Staging returned Free with checkout disabled. At 05:37 the [period check](follow-ordinary.sql) still showed no receipt. This is a pending physical check. A notification before the previous paid end is insufficient evidence of a new paid period on this path.
+**PASS on Build 362.** The iPhone showed Family with purchases paused. Apple sent an ordinary renewal, and the previous paid period ended at 05:34:48 Central. The new receipt starts at exactly that time and covers the same series until 06:04:48 Central. Staging received it at 05:38:32 after the app reopened. The earlier status lookup had returned Free while the receipt was pending. A later check showed exactly one active period, 18 matched receipts, no duplicate and no pending renewal. This demonstrates foreground synchronization. The underlying periods are continuous, but the display was not tested during the entire interval.
+
+[Redacted result](ordinary-renewal.json) · [Read-only query](follow-ordinary.sql)
 
 ## Outstanding device checks
 
-1. Confirm an ordinary renewal following the 05:04 Central recovery without a new purchase, manual verification or restore. Match the series and signed receipt dates, and recheck the latest account state.
-2. After the Apple configuration window, use an eligible paid Sandbox period for a separate grace test. Leave tester renewals on until the next supervised attempt. Accept only a signed grace deadline and Family on the same device after the paid end. Keep recovery within grace and expiration without payment as separate results.
-3. Check the bounded delayed recovery and refund behavior on a future owner-only build. Before signing, allocate a new version and review fresh build-specific source, signing and distribution guards. Build 362 cannot exercise the added timers.
+1. After the Apple configuration window, use an eligible paid Sandbox period for a separate grace test. Leave tester renewals on until the next supervised attempt. Accept only a signed grace deadline and Family on the same device after the paid end. Keep recovery within grace and expiration without payment as separate results.
+2. Check the bounded delayed recovery and refund behavior on a future owner-only build. Before signing, allocate a new version and review fresh build-specific source, signing and distribution guards. Build 362 cannot exercise the added timers.
