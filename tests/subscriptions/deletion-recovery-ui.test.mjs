@@ -64,14 +64,17 @@ const bundle = await build({
     b.onLoad({filter: /.*/,namespace:'offline'}, a => ({contents:mocks[a.path]}));
   }}],
 });
-const {App, Setup, Privacy, RecordingProvider} = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const bundleUrl='data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64');
+let App, Setup, Privacy, RecordingProvider, instance=0;
 const account = {id: '00000000-0000-4000-8000-000000000001', email: 'fixture@example.invalid'};
 const current = {user: account, access_token: 'synthetic-a'};
 const other = {user: {id:'00000000-0000-4000-8000-000000000002'}, access_token: 'synthetic-b'};
 const ok = {data:{ok:true},error:null};
 const failure = step => ({error:{context:Response.json({step},{status:500})}});
 let state;
-beforeEach(() => {
+beforeEach(async () => {
+  // Keep one test's pending closure from blocking later independent scenarios.
+  ({App, Setup, Privacy, RecordingProvider}=await import(bundleUrl+'#'+(++instance)));
   reloads = 0;
   api.failDevice=false;
   localStorage.clear();
@@ -109,6 +112,15 @@ async function mount(fn, privacy=false) {
     assert.equal(state.saves,0);
     assert.equal(state.tableCalls,0);
   } finally {await act(async()=>root.unmount());}
+}
+// App awaits a per-account sign-out digest after the auth event. Wait for
+// React to render the expected account before interacting with the screen.
+async function untilVisible(matches) {
+  const deadline=Date.now()+3000;
+  while(!matches()){
+    assert.ok(Date.now()<deadline,'account screen did not finish loading');
+    await act(async()=>new Promise(resolve=>setTimeout(resolve,10)));
+  }
 }
 async function openSetup(es=false) {
   if (es) await click('Español');
@@ -215,7 +227,8 @@ test('duplicate taps are blocked and a failed device sign-out retries only the l
   assert.match(host.textContent,/Account deleted/);
   assert.equal(state.signouts.length,1);
   api.auth.signOut=async opts=>{state.signouts.push(opts);state.session=null;return {error:null}};
-  await click('Try signing out again');
+  assert.match(host.querySelector('[role=alert]').textContent,/won’t send another deletion request/);
+  await click('Retry device cleanup');
   assert.deepEqual(state.signouts,[{scope:'local'},{scope:'local'}]);
   assert.equal(state.calls.length,1);
   assert.equal(reloads,1);
@@ -280,6 +293,7 @@ test('App routes a missing profile to recovery, resets a stale confirmation on a
   try {
     await act(async()=>root.render(createElement(RecordingProvider,null,createElement(App))));
     await act(async()=>authEvent('SIGNED_IN',current));
+    await untilVisible(()=>host.querySelector('summary'));
     await openSetup();
     await click('I Understand, Continue');
     await enter('DELETE');
@@ -287,9 +301,11 @@ test('App routes a missing profile to recovery, resets a stale confirmation on a
     assert.equal(button('Delete My Account').disabled,false);
     await act(async()=>authEvent('SIGNED_IN',other));
     await act(async()=>startup.resolve({data:{session:current}}));
+    await untilVisible(()=>host.textContent==='Other profile');
     assert.equal(host.textContent,'Other profile');
     assert.deepEqual(reads,[account.id,other.user.id]);
     await act(async()=>authEvent('SIGNED_IN',current));
+    await untilVisible(()=>host.querySelector('summary'));
     assert.ok(host.querySelector('summary'));
     assert.equal(host.querySelector('input'),null);
     assert.equal(state.calls.length,0);
