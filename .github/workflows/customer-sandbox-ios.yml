@@ -1,13 +1,13 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-ask-timeouts-363]
+    branches: [codex/regular-ask-rehearsal-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
   regular:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '1022fe46fed4781ed4a75f17cbc229c53e281595'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '77b5b2645210ac9433ffaea7782f847de52b9ea8'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -17,14 +17,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: '1022fe46fed4781ed4a75f17cbc229c53e281595'
+          ref: '77b5b2645210ac9433ffaea7782f847de52b9ea8'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = '1022fe46fed4781ed4a75f17cbc229c53e281595'
+          test "$(git rev-parse HEAD)" = '77b5b2645210ac9433ffaea7782f847de52b9ea8'
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck all regular app sources
         run: |
