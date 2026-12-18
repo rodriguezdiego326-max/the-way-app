@@ -11,7 +11,13 @@ export type CheckoutReview = {
   changingTier: boolean;
   outcome: 'pending' | 'unconfirmed' | 'verified';
 };
-export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
+export type DailyAskLimits = Readonly<{ free: number; personal_plus: number; family: number }>;
+function validLimits(value: unknown): value is DailyAskLimits {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 3) return false;
+  const { free, personal_plus, family } = value as DailyAskLimits;
+  return [free, personal_plus, family].every(n => Number.isInteger(n) && n >= 1 && n <= 10000);
+}
+export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; dailyAsk?: DailyAskLimits; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
 type Result = { status: 'purchased' | 'cancelled' | 'pending' | 'interrupted'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
@@ -140,7 +146,7 @@ async function readUnfinished(account: string) {
   if (!Array.isArray(result?.transactions)) throw Error('invalid_queue');
   return result.transactions;
 }
-async function request(account: string, body: { action: 'status' } | { action: 'claim'; signedTransaction: string } | FamilySeatAction, current?: () => boolean) {
+async function request(account: string, body: { action: 'status', termsVersion: 1 } | { action: 'claim'; signedTransaction: string } | FamilySeatAction, current?: () => boolean) {
   const s = await sameAccount(account);
   if (current && !current()) throw Error('recovery_stopped');
   const invocation = supabase.functions.invoke('apple-subscription-production', { body, headers: { Authorization: 'Bearer ' + s.access_token } });
@@ -159,12 +165,13 @@ async function readBillingStatus(inspectQueue: boolean, current?: () => boolean)
   try {
     if ((await native.productionCheckoutStatus()).enabled !== true) return { enabled: false };
     const s = await session();
-    const data = await request(s.user.id, { action: 'status' });
+    const data = await request(s.user.id, { action: 'status', termsVersion: 1 });
     if (data?.status === 'disabled') return { enabled: false };
     if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' || !['free','personal_plus','family'].includes(data.plan)) return { enabled: false, unavailable: true };
     const local = await reviewStatus(s.user.id, data.plan, canRetire).catch(() => ({ reviewUnavailable: true as const }));
     await sameAccount(s.user.id);
-    const status: CustomerBillingStatus = { enabled: true, checkoutEnabled: data.checkoutEnabled, plan: data.plan, ...local };
+    const dailyAsk = data.checkoutEnabled && validLimits(data.dailyAsk) ? data.dailyAsk : undefined;
+    const status: CustomerBillingStatus = { enabled: true, checkoutEnabled: !!dailyAsk, plan: data.plan, ...local, ...(dailyAsk ? { dailyAsk } : {}) };
     if (inspectQueue && status.checkoutEnabled && !status.review && !status.reviewUnavailable) {
       try {
         if ((await readUnfinished(s.user.id)).length) status.receiptCheck = 'unfinished';
@@ -196,18 +203,23 @@ async function acknowledge(account: string, row: PurchaseProof, current?: () => 
   if (result.status === 'not_pending') return;
   for (const remember of finished) remember(account, row.transactionId);
 }
-function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true }>) {
+function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true }>, displayed: DailyAskLimits) {
   if (!status.checkoutEnabled) throw new Error('checkout_paused');
   if (status.reviewUnavailable) throw Error('review_unavailable');
   if (status.review) throw Error('checkout_review');
+  const caps = status.dailyAsk;
+  if (!caps || !validLimits(displayed) || caps.free !== displayed.free ||
+      caps.personal_plus !== displayed.personal_plus || caps.family !== displayed.family) {
+    throw Error('checkout_terms_changed');
+  }
 }
-export async function purchaseCustomerMembership(productId: string): Promise<'verified'|'cancelled'|'pending'> {
+export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits): Promise<'verified'|'cancelled'|'pending'> {
   if (!product.test(productId) || busy) throw new Error('purchase_unavailable');
   busy = true;
   try {
     const account = (await session()).user.id;
     // Recheck even if the app rendered an enabled button before a pause.
-    requireCheckout(await requireEnabled(account));
+    requireCheckout(await requireEnabled(account), displayed);
     // Another device or an earlier install may have no local reminder.
     // Do not start a second sheet or silently submit a receipt on this tap.
     const revision = transactionRevision;
@@ -216,7 +228,7 @@ export async function purchaseCustomerMembership(productId: string): Promise<'ve
     if (!rows || rows.length || revision !== transactionRevision) throw Error('receipt_check_required');
     // The queue read can outlive the user's session or a checkout pause.
     const status = await requireEnabled(account);
-    requireCheckout(status);
+    requireCheckout(status, displayed);
     const target = productId.includes('.family.') ? 'family' : 'personal_plus';
     const review: CheckoutReview = { id: crypto.randomUUID(), target, changingTier: status.plan !== target, outcome: 'unconfirmed' };
     generation++;

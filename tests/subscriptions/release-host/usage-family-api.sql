@@ -16,6 +16,21 @@ alter table billing_candidate.usage_limits enable row level security;
 alter table billing_candidate.daily_usage enable row level security;
 revoke all on billing_candidate.usage_limits,billing_candidate.daily_usage from public,anon,authenticated,service_role;
 
+-- Show only the three public plan limits. No usage or privileged tiers.
+create function billing_candidate.checkout_ask_limits()
+returns jsonb language sql stable security definer set search_path='' as $$
+ select jsonb_object_agg(plan,daily_ask)
+ from billing_candidate.usage_limits
+ where plan in ('free','personal_plus','family') and billing_candidate.release_enabled()
+ having count(*)=3
+$$;
+create function public.billing_checkout_ask_limits()
+returns jsonb language sql stable security invoker set search_path='' as $$
+ select billing_candidate.checkout_ask_limits()
+$$;
+revoke all on function billing_candidate.checkout_ask_limits(),public.billing_checkout_ask_limits() from public,anon,authenticated,service_role;
+grant execute on function billing_candidate.checkout_ask_limits(),public.billing_checkout_ask_limits() to service_role;
+
 -- Only the trusted authenticated service passes the verified preview flags.
 -- No client can set its plan, date, usage counter or quota.
 create function billing_candidate.reserve_ask(p_account uuid,p_owner boolean,p_complimentary boolean,p_advanced boolean)

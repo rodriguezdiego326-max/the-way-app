@@ -12,9 +12,10 @@ after(()=>db.close());
 const uid='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf7',other='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf8',bundle='com.rfgforge.solapath',now=Date.now(),iso=t=>new Date(t).toISOString();
 const tx={environment:'Production',bundleId:bundle,type:'Auto-Renewable Subscription',inAppOwnershipType:'PURCHASED',originalTransactionId:'7001',transactionId:'8001',appAccountToken:uid,productId:bundle+'.plus.monthly',purchaseDate:now-86400000,expiresDate:now+86400000,signedDate:now-1000};
 async function rpc(sql,args=[],role='service_role'){await db.exec('set role '+role);try{return (await db.query(sql,args)).rows}finally{await db.exec('reset role')}}
+const dailyAsk={free:3,personal_plus:17,family:29};
 function fixture(){
  const calls=[];
- const deps={checkoutEnabled:()=>true,authenticate:async token=>token==='valid'?{account:uid,session:sid}:token==='other'?{account:other,session:secondSid}:null,
+ const deps={checkoutLimits:async()=>dailyAsk,checkoutEnabled:()=>true,authenticate:async token=>token==='valid'?{account:uid,session:sid}:token==='other'?{account:other,session:secondSid}:null,
  sessionActive:async (account,session)=>(account===uid&&session===sid)||(account===other&&session===secondSid),enabled:async()=>{calls.push('gate');return (await rpc('select public.billing_release_enabled() enabled'))[0].enabled},
  apple:()=>{calls.push('apple');return {environment:'Production',appAppleId:6803636196,verifyAndDecodeTransaction:async jws=>({...tx,transactionId:jws==='old.proof.signature'?'7999':tx.transactionId}),getAllSubscriptionStatuses:async()=>({environment:'Production',appAppleId:6803636196,bundleId:bundle,data:[{lastTransactions:[{originalTransactionId:'7001',status:1,signedTransactionInfo:'current.tx.signature'}]}]})}},
  resolve:async id=>(await rpc('select public.billing_resolve_purchaser($1) p',[id]))[0].p,
@@ -36,13 +37,13 @@ test('claim uses session owner and durable result; returned ID matches presented
  await db.exec('update billing_candidate.purchase_binding_config set enabled=true');
  const f=fixture();const res=await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'}));
  assert.equal(res.status,200);assert.deepEqual(await res.json(),{status:'bound',transactionId:'7999',environment:'Production'});
- assert.deepEqual(await (await f.handler(request({action:'status'}))).json(),{status:'available',checkoutEnabled:true,plan:'personal_plus'});
+ assert.deepEqual(await (await f.handler(request({action:'status',termsVersion:1}))).json(),{status:'available',checkoutEnabled:true,dailyAsk,plan:'personal_plus'});
  assert.equal((await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'},'other'))).status,403);
- assert.deepEqual(await (await f.handler(request({action:'status'},'other'))).json(),{status:'available',checkoutEnabled:true,plan:'free'});
+ assert.deepEqual(await (await f.handler(request({action:'status',termsVersion:1},'other'))).json(),{status:'available',checkoutEnabled:true,dailyAsk,plan:'free'});
 });
 test('checkout pause preserves the ledger and allows verified receipt recovery only for its owner',async()=>{
  const f=fixture();
- const status=async(token='valid')=>(await f.handler(request({action:'status'},token))).json();
+ const status=async(token='valid')=>(await f.handler(request({action:'status',termsVersion:1},token))).json();
  const snapshot=async()=> (await db.query('select * from billing_candidate.observations order by observed_at')).rows;
  await db.exec('update billing_candidate.purchase_binding_config set enabled=true');
  const seed=await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'}));
@@ -60,8 +61,29 @@ test('checkout pause preserves the ledger and allows verified receipt recovery o
  const receipt=await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'}));
  assert.deepEqual(await receipt.json(),{status:'already_bound',transactionId:'7999',environment:'Production'});
  f.deps.checkoutEnabled=()=>true;
- assert.deepEqual(await status(),{...paused,checkoutEnabled:true});
+ assert.deepEqual(await status(),{...paused,checkoutEnabled:true,dailyAsk});
  assert.deepEqual(await snapshot(),initial);
+});
+test('only clients supporting the disclosure with complete valid terms can start checkout',async()=>{
+ const f=fixture(),paused={status:'available',checkoutEnabled:false,plan:'personal_plus'};
+ const status=async body=>f.handler(request({action:'status',...body}));
+ assert.deepEqual(await (await status({})).json(),paused);
+ for(const body of [{termsVersion:'1'},{termsVersion:2},{termsVersion:1,dailyAsk}]){
+  assert.equal((await status(body)).status,400);
+ }
+ for(const cap of [null,[],{}, {...dailyAsk,owner:100},...[0,1.2,10001,'3',null].map(free=>({...dailyAsk,free}))]){
+  f.deps.checkoutLimits=async()=>cap;
+  assert.deepEqual(await (await status({termsVersion:1})).json(),paused);
+ }
+ f.deps.checkoutLimits=async()=>{throw Error('unavailable')};
+ assert.deepEqual(await (await status({termsVersion:1})).json(),paused);
+ assert.ok(!f.calls.includes('apple'));
+});
+test('a stalled terms read cannot block plan recovery',async()=>{
+ const f=fixture();
+ f.deps.checkoutLimits=()=>new Promise(()=>{});
+ const res=await f.handler(request({action:'status',termsVersion:1}));
+ assert.deepEqual(await res.json(),{status:'available',checkoutEnabled:false,plan:'personal_plus'});
 });
 test('ambiguous storage or auth infrastructure failure never acknowledges a transaction',async()=>{
  const f=fixture();f.deps.write=async()=>{throw Error('private payload')};

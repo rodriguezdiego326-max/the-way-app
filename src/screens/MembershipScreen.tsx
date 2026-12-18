@@ -42,10 +42,15 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [confirmReview, setConfirmReview] = useState<string | null>(null);
   const [receiptProblem, setReceiptProblem] = useState(false);
   const unavailable = !billing.enabled && billing.unavailable === true && !stagingFamilyCheckoutEnabled;
-  const checkoutPaused = billing.enabled && !billing.checkoutEnabled;
+  const dailyAsk = billing.enabled && billing.checkoutEnabled && !stagingFamilyCheckoutEnabled ? billing.dailyAsk : undefined;
+  const checkoutPaused = billing.enabled && !dailyAsk;
+  const askLimit = (n: number) => text(
+    n === 1 ? '1 Ask SOLAPATH request per day' : `${n} Ask SOLAPATH requests per day`,
+    n === 1 ? '1 consulta diaria en Pregunta a SOLAPATH' : `${n} consultas diarias en Pregunta a SOLAPATH`
+  );
   const receiptCheck = billing.enabled && !stagingFamilyCheckoutEnabled ? billing.receiptCheck : undefined;
   const needsReview = Boolean(review) || receiptProblem || reviewUnavailable || Boolean(receiptCheck);
-  const canPurchase = billing.enabled && billing.checkoutEnabled === true && !needsReview && !stagingFamilyCheckoutEnabled;
+  const canPurchase = !!dailyAsk && !needsReview;
   const checkoutLabel = () => {
     if (unavailable) return text('Plan unavailable', 'Plan no disponible');
     if (reviewUnavailable) return text('Checkout unavailable', 'Compra no disponible');
@@ -181,10 +186,10 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     }
   };
   const checkout = async (productId: string) => {
-    if (!billing.enabled || !canPurchase || purchaseBusy || loading) return;
+    if (!billing.enabled || !dailyAsk || !canPurchase || purchaseBusy || loading) return;
     setPurchaseBusy(true); setPurchaseNotice(''); setAcknowledged(false);
     try {
-      const result = await purchaseCustomerMembership(productId);
+      const result = await purchaseCustomerMembership(productId, dailyAsk);
       if (result === 'cancelled') setPurchaseNotice(text('Purchase cancelled.', 'Compra cancelada.'));
       else if (result === 'verified') setAcknowledged(true);
     } catch (error) {
@@ -192,6 +197,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         setPurchaseNotice(text('Refresh plan details for the current account.', 'Actualiza los detalles del plan de la cuenta actual.'));
       } else if (error instanceof Error && error.message === 'review_unavailable') {
         setPurchaseNotice(text('Could not save the purchase check. Checkout did not open. Please try again later.', 'No se pudo guardar la comprobación. La compra no se inició. Inténtalo más tarde.'));
+      } else if (error instanceof Error && error.message === 'checkout_terms_changed') {
+        setPurchaseNotice(text('Plan limits changed. Review the updated limits before continuing.', 'Los límites cambiaron. Revisa los nuevos límites antes de continuar.'));
       } else if (error instanceof Error && error.message === 'checkout_interrupted') {
         setPurchaseNotice(text('Apple sent a purchase update. Checkout did not open.', 'Apple envió una actualización de compra. No se inició la compra.'));
       } else if (error instanceof Error && ['checkout_paused','checkout_review','receipt_check_required'].includes(error.message)) {
@@ -343,11 +350,16 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         <p className="text-xs text-ivory-500">{text('Church grants cover the church’s plan, not members’ personal subscriptions.', 'Las concesiones para iglesias cubren el plan de la iglesia, no las suscripciones personales de sus miembros.')}</p>
       </section>
       <h2 className="font-serif text-2xl text-ivory-100">{billing.enabled || unavailable ? text('Membership plans', 'Planes de membresía') : text('Upcoming plans', 'Próximos planes')}</h2>
+      {dailyAsk && <p className="text-sm text-ivory-300">{text(
+        'Ask limits reset at 00:00 UTC. Each accepted request counts against your account, even if no answer arrives. Switching plans keeps today’s count.',
+        'Los límites se restablecen a las 00:00 UTC. Cada consulta aceptada se descuenta de tu límite por cuenta, incluso sin respuesta. Si cambias de plan, se conserva el recuento de hoy.'
+      )}</p>}
       <div className="grid grid-cols-2 gap-2" aria-label={text('Billing interval', 'Período de facturación')}>
         {[false, true].map(value => <button type="button" key={String(value)} aria-pressed={annual === value} onClick={() => setAnnual(value)} className={`p-3 rounded-xl border text-sm ${annual === value ? 'border-gold-400 bg-gold-500/10 text-ivory-100' : 'border-ink-700 text-ivory-300'}`}>{value ? text('Yearly', 'Anual') : text('Monthly', 'Mensual')}</button>)}
       </div>
       <section className="premium-card p-5 space-y-2">
         <h3 className="font-serif text-2xl text-ivory-100">{text('Free', 'Gratis')}</h3>
+        {dailyAsk && <p className="text-sm text-ivory-100">{askLimit(dailyAsk.free)}</p>}
         <p className="text-sm text-ivory-300">{text('Bible reading, personal prayer, manual sermon notes, and participation in features provided by your church.', 'Lectura de la Biblia, oración personal, notas manuales de sermones y participación en las funciones que ofrece tu iglesia.')}</p>
       </section>
       {(['plus', 'family'] as const).map(plan => {
@@ -363,6 +375,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         return <section key={plan} className="premium-card p-5 space-y-3">
           <h3 className="font-serif text-2xl text-ivory-100">{plan === 'plus' ? 'Personal Plus' : text('Family', 'Familia')}</h3>
           <p className="text-ivory-100 font-medium">{product ? `${product.price} ${annual ? text('per year, billed annually', 'al año, con cobro anual') : text('per month', 'al mes')}` : loading ? text('Loading price…', 'Cargando precio…') : text('Price unavailable', 'Precio no disponible')}</p>
+          {dailyAsk && <p className="text-sm text-ivory-100">{askLimit(plan === 'plus' ? dailyAsk.personal_plus : dailyAsk.family)}</p>}
           <ul className="space-y-2 text-sm text-ivory-300">{benefits.map(benefit => <li key={benefit} className="flex gap-2"><Check size={16} className="shrink-0 text-gold-300 mt-0.5" />{benefit}</li>)}</ul>
           <p className="text-sm text-ivory-300">{checkoutHint ?? offerText}</p>
           <button type="button" disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product.id); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutLabel()}</button>

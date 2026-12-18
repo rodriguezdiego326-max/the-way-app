@@ -11,6 +11,7 @@ type FamilyAction={action:'family_list'}|{action:'family_invite';familyId:string
 type Deps={
  family?:(account:string,action:FamilyAction)=>Promise<unknown>;
  enabled:()=>Promise<boolean>;
+ checkoutLimits?:()=>Promise<unknown>;
  // This switch controls starting a new Apple sheet only. Signed receipts,
  // restores and in-flight confirmations must still be verified during a pause.
  checkoutEnabled?:()=>boolean;
@@ -26,6 +27,16 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,
 const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const jws=(x:unknown):x is string=>typeof x==='string'&&x.length<=65536&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(x);
 const limit=67584;
+// Leave time for the session recheck and receipt recovery even when
+// the optional terms lookup stalls. This read never changes usage.
+async function readLimits(read:()=>Promise<unknown>){
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ try{
+  return await Promise.race([read(),new Promise<null>(resolve=>{
+   timer=setTimeout(()=>resolve(null),1500);
+  })]);
+ }finally{clearTimeout(timer)}
+}
 export function makeAuthenticatedSubscriptionHandler(deps:Deps){
  return async(req:Request):Promise<Response>=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -50,16 +61,26 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
   catch{return json({status:'invalid_request'},400)}finally{reader.releaseLock()}
   if(!body||typeof body!=='object'||Array.isArray(body))return json({status:'invalid_request'},400);
   const b=body as Record<string,unknown>;
-  if(b.action==='status'&&Object.keys(b).length===1){
+  if(b.action==='status'&&(Object.keys(b).length===1||(Object.keys(b).length===2&&b.termsVersion===1))){
    try{
     const enabled=await deps.enabled();
     if(!enabled)return json({status:'disabled',checkoutEnabled:false});
     const plan=await deps.resolve(account);
+    // Older clients can still resolve access and recover paid receipts.
+    let dailyAsk;
+    try{
+     if(b.termsVersion===1&&deps.checkoutEnabled?.()===true&&deps.checkoutLimits){
+      const caps=await readLimits(deps.checkoutLimits);
+      if(caps&&typeof caps==='object'&&!Array.isArray(caps)&&Object.keys(caps).length===3){
+       const {free,personal_plus,family}=caps as Record<string,number>;
+       if([free,personal_plus,family].every(n=>Number.isInteger(n)&&n>=1&&n<=10000))
+        dailyAsk={free,personal_plus,family};
+      }
+     }
+    }catch{ /* Missing terms pause only new purchases. */ }
     if(!await current())return unauthorized();
     if(!['free','personal_plus','family'].includes(plan??''))return json({status:'unavailable'},503);
-    let checkoutEnabled=false;
-    try{ checkoutEnabled=deps.checkoutEnabled?.()===true; }catch{ /* preserve access */ }
-    return json({status:'available',checkoutEnabled,plan});
+    return json({status:'available',checkoutEnabled:!!dailyAsk,plan,dailyAsk});
    }catch{return json({status:'unavailable'},503)}
   }
   if(typeof b.action==='string'&&b.action.startsWith('family_')){

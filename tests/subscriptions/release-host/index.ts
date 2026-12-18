@@ -27,6 +27,13 @@ Deno.serve(makeAuthenticatedSubscriptionHandler({
  },
  sessionActive:async (account,session)=>await rpc('billing_check_active_session',{p_account:account,p_session:session})===true,
  enabled:()=>releaseEnabled({billingEnabled:Deno.env.get('SOLAPATH_PRODUCTION_BILLING_ENABLED'),releaseApproved:Deno.env.get('SOLAPATH_BILLING_RELEASE_APPROVED'),projectUrl:url,expectedProjectUrl:Deno.env.get('SOLAPATH_BILLING_EXPECTED_PROJECT_URL')},()=>rpc('billing_release_enabled')),
+ checkoutLimits:async()=>{
+  // Changing a provisional seed must never change an offer automatically.
+  const approved=Deno.env.get('SOLAPATH_APPROVED_ASK_LIMITS');
+  if(!approved)return null;
+  const caps=await rpc('billing_checkout_ask_limits');
+  return caps&&approved==='v1:'+caps.free+':'+caps.personal_plus+':'+caps.family?caps:null;
+ },
  checkoutEnabled:()=>Deno.env.get('SOLAPATH_NEW_PURCHASES_ENABLED')==='true',
  apple:()=>createAppleServerAdapter({environment:'Production',appAppleId:6803636196,issuerId:Deno.env.get('SOLAPATH_IAP_ISSUER_ID')??'',keyId:Deno.env.get('SOLAPATH_IAP_KEY_ID')??'',privateKey:Deno.env.get('SOLAPATH_IAP_PRIVATE_KEY')??''}),
  family:async (account,action)=>{

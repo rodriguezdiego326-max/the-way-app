@@ -19,7 +19,8 @@ async function exercise(plans,Buffer){
   const people=[owner,recipient,other];
   const token=account=>'fixture.'+Buffer.from(JSON.stringify({session_id:id(10+people.indexOf(account))})).toString('base64url')+'.'+people.indexOf(account);
   const project='https://abcdefghijklmnopqrst.supabase.co';
-  const env={SUPABASE_URL:project,SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+  const dailyAsk={free:3,personal_plus:17,family:29};
+  const env={SOLAPATH_APPROVED_ASK_LIMITS:'v1:3:17:29',SUPABASE_URL:project,SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
     SOLAPATH_PRODUCTION_BILLING_ENABLED:'true',SOLAPATH_BILLING_RELEASE_APPROVED:'true',
     SOLAPATH_BILLING_EXPECTED_PROJECT_URL:project};
   let account=owner,plan=plans.renewed,gate=true,handler,stale=false,storage='already_stored';
@@ -46,6 +47,7 @@ async function exercise(plans,Buffer){
   }},rpc:async(name,args)=>{
     const who=args.p_account;
     if(name==='billing_check_active_session')return {data:!stale&&people.includes(who)&&args.p_session===id(10+people.indexOf(who))};
+    if(name==='billing_checkout_ask_limits')return {data:dailyAsk};
     if(name==='billing_release_enabled')return {data:gate};
     if(name==='billing_resolve_purchaser')return {data:who===owner?plan:'free'};
     if(name==='billing_list_family_seats')return {data:[owner,recipient].includes(args.p_actor)&&plan==='family'?[seat]:[]};
@@ -97,7 +99,7 @@ async function exercise(plans,Buffer){
   env[flag]='false';
   for(const tier of ['plus','family'])for(const period of ['monthly','annual']){
     let reason;
-    try{await app.purchaseCustomerMembership(bundle+'.'+tier+'.'+period)}catch(e){reason=e.message}
+    try{await app.purchaseCustomerMembership(bundle+'.'+tier+'.'+period,dailyAsk)}catch(e){reason=e.message}
     check(tier+'_'+period,reason==='checkout_paused'&&purchases===0);
   }
   check('paused_owner',await status('family',false)&&await seats()===recipient);

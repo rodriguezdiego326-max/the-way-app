@@ -22,6 +22,7 @@ test('assembled release host pauses only new checkout and preserves every releas
   };
   let gate=true, handler, current=true, endDuring='';
   const calls=[];
+  const dailyAsk={free:3,personal_plus:17,family:29};
   globalThis.__pauseHost={
     deno:{env:{get:key=>env[key]},serve:fn=>{handler=fn;}},
     client:{
@@ -30,6 +31,7 @@ test('assembled release host pauses only new checkout and preserves every releas
         calls.push(name);
         if(name===endDuring)current=false;
         if(name==='billing_check_active_session')return {data:current&&args.p_account===account&&args.p_session===session};
+        if(name==='billing_checkout_ask_limits')return {data:dailyAsk};
         if(name==='billing_release_enabled')return {data:gate};
         if(name==='billing_resolve_purchaser'&&args.p_account===account)return {data:'family'};
         if(name==='billing_list_family_seats'&&args.p_actor===account)return {data:[]};
@@ -52,7 +54,7 @@ test('assembled release host pauses only new checkout and preserves every releas
   const request=async(action='status')=>{
     const r=await handler(new Request('https://example.invalid',{method:'POST',
       headers:{authorization:'Bearer '+token,'content-type':'application/json'},
-      body:JSON.stringify({action})}));
+      body:JSON.stringify(action==='status'?{action,termsVersion:1}:{action})}));
     assert.equal(r.status,200);
     return r.json();
   };
@@ -60,7 +62,13 @@ test('assembled release host pauses only new checkout and preserves every releas
   const disabled={status:'disabled',checkoutEnabled:false};
   assert.deepEqual(await request(),paused);
   env.SOLAPATH_NEW_PURCHASES_ENABLED='true';
-  assert.deepEqual(await request(),{...paused,checkoutEnabled:true});
+  assert.deepEqual(await request(),paused);
+  for(const signature of ['v1:3:17:30','v1:3:29:17','v2:3:17:29']){
+    env.SOLAPATH_APPROVED_ASK_LIMITS=signature;
+    assert.deepEqual(await request(),paused);
+  }
+  env.SOLAPATH_APPROVED_ASK_LIMITS='v1:3:17:29';
+  assert.deepEqual(await request(),{...paused,checkoutEnabled:true,dailyAsk});
   for(const value of ['false','TRUE','1','']){
     env.SOLAPATH_NEW_PURCHASES_ENABLED=value;
     assert.deepEqual(await request(),paused);
@@ -75,14 +83,14 @@ test('assembled release host pauses only new checkout and preserves every releas
   gate=false;
   assert.deepEqual(await request(),disabled);
   gate=true;
-  assert.deepEqual(await request(),{...paused,checkoutEnabled:true});
-  for(const [action,step] of [['status','billing_resolve_purchaser'],['family_list','billing_list_family_seats']]){
+  assert.deepEqual(await request(),{...paused,checkoutEnabled:true,dailyAsk});
+  for(const [action,step] of [['status','billing_checkout_ask_limits'],['status','billing_resolve_purchaser'],['family_list','billing_list_family_seats']]){
     current=true;endDuring=step;
     const response=await handler(new Request('https://example.invalid',{method:'POST',
-      headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({action})}));
+      headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(action==='status'?{action,termsVersion:1}:{action})}));
     assert.equal(response.status,401);
     assert.deepEqual(await response.json(),{status:'unauthorized'});
   }
   assert.ok(calls.every(n=>['billing_check_active_session','billing_release_enabled',
-    'billing_resolve_purchaser','billing_list_family_seats'].includes(n)));
+    'billing_checkout_ask_limits','billing_resolve_purchaser','billing_list_family_seats'].includes(n)));
 });

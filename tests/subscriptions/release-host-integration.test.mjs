@@ -92,6 +92,28 @@ test('family management bridges list only actor seats and prohibit unrelated rev
  assert.equal((await list(owner)).length,0);
 });
 
+test('Family and shared adult caps are per account and survive a plan change until the UTC reset',async()=>{
+ await db.exec('begin');
+ try{
+  await db.exec("update billing_candidate.purchase_binding_config set enabled=true; update billing_candidate.usage_limits set daily_ask=case plan when 'free' then 1 when 'personal_plus' then 2 when 'family' then 3 else daily_ask end");
+  const caps=(await rpc('select public.billing_checkout_ask_limits() caps'))[0].caps;
+  assert.deepEqual(caps,{free:1,personal_plus:2,family:3});
+  const ask=async account=>(await rpc('select public.billing_reserve_ask($1,false,false,false) r',[account]))[0].r;
+  assert.equal(await ask(recipient),'allowed');
+  assert.equal(await ask(recipient),'limit_reached');
+  const seat=await invite();assert.ok(seat);
+  assert.equal((await rpc('select public.billing_accept_family_seat($1,$2) ok',[recipient,seat]))[0].ok,true);
+  assert.equal(await ask(recipient),'allowed');
+  assert.equal(await ask(recipient),'limit_reached');
+  for(let i=0;i<caps.family;i++)assert.equal(await ask(owner),'allowed');
+  assert.equal(await ask(owner),'limit_reached');
+  assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[owner,seat]))[0].ok,true);
+  assert.equal(await ask(recipient),'limit_reached');
+  await db.query("update billing_candidate.daily_usage set day_utc=(clock_timestamp() at time zone 'UTC')::date-1 where account_id=$1",[recipient]);
+  assert.equal(await ask(recipient),'allowed');
+  assert.equal(await ask(recipient),'limit_reached');
+ }finally{await db.exec('rollback')}
+});
 test('a replacement invitation ends on departure and remains hidden on rejoin',async()=>{
  const fresh=await invite();assert.ok(fresh);
  assert.equal((await rpc('select public.billing_accept_family_seat($1,$2) ok',[recipient,fresh]))[0].ok,true);
@@ -135,6 +157,25 @@ test('production worker controls respect release gate and quarantine unknown own
  }
 });
 
+test('checkout reads exactly the active public caps used for reservation',async()=>{
+ const sql='select public.billing_checkout_ask_limits() caps';
+ const limits=async()=>(await rpc(sql))[0].caps;
+ for(const role of ['anon','authenticated']){
+  await assert.rejects(rpc(sql,[],role),/permission denied/);
+  await assert.rejects(rpc('select billing_candidate.checkout_ask_limits()',[],role),/permission denied/);
+ }
+ await db.exec('begin');
+ try{
+  await db.exec('update billing_candidate.purchase_binding_config set enabled=false');
+  assert.equal(await limits(),null);
+  await db.exec("update billing_candidate.purchase_binding_config set enabled=true; update billing_candidate.usage_limits set daily_ask=2 where plan='free'");
+  assert.deepEqual(await limits(),{free:2,personal_plus:50,family:50});
+  const ask=async()=>(await rpc('select public.billing_reserve_ask($1,false,false,false) r',[recipient]))[0].r;
+  assert.deepEqual([await ask(),await ask(),await ask()],['allowed','allowed','limit_reached']);
+  await db.exec("delete from billing_candidate.usage_limits where plan='family'");
+  assert.equal(await limits(),null);
+ }finally{await db.exec('rollback')}
+});
 test('Ask quota reserves atomically, free advanced requests denied, no caller-controlled limit',async()=>{
  await db.exec('update billing_candidate.purchase_binding_config set enabled=false');
  const sql='select public.billing_reserve_ask($1,$2,$3,$4) r';

@@ -23,15 +23,16 @@ const fixtures={
    if(!f.billing.enabled)return f.billing;
    const r=f.savedReview;
    if(r&&r.target===f.billing.plan&&(r.changingTier||r.outcome==='verified'))delete f.savedReview;
-   return {...f.billing,review:f.savedReview};
+   return {dailyAsk:{free:1,personal_plus:17,family:29},...f.billing,review:f.savedReview};
   }
   export async function dismissCheckoutReview(id){
    const f=globalThis.__membership;
    if(id!==f.savedReview?.id||f.clearFails)throw Error('stale');
    delete f.savedReview;
   }
-  export async function purchaseCustomerMembership(id){
-   const f=globalThis.__membership;f.purchases.push(id);
+  export async function purchaseCustomerMembership(id,limits){
+   const f=globalThis.__membership;f.purchases.push(id);f.shown=limits;
+   if(f.outcome==='changed'){f.billing.dailyAsk={...limits,family:31};throw Error('checkout_terms_changed')}
    const target=id.includes('.family.')?'family':'personal_plus';
    const outcome=f.outcome??'verified';
    if(outcome==='interrupted')throw Error('checkout_interrupted');
@@ -298,6 +299,26 @@ for(const es of [false,true]){
   finally{await act(async()=>root.unmount());for(const key of Object.keys(fixture))delete fixture[key];Object.assign(fixture,saved)}
  };
  const click=async b=>act(async()=>{b.click()});
+ test(language+' displays daily limits for each plan, rechecks changes and hides paused offers',()=>screen(async()=>{
+  const unit=es?'consultas diarias':'Ask SOLAPATH requests';
+  const checkLimits=()=>{
+   assert.ok(host.textContent.includes(es?'1 consulta diaria':'1 Ask SOLAPATH request'));
+   assert.ok(host.textContent.includes('00:00 UTC'));
+   assert.ok(host.textContent.includes(es?'incluso sin respuesta':'even if no answer arrives'));
+   const cards=buyButtons().map(b=>b.closest('section'));
+   assert.ok(cards[0].textContent.includes('17 '+unit));
+   assert.ok(cards[1].textContent.includes('29 '+unit));
+  };
+  checkLimits();await click(button(es?'Anual':'Yearly'));checkLimits();
+  fixture.outcome='changed';
+  await click(buyButtons()[1]);
+  assert.deepEqual(fixture.shown,{free:1,personal_plus:17,family:29});
+  assert.ok(host.textContent.includes(es?'Los límites cambiaron':'Plan limits changed'));
+  assert.ok(host.textContent.includes('31 '+unit));
+  fixture.billing.checkoutEnabled=false;await click(button(refresh));
+  assert.ok(!host.textContent.includes(unit));assert.ok(!host.textContent.includes('00:00 UTC'));
+  await locked();
+ }));
  test(language+' Family trial follows the selected StoreKit price and interval only for eligible checkout',()=>screen(async()=>{
   const offer=es?'7 días gratis':'7 days free';
   assert.ok(!host.textContent.includes(offer));
@@ -562,7 +583,7 @@ async function recoveryScreen(){
     auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture'}}})},
     functions:{invoke:async(name,{body})=>{
      if(name!=='apple-subscription-production')throw Error('unexpected route');
-     if(body.action==='status')return {data:{status:'available',plan:f.plan,checkoutEnabled:f.open}};
+     if(body.action==='status')return {data:{status:'available',plan:f.plan,dailyAsk:{free:1,personal_plus:17,family:29},checkoutEnabled:f.open}};
      if(body.action!=='claim'||body.signedTransaction!=='receipt.test.signature')throw Error('unexpected proof');
      f.claims++;
      if(!f.connected)return {error:Error('offline')};
