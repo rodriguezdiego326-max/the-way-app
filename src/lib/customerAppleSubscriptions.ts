@@ -86,6 +86,21 @@ function withReview<T>(work: () => Promise<T>): Promise<T> {
   reviewQueue = next.then(() => {}, () => {});
   return next;
 }
+// The deletion coordinator calls this only after a confirmed server deletion.
+// Never touch a StoreKit transaction or the session of a different user.
+export async function forgetDeletedCheckoutReview(owner: string) {
+  if (Capacitor.getPlatform() !== 'ios') return;
+  if (!uuid(owner) || busy) throw Error('review_cleanup_pending');
+  busy = true;
+  try {
+    await withReview(async () => {
+      const key = await reviewKey(owner);
+      // An unreadable or damaged reminder still belongs to this key.
+      await checkoutStorage.remove(key);
+      if (await checkoutStorage.read(key) !== null) throw Error('review_cleanup_pending');
+    });
+  } finally { releaseBilling(); }
+}
 async function reviewStatus(account: string, plan: CustomerPlan, current: () => boolean) {
   return withReview(async () => {
     const key = await reviewKey(account);

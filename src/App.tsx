@@ -121,6 +121,19 @@ type AppState = 'splash' | 'onboarding' | 'app';
 // intentionally excludes Realtime, notification feeds and the daily walk.
 const stagingRecovery = import.meta.env?.MODE === 'staging-recovery';
 
+// A restart during sign-out must not restore private screens. This local
+// marker can only require an explicit retry. It never authorizes a logout.
+const pendingExitKey = 'solapath_pending_exit_v1';
+async function exitDigest(owner: string) {
+  const input = new TextEncoder().encode('solapath-exit-v1/' + owner);
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', input));
+  return Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
+}
+function pendingExit() {
+  try { return window.localStorage.getItem(pendingExitKey); }
+  catch { return null; }
+}
+
 async function readEntryProfile(userId: string) {
   const query = supabase.from('profiles').select('*').eq('id', userId);
   if (!stagingRecovery) return query.maybeSingle();
@@ -242,6 +255,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   }, []);
   const [session, setSession] = useState<{ user: { id: string; email?: string } | null } | null>(null);
   const exitRef = useRef<{ owner: string; busy: boolean } | null>(null);
+  const exitDigestRef = useRef<string | null>(null);
   const [exitState, setExitState] = useState<'idle' | 'working' | 'retry' | 'reading'>('idle');
   const { recorder: { setOwner: setRecordingOwner } } = useSermonRecording();
   useEffect(() => {
@@ -371,13 +385,37 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     let active = true;
     let receivedEvent = false;
     let currentUserId: string | null = null;
+    let revision = 0;
+    const receiveSession = (next: typeof session) => {
+      const stamp = ++revision;
+      const owner = next?.user?.id;
+      if (!owner) {
+        setSession(null);
+        setAuthLoading(false);
+        return;
+      }
+      // Resolve the key before exposing a session. This makes recording
+      // the user's sign-out intent synchronous, even on immediate close.
+      void exitDigest(owner).catch(() => null).then(digest => {
+        if (!active || stamp !== revision || exitRef.current) return;
+        exitDigestRef.current = digest;
+        const stored = pendingExit();
+        if (stored && (!digest || stored === digest)) {
+          exitRef.current = { owner, busy: false };
+          setSession(null);
+          setExitState('retry');
+        } else {
+          setSession(next);
+        }
+        setAuthLoading(false);
+      });
+    };
     const invalidateProfileWork = () => { authGenerationRef.current++; };
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       // A later Auth event takes precedence over a delayed startup read.
       if (!active || receivedEvent) return;
       currentUserId = s?.user.id ?? null;
-      setSession(s as typeof session);
-      setAuthLoading(false);
+      receiveSession(s);
     }).catch(() => {
       // Keep the public offline reader reachable if stored-session recovery fails.
       // This does not sign out, synthesize a profile, or complete onboarding.
@@ -397,6 +435,8 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
       }
       // A direct switch also invalidates the old profile and any open confirmation.
       if (signedOut || (currentUserId && currentUserId !== nextUserId)) {
+        setSession(null);
+        if (!signedOut) setAuthLoading(true);
         if (event === 'SIGNED_OUT') clearSignInLanguage();
         setProfileLanguageError(false);
         setProfileLoadError(false);
@@ -418,11 +458,11 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         setPendingPushActivityId(null);
       }
       currentUserId = nextUserId;
-      setSession(signedOut ? null : s);
-      setAuthLoading(false);
+      receiveSession(signedOut ? null : s);
     });
     return () => {
       active = false;
+      exitRef.current = null;
       invalidateProfileWork();
       sub.subscription.unsubscribe();
     };
@@ -505,6 +545,10 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     if (!owner || exitRef.current?.busy) return;
     const exit = { owner, busy: true };
     exitRef.current = exit;
+    const digest = exitDigestRef.current;
+    try {
+      if (digest) window.localStorage.setItem(pendingExitKey, digest);
+    } catch { /* Still attempt server and secure session removal. */ }
     setExitState('working');
     // Unmount private screens and stop purchase recovery before awaiting
     // cleanup. The welcome screen requires confirmed session removal.
@@ -536,6 +580,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
       const after = await supabase.auth.getSession();
       if (exitRef.current !== exit) return;
       if (after.error || after.data.session) throw Error('session_remains');
+      if (digest && pendingExit() === digest) window.localStorage.removeItem(pendingExitKey);
       exitRef.current = null;
       setExitState('idle');
     } catch {

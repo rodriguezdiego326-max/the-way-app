@@ -643,7 +643,7 @@ async function signOutApp(f){
       clearSignInLanguage=noop,requestedSignInLanguage=noop,startPushRuntime=async()=>noop,refreshPushState=async()=>{},
       releasePushForSignOut=async()=>{f.push++},releaseOnboardingRemindersForSignOut=async()=>f.wait,
       cancelOnboardingReminderWork=noop,watchAudioCleanup=noop,sweepUserDrafts=noop,watchCustomerRecovery=id=>{
-       f.watching=id;return ()=>{f.watching=null}
+       f.seen?.push(id);f.watching=id;return ()=>{f.watching=null}
       },parsePassageReference=noop,isDevOverlayType=()=>false,finishSetup=noop,PURPOSE_FILM_SOURCES={},
       loadCircleForActivity=noop,resolveActivityDestination=noop,fetchActivityById=noop,markActivityRead=noop;
     `};
@@ -673,7 +673,9 @@ for(const language of ['en','es'])for(const mode of ['network','storage','unchan
   try{
    const App=await signOutApp(f);
    await act(async()=>root.render(createElement(App)));
-   await click(button('Start'));assert.equal(f.watching,'member-A');
+   await click(button('Start'));
+   for(let i=0;i<50&&!button('member-A');i++)await act(async()=>new Promise(resolve=>setTimeout(resolve,5)));
+   assert.equal(f.watching,'member-A');
    let resume;f.wait=new Promise(resolve=>{resume=resolve});
    await click(button('member-A'));
    assert.equal(f.watching,null);assert.doesNotMatch(host.textContent,/Welcome|member-A/);
@@ -682,6 +684,7 @@ for(const language of ['en','es'])for(const mode of ['network','storage','unchan
     f.session={user:{id:'member-B'}};
     await act(async()=>f.change('SIGNED_IN',f.session));
     await act(async()=>resume());
+    for(let i=0;i<50&&!button('member-B');i++)await act(async()=>new Promise(resolve=>setTimeout(resolve,5)));
     assert.equal(f.calls+f.push,0);assert.equal(f.watching,'member-B');assert.ok(button('member-B'));
     return;
    }
@@ -698,6 +701,71 @@ for(const language of ['en','es'])for(const mode of ['network','storage','unchan
    const retry=button(language==='es'?'Reintentar cerrar sesión':'Try signing out again');
    await act(async()=>{retry.click();retry.click()});
    assert.equal(f.calls,2);assert.equal(host.textContent,'Welcome');
-  }finally{await act(async()=>root.unmount());delete globalThis.__signOutUI}
+  }finally{await act(async()=>root.unmount());window.localStorage.clear();delete globalThis.__signOutUI}
+ });
+}
+
+for(const language of ['en','es'])for(const scenario of ['restart','restored-event','switch','completed','killed']){
+ test(language+' interrupted sign-out across app restart / '+scenario,async()=>{
+  const f={language,session:{user:{id:'member-A'},access_token:'private-auth'},calls:0,push:0,seen:[],reads:0};
+  f.client={
+   from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>{f.reads++;return {data:null}}})})}),
+   auth:{
+    getSession:async()=>({data:{session:f.session}}),
+    onAuthStateChange:fn=>{f.change=fn;return {data:{subscription:{unsubscribe:()=>{}}}}},
+    signOut:async()=>{
+     f.calls++;
+     if(!f.succeed)return {error:Error('offline')};
+     f.session=null;f.change('SIGNED_OUT',null);return {error:null};
+    }
+   }
+  };
+  const storage=window.localStorage;
+  storage.clear();storage.setItem('unrelated','untouched');
+  let root,release;
+  const click=async b=>act(async()=>b.click());
+  async function mount(){
+   const App=await signOutApp(f);
+   root=createRoot(host);
+   await act(async()=>root.render(createElement(App)));
+   if(button('Start'))await click(button('Start'));
+   for(let n=0;n<50&&!button('member-A')&&!button('member-B')&&!host.querySelector('[role=alert]')&&!host.textContent.includes('Welcome');n++)
+    await act(async()=>new Promise(done=>setTimeout(done,5)));
+  }
+  try{
+   await mount();assert.ok(button('member-A'));
+   if(scenario==='killed')f.wait=new Promise(done=>{release=done});
+   f.succeed=scenario==='completed';
+   await click(button('member-A'));
+   if(!f.succeed&&scenario!=='killed')assert.ok(host.querySelector('[role=alert]'));
+   await act(async()=>root.unmount());root=null;
+   assert.doesNotMatch(JSON.stringify(storage),/member-A|private-auth/);
+   f.watching=null;f.seen.length=0;f.reads=0;
+   if(scenario==='switch')f.session={user:{id:'member-B'}};
+   if(scenario==='restored-event')f.session=null;
+   const calls=f.calls;
+   await mount();
+   if(scenario==='restored-event'){
+    f.session={user:{id:'member-A'}};
+    await act(async()=>{f.change('INITIAL_SESSION',f.session);await new Promise(done=>setTimeout(done,25))});
+   }
+   if(scenario==='completed'){
+    assert.equal(host.textContent,'Welcome');assert.equal(storage.length,1);
+   }else if(scenario==='switch'){
+    assert.ok(button('member-B'));assert.equal(f.watching,'member-B');assert.equal(f.calls,calls);
+   }else{
+    assert.ok(host.querySelector('[role=alert]'));
+    assert.equal(f.calls,calls);assert.equal(f.reads,0);assert.deepEqual(f.seen,[]);
+    assert.doesNotMatch(host.textContent,/member-A|private-auth|Welcome/);
+    f.succeed=true;f.wait=undefined;
+    await click(button(language==='es'?'Reintentar cerrar sesión':'Try signing out again'));
+    assert.equal(f.calls,calls+1);assert.equal(host.textContent,'Welcome');
+    assert.equal(storage.length,1);
+   }
+   assert.equal(storage.getItem('unrelated'),'untouched');
+  }finally{
+   if(root)await act(async()=>root.unmount());
+   release?.();storage.clear();delete globalThis.__signOutUI;
+  }
  });
 }

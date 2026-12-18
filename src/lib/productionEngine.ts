@@ -199,6 +199,10 @@ export type DeleteAccountResult =
   | { ok: true }
   | { ok: false; step: DeleteAccountFailureStep };
 
+// Only the successful server response can authorize removal of a reminder.
+// Local retries never need a token or another deletion request.
+const pendingCheckoutCleanup = new Set<string>();
+
 async function readDeleteFailureStep(error: unknown): Promise<DeleteAccountFailureStep> {
   const response = (error as { context?: Response } | null)?.context;
   if (!response || typeof response.json !== 'function') return 'unknown';
@@ -245,6 +249,7 @@ export async function deleteAccount(expectedUserId: string): Promise<DeleteAccou
       if (reply.error || reply.data?.ok !== true) {
         return { ok: false, step: reply.error ? await readDeleteFailureStep(reply.error) : 'unknown' };
       }
+      pendingCheckoutCleanup.add(expectedUserId);
       clearAllUserDrafts(expectedUserId);
       return { ok: true };
     });
@@ -276,6 +281,12 @@ function removeDeletedAccountCache(userId: string, sameAccount: boolean): void {
 // Leave other accounts' drafts and preferences on a shared device alone.
 export async function finishDeletedSession(userId: string): Promise<'exited' | 'changed' | 'retry'> {
   try {
+    if (pendingCheckoutCleanup.has(userId)) {
+      const { forgetDeletedCheckoutReview } = await import('./customerAppleSubscriptions');
+      await forgetDeletedCheckoutReview(userId);
+      pendingCheckoutCleanup.delete(userId);
+    }
+    // Recheck the session after storage work. The active user may have changed.
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) return 'retry';
     removeDeletedAccountCache(userId, session?.user.id === userId);
