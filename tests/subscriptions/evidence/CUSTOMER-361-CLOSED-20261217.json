@@ -1,0 +1,132 @@
+{
+  "build": 361,
+  "dateCentral": "2026-12-17",
+  "environment": "Staging V2, regular SOLAPATH bundle, Apple Sandbox only",
+  "test": "Family Monthly renewal with Build 361 fully closed",
+  "device": "Tester confirmed full closure before the next period.",
+  "source": "1208f18f597bcb7929b02833f229b588326689bc",
+  "local": {
+    "pass": 18,
+    "scope": "7 comparison tests, 3 time-window tests, 8 HTTP tests using a local copy of the Staging receiver and mock signatures",
+    "sqlControls": [
+      "missing observations blocked",
+      "previous matching period recognized",
+      "one-second change to expiry blocked"
+    ]
+  },
+  "observation": {
+    "installation": {
+      "active": "ACTIVE",
+      "version": 2,
+      "verify_jwt": false,
+      "unchangedId": true,
+      "files": 10,
+      "match": true
+    },
+    "inboxResponse": [
+      {
+        "code": "200",
+        "len": "19067",
+        "t": "2026-12-18T04:29:00.772000"
+      }
+    ],
+    "verifiedTimesUTC": [
+      "2026-12-18T04:28:58.888Z",
+      "2026-12-18T04:29:51.000Z",
+      "2026-12-18T04:59:51.000Z"
+    ],
+    "noticeLeadSeconds": 50.951,
+    "observations": 1,
+    "comparisonBefore": {
+      "evaluated_utc": "2026-12-18 04:29:27.549202+00",
+      "notice_utc": "2026-12-18 04:29:00.048744+00",
+      "start_utc": "2026-12-18 04:29:51+00",
+      "end_utc": "2026-12-18 04:59:51+00",
+      "locked": true,
+      "anchors": 1,
+      "exact_receipts": 0,
+      "conflict": false,
+      "adverse": false,
+      "observation_only": "future"
+    },
+    "comparisonAfter": {
+      "evaluated_utc": "2026-12-18 04:30:05.942631+00",
+      "notice_utc": "2026-12-18 04:29:00.048744+00",
+      "start_utc": "2026-12-18 04:29:51+00",
+      "end_utc": "2026-12-18 04:59:51+00",
+      "locked": true,
+      "anchors": 1,
+      "exact_receipts": 0,
+      "conflict": false,
+      "adverse": false,
+      "observation_only": "aligned_without_device_receipt"
+    },
+    "deviceEndpointPostCountSince0410UTCAt043005UTC": 0,
+    "series": {
+      "checked_utc": "2026-12-18 04:30:07.727756+00",
+      "current_family_periods": 0,
+      "transaction_count": 6,
+      "latest_recorded_utc": "2026-12-18 03:59:55.126575+00",
+      "latest_renewal_utc": "2026-12-18 04:29:00.048744+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 6,
+      "latest_receipt_expiry": "2026-12-18 04:29:51+00",
+      "renewal_events": 7,
+      "distinct_renewals_matched": 5,
+      "renewals_without_receipt": 2,
+      "terminal_events": 0,
+      "queued_events": 8,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "statusSamples": [
+      {
+        "utc": "2026-12-18T04:29:15.438522+00:00",
+        "plan": "family",
+        "expiresAt": "2026-12-18T04:29:51+00:00",
+        "receipts": 6,
+        "windows": 0,
+        "checkoutEnabled": false
+      },
+      {
+        "utc": "2026-12-18T04:29:47.479284+00:00",
+        "plan": "family",
+        "expiresAt": "2026-12-18T04:29:51+00:00",
+        "receipts": 6,
+        "windows": 0,
+        "checkoutEnabled": false
+      },
+      {
+        "utc": "2026-12-18T04:29:53.380639+00:00",
+        "plan": "free",
+        "expiresAt": null,
+        "receipts": 6,
+        "windows": 0,
+        "checkoutEnabled": false
+      },
+      {
+        "utc": "2026-12-18T04:30:00.395919+00:00",
+        "plan": "free",
+        "expiresAt": null,
+        "receipts": 6,
+        "windows": 0,
+        "checkoutEnabled": false
+      }
+    ],
+    "restoration": {
+      "active": "ACTIVE",
+      "version": 3,
+      "verify_jwt": false,
+      "unchangedId": true,
+      "files": 8,
+      "match": true
+    }
+  },
+  "findings": {
+    "signedRenewalWithAppClosed": "PASS",
+    "uninterruptedMembership": "FAIL",
+    "deviceComparison": "pending",
+    "limits": "A timing-only observer matched a verified transaction against a unique stored Sandbox renewal and one contiguous prior receipt. It has no grant authority. The existing membership service returned Free while the new receipt was absent. No historical access was backfilled."
+  }
+}
