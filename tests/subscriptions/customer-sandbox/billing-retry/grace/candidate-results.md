@@ -187,7 +187,7 @@ The run passed 218 isolated checks with zero failures or skips. Xcode 26.3 (17C5
 
 - An interrupted sign-out records a device-local digest of the account ID. When that account returns, the app shows a retry screen before opening private content or starting billing recovery. A different account can continue. Protection across a restart depends on Web Crypto and available local storage.
 - After confirmed server deletion, the client removes only the deleted account’s purchase reminder and checks that removal succeeded. If storage is locked or silently fails, the device retries cleanup without another server deletion. It checks the current session again before signing out.
-- The deletion retry queue lives in memory. A forced exit between server success and reminder removal can leave a reminder behind. Verify that interruption path and secure storage on the signed candidate. Tests used simulated accounts and device storage.
+- At 118dc99 the deletion retry queue lived in memory. See the later [restart verification](#device-cleanup-after-confirmed-deletion). A forced exit between server success and reminder removal can leave a reminder behind. Verify that interruption path and secure storage on the signed candidate. Tests used simulated accounts and device storage.
 
 ### StoreKit price and trial checks
 
@@ -205,7 +205,26 @@ All 883 checks passed (667 subscription, 214 Apple and UI, two signing tests). B
 
 The staging watch returned QUIET with no new reviews. The fixture was Free with zero checkout windows and zero active periods. All 21 receipts matched uniquely. The most recent receipt remains excluded by the refund even though its separate invalidation flag is false. There were no grace notices or signed deadlines. The private reader, table and routine checks passed. The production switches stayed off in this fixture.
 
+### Device cleanup after confirmed deletion
+
+[Restart handling](https://github.com/rodriguezdiego326-max/the-way-app/commit/e549424521e826a3b01f1ede63db8b59904fff02) passed [920 automated checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50379183238). This supersedes the earlier memory-only retry design on iOS.
+
+After a successful server response, the app saves only the closed account ID in a separate device-only Keychain entry. On restart it checks that entry before mounting private screens or starting purchase recovery. The offline Bible stays available. A failed or indeterminate server request never creates this entry. A local retry cannot call the account deletion endpoint. It rechecks the session after removing the purchase reminder and preserves a different login.
+
+[Local cleanup verification](https://github.com/rodriguezdiego326-max/the-way-app/commit/cf4f661367f2da3ef27908f1dd03fa0cae62d70b) adds readback of deleted drafts, consent settings and transcription cleanup and recovery keys. Ten of the 15 new cache tests previously failed. The device retains the cleanup record on a reported failure. It checks shared navigation keys only for the matching session. The English and Spanish retry screens explain that server deletion succeeded.
+
+[GitHub Actions run 50379579454](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50379579454) checked out cf4f661 and passed all 935 checks with no skips. The totals include 669 subscription and membership checks, 264 Apple and UI checks, and two signing configuration tests. These include 59 focused closure and retry cases. The same suite passed locally on the candidate and a comparison using the Build 363 Sandbox client, screen and build marker. The runs overlap. Full TypeScript, language checks, regular web packaging, disabled checkout flags, and source matching for 134 Bible and 67 cross-reference files passed in CI.
+
+**Limit of the evidence.** Restart coverage begins once the Keychain entry has been saved. If iOS stops the process before that write, recovery cannot infer a successful server deletion. A failed write triggers an immediate attempt to remove the reminder with an in-memory fallback. The test harness recreated the JS modules and retained simulated storage. It exercised the actual React screens, client cleanup functions and storage adapter with simulated platform and service responses. No live account, Keychain or Apple purchase was used.
+
+### Operations check at 14:12 Central
+
+The Staging V2 watch returned QUIET and Free with zero new reviews or expired leases. The existing six quarantined notifications and three refresh reviews were left in place. All 21 receipts matched. No checkout window, active receipt, grace notice or signed deadline was present. The previous refund still excludes that receipt. Isolation, private reader, routine and table checks passed.
+
+An aggregate read-only Storage check showed one private bucket, zero object rows, no orphaned object rows and row-level security on both metadata tables. This matches the empty inventory in the [previous database restore](../../../release-host/STAGING-RECOVERY-20261217.md). No nonempty files were available to validate file restoration.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
 2. The delayed checks after expiration are separate from refund polling. Their live assessment requires a delayed recovery notice on a new verified period. Neither the earlier ordinary renewal nor this refund established that result.
+3. On a later signed customer candidate containing these changes, use a disposable test account and a safe test interruption after the confirmed Keychain write. Verify restart, offline reading during a retry, cleanup of only the original account and no duplicate server request. Check both languages and a second test login. Build 363 predates these changes. Never use the grace tester or a real customer account for this deletion check.
