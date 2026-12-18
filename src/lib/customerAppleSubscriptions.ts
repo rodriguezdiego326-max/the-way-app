@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 
 export type CustomerPlan = 'free' | 'personal_plus' | 'family';
-export type CustomerBillingStatus = { enabled: false } | { enabled: true; checkoutEnabled: boolean; plan: CustomerPlan };
+export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; plan: CustomerPlan };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
 type Result = { status: 'purchased' | 'cancelled' | 'pending'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
@@ -42,13 +42,14 @@ export async function loadCustomerBillingStatus(): Promise<CustomerBillingStatus
     if ((await native.productionCheckoutStatus()).enabled !== true) return { enabled: false };
     const s = await session();
     const data = await request(s.user.id, { action: 'status' });
-    if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' || !['free','personal_plus','family'].includes(data.plan)) return { enabled: false };
+    if (data?.status === 'disabled') return { enabled: false };
+    if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' || !['free','personal_plus','family'].includes(data.plan)) return { enabled: false, unavailable: true };
     return { enabled: true, checkoutEnabled: data.checkoutEnabled, plan: data.plan };
-  } catch { return { enabled: false }; }
+  } catch { return { enabled: false, unavailable: true }; }
 }
 async function requireEnabled(account: string) {
   const status = await loadCustomerBillingStatus();
-  if (!status.enabled) throw new Error('billing_disabled');
+  if (!status.enabled) throw new Error(status.unavailable ? 'plan_unavailable' : 'billing_disabled');
   await sameAccount(account);
   return status;
 }

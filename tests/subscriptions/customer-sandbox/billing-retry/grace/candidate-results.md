@@ -103,6 +103,18 @@ The production checkout client checks the initiating account when the Apple shee
 
 Both offline runs passed 711 checks each, including 645 subscription checks, 64 Apple and Membership checks and two signing checks. One run used the candidate throughout. The other used the same candidate changes with the Build 363 Sandbox client and Membership screen substituted locally. The checkout client, subscription handler, coordinator and purchase binding passed strict TypeScript checks. No new binary, hosted release, live StoreKit event or physical test was part of this rehearsal.
 
+### Plan switches, pending purchases and temporary lookup failures
+
+The offline release candidate now distinguishes a verified receipt from a change in the current plan. A pending or uncertain checkout keeps both purchase buttons disabled on the open Membership screen. A receipt for the existing plan cannot by itself confirm a switch to another tier. A new plan appears only when the service returns it. The screen offers Check receipts and Restore when billing is available, and it never starts a purchase during recovery.
+
+The checkout review is local to the mounted screen. It clears when the requested tier change is confirmed. A pending change between monthly and annual billing on the same tier cannot be inferred from the tier alone. The member can check Apple subscription management for dates. Closing the screen discards this local review and opening it again fetches status. No cross-session protection is claimed.
+
+Fourteen checks initially failed across the status client and bilingual UI. A failed or malformed plan lookup now displays a retry message instead of the launch preview. The explicit release lock and checkout pause remain separate. Recovery tests cover cancelled purchases, partial receipts, an outage during a pending change, and a checkout pause coinciding with a downgrade.
+
+The database rehearsal covered eight transitions between Personal Plus and Family, using both billing intervals and checking the active product during grace and after renewal. A separate Personal Plus purchase retained its own access and usage when the Family plan was refunded, downgraded or left. Switching plans did not reset the daily Ask allowance.
+
+Both offline runs passed 746 checks each, including 657 subscription checks, 87 Apple and Membership checks and two signing configuration tests. One used the candidate throughout. The other substituted the Build 363 Sandbox client and Sandbox Membership screen with the same candidate release code. The updated client and Membership screen passed strict TypeScript checking. The runs used simulated Apple responses and no device, upload or deployment.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.

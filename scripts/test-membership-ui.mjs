@@ -15,7 +15,7 @@ const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
  '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
- '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){return globalThis.__membership.billing};export async function purchaseCustomerMembership(id){globalThis.__membership.purchases.push(id);return 'verified'};export async function restoreCustomerMembership(sync){
+ '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){return globalThis.__membership.billing};export async function purchaseCustomerMembership(id){const f=globalThis.__membership;f.purchases.push(id);if(f.outcome==='error')throw Error('private fixture');return f.outcome??'verified'};export async function restoreCustomerMembership(sync){
    const f=globalThis.__membership;
    if(sync===true){f.restores++;if(f.syncFails)throw Error('private StoreKit text')}
    else if(sync===false){f.checks++;if(f.checkFails)throw Error('private receipt text')}
@@ -77,7 +77,8 @@ test('both purchase actions remain unavailable until billing release status is e
  assert.match(host.textContent,/Verified paid plan: Personal Plus/);
  const buy=button('Continue with Apple');assert.equal(buy.disabled,false);
  await act(async()=>buy.click());assert.deepEqual(fixture.purchases,['com.rfgforge.solapath.plus.monthly']);
- assert.match(host.textContent,/Subscription verified/);
+ assert.match(host.textContent,/Receipt verified. Check Apple subscriptions for your billing dates/);
+ assert.doesNotMatch(host.textContent,/Subscription verified/);
  await act(async()=>button('Restore purchases').click());assert.equal(fixture.restores,1);
  fixture.billing={enabled:false};
  await act(async()=>button('Refresh plan details').click());
@@ -254,3 +255,90 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
  }
  delete globalThis.__customerSandboxUI;
 });
+
+for(const es of [false,true]){
+ const language=es?'es':'en', refresh=es?'Actualizar detalles de los planes':'Refresh plan details';
+ const check=es?'Verificar recibos':'Check receipts',restore=es?'Restaurar compras':'Restore purchases';
+ const buyButtons=()=>[...host.querySelectorAll('section button')].filter(b=>b.closest('section').querySelector('h3'));
+ const locked=async()=>{
+  const buttons=buyButtons();assert.equal(buttons.length,2);
+  for(const b of buttons){assert.equal(b.disabled,true);b.click()}
+  for(const name of [check,restore])assert.equal(button(name).disabled,false);
+ };
+ const screen=async (run)=>{
+  const saved={...fixture};
+  Object.assign(fixture,{language,access:{owner:false,subscription:false,translation:false},error:false,
+   billing:{enabled:true,plan:'personal_plus',checkoutEnabled:true},purchases:[],checks:0,restores:0});
+  const root=createRoot(host);
+  try{await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));await run()}
+  finally{await act(async()=>root.unmount());for(const key of Object.keys(fixture))delete fixture[key];Object.assign(fixture,saved)}
+ };
+ const click=async b=>act(async()=>{b.click()});
+ for(const outcome of ['pending','error','verified']){
+  test(language+' '+outcome+' cannot start another checkout or claim Family while Plus is active',()=>screen(async()=>{
+   fixture.outcome=outcome;
+   await click(buyButtons()[1]);
+   assert.deepEqual(fixture.purchases,['com.rfgforge.solapath.family.monthly']);
+   assert.match(host.textContent,es?/Plan de pago verificado: Personal Plus/:/Verified paid plan: Personal Plus/);
+   assert.doesNotMatch(host.textContent,/Subscription verified|Suscripción verificada|private fixture/);
+   if(outcome==='pending')assert.match(host.textContent,es?/procesando/:/processing/);
+   if(outcome==='verified')assert.match(host.textContent,es?/Recibo verificado/:/Receipt verified/);
+   await locked();await click(button(es?'Anual':'Yearly'));await locked();
+   fixture.recoveryResult={verified:1,unresolved:0};await click(button(check));await locked();
+   fixture.recoveryResult={verified:0,unresolved:0};await click(button(restore));await locked();
+   assert.equal(fixture.purchases.length,1);assert.equal(fixture.checks,1);assert.equal(fixture.restores,1);
+   fixture.billing={...fixture.billing,plan:'family'};
+   await click(button(refresh));
+   assert.match(host.textContent,es?/Plan de pago verificado: Familia/:/Verified paid plan: Family/);
+   assert.doesNotMatch(host.textContent,/still processing|todavía está procesando|No vuelvas a comprar|Do not buy again/);
+   assert.equal(buyButtons()[0].disabled,false);
+   assert.equal(fixture.purchases.length,1);
+  }));
+ }
+ test(language+' cancelled checkout leaves a new choice available',()=>screen(async()=>{
+  fixture.outcome='cancelled';await click(buyButtons()[1]);
+  assert.match(host.textContent,es?/Compra cancelada/:/Purchase cancelled/);
+  assert.equal(buyButtons()[0].disabled,false);assert.equal(fixture.purchases.length,1);
+ }));
+ test(language+' partial or failed receipt checks keep recovery available without duplicate checkout',()=>screen(async()=>{
+  fixture.recoveryResult={verified:1,unresolved:1};await click(button(check));await locked();
+  fixture.checkFails=true;await click(button(check));await locked();
+  fixture.checkFails=false;fixture.recoveryResult={verified:1,unresolved:0};
+  await click(button(check));assert.equal(buyButtons()[0].disabled,false);
+  assert.equal(fixture.purchases.length,0);
+ }));
+ test(language+' status outage is distinct from a disabled release and recovers without a sheet',()=>screen(async()=>{
+  fixture.billing={enabled:false,unavailable:true};await click(button(refresh));
+  assert.doesNotMatch(host.textContent,/Subscriptions coming soon|Suscripciones próximamente|Upcoming plans|Próximos planes|Verified paid plan|Plan de pago verificado/);
+  assert.match(host.textContent,es?/No pudimos consultar tu plan/:/We couldn’t check your plan/);
+  assert.equal(buyButtons().length,2);assert.ok(buyButtons().every(b=>b.disabled));
+  fixture.billing={enabled:true,checkoutEnabled:false,plan:'family'};
+  await click(button(refresh));await locked();assert.equal(fixture.purchases.length,0);
+ }));
+ test(language+' pending annual change cannot be cleared by the current monthly receipt',()=>screen(async()=>{
+  fixture.outcome='pending';await click(button(es?'Anual':'Yearly'));await click(buyButtons()[0]);
+  assert.deepEqual(fixture.purchases,['com.rfgforge.solapath.plus.annual']);
+  fixture.recoveryResult={verified:1,unresolved:0};await click(button(check));await locked();
+  assert.match(host.textContent,es?/procesando/:/processing/);
+  assert.doesNotMatch(host.textContent,/Your plan has changed|Tu plan ha cambiado/);
+  assert.equal(fixture.purchases.length,1);
+ }));
+ test(language+' a confirmed downgrade respects a simultaneous checkout pause',()=>screen(async()=>{
+  fixture.billing={...fixture.billing,plan:'family'};await click(button(refresh));
+  fixture.outcome='verified';await click(buyButtons()[0]);await locked();
+  assert.match(host.textContent,es?/Plan de pago verificado: Familia/:/Verified paid plan: Family/);
+  fixture.billing={...fixture.billing,checkoutEnabled:false,plan:'personal_plus'};
+  await click(button(refresh));await locked();
+  assert.match(host.textContent,es?/Plan de pago verificado: Personal Plus/:/Verified paid plan: Personal Plus/);
+  assert.match(host.textContent,es?/Compras nuevas en pausa/:/New purchases paused/);
+  assert.doesNotMatch(host.textContent,/scheduled plan change|cambio de plan programado/);
+  assert.equal(fixture.purchases.length,1);
+ }));
+ test(language+' an outage during a pending change cannot reset checkout protection',()=>screen(async()=>{
+  fixture.outcome='pending';await click(buyButtons()[1]);
+  fixture.billing={enabled:false,unavailable:true};await click(button(refresh));
+  assert.ok(buyButtons().every(b=>b.disabled));
+  fixture.billing={enabled:true,checkoutEnabled:true,plan:'personal_plus'};await click(button(refresh));
+  await locked();assert.equal(fixture.purchases.length,1);
+ }));
+}

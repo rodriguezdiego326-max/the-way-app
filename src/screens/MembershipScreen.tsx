@@ -33,8 +33,43 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [expiryStartError, setExpiryStartError] = useState(false);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseNotice, setPurchaseNotice] = useState('');
-  const canPurchase = billing.enabled && billing.checkoutEnabled === true;
-  const checkoutPaused = billing.enabled && !canPurchase;
+  // A receipt can describe the existing tier while a change is pending.
+  // Keep this review local to the open screen. It never grants access.
+  const [review, setReview] = useState<{
+    target: 'personal_plus' | 'family'; changingTier: boolean;
+    outcome: 'pending' | 'unconfirmed' | 'verified';
+  } | null>(null);
+  const [receiptProblem, setReceiptProblem] = useState(false);
+  const unavailable = !billing.enabled && billing.unavailable === true && !stagingFamilyCheckoutEnabled;
+  const checkoutPaused = billing.enabled && !billing.checkoutEnabled;
+  const needsReview = Boolean(review) || receiptProblem;
+  const canPurchase = billing.enabled && billing.checkoutEnabled === true && !needsReview && !stagingFamilyCheckoutEnabled;
+  const checkoutLabel = () => {
+    if (unavailable) return text('Plan unavailable', 'Plan no disponible');
+    if (checkoutPaused) return text('New purchases paused', 'Compras nuevas en pausa');
+    if (billing.enabled && needsReview) return text('Review purchase below', 'Revisa la compra abajo');
+    if (!canPurchase) return text('Subscriptions coming soon', 'Suscripciones próximamente');
+    return purchaseBusy ? text('Processing…', 'Procesando…') : text('Continue with Apple', 'Continuar con Apple');
+  };
+  const checkoutHint = unavailable
+    ? text('Refresh plan details to try again.', 'Actualiza los detalles del plan para volver a intentarlo.')
+    : billing.enabled && needsReview
+      ? text('Check receipts or manage your subscription below.', 'Verifica los recibos o administra tu suscripción abajo.')
+      : checkoutPaused ? text('You can still restore a previous purchase.', 'Aún puedes restaurar una compra anterior.') : null;
+  const reviewMessage = review?.outcome === 'pending'
+    ? text('Apple is still processing your purchase. Do not buy again.', 'Apple todavía está procesando tu compra. No vuelvas a comprar.')
+    : review?.outcome === 'verified'
+      ? text('Receipt verified. Check Apple subscriptions for a scheduled plan change. Do not buy again.', 'Recibo verificado. Consulta las suscripciones de Apple para ver si hay un cambio de plan programado. No vuelvas a comprar.')
+      : review ? text('We could not confirm your purchase. Check receipts before restoring. Do not buy again.', 'No pudimos confirmar tu compra. Verifica los recibos antes de restaurar. No vuelvas a comprar.') : '';
+  useEffect(() => {
+    if (!review || !billing.enabled || billing.plan !== review.target) return;
+    // Seeing the same plan again cannot confirm a pending interval change.
+    if (!review.changingTier && review.outcome !== 'verified') return;
+    setReview(null);
+    if (!receiptProblem) setPurchaseNotice(review.changingTier
+      ? (es ? 'Tu plan ha cambiado.' : 'Your plan has changed.')
+      : (es ? 'Recibo verificado. Consulta tus fechas de cobro en las suscripciones de Apple.' : 'Receipt verified. Check Apple subscriptions for your billing dates.'));
+  }, [billing, review, receiptProblem, es]);
   const ios = Capacitor.getPlatform() === 'ios';
   const stagingRenewalPending = checkingStagingSubscription || Boolean(stagingPlan?.renewalCheckUntil);
   const stagingRefundPending = Boolean(stagingPlan?.familyAccess) && Date.now() < stagingRefundCheckUntil;
@@ -97,15 +132,21 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     try { await Browser.open({ url }); } catch { setLinkError(true); }
   };
   const checkout = async (productId: string) => {
+    if (!billing.enabled || !canPurchase || purchaseBusy || loading) return;
+    const target: 'family' | 'personal_plus' = productId.includes('.family.') ? 'family' : 'personal_plus';
+    const changingTier = billing.plan !== target;
     setPurchaseBusy(true); setPurchaseNotice('');
     try {
       const result = await purchaseCustomerMembership(productId);
-      setPurchaseNotice(result === 'verified' ? text('Subscription verified.', 'Suscripción verificada.') : result === 'pending' ? text('Apple is still processing your purchase.', 'Apple todavía está procesando tu compra.') : text('Purchase cancelled.', 'Compra cancelada.'));
+      if (result === 'cancelled') setPurchaseNotice(text('Purchase cancelled.', 'Compra cancelada.'));
+      else setReview({ target, changingTier, outcome: result });
     } catch (error) {
       if (error instanceof Error && error.message === 'checkout_paused') {
         setPurchaseNotice(text('New purchases are paused. You can still restore purchases.', 'Las compras nuevas están en pausa. Aún puedes restaurar tus compras.'));
+      } else if (error instanceof Error && ['billing_disabled','plan_unavailable','sign_in_required','account_changed'].includes(error.message)) {
+        setPurchaseNotice(text('Refresh plan details for the current account.', 'Actualiza los detalles del plan de la cuenta actual.'));
       } else {
-        setPurchaseNotice(text('We could not confirm your purchase. Use Check receipts before trying to restore. Do not buy again.', 'No pudimos confirmar tu compra. Usa Verificar recibos antes de restaurar las compras. No vuelvas a comprar.'));
+        setReview({ target, changingTier, outcome: 'unconfirmed' });
       }
     } finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
   };
@@ -114,10 +155,13 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     setPurchaseBusy(true); setPurchaseNotice('');
     try {
       const result = await restoreCustomerMembership(syncWithApple);
+      setReceiptProblem(result.unresolved > 0);
       if (result.unresolved) {
         setPurchaseNotice(text('Some purchases could not be verified. Do not buy again.', 'No se pudieron verificar algunas compras. No vuelvas a comprar.'));
       } else if (result.verified) {
-        setPurchaseNotice(text('Receipts verified. Check your current plan above.', 'Recibos verificados. Consulta tu plan actual arriba.'));
+        setPurchaseNotice(review
+          ? text('Receipts checked. Your current plan is shown above.', 'Recibos revisados. Tu plan actual aparece arriba.')
+          : text('Receipts verified. Check your current plan above.', 'Recibos verificados. Consulta tu plan actual arriba.'));
       } else {
         setPurchaseNotice(syncWithApple
           ? text('No eligible purchases found.', 'No se encontraron compras elegibles.')
@@ -125,6 +169,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
               'No se encontraron recibos en este dispositivo para esta cuenta. Restaurar compras permite sincronizar con Apple.'));
       }
     } catch {
+      setReceiptProblem(true);
       setPurchaseNotice(syncWithApple
         ? text('Restore failed. Use Check receipts to look for purchases on this device. Do not buy again.',
             'No se pudieron restaurar las compras. Usa Verificar recibos para buscar compras en este dispositivo. No vuelvas a comprar.')
@@ -206,7 +251,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           {stagingRenewalPending
             ? text('Checking Sandbox subscription…', 'Comprobando la suscripción de prueba…')
             : <>{text('Sandbox plan:', 'Plan de prueba:')} {stagingPlan.familyAccess ? text('Family Monthly', 'Familiar mensual') : text('Free', 'Gratis')}</>}
-        </p> : billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
+        </p> : billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : unavailable ? <p role="status" className="text-sm text-ivory-300">{text('We couldn’t check your plan. Refresh plan details to try again.', 'No pudimos consultar tu plan. Actualiza los detalles del plan para volver a intentarlo.')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
         {stagingPlan && ios && stagingFamilyCheckoutEnabled && <div className="space-y-3">
           <p className="text-sm text-ivory-300">{stagingPrice
             ? text(`Family Monthly (Sandbox) · ${stagingPrice}`, `Familiar mensual (prueba) · ${stagingPrice}`)
@@ -243,7 +288,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         {(access?.owner || access?.subscription || access?.translation) && <p className="text-sm text-ivory-300">{text('Complimentary access does not automatically become paid and does not cancel an existing Apple subscription.', 'El acceso gratuito no se convierte automáticamente en acceso de pago ni cancela una suscripción existente de Apple.')}</p>}
         <p className="text-xs text-ivory-500">{text('Church grants cover the church’s plan, not members’ personal subscriptions.', 'Las concesiones para iglesias cubren el plan de la iglesia, no las suscripciones personales de sus miembros.')}</p>
       </section>
-      <h2 className="font-serif text-2xl text-ivory-100">{billing.enabled ? text('Membership plans', 'Planes de membresía') : text('Upcoming plans', 'Próximos planes')}</h2>
+      <h2 className="font-serif text-2xl text-ivory-100">{billing.enabled || unavailable ? text('Membership plans', 'Planes de membresía') : text('Upcoming plans', 'Próximos planes')}</h2>
       <div className="grid grid-cols-2 gap-2" aria-label={text('Billing interval', 'Período de facturación')}>
         {[false, true].map(value => <button type="button" key={String(value)} aria-pressed={annual === value} onClick={() => setAnnual(value)} className={`p-3 rounded-xl border text-sm ${annual === value ? 'border-gold-400 bg-gold-500/10 text-ivory-100' : 'border-ink-700 text-ivory-300'}`}>{value ? text('Yearly', 'Anual') : text('Monthly', 'Mensual')}</button>)}
       </div>
@@ -259,22 +304,23 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           <h3 className="font-serif text-2xl text-ivory-100">{plan === 'plus' ? 'Personal Plus' : text('Family', 'Familia')}</h3>
           <p className="text-ivory-100 font-medium">{product ? `${product.price} ${annual ? text('per year, billed annually', 'al año, con cobro anual') : text('per month', 'al mes')}` : loading ? text('Loading price…', 'Cargando precio…') : text('Price unavailable', 'Precio no disponible')}</p>
           <ul className="space-y-2 text-sm text-ivory-300">{benefits.map(benefit => <li key={benefit} className="flex gap-2"><Check size={16} className="shrink-0 text-gold-300 mt-0.5" />{benefit}</li>)}</ul>
-          <p className="text-sm text-ivory-300">{checkoutPaused ? text('You can still restore a previous purchase.', 'Aún puedes restaurar una compra anterior.') : trial ? text('Apple currently reports eligibility for a seven-day free trial. Eligibility will be checked again when subscriptions become available.', 'Apple indica actualmente que puedes recibir una prueba gratuita de siete días. Se comprobará de nuevo cuando estén disponibles las suscripciones.') : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.')}</p>
-          <button type="button" disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product.id); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutPaused ? text('New purchases paused', 'Compras nuevas en pausa') : canPurchase ? (purchaseBusy ? text('Processing…', 'Procesando…') : text('Continue with Apple', 'Continuar con Apple')) : text('Subscriptions coming soon', 'Suscripciones próximamente')}</button>
+          <p className="text-sm text-ivory-300">{checkoutHint ?? (trial ? text('Apple currently reports eligibility for a seven-day free trial. Eligibility will be checked again when subscriptions become available.', 'Apple indica actualmente que puedes recibir una prueba gratuita de siete días. Se comprobará de nuevo cuando estén disponibles las suscripciones.') : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.'))}</p>
+          <button type="button" disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product.id); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutLabel()}</button>
         </section>;
       })}
       <p className="text-sm text-ivory-300">{text('Apple bills auto-renewable subscriptions at the displayed price and interval unless you cancel. If Apple offers you a free trial, check its duration and renewal price before confirming. Cancel at least 24 hours before the trial ends if you do not want it to renew.', 'Apple cobra las suscripciones de renovación automática al precio y período indicados, salvo que las canceles. Si Apple te ofrece una prueba gratuita, comprueba su duración y precio de renovación antes de confirmar. Cancela al menos 24 horas antes de que termine la prueba si no deseas renovarla.')}</p>
       <p className="text-sm text-ivory-300">{text('Live translation is separate from these paid plans. Church membership permissions remain separate from personal subscriptions.', 'La traducción en vivo es independiente de estos planes de pago. Los permisos de membresía de la iglesia son independientes de las suscripciones personales.')}</p>
       {(!ios || priceError) && <p role="status" className="text-sm text-ivory-300">{ios ? text('Apple prices could not be loaded. You can retry below.', 'No se pudieron cargar los precios de Apple. Puedes volver a intentarlo abajo.') : text('Apple prices are available in the iPhone app.', 'Los precios de Apple están disponibles en la aplicación para iPhone.')}</p>}
-      <button type="button" className="btn-secondary" disabled={loading} onClick={() => setAttempt(n => n + 1)}>{text('Refresh plan details', 'Actualizar detalles de los planes')}</button>
+      <button type="button" className="btn-secondary" disabled={loading || purchaseBusy} onClick={() => setAttempt(n => n + 1)}>{text('Refresh plan details', 'Actualizar detalles de los planes')}</button>
       <section className="premium-card p-5 space-y-3">
         <h2 className="font-medium text-ivory-100">{text('Purchase management', 'Administración de compras')}</h2>
         {billing.enabled && !stagingFamilyCheckoutEnabled && <>
           <p className="text-sm text-ivory-300">{text('Check receipts on this device first. Restore purchases requests a sync with Apple and may ask you to sign in.', 'Primero verifica los recibos de este dispositivo. Restaurar compras solicita una sincronización con Apple y puede pedirte que inicies sesión.')}</p>
           <button type="button" disabled={purchaseBusy || loading} onClick={() => void recoverPurchases(false)} className="btn-secondary text-ivory-300">{text('Check receipts', 'Verificar recibos')}</button>
         </>}
-        <button type="button" disabled={!billing.enabled || stagingFamilyCheckoutEnabled || purchaseBusy || loading} onClick={() => void recoverPurchases(true)} className="btn-secondary text-ivory-300">{billing.enabled ? text('Restore purchases', 'Restaurar compras') : text('Restore purchases — coming soon', 'Restaurar compras — próximamente')}</button>
-        {!billing.enabled && <p className="text-sm text-ivory-300">{text('Purchase restoration in SOLAPATH will be available when memberships launch. You can review existing Apple subscriptions with Apple.', 'La restauración de compras en SOLAPATH estará disponible cuando se lancen las membresías. Puedes consultar las suscripciones existentes de Apple con Apple.')}</p>}
+        <button type="button" disabled={!billing.enabled || stagingFamilyCheckoutEnabled || purchaseBusy || loading} onClick={() => void recoverPurchases(true)} className="btn-secondary text-ivory-300">{billing.enabled || unavailable ? text('Restore purchases', 'Restaurar compras') : text('Restore purchases — coming soon', 'Restaurar compras — próximamente')}</button>
+        {!billing.enabled && !unavailable && <p className="text-sm text-ivory-300">{text('Purchase restoration in SOLAPATH will be available when memberships launch. You can review existing Apple subscriptions with Apple.', 'La restauración de compras en SOLAPATH estará disponible cuando se lancen las membresías. Puedes consultar las suscripciones existentes de Apple con Apple.')}</p>}
+        {!stagingFamilyCheckoutEnabled && reviewMessage && <p role="status" className="text-sm text-ivory-300">{reviewMessage}</p>}
         {!stagingFamilyCheckoutEnabled && purchaseNotice && <p role="status" className="text-sm text-ivory-300">{purchaseNotice}</p>}
         <button type="button" className="btn-secondary" onClick={() => void open('https://apps.apple.com/account/subscriptions')}>{text('Manage Apple subscriptions', 'Administrar suscripciones de Apple')}</button>
         <p className="text-sm text-ivory-300">{text('Deleting your SOLAPATH account does not cancel an Apple subscription. To avoid future renewal charges, cancel through Apple. You may still delete your account without waiting for the subscription to expire.', 'Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple. Para evitar futuros cobros de renovación, cancélala con Apple. Puedes eliminar tu cuenta sin esperar a que venza la suscripción.')}</p>

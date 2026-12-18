@@ -559,3 +559,72 @@ test('unchanged membership and a temporary billing denial preserve seat consent 
  assert.equal((await state()).shared,house);assert.equal(await ask(),'allowed');
  assert.equal((await one('select used from billing_candidate.daily_usage where account_id=$1',[adult])).used,2);
 });
+
+// A renewal preference can change before the paid product does. Exercise
+// the current signed product, both cadences and both delivery paths.
+const skuFor=(tier,cadence)=>'com.rfgforge.solapath.'+tier+'.'+cadence;
+const purchaserPlan=account=>rpc('billing_resolve_purchaser',{p_account:account});
+const usedBy=async account=>(await one("select coalesce(sum(used),0)::int n from billing_candidate.daily_usage where account_id=$1 and feature='ask'",[account])).n;
+for(const from of ['family','plus'])for(const period of ['monthly','annual'])for(const toPeriod of ['monthly','annual']){
+ const to=from==='family'?'plus':'family';
+ test(from+' '+period+' to '+to+' '+toPeriod+' follows the current product through grace and renewal',async()=>{
+  const initial=skuFor(from,period),next=skuFor(to,toPeriod);
+  const [{invitation_id:seat}]=await listSeats(owner);
+  tx.productId=renewal.productId=initial;renewal.autoRenewProductId=next;
+  await db.query('update billing_candidate.observations set product_id=$1',[initial]);
+  await notice('DID_CHANGE_RENEWAL_PREF');
+  assert.equal((await run()).notificationCommitted,1);
+  const verifyTier=async tier=>{
+   const family=tier==='family';
+   assert.deepEqual(await state(),{plan:family?'family':'personal_plus',shared:family?house:null,diagnostic:'fresh'});
+   assert.equal(await purchaserPlan(adult),'free');
+   assert.equal(await ask(),family?'allowed':'upgrade_required');
+   assert.equal((await listSeats(owner))[0].invitation_id,seat);
+  };
+  await verifyTier(from);
+  successor();tx.productId=next;
+  tx.expiresDate=now+(toPeriod==='annual'?365:30)*day;
+  if(toPeriod==='monthly'){
+   await notice('DID_RENEW');
+   assert.equal((await run()).notificationCommitted,1);
+  }else{
+   await exec("insert into billing_candidate.refresh_jobs(original_transaction_id,state) values('100','queued')");
+   assert.equal((await run()).refreshCommitted,1);
+  }
+  await verifyTier(to);
+  assert.equal(await usedBy(adult),1);
+  assert.equal((await one('select count(*)::int n from billing_candidate.family_seats')).n,1);
+  const current=await one('select product_id,expires_at from billing_candidate.observations order by observed_at desc limit 1');
+  assert.equal(current.product_id,next);assert.equal(+current.expires_at,tx.expiresDate);
+ });
+}
+for(const reason of ['refund','downgrade','leave'])test('independent Plus and its quota survive Family '+reason,async()=>{
+ await grace();
+ assert.equal(await rpc('billing_bind_purchase',{p_original:'900',p_account:adult,p_transaction:'901',p_observed:iso(now),
+  p_signed:iso(now-100),p_product:skuFor('plus','annual'),p_expires:iso(now+365*day)}),'stored');
+ assert.equal(await purchaserPlan(adult),'personal_plus');
+ assert.equal(await ask(),'allowed');
+ if(reason==='leave')await db.query('delete from public.family_account_memberships where profile_id=$1',[adult]);
+ else{
+  if(reason==='refund'){entry.status=5;tx.revocationDate=now;tx.signedDate=now;await notice('REFUND')}
+  else{successor();tx.productId=skuFor('plus','monthly');await notice('DID_RENEW')}
+  assert.equal((await run()).notificationCommitted,1);
+ }
+ assert.equal((await state()).shared,null);
+ assert.equal(await purchaserPlan(adult),'personal_plus');
+ assert.equal(await ask(),'allowed');assert.equal(await usedBy(adult),2);assert.equal(await usedBy(owner),0);
+ assert.equal((await one("select count(*)::int n from billing_candidate.observations where original_transaction_id='900'")).n,1);
+});
+test('moving between Plus and Family cannot reset the free or paid daily allowance',async()=>{
+ await grace();
+ const seat=(await listSeats(owner))[0].invitation_id;
+ await db.query("insert into billing_candidate.daily_usage values($1,(now() at time zone 'UTC')::date,'ask',49)",[adult]);
+ assert.equal(await ask(),'allowed');
+ successor();tx.productId=skuFor('plus','monthly');await notice('DID_RENEW');assert.equal((await run()).notificationCommitted,1);
+ assert.equal(await ask(),'upgrade_required');
+ assert.equal(await rpc('billing_reserve_ask',{p_account:adult,p_owner:false,p_complimentary:false,p_advanced:false}),'limit_reached');
+ tx.transactionId='103';tx.productId=skuFor('family','annual');tx.expiresDate=now+365*day;
+ await notice('DID_RENEW');assert.equal((await run()).notificationCommitted,1);
+ assert.equal((await state()).shared,house);assert.equal((await listSeats(owner))[0].invitation_id,seat);
+ assert.equal(await ask(),'limit_reached');assert.equal(await usedBy(adult),50);
+});

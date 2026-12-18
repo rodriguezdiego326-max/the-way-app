@@ -9,7 +9,7 @@ async function harness(patch={}){
  globalThis.__customerRelease=f;
  const mocks={
  '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
- '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:'personal_plus'}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
+ '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status'&&f.statusOverride)return f.statusOverride;if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:'personal_plus'}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
  const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
  const module=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64')+'#'+Math.random());
@@ -104,7 +104,7 @@ test('a switch during the last finish cannot display the old account’s verifie
 test('missing or non-boolean checkout permission never opens Apple',async()=>{
  for(const checkoutEnabled of [null,undefined,1,'true']){
   const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,checkoutEnabled});
-  await assert.rejects(m.purchaseCustomerMembership(product),/billing_disabled/);
+  await assert.rejects(m.purchaseCustomerMembership(product),/plan_unavailable/);
   assert.deepEqual(f.calls.map(c=>c[0]),['status']);
  }
 });
@@ -167,4 +167,21 @@ test('a purchase finished during an account switch never reports success to the 
  f.account=account;f.switchOnFinish=null;f.restored=[];
  assert.deepEqual(await m.restoreCustomerMembership(false),{verified:0,unresolved:0});
  assert.equal(f.calls.filter(c=>c[0]==='finish').length,1);
+});
+
+for(const [name,response] of [
+ ['offline',{error:new Error('private')}],['partial status',{data:{status:'available',plan:'family'}}],
+ ['invalid plan',{data:{status:'available',plan:'invalid',checkoutEnabled:true}}],
+ ['server unavailable',{data:{status:'unavailable'}}]
+])test(name+' keeps checkout closed and reports that plan lookup can be retried',async()=>{
+ const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,statusOverride:response});
+ assert.deepEqual(await m.loadCustomerBillingStatus(),{enabled:false,unavailable:true});
+ await assert.rejects(m.purchaseCustomerMembership(product),/plan_unavailable/);
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','status']);
+ f.statusOverride=null;
+ assert.equal((await m.loadCustomerBillingStatus()).plan,'personal_plus');
+});
+test('the explicit release lock stays distinct from a failed lookup',async()=>{
+ const {module:m}=await harness({nativeEnabled:true,serverEnabled:false});
+ assert.deepEqual(await m.loadCustomerBillingStatus(),{enabled:false});
 });
