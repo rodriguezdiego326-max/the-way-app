@@ -222,4 +222,10 @@ The [December 17 delivery](https://github.com/rodriguezdiego326-max/the-way-app/
 
 At 6:44 p.m. Central the designated test account returned Free and checkout disabled. Staging V2 had zero windows and zero customer Sandbox receipts. Release, purchase binding, enforcement and grace remained off.
 
-**Pending iPhone check** — Install 360 in the regular SOLAPATH TestFlight listing. Open Membership with the same test login and confirm the Sandbox label, Free, paused purchases and only Family Monthly at $9.99 per month. Stop if the build or screen differs. Do not tap a plan, Verify receipts or Restore. Verify the device state before a separately authorized test window. Successful delivery does not establish a successful purchase.
+### Build 360 iPhone check and authorized Sandbox window
+
+On December 17 the owner reported installing Build 360. After an initial sign-in issue, Staging recorded a successful login at 7:00:45 p.m. Central. The 7:01 p.m. iPhone screenshot confirmed all four checks. Membership showed SOLAPATH · Sandbox, Test plan · Free, purchases paused with Restore available, and only Family at $9.99 per month. The screenshot documents the screen state. The owner supplied the build number.
+
+At 7:02:24 p.m. Central, the Staging V2 status check returned Free with checkout disabled, zero windows and zero customer Sandbox receipts. The owner then authorized one ten-minute checkout window for a single Family Monthly attempt on Build 360. The window opened at 7:02:46 p.m. Central with a cutoff of 7:12:46 p.m. Central. At 7:02:47 the designated account returned Free with checkout enabled. Release, purchase binding, feature enforcement and grace remained off. This window is scoped to the designated account. The Build 360 client limits the offer to Family Monthly.
+
+Purchase, receipt acknowledgement and the resulting test plan still need separate verification. Do not retry or extend this window.
