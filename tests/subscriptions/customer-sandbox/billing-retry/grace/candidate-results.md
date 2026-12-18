@@ -135,6 +135,16 @@ Recovery waits for an active checkout or manual check. Repeated copies of a rece
 
 All 94 focused checks passed. Both full offline runs passed 788 checks each (657 subscription, 129 Apple and Membership, two signing). The comparison initially caught a Build 362 marker copied into the local Build 363 test directory. Applying only the recovery changes to the original 363 Swift source preserved its marker and passed the unchanged checks. Targeted TypeScript checks passed. The Swift bridge had source checks only. Native compilation and device tests of delayed approval, relaunch and account changes remain open for an appropriate internal build. No binary, distribution or live settings changed.
 
+### Unfinished purchases before checkout and recovery after an outage
+
+An eligible checkout now inspects the signed-in user's verified unfinished StoreKit transactions even if this installation has no saved reminder. The screen keeps the server plan visible when the queue is unreadable or has outstanding work. Both paid tiers stay locked and the receipt and Restore controls remain available. A purchase tap checks again and rechecks the server pause before opening checkout. A StoreKit update observed during that check or while saving the reminder invalidates the earlier queue result. The client abandons the attempt before calling the native purchase method and lets recovery handle the update.
+
+Status, claim and passive queue reads each have a 15-second client deadline. The deadline does not cancel an in-flight server write. After a claim timeout the remaining receipts stay unresolved until a fresh check. A late response cannot independently finish a transaction. Interactive Apple sheets and native completion do not use this deadline. A visible signed-in session can retry after an online event. It never requests a sync on reconnect.
+
+The combined screen and client tests reproduced a stale receipt warning after service recovery in English and Spanish. They now check that the warning clears when the service confirms Family, a concurrent checkout pause is respected and the sheet and sync counts remain zero. A separate test caught an update arriving during reminder storage and confirms that only the actual receipt is submitted.
+
+Both offline runs passed 809 checks each (657 subscription, 150 Apple and Membership, two signing), including 21 new tests. One used the QA candidate and one used the Build 363 Sandbox client, screen and build marker with the same candidate changes. Targeted TypeScript checks passed. The tests simulated Apple, network status and storage. The deadline tests used an accelerated clock. They do not establish event delivery or timing on a real device, or cover an update arriving after the native purchase call starts. No live configuration, build, purchase or entitlement changed.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.

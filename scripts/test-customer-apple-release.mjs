@@ -5,21 +5,23 @@ import {readFileSync} from 'node:fs';
 const account='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf7',other='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf8';
 const product='com.rfgforge.solapath.plus.monthly';
 async function harness(patch={}){
- const f={storage:new Map(),plan:'personal_plus',account,nativeEnabled:false,serverEnabled:false,checkoutEnabled:true,platform:'ios',claim:{status:'bound',transactionId:'8001',environment:'Production'},purchase:{status:'purchased',transactionId:'8001',signedTransaction:'fixture.purchase.signature'},restored:[{transactionId:'8001',signedTransaction:'fixture.purchase.signature'}],calls:[],...patch};
+ const f={unfinished:[],storage:new Map(),plan:'personal_plus',account,nativeEnabled:false,serverEnabled:false,checkoutEnabled:true,platform:'ios',claim:{status:'bound',transactionId:'8001',environment:'Production'},purchase:{status:'purchased',transactionId:'8001',signedTransaction:'fixture.purchase.signature'},restored:[{transactionId:'8001',signedTransaction:'fixture.purchase.signature'}],calls:[],...patch};
  globalThis.__customerRelease=f;
  const mocks={
  '@/lib/secureStorage':`const f=globalThis.__customerRelease;
  export const checkoutStorage={
   read:async k=>{if(f.readError)throw Error('locked');return f.storage.get(k)??null},
-  write:async (k,v)=>{if(f.writeError)throw Error('full');if(!f.dropWrites)f.storage.set(k,v);if(f.switchOnSave)f.account=f.switchOnSave},
+  write:async (k,v)=>{if(f.writeError)throw Error('full');if(!f.dropWrites)f.storage.set(k,v);if(f.switchOnSave)f.account=f.switchOnSave;if(f.onSave)f.onSave()},
   remove:async k=>{if(f.removeError)throw Error('locked');f.storage.delete(k)}
  };`,
  '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),
   addListener:async(name,cb)=>{if(name!=='transactionsChanged')throw Error('unexpected listener');f.notify=cb;if(f.listenWait)await f.listenWait;return {remove:async()=>{f.removed=true}}},
-  productionUnfinished:async x=>{f.calls.push(['unfinished',x]);if(f.readWait)await f.readWait;return {transactions:f.restored}},productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.onSheet)await f.onSheet();if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
+  productionUnfinished:async x=>{f.calls.push(['unfinished',x]);if(f.readWait)await f.readWait;if(f.readErrorNative)throw Error('unavailable');return {transactions:f.followRestored?f.restored:f.unfinished}},productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.onSheet)await f.onSheet();if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
  '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status'&&f.statusOverride)return f.statusOverride;if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:f.plan}:{status:'disabled',checkoutEnabled:false}};if(f.claimWait)await f.claimWait;if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
- const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
+ const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',
+  banner:{js:"const setTimeout=(cb,ms,...args)=>globalThis.setTimeout(cb,ms===15000&&globalThis.__customerRelease.fastClock?40:ms,...args);"},
+  plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
  const module=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64')+'#'+Math.random());
  return {module,f};
 }
@@ -38,7 +40,7 @@ test('server release lock blocks native checkout and restore',async()=>{
 test('exact durable acknowledgement required before native finish',async()=>{
  const {module,f}=await harness({nativeEnabled:true,serverEnabled:true});
  assert.equal(await module.purchaseCustomerMembership(product),'verified');
- assert.deepEqual(f.calls.map(c=>c[0]),['status','purchase','claim','finish']);
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','unfinished','status','purchase','claim','finish']);
  assert.deepEqual(f.calls.at(-1)[1],{accountToken:account,transactionId:'8001'});
 });
 test('unconfirmed, mismatched, sandbox or cancelled purchase never finishes',async()=>{
@@ -83,7 +85,7 @@ test('status is refreshed before purchase and pause preserves Restore and transa
 test('a pause after StoreKit opens does not strand a durably acknowledged transaction',async()=>{
  const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,pauseOnSheet:true});
  assert.equal(await m.purchaseCustomerMembership(product),'verified');
- assert.deepEqual(f.calls.map(c=>c[0]),['status','purchase','claim','finish']);
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','unfinished','status','purchase','claim','finish']);
  await assert.rejects(m.purchaseCustomerMembership(product),/checkout_paused/);
  assert.equal(f.calls.filter(c=>c[0]==='purchase').length,1);
 });
@@ -161,8 +163,8 @@ for(const status of ['cancelled','pending','purchased']){
   const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,switchOnSheet:other});
   f.purchase.status=status;
   await assert.rejects(m.purchaseCustomerMembership(product),/account_changed/);
-  assert.deepEqual(f.calls.map(c=>c[0]),['status','purchase']);
-  assert.equal(f.calls[1][1].accountToken,account);
+  assert.deepEqual(f.calls.map(c=>c[0]),['status','unfinished','status','purchase']);
+  assert.equal(f.calls[3][1].accountToken,account);
   f.account=account;f.switchOnSheet=null;f.purchase.status='cancelled';
   if(status!=='cancelled'){
    await assert.rejects(m.purchaseCustomerMembership(product),/checkout_review/);
@@ -175,7 +177,7 @@ for(const status of ['cancelled','pending','purchased']){
 test('a purchase finished during an account switch never reports success to the new account',async()=>{
  const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,switchOnFinish:other});
  await assert.rejects(m.purchaseCustomerMembership(product),/account_changed/);
- assert.deepEqual(f.calls.map(c=>c[0]),['status','purchase','claim','finish']);
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','unfinished','status','purchase','claim','finish']);
  assert.deepEqual(f.calls.at(-1)[1],{accountToken:account,transactionId:'8001'});
  f.account=account;f.switchOnFinish=null;f.restored=[];
  assert.deepEqual(await m.restoreCustomerMembership(false),{verified:0,unresolved:0});
@@ -361,13 +363,13 @@ function deferred(){
  let resume;const wait=new Promise(resolve=>{resume=resolve});return {wait,resume};
 }
 async function observe(t,patch={}){
- const {module:m,f}=await harness({...live,checkoutEnabled:false,...patch});
+ const {module:m,f}=await harness({...live,followRestored:true,checkoutEnabled:false,...patch});
  const surface=new EventTarget();surface.visibilityState='visible';
- globalThis.document=surface;
+ globalThis.document=surface;globalThis.window=new EventTarget();
  let refresh=0;
  const off=m.onCustomerBillingRefresh(()=>{refresh++});
  const stop=m.watchCustomerRecovery(account);
- t.after(()=>{stop();off();delete globalThis.document});
+ t.after(()=>{stop();off();delete globalThis.document;delete globalThis.window});
  return {m,f,stop,surface,countRefresh:()=>refresh};
 }
 test('startup recovers unfinished purchases during a checkout pause without any interactive action',async t=>{
@@ -422,13 +424,13 @@ for(const [key,patch] of [['web',{platform:'web'}],['native lock',{nativeEnabled
 
 test('an update during checkout waits for the sheet and skips its completed transaction',async t=>{
  const gate=deferred();
- const {m,f}=await observe(t,{checkoutEnabled:true,onSheet:()=>gate.wait});
+ const {m,f}=await observe(t,{checkoutEnabled:true,restored:[],onSheet:()=>gate.wait});
  const payment=m.purchaseCustomerMembership(product);
  await until(()=>!!f.notify&&count(f,'purchase')===1);
  f.notify();await pause(300);
- assert.equal(count(f,'unfinished'),0);gate.resume();
+ assert.equal(count(f,'unfinished'),1);f.restored=[row];gate.resume();
  assert.equal(await payment,'verified');
- await until(()=>count(f,'unfinished')===1);await pause(40);
+ await until(()=>count(f,'unfinished')===2);await pause(40);
  assert.equal(count(f,'claim'),1);assert.equal(count(f,'finish'),1);
 });
 test('a late status update clears an interrupted reminder only after the requested tier is confirmed',async t=>{
@@ -469,4 +471,104 @@ test('startup is scoped to a signed-in regular session and the Swift passive pat
  assert.ok(portion.indexOf('Transaction.unfinished')>portion.indexOf('Transaction.currentEntitlements'));
  assert.ok(!portion.includes('rows[tx.id] ='));
  for(const forbidden of ['AppStore.sync','AppTransaction.refresh','.finish()','.purchase('])assert.ok(!portion.includes(forbidden));
+});
+
+for(const [name,patch,reason] of [
+ ['unfinished transaction',{unfinished:[row]},'unfinished'],
+ ['unreadable Apple queue',{readErrorNative:true},'unavailable'],
+ ['malformed Apple result',{unfinished:null},'unavailable'],
+ ['incomplete proof',{unfinished:[{}]},'unfinished']
+])test(name+' without a saved reminder blocks both tiers before the sheet',async()=>{
+ const {module:m,f}=await harness({...live,...patch});
+ const status=await m.loadCustomerBillingStatus();
+ assert.equal(status.plan,'personal_plus');assert.equal(status.receiptCheck,reason);
+ for(const id of [product,family])await assert.rejects(m.purchaseCustomerMembership(id),/receipt_check_required/);
+ assert.equal(f.storage.size,0);
+ assert.ok(f.calls.every(c=>['status','unfinished'].includes(c[0])));
+ assert.ok(f.calls.filter(c=>c[0]==='unfinished').every(c=>c[1].accountToken===account));
+ f.readErrorNative=false;f.unfinished=[];f.purchase.status='cancelled';
+ assert.equal(await m.purchaseCustomerMembership(family),'cancelled');
+});
+test('a receipt appearing after render blocks the next tap but allows a manual check',async()=>{
+ const {module:m,f}=await harness(live);
+ assert.equal((await m.loadCustomerBillingStatus()).receiptCheck,undefined);
+ f.unfinished=[row];
+ await assert.rejects(m.purchaseCustomerMembership(product),/receipt_check_required/);
+ assert.equal(count(f,'purchase'),0);assert.equal(count(f,'finish'),0);
+ assert.deepEqual(await m.restoreCustomerMembership(false),{verified:1,unresolved:0});
+ assert.equal(count(f,'finish'),1);assert.equal(count(f,'restore'),0);
+});
+for(const reason of ['pause','account switch'])test(reason+' during the final queue read prevents handoff',async()=>{
+ const gate=deferred(),{module:m,f}=await harness({...live,readWait:gate.wait});
+ const attempt=m.purchaseCustomerMembership(product);
+ await until(()=>count(f,'unfinished')===1);
+ if(reason==='pause')f.checkoutEnabled=false;else f.account=other;
+ gate.resume();await assert.rejects(attempt,/checkout_paused|account_changed|plan_unavailable/);
+ assert.equal(count(f,'purchase'),0);assert.equal(f.storage.size,0);
+});
+test('a stalled queue leaves the verified plan and manual receipt check available',async()=>{
+ const gate=deferred(),{module:m,f}=await harness({...live,fastClock:true,readWait:gate.wait});
+ const status=await m.loadCustomerBillingStatus();
+ assert.equal(status.plan,'personal_plus');assert.equal(status.receiptCheck,'unavailable');
+ await assert.rejects(m.purchaseCustomerMembership(product),/receipt_check_required/);
+ gate.resume();await pause(10);assert.equal(count(f,'purchase'),0);
+ assert.equal((await m.restoreCustomerMembership(false)).verified,1);
+});
+test('a stalled plan request cannot permanently lock checkout or act on a late result',async()=>{
+ const gate=deferred(),{module:m,f}=await harness({...live,fastClock:true,statusOverride:gate.wait.then(()=>({data:{status:'available',plan:'family',checkoutEnabled:true}}))});
+ await assert.rejects(m.purchaseCustomerMembership(product),/plan_unavailable/);
+ f.statusOverride=null;gate.resume();await pause(10);assert.equal(count(f,'purchase'),0);
+ assert.equal((await m.loadCustomerBillingStatus()).plan,'personal_plus');
+});
+test('a claim timeout stops a batch, ignores the late answer and permits explicit retry',async()=>{
+ const gate=deferred(),{module:m,f}=await harness({...live,fastClock:true,claimWait:gate.wait,restored:[row,{...row,transactionId:'8002'}]});
+ assert.deepEqual(await m.restoreCustomerMembership(false),{verified:0,unresolved:2});
+ assert.equal(count(f,'claim'),1);
+ gate.resume();await pause(10);assert.equal(count(f,'finish'),0);
+ f.restored=[row];f.claim.status='already_bound';
+ assert.deepEqual(await m.restoreCustomerMembership(false),{verified:1,unresolved:0});
+ assert.equal(count(f,'finish'),1);
+});
+test('late purchase confirmation cannot finish or erase the reminder after timeout',async()=>{
+ const gate=deferred(),{module:m,f}=await harness({...live,fastClock:true,claimWait:gate.wait});
+ await assert.rejects(m.purchaseCustomerMembership(family),/billing_timeout/);
+ gate.resume();await pause(10);assert.equal(count(f,'finish'),0);
+ assert.equal((await m.loadCustomerBillingStatus()).review.outcome,'unconfirmed');
+ await assert.rejects(m.purchaseCustomerMembership(product),/checkout_review/);
+ assert.equal(count(f,'purchase'),1);
+});
+test('online resumes a failed scan once and detaches on logout',async t=>{
+ const {f,stop,countRefresh}=await observe(t,{statusOverride:{error:Error('offline')}});
+ await until(()=>count(f,'status')===1);await pause(30);
+ assert.equal(countRefresh(),1);
+ f.statusOverride=null;
+ for(let i=0;i<10;i++)window.dispatchEvent(new Event('online'));
+ await until(()=>count(f,'finish')===1);
+ assert.equal(count(f,'unfinished'),1);assert.equal(count(f,'restore')+count(f,'purchase'),0);
+ stop();window.dispatchEvent(new Event('online'));await pause(300);assert.equal(count(f,'unfinished'),1);
+});
+test('a late passive read cannot claim after timeout and a reconnect can retry',async t=>{
+ const gate=deferred(),{f,countRefresh}=await observe(t,{fastClock:true,readWait:gate.wait});
+ await until(()=>countRefresh()===1);
+ gate.resume();await pause(30);assert.equal(count(f,'claim'),0);
+ window.dispatchEvent(new Event('online'));await until(()=>count(f,'finish')===1);
+ assert.equal(count(f,'claim'),1);
+});
+
+test('an Apple update while saving the reminder interrupts checkout before StoreKit handoff',async t=>{
+ const {m,f}=await observe(t,{checkoutEnabled:true,restored:[]});
+ await until(()=>!!f.notify);
+ f.onSave=()=>{f.restored=[row];f.notify({transactionId:'7777'})};
+ await assert.rejects(m.purchaseCustomerMembership(family),/receipt_check_required/);
+ assert.equal(f.storage.size,0);assert.equal(count(f,'purchase'),0);
+ await until(()=>count(f,'finish')===1);
+ assert.equal(f.calls.find(c=>c[0]==='finish')[1].transactionId,'8001');
+ assert.equal(count(f,'claim'),1);assert.equal(count(f,'restore'),0);
+});
+test('a stopped listener cannot interrupt a later login during checkout',async t=>{
+ const {m,f,stop}=await observe(t,{checkoutEnabled:true,restored:[],purchase:{status:'cancelled'}});
+ await until(()=>!!f.notify);stop();f.account=other;
+ f.onSave=()=>f.notify();
+ assert.equal(await m.purchaseCustomerMembership(product),'cancelled');
+ assert.equal(count(f,'purchase'),1);assert.equal(f.storage.size,0);
 });

@@ -43,7 +43,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const [receiptProblem, setReceiptProblem] = useState(false);
   const unavailable = !billing.enabled && billing.unavailable === true && !stagingFamilyCheckoutEnabled;
   const checkoutPaused = billing.enabled && !billing.checkoutEnabled;
-  const needsReview = Boolean(review) || receiptProblem || reviewUnavailable;
+  const receiptCheck = billing.enabled && !stagingFamilyCheckoutEnabled ? billing.receiptCheck : undefined;
+  const needsReview = Boolean(review) || receiptProblem || reviewUnavailable || Boolean(receiptCheck);
   const canPurchase = billing.enabled && billing.checkoutEnabled === true && !needsReview && !stagingFamilyCheckoutEnabled;
   const checkoutLabel = () => {
     if (unavailable) return text('Plan unavailable', 'Plan no disponible');
@@ -164,7 +165,10 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         setPurchaseNotice(text('Refresh plan details for the current account.', 'Actualiza los detalles del plan de la cuenta actual.'));
       } else if (error instanceof Error && error.message === 'review_unavailable') {
         setPurchaseNotice(text('Could not save the purchase check. Checkout did not open. Please try again later.', 'No se pudo guardar la comprobación. La compra no se inició. Inténtalo más tarde.'));
-      } else if (!(error instanceof Error && error.message === 'checkout_review')) {
+      } else if (error instanceof Error && ['checkout_review','receipt_check_required'].includes(error.message)) {
+        // The refreshed status owns these warnings, including their removal.
+        return;
+      } else {
         setPurchaseNotice(text('Check receipts before trying again.', 'Verifica los recibos antes de volver a intentarlo.'));
       }
     } finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
@@ -341,6 +345,9 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         </>}
         <button type="button" disabled={!billing.enabled || stagingFamilyCheckoutEnabled || purchaseBusy || loading} onClick={() => void recoverPurchases(true)} className="btn-secondary text-ivory-300">{billing.enabled || unavailable ? text('Restore purchases', 'Restaurar compras') : text('Restore purchases — coming soon', 'Restaurar compras — próximamente')}</button>
         {!billing.enabled && !unavailable && <p className="text-sm text-ivory-300">{text('Purchase restoration in SOLAPATH will be available when memberships launch. You can review existing Apple subscriptions with Apple.', 'La restauración de compras en SOLAPATH estará disponible cuando se lancen las membresías. Puedes consultar las suscripciones existentes de Apple con Apple.')}</p>}
+        {receiptCheck && <p role="status" className="text-sm text-ivory-300">{receiptCheck === 'unfinished'
+          ? text('There is an unverified purchase. Check receipts before buying again.', 'Hay una compra sin verificar. Verifica los recibos antes de volver a comprar.')
+          : text('We couldn’t check Apple purchases. Check receipts or refresh plan details before buying again.', 'No pudimos consultar las compras de Apple. Verifica los recibos o actualiza los detalles del plan antes de volver a comprar.')}</p>}
         {!stagingFamilyCheckoutEnabled && reviewUnavailable && <p role="status" className="text-sm text-ivory-300">{text('We couldn’t read your purchase reminder. Refresh plan details to retry. You can still check receipts or restore.', 'No pudimos leer el recordatorio de compra. Actualiza los detalles del plan. Aún puedes verificar recibos o restaurar compras.')}</p>}
         {!stagingFamilyCheckoutEnabled && reviewMessage && <p role="status" className="text-sm text-ivory-300">{reviewMessage}</p>}
         {!stagingFamilyCheckoutEnabled && acknowledged && !review && billing.enabled && !loading && !reviewUnavailable && <p role="status" className="text-sm text-ivory-300">{text('Receipt verified. Check Apple subscriptions for your billing dates.', 'Recibo verificado. Consulta tus fechas de cobro en las suscripciones de Apple.')}</p>}

@@ -410,4 +410,106 @@ for(const es of [false,true]){
   });
   assert.equal(fixture.update,undefined);
  });
+
+ for(const state of ['unfinished','unavailable'])test(language+' '+state+' keeps the plan and receipt controls while preventing a duplicate purchase',()=>screen(async()=>{
+  fixture.billing={...fixture.billing,receiptCheck:state};
+  await act(async()=>fixture.update());
+  assert.match(host.textContent,es?/Plan de pago verificado: Personal Plus/:/Verified paid plan: Personal Plus/);
+  assert.match(host.textContent,state==='unfinished'?(es?/compra sin verificar/:/unverified purchase/):(es?/consultar las compras de Apple/:/check Apple purchases/));
+  await locked();
+  assert.equal(fixture.purchases.length,0);
+  delete fixture.billing.receiptCheck;
+  await click(button(check));
+  assert.equal(fixture.checks,1);assert.equal(fixture.restores,0);assert.equal(buyButtons()[0].disabled,false);
+  assert.doesNotMatch(host.textContent,/unverified purchase|compra sin verificar|consultar las compras de Apple|check Apple purchases/);
+ }));
 }
+
+// Run the real Membership component, recovery listener and billing client
+// together. Only the platform, network and device storage are simulated.
+async function recoveryScreen(){
+ const adapters={
+  ...fixtures,
+  '@/lib/secureStorage':`export const checkoutStorage={read:async()=>null,write:async()=>{throw Error('unexpected reminder')}};`,
+  '@/lib/supabase':`const f=globalThis.__recoveryUI;
+   export const supabase={
+    rpc:()=>({abortSignal:async()=>({data:{owner:false,translation:false,subscription:false}})}),
+    auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture'}}})},
+    functions:{invoke:async(name,{body})=>{
+     if(name!=='apple-subscription-production')throw Error('unexpected route');
+     if(body.action==='status')return {data:{status:'available',plan:f.plan,checkoutEnabled:f.open}};
+     if(body.action!=='claim'||body.signedTransaction!=='receipt.test.signature')throw Error('unexpected proof');
+     f.claims++;
+     if(!f.connected)return {error:Error('offline')};
+     f.plan='family';
+     return {data:{status:'already_bound',transactionId:'123',environment:'Production'}};
+    }}
+   }`,
+  '@capacitor/core':`const f=globalThis.__recoveryUI;
+   export const Capacitor={getPlatform:()=> 'ios'};
+   export const registerPlugin=()=>({
+    productionCheckoutStatus:async()=>({enabled:true}),
+    addListener:async(name,cb)=>{f.signal=cb;return {remove:async()=>{delete f.signal}}},
+    productionUnfinished:async({accountToken})=>{
+     if(accountToken!==f.account)throw Error('wrong account');
+     return {transactions:f.waiting?[{transactionId:'123',signedTransaction:'receipt.test.signature'}]:[]};
+    },
+    productionPurchase:async()=>{f.sheets++;throw Error('unexpected sheet')},
+    productionRestore:async()=>{f.syncs++;throw Error('unexpected sync')},
+    productionFinish:async({accountToken,transactionId})=>{
+     if(accountToken!==f.account||transactionId!=='123')throw Error('wrong transaction');
+     f.finishes++;f.waiting=false;
+    }
+   });`
+ };
+ delete adapters['@/lib/customerAppleSubscriptions'];
+ const built=await build({
+  alias:{'@/lib/customerAppleSubscriptions':'./src/lib/customerAppleSubscriptions.ts'},
+  stdin:{contents:"export {default as Page} from './src/screens/MembershipScreen';export {watchCustomerRecovery} from './src/lib/customerAppleSubscriptions';",resolveDir:process.cwd()},
+  bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.env.MODE':'"production"'},
+  mainFields:['module','main'],jsx:'automatic',plugins:[{name:'device',setup(b){
+   b.onResolve({filter:/^react(?:\/|$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
+   b.onResolve({filter:/^(@\/|@capacitor\/)/},a=>adapters[a.path]?{path:a.path,namespace:'device'}:undefined);
+   b.onLoad({filter:/.*/,namespace:'device'},a=>({contents:adapters[a.path],loader:'js'}));
+  }}]
+ });
+ return import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64')+'#'+Math.random());
+}
+for(const language of ['en','es'])test(language+' real client and screen reconnect after an unfinished receipt arrived between render and tap',async()=>{
+ const original=fixture.language,es=language==='es';
+ fixture.language=language;
+ const f=globalThis.__recoveryUI={account:'bb60bd46-25f0-4baa-abe0-bbd09ffb2bf7',plan:'free',open:true,waiting:false,connected:false,claims:0,finishes:0,sheets:0,syncs:0};
+ Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+ const root=createRoot(host);
+ const buys=()=>[...host.querySelectorAll('section button')].filter(b=>b.closest('section').querySelector('h3'));
+ const waitForScan=async ready=>{
+  for(let n=0;n<40&&!ready();n++)await act(async()=>new Promise(r=>setTimeout(r,25)));
+  assert.ok(ready());
+ };
+ let stop;
+ try{
+  const {Page,watchCustomerRecovery}=await recoveryScreen();
+  await act(async()=>root.render(createElement(Page,{onBack:()=>{}})));
+  await waitForScan(()=>buys()[0]?.disabled===false);
+  f.waiting=true;
+  await act(async()=>buys()[0].click());
+  await waitForScan(()=>/compra sin verificar|unverified purchase/.test(host.textContent));
+  assert.ok(buys().every(b=>b.disabled));
+  assert.match(host.textContent,es?/compra sin verificar/:/unverified purchase/);
+  stop=watchCustomerRecovery(f.account);
+  await waitForScan(()=>f.claims===1);
+  assert.equal(f.finishes,0);assert.equal(f.waiting,true);
+  assert.ok(buys().every(b=>b.disabled));
+  f.open=false;f.connected=true;
+  window.dispatchEvent(new window.Event('online'));
+  await waitForScan(()=>f.finishes===1 && /Plan de pago verificado: Familia|Verified paid plan: Family/.test(host.textContent));
+  assert.equal(f.claims,2);assert.equal(f.syncs+f.sheets,0);
+  assert.match(host.textContent,es?/Plan de pago verificado: Familia/:/Verified paid plan: Family/);
+  assert.doesNotMatch(host.textContent,/compra sin verificar|unverified purchase|Check receipts before trying again|Verifica los recibos antes de volver a intentarlo/);
+  assert.ok(buys().every(b=>b.disabled));
+  assert.equal(button(es?'Restaurar compras':'Restore purchases').disabled,false);
+ }finally{
+  stop?.();await act(async()=>root.unmount());delete document.visibilityState;
+  delete globalThis.__recoveryUI;fixture.language=original;
+ }
+});

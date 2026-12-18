@@ -11,7 +11,7 @@ export type CheckoutReview = {
   changingTier: boolean;
   outcome: 'pending' | 'unconfirmed' | 'verified';
 };
-export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true };
+export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
 type Result = { status: 'purchased' | 'cancelled' | 'pending'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
@@ -100,18 +100,38 @@ async function reviewStatus(account: string, plan: CustomerPlan, started: number
   });
 }
 let generation = 0;
+let transactionRevision = 0;
 let sheetOpen = false;
 
 type FamilySeatAction = {action:'family_list'} | {action:'family_invite';familyId:string;recipientId:string} | {action:'family_accept'|'family_revoke';invitationId:string};
+// Bound passive reads and server acknowledgements only. A timeout does
+// not cancel a server write. Only a fresh confirmation can finish it.
+async function bounded<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(Error('billing_timeout')), 15000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+async function readUnfinished(account: string) {
+  const result = await bounded(native.productionUnfinished({ accountToken: account }));
+  if (!Array.isArray(result?.transactions)) throw Error('invalid_queue');
+  return result.transactions;
+}
 async function request(account: string, body: { action: 'status' } | { action: 'claim'; signedTransaction: string } | FamilySeatAction, current?: () => boolean) {
   const s = await sameAccount(account);
   if (current && !current()) throw Error('recovery_stopped');
-  const { data, error } = await supabase.functions.invoke('apple-subscription-production', { body, headers: { Authorization: 'Bearer ' + s.access_token } });
+  const invocation = supabase.functions.invoke('apple-subscription-production', { body, headers: { Authorization: 'Bearer ' + s.access_token } });
+  const { data, error } = await (body.action === 'status' || body.action === 'claim' ? bounded(invocation) : invocation);
   if (error) throw new Error('billing_unavailable');
   await sameAccount(account);
   return data;
 }
-export async function loadCustomerBillingStatus(): Promise<CustomerBillingStatus> {
+export function loadCustomerBillingStatus(): Promise<CustomerBillingStatus> {
+  return readBillingStatus(true);
+}
+async function readBillingStatus(inspectQueue: boolean): Promise<CustomerBillingStatus> {
   if (Capacitor.getPlatform() !== 'ios') return { enabled: false };
   try {
     if ((await native.productionCheckoutStatus()).enabled !== true) return { enabled: false };
@@ -122,11 +142,19 @@ export async function loadCustomerBillingStatus(): Promise<CustomerBillingStatus
     if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' || !['free','personal_plus','family'].includes(data.plan)) return { enabled: false, unavailable: true };
     const local = await reviewStatus(s.user.id, data.plan, started).catch(() => ({ reviewUnavailable: true as const }));
     await sameAccount(s.user.id);
-    return { enabled: true, checkoutEnabled: data.checkoutEnabled, plan: data.plan, ...local };
+    const status: CustomerBillingStatus = { enabled: true, checkoutEnabled: data.checkoutEnabled, plan: data.plan, ...local };
+    if (inspectQueue && status.checkoutEnabled && !status.review && !status.reviewUnavailable) {
+      try {
+        if ((await readUnfinished(s.user.id)).length) status.receiptCheck = 'unfinished';
+      } catch { status.receiptCheck = 'unavailable'; }
+      await sameAccount(s.user.id);
+    }
+    return status;
   } catch { return { enabled: false, unavailable: true }; }
 }
 async function requireEnabled(account: string) {
-  const status = await loadCustomerBillingStatus();
+  // Recovery must still run when a receipt is outstanding.
+  const status = await readBillingStatus(false);
   if (!status.enabled) throw new Error(status.unavailable ? 'plan_unavailable' : 'billing_disabled');
   await sameAccount(account);
   return status;
@@ -140,16 +168,27 @@ async function acknowledge(account: string, row: PurchaseProof, current?: () => 
   await native.productionFinish({ accountToken: account, transactionId: row.transactionId });
   for (const remember of finished) remember(account, row.transactionId);
 }
+function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true }>) {
+  if (!status.checkoutEnabled) throw new Error('checkout_paused');
+  if (status.reviewUnavailable) throw Error('review_unavailable');
+  if (status.review) throw Error('checkout_review');
+}
 export async function purchaseCustomerMembership(productId: string): Promise<'verified'|'cancelled'|'pending'> {
   if (!product.test(productId) || busy) throw new Error('purchase_unavailable');
   busy = true;
   try {
     const account = (await session()).user.id;
     // Recheck even if the app rendered an enabled button before a pause.
+    requireCheckout(await requireEnabled(account));
+    // Another device or an earlier install may have no local reminder.
+    // Do not start a second sheet or silently submit a receipt on this tap.
+    const revision = transactionRevision;
+    const rows = await readUnfinished(account).catch(() => null);
+    await sameAccount(account);
+    if (!rows || rows.length || revision !== transactionRevision) throw Error('receipt_check_required');
+    // The queue read can outlive the user's session or a checkout pause.
     const status = await requireEnabled(account);
-    if (!status.checkoutEnabled) throw new Error('checkout_paused');
-    if (status.reviewUnavailable) throw Error('review_unavailable');
-    if (status.review) throw Error('checkout_review');
+    requireCheckout(status);
     const target = productId.includes('.family.') ? 'family' : 'personal_plus';
     const review: CheckoutReview = { id: crypto.randomUUID(), target, changingTier: status.plan !== target, outcome: 'unconfirmed' };
     generation++;
@@ -162,6 +201,9 @@ export async function purchaseCustomerMembership(productId: string): Promise<'ve
     }).catch(error => { throw Error(error?.message === 'checkout_review' ? 'checkout_review' : 'review_unavailable'); });
     try {
       await sameAccount(account);
+      // An Apple signal during status or storage work makes the empty
+      // queue snapshot stale. Let the waiting recovery scan run first.
+      if (revision !== transactionRevision) throw Error('receipt_check_required');
     } catch (error) {
       // We have not handed off to StoreKit. Retire only this attempt.
       await withReview(() => clearReview(key, review.id)).catch(() => {});
@@ -231,14 +273,18 @@ async function reconcileReceipts(account: string, rows: PurchaseProof[], automat
     const prior = unique.get(row.transactionId);
     unique.set(row.transactionId, proof(row) && (prior === undefined || prior?.signedTransaction === row.signedTransaction) ? row : null);
   }
+  let timedOut = false;
   for (const [id, row] of unique) {
-    if (!row) { unresolved++; continue; }
+    if (!row || timedOut) { unresolved++; continue; }
     if (automatic && (!automatic.current() || automatic.completed.has(id))) continue;
     await sameAccount(account);
     try {
       await acknowledge(account, row, automatic?.current);
       verified++;
-    } catch { unresolved++; }
+    } catch (error) {
+      unresolved++;
+      if (error instanceof Error && error.message === 'billing_timeout') timedOut = true;
+    }
   }
   // Even empty results and a final acknowledgement must belong to this login.
   await sameAccount(account);
@@ -276,31 +322,38 @@ export function watchCustomerRecovery(account: string): () => void {
       await requireEnabled(account);
       if (!current()) return;
       if (busy) { idle.add(wake); return; }
-      const result = await native.productionUnfinished({ accountToken: account });
+      const rows = await readUnfinished(account);
       await sameAccount(account);
       if (!current()) return;
       if (busy) { idle.add(wake); return; }
       // Manual operations take priority until actual verification starts.
-      if (result.transactions.length) {
+      if (rows.length) {
         busy = true;
-        try { await reconcileReceipts(account, result.transactions, { current, completed }); }
+        try { await reconcileReceipts(account, rows, { current, completed }); }
         finally { releaseBilling(); }
       }
-      if (current()) for (const listener of refresh) listener();
     } catch {
-      // Leave unfinished transactions to the next foreground, Apple update
-      // or manual check. No automatic sync or continuous retry loop.
+      // Recheck the screen on failure too. Otherwise a stale checkout
+      // button can remain visible after a pause or an outage.
     } finally {
       scanning = false;
       if (queued) { queued = false; wake(); }
     }
+    if (!current()) return;
+    try { await sameAccount(account); } catch { return; }
+    if (current()) for (const listener of refresh) listener();
   }
   void native.productionCheckoutStatus().then(async status => {
     if (!active || status.enabled !== true) return;
     finished.add(remember);
     document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
     wake();
-    const registration = await native.addListener('transactionsChanged', wake);
+    const registration = await native.addListener('transactionsChanged', () => {
+      if (!active) return;
+      transactionRevision++;
+      wake();
+    });
     if (!active) await registration.remove();
     else handle = registration;
   }).catch(() => {});
@@ -310,6 +363,7 @@ export function watchCustomerRecovery(account: string): () => void {
     idle.delete(wake);
     finished.delete(remember);
     document.removeEventListener('visibilitychange', wake);
+    window.removeEventListener('online', wake);
     void handle?.remove().catch(() => {});
     handle = undefined;
   };
