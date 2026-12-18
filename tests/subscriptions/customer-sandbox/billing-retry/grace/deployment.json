@@ -1,0 +1,72 @@
+{
+  "source": "2e1712c61658f648ed36b3b45a24c58fa3611e9e",
+  "scope": "SOLAPATH Staging V2, owner-only Sandbox Family Monthly, regular Build 362",
+  "migration": {
+    "version": "20261218104219",
+    "name": "sandbox_family_signed_grace_deadline"
+  },
+  "receiver": {
+    "slug": "apple-sandbox-lifecycle",
+    "version": 10,
+    "active": "ACTIVE",
+    "sha256": "a3e9bdd633896ae8776c0ca4973c83c19f1cc87bc9e06a16c428045dded46553",
+    "files": 10,
+    "match": true
+  },
+  "permissions": {
+    "scoped_routines": true,
+    "private_table": true,
+    "grace_rows": 0,
+    "private_reader": true,
+    "status_hash": "c0b74c52d95818c8553f32fb0ffa54a1",
+    "pending_or_historical": 1,
+    "receipts": 16,
+    "windows": 0,
+    "isolated": true
+  },
+  "activePeriod": {
+    "checked_at": "2026-12-18 10:42:28.422921+00",
+    "purchased_at": "2026-12-18 10:34:00+00",
+    "paid_end": "2026-12-18 11:04:00+00",
+    "invalidated": false,
+    "family_product": true,
+    "effective_deadline": null,
+    "grace_events": 0,
+    "retry_events": 0,
+    "signed_deadline": null,
+    "renewal_signed": null,
+    "expiry_event": null,
+    "receipts": 16,
+    "isolated": true,
+    "observation": "before_paid_end"
+  },
+  "authenticatedStatus": {
+    "unchanged": true,
+    "plan": "family",
+    "checkout": "false",
+    "expires": "2026-12-18T11:04:00+00:00",
+    "invalid_request": "denied"
+  },
+  "newAdvisorFindings": [
+    {
+      "type": "security",
+      "added": []
+    },
+    {
+      "type": "performance",
+      "added": []
+    },
+    {
+      "type": "health",
+      "added": []
+    }
+  ],
+  "offline": {
+    "passed": 427,
+    "failed": 0,
+    "skipped": 0,
+    "note": "Includes repeat coverage of the previous recovery suite. Simulated Apple signatures. Separate TypeScript and bundle checks passed."
+  },
+  "appStoreConnect": "Not yet confirmed",
+  "liveGrace": "Pending. Earlier verified billing retry had no grace and cannot establish a grace pass."
+}
