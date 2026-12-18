@@ -8,7 +8,7 @@ async function harness(patch={}){
  const f={account,nativeEnabled:false,serverEnabled:false,checkoutEnabled:true,platform:'ios',claim:{status:'bound',transactionId:'8001',environment:'Production'},purchase:{status:'purchased',transactionId:'8001',signedTransaction:'fixture.purchase.signature'},restored:[{transactionId:'8001',signedTransaction:'fixture.purchase.signature'}],calls:[],...patch};
  globalThis.__customerRelease=f;
  const mocks={
- '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.pauseOnSheet)f.checkoutEnabled=false;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
+ '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.pauseOnSheet)f.checkoutEnabled=false;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
  '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:'personal_plus'}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
  const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
@@ -117,4 +117,33 @@ test('native release lock is false and production methods do not weaken sandbox 
  const purchase=source.slice(source.indexOf('@objc func productionPurchase'),source.indexOf('private func productionSamples'));
  assert.ok(purchase.indexOf('try await productionAppVerified()')<purchase.indexOf('product.purchase('));
  assert.doesNotMatch(purchase,/await tx\.finish/);
+});
+
+test('explicit sync failure permits a separate receipt check without another sync or a purchase',async()=>{
+ for(const claim of [{status:'bound',transactionId:'8001',environment:'Production'},
+   {status:'already_bound',transactionId:'8001',environment:'Production'},
+   {status:'bound',transactionId:'8001',environment:'Sandbox'}]){
+  const syncError=Error('SKInternalErrorDomain:21');
+  const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,checkoutEnabled:false,claim,syncError});
+  await assert.rejects(m.restoreCustomerMembership(true),e=>e===syncError);
+  assert.deepEqual(f.calls.map(c=>c[0]),['status','restore']);
+  const accepted=claim.environment==='Production';
+  assert.deepEqual(await m.restoreCustomerMembership(false),accepted?{verified:1,unresolved:0}:{verified:0,unresolved:1});
+  assert.deepEqual(f.calls.map(c=>c[0]),['status','restore','status','transactions','claim',...(accepted?['finish']:[])]);
+  assert.equal(f.calls[3][1].accountToken,account);
+ }
+});
+test('receipt checks require release authorization and use only verified account-scoped transactions',async()=>{
+ for(const flags of [{nativeEnabled:false,serverEnabled:true},{nativeEnabled:true,serverEnabled:false}]){
+  const {module:m,f}=await harness(flags);
+  await assert.rejects(m.restoreCustomerMembership(false),/billing_disabled/);
+  assert.ok(f.calls.every(c=>c[0]==='status'));
+ }
+ const swift=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+ const reader=swift.slice(swift.indexOf('private func productionSamples('),swift.indexOf('@objc func productionRestore('));
+ assert.match(reader,/try await productionAppVerified\(\)/);
+ assert.match(reader,/Transaction\.currentEntitlements/);
+ assert.match(reader,/Transaction\.unfinished/);
+ assert.equal(reader.match(/case \.verified\(let tx\) = result, tx\.environment == \.production, tx\.appAccountToken == token, productIDs\.contains\(tx\.productID\)/g)?.length,2);
+ assert.doesNotMatch(reader,/AppStore\.sync|AppTransaction\.refresh|\.purchase\(|\.finish\(/);
 });

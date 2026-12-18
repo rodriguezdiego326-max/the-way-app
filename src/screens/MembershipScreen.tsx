@@ -105,17 +105,31 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       if (error instanceof Error && error.message === 'checkout_paused') {
         setPurchaseNotice(text('New purchases are paused. You can still restore purchases.', 'Las compras nuevas están en pausa. Aún puedes restaurar tus compras.'));
       } else {
-        setPurchaseNotice(text('We could not confirm your purchase. Use Restore Purchases to retry verification; do not purchase again.', 'No pudimos confirmar tu compra. Usa Restaurar compras para volver a verificarla; no compres de nuevo.'));
+        setPurchaseNotice(text('We could not confirm your purchase. Use Check receipts before trying to restore. Do not buy again.', 'No pudimos confirmar tu compra. Usa Verificar recibos antes de restaurar las compras. No vuelvas a comprar.'));
       }
     } finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
   };
-  const restore = async () => {
+  const recoverPurchases = async (syncWithApple: boolean) => {
+    if (!billing.enabled || stagingFamilyCheckoutEnabled || purchaseBusy || loading) return;
     setPurchaseBusy(true); setPurchaseNotice('');
     try {
-      const result = await restoreCustomerMembership(true);
-      setPurchaseNotice(result.unresolved ? text('Some transactions could not be verified. Please retry restoration.', 'No se pudieron verificar algunas transacciones. Intenta restaurarlas de nuevo.') : result.verified ? text('Purchases verified.', 'Compras verificadas.') : text('No eligible purchases found.', 'No se encontraron compras elegibles.'));
-    } catch { setPurchaseNotice(text('Restoration unavailable. Please retry.', 'Restauración no disponible. Inténtalo de nuevo.')); }
-    finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
+      const result = await restoreCustomerMembership(syncWithApple);
+      if (result.unresolved) {
+        setPurchaseNotice(text('Some purchases could not be verified. Do not buy again.', 'No se pudieron verificar algunas compras. No vuelvas a comprar.'));
+      } else if (result.verified) {
+        setPurchaseNotice(text('Receipts verified. Check your current plan above.', 'Recibos verificados. Consulta tu plan actual arriba.'));
+      } else {
+        setPurchaseNotice(syncWithApple
+          ? text('No eligible purchases found.', 'No se encontraron compras elegibles.')
+          : text('No receipts found on this device for this account. Restore purchases can sync with Apple.',
+              'No se encontraron recibos en este dispositivo para esta cuenta. Restaurar compras permite sincronizar con Apple.'));
+      }
+    } catch {
+      setPurchaseNotice(syncWithApple
+        ? text('Restore failed. Use Check receipts to look for purchases on this device. Do not buy again.',
+            'No se pudieron restaurar las compras. Usa Verificar recibos para buscar compras en este dispositivo. No vuelvas a comprar.')
+        : text('Could not check receipts. Do not buy again.', 'No se pudieron verificar los recibos. No vuelvas a comprar.'));
+    } finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
   };
   const stagingCheckout = async (action: 'purchase' | 'refresh' | 'restore' | 'manage' | 'refund') => {
     setPurchaseBusy(true);
@@ -255,7 +269,11 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       <button type="button" className="btn-secondary" disabled={loading} onClick={() => setAttempt(n => n + 1)}>{text('Refresh plan details', 'Actualizar detalles de los planes')}</button>
       <section className="premium-card p-5 space-y-3">
         <h2 className="font-medium text-ivory-100">{text('Purchase management', 'Administración de compras')}</h2>
-        <button type="button" disabled={!billing.enabled || purchaseBusy || loading} onClick={() => { if (billing.enabled) void restore(); }} className="btn-secondary text-ivory-300">{billing.enabled ? text('Restore purchases', 'Restaurar compras') : text('Restore purchases — coming soon', 'Restaurar compras — próximamente')}</button>
+        {billing.enabled && !stagingFamilyCheckoutEnabled && <>
+          <p className="text-sm text-ivory-300">{text('Check receipts on this device first. Restore purchases requests a sync with Apple and may ask you to sign in.', 'Primero verifica los recibos de este dispositivo. Restaurar compras solicita una sincronización con Apple y puede pedirte que inicies sesión.')}</p>
+          <button type="button" disabled={purchaseBusy || loading} onClick={() => void recoverPurchases(false)} className="btn-secondary text-ivory-300">{text('Check receipts', 'Verificar recibos')}</button>
+        </>}
+        <button type="button" disabled={!billing.enabled || stagingFamilyCheckoutEnabled || purchaseBusy || loading} onClick={() => void recoverPurchases(true)} className="btn-secondary text-ivory-300">{billing.enabled ? text('Restore purchases', 'Restaurar compras') : text('Restore purchases — coming soon', 'Restaurar compras — próximamente')}</button>
         {!billing.enabled && <p className="text-sm text-ivory-300">{text('Purchase restoration in SOLAPATH will be available when memberships launch. You can review existing Apple subscriptions with Apple.', 'La restauración de compras en SOLAPATH estará disponible cuando se lancen las membresías. Puedes consultar las suscripciones existentes de Apple con Apple.')}</p>}
         {!stagingFamilyCheckoutEnabled && purchaseNotice && <p role="status" className="text-sm text-ivory-300">{purchaseNotice}</p>}
         <button type="button" className="btn-secondary" onClick={() => void open('https://apps.apple.com/account/subscriptions')}>{text('Manage Apple subscriptions', 'Administrar suscripciones de Apple')}</button>

@@ -372,3 +372,23 @@ test('production and wrong-project builds cannot send a request or start checkou
   }
   assert.deepEqual(flow,[]);
 });
+
+test('after failed sync a separate Verify can record active Family, without reviving a refund',async()=>{
+  fx={readError:{code:'apple_restore_system:StoreKit.StoreKitError:1:SKInternalErrorDomain:21'}};
+  await assert.rejects(client.sandboxAction('restore'),e=>client.sandboxStepNotice(e,false)==='Apple restore failed. (SKInternalErrorDomain:21)');
+  assert.deepEqual(flow,['status','restore']);
+  assert.equal(await count(),0);
+  fx={proofs:[proof]};
+  assert.equal(await client.sandboxAction('refresh'),'recorded');
+  assert.deepEqual(flow,['status','restore','status','refresh','status','verify','write','finish']);
+  assert.equal((await client.sandboxStatus()).sandboxPlan,'family');
+  assert.equal(await count(),1);
+  await run("insert into billing_candidate.notification_inbox values('Sandbox','100','123','REFUND',now())");
+  assert.equal(await client.sandboxAction('refresh'),'recorded');
+  const state=await client.sandboxStatus();
+  assert.equal(state.sandboxPlan,'free');
+  assert.equal(state.checkoutEnabled,false);
+  assert.equal(await count(),1);
+  assert.equal(flow.filter(x=>x==='restore').length,1);
+  assert.ok(!flow.includes('buy')&&!flow.includes('sandbox'));
+});

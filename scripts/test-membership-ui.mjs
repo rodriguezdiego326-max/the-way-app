@@ -15,7 +15,13 @@ const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
  '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
- '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){return globalThis.__membership.billing};export async function purchaseCustomerMembership(id){globalThis.__membership.purchases.push(id);return 'verified'};export async function restoreCustomerMembership(){globalThis.__membership.restores++;return {verified:1,unresolved:0}}`,
+ '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){return globalThis.__membership.billing};export async function purchaseCustomerMembership(id){globalThis.__membership.purchases.push(id);return 'verified'};export async function restoreCustomerMembership(sync){
+   const f=globalThis.__membership;
+   if(sync===true){f.restores++;if(f.syncFails)throw Error('private StoreKit text')}
+   else if(sync===false){f.checks++;if(f.checkFails)throw Error('private receipt text')}
+   else throw Error('unexpected recovery action');
+   return f.recoveryResult??{verified:1,unresolved:0};
+ }`,
  '@/lib/privacyConfig':`export const openPrivacyPolicy=()=>{};`,
  '@capacitor/core':`export const Capacitor={getPlatform:()=> 'ios'};export const registerPlugin=()=>({});`,
  '@capacitor/browser':`export const Browser={open:async({url})=>globalThis.__membership.links.push(url)};`,
@@ -101,6 +107,44 @@ for(const [language,paused,restore,yearly] of [
   await act(async()=>button(restore).click());
   assert.equal(fixture.restores,restores+1);
  } finally {await act(async()=>root.unmount())}
+});
+
+for(const es of [false,true]) test('receipt check stays separate from failed Restore in '+(es?'Spanish':'English'),async()=>{
+ const lookup=es?'Verificar recibos':'Check receipts',restore=es?'Restaurar compras':'Restore purchases';
+ fixture.language=es?'es':'en';fixture.billing={enabled:false};fixture.checks=0;fixture.syncFails=true;
+ const root=createRoot(host), buys=fixture.purchases.length, restores=fixture.restores;
+ try {
+  await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));
+  assert.equal(button(lookup),undefined);
+  fixture.billing={enabled:true,checkoutEnabled:false,plan:'free'};
+  await act(async()=>button(es?'Actualizar detalles de los planes':'Refresh plan details').click());
+  assert.equal(button(lookup).disabled,false);
+  await act(async()=>button(restore).click());
+  assert.equal(fixture.checks,0);
+  assert.ok(host.textContent.includes(lookup));
+  assert.match(host.textContent,es?/No se pudieron restaurar las compras/:/Restore failed/);
+  fixture.checkFails=true;
+  await act(async()=>button(lookup).click());
+  assert.match(host.textContent,es?/No se pudieron verificar los recibos/:/Could not check receipts/);
+  assert.doesNotMatch(host.textContent,/private/);
+  fixture.checkFails=false;
+  fixture.recoveryResult={verified:0,unresolved:0};
+  await act(async()=>button(lookup).click());
+  assert.match(host.textContent,es?/No se encontraron recibos/:/No receipts found/);
+  fixture.recoveryResult={verified:1,unresolved:1};
+  await act(async()=>button(lookup).click());
+  assert.match(host.textContent,es?/No se pudieron verificar algunas compras/:/Some purchases could not be verified/);
+  fixture.recoveryResult={verified:1,unresolved:0};
+  await act(async()=>button(lookup).click());
+  assert.match(host.textContent,es?/Recibos verificados/:/Receipts verified/);
+  assert.match(host.textContent,es?/Plan de pago verificado: Gratis/:/Verified paid plan: Free/);
+  assert.equal(fixture.checks,4);
+  assert.equal(fixture.restores,restores+1);
+  assert.equal(fixture.purchases.length,buys);
+ } finally {
+  fixture.syncFails=fixture.checkFails=false;delete fixture.recoveryResult;fixture.billing={enabled:false};
+  await act(async()=>root.unmount());
+ }
 });
 
 test('account deletion subscription disclosure remains bilingual and optional',async()=>{
