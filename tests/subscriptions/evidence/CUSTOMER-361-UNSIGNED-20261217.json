@@ -43,7 +43,16 @@
     "typechecksPassed": true,
     "controllerChecksLocal": 7,
     "applicationChangesSinceUnsigned": 0,
-    "status": "OFFLINE_CHECKS_PASSED",
-    "exportAndPermissionsUnitTestsPassed": 2
+    "status": "MONITORING",
+    "exportAndPermissionsUnitTestsPassed": 2,
+    "authorization": {
+      "scope": "One replacement owner-only M2 job for 0.3.1 (361)",
+      "maxBuildMinutes": 25,
+      "maximumUsd": 2.38,
+      "automaticRetries": 0,
+      "approved": true
+    },
+    "monitorRun": 50205862197,
+    "controllerCommit": "4125b6fe68a9211000f38727eac29a60ba44b91c"
   }
 }
