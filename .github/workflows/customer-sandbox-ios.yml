@@ -1,13 +1,13 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-ask-family-http-363]
+    branches: [codex/regular-ask-log-privacy-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
   regular:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'abb7e08a569bf31d48d7942fdc45475999f46c5a'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'f6728d59cc052b98f42545c59f7b9a0e9391d8a5'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -17,14 +17,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 'abb7e08a569bf31d48d7942fdc45475999f46c5a'
+          ref: 'f6728d59cc052b98f42545c59f7b9a0e9391d8a5'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = 'abb7e08a569bf31d48d7942fdc45475999f46c5a'
+          test "$(git rev-parse HEAD)" = 'f6728d59cc052b98f42545c59f7b9a0e9391d8a5'
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck all regular app sources
         run: |
