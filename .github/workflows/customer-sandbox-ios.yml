@@ -1,7 +1,7 @@
-name: Qualify Sandbox 363 on device and simulator without signing
+name: Check StoreKit recovery in unsigned Sandbox 363
 on:
   push:
-    branches: [codex/customer-363-renewal]
+    branches: [codex/customer-363-storekit-unsigned]
     paths:
       - '.github/workflows/customer-sandbox-ios.yml'
       - 'tests/subscriptions/customer-sandbox/ios/SignIn.swift'
@@ -16,7 +16,7 @@ permissions:
   contents: read
 jobs:
   package:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '7b5e25d1ab670f71f774ffeebd8f2d1b9ad187af'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '2688608f5db7e643c836158e0f0d3c05ef6b7cdd'
     runs-on: macos-15
     timeout-minutes: 20
     steps:

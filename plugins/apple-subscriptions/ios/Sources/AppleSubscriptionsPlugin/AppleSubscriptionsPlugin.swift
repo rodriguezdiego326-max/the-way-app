@@ -22,6 +22,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stagingRefund", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionCheckoutStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionPurchase", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "productionUnfinished", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionTransactions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionRestore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionFinish", returnType: CAPPluginReturnPromise)
@@ -61,11 +62,13 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func internalCheckoutStatus(_ call: CAPPluginCall) {
         call.resolve(["enabled": internalCheckoutEnabled])
     }
+    @MainActor private var productionRevision: UInt64 = 0
     private var updates: Task<Void, Never>?
     public override func load() {
-        updates = Task { [weak self] in
+        updates = Task { @MainActor [weak self] in
             for await _ in Transaction.updates {
                 guard let self = self else { return }
+                self.productionRevision &+= 1
                 self.notifyListeners("transactionsChanged", data: [:])
             }
         }
@@ -454,9 +457,18 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard productionCheckoutEnabled, !productionAttemptInFlight else { throw Failure("production_checkout_disabled") }
                 productionAttemptInFlight = true
                 defer { productionAttemptInFlight = false }
+                let revision = productionRevision
                 try await productionAppVerified()
                 guard let product = try await Product.products(for: [id]).first, product.type == .autoRenewable else {
                     throw Failure("product_unavailable")
+                }
+                // Recheck after the asynchronous product lookup. Only this
+                // pre-sheet path may report that no purchase was attempted.
+                let outstanding = try await productionSamples(token, unfinishedOnly: true)
+                guard outstanding.isEmpty, revision == productionRevision else {
+                    notifyListeners("transactionsChanged", data: [:])
+                    call.resolve(["status": "interrupted"])
+                    return
                 }
                 guard #available(iOS 17.0, *),
                       let window = bridge?.viewController?.viewIfLoaded?.window,
@@ -478,21 +490,34 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private func productionSamples(_ token: UUID) async throws -> [[String: String]] {
+    private func productionSamples(_ token: UUID, unfinishedOnly: Bool = false) async throws -> [[String: String]] {
         try await productionAppVerified()
         guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
-        var rows: [UInt64: [String: String]] = [:]
-        for await result in Transaction.currentEntitlements {
-            if case .verified(let tx) = result, tx.environment == .production, tx.appAccountToken == token, productIDs.contains(tx.productID) {
-                rows[tx.id] = ["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation]
+        // Keep both sources intact. The client checks for conflicting
+        // signatures before sending or finishing any copy of a transaction.
+        var rows: [[String: String]] = []
+        if !unfinishedOnly {
+            for await result in Transaction.currentEntitlements {
+                if case .verified(let tx) = result, tx.environment == .production, tx.appAccountToken == token, productIDs.contains(tx.productID) {
+                    rows.append(["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation])
+                }
             }
         }
         for await result in Transaction.unfinished {
             if case .verified(let tx) = result, tx.environment == .production, tx.appAccountToken == token, productIDs.contains(tx.productID) {
-                rows[tx.id] = ["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation]
+                rows.append(["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation])
             }
         }
-        return Array(rows.values)
+        return rows
+    }
+
+    // Passive recovery never requests a sync or scans paid history.
+    @objc func productionUnfinished(_ call: CAPPluginCall) {
+        guard let raw = call.getString("accountToken"), let token = UUID(uuidString: raw) else { call.reject("invalid_account"); return }
+        Task { @MainActor in
+            do { call.resolve(["transactions": try await productionSamples(token, unfinishedOnly: true)]) }
+            catch { reject(call, error, stage: "production_unfinished") }
+        }
     }
 
     @objc func productionTransactions(_ call: CAPPluginCall) {
@@ -524,10 +549,14 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 for await result in Transaction.unfinished {
                     if case .verified(let tx) = result, tx.id == id, tx.environment == .production,
                        tx.appAccountToken == token, productIDs.contains(tx.productID) {
-                        await tx.finish(); break
+                        await tx.finish()
+                        call.resolve(["status": "finished", "transactionId": String(tx.id)])
+                        return
                     }
                 }
-                call.resolve()
+                // A current entitlement can already be finished. Do not let
+                // a missing queue entry suppress a future unfinished update.
+                call.resolve(["status": "not_pending", "transactionId": String(id)])
             } catch { reject(call, error, stage: "production_finish") }
         }
     }
