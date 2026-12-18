@@ -17,3 +17,6 @@ trap cleanup EXIT
 "$bin/pg_ctl" -D "$socket/data" -l "$socket/server.log" -o "-c listen_addresses='' -k $socket -p 5432" -w start
 "$bin/createdb" -h "$socket" -p 5432 ask_fixture
 SOLAPATH_DISPOSABLE_SOCKET="$socket" node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-host/ask-rate-concurrency.mjs
+if [[ "${1:-}" == "--http" ]]; then
+  SOLAPATH_DISPOSABLE_SOCKET="$socket" node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-host/ask-postgrest.mjs
+fi

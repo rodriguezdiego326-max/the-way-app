@@ -1,0 +1,179 @@
+// Runs only inside ask-rate-postgres.sh, after the SQL concurrency suite.
+// Both Postgres and PostgREST bind to the new private socket directory.
+// The handler uses actual REST requests for profiles, rate control and quota.
+// Auth, telemetry and provider responses stay synthetic.
+import assert from 'node:assert/strict';
+import {test,before,after} from 'node:test';
+import {spawn,execFileSync,execFile} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {statSync,existsSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
+import {promisify} from 'node:util';
+import {runInNewContext} from 'node:vm';
+import {SignJWT} from 'jose';
+import {bundleHandler} from './ask-session-checks.mjs';
+
+const dir=process.env.SOLAPATH_DISPOSABLE_SOCKET;
+assert.match(dir,/^\/tmp\/solapath-ask-[A-Za-z0-9]+$/);
+assert.equal(statSync(dir).uid,process.getuid());
+assert.equal(statSync(dir).mode&0o077,0);
+const socket=dir+'/rest.sock';
+assert.ok(!existsSync(socket));
+const local={PATH:process.env.PATH,LC_ALL:'C'};
+const sql=statement=>execFileSync('psql',['-X','-qAt','-h',dir,'-p','5432','-d','ask_fixture','-v','ON_ERROR_STOP=1','-c',statement],
+ {env:local,encoding:'utf8',timeout:6000}).trim();
+const secret=randomBytes(36).toString('hex');
+const jwt=role=>new SignJWT({role}).setProtectedHeader({alg:'HS256'}).setExpirationTime('3m').sign(new TextEncoder().encode(secret));
+const service=await jwt('service_role');
+const user=crypto.randomUUID(),first=crypto.randomUUID(),second=crypto.randomUUID();
+const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',
+ SUPABASE_SERVICE_ROLE_KEY:service,SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED:'true',
+ SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED:'true',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',AI_RETRY_COUNT:'0'};
+const source=(await bundleHandler()).outputFiles[0].text;
+let server;
+
+async function http(path,opts={}){
+ assert.match(path,/^\/(?:profiles|rate_limit_buckets|rpc\/billing_reserve_session_ask)(?:\?|$)/);
+ const args=['--disable','--silent','--show-error','--max-time','4','--unix-socket',socket,
+  '--globoff','--request',opts.method??'GET','--write-out','\n%{response_code}'];
+ for(const [k,v] of Object.entries(opts.headers??{}))args.push('--header',k+': '+v);
+ if(opts.body)args.push('--data-binary',opts.body);
+ args.push('http://localhost'+path);
+ let stdout;
+ try{({stdout}=await promisify(execFile)('curl',args,{env:local,timeout:5000,signal:opts.signal}))}
+ catch{throw Error('local HTTP transport failed')}
+ const at=stdout.lastIndexOf('\n');
+ const status=Number(stdout.slice(at+1));
+ const body=stdout.slice(0,at);
+ return new Response(body||null,{status});
+}
+
+before(async()=>{
+ assert.equal(sql("select current_database()='ask_fixture' and current_setting('listen_addresses')=''"),'t');
+ sql(`create role ask_gateway login noinherit;
+  grant anon,authenticated,service_role to ask_gateway;
+  alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text;
+  alter table public.profiles enable row level security;
+  grant select(id,ai_processing_consent,ai_processing_consent_version) on public.profiles to service_role;
+  insert into auth.users(id) values ('${user}');
+  insert into public.profiles values ('${user}',true,'2026-11-05-v1');
+  insert into auth.sessions(id,user_id) values ('${first}','${user}'),('${second}','${user}');
+  update billing_candidate.purchase_binding_config set enabled=true;
+  update billing_candidate.usage_limits set daily_ask=2 where plan='free';`);
+ server=spawn('postgrest',[],{env:{...local,
+  PGRST_DB_URI:'postgresql://ask_gateway@/ask_fixture?host='+encodeURIComponent(dir)+'&port=5432',
+  PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_DB_CONFIG:'false',
+  PGRST_SERVER_UNIX_SOCKET:socket,PGRST_SERVER_UNIX_SOCKET_MODE:'600',
+  PGRST_JWT_SECRET:secret,PGRST_LOG_LEVEL:'warn'},stdio:['ignore','ignore','inherit']});
+ for(let i=0;i<80;i++){
+  if(server.exitCode!==null)throw Error('local PostgREST stopped');
+  if(existsSync(socket)){
+   const r=await http('/profiles?select=id&limit=0',{headers:{Authorization:'Bearer '+service}}).catch(()=>null);
+   if(r?.status===200)return;
+  }
+  await delay(100);
+ }
+ throw Error('private socket never became ready');
+});
+after(()=>{server?.kill('SIGTERM')});
+const used=()=>Number(sql(`select coalesce(sum(used),0) from billing_candidate.daily_usage where account_id='${user}'`));
+const reset=()=>sql(`delete from billing_candidate.daily_usage where account_id='${user}';
+ delete from public.rate_limit_buckets where identifier='${user}';
+ update billing_candidate.purchase_binding_config set enabled=true;
+ update public.profiles set ai_processing_consent=true where id='${user}';
+ update auth.sessions set not_after=null where user_id='${user}';`);
+
+async function ask(sid,{barrier,drop=false,advanced=false}={}){
+ let handler,generated=0,attempts=0;
+ const problems=[],requests=[];
+ const bearer='mock.'+Buffer.from(JSON.stringify({sub:user,session_id:sid,aal:'aal1'})).toString('base64url')+'.fixture';
+ const transport=async(target,opts={})=>{
+  const url=new URL(target);
+  if(target==='https://api.openai.com/v1/chat/completions'){
+   generated++;
+   return Response.json({choices:[{message:{content:'{"answer_summary":"Local test answer."}'}}]});
+  }
+  if(url.origin!==env.SUPABASE_URL){problems.push('unexpected origin');throw Error('unexpected origin')}
+  if(url.pathname==='/auth/v1/user')return Response.json({id:user});
+  if(['/rest/v1/audit_trail','/rest/v1/ai_usage_log'].includes(url.pathname))return new Response(null,{status:204});
+  const route=url.pathname.replace(/^\/rest\/v1/,'');
+  let response;
+  try{
+   response=await http(route+url.search,opts);
+   const failed=response.ok?null:await response.clone().json().catch(()=>({}));
+   requests.push([opts.method??'GET',route,response.status,failed?.code]);
+   if(!response.ok&&!(barrier&&opts.method==='POST'&&response.status===409))problems.push(requests.at(-1));
+   if(route==='/rate_limit_buckets'&&!opts.method&&barrier)await barrier();
+  }catch(e){problems.push(e.message);throw e}
+  if(route==='/rpc/billing_reserve_session_ask'){
+   attempts++;
+   if(drop)throw Error('lost reply');
+  }
+  return response;
+ };
+ runInNewContext(source,{Deno:{env:{get:key=>env[key]},serve:fn=>{handler=fn}},fetch:transport,
+  Request,Response,URL,TextEncoder,TextDecoder,crypto,atob,btoa,AbortController,setTimeout,clearTimeout});
+ const r=await handler(new Request(env.SUPABASE_URL,{method:'POST',headers:{authorization:'Bearer '+bearer},
+  body:JSON.stringify({question:'What is hope?',conversation_history:[],theological_depth:advanced?'deep_study':'simple'})}));
+ assert.deepEqual(problems,[],JSON.stringify(requests));
+ const body=await r.json();
+ if(r.ok)assert.equal(body.answer_summary,'Local test answer.');
+ return [r.status,body.error,attempts,generated];
+}
+const ok=[200,undefined,1,1],busy=[503,'rate_check_unavailable',0,0];
+test('HTTP Ask creates, patches and reads the real bucket before daily exhaustion',async()=>{
+ reset();
+ assert.deepEqual(await ask(first),ok);
+ assert.deepEqual(await ask(second),ok);
+ assert.deepEqual(await ask(first),[429,'limit_reached',1,0]);
+ assert.equal(used(),2);
+});
+test('HTTP Ask stops before paid generation on consent withdrawal, sign-out, restricted depth or disabled billing',async()=>{
+ reset();
+ sql(`update public.profiles set ai_processing_consent=false where id='${user}'`);
+ assert.deepEqual(await ask(first),[403,'ai_consent_required',0,0]);
+ assert.equal(sql(`select count(*) from public.rate_limit_buckets where identifier='${user}'`),'0');
+ reset();
+ sql(`update auth.sessions set not_after=now()-interval '1 minute' where id='${first}'`);
+ assert.deepEqual(await ask(first),[503,'unavailable',1,0]);
+ assert.deepEqual(await ask(second,{advanced:true}),[403,'upgrade_required',1,0]);
+ sql('update billing_candidate.purchase_binding_config set enabled=false');
+ assert.deepEqual(await ask(second),[503,'unavailable',1,0]);
+ assert.equal(used(),0);
+});
+test('HTTP Ask lost post-commit reply consumes one attempt and never regenerates',async()=>{
+ reset();
+ assert.deepEqual(await ask(first,{drop:true}),[503,'unavailable',1,0]);
+ assert.equal(used(),1);
+ assert.deepEqual(await ask(second),ok);
+ assert.equal(used(),2);
+});
+for(const existing of [false,true])test('HTTP Ask simultaneous '+(existing?'patches':'inserts')+' admit one generation',async()=>{
+ reset();
+ if(existing)sql(`insert into public.rate_limit_buckets(identifier,endpoint,tokens,last_refill_at)
+  values ('${user}','intelligence',1,now()-interval '1 second')`);
+ const gate=Promise.withResolvers();
+ let n=0;
+ const barrier=async()=>{if(++n===2)gate.resolve();await gate.promise};
+ const timer=setTimeout(()=>gate.reject(Error('read barrier failed')),6000);
+ try{
+  const results=await Promise.all([ask(first,{barrier}),ask(second,{barrier})]);
+  assert.equal(n,2);
+  assert.deepEqual(results.sort((a,b)=>a[0]-b[0]),[ok,busy]);
+  assert.equal(used(),1);
+ }finally{clearTimeout(timer)}
+});
+test('HTTP clients cannot inspect or write counters or reserve directly',async()=>{
+ reset();
+ for(const role of ['anon','authenticated']){
+  const headers={Authorization:'Bearer '+await jwt(role),'Content-Type':'application/json'};
+  for(const [path,body] of [['/rate_limit_buckets?select=tokens'],['/rate_limit_buckets',
+   {identifier:user,endpoint:'intelligence',tokens:19,last_refill_at:new Date().toISOString()}],
+   ['/rpc/billing_reserve_session_ask',{p_account:user,p_session:first,p_advanced:false,p_aal2:false}]]){
+   const r=await http(path,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})});
+   assert.ok([401,403,404].includes(r.status),role+' '+path+' '+r.status);
+  }
+ }
+ assert.equal(used(),0);
+ assert.equal(sql(`select count(*) from public.rate_limit_buckets where identifier='${user}'`),'0');
+});
