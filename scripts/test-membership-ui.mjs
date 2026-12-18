@@ -614,3 +614,90 @@ for(const language of ['en','es'])test(language+' real client and screen reconne
   delete globalThis.__recoveryUI;fixture.language=original;
  }
 });
+
+// Exercise the real application auth listener, routing and sign-out handler.
+// Keep other screens and platform services out of this account-boundary test.
+async function signOutApp(f){
+ globalThis.__signOutUI=f;
+ const built=await build({entryPoints:['src/App.tsx'],bundle:true,write:false,format:'esm',platform:'node',
+  jsx:'automatic',define:{'import.meta.env':'{"DEV":false,"MODE":"production"}'},
+  plugins:[{name:'sign-out',setup(b){
+   b.onResolve({filter:/^react(?:\/|$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
+   b.onResolve({filter:/^@\//},a=>({path:a.path,namespace:'screen'}));
+   b.onLoad({filter:/.*/,namespace:'screen'},({path})=>{
+    const names={
+     '@/components/OfflineReadingBoundary':'({renderApp})=>renderApp(()=>{})',
+     '@/screens/OfflineBibleScreen':'({onReturnToApp})=><button onClick={onReturnToApp}>Return</button>',
+     '@/components/SplashScreen':'({onComplete})=><button onClick={onComplete}>Start</button>',
+     '@/components/WelcomeScreen':"()=> 'Welcome'",
+     '@/components/Onboarding':"({onSignOut,account})=><button onClick={onSignOut}>{account.id}</button>",
+     '@/components/ErrorBoundary':'({children})=>children'
+    };
+    return {loader:'jsx',contents:`
+     const f=globalThis.__signOutUI, noop=()=>{};
+     export default ${names[path]??'()=>null'};
+     export const supabase=f.client,LanguageProvider=({children})=>children,useLanguage=()=>({language:f.language,setLanguage:noop}),
+      useSermonRecording=()=>({recorder:{setOwner:noop}}),OPEN_SERMON_RECORDER_EVENT='record',
+      useActivityUnread=()=>({counts:{},refresh:noop}),useOnboardingReminders=noop,useOwnerLibraryAccess=noop,
+      startInviteLinkListener=noop,loadInviteRoute=()=>null,clearPendingInvite=noop,
+      clearSignInLanguage=noop,requestedSignInLanguage=noop,startPushRuntime=async()=>noop,refreshPushState=async()=>{},
+      releasePushForSignOut=async()=>{f.push++},releaseOnboardingRemindersForSignOut=async()=>f.wait,
+      cancelOnboardingReminderWork=noop,watchAudioCleanup=noop,sweepUserDrafts=noop,watchCustomerRecovery=id=>{
+       f.watching=id;return ()=>{f.watching=null}
+      },parsePassageReference=noop,isDevOverlayType=()=>false,finishSetup=noop,PURPOSE_FILM_SOURCES={},
+      loadCircleForActivity=noop,resolveActivityDestination=noop,fetchActivityById=noop,markActivityRead=noop;
+    `};
+   });
+  }}]});
+ return (await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64')+'#'+Math.random())).default;
+}
+for(const language of ['en','es'])for(const mode of ['network','storage','unchanged','switch']){
+ test(language+' application sign-out protects the next account after '+mode,async()=>{
+  const f={language,session:{user:{id:'member-A'}},calls:0,push:0,mode};
+  f.client={
+   from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null})})})}),
+   auth:{
+    getSession:async()=>({data:{session:f.session}}),
+    onAuthStateChange:fn=>{f.change=fn;return {data:{subscription:{unsubscribe:()=>{}}}}},
+    signOut:async()=>{
+     f.calls++;
+     if(f.mode==='network')return {error:Error('private auth detail')};
+     if(f.mode==='storage')throw Error('private storage detail');
+     if(f.mode!=='unchanged'){f.session=null;f.change('SIGNED_OUT',null)}
+     return {error:null};
+    }
+   }
+  };
+  const root=createRoot(host);
+  const click=async b=>act(async()=>b.click());
+  try{
+   const App=await signOutApp(f);
+   await act(async()=>root.render(createElement(App)));
+   await click(button('Start'));assert.equal(f.watching,'member-A');
+   let resume;f.wait=new Promise(resolve=>{resume=resolve});
+   await click(button('member-A'));
+   assert.equal(f.watching,null);assert.doesNotMatch(host.textContent,/Welcome|member-A/);
+   assert.match(host.textContent,language==='es'?/Cerrando sesión/:/Signing out/);
+   if(mode==='switch'){
+    f.session={user:{id:'member-B'}};
+    await act(async()=>f.change('SIGNED_IN',f.session));
+    await act(async()=>resume());
+    assert.equal(f.calls+f.push,0);assert.equal(f.watching,'member-B');assert.ok(button('member-B'));
+    return;
+   }
+   await act(async()=>resume());
+   assert.doesNotMatch(host.textContent,/Welcome|private|member-A/);
+   assert.ok(host.querySelector('[role=alert]'));
+   await act(async()=>f.change('TOKEN_REFRESHED',f.session));
+   assert.equal(f.watching,null);
+   await click(button(language==='es'?'Leer la Biblia sin conexión':'Read Bible offline'));
+   await click(button('Return'));
+   assert.ok(host.querySelector('[role=alert]'));assert.equal(f.watching,null);
+   assert.doesNotMatch(host.textContent,/Welcome|member-A/);
+   f.mode='ok';
+   const retry=button(language==='es'?'Reintentar cerrar sesión':'Try signing out again');
+   await act(async()=>{retry.click();retry.click()});
+   assert.equal(f.calls,2);assert.equal(host.textContent,'Welcome');
+  }finally{await act(async()=>root.unmount());delete globalThis.__signOutUI}
+ });
+}

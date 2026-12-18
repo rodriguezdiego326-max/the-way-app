@@ -27,6 +27,7 @@ import LibrarySearchScreen from '@/screens/LibrarySearchScreen';
 import { isDevOverlayType } from '@/lib/devOverlayTypes';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineReadingBoundary from '@/components/OfflineReadingBoundary';
+import OfflineBibleScreen from '@/screens/OfflineBibleScreen';
 import WelcomeScreen from '@/components/WelcomeScreen';
 import BrandMark from '@/components/BrandMark';
 import type { BibleTranslation } from '@/lib/bibleTypes';
@@ -240,6 +241,8 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     return () => window.removeEventListener(OPEN_SERMON_RECORDER_EVENT, openRecorder);
   }, []);
   const [session, setSession] = useState<{ user: { id: string; email?: string } | null } | null>(null);
+  const exitRef = useRef<{ owner: string; busy: boolean } | null>(null);
+  const [exitState, setExitState] = useState<'idle' | 'working' | 'retry' | 'reading'>('idle');
   const { recorder: { setOwner: setRecordingOwner } } = useSermonRecording();
   useEffect(() => {
     setRecordingOwner(session?.user?.id ?? null);
@@ -385,6 +388,13 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
       receivedEvent = true;
       const signedOut = event === 'SIGNED_OUT' || !s;
       const nextUserId = signedOut ? null : s.user.id;
+      if (exitRef.current && nextUserId) {
+        // A refresh cannot reopen the session being removed. A different
+        // login cancels the old cleanup before it can sign out that user.
+        if (exitRef.current.owner === nextUserId) return;
+        exitRef.current = null;
+        setExitState('idle');
+      }
       // A direct switch also invalidates the old profile and any open confirmation.
       if (signedOut || (currentUserId && currentUserId !== nextUserId)) {
         if (event === 'SIGNED_OUT') clearSignInLanguage();
@@ -491,23 +501,48 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   }
 
   async function handleSignOut() {
+    const owner = exitRef.current?.owner ?? signedInUserId;
+    if (!owner || exitRef.current?.busy) return;
+    const exit = { owner, busy: true };
+    exitRef.current = exit;
+    setExitState('working');
+    // Unmount private screens and stop purchase recovery before awaiting
+    // cleanup. The welcome screen requires confirmed session removal.
+    authGenerationRef.current++;
+    setSession(null);
     clearSignInLanguage();
     setProfileLanguageError(false);
     setProfileLoadError(false);
     setSetupLanguage(null);
     setPendingPushActivityId(null);
-    await releaseOnboardingRemindersForSignOut(signedInUserId);
-    await releasePushForSignOut();
-    authGenerationRef.current++;
     setProfileLoading(false);
     setAuthLoading(false);
-    setSession(null);
     setAppState('app');
     setProfile(null);
     setOverlay({ type: 'none' });
     setActiveTab('today');
     setInviteRoute(loadInviteRoute());
-    await supabase.auth.signOut();
+    try {
+      await releaseOnboardingRemindersForSignOut(owner);
+      if (exitRef.current !== exit) return;
+      await releasePushForSignOut();
+      if (exitRef.current !== exit) return;
+      const before = await supabase.auth.getSession();
+      if (exitRef.current !== exit) return;
+      if (before.error || (before.data.session && before.data.session.user.id !== owner)) throw Error('session_changed');
+      const result = await supabase.auth.signOut();
+      if (exitRef.current !== exit) return;
+      if (result.error) throw Error('sign_out_failed');
+      const after = await supabase.auth.getSession();
+      if (exitRef.current !== exit) return;
+      if (after.error || after.data.session) throw Error('session_remains');
+      exitRef.current = null;
+      setExitState('idle');
+    } catch {
+      if (exitRef.current !== exit) return;
+      exit.busy = false;
+      setExitState('retry');
+    }
   }
 
   const [onboardingSaving, setOnboardingSaving] = useState(false);
@@ -640,6 +675,26 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         </>
       </ErrorBoundary>
     );
+  }
+
+  // Keep the retry state mounted while reading. The ordinary offline entry
+  // point remounts the signed-in shell when the reader returns.
+  if (exitState === 'reading') {
+    return <ErrorBoundary><OfflineBibleScreen onReturnToApp={() => setExitState('retry')} /></ErrorBoundary>;
+  }
+  if (exitState !== 'idle') {
+    const es = language === 'es';
+    return <div className="app-container bg-ink-950 min-h-screen flex flex-col items-center justify-center px-6 gap-4">
+      {exitState === 'working'
+        ? <p role="status">{es ? 'Cerrando sesión…' : 'Signing out…'}</p>
+        : <>
+          <p role="alert" className="text-ivory-300 text-sm text-center">{es
+            ? 'No pudimos confirmar el cierre de sesión. Revisa tu conexión y vuelve a intentarlo antes de compartir este dispositivo.'
+            : 'We couldn’t confirm sign-out. Check your connection and try again before sharing this device.'}</p>
+          <button type="button" className="btn-primary" onClick={() => void handleSignOut()}>{es ? 'Reintentar cerrar sesión' : 'Try signing out again'}</button>
+          <button type="button" className="btn-secondary" onClick={() => setExitState('reading')}>{es ? 'Leer la Biblia sin conexión' : 'Read Bible offline'}</button>
+        </>}
+    </div>;
   }
 
   if (appState === 'splash') {

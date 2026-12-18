@@ -167,6 +167,14 @@ Three new tests failed on the old adapter. Four adapter cases now cover transien
 
 Each offline configuration passed 850 checks (667 subscription, 181 Apple and Membership, two signing), with zero skips. Targeted strict TypeScript validation passed. Native Keychain behavior still needs a device check. On the next appropriate internal candidate, verify that sign-out and relaunch cannot show another account’s reminder, then sign back in as the original owner and verify the pending reminder still prevents a duplicate checkout. Use simulated pending evidence for this check.
 
+### Confirm sign-out before returning to Welcome
+
+The regular app now unmounts private screens and stops automatic purchase recovery as soon as sign-out begins. It checks the session before requesting sign-out and confirms its removal before returning to Welcome. A returned service error, storage exception or unchanged session shows a retry action. The old account cannot restart recovery through an intervening token refresh. A different login during cleanup cancels the previous attempt. The offline reader returns to the retry screen without reopening the prior profile.
+
+All eight new English and Spanish app tests initially reproduced an active recovery listener during cleanup. They now pass through failure, retry, repeated taps, offline reading and account switching. These tests render the regular App component with simulated auth events, platform services and child screens. The retry screen is in memory. Restarting the app after a failed sign-out still requires independent device validation.
+
+Both offline runs passed 858 checks each (667 subscription checks, 189 Apple and UI checks, two signing checks). The comparison preserves the Build 363 Sandbox client, screen and native marker. The updated regular entry point was bundled for tests. Strict TypeScript checking covered the Membership, billing and storage modules only. This result does not establish full normal-app compilation or device behavior.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
