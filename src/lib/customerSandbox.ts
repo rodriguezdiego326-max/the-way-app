@@ -141,6 +141,11 @@ export async function sandboxProducts(){
 }
 let busy=false;
 let submittedPeriod:string|undefined;
+// A submission is not a decision. Scope its display to this owner's same
+// server-confirmed period, just like the duplicate submission guard.
+export function familyRefundSubmitted(s:SandboxStatus|null){
+  return familyOnly && s?.sandboxPlan==='family' && !!s.expiresAt && s.expiresAt===submittedPeriod;
+}
 export function canRequestFamilyRefund(s:SandboxStatus|null){
   return familyOnly && s?.sandboxPlan==='family' && s.checkoutEnabled===false &&
     !!s.expiresAt && s.expiresAt!==submittedPeriod && Date.parse(s.expiresAt)-Date.parse(s.evaluatedAt)>60000;

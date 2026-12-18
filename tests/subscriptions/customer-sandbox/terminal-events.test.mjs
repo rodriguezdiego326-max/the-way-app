@@ -59,7 +59,7 @@ beforeEach(async () => {
   await db.exec('truncate billing_candidate.customer_sandbox_receipts,billing_candidate.notification_inbox');
 });
 
-async function send(type, tx={}, expected=200) {
+async function send(type, tx={}, expected=200, kind='reconcile') {
   const code = await processNotification({signedPayload:'outer.test.signature'}, {
     async verifyAndDecodeNotification() {
       return {version:'2.0',notificationUUID:'00000000-0000-4000-8000-000000000010',
@@ -70,7 +70,11 @@ async function send(type, tx={}, expected=200) {
         signedDate:now,type:'Auto-Renewable Subscription',inAppOwnershipType:'PURCHASED',...tx};
     }
   }, {environment:'Sandbox',nowMs:now}, async event => {
-    assert.equal(event.kind,'reconcile');
+    assert.equal(event.kind,kind);
+    if(kind==='manual_review'){
+      assert.equal(event.transactionId,undefined);
+      assert.equal(event.originalTransactionId,undefined);
+    }
     await db.query('insert into billing_candidate.notification_inbox values ($1,$2,$3,$4,$5)',
       [event.environment,event.originalTransactionId,event.transactionId,event.notificationType,
        new Date(event.signedAtMs).toISOString()]);
@@ -175,3 +179,16 @@ test('conflicting period dates return HTTP 409 without replacing verified dates'
   await request({expiresDate:now+900000},409);
   assert.equal(Date.parse((await request()).expiresAt),Date.parse(proof.expires));
 });
+for(const decision of ['REFUND','REFUND_DECLINED']){
+  test('Family remains during review and follows '+decision,async()=>{
+    assert.equal((await request({})).sandboxPlan,'family');
+    await send('DID_CHANGE_RENEWAL_STATUS');
+    await send('CONSUMPTION_REQUEST',{},200,'manual_review');
+    assert.equal((await request()).sandboxPlan,'family');
+    await send(decision,{},200,decision==='REFUND'?'reconcile':'manual_review');
+    const expected=decision==='REFUND'?'free':'family';
+    assert.equal((await request()).sandboxPlan,expected);
+    assert.equal((await request({})).sandboxPlan,expected);
+    assert.equal((await query('select count(*)::int as n from billing_candidate.customer_sandbox_receipts')).n,1);
+  });
+}

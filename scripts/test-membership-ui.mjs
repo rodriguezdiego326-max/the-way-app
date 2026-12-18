@@ -172,7 +172,8 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
   '../lib/customerSandboxSession':"export const supabase={auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}};",
   '../lib/customerSandbox':`
    const f=globalThis.__customerSandboxUI;
-   export const canRequestFamilyRefund=s=>s?.sandboxPlan==="family"&&!s.checkoutEnabled;
+   export const familyRefundSubmitted=s=>s?.sandboxPlan==="family" && f.refunds===1;
+   export const canRequestFamilyRefund=s=>s?.sandboxPlan==="family"&&!s.checkoutEnabled&&!familyRefundSubmitted(s);
    export const requestFamilyRefund=async()=>{f.refunds++;return "submitted"};
    export const sandboxStatus=async()=>({sandboxPlan:f.plan,checkoutEnabled:f.enabled,expiresAt:null});
    export const watchSandboxTransactions=notify=>{f.notify=notify;return ()=>{f.notify=null}};
@@ -192,7 +193,7 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
  const {default:Sandbox}=await import('data:text/javascript;base64,'+Buffer.from(code.outputFiles[0].text).toString('base64'));
  const paidCount=fixture.purchases.length+fixture.restores;
  for(const language of ['en','es']){
-   fixture.language=language;sandbox.enabled=false;sandbox.plan='free';sandbox.actions=[];sandbox.checks=0;
+   fixture.language=language;sandbox.enabled=false;sandbox.plan='free';sandbox.actions=[];sandbox.checks=0;sandbox.refunds=0;
    const es=language==='es',root=createRoot(host);
    await act(async()=>root.render(createElement(Sandbox,{es,onBack:()=>{}})));
    assert.match(host.textContent,/Apple Sandbox/);
@@ -202,15 +203,16 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
    await act(async()=>sandbox.notify());
    assert.match(host.textContent,es?/Plan de prueba · Familia/:/Test plan · Family/);
    assert.equal(sandbox.checks,2);
-   sandbox.refunds=0;
    const refund=()=>button(es?'Solicitar reembolso de prueba':'Request Sandbox refund');
    await act(async()=>refund().click());
    assert.equal(sandbox.refunds,1);
-   assert.match(host.querySelector('[role=status]').textContent,es?/Esperando la confirmación/:/Awaiting confirmation/);
+   assert.match(host.textContent,es?/Se solicitó el reembolso de prueba/:/Sandbox refund requested/);
+   assert.equal(refund(),undefined);
    assert.match(host.textContent,es?/Plan de prueba · Familia/:/Test plan · Family/);
    sandbox.plan='free';
    await act(async()=>document.dispatchEvent(new window.Event('visibilitychange')));
    assert.equal(sandbox.checks,3);
+   assert.doesNotMatch(host.textContent,/Se solicitó el reembolso de prueba|Sandbox refund requested/);
    assert.equal(refund(),undefined);
    assert.deepEqual(sandbox.actions,[]);
    assert.match(host.textContent,es?/Solo para pruebas internas/:/Internal test only/);

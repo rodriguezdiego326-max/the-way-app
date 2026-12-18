@@ -81,7 +81,7 @@
     "testflightEmailConfirmed": true
   },
   "device": "Owner reported successful purchase and Family on Build 362. Screenshot shows Apple purchase success at 02:38 Central.",
-  "refund": "Awaiting owner action and matching notification",
+  "refund": "Apple submission confirmed by owner screenshot at 02:41 Central. Awaiting transaction-specific decision at 02:43.",
   "revocation": "Not tested live",
   "preDevice": {
     "checked_utc": "2026-12-18 07:41:54.524631+00",
@@ -392,6 +392,63 @@
         "matching_refund"
       ]
     },
-    "check": "tests/subscriptions/release-host/customer-362-refund-check.sql"
+    "check": "tests/subscriptions/release-host/customer-362-refund-check.sql",
+    "submission": {
+      "phone": "02:43 Central screenshot still shows Family and checkout paused. Request button absent.",
+      "readback": {
+        "checked_utc": "2026-12-18 08:43:33.715373+00",
+        "membership": {
+          "plan": "family",
+          "status": "available",
+          "expiresAt": "2026-12-18T09:08:37+00:00",
+          "evaluatedAt": "2026-12-18T08:43:33.715373+00:00",
+          "checkoutEnabled": false
+        },
+        "checkout_removed": true,
+        "release_controls_off": true,
+        "purchased_at": "2026-12-18 08:38:37+00",
+        "recorded_at": "2026-12-18 08:38:45.243449+00",
+        "expires_at": "2026-12-18 09:08:37+00",
+        "invalidated": false,
+        "inside_original_period": true,
+        "total_receipts": 13,
+        "periods_since_purchase": 1,
+        "refund_during_recorded_period": null,
+        "revoke_during_recorded_period": null,
+        "subscribed_at": "2026-12-18 08:38:39.614277+00",
+        "refund_at": null,
+        "revoke_at": null,
+        "expired_at": null,
+        "contrary_events": 0
+      },
+      "checks": {
+        "checked_at": "2026-12-18 08:43:36.142913+00",
+        "checks": 8,
+        "passed": false,
+        "failed": [
+          "free_and_paused",
+          "matching_refund"
+        ]
+      },
+      "notices": [
+        {
+          "notification_type": "CONSUMPTION_REQUEST",
+          "received_at": "2026-12-18 08:43:02.924256+00",
+          "state": "review"
+        },
+        {
+          "notification_type": "DID_CHANGE_RENEWAL_STATUS",
+          "received_at": "2026-12-18 08:41:59.308136+00",
+          "state": "queued"
+        },
+        {
+          "notification_type": "SUBSCRIBED",
+          "received_at": "2026-12-18 08:38:39.614277+00",
+          "state": "queued"
+        }
+      ],
+      "note": "The renewal status change matched both transaction identifiers. The usage inquiry was routed to manual review without stored transaction identifiers. Neither proves a refund. No consumption information sent."
+    },
+    "sourceUpdate": "Future owner-only source. Show the submission notice for the same Family period after foregrounding. While visible and paused, recheck status every 30 seconds up to 20 times per period per mount. No StoreKit calls from polling. 291 offline tests and isolated TypeScript passed. No new TestFlight build."
   }
 }

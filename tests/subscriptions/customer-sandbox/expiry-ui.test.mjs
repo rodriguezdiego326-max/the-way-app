@@ -26,17 +26,28 @@ const fx=globalThis.__expiryFixture={
     async addListener(){return {remove(){}}},
     async customerFamilyStatus(){return {enabled:true}},
     async products(){return {products:[{id:'com.rfgforge.solapath.family.monthly',price:'$9.99'}]}},
-    async transactions(){fx.lookups++;return {proofs:[]}},
+    async transactions(options){
+      fx.lookups++;
+      return {proofs:options.refundOnly?[fx.proof]:[]};
+    },
+    async customerFamilyRefund(){fx.submissions++;return {status:fx.result}},
+    async finish(){fx.forbidden++},
     async purchase(){fx.forbidden++},
     async restore(){fx.forbidden++}
   },
   async transport(url,init){
-    fx.calls.push(JSON.parse(init.body).action);
+    const {action}=JSON.parse(init.body);
+    fx.calls.push(action);
     if(fx.plan==='offline')throw Error('synthetic timeout');
-    return Response.json({environment:'Sandbox',bundleId:'com.rfgforge.solapath',
-      status:'available',sandboxPlan:fx.plan,checkoutEnabled:false,grantsAccess:false,
+    const response=Response.json({environment:'Sandbox',bundleId:'com.rfgforge.solapath',
+      ...(action==='claim'?{...fx.proof,status:'already_recorded'}:{status:'available'}),sandboxPlan:fx.plan,checkoutEnabled:false,grantsAccess:false,
       evaluatedAt:new Date(fx.time).toISOString(),
-      expiresAt:fx.plan==='free'?null:new Date(fx.time+30000).toISOString()});
+      expiresAt:fx.plan==='free'?null:new Date(fx.end??(fx.time+30000)).toISOString()});
+    if(fx.defer){
+      fx.defer=false;
+      await new Promise(resolve=>{fx.release=resolve});
+    }
+    return response;
   }
 };
 const built=await build({
@@ -90,6 +101,81 @@ for(const es of [false,true]) for(const result of ['free','family','offline']){
     }finally{
       await act(async()=>root.unmount());
       assert.equal(timers.size,0);
+    }
+  });
+}
+
+// Reproduce the foreground event that previously erased the submission notice.
+// Use a different period per case because the client keeps a per-period guard.
+let period=0;
+for(const es of [false,true])for(const outcome of ['free','cancelled','offline','successor','bounded','hidden','stale']){
+  test((es?'ES':'EN')+' refund status after foreground: '+outcome,async()=>{
+    const time=Date.parse('2026-12-18T08:41:59Z')+(++period)*3600000;
+    Object.assign(fx,{time,end:time+1800000,plan:'family',calls:[],lookups:0,submissions:0,forbidden:0,
+      result:outcome==='cancelled'?'cancelled':'submitted',
+      proof:{transactionId:'123',productId:'com.rfgforge.solapath.family.monthly',signedTransaction:'mock.signed.proof'}});
+    const host=document.getElementById('root'),root=createRoot(host);
+    const button=()=>[...host.querySelectorAll('button')].find(b=>b.textContent===(es?'Solicitar reembolso de prueba':'Request Sandbox refund'));
+    const pending=()=>host.textContent.includes(es?'No vuelvas a enviar':'No need to submit again');
+    const scheduled=()=>[...timers.keys()].filter(fn=>timers.get(fn)===30000);
+    const tick=async()=>{
+      assert.equal(scheduled().length,1);
+      const [fire]=scheduled();
+      timers.delete(fire);fx.time+=30000;
+      await act(async()=>{await fire()});
+    };
+    try{
+      await act(async()=>root.render(createElement(Screen,{es,onBack(){}})));
+      await act(async()=>button().click());
+      assert.equal(fx.submissions,1);
+      if(outcome==='cancelled'){
+        assert.ok(button());assert.equal(pending(),false);assert.equal(scheduled().length,0);
+        return;
+      }
+      assert.equal(pending(),true);
+      await act(async()=>{document.dispatchEvent(new window.Event('visibilitychange'))});
+      assert.equal(pending(),true);
+      assert.equal(button(),undefined);
+      const requests=fx.calls.length,lookups=fx.lookups;
+      if(outcome==='hidden'){
+        Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+        await tick();
+        assert.equal(fx.calls.length,requests);
+        return;
+      }
+      if(outcome==='stale'){
+        fx.defer=true;
+        const [fire]=scheduled();
+        timers.delete(fire);
+        let late;
+        await act(async()=>{late=fire()});
+        assert.equal(typeof fx.release,'function');
+        fx.plan='free';
+        const reload=[...host.querySelectorAll('button')].find(b=>b.textContent===(es?'Actualizar estado':'Reload status'));
+        await act(async()=>reload.click());
+        await act(async()=>{fx.release();await late;delete fx.release});
+        assert.equal(host.querySelector('h2').textContent,es?'Plan de prueba · Gratis':'Test plan · Free');
+        assert.equal(pending(),false);
+        assert.equal(timers.size,0);
+        assert.deepEqual(fx.calls.slice(requests),['status','status']);
+        return;
+      }
+      const n=outcome==='bounded'?20:1;
+      if(outcome==='successor')fx.end+=1800000;
+      if(['free','offline'].includes(outcome))fx.plan=outcome;
+      for(let i=0;i<n;i++)await tick();
+      assert.deepEqual(fx.calls.slice(requests),Array(n).fill('status'));
+      assert.equal(fx.lookups,lookups);
+      assert.equal(pending(),outcome==='bounded');
+      assert.equal(scheduled().length,0);
+      assert.equal(!!button(),outcome==='successor');
+      const label=host.querySelector('h2').textContent;
+      if(outcome==='free')assert.equal(label,es?'Plan de prueba · Gratis':'Test plan · Free');
+      if(outcome==='offline')assert.equal(label,es?'Cuenta de prueba no disponible.':'Test account unavailable.');
+    }finally{
+      delete document.visibilityState;
+      await act(async()=>root.unmount());
+      assert.equal(fx.submissions,1);assert.equal(fx.forbidden,0);assert.equal(timers.size,0);
     }
   });
 }

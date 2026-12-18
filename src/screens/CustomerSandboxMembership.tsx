@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/customerSandboxSession';
-import { canRequestFamilyRefund, requestFamilyRefund, sandboxRenewalStatus, watchSandboxTransactions, sandboxStatus, sandboxAction, sandboxProducts, sandboxStepNotice, type SandboxStatus } from '../lib/customerSandbox';
+import { familyRefundSubmitted, canRequestFamilyRefund, requestFamilyRefund, sandboxRenewalStatus, watchSandboxTransactions, sandboxStatus, sandboxAction, sandboxProducts, sandboxStepNotice, type SandboxStatus } from '../lib/customerSandbox';
 import type { AppleProduct } from '../lib/appleSubscriptions';
 
 export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;es:boolean}) {
@@ -42,16 +42,35 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
     const timer=setTimeout(checkRenewal,delay);
     return ()=>clearTimeout(timer);
   },[status,checkRenewal]);
+  const pending=familyRefundSubmitted(status);
+  const poll=useRef({period:'',remaining:0});
+  // Recheck only server status. Never ask StoreKit to present another sheet,
+  // replay a receipt, or infer a refund from an empty list of entitlements.
+  useEffect(()=>{
+    if(!pending || !status?.expiresAt || status.checkoutEnabled || busy || loading)return;
+    if(poll.current.period!==status.expiresAt)poll.current={period:status.expiresAt,remaining:20};
+    if(poll.current.remaining<=0 || Date.parse(status.expiresAt)-Date.parse(status.evaluatedAt)<=30000)return;
+    let live=true;
+    const current=()=>live && !manual.current && document.visibilityState==='visible';
+    const timer=setTimeout(async()=>{
+      if(!current())return;
+      poll.current.remaining--;
+      try{
+        const next=await sandboxStatus();
+        if(current())setStatus(next);
+      }catch{
+        if(current())setStatus(null);
+      }
+    },30000);
+    return ()=>{live=false;clearTimeout(timer);};
+  },[pending,status,busy,loading,attempt]);
   async function refund(){
     if(manual.current || busy || loading || !canRequestFamilyRefund(status))return;
     manual.current=true;
     setBusy(true);setNotice('');
     try{
       const result=await requestFamilyRefund(status);
-      setNotice(result==='submitted'?
-        t('Sandbox refund requested. Awaiting confirmation from Apple.',
-          'Reembolso de prueba solicitado. Esperando la confirmación de Apple.'):
-        t('Refund request canceled.','Solicitud de reembolso cancelada.'));
+      if(result==='cancelled')setNotice(t('Refund request canceled.','Solicitud de reembolso cancelada.'));
     }catch{
       setNotice(t('Refund request unconfirmed. Reload status before continuing.',
         'No se pudo confirmar la solicitud. Actualiza el estado antes de continuar.'));
@@ -81,6 +100,8 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
     <h1 className="font-serif text-3xl">{t('Membership · Apple Sandbox','Membresía · Apple Sandbox')}</h1>
     <p>{t('Internal test only. Your paid access stays unchanged.','Solo para pruebas internas. Tu acceso de pago no cambia.')}</p>
     <p role="status">{notice}</p>
+    {pending&&<p role="status">{t('Sandbox refund requested. Family is still active. No need to submit again.',
+      'Se solicitó el reembolso de prueba. El plan Familia sigue activo. No vuelvas a enviar la solicitud.')}</p>}
     <section className="premium-card p-5 space-y-3">
       <h2>{status?t('Test plan','Plan de prueba')+' · '+(status.sandboxPlan==='family'?t('Family','Familia'):
         status.sandboxPlan==='personal_plus'?'Personal Plus':t('Free','Gratis')):
