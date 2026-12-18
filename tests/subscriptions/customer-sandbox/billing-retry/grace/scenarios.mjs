@@ -1,3 +1,4 @@
+import {registerHistory} from './history-cases.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -159,6 +160,7 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     assert.equal(row.recorded_after_expiry,1);assert.equal(row.unexpired_receipts,0);
     assert.equal((await status()).plan,'free');
   });
+  registerHistory({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,source,history});
   test('guarded rollback restores the earlier status source',async()=>{
     await db.exec(source('../grace/disable.sql'));
     assert.equal((await query("select md5(prosrc) as h from pg_proc where oid='billing_candidate.recover_sandbox_status(uuid,uuid)'::regprocedure")).h,'2758607330b033b7f895e19eeacae55d');
