@@ -2,7 +2,7 @@
 
 ## Scope
 
-The regular SOLAPATH app uses the Apple Sandbox and the designated Staging V2 account. The installed iPhone app is still Build 362. The [candidate](https://github.com/rodriguezdiego326-max/the-way-app/commit/1ff01698b07b948e4496251b15e4531524dfa4e3) changes the isolated Membership screen and offline release SQL. These changes have not been applied to a hosted database or distributed to a phone.
+The regular SOLAPATH app uses the Apple Sandbox and the designated Staging V2 account. The initial baseline was Build 362. The owner has since tested Build 363. The [candidate](https://github.com/rodriguezdiego326-max/the-way-app/commit/1ff01698b07b948e4496251b15e4531524dfa4e3) changes the isolated Membership screen and offline release SQL. The Build 363 sections below document the subsequent owner distribution and Staging-only changes. Production changes remain outside this record.
 
 ## Verified on the release candidate
 
@@ -39,8 +39,16 @@ The current check-candidate.sh run passed 552 subscription tests, 60 additional 
 
 Both languages cover a fresh proof after an ordinary renewal, a rejected proof, delayed billing recovery, a verified grace deadline, a missing renewal signature, expiration, and both arrival orders for a late receipt. An older proof arriving first remains unfinished until the same series has a current successor and the app gets the proof again. A late receipt never extends that successor. The live ordering cannot be inferred from HTTP sizes alone.
 
-### Outstanding physical checks
+### Open-screen ordinary renewal on Build 363
 
-1. Use [rollover-363.sql](rollover-363.sql) for the period ending at 13:04:48 UTC on December 18. Confirm a single anchor, paused checkout and 20 receipts before the boundary. Keep Membership visible from 07:04 to 07:06 Central, with tester renewals on. Record any temporary Free state and the final plan without pressing buttons. Check for a matched current successor, retry, expiration or missing receipt. A screenshot alone cannot prove a timer fired. A missed observation can be repeated on a later verified period.
-2. Keep live grace separate. After the configuration window, require a signed deadline and an on-device result after the original period ends. Verify recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
-3. Delayed server polling and the updated refund display still need independent live evidence. This rollover check requires no refund, purchase, Restore or settings change.
+**Passed for the regular app in Sandbox.** The owner reported that Family stayed visible and purchases remained paused. The Apple renewal reached Staging about 45 seconds before the original 07:04:48 Central paid end. The new paid period starts exactly at that boundary. Staging recorded it 3.47 seconds later and reported Family through 07:34:48. All 21 receipts matched distinct events. One was active and checkout remained closed.
+
+[Read-only query](rollover-363.sql) · [Redacted observation](rollover-363.json)
+
+The observation covers the visible result and the two adjacent paid intervals. Request metadata alone cannot establish which callback ran or rule out a momentary server response of Free before the receipt arrived. A normal renewal cannot establish recovery from a failed renewal or an Apple grace deadline.
+
+### Remaining physical checks
+
+1. Test the updated refund status on Build 363 against a verified active Sandbox period with checkout paused. Track the submission message, any signed refund, any receipt invalidation and the screen result separately. A submitted request alone is insufficient.
+2. Keep the dedicated tester switched on between tests. After the configuration window, require a signed grace deadline and a device result after the original period ends. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
+3. Delayed server polling still needs a delayed notice to establish a live result. The ordinary renewal above does not prove which timer fired.

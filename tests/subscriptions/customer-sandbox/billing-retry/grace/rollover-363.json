@@ -1,0 +1,106 @@
+{
+  "scope": "Regular SOLAPATH 0.3.1 (363) owner-only Sandbox, Staging V2",
+  "status": "PASS_OPEN_SCREEN_ORDINARY_RENEWAL",
+  "device": "Family stayed active, purchases paused.",
+  "baseline": {
+    "receipts": 20,
+    "active": 1,
+    "checked_at": "2026-12-18 12:51:51.275052+00"
+  },
+  "anchor": {
+    "checked_at": "2026-12-18 13:07:43.681907+00",
+    "paid_end": "2026-12-18 13:04:48+00",
+    "isolated": true,
+    "total": 21,
+    "active": 1,
+    "notices": 1,
+    "notification_type": "DID_RENEW",
+    "phase": null,
+    "signed_at": "2026-12-18 13:04:01.583+00",
+    "received_at": "2026-12-18 13:04:03.025352+00",
+    "on_anchor": false,
+    "deadline": null,
+    "purchased_at": "2026-12-18 13:04:48+00",
+    "expires_at": "2026-12-18 13:34:48+00",
+    "recorded_at": "2026-12-18 13:04:51.466904+00",
+    "invalidated": false,
+    "contiguous": true,
+    "recorded_in_period": true,
+    "observation": "matched_active_renewal"
+  },
+  "history": {
+    "checked_at": "2026-12-18 13:07:44.527014+00",
+    "receipts": 21,
+    "series": 1,
+    "uniquely_matched_receipts": 21,
+    "ambiguous_periods": 0,
+    "notices_awaiting_receipt": 0,
+    "purchases": 3,
+    "regular_renewals": 15,
+    "recorded_after_expiry": 3,
+    "expirations": 1,
+    "refunds_invalidated": 1,
+    "retries": 3,
+    "recoveries": 3,
+    "proof_matches": 2,
+    "grace_notices": 0,
+    "grace_deadlines": 0,
+    "grace_expirations": 0,
+    "last_paid_end": "2026-12-18 13:34:48+00",
+    "unexpired_receipts": 1,
+    "isolated": true,
+    "pairing": "paired_history"
+  },
+  "checkoutWindows": 0,
+  "membership": {
+    "status": "available",
+    "plan": "family",
+    "checkout": "false",
+    "expires": "2026-12-18T13:34:48+00:00"
+  },
+  "httpUtc": [
+    {
+      "bytes": "19067",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-sandbox-lifecycle",
+      "timestamp": "2026-12-18T13:04:03.043000",
+      "version": "10"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T13:04:48.985000",
+      "version": "2"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T13:04:49.986000",
+      "version": "2"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T13:04:50.449000",
+      "version": "2"
+    },
+    {
+      "bytes": "5690",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T13:04:51.508000",
+      "version": "2"
+    },
+    {
+      "bytes": "19",
+      "code": "200",
+      "endpoint": "/functions/v1/apple-customer-sandbox",
+      "timestamp": "2026-12-18T13:04:52.183000",
+      "version": "2"
+    }
+  ],
+  "limits": "Device observation tied to Build 363 by test instructions. No response bodies, device version or timer source in the HTTP logs. No evidence of grace, retry, production or uninterrupted server status."
+}
