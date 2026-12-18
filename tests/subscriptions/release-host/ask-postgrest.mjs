@@ -1,12 +1,12 @@
 // Runs only inside ask-rate-postgres.sh, after the SQL concurrency suite.
 // Both Postgres and PostgREST bind to the new private socket directory.
 // The handler uses actual REST requests for profiles, rate control and quota.
-// Auth, telemetry and provider responses stay synthetic.
+// Auth and provider responses stay synthetic. Log tables are disposable.
 import assert from 'node:assert/strict';
 import {test,before,after} from 'node:test';
 import {spawn,execFileSync,execFile} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
-import {statSync,existsSync} from 'node:fs';
+import {statSync,existsSync,readFileSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {runInNewContext} from 'node:vm';
@@ -33,7 +33,7 @@ const source=(await bundleHandler()).outputFiles[0].text;
 let server;
 
 async function http(path,opts={}){
- assert.match(path,/^\/(?:profiles|rate_limit_buckets|rpc\/billing_reserve_session_ask)(?:\?|$)/);
+ assert.match(path,/^\/(?:profiles|rate_limit_buckets|ai_usage_log|audit_trail|rpc\/billing_reserve_session_ask)(?:\?|$)/);
  const args=['--disable','--silent','--show-error','--max-time','4','--unix-socket',socket,
   '--globoff','--request',opts.method??'GET','--write-out','\n%{response_code}'];
  for(const [k,v] of Object.entries(opts.headers??{}))args.push('--header',k+': '+v);
@@ -48,8 +48,31 @@ async function http(path,opts={}){
  return new Response(body||null,{status});
 }
 
+// Reuse the actual column types and defaults. Never install the legacy client
+// policies. Only the two explicit write projections are granted in the fixture.
+const legacy=readFileSync('supabase/migrations/20260819032858_phase7_production_schema.sql','utf8');
+const inventory=readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8');
+const logTables={
+ ai_usage_log:'provider,model,input_tokens,output_tokens,retrieval_operations,request_latency_ms,success,error_code',
+ audit_trail:'query_id,model_version,retrieved_source_ids,validators_passed,validators_failed,response_version,provider,confidence_state,source_unavailable,warnings'
+};
+function prepareLogs(){
+ for(const [name,columns] of Object.entries(logTables)){
+  const prefix='CREATE TABLE IF NOT EXISTS '+name+' (';
+  const start=legacy.indexOf(prefix);
+  assert.ok(start>=0&&start===legacy.lastIndexOf(prefix));
+  const end=legacy.indexOf(');',start);
+  assert.ok(end>start);
+  sql(`set search_path=public;
+   ${legacy.slice(start,end+2).replace('IF NOT EXISTS ','')}
+   alter table public.${name} enable row level security;
+   revoke all on public.${name} from public,anon,authenticated,service_role;
+   grant insert(${columns}) on public.${name} to service_role;`);
+ }
+}
 before(async()=>{
  assert.equal(sql("select current_database()='ask_fixture' and current_setting('listen_addresses')=''"),'t');
+ prepareLogs();
  sql(`create role ask_gateway login noinherit;
   grant anon,authenticated,service_role to ask_gateway;
   alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text;
@@ -95,7 +118,6 @@ async function ask(sid,{barrier,drop=false,advanced=false}={}){
   }
   if(url.origin!==env.SUPABASE_URL){problems.push('unexpected origin');throw Error('unexpected origin')}
   if(url.pathname==='/auth/v1/user')return Response.json({id:user});
-  if(['/rest/v1/audit_trail','/rest/v1/ai_usage_log'].includes(url.pathname))return new Response(null,{status:204});
   const route=url.pathname.replace(/^\/rest\/v1/,'');
   let response;
   try{
@@ -235,4 +257,60 @@ test('HTTP Ask Family invitation, acceptance and revocation take effect across t
  assert.deepEqual(await ask(first),[429,'limit_reached',1,0]);
  assert.equal(used(),3);
  assert.equal(sql(`select count(*) from billing_candidate.daily_usage where account_id='${buyer}'`),'0');
+});
+
+test('HTTP Ask writes minimal operational records without account, session, question or answer content',async()=>{
+ reset();
+ sql('truncate public.ai_usage_log,public.audit_trail');
+ assert.deepEqual(await ask(first),ok);
+ assert.equal(used(),1);
+ for(const name of Object.keys(logTables)){
+  assert.equal(sql('select count(*) from public.'+name),'1');
+  const raw=sql('select to_jsonb(t) from public.'+name+' t');
+  for(const value of [user,first,second,'What is hope?','Local test answer.',service,'Bearer ']){
+   assert.equal(raw.includes(value),false,'unexpected private field in '+name);
+  }
+  const row=JSON.parse(raw);
+  assert.equal(row.provider,'openai');
+  if(name==='ai_usage_log'){
+   assert.equal(row.session_id,null);
+   assert.equal(row.user_id,null);
+   assert.equal(row.success,true);
+   assert.ok(row.input_tokens>0&&row.output_tokens>0);
+  }else assert.match(row.query_id,/^[a-f0-9-]{36}$/);
+ }
+ assert.deepEqual(await ask(second,{advanced:true}),[403,'upgrade_required',1,0]);
+ for(const name of Object.keys(logTables))assert.equal(sql('select count(*) from public.'+name),'1');
+});
+
+test('HTTP clients cannot read or forge Ask records and the service cannot read or insert identity fields',async()=>{
+ for(const role of ['anon','authenticated','service_role']){
+  const headers={Authorization:'Bearer '+await jwt(role),'Content-Type':'application/json',Prefer:'return=minimal'};
+  for(const name of Object.keys(logTables)){
+   const r=await http('/'+name+'?select=provider',{headers});
+   assert.ok([401,403,404].includes(r.status),role+' read '+name);
+   if(role==='service_role'&&name==='audit_trail')continue;
+   const row=name==='audit_trail'?{query_id:crypto.randomUUID()}:{provider:'fixture',model:'fixture'};
+   for(const extra of role==='service_role'?[{session_id:user},{user_id:user}]:[{}]){
+    const w=await http('/'+name,{headers,method:'POST',body:JSON.stringify({...row,...extra})});
+    assert.ok([401,403,404].includes(w.status),role+' insert '+name);
+   }
+  }
+ }
+});
+
+test('Ask readiness detects extra log grants and missing required insert columns',()=>{
+ const check=(name,state)=>assert.ok(sql(inventory).split('\n').some(line=>line.endsWith('|'+name+'|'+state)),name+' '+state);
+ for(const name of Object.keys(logTables)){
+  check(name,'catalog_match');
+  sql(`grant select(provider) on public.${name} to authenticated`);
+  check(name,'review_client_access');
+  sql(`revoke select(provider) on public.${name} from authenticated;
+       grant insert(created_at) on public.${name} to service_role`);
+  check(name,'review_service');
+  sql(`revoke insert(created_at,provider) on public.${name} from service_role`);
+  check(name,'review_service');
+  sql(`grant insert(provider) on public.${name} to service_role`);
+  check(name,'catalog_match');
+ }
 });

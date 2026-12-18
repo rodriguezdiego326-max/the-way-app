@@ -281,6 +281,10 @@ async function exerciseProvider(user){
   const body=await res.json();
   assert.equal(timers.size,0);assert.deepEqual(unexpected,[]);
   assert.equal(JSON.stringify([body,telemetry]).includes(marker),false);
+  for(const row of telemetry){
+   assert.equal(JSON.stringify(row).includes(user),false,'account id in optional Ask telemetry');
+   assert.equal(Object.hasOwn(row,'session_id')||Object.hasOwn(row,'user_id'),false);
+  }
   assert.equal('_provider_error' in body,false);
   return [res.status,body];
  };
@@ -327,7 +331,8 @@ async function exerciseProvider(user){
    assert.doesNotMatch(options.body,/What is hope|Accepted answer|fixture-only|Bearer/);
    const row=JSON.parse(options.body);
    if(path.endsWith('ai_usage_log')){
-    assert.equal(row.session_id,user);
+    assert.equal('session_id' in row,false);
+    assert.equal('user_id' in row,false);
     assert.ok(Number.isInteger(row.input_tokens)&&row.input_tokens>0);
     assert.equal(row.output_tokens,Math.ceil('Accepted answer.'.length/4));
    }else assert.equal(row.query_id,body.query_id);

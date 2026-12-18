@@ -972,8 +972,8 @@ async function writeAskRecord(table: "ai_usage_log" | "audit_trail", record: Rec
 // message length, and these values must never be used for billing a customer.
 const estimatedTokens = (n: number) => Number.isFinite(n) ? Math.max(0, Math.ceil(n)) : 0;
 
+// Account identity belongs in the access checks and counters only.
 async function logUsage(params: {
-  sessionId: string | undefined;
   provider: string;
   model: string;
   inputTokens: number;
@@ -984,7 +984,6 @@ async function logUsage(params: {
   errorCode?: string;
 }): Promise<void> {
   await writeAskRecord("ai_usage_log", {
-    session_id: params.sessionId || "anonymous",
     provider: params.provider,
     model: params.model,
     input_tokens: estimatedTokens(params.inputTokens),
@@ -2862,8 +2861,6 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: "Question is required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const sessionId = verifiedUserId;
-
     const consentRes = await askAccessJson(
       `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(verifiedUserId)}&select=ai_processing_consent,ai_processing_consent_version&limit=1`,
       { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
@@ -2878,7 +2875,7 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: "ai_consent_required", message: "AI processing permission is required before SOLAPATH can generate this response." }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const rateLimit = await checkRateLimit(sessionId);
+    const rateLimit = await checkRateLimit(verifiedUserId);
     const safetySupport = detectCrisis(request.question) || detectAbuse(request.question) || detectEmergency(request.question);
     const enabled = Deno.env.get("SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED") === "true";
     const provider = rateLimit === "unavailable" && safetySupport ? devProvider : getProvider();
@@ -2934,7 +2931,7 @@ Deno.serve(async (req: Request) => {
     for (const source of provider === devProvider ? [devProvider] : [provider, devProvider]) {
       const fallback = source !== provider;
       const name = fallback ? "development-fallback" : source.name;
-      const usage = { sessionId, provider: name, model: source.model, inputTokens: userContext.length / 4, retrievalOps };
+      const usage = { provider: name, model: source.model, inputTokens: userContext.length / 4, retrievalOps };
       let answer: StructuredTheologicalResponse;
       try {
         answer = await source.generateStructured(SYSTEM_RULES, userContext, filteredRequest, ragRetrieval);
@@ -2962,7 +2959,7 @@ Deno.serve(async (req: Request) => {
     }
     return Response.json({ error: "Intelligence unavailable" }, { status: 503, headers: corsHeaders });
   } catch {
-    await logUsage({ sessionId: "unknown", provider: "error", model: "error", inputTokens: 0, outputTokens: 0, retrievalOps: 0, latencyMs: Date.now() - startTime, success: false, errorCode: "ASK_INTERNAL_ERROR" });
+    await logUsage({ provider: "error", model: "error", inputTokens: 0, outputTokens: 0, retrievalOps: 0, latencyMs: Date.now() - startTime, success: false, errorCode: "ASK_INTERNAL_ERROR" });
     return new Response(JSON.stringify({ error: "Internal error", message: "THE WAY Intelligence is taking longer than expected. Please try again.", provider: "error", is_development_mode: true }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 });
