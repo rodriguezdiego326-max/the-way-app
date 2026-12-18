@@ -1,0 +1,57 @@
+{
+  "buildReported": 360,
+  "bundle": "com.rfgforge.solapath",
+  "product": "com.rfgforge.solapath.family.monthly",
+  "testerSetup": {
+    "mediaAndPurchases": "signed out",
+    "sandboxAppleAccount": "signed in",
+    "sameBuild": true
+  },
+  "comparisonWindow": {
+    "openedUtc": "2026-12-18T01:18:17.625283Z",
+    "removedUtc": "2026-12-18T01:20:43.099585Z",
+    "authorizedSeconds": 600,
+    "initialPlan": "free",
+    "initialReceiptCount": 0
+  },
+  "device": {
+    "trialShown": "1 week",
+    "displayedPrice": "$9.99 per month",
+    "noChargeNotice": true,
+    "appleConfirmation": "Your purchase was successful.",
+    "purchaseResult": "Receipt recorded and Test plan · Family",
+    "earlierLookupScreenshotExcluded": "7:07 p.m. Central predates this window"
+  },
+  "purchase": {
+    "purchasedUtc": "2026-12-18T01:19:51Z",
+    "expiresUtc": "2026-12-18T01:29:51Z",
+    "recordedUtc": "2026-12-18T01:19:58.188647Z",
+    "accountMatched": true,
+    "invalidated": false,
+    "receiptCount": 1,
+    "planAfterWindowClosed": "family",
+    "checkoutEnabled": false,
+    "releaseControlsOff": true
+  },
+  "notification": {
+    "type": "SUBSCRIBED",
+    "receivedUtc": "2026-12-18T01:19:53.339805Z",
+    "matchesTransactionAndOriginal": true,
+    "stateAt012210Utc": "queued"
+  },
+  "limits": [
+    "The confirmation sheet offered an introductory trial. Standard-price collection was not tested.",
+    "Server verification and client acknowledgment succeeded. Native finish is not independently observable.",
+    "The account comparison does not establish the cause of the earlier cancellation."
+  ],
+  "restore": {
+    "deviceReport": "Tester confirmed tapping Restore after the pause and seeing Family.",
+    "screenAt1922Central": "Family with purchases paused. No result banner visible.",
+    "independentClaimConfirmed": false,
+    "serverAt192306Central": {
+      "plan": "family",
+      "receiptCount": 1,
+      "checkout": false
+    }
+  }
+}

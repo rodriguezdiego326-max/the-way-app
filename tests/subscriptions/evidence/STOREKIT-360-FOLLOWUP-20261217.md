@@ -14,4 +14,6 @@ At 01:07 UTC, a check of verified current entitlements and unfinished transactio
 
 After the test, the tester confirmed that Media & Purchases was signed in and the Sandbox Apple Account under Developer settings was signed out. We have not established whether the account configuration contributed to the result.
 
+For comparison, on the same Build 360 with Media & Purchases signed out and a dedicated Sandbox Apple Account signed in, Apple displayed a no-charge testing sheet offering a one-week trial for the same product. At 01:19:51 UTC on December 18, the purchase succeeded. We received a matching SUBSCRIBED Sandbox notification at 01:19:53 UTC and recorded the verified transaction for the designated app account at 01:19:58 UTC. SOLAPATH showed Family. The account settings and offer eligibility may differ between attempts. This comparison does not isolate a single cause.
+
 Could the StoreKit team correlate the sign-in and purchase result around 01:03–01:05 UTC and advise which device logs would distinguish authentication failure from dismissal of the purchase sheet?
