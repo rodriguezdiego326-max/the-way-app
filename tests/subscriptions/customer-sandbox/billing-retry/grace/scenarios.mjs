@@ -124,6 +124,41 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     assert.equal((await status()).plan,'free');
   });
 
+  const history=async()=>(await db.exec(source('../grace/history.sql'))).find(x=>x.rows.length).rows[0];
+  test('history distinguishes a pending proof from a matching receipt without consuming it',async()=>{
+    await event('SUBSCRIBED','12');
+    await grace();await send();
+    const pending=await history();
+    assert.equal(pending.pairing,'awaiting_receipt');
+    assert.equal(pending.grace_notices,1);assert.equal(pending.grace_deadlines,1);
+    assert.equal(pending.proof_matches,0);assert.equal(await receipts(),1);
+    await status();
+    const paired=await history();
+    assert.equal(paired.pairing,'paired_history');assert.equal(paired.proof_matches,1);
+    assert.equal(paired.uniquely_matched_receipts,2);assert.equal(paired.recoveries,1);
+    assert.equal(paired.unexpired_receipts,1);assert.equal(paired.regular_renewals,0);
+    assert.equal(JSON.stringify(paired).includes(owner),false);
+  });
+  test('history reports missing notices, unmatched grace and unsafe controls separately',async()=>{
+    assert.equal((await history()).pairing,'missing_notice');
+    await grace({data:{signedRenewalInfo:null}});
+    assert.equal((await history()).pairing,'review_grace_proof');
+    await db.exec('update billing_candidate.grace_config set enabled=true');
+    assert.equal((await history()).pairing,'stop_controls_or_scope');
+  });
+  test('history flags conflicting purchase events for the same period',async()=>{
+    await event('SUBSCRIBED','12');
+    await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'DID_RENEW','reconcile','11','12')",
+      [uuid(4),'f'.repeat(64),iso(-50000)]);
+    assert.equal((await history()).pairing,'review_history');
+  });
+  test('history counts late renewals but never uses them as active coverage',async()=>{
+    await event('DID_RENEW','12');
+    await db.exec("update billing_candidate.customer_sandbox_receipts set recorded_at=expires_at+interval '1 minute'");
+    const row=await history();
+    assert.equal(row.recorded_after_expiry,1);assert.equal(row.unexpired_receipts,0);
+    assert.equal((await status()).plan,'free');
+  });
   test('guarded rollback restores the earlier status source',async()=>{
     await db.exec(source('../grace/disable.sql'));
     assert.equal((await query("select md5(prosrc) as h from pg_proc where oid='billing_candidate.recover_sandbox_status(uuid,uuid)'::regprocedure")).h,'2758607330b033b7f895e19eeacae55d');
