@@ -132,3 +132,55 @@ test('readback requires matched evidence and excludes unrelated transactions',as
     assert.equal(result.rows[0].observation,expected,scenario);
   }
 });
+
+test('Staging retry writer is atomic, idempotent and service-only',async t=>{
+  const db=new PGlite();
+  t.after(()=>db.close());
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema billing_candidate;
+    grant usage on schema billing_candidate to service_role;
+    create function billing_candidate.release_enabled() returns boolean language sql as 'select false';
+    create table billing_candidate.customer_sandbox_window(singleton boolean);
+    create table billing_candidate.staging_sandbox_membership_fixture as select true as singleton;
+    create table billing_candidate.feature_enforcement_config as select true as singleton, false as enabled;
+    create table billing_candidate.purchase_binding_config as table billing_candidate.feature_enforcement_config;
+    create table billing_candidate.grace_config as table billing_candidate.feature_enforcement_config;
+    ${read('../../notification-inbox.sql')}
+    CREATE OR REPLACE FUNCTION public.billing_record_sandbox_lifecycle(p_id uuid, p_hash text, p_signed timestamp with time zone, p_type text, p_kind text, p_original text, p_transaction text)
+ RETURNS text
+ LANGUAGE sql
+ SET search_path TO ''
+AS $function$
+  SELECT CASE WHEN billing_candidate.release_enabled() IS FALSE
+    THEN billing_candidate.record_notification(
+      'Sandbox', p_id, p_hash, p_signed, p_type, p_kind, p_original, p_transaction
+    )
+    ELSE 'unknown'
+  END;
+$function$
+
+  `);
+  await db.exec(read('install.sql'));
+  const call=async(n,type,phase,hash='a')=>(await db.query(
+    "select public.billing_record_sandbox_retry($1,$2,'2026-01-01Z',$3,'reconcile','41','42',$4) as result",
+    ['00000000-0000-4000-8000-'+String(n).padStart(12,'0'),hash.repeat(64),type,phase])).rows[0].result;
+  for(const role of ['anon','authenticated']){
+    await db.exec('set role '+role);
+    await assert.rejects(call(1,'DID_FAIL_TO_RENEW','retry'),/permission denied/);
+    await db.exec('reset role');
+  }
+  await db.exec('set role service_role');
+  assert.equal(await call(1,'DID_FAIL_TO_RENEW','retry'),'stored');
+  assert.equal(await call(1,'DID_FAIL_TO_RENEW','retry'),'already_stored');
+  assert.equal(await call(1,'DID_FAIL_TO_RENEW','retry','b'),'conflict');
+  await assert.rejects(call(1,'DID_FAIL_TO_RENEW','grace'),/Inconsistent Sandbox/);
+  assert.equal(await call(2,'DID_RENEW','retry'),'conflict');
+  assert.equal(await call(2,'DID_RENEW','recovery'),'stored');
+  assert.equal(await call(3,'DID_FAIL_TO_RENEW','grace'),'stored');
+  await db.exec('reset role');
+  await db.exec("create or replace function billing_candidate.release_enabled() returns boolean language sql as 'select true'");
+  assert.equal(await call(4,'DID_RENEW','recovery'),'unknown');
+  assert.equal((await db.query('select count(*)::int as n from billing_candidate.notification_inbox')).rows[0].n,3);
+  assert.deepEqual((await db.query('select phase from billing_candidate.sandbox_retry_evidence order by notification_id')).rows.map(r=>r.phase),['retry','recovery','grace']);
+});

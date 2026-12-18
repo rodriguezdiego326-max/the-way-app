@@ -17,7 +17,7 @@
       "rejects_missing_identity": true
     },
     "preflight": {
-      "checked_at": "2026-12-18 09:13:13.408925+00",
+      "checked_at": "2026-12-18 09:16:49.645758+00",
       "plan": "free",
       "paused": true,
       "isolated": true,
@@ -55,7 +55,16 @@
       "no_failure": "waiting_or_inconclusive",
       "notice_only": "waiting_or_inconclusive"
     },
-    "method": "Ran in V8 against policy code with type annotations removed, using simulated verifier responses and a mock hash. SQL scenarios ran as read-only CTEs on Staging V2. Local executor offline. Node test wrapper, Deno runtime with actual signed billing retry, and physical device behavior still need verification."
+    "method": "Classifier, policy and SQL scenarios ran first as isolated V8 and read-only PostgreSQL checks. After the workspace recovered, the Node test suite ran against the actual TypeScript policies and PGlite. Test verification uses simulated inputs. No signed live billing retry or device recovery has been observed.",
+    "node": {
+      "version": "24.24.0",
+      "networkGuard": true,
+      "passed": 322,
+      "failed": 0,
+      "skipped": 0,
+      "isolatedTypeScript": "passed",
+      "scope": "Includes the billing-retry tests, existing grace and entitlement policies, customer Sandbox, notification inbox, classifiers and delivery guards. Scenario totals overlap."
+    }
   },
   "appleGraceSetting": "Last recorded as disabled. Current App Store Connect configuration unverified. No Apple settings changed.",
   "liveRetry": "Awaiting a separate owner-authorized checkout and iPhone.",
