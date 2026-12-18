@@ -88,3 +88,28 @@ test('opaque upload identifiers never permit a duplicate launch and can be count
     await assert.rejects(verifyApple(call,await before(),Date.now(),identity));
   }
 });
+
+test('an upload without a build is visible but never available or retried',async()=>{
+  const preflight=await before();
+  const started=Date.now();
+  assert.equal(await verifyApple(client(),preflight,started,identity),'NOT_LISTED');
+  for(const opts of [{pending:true},{opaque:true}]){
+    const read=client(opts);
+    let writes=0;
+    await submitOnce(async()=>preflight,()=>{writes++;},async()=>{
+      assert.equal(await verifyApple(read,preflight,started,identity),'UPLOAD_VISIBLE');
+      assert.equal(await verifyApple(read,preflight,started,identity),'UPLOAD_VISIBLE');
+      assert.equal(await verifyApple(client({...opts,uploaded:true}),preflight,started,identity),'OWNER_AVAILABLE');
+    },()=>{});
+    assert.equal(writes,1);
+    await assert.rejects(verifyOwnerOnly(read,identity),/build_in_use/);
+  }
+});
+
+test('ambiguous upload inventory stops before declaring availability',async()=>{
+  const beforeUpload=await before();
+  const read=client();
+  const call=(method,path)=>path.includes('buildUploads?')
+    ?{data:['one','two'].map(id=>({type:'buildUploads',id}))}:read(method,path);
+  await assert.rejects(verifyApple(call,beforeUpload,Date.now(),identity),/duplicate_upload/);
+});

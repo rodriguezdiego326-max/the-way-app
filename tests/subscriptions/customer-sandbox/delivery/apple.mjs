@@ -169,7 +169,13 @@ export async function verifyApple(call,before,started,identity=sha){
 async function inspect(call,before,started,identity){
   const rows=await list(call,reserved,'builds');
   require(rows.length<=1,'duplicate_build');
-  if(!rows.length)return 'NOT_LISTED';
+  if(!rows.length){
+    // Apple can list a package under Build Uploads before it creates a TestFlight build.
+    // Presence alone does not establish processing status or audience.
+    const uploads=await list(call,pending,'buildUploads');
+    require(uploads.length<=1,'duplicate_upload');
+    return uploads.length?'UPLOAD_VISIBLE':'NOT_LISTED';
+  }
   const {id,attributes:a}=rows[0];
   require(a.version==='361' && !['FAILED','INVALID'].includes(a.processingState),'invalid_build');
   if(a.processingState!=='VALID')return 'PROCESSING';
