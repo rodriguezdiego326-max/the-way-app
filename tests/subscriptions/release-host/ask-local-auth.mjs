@@ -117,18 +117,78 @@ console.log('PASS withdrawn consent, sign-out, ended bearer denied and second se
 const family=crypto.randomUUID(),m1=crypto.randomUUID(),m2=crypto.randomUUID();
 const rpc=expression=>sql('set role service_role;select '+expression);
 sql(`insert into public.family_account_memberships values
- ('${m1}','${family}','${owner.id}','OWNER'),('${m2}','${family}','${member.id}','ADULT');
- insert into billing_candidate.family_adult_eligibility(membership_id,account_id,expires_at)
- values ('${m1}','${owner.id}',now()+interval '1 day'),('${m2}','${member.id}',now()+interval '1 day')`);
+ ('${m1}','${family}','${owner.id}','OWNER'),('${m2}','${family}','${member.id}','ADULT')`);
 assert.equal(rpc(`public.billing_bind_purchase('9501','${owner.id}','9601',now(),now()-interval '1 second',
  'com.rfgforge.solapath.family.monthly',now()+interval '1 day')`),'stored');
-const seat=rpc(`public.billing_invite_family_seat('${owner.id}','${family}','${member.id}')`);
+// Use the actual app service against the CLI gateway. Only the native build
+// marker is simulated. No Apple methods or local receipt storage are provided.
+const familySource=(await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,
+ format:'iife',globalName:'familyApp',write:false,platform:'neutral',plugins:[{name:'local',setup(ctx){
+  const mocks={
+   '@/lib/supabase':'export const supabase=activeClient',
+   '@/lib/secureStorage':'export const checkoutStorage={}',
+   '@capacitor/core':"export const Capacitor={getPlatform:()=> 'ios'}, registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:true})})",
+  };
+  ctx.onResolve({filter:/^@/},a=>({path:a.path,namespace:'local'}));
+  ctx.onLoad({filter:/.*/,namespace:'local'},a=>({contents:mocks[a.path]}));
+ }}]})).outputFiles[0].text;
+const appFor=device=>runInNewContext(familySource+'\nfamilyApp',{activeClient:device.c,setTimeout,clearTimeout});
+const purchaser=appFor(o),adult=appFor(b);
+const own=()=>purchaser.loadFamilySharing(owner.id),shared=()=>adult.loadFamilySharing(member.id);
+const invite=()=>purchaser.manageCustomerFamilySeat({action:'family_invite',familyId:family,recipientId:member.id},owner.id);
+assert.equal((await own()).plan,'family');
+assert.equal((await shared()).review.state,'not_requested');
+assert.equal(await adult.updateFamilyReview(member.id,m1,'request'),false);
+assert.equal(await purchaser.updateFamilyReview(owner.id,m1,'request'),true);
+assert.equal(await adult.updateFamilyReview(member.id,m2,'request'),true);
+assert.equal((await shared()).review.state,'pending');
+assert.equal(await invite(),false);
+console.log('PASS real Family read, membership isolation, two voluntary requests and pending denial');
+const reviewer=await createAccount(),reviewerDevice=await signIn(reviewer);
+const pending=()=>reviewerDevice.c.rpc('list_pending_family_adult_reviews');
+const approve=(id,checked)=>reviewerDevice.c.rpc('review_family_adult_eligibility',
+ {p_membership:id,p_decision:'approved',p_independent_check:checked});
+assert.ok((await pending()).error);
+sql(`insert into private.app_admins(profile_id,role) values ('${reviewer.id}','APP_OWNER')`);
+assert.ok((await pending()).error);
+assert.ok((await approve(m1,true)).error);
+await verifyFactor(reviewerDevice);
+assert.equal(ok(await pending(),'pending').length,2);
+assert.equal(ok(await approve(m1,false),'missing check'),false);
+// Synthetic reviewer and check only. No real eligibility decision is made.
+assert.equal(ok(await approve(m1,true),'first review'),true);
+assert.equal(await invite(),false);
+assert.equal(ok(await approve(m2,true),'second review'),true);
+assert.equal(ok(await pending(),'empty queue').length,0);
+assert.equal((await shared()).review.state,'approved');
+assert.equal(sql('select count(*) from billing_candidate.adult_review_audit'),'2');
+sql(`delete from private.app_admins where profile_id='${reviewer.id}'`);
+assert.ok((await pending()).error);
+console.log('PASS reviewer MFA, independent-check requirement, both approvals, audit and removed reviewer');
+assert.equal(await invite(),true);
+const seat=(await shared()).seats[0].invitation_id;
 assert.match(seat,uuid);
+assert.equal((await own()).seats[0].state,'pending');
+assert.equal((await appFor(reviewerDevice).listCustomerFamilySeats()).length,0);
+assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_accept',invitationId:seat},owner.id),false);
 await ask(b,403,'Deep study',true);
-assert.equal(rpc(`public.billing_accept_family_seat('${member.id}','${seat}')`),'t');
+assert.equal(await adult.manageCustomerFamilySeat({action:'family_accept',invitationId:seat},member.id),true);
+assert.equal((await shared()).plan,'free');
+assert.equal((await own()).seats[0].state,'accepted');
 await ask(b,200,'',true);
-assert.equal(rpc(`public.billing_revoke_family_seat('${owner.id}','${seat}')`),'t');
+assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_revoke',invitationId:seat},owner.id),true);
 await ask(b,403,'estudio profundo',true,'Spanish');
+assert.equal(await invite(),true);
+const nextSeat=(await shared()).seats[0].invitation_id;
+assert.notEqual(nextSeat,seat);
+assert.equal(await adult.manageCustomerFamilySeat({action:'family_accept',invitationId:nextSeat},member.id),true);
+assert.equal(await adult.updateFamilyReview(member.id,m2,'withdraw'),true);
+assert.equal((await shared()).review.state,'withdrawn');
+assert.equal((await own()).seats.length,0);
+assert.equal(await adult.updateFamilyReview(member.id,m2,'request'),false);
+assert.equal(await invite(),false);
+await ask(b,403,'estudio profundo',true,'Spanish');
+console.log('PASS actual seat client and Edge, consent withdrawal, cooldown and immediate loss of shared Deep study');
 assert.equal(used(member.id),3);
 assert.equal(used(owner.id),0);
 await ask(o,200,'',true);
@@ -152,10 +212,13 @@ function totp(secret) {
 }
 sql(`insert into private.app_admins(profile_id,role) values ('${member.id}','APP_OWNER')`);
 await ask(b,403,'Deep study',true);
-const factor=ok(await b.c.auth.mfa.enroll({factorType:'totp',friendlyName:'local test'}),'MFA enrollment');
+await verifyFactor(b);
+async function verifyFactor(device){
+const factor=ok(await device.c.auth.mfa.enroll({factorType:'totp',friendlyName:'local test'}),'MFA enrollment');
 const wait=30000-Date.now()%30000;
 if(wait<4000)await delay(wait+100);
-ok(await b.c.auth.mfa.challengeAndVerify({factorId:factor.id,code:totp(factor.totp.secret)}),'MFA challenge');
+ok(await device.c.auth.mfa.challengeAndVerify({factorId:factor.id,code:totp(factor.totp.secret)}),'MFA challenge');
+}
 await ask(b,200,'',true);
 sql(`update private.app_admins set active=false where profile_id='${member.id}'`);
 await ask(b,403,'Deep study',true);

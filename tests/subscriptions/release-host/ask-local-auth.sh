@@ -38,6 +38,12 @@ p.write_text(s+'\n[functions.'+sys.argv[2]+']\nverify_jwt = true\n')
 PY
 mkdir -p "supabase/functions/$slug"
 (cd "$root" && node tests/subscriptions/release-host/"$mode"-local-edge.mjs) >"supabase/functions/$slug/index.ts"
+if [[ "$mode" == ask ]]; then
+  printf '\n[functions.apple-subscription-production]\nverify_jwt = true\n' >>supabase/config.toml
+  mkdir -p supabase/functions/apple-subscription-production
+  (cd "$root" && node scripts/assemble-subscription-release-host.mjs "$work/handler" &&
+    node tests/subscriptions/release-host/family-local-edge.mjs "$work/handler") >supabase/functions/apple-subscription-production/index.ts
+fi
 trap cleanup EXIT
 echo 'Starting local Auth, API gateway, PostgREST, database and Edge Runtime'
 if ! supabase start --exclude realtime,storage-api,imgproxy,inbucket,postgres-meta,studio,logflare,vector,supavisor >start.log 2>&1; then

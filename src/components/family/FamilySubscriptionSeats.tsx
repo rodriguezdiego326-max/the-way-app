@@ -1,53 +1,108 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
 import type { FamilyAdultSummary } from '@/lib/familyAccountEngine';
-import { listCustomerFamilySeats, loadCustomerBillingStatus, manageCustomerFamilySeat, type CustomerFamilySeat } from '@/lib/customerAppleSubscriptions';
+import { loadFamilySharing, manageCustomerFamilySeat, updateFamilyReview } from '@/lib/customerAppleSubscriptions';
 
-export default function FamilySubscriptionSeats({familyId,accountId,adults,isOwner}:{familyId:string;accountId:string;adults:FamilyAdultSummary[];isOwner:boolean}) {
-  const {language}=useLanguage();
-  const es=language==='es';
-  const [enabled,setEnabled]=useState(false);
-  const [paidFamily,setPaidFamily]=useState(false);
-  const [rows,setRows]=useState<CustomerFamilySeat[]>([]);
-  const [busy,setBusy]=useState(false);
-  const [notice,setNotice]=useState<'none'|'success'|'denied'|'unavailable'>('none');
-  const reload=useCallback(async()=>{
-    const status=await loadCustomerBillingStatus();
-    if(!status.enabled){setEnabled(false);setRows([]);return;}
-    setEnabled(true);setPaidFamily(status.plan==='family');
-    try{setRows((await listCustomerFamilySeats()).filter(r=>r.family_id===familyId));}
-    catch{setRows([]);setNotice('unavailable');}
-  },[familyId]);
-  useEffect(()=>{let current=true;setEnabled(false);setRows([]);setNotice('none');
-    void (async()=>{
-      const status=await loadCustomerBillingStatus();
-      if(!current||!status.enabled)return;
-      setEnabled(true);setPaidFamily(status.plan==='family');
-      try{const list=await listCustomerFamilySeats();if(current)setRows(list.filter(r=>r.family_id===familyId));}
-      catch{if(current)setNotice('unavailable');}
-    })();
-    return()=>{current=false;};
-  },[familyId,accountId]);
-  if(!enabled)return null;
-  const ownSeat=rows.find(r=>r.purchaser_id===accountId);
-  const name=(id:string)=>adults.find(a=>a.profile_id===id)?.display_name|| (es?'Miembro de SOLAPATH':'SOLAPATH member');
-  async function action(value:Parameters<typeof manageCustomerFamilySeat>[0]){
-    if(busy)return;
-    setBusy(true);setNotice('none');
-    try{setNotice(await manageCustomerFamilySeat(value)?'success':'denied');await reload();}
-    catch{setNotice('unavailable');}
-    finally{setBusy(false);}
-  }
-  return <section className="premium-card p-4 space-y-3">
-    <p className="ui-label">{es?'Acceso de suscripción familiar':'Family subscription access'}</p>
-    <p className="text-xs text-ivory-400">{es?'La plaza adicional es para un adulto elegible de esta familia. No cambia los permisos de la familia.':'The additional seat is for one eligible adult in this household. It does not change family permissions.'}</p>
-    {rows.map(r=><div key={r.invitation_id} className="border-b border-ink-700 py-2 space-y-2">
-      <p className="text-sm text-ivory-200">{name(r.recipient_id)} — {r.state==='pending'?(es?'Invitación pendiente':'Invitation pending'):(es?'Plaza aceptada':'Seat accepted')}</p>
-      {r.state==='pending'&&r.recipient_id===accountId&&<button type="button" className="btn-secondary" disabled={busy} onClick={()=>void action({action:'family_accept',invitationId:r.invitation_id})}>{es?'Aceptar plaza':'Accept seat'}</button>}
-      <button type="button" className="btn-ghost" disabled={busy} onClick={()=>void action({action:'family_revoke',invitationId:r.invitation_id})}>{es?'Cancelar plaza':'Cancel seat'}</button>
+type Props = { familyId: string; accountId: string; adults: FamilyAdultSummary[]; isOwner: boolean };
+type Sharing = Awaited<ReturnType<typeof loadFamilySharing>>;
+type Notice = 'success' | 'denied' | 'wait' | 'unavailable' | null;
+
+export default function FamilySubscriptionSeats(props: Props) {
+  return <SharingPanel key={props.familyId + ':' + props.accountId} {...props} />;
+}
+
+function SharingPanel({ familyId, accountId, adults, isOwner }: Props) {
+  const es = useLanguage().language === 'es';
+  const [sharing, setSharing] = useState<Sharing>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const inFlight = useRef(false);
+  const generation = useRef(0);
+
+  const refresh = useCallback(async (write?: () => Promise<boolean>, denied: Notice = 'denied') => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const current = ++generation.current;
+    setBusy(true);
+    setConfirming(false);
+    if (write) setNotice(null);
+    try {
+      const result = write ? (await write() ? 'success' : denied) : null;
+      if (generation.current !== current) return;
+      const data = await loadFamilySharing(accountId);
+      if (generation.current !== current) return;
+      setSharing(data);
+      setNotice(data ? result : null);
+    } catch {
+      // A timed-out write may already have committed. Offer only a fresh read.
+      if (generation.current === current) {
+        setSharing(null);
+        setNotice('unavailable');
+      }
+    } finally {
+      if (generation.current === current) {
+        inFlight.current = false;
+        setBusy(false);
+      }
+    }
+  }, [accountId]);
+
+  useEffect(() => {
+    void refresh();
+    return () => { generation.current++; inFlight.current = false; };
+  }, [refresh]);
+
+  if (!sharing && !notice) return null;
+  const review = sharing?.review;
+  const rows = sharing?.seats.filter(r => r.family_id === familyId) ?? [];
+  const canInvite = isOwner && sharing?.plan === 'family' && review?.state === 'approved'
+    && !rows.some(r => r.purchaser_id === accountId);
+  const name = (id: string) => adults.find(a => a.profile_id === id)?.display_name
+    || (es ? 'Miembro de SOLAPATH' : 'SOLAPATH member');
+  const seat = (value: Parameters<typeof manageCustomerFamilySeat>[0]) =>
+    void refresh(() => manageCustomerFamilySeat(value, accountId));
+  const labels = {
+    not_requested: es ? 'Sin solicitar' : 'Not requested',
+    pending: es ? 'En revisión' : 'Pending review',
+    approved: es ? 'Aprobada' : 'Approved',
+    declined: es ? 'Rechazada' : 'Declined',
+    withdrawn: es ? 'Retirada' : 'Withdrawn',
+    expired: es ? 'Vencida' : 'Expired',
+  };
+  const messages = {
+    success: es ? 'Cambio confirmado.' : 'Change confirmed.',
+    denied: es ? 'No se pudo confirmar la elegibilidad o la plaza.' : 'Seat availability or eligibility could not be confirmed.',
+    wait: es ? 'No se pudo solicitar la revisión. Espera al menos 24 horas desde tu última solicitud.' : 'Review could not be requested. Allow at least 24 hours from your last request.',
+    unavailable: es ? 'No pudimos confirmar el estado. Actualiza antes de volver a intentarlo.' : 'We couldn’t confirm the current status. Refresh before trying again.',
+  };
+
+  return <section className="premium-card p-4 space-y-3" aria-busy={busy}>
+    <p className="ui-label">{es ? 'Acceso de suscripción familiar' : 'Family subscription access'}</p>
+    {review && <>
+      <p className="text-xs text-ivory-400">{es
+        ? 'Ambos adultos deben solicitar y recibir aprobación por separado para compartir una plaza. Esto no cambia los permisos familiares ni la facturación de Apple.'
+        : 'Both adults must request and receive approval separately to share a seat. This leaves family permissions and Apple billing unchanged.'}</p>
+      <p className="text-sm text-ivory-200">{es ? 'Tu revisión de elegibilidad' : 'Your eligibility review'} · {labels[review.state]}</p>
+      {confirming ? <div className="space-y-2">
+        <p role="alert">{es
+          ? 'Retirar tu solicitud o aprobación cancela las invitaciones y el acceso compartido vinculados. Tu familia y tu suscripción de Apple se mantienen.'
+          : 'Withdrawing your request or approval ends linked invitations and shared access. You keep your household membership and Apple subscription.'}</p>
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => void refresh(() => updateFamilyReview(accountId, review.membership_id, 'withdraw'))}>{es ? 'Confirmar retiro' : 'Confirm withdrawal'}</button>
+        <button type="button" className="btn-ghost" onClick={() => setConfirming(false)}>{es ? 'Volver' : 'Go back'}</button>
+      </div> : review.state === 'pending' || review.state === 'approved'
+        ? <button type="button" className="btn-ghost" disabled={busy} onClick={() => setConfirming(true)}>{review.state === 'pending' ? (es ? 'Retirar solicitud' : 'Withdraw request') : (es ? 'Retirar aprobación' : 'Withdraw approval')}</button>
+        : <button type="button" className="btn-secondary" disabled={busy} onClick={() => void refresh(() => updateFamilyReview(accountId, review.membership_id, 'request'), 'wait')}>{es ? 'Solicitar revisión' : 'Request review'}</button>}
+    </>}
+    {!confirming && rows.map(r => <div key={r.invitation_id} className="border-b border-ink-700 py-2 space-y-2">
+      <p className="text-sm text-ivory-200">{name(r.recipient_id === accountId ? r.purchaser_id : r.recipient_id)} — {r.state === 'pending' ? (es ? 'Invitación pendiente' : 'Invitation pending') : (es ? 'Plaza aceptada' : 'Seat accepted')}</p>
+      {r.state === 'pending' && r.recipient_id === accountId && review?.state === 'approved' &&
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => seat({ action: 'family_accept', invitationId: r.invitation_id })}>{es ? 'Aceptar plaza' : 'Accept seat'}</button>}
+      <button type="button" className="btn-ghost" disabled={busy} onClick={() => seat({ action: 'family_revoke', invitationId: r.invitation_id })}>{r.state === 'accepted' ? (es ? 'Finalizar acceso compartido' : 'End shared access') : r.recipient_id === accountId ? (es ? 'Rechazar invitación' : 'Decline invitation') : (es ? 'Cancelar invitación' : 'Cancel invitation')}</button>
     </div>)}
-    {isOwner&&paidFamily&&!ownSeat&&adults.filter(a=>a.family_role==='ADULT'&&a.profile_id!==accountId).map(a=><button key={a.profile_id} type="button" className="btn-secondary" disabled={busy} onClick={()=>void action({action:'family_invite',familyId,recipientId:a.profile_id})}>{es?'Invitar a':'Invite'} {name(a.profile_id)}</button>)}
-    {notice!=='none'&&<p role="status" className="text-sm text-ivory-300">{notice==='success'?(es?'Solicitud confirmada.':'Request confirmed.'):notice==='denied'?(es?'No se pudo confirmar la elegibilidad o la disponibilidad de la plaza.':'Seat eligibility or availability could not be confirmed.'):(es?'No se pudo consultar la suscripción. Inténtalo de nuevo.':'Subscription service unavailable. Please retry.')}</p>}
-    <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={()=>void reload()}>{es?'Actualizar plazas':'Refresh seats'}</button>
+    {!confirming && canInvite && adults.filter(a => a.family_role === 'ADULT' && a.profile_id !== accountId).map(a =>
+      <button key={a.profile_id} type="button" className="btn-secondary" disabled={busy} onClick={() => seat({ action: 'family_invite', familyId, recipientId: a.profile_id })}>{es ? 'Invitar a' : 'Invite'} {name(a.profile_id)}</button>)}
+    {notice && <p role="status" className="text-sm text-ivory-300">{messages[notice]}</p>}
+    {!confirming && <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void refresh()}>{es ? 'Actualizar plazas' : 'Refresh seats'}</button>}
   </section>;
 }

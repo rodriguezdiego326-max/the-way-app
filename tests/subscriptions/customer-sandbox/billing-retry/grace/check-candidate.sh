@@ -37,6 +37,7 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
   tests/subscriptions/entitlement-storage.test.mjs \
   tests/subscriptions/family-grace-lifecycle.test.mjs \
   tests/subscriptions/family-seats.test.mjs \
+  tests/subscriptions/family-seat-ui.test.mjs \
   tests/subscriptions/feature-access-policy.test.mjs \
   tests/subscriptions/notification-inbox.test.mjs \
   tests/subscriptions/notification-policy.test.mjs \

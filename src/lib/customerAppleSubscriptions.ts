@@ -150,7 +150,7 @@ async function request(account: string, body: { action: 'status', termsVersion: 
   const s = await sameAccount(account);
   if (current && !current()) throw Error('recovery_stopped');
   const invocation = supabase.functions.invoke('apple-subscription-production', { body, headers: { Authorization: 'Bearer ' + s.access_token } });
-  const { data, error } = await (body.action === 'status' || body.action === 'claim' ? bounded(invocation) : invocation);
+  const { data, error } = await bounded(invocation);
   if (error) throw new Error('billing_unavailable');
   await sameAccount(account);
   return data;
@@ -419,6 +419,9 @@ export type CustomerFamilySeat = {invitation_id:string;family_id:string;purchase
 export async function listCustomerFamilySeats(): Promise<CustomerFamilySeat[]> {
   const account = (await session()).user.id;
   await requireEnabled(account);
+  return readSeats(account);
+}
+async function readSeats(account: string) {
   const data=await request(account,{action:'family_list'});
   if(data?.status!=='ok'||!Array.isArray(data.result)||data.result.length>10)throw Error('family_seats_unavailable');
   const rows:unknown[]=data.result;
@@ -431,13 +434,57 @@ export async function listCustomerFamilySeats(): Promise<CustomerFamilySeat[]> {
     return r;
   });
 }
-export async function manageCustomerFamilySeat(action:Exclude<FamilySeatAction,{action:'family_list'}>):Promise<boolean>{
-  const account=(await session()).user.id;
-  await requireEnabled(account);
+export async function manageCustomerFamilySeat(action:Exclude<FamilySeatAction,{action:'family_list'}>, account:string):Promise<boolean>{
+  if (!await familyStatus(account)) throw Error('billing_disabled');
   if(action.action==='family_invite'){
     if(!uuid(action.familyId)||!uuid(action.recipientId)||action.recipientId===account)throw Error('invalid_seat_request');
   }else if(!uuid(action.invitationId))throw Error('invalid_seat_request');
   const data=await request(account,action);
   if(data?.status!=='ok')throw Error('family_seats_unavailable');
-  return action.action==='family_invite'?uuid(data.result):data.result===true;
+  if (action.action==='family_invite') {
+    if (data.result === null) return false;
+    if (uuid(data.result)) return true;
+    throw Error('invalid_invitation');
+  }
+  if (typeof data.result !== 'boolean') throw Error('invalid_seat_response');
+  return data.result;
+}
+
+const reviewStates = ['not_requested', 'pending', 'approved', 'declined', 'withdrawn', 'expired'] as const;
+export type FamilyReview = { membership_id: string; state: typeof reviewStates[number] };
+
+// Sharing is available while purchases are paused. Reading the Family panel must
+// never inspect the payment queue or clear a purchase under review.
+async function familyStatus(account: string): Promise<CustomerPlan | null> {
+  if (Capacitor.getPlatform() !== 'ios' || (await bounded(native.productionCheckoutStatus())).enabled !== true) return null;
+  const data = await request(account, { action: 'status', termsVersion: 1 });
+  if (data?.status === 'disabled') return null;
+  if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' ||
+      !['free', 'personal_plus', 'family'].includes(data.plan)) throw Error('plan_unavailable');
+  return data.plan;
+}
+
+export async function loadFamilySharing(account: string) {
+  const plan = await familyStatus(account);
+  if (!plan) return null;
+  const [seats, response] = await Promise.all([
+    readSeats(account),
+    bounded(Promise.resolve(supabase.rpc('get_my_family_adult_review')))
+  ]);
+  await sameAccount(account);
+  const review = response.data as FamilyReview;
+  if (response.error || !uuid(review?.membership_id) || !reviewStates.includes(review.state))
+    throw Error('review_unavailable');
+  return { plan, seats, review };
+}
+
+export async function updateFamilyReview(account: string, membership: string, action: 'request' | 'withdraw') {
+  if (!uuid(membership) || !await familyStatus(account)) throw Error('review_unavailable');
+  await sameAccount(account);
+  // Send only the membership seen on screen. The server binds it to the active caller.
+  const method = action === 'request' ? 'request_family_adult_review' : 'withdraw_family_adult_review';
+  const { data, error } = await bounded(Promise.resolve(supabase.rpc(method, { p_membership: membership })));
+  await sameAccount(account);
+  if (error || typeof data !== 'boolean') throw Error('review_unavailable');
+  return data;
 }
