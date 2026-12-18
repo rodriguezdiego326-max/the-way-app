@@ -51,7 +51,8 @@ export function registerScreen({db,owner,session,status,inspect,query,receipts,i
     dom.window.close();
     for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT','__bridge'])delete globalThis[key];
   });
-  const refundFlows=['refundNotice','refundPrevious','refundCancel','refundMismatch','refundDevice'];
+  const refundFlows=['refundNotice','refundPrevious','refundCancel','refundMismatch','refundDevice',
+    'refundDelayed','refundAfterPolls','refundNoDecision'];
   for(const es of [false,true])for(const flow of [...refundFlows,'ordinary','declined','retry','grace','unsigned','expired','oldFirst','currentFirst']){
    test((es?'ES ':'EN ')+flow,async()=>{
     const refund=refundFlows.includes(flow);
@@ -170,7 +171,58 @@ export function registerScreen({db,owner,session,status,inspect,query,receipts,i
           await render(()=>document.dispatchEvent(new window.Event('visibilitychange')));
           assert.equal(message(),true);assert.equal(button(),undefined);
           assert.equal(polls().length,1);
-          if(flow==='refundDevice'){
+          if(['refundDelayed','refundAfterPolls','refundNoDecision'].includes(flow)){
+            // Only advance delivery and UI time. Synthetic signed timestamps
+            // stay fixed inside the verifier's real-time safety window.
+            const deliver=(notificationType,id)=>send(
+              {purchaseDate:now-30000,expiresDate:end,signedDate:now-1200},
+              {notificationType,subtype:undefined,signedDate:now-1000},'',id);
+            assert.equal(await deliver('DID_CHANGE_RENEWAL_STATUS',61),200);
+            assert.equal(await deliver('CONSUMPTION_REQUEST',62),200);
+            const fireStatus=async()=>{
+              assert.equal(polls().length,1);
+              const [[fire]]=polls();timers.delete(fire);
+              const start=calls.length;
+              clock+=30000;await sync();await render(fire);
+              assert.deepEqual(calls.slice(start),['status']);
+            };
+            const n=flow==='refundDelayed'?18:20;
+            const initialLookups=lookups;
+            for(let i=0;i<n;i++){
+              await fireStatus();expectPlan(true);
+              assert.equal(message(),true);assert.equal(button(),undefined);
+              assert.equal(sheets.length,1);assert.equal(lookups,initialLookups);
+            }
+            if(flow==='refundDelayed'){
+              assert.equal(await deliver('REFUND',63),200);
+              assert.equal(await deliver('REFUND',63),200);
+              await fireStatus();
+              assert.equal(lookups,initialLookups);
+            }else{
+              assert.equal(polls().length,0);
+              if(flow==='refundAfterPolls'){
+                assert.equal(await deliver('REFUND',63),200);
+                await render(()=>document.dispatchEvent(new window.Event('visibilitychange')));
+              }else{
+                // Expiration may produce Free without a refund decision.
+                assert.equal(timers.size,1);
+                await tick(end-clock+100);
+              }
+            }
+            expectPlan(false);
+            assert.equal(message(),false);assert.equal(button(),undefined);
+            assert.equal(polls().length,0);assert.equal(sheets.length,1);
+            assert.deepEqual(finished,[]);
+            await db.exec('reset role');
+            const counts=await query(`select
+              count(*) filter(where notification_type='CONSUMPTION_REQUEST' and kind='manual_review'
+                and original_transaction_id is null and transaction_id is null)::int as unbound,
+              count(*) filter(where notification_type='REFUND' and kind='reconcile'
+                and transaction_id='13')::int as decisions
+              from billing_candidate.notification_inbox`);
+            assert.deepEqual(counts,{unbound:1,decisions:flow==='refundNoDecision'?0:1});
+            await db.exec('set role service_role');
+          }else if(flow==='refundDevice'){
             samples=[proof];revoked=true;
             await render(notify);
           }else{

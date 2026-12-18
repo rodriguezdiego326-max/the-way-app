@@ -1,6 +1,6 @@
 {
   "scope": "Regular SOLAPATH Build 363 owner Sandbox, Staging V2 only",
-  "state": "PRECHECK_ONLY",
+  "state": "SUBMISSION_CONFIRMED_DECISION_PENDING",
   "precheck": {
     "checked_at": "2026-12-18 13:10:16.810096+00",
     "purchased_at": "2026-12-18 13:04:48+00",
@@ -28,7 +28,7 @@
       "Build 363 source plus the same test and SQL files locally"
     ],
     "countsPerEnvironment": {
-      "subscriptions": 562,
+      "subscriptions": 568,
       "additional": 60,
       "python": 2,
       "failed": 0,
@@ -39,12 +39,58 @@
       "previous transaction refund",
       "cancellation",
       "wrong proof",
-      "device revocation with no server event"
+      "device revocation with no server event",
+      "delayed matching refund after 18 status checks",
+      "refund after the 20-check limit followed by a foreground check",
+      "natural expiry after the 20-check limit, no decision"
     ],
     "languages": [
       "en",
       "es"
     ]
   },
-  "limits": "No physical refund result on Build 363 yet. A pending message is a submission acknowledgment. Verify the specific signed REFUND and Free before the original expiry. Observe the device separately. Do not infer a polling callback from the final plan alone."
+  "limits": "The renewal status notice matches the current receipt. The separate information request has no stored transaction identifiers. Neither establishes a decision. No consumption data was sent. The owner screenshot shows submission only. Automatic removal requires an independent device observation before the original period ends.",
+  "deviceAtSubmission": {
+    "observation": "07:16 Central, owner screenshot",
+    "message": "Sandbox refund requested. Family is still active. No need to submit again.",
+    "testPlan": "Family",
+    "purchasesPaused": true,
+    "submitButtonHidden": true,
+    "automaticFreeSeen": false
+  },
+  "whilePending": {
+    "checked_at": "2026-12-18 13:16:37.64931+00",
+    "purchased_at": "2026-12-18 13:04:48+00",
+    "expires_at": "2026-12-18 13:34:48+00",
+    "invalidated": false,
+    "within_period": true,
+    "isolated": true,
+    "receipts": 21,
+    "receipts_since_start": 1,
+    "plan": "family",
+    "status": "available",
+    "checkout": false,
+    "plan_end": "2026-12-18 13:34:48+00",
+    "matched_renewals": 1,
+    "refunds": 0,
+    "signed_refund": null,
+    "received_refund": null,
+    "revocations": 0,
+    "conflicts": 0,
+    "observation": "active_no_refund_notice"
+  },
+  "additionalEvents": [
+    {
+      "notification_type": "DID_CHANGE_RENEWAL_STATUS",
+      "kind": "reconcile",
+      "received_at": "2026-12-18 13:14:59.231895+00",
+      "same_period": true
+    },
+    {
+      "notification_type": "CONSUMPTION_REQUEST",
+      "kind": "manual_review",
+      "received_at": "2026-12-18 13:15:46.886233+00",
+      "same_period": null
+    }
+  ]
 }
