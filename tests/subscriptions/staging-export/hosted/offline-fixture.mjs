@@ -1,6 +1,6 @@
 // TEST ONLY. Auth DDL and synthetic identities stay inside an in-memory database.
 // This file is never imported by the hosted packager or qualification runner.
-import {openFixture} from '../../isolated-ledger-fixture.mjs';
+import {openDecember9Fixture,openFixture} from '../../isolated-ledger-fixture.mjs';
 import {buildExportSchema} from '../../../../scripts/assemble-staging-export-schema.mjs';
 import {buildHostedPacket} from '../../../../scripts/prepare-staging-export-hosted.mjs';
 import {PROJECT,FIXTURE,EMAILS,LABELS,ORIGIN,read} from './model.mjs';
@@ -9,8 +9,8 @@ export const COMMIT='b'.repeat(40);
 export const target=`SET LOCAL solapath.staging_project='${PROJECT}';SET LOCAL solapath.staging_purpose='${FIXTURE}';`;
 export const packet=buildHostedPacket(INPUT,COMMIT);
 export const sessionId=a=>`20000000-0000-4000-8000-00000000000${LABELS.indexOf(a)+1}`;
-export async function openHostedFixture(){
-  const db=await openFixture();
+export async function openHostedFixture({currentLedger=false}={}){
+  const db=await (currentLedger?openFixture():openDecember9Fixture());
   try{
     await db.transaction(tx=>tx.exec(`SET LOCAL solapath.staging_project='${PROJECT}';SET LOCAL solapath.staging_purpose='a17-export-v1';`+buildExportSchema().body));
     await db.transaction(tx=>tx.exec(`SET LOCAL solapath.staging_project='${PROJECT}';SET LOCAL solapath.staging_purpose='a17-export-indexes-v1';`+read('tests/subscriptions/staging-export/supporting-indexes.sql')));

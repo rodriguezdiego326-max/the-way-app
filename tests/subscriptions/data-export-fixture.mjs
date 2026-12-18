@@ -65,7 +65,10 @@ export function fixture(){
 
 export async function loadExporter(){
  const result=await build({stdin:{contents:"export {exportUserData} from './src/lib/productionEngine.ts'; export {exportUserDataWithSharedHouseholds,exportPersonalAccountData} from './src/lib/dataExport.ts';",resolveDir:process.cwd()},
-  tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'offline-export',setup(b){
+  tsconfig:'tsconfig.app.json',
+  // The erasure module imports transcription settings at module load.
+  define:{'import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"offline-only"'},
+  bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'offline-export',setup(b){
    b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'supabase',namespace:'offline'}));
    b.onLoad({filter:/.*/,namespace:'offline'},()=>({contents:'export const supabase=globalThis.__exportApi;'}));
   }}]});

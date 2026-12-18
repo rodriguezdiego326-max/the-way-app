@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Repository root, locked npm dependencies, Python 3. No hosted credentials.
+set -euo pipefail
+node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-concurrency=3 \
+ tests/subscriptions/*export*.test.mjs \
+ tests/subscriptions/deletion-{extension,family-cascade,handler-db,live-translation-blocker,session-guard}.test.mjs \
+ tests/subscriptions/full-deletion-rpc.test.mjs \
+ tests/subscriptions/ledger-{generation,recovery}.test.mjs \
+ tests/subscriptions/staging-deletion/{guardrails,households}.test.mjs \
+ tests/subscriptions/launch-readiness/public-definer-boundary.test.mjs

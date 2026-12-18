@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {after, test} from 'node:test';
 import ts from 'typescript';
 import {buildDeletionExtension} from '../../../scripts/assemble-deletion-extension.mjs';
-import {openFixture, read} from '../isolated-ledger-fixture.mjs';
+import {openDecember9Fixture, read} from '../isolated-ledger-fixture.mjs';
 
 const prepare = read('staging-deletion/prepare.sql');
 const retire = read('staging-deletion/retire.sql');
@@ -28,7 +28,7 @@ const [bound] = statements;
 const revision = 'a'.repeat(40);
 const actor = '76000000-0000-4000-8000-000000000001';
 const extension = buildDeletionExtension({withTranslation: true});
-const db = await openFixture();
+const db = await openDecember9Fixture();
 after(() => db.close());
 await db.exec(extension.sql);
 await db.exec(`create schema supabase_migrations;

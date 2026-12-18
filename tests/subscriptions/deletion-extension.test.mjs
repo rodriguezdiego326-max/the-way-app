@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {buildDeletionExtension} from '../../scripts/assemble-deletion-extension.mjs';
-import {openFixture, read} from './isolated-ledger-fixture.mjs';
+import {openDecember9Fixture, read} from './isolated-ledger-fixture.mjs';
 
 const candidate = () => buildDeletionExtension({withTranslation:true});
 const {sql,tables,sha256} = candidate();
@@ -28,7 +28,7 @@ test('manifest, historical source and corrective DDL drift each block assembly',
 });
 
 test('occupied, untrusted or enabled destinations fail before creation and rollback exercise leaves no rows', async () => {
-  const db = await openFixture();
+  const db = await openDecember9Fixture();
   try {
     for (const setup of [
       "insert into auth.users(id) values(gen_random_uuid())",

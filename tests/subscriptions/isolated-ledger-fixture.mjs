@@ -1,5 +1,7 @@
 // In-memory SQL fixture only. The Auth shims provide foreign keys and synthetic
 // identities. No Supabase session, hosted grants, or Apple evidence is generated.
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -18,16 +20,39 @@ const modules = [
   'release-host/production-worker-rpc', 'release-host/usage-family-api', 'release-host/feature-adult-review',
 ];
 
-// Mirror assemble-subscription-release-db.mjs in memory and check both exact
-// packages against the reviewed staging qualification digests before execution.
+// Mirror assemble-subscription-release-db.mjs in memory. Pin the original
+// bootstrap and December 18 candidate separately. The December 9 deployment
+// has its own earlier fingerprint in evidence/STAGING-BOOTSTRAP-QUALIFICATION-2026-12-09.md.
 const candidate = '-- SOLAPATH OFFLINE CANDIDATE ONLY; NOT A TRACKED MIGRATION.\n' +
   '-- Billing switches default OFF. Do not apply to a live database.\n' +
   modules.map(f => `\n-- BEGIN MODULE ${f}.sql\n${read(f + '.sql')}\n-- END MODULE ${f}.sql\n`).join('');
 export const identity = {bootstrap: sha256(sql), candidate: sha256(candidate)};
 assert.equal(identity.bootstrap,'7204e87872adddbcc9e8b1db508f9e5dc2689ba04ff456703f215b3fffc50f3a');
-assert.equal(identity.candidate,'d550644492cf86bfadc2c8235c1c9eaeb19b0d1143ed433bf6c46ac30e72465c');
+assert.equal(identity.candidate,'5687ef9f7aa1a91fafc52bfe01499a0f2755307afbb0a2d8a1714b5544ddffab');
 
-export async function openFixture() {
+// Historical installation packets forbid *any* user trigger. Their replay
+// must use the exact archived ledger. Never suppress current Family triggers.
+let archived;
+export function openDecember9Fixture() {
+  if (!archived) {
+    const zip = fileURLToPath(new URL('./evidence/SOLAPATH_Staging_Database_Qualification_2026-12-09.zip',import.meta.url));
+    assert.equal(sha256(readFileSync(zip)),'c457f3bba2e628d9ff341c78e24b4050f2b7a79e9f054ea0270024e65f99de24');
+    const bytes = execFileSync('python3',['-I','-c',`
+from io import BytesIO
+from zipfile import ZipFile
+import sys
+with ZipFile(sys.argv[1]) as package:
+    with ZipFile(BytesIO(package.read("native-qualification/SOLAPATH_Contained_Staging_Qualification_e1ff87b.zip"))) as inner:
+        sys.stdout.buffer.write(inner.read("candidate/candidate.sql"))
+`,zip]);
+    assert.equal(sha256(bytes),'d550644492cf86bfadc2c8235c1c9eaeb19b0d1143ed433bf6c46ac30e72465c');
+    archived = bytes.toString('utf8');
+  }
+  return openLedger(archived);
+}
+export function openFixture() { return openLedger(candidate); }
+
+async function openLedger(ledger) {
   const db = new PGlite({extensions: {pgcrypto}});
   try {
     await db.exec(`
@@ -41,7 +66,7 @@ export async function openFixture() {
       grant usage on schema auth to authenticated;
       begin;
       ${sql}
-      ${candidate}
+      ${ledger}
       commit;
     `);
     return db;
