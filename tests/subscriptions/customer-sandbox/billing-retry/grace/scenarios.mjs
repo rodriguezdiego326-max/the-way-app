@@ -48,6 +48,18 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     assert.equal(guard.grace_rows,0);
   });
   const observe=async()=>(await db.exec(source('../grace/observe.sql'))).find(r=>r.rows.length).rows[0].observation;
+  for(const type of ['REFUND','REVOKE','REFUND_REVERSED','EXPIRED','DID_FAIL_TO_RENEW']){
+    test('grace precheck stops on '+type+' before the paid end',async()=>{
+      await db.exec("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes'");
+      assert.equal(await observe(),'before_paid_end');
+      if(type==='DID_FAIL_TO_RENEW'){
+        await query("select public.billing_record_sandbox_retry($1,$2,$3,$4,'reconcile','11','12','retry')",
+          [uuid(5),'b'.repeat(64),iso(-500),type]);
+      }else await event(type,'12');
+      assert.equal(await observe(),['EXPIRED','DID_FAIL_TO_RENEW'].includes(type)?'review_early_event':'stop_refund_or_revocation');
+      assert.equal(await receipts(),1);
+    });
+  }
   test('read-only checks distinguish a missing signature from a verified deadline',async()=>{
     await grace({data:{signedRenewalInfo:null}});assert.equal(await observe(),'grace_unverified');
   });

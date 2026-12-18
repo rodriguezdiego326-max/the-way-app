@@ -59,6 +59,10 @@ Two distinct receipts now have signed refunds. At the last check, the previous r
 
 The updated suite passed 569 subscription checks, 60 additional checks and two Python checks per environment with no skips. The six added English and Spanish scenarios deliver a delayed refund, return from the background after the 20-check limit, and let the original period expire without a decision. One additional history test distinguishes an unrelated refund from a matching one and subsequent invalidation. The Apple verifier and device are simulated in those tests.
 
+### Grace test eligibility after the refund
+
+The read-only grace check now rejects a refunded period even when its scheduled end is in the future and the separate device flag is still false. The live check returned stop_refund_or_revocation on the same period after the server and phone showed Free. Five added cases cover refund, reversal, revocation, early expiry and early retry. Both source sets passed 574 subscription checks, 60 additional checks and two Python checks each, with no skips. These are diagnostic and test changes only.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.

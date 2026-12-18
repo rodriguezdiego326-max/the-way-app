@@ -15,6 +15,8 @@ with latest as (
  select statement_timestamp() as checked_at,r.purchased_at,r.expires_at as paid_end,r.invalidated,
  r.product_id='com.rfgforge.solapath.family.monthly' as family_product,
  billing_candidate.family_grace_deadline(r.account_id) as effective_deadline,
+ exists(select from events where notification_type in ('REFUND','REFUND_REVERSED','REVOKE')) as adverse_event,
+ exists(select from events where notification_type='EXPIRED') as expired_event,
  (select count(*) from events where phase='grace') as grace_events,
  (select count(*) from events where phase='retry') as retry_events,
  (select min(deadline) from events) as signed_deadline,
@@ -30,6 +32,10 @@ with latest as (
 )
 select *,case
  when not isolated or not family_product or invalidated then 'stop_controls_or_product'
+ when adverse_event then 'stop_refund_or_revocation'
+ when checked_at<purchased_at then 'stop_future_period'
+ when checked_at<paid_end and (expired_event or expiry_event is not null or grace_events>0 or retry_events>0)
+   then 'review_early_event'
  when grace_events>1 or (retry_events>0 and grace_events>0) then 'ambiguous'
  when grace_events=1 and signed_deadline is null then 'grace_unverified'
  when checked_at<paid_end then 'before_paid_end'
