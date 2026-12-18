@@ -1,6 +1,6 @@
 import { watchCustomerRecovery } from '@/lib/customerAppleSubscriptions';
 import { watchAudioCleanup } from '@/lib/watchAudioCleanup';
-import { sweepUserDrafts } from '@/lib/productionEngine';
+import { resumeDeletedSession, sweepUserDrafts } from '@/lib/productionEngine';
 import { useOnboardingReminders } from '@/hooks/useOnboardingReminders';
 import { cancelOnboardingReminderWork, releaseOnboardingRemindersForSignOut } from '@/lib/onboardingReminders';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -1453,10 +1453,40 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   );
 }
 
+// Keep restored sessions, push handlers and receipt recovery unmounted until
+// local work from a confirmed account deletion has settled.
+function AccountStartup({ onReadOfflineBible }: { onReadOfflineBible: () => void }) {
+  const { language } = useLanguage();
+  const es = language === 'es';
+  const [state, setState] = useState<'checking' | 'retry' | 'ready'>('checking');
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    if (state !== 'checking') return;
+    let active = true;
+    void resumeDeletedSession().catch(() => 'retry' as const).then(result => {
+      if (active) setState(result);
+    });
+    return () => { active = false; };
+  }, [state]);
+  if (reading) return <ErrorBoundary><OfflineBibleScreen onReturnToApp={() => setReading(false)} /></ErrorBoundary>;
+  if (state === 'ready') return <AppContent onReadOfflineBible={onReadOfflineBible} />;
+  return <div className="app-container bg-ink-950 min-h-screen flex flex-col items-center justify-center px-6 gap-4">
+    {state === 'checking'
+      ? <p role="status">{es ? 'Comprobando este dispositivo…' : 'Checking this device…'}</p>
+      : <>
+        <p role="alert" className="text-ivory-300 text-sm text-center">{es
+          ? 'No pudimos completar la limpieza de este dispositivo. Desbloquéalo, revisa tu conexión y vuelve a intentarlo.'
+          : 'We couldn’t finish device cleanup. Unlock your device, check your connection and try again.'}</p>
+        <button type="button" className="btn-primary" onClick={() => setState('checking')}>{es ? 'Reintentar la limpieza' : 'Retry cleanup'}</button>
+      </>}
+    <button type="button" className="btn-secondary" onClick={() => setReading(true)}>{es ? 'Leer la Biblia sin conexión' : 'Read Bible offline'}</button>
+  </div>;
+}
+
 export default function App() {
   return (
     <LanguageProvider>
-      <OfflineReadingBoundary renderApp={(onReadOfflineBible) => <AppContent onReadOfflineBible={onReadOfflineBible} />} />
+      <OfflineReadingBoundary renderApp={(onReadOfflineBible) => <AccountStartup onReadOfflineBible={onReadOfflineBible} />} />
     </LanguageProvider>
   );
 }

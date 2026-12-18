@@ -743,19 +743,38 @@ async function deletionHarness(t){
  t.after(()=>{delete globalThis.__deletionCase;if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor);else delete globalThis.localStorage});
  const stubs={
   '@/lib/supabase':`export const supabase={auth:{
-    getSession:async()=>({data:{session:f.owner?{user:{id:f.owner},access_token:'test'}:null}}),
+    getSession:async()=>{
+     if(f.authReadFails){
+      await f.auth.getItem('session');
+      return {data:{session:null}};
+     }
+     return {data:{session:f.owner?{user:{id:f.owner},access_token:'test'}:null}};
+    },
     getUser:async()=>({data:{user:{id:f.owner}}}),
-    signOut:async({scope})=>{if(scope!=='local'||f.owner!==f.deleted)throw Error('wrong exit');f.exits++;f.owner=null;return {}}
+    signOut:async({scope})=>{if(scope!=='local'||f.owner!==f.deleted)throw Error('wrong exit');if(f.logoutFails)return {error:true};f.exits++;f.owner=null;return {}}
    },functions:{invoke:async name=>{
     if(name!=='delete-account')throw Error('unexpected service');
     f.deletes++;if(f.denied)return {error:Error('denied')};
     f.deleted=f.owner;return {data:{ok:true}}
    }}}`,
-  '@/lib/secureStorage':`export const checkoutStorage={
-    read:async k=>f.keys.get(k)??null,
-    remove:async k=>{
-     if(f.locked)throw Error('locked');
-     if(!f.silent)f.keys.delete(k);
+  '@aparajita/capacitor-secure-storage':`
+   export const KeychainAccess={whenUnlockedThisDeviceOnly:'device'};
+   const prefix='production_checkout_v1_';
+   export const SecureStorage={
+    setKeyPrefix:async()=>{},setDefaultKeychainAccess:async()=>{},setSynchronize:async()=>{},
+    getItem:async k=>{
+     if(k.startsWith(prefix))return f.keys.get(k.slice(prefix.length))??null;
+     if(k!=='closed_account_v1'||f.unreadable)throw Error('private key');
+     return f.journal??null;
+    },
+    setItem:async(k,value)=>{
+     if(k!=='closed_account_v1'||f.writeFails)throw Error('private key');
+     if(!f.dropWrite)f.journal=value;
+    },
+    removeItem:async k=>{
+     if(k==='closed_account_v1'){if(!f.dropClear)delete f.journal;return}
+     if(!k.startsWith(prefix)||f.locked)throw Error('locked');
+     if(!f.silent)f.keys.delete(k.slice(prefix.length));
      if(f.switchOnRemove)f.owner=f.switchOnRemove
     }}`,
   '@/lib/sermonAccountErasure':`export class SermonAccountErasureError extends Error{};export const withSermonAccountErasure=async(a,b,fn)=>fn()`,
@@ -765,16 +784,21 @@ async function deletionHarness(t){
   '@capacitor/core':"export const Capacitor={getPlatform:()=>f.platform??'ios'},registerPlugin=()=>({})",
   '@capacitor/app':"export const App={getInfo:async()=>({version:'test',build:'offline'})}"
  };
- const bundle=await build({entryPoints:['src/lib/productionEngine.ts'],write:false,bundle:true,platform:'node',format:'esm',
-  alias:{'@/lib/customerAppleSubscriptions':'./src/lib/customerAppleSubscriptions.ts'},
+ const bundle=await build({stdin:{contents:"export * from './src/lib/productionEngine';export {secureStorageAdapter} from './src/lib/secureStorage'",resolveDir:process.cwd()},write:false,bundle:true,platform:'node',format:'esm',
+  alias:{'@/lib/customerAppleSubscriptions':'./src/lib/customerAppleSubscriptions.ts','@/lib/secureStorage':'./src/lib/secureStorage.ts'},
   plugins:[{name:'deleted-device',setup(b){
    b.onResolve({filter:/^@/},a=>stubs[a.path]?{path:a.path,namespace:'isolated'}:undefined);
    b.onLoad({filter:/.*/,namespace:'isolated'},a=>({contents:'const f=globalThis.__deletionCase;'+stubs[a.path]}));
   }}]});
- const m=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random());
+ const restart=async()=>{
+  const mod=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random());
+  f.auth=mod.secureStorageAdapter;
+  return mod;
+ };
+ const m=await restart();
  const key=async owner=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('solapath-checkout-v1/'+owner))).toString('hex');
  const a=await key(account),b=await key(other);
- f.keys.set(a,'pending');f.keys.set(b,'other account');return {m,f,a,b};
+ f.keys.set(a,'pending');f.keys.set(b,'other account');return {m,f,a,b,restart};
 }
 for(const mode of ['same','no session','changed','switch during removal','locked','silent','denied','missing','web']){
  test('confirmed deletion cleans only the original local checkout reminder / '+mode,async t=>{
@@ -799,3 +823,71 @@ for(const mode of ['same','no session','changed','switch during removal','locked
   assert.equal(f.keys.has(a),mode==='web');assert.equal(f.keys.get(b),'other account');assert.equal(f.deletes,1);
  });
 }
+
+for(const mode of ['same','missing session','other login','switch while cleaning','locked storage','silent removal','logout failed','marker retained','auth read failed','two callers']){
+ test('device closure resumes after process loss / '+mode,async t=>{
+  const {m,f,a,b,restart}=await deletionHarness(t);
+  assert.equal((await m.deleteAccount(account)).ok,true);
+  assert.equal(f.journal,account);
+  if(mode==='other login')f.owner=other;
+  if(mode==='missing session')f.owner=null;
+  if(mode==='switch while cleaning')f.switchOnRemove=other;
+  const fault={'locked storage':'locked','silent removal':'silent','logout failed':'logoutFails','marker retained':'dropClear','auth read failed':'authReadFails'}[mode];
+  if(fault){
+   f[fault]=true;
+   const first=await restart();
+   assert.equal(await first.resumeDeletedSession(),'retry');
+   assert.equal(f.journal,account);
+   if(f.locked||f.silent||f.authReadFails)assert.equal(f.exits,0);
+   f[fault]=false;
+  }
+  const fresh=await restart();
+  const count=mode==='two callers'?2:1;
+  const results=await Promise.all(Array.from({length:count},()=>fresh.resumeDeletedSession()));
+  assert.ok(results.every(r=>r==='ready'));
+  assert.equal(f.keys.has(a),false);assert.equal(f.keys.get(b),'other account');
+  const changed=mode==='other login'||mode==='switch while cleaning';
+  assert.equal(f.owner,changed?other:null);
+  assert.equal(f.exits,changed||mode==='missing session'?0:1);
+  assert.equal(f.journal,undefined);assert.equal(f.deletes,1);
+  assert.equal(await (await restart()).resumeDeletedSession(),'ready');
+  assert.equal(f.deletes,1);
+ });
+}
+for(const mode of ['missing','denied','web','corrupt','unreadable','wrong owner','writeFails','dropWrite']){
+ test('device closure never assumes success or dispatches another server deletion / '+mode,async t=>{
+  const {m,f,a,b,restart}=await deletionHarness(t);
+  if(mode==='denied'){f.denied=true;assert.equal((await m.deleteAccount(account)).ok,false)}
+  if(mode==='web'){f.platform='web';assert.equal((await m.deleteAccount(account)).ok,true)}
+  if(mode==='corrupt')f.journal='bad record';
+  if(mode==='unreadable')f.unreadable=true;
+  if(mode==='wrong owner'){
+   f.journal=other;f.deleted=other;
+   assert.equal((await m.deleteAccount(account)).ok,false);
+   assert.equal(f.deletes,0);assert.equal(f.journal,other);
+  }
+  if(mode==='writeFails'||mode==='dropWrite'){
+   f[mode]=true;
+   assert.equal((await m.deleteAccount(account)).ok,true);
+   assert.equal(f.keys.has(a),false);
+   assert.equal(await m.finishDeletedSession(account),'exited');
+   assert.equal(f.deletes,1);assert.equal(f.exits,1);assert.ok(!f.keys.has(a));assert.equal(f.keys.get(b),'other account');
+   return;
+  }
+  const attempts=f.deletes;
+  const block=mode==='corrupt'||mode==='unreadable';
+  assert.equal(await (await restart()).resumeDeletedSession(),block?'retry':'ready');
+  assert.equal(f.deletes,attempts);assert.equal(f.exits,0);assert.equal(f.owner,account);
+  assert.equal(f.keys.get(a),'pending');assert.equal(f.keys.has(b),mode!=='wrong owner');
+ });
+}
+test('device closure requires proof even when called directly and rejects duplicate requests',async t=>{
+ const {m,f,a,b}=await deletionHarness(t);
+ assert.equal(await m.finishDeletedSession(account),'retry');
+ const results=await Promise.all([m.deleteAccount(account),m.deleteAccount(account)]);
+ assert.equal(results.filter(r=>r.ok).length,1);
+ assert.equal(await m.finishDeletedSession(other),'retry');
+ assert.equal(f.exits,0);assert.equal(f.deletes,1);assert.equal(f.keys.get(b),'other account');
+ assert.equal(await m.finishDeletedSession(account),'exited');
+ assert.equal(f.exits,1);assert.ok(!f.keys.has(a));assert.equal(f.keys.get(b),'other account');
+});

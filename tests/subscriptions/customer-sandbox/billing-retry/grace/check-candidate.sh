@@ -3,6 +3,7 @@
 # No Apple credentials, native packaging, external calls or build triggers.
 set -euo pipefail
 node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-concurrency=3 \
+  scripts/test-membership-status.mjs \
   tests/subscriptions/apple-sandbox-review-ui.test.mjs \
   tests/subscriptions/apple-server-adapter.test.mjs \
   tests/subscriptions/authenticated-subscription-api.test.mjs \

@@ -666,7 +666,7 @@ async function signOutApp(f){
       startInviteLinkListener=noop,loadInviteRoute=()=>null,clearPendingInvite=noop,
       clearSignInLanguage=noop,requestedSignInLanguage=noop,startPushRuntime=async()=>noop,refreshPushState=async()=>{},
       releasePushForSignOut=async()=>{f.push++},releaseOnboardingRemindersForSignOut=async()=>f.wait,
-      cancelOnboardingReminderWork=noop,watchAudioCleanup=noop,sweepUserDrafts=noop,watchCustomerRecovery=id=>{
+      cancelOnboardingReminderWork=noop,watchAudioCleanup=noop,sweepUserDrafts=noop,resumeDeletedSession=async()=>f.resume?.()??'ready',watchCustomerRecovery=id=>{
        f.seen?.push(id);f.watching=id;return ()=>{f.watching=null}
       },parsePassageReference=noop,isDevOverlayType=()=>false,finishSetup=noop,PURPOSE_FILM_SOURCES={},
       loadCircleForActivity=noop,resolveActivityDestination=noop,fetchActivityById=noop,markActivityRead=noop;
@@ -791,5 +791,109 @@ for(const language of ['en','es'])for(const scenario of ['restart','restored-eve
    if(root)await act(async()=>root.unmount());
    release?.();storage.clear();delete globalThis.__signOutUI;
   }
+ });
+}
+
+for(const language of ['en','es'])for(const mode of ['retry','throw','pending']){
+ test(language+' cleanup gate protects private screens and offline reading / '+mode,async()=>{
+  const es=language==='es';
+  let release;
+  const f={language,reads:0,seen:[],calls:0};
+  f.resume=async()=>{
+   if(++f.calls>1)return 'ready';
+   if(mode==='throw')throw Error('private cleanup detail');
+   if(mode==='pending')return new Promise(done=>{release=done});
+   return 'retry';
+  };
+  f.client={auth:{
+   getSession:async()=>{f.reads++;return {data:{session:null}}},
+   onAuthStateChange:()=>({data:{subscription:{unsubscribe:()=>{}}}})
+  }};
+  const root=createRoot(host);
+  const click=async name=>{assert.ok(button(name),name);await act(async()=>button(name).click())};
+  try{
+   const App=await signOutApp(f);
+   await act(async()=>root.render(createElement(App)));
+   assert.equal(f.reads,0);assert.deepEqual(f.seen,[]);
+   assert.doesNotMatch(host.textContent,/private cleanup detail|Welcome/);
+   if(mode==='pending'){
+    assert.ok(host.querySelector('[role=status]'));
+    await act(async()=>release('ready'));
+   }else{
+    assert.ok(host.querySelector('[role=alert]'));
+    await click(es?'Leer la Biblia sin conexión':'Read Bible offline');
+    await click('Return');
+    assert.equal(f.reads,0);assert.equal(f.calls,1);
+    await click(es?'Reintentar la limpieza':'Retry cleanup');
+    assert.equal(f.calls,2);
+   }
+   await click('Start');assert.equal(host.textContent,'Welcome');
+   assert.equal(f.reads,1);
+  }finally{await act(async()=>root.unmount());delete globalThis.__signOutUI}
+ });
+}
+
+async function deletionScreen(f) {
+ globalThis.__deleteUI=f;
+ const mocks={
+  '@/lib/utils':'export const vibrate=()=>{}',
+  '@capacitor/browser':"export const Browser={open:async({url})=>{f.links.push(url);throw Error('private detail')}}",
+  '@/lib/productionEngine':`
+   export async function deleteAccount(id){f.deletes.push(id);return f.result}
+   export async function finishDeletedSession(id){f.local.push(id);return f.exit}
+  `,
+ };
+ const bundle=await build({entryPoints:['src/screens/AccountDeletionScreen.tsx'],bundle:true,write:false,format:'esm',
+  platform:'node',mainFields:['module','main'],jsx:'automatic',plugins:[{name:'delete-ui',setup(b){
+   b.onResolve({filter:/^react(?:\/|$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
+   b.onResolve({filter:/^@/},a=>mocks[a.path]?{path:a.path,namespace:'delete'}:undefined);
+   b.onLoad({filter:/.*/,namespace:'delete'},a=>({contents:'const f=globalThis.__deleteUI;'+mocks[a.path]}));
+  }}]});
+ return (await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random())).default;
+}
+for(const language of ['en','es'])for(const mode of ['retry','unknown','auth','device','cancel']){
+ test(language+' account deletion screen requires fresh confirmation and separates local retry / '+mode,async()=>{
+  const es=language==='es',f={deletes:[],local:[],links:[],backs:0,exit:'retry'};
+  const root=createRoot(host);
+  const click=async label=>{const b=[...host.querySelectorAll("button")].find(item=>item.textContent.trim()===label);assert.ok(b,label);await act(async()=>b.click())};
+  const type=async value=>act(async()=>{
+   const field=host.querySelector('input');
+   Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(field,value);
+   field.dispatchEvent(new window.Event('input',{bubbles:true}));
+  });
+  try{
+   const Screen=await deletionScreen(f);
+   await act(async()=>root.render(createElement(Screen,{userId:'account-a',language,onBack:()=>f.backs++})));
+   await click(es?'Administrar suscripciones de Apple':'Manage Apple subscriptions');
+   assert.deepEqual(f.links,['https://apps.apple.com/account/subscriptions']);
+   assert.ok(host.querySelector('[role=alert]'));assert.doesNotMatch(host.textContent,/private detail/);
+   const next=es?'Entiendo, continuar':'I Understand, Continue';
+   const action=es?'Eliminar mi cuenta':'Delete My Account';
+   await click(next);
+   await type(es?'DELETE':'ELIMINAR');assert.ok(button(action).disabled);
+   await type(es?'ELIMINAR':'DELETE');assert.ok(!button(action).disabled);
+   if(mode==='cancel'){
+    await click(es?'Cancelar':'Cancel');await click(next);
+    assert.equal(host.querySelector('input').value,'');assert.ok(button(action).disabled);
+    assert.deepEqual(f.deletes,[]);return;
+   }
+   let release;f.result=new Promise(done=>{release=done});
+   const submit=button(action);
+   await act(async()=>{submit.click();submit.click()});
+   assert.equal(f.deletes.length,1);assert.ok(host.querySelector('input').disabled);
+   await act(async()=>release(mode==='retry'?{ok:true}:{ok:false,step:mode}));
+   assert.deepEqual(f.deletes,['account-a']);assert.ok(host.querySelector('[role=alert]'));
+   if(mode==='retry'){
+    assert.deepEqual(f.local,['account-a']);assert.equal(host.querySelector('input'),null);
+    f.exit='changed';
+    await click(es?'Reintentar cerrar sesión':'Try signing out again');
+    assert.equal(f.backs,1);assert.deepEqual(f.local,['account-a','account-a']);
+    assert.equal(f.deletes.length,1);
+   }else{
+    assert.equal(host.querySelector('input').value,'');assert.ok(button(action).disabled);
+    assert.equal(f.local.length,0);assert.equal(f.backs,0);
+    assert.doesNotMatch(host.textContent,/Account deleted|Cuenta eliminada/);
+   }
+  }finally{await act(async()=>root.unmount());delete globalThis.__deleteUI}
  });
 }

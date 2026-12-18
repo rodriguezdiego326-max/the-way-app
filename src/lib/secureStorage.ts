@@ -16,13 +16,24 @@ const secureStorageReady = (async () => {
   }
 })();
 
+// Auth normally presents a failed read as an absent session. During deletion
+// cleanup that fallback cannot prove that the old session is gone.
+let authReadErrors = 0;
+export async function checkedSessionRead<T>(read: () => Promise<T>): Promise<T> {
+  const errors = authReadErrors;
+  const value = await read();
+  if (errors !== authReadErrors) throw Error('session_read_failed');
+  return value;
+}
+
 export const secureStorageAdapter = {
   async getItem(key: string): Promise<string | null> {
     await secureStorageReady;
-    if (initError) return null;
+    if (initError) { authReadErrors++; return null; }
     try {
       return await SecureStorage.getItem(key);
     } catch {
+      authReadErrors++;
       return null;
     }
   },
@@ -73,5 +84,32 @@ export const checkoutStorage = {
   },
   async remove(digest: string) {
     await SecureStorage.removeItem(await checkoutKey(digest));
+  },
+};
+
+// One confirmed closure at a time. Use the same non-synchronizing,
+// device-only Keychain policy as auth, but never an auth or purchase key.
+const closedAccountKey = 'closed_account_v1';
+const validOwner = (owner: string) => /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(owner);
+async function readClosedAccount() {
+  await secureStorageReady;
+  if (initError) throw Error('cleanup_unavailable');
+  const owner = await SecureStorage.getItem(closedAccountKey);
+  if (owner !== null && (typeof owner !== 'string' || !validOwner(owner))) throw Error('cleanup_unavailable');
+  return owner;
+}
+export const closedAccountStorage = {
+  read: readClosedAccount,
+  async record(owner: string) {
+    if (!validOwner(owner) || await readClosedAccount() !== null) throw Error('cleanup_unavailable');
+    await SecureStorage.setItem(closedAccountKey, owner);
+    if (await readClosedAccount() !== owner) throw Error('cleanup_unavailable');
+  },
+  async complete(owner: string) {
+    const stored = await readClosedAccount();
+    if (stored === null) return;
+    if (stored !== owner) throw Error('cleanup_unavailable');
+    await SecureStorage.removeItem(closedAccountKey);
+    if (await readClosedAccount() !== null) throw Error('cleanup_unavailable');
   },
 };

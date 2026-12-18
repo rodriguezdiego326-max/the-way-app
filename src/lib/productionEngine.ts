@@ -1,6 +1,8 @@
 // Phase 10 — Production Hardening Engine
 // Feature flags, beta feedback, AI usage tracking, system health, data export, account deletion
 
+import { Capacitor } from '@capacitor/core';
+import { checkedSessionRead, closedAccountStorage } from '@/lib/secureStorage';
 import { withSermonAccountErasure, SermonAccountErasureError } from '@/lib/sermonAccountErasure';
 import { clearClosedRecovery } from '@/lib/transcriptionRecoveryJournal';
 import { clearClosedAccountCleanup } from '@/lib/transcriptionCleanupQueue';
@@ -201,7 +203,10 @@ export type DeleteAccountResult =
 
 // Only the successful server response can authorize removal of a reminder.
 // Local retries never need a token or another deletion request.
-const pendingCheckoutCleanup = new Set<string>();
+let confirmedClosure: string | null = null;
+let deletingAccount = false;
+let recovering: Promise<'ready' | 'retry'> | null = null;
+const useClosureRecord = () => Capacitor.getPlatform() === 'ios';
 
 async function readDeleteFailureStep(error: unknown): Promise<DeleteAccountFailureStep> {
   const response = (error as { context?: Response } | null)?.context;
@@ -229,7 +234,11 @@ async function currentAppVersion(): Promise<string> {
 // session supply a different user's bearer. Only the server selects the target.
 export async function deleteAccount(expectedUserId: string): Promise<DeleteAccountResult> {
   const sessionFailure = { ok: false, step: 'session' } as const;
+  if (deletingAccount || recovering || confirmedClosure) return sessionFailure;
+  deletingAccount = true;
   try {
+    // Never replace a different account's unfinished work.
+    if (useClosureRecord() && await closedAccountStorage.read() !== null) return sessionFailure;
     const appVersion = await currentAppVersion();
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error || !expectedUserId || !session?.access_token || session.user.id !== expectedUserId) return sessionFailure;
@@ -249,7 +258,18 @@ export async function deleteAccount(expectedUserId: string): Promise<DeleteAccou
       if (reply.error || reply.data?.ok !== true) {
         return { ok: false, step: reply.error ? await readDeleteFailureStep(reply.error) : 'unknown' };
       }
-      pendingCheckoutCleanup.add(expectedUserId);
+      confirmedClosure = expectedUserId;
+      if (useClosureRecord()) {
+        try { await closedAccountStorage.record(expectedUserId); }
+        catch {
+          // The server already succeeded. Do not report a failed deletion or
+          // invite a second request. Try the device work immediately instead.
+          try {
+            const { forgetDeletedCheckoutReview } = await import('./customerAppleSubscriptions');
+            await forgetDeletedCheckoutReview(expectedUserId);
+          } catch { /* finishDeletedSession retries while this process lives. */ }
+        }
+      }
       clearAllUserDrafts(expectedUserId);
       return { ok: true };
     });
@@ -257,6 +277,8 @@ export async function deleteAccount(expectedUserId: string): Promise<DeleteAccou
     if (error instanceof SermonAccountErasureError) return { ok: false, step: 'device' };
     // A dropped response cannot prove whether either server step committed.
     return { ok: false, step: 'unknown' };
+  } finally {
+    deletingAccount = false;
   }
 }
 
@@ -281,25 +303,45 @@ function removeDeletedAccountCache(userId: string, sameAccount: boolean): void {
 // Leave other accounts' drafts and preferences on a shared device alone.
 export async function finishDeletedSession(userId: string): Promise<'exited' | 'changed' | 'retry'> {
   try {
-    if (pendingCheckoutCleanup.has(userId)) {
-      const { forgetDeletedCheckoutReview } = await import('./customerAppleSubscriptions');
-      await forgetDeletedCheckoutReview(userId);
-      pendingCheckoutCleanup.delete(userId);
-    }
+    if (confirmedClosure !== userId) return 'retry';
+    const { forgetDeletedCheckoutReview } = await import('./customerAppleSubscriptions');
+    await forgetDeletedCheckoutReview(userId);
+    clearAllUserDrafts(userId);
     // Recheck the session after storage work. The active user may have changed.
-    const { data: { session }, error } = await supabase.auth.getSession();
+    const { data: { session }, error } = await checkedSessionRead(() => supabase.auth.getSession());
     if (error) return 'retry';
     removeDeletedAccountCache(userId, session?.user.id === userId);
-    if (!session) return 'exited';
-    if (session.user.id !== userId) return 'changed';
-    const result = await supabase.auth.signOut({ scope: 'local' });
-    if (result.error) return 'retry';
-    const latest = await supabase.auth.getSession();
-    if (latest.error || latest.data.session?.user.id === userId) return 'retry';
-    return latest.data.session ? 'changed' : 'exited';
+    let remaining = session;
+    if (session?.user.id === userId) {
+      const result = await supabase.auth.signOut({ scope: 'local' });
+      if (result.error) return 'retry';
+      const latest = await checkedSessionRead(() => supabase.auth.getSession());
+      if (latest.error || latest.data.session?.user.id === userId) return 'retry';
+      remaining = latest.data.session;
+    }
+    if (useClosureRecord()) await closedAccountStorage.complete(userId);
+    confirmedClosure = null;
+    return remaining ? 'changed' : 'exited';
   } catch {
     return 'retry';
   }
+}
+
+// Startup can resume local work only. Do not infer deletion from a missing
+// session or an interrupted network request. Coalesce React remounts.
+export function resumeDeletedSession(): Promise<'ready' | 'retry'> {
+  if (recovering) return recovering;
+  if (!useClosureRecord()) return Promise.resolve('ready');
+  recovering = (async (): Promise<'ready' | 'retry'> => {
+    try {
+      if (deletingAccount) return 'retry';
+      const owner = confirmedClosure ?? await closedAccountStorage.read();
+      if (!owner) return 'ready';
+      confirmedClosure = owner;
+      return await finishDeletedSession(owner) === 'retry' ? 'retry' : 'ready';
+    } catch { return 'retry'; }
+  })().finally(() => { recovering = null; });
+  return recovering;
 }
 
 // ============================================================
