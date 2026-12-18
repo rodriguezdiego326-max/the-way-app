@@ -1,0 +1,63 @@
+{
+  "scope": "regular SOLAPATH, owner-only Build 362, Staging V2 Apple Sandbox",
+  "baselineCommit": "d943ce76cd00274cf7b862c82543bea42f2a7035",
+  "priorRefund": "PASS. Matching refund and automatic device return to Free before expiry.",
+  "staging": {
+    "name": "apple-sandbox-lifecycle",
+    "version": 8,
+    "active": "ACTIVE",
+    "sourceMatches": true,
+    "hash": "b9e8e10550519c7e0500b21f28e2041e28c665bcaebf002d307863821ca57ae2",
+    "migration": "sandbox_family_billing_retry_evidence",
+    "permissions": {
+      "scoped_routines": true,
+      "private_table": true,
+      "phase_rows": 0,
+      "rejects_mismatch": true,
+      "rejects_missing_identity": true
+    },
+    "preflight": {
+      "checked_at": "2026-12-18 09:13:13.408925+00",
+      "plan": "free",
+      "paused": true,
+      "isolated": true,
+      "receipts": 13,
+      "new_periods": 0,
+      "unexpired": 0,
+      "purchased_at": null,
+      "expires_at": null,
+      "displayed_end": null,
+      "clean_start": false,
+      "failures": 0,
+      "failure_phase": null,
+      "failure_at": null,
+      "recovery_notices": 0,
+      "recovered_periods": 0,
+      "recovered_end": null,
+      "observation": "ready"
+    }
+  },
+  "checks": {
+    "notificationCases": 20,
+    "mockedRpcRoutes": 4,
+    "entitlementAndGraceCases": 24,
+    "readOnlySyntheticQueries": {
+      "initial": "initial_family",
+      "retry": "retry_free",
+      "grace": "stop_grace_requires_verified_deadline",
+      "missing": "inconclusive",
+      "recovered": "recovered_family",
+      "foreign": "waiting_or_inconclusive",
+      "refunded": "waiting_or_inconclusive",
+      "ordinary": "waiting_or_inconclusive",
+      "wrong_event": "waiting_or_inconclusive",
+      "late_failure": "waiting_or_inconclusive",
+      "no_failure": "waiting_or_inconclusive",
+      "notice_only": "waiting_or_inconclusive"
+    },
+    "method": "Ran in V8 against policy code with type annotations removed, using simulated verifier responses and a mock hash. SQL scenarios ran as read-only CTEs on Staging V2. Local executor offline. Node test wrapper, Deno runtime with actual signed billing retry, and physical device behavior still need verification."
+  },
+  "appleGraceSetting": "Last recorded as disabled. Current App Store Connect configuration unverified. No Apple settings changed.",
+  "liveRetry": "Awaiting a separate owner-authorized checkout and iPhone.",
+  "liveGrace": "Unverified. Grace access requires an independently verified deadline. This build only tests retry without grace."
+}

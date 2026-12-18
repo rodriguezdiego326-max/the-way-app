@@ -19,6 +19,7 @@ export type InboxEvent = {
   signedAtMs: number;
   kind: 'reconcile' | 'test' | 'manual_review';
   notificationType: string;
+  sandboxBillingPhase?: 'retry' | 'grace' | 'recovery';
   originalTransactionId?: string;
   transactionId?: string;
 };
@@ -93,7 +94,18 @@ export async function classifyNotification(
   if (unsupported) return { ...base, kind: 'manual_review' };
   // Only queue by independently verified lineage. Do not bind or transfer
   // account ownership from a notification, or trust client-supplied identity.
-  return { ...base, kind: 'reconcile', originalTransactionId: tx.originalTransactionId, transactionId: tx.transactionId };
+  const event: InboxEvent = { ...base, kind: 'reconcile', originalTransactionId: tx.originalTransactionId, transactionId: tx.transactionId };
+  // Never infer grace from a receipt or a missing join. Only the verified
+  // outer subtype plus a supported verified inner purchase can label a retry.
+  if (environment === 'Sandbox' && tx.productId === 'com.rfgforge.solapath.family.monthly') {
+    if (n.notificationType === 'DID_FAIL_TO_RENEW') {
+      if (n.subtype == null) event.sandboxBillingPhase = 'retry';
+      else if (n.subtype === 'GRACE_PERIOD') event.sandboxBillingPhase = 'grace';
+    } else if (n.notificationType === 'DID_RENEW' && n.subtype === 'BILLING_RECOVERY') {
+      event.sandboxBillingPhase = 'recovery';
+    }
+  }
+  return event;
 }
 
 export type InboxWriter = (event: InboxEvent) => Promise<'stored' | 'already_stored' | 'conflict' | 'unknown'>;
