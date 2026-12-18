@@ -1,0 +1,50 @@
+name: SOLAPATH 360 unsigned iOS qualification
+on:
+  push:
+    branches: [codex/restore-account-offline-20261217]
+    paths: ['.github/workflows/customer-360-unsigned.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 81211da6536ac1b9f25750cfc5e3eb799b965752
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Record input trees and check isolated web package
+        run: |
+          git ls-tree HEAD -- src plugins scripts ios package.json package-lock.json capacitor.config.ts vite.customer-sandbox.config.ts
+          python3 -B tests/subscriptions/customer-sandbox/ios/test_sign.py
+          bash tests/subscriptions/customer-sandbox/ios/prepare.sh
+      - name: Compile and verify unsigned iPhone and simulator packages
+        run: |
+          set -euo pipefail
+          DEVELOPER_DIR=$(python3 -B tests/sermon-app-native/verify.py xcode)
+          export DEVELOPER_DIR
+          xcodebuild -version
+          for sdk in iphoneos iphonesimulator; do
+            platform=iPhoneOS
+            destination='generic/platform=iOS'
+            if [ "$sdk" = iphonesimulator ]; then
+              platform=iPhoneSimulator
+              destination='generic/platform=iOS Simulator'
+            fi
+            xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+              -destination "$destination" -derivedDataPath "$RUNNER_TEMP/CustomerDerived" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= \
+              CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build
+            python3 -B tests/subscriptions/customer-sandbox/ios/verify.py "$platform" \
+              "$RUNNER_TEMP/CustomerDerived/Build/Products/Release-$sdk/App.app"
+          done
+      - name: Verify English and Spanish sign-in screens without credentials
+        run: |
+          DEVELOPER_DIR=$(python3 -B tests/sermon-app-native/verify.py xcode)
+          export DEVELOPER_DIR
+          bash tests/subscriptions/customer-sandbox/ios/simulator.sh
