@@ -50,5 +50,18 @@
     "grace": false,
     "sandboxInboxNewEventsThrough190700": 0
   },
-  "physicalCheckoutPassed": false
+  "physicalCheckoutPassed": false,
+  "afterClosure": {
+    "verifiedOnDeviceCentral": "2026-12-17 19:07",
+    "action": "Verify receipts",
+    "result": "No eligible Sandbox transactions found for this account.",
+    "plan": "Free",
+    "purchasesPaused": true,
+    "checkedCentral": "2026-12-17 19:08:29",
+    "newSandboxEventsSinceOpening": 0,
+    "receipts": 0,
+    "checkout": false,
+    "planOnServer": "free",
+    "scope": "Verified current entitlements and unfinished transactions for this account only. No Apple purchase history or authentication outcome inferred."
+  }
 }
