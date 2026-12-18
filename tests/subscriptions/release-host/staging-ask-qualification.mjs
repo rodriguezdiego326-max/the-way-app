@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {sqlStatements} from '../../../scripts/assemble-subscription-staging-bootstrap.mjs';
+import {assembleAsk} from './staging-ask-assembly.mjs';
+
+// Each test reconstructs the disabled Staging baseline inside a disposable database.
+export function checkStagingAsk({test,db,id,rpc}){
+ const forward=assembleAsk('forward'),rollback=assembleAsk('rollback');
+ const report=sqlStatements(readFileSync(new URL('ask-readiness.sql',import.meta.url),'utf8'))[2].text;
+ const rows=async(sql,args=[])=>(await db.query(sql,args)).rows;
+ const summary=()=>rows(report);
+ const reject=async(sql,reason)=>{
+  await db.exec('savepoint before_attempt');
+  try{await assert.rejects(db.exec(sql),reason)}
+  finally{await db.exec('rollback to before_attempt; release savepoint before_attempt')}
+ };
+ const inventory=async()=>{
+  const data=[];
+  for(const {relname} of await rows("select relname from pg_class where relnamespace='billing_candidate'::regnamespace and relkind='r' order by relname")){
+   assert.match(relname,/^[a-z_]+$/);
+   data.push([relname,await rows('select to_jsonb(r) as item from billing_candidate.'+relname+' r order by to_jsonb(r)::text')]);
+  }
+  return data;
+ };
+ const trial=(title,run)=>test('Staging Ask '+title,async()=>{
+  await db.exec('begin');
+  try{
+   await db.exec(`
+    update billing_candidate.purchase_binding_config set enabled=false;
+    update billing_candidate.grace_config set enabled=false;
+    update billing_candidate.feature_enforcement_config set enabled=false;
+    create table billing_candidate.customer_sandbox_window(singleton boolean);
+    create table billing_candidate.customer_sandbox_receipts(dummy text);
+    insert into billing_candidate.customer_sandbox_receipts values ('untouched');
+    create table billing_candidate.sandbox_family_grace(dummy text);
+    create table billing_candidate.staging_family_apple_sandbox_events(dummy text);
+    update billing_candidate.refresh_jobs set state='review',lease_token=null,lease_until=null;
+    update billing_candidate.notification_inbox set state='completed',lease_token=null,lease_until=null where kind='reconcile';
+    create table public.church_profiles(id uuid primary key);
+    insert into auth.users(id) values ('${id(771)}'),('${id(772)}'),('${id(774)}');
+    drop function public.billing_checkout_ask_limits();
+    drop function billing_candidate.checkout_ask_limits();
+    alter default privileges grant execute on functions to anon,authenticated,service_role;
+    alter default privileges grant all on tables to anon,authenticated,service_role;
+   `);
+   const [,query,original]=forward.match(/if \((select encode[^\n]+)\) is distinct from '([a-f0-9]{64})'/);
+   const [{fixture}]=await rows('select ('+query+') as fixture');
+   assert.notEqual(original,fixture);
+   await reject(forward,/unexpected staging fingerprint/);
+   await reject(rollback,/unexpected staging fingerprint/);
+   // Only the in-memory test copies get a different catalog fingerprint.
+   const up=forward.replace(original,fixture),down=rollback.replace(original,fixture);
+   const before=await summary();
+   assert.equal(before.filter(r=>r.result==='missing').length,7);
+   assert.equal(before.filter(r=>r.result==='review_service').length,2);
+   await run({up,down,before});
+  }finally{await db.exec('rollback')}
+ });
+ trial('aligns 11 routines and preserves all counters and receipts through rollback',async({up,down,before})=>{
+  const data=await inventory();
+  await reject(down,/unexpected Ask candidate/);
+  await db.exec(up);
+  assert.equal((await summary()).filter(r=>r.result==='matched').length,11);
+  assert.deepEqual(await inventory(),data);
+  await reject(up,/unexpected Ask baseline/);
+  await db.exec(down);
+  assert.deepEqual(await summary(),before);
+  assert.deepEqual(await inventory(),data);
+  await db.exec(up);
+  assert.deepEqual((await summary()).filter(r=>r.result!=='matched'),[]);
+ });
+ trial('membership is self-only and inactive, translation and church grants never grant personal Ask',async({up})=>{
+  const one=id(771),two=id(772),church=id(773);
+  await db.exec(up);
+  await db.query('insert into public.profiles(id) values($1),($2)',[one,two]);
+  await db.query('insert into public.church_profiles values($1)',[church]);
+  await db.query(`insert into private.complimentary_access(profile_id,church_id,scope,active,note) values
+   ($1,null,'subscription',true,'fixture'),($2,null,'subscription',false,'fixture'),
+   ($2,null,'translation',true,'fixture'),(null,$3,'full',true,'fixture')`,[one,two,church]);
+  const preview=async user=>{
+   await db.query("select set_config('request.jwt.claim.sub',$1,true)",[user]);
+   return (await rpc('select public.get_my_membership_preview_status() p',[],'authenticated'))[0].p;
+  };
+  assert.deepEqual(await preview(one),{owner:false,subscription:true,translation:false});
+  assert.deepEqual(await preview(two),{owner:false,subscription:false,translation:true});
+  await db.query('update private.complimentary_access set active=false where profile_id=$1',[one]);
+  assert.equal((await preview(one)).subscription,false);
+  await reject("set local role anon; select public.get_my_membership_preview_status()",/permission denied/);
+  await reject("set local role authenticated; select * from private.complimentary_access",/permission denied/);
+  await reject("set local role authenticated; select public.resolve_complimentary_access(null,null,'subscription')",/permission denied/);
+  await reject("set local role authenticated; select set_config('request.jwt.claim.sub','',true);select public.get_my_membership_preview_status()",/not_authenticated/);
+ });
+ trial('disabled reservation never writes and no service caller can pass old owner flags',async({up})=>{
+  await db.exec(up);
+  const data=await inventory();
+  assert.equal((await rpc('select public.billing_checkout_ask_limits() caps'))[0].caps,null);
+  assert.equal((await rpc('select public.billing_reserve_session_ask($1,$2,true,true) s',[id(771),id(772)]))[0].s,'disabled');
+  for(const fn of ['public.billing_reserve_ask','billing_candidate.reserve_ask'])
+   await reject('set local role service_role; select '+fn+'(null,true,true,true)',/permission denied/);
+  for(const role of ['anon','authenticated']){
+   await reject('set local role '+role+'; select public.billing_reserve_session_ask(null,null,true,true)',/permission denied/);
+   await reject('set local role '+role+'; select public.billing_checkout_ask_limits()',/permission denied/);
+  }
+  assert.deepEqual(await inventory(),data);
+ });
+ trial('refuses changed grants, controls and startup during a Sandbox window',async({up,before})=>{
+  for(const [sql,reason] of [
+   ['update billing_candidate.grace_config set enabled=true',/controls or queues/],
+   ['update billing_candidate.purchase_binding_config set enabled=true',/controls or queues/],
+   ['insert into billing_candidate.customer_sandbox_window values(true)',/controls or queues/],
+   ['grant execute on function public.billing_reserve_ask(uuid,boolean,boolean,boolean) to authenticated',/unexpected Ask baseline/],
+   ['grant usage on schema private to anon',/unexpected preview authority/],
+   ['create table private.complimentary_access(id uuid)',/grant table already present/]
+  ]){
+   await db.exec('savepoint scenario; '+sql);
+   await reject(up,reason);
+   await db.exec('rollback to scenario; release savepoint scenario');
+   assert.deepEqual(await summary(),before);
+  }
+ });
+ trial('atomic failure and rollback protect a changed or populated grant table',async({up,down,before})=>{
+  await reject(up.replace('execute $ddl$create function billing_candidate.reserve_session_ask', "raise exception 'halt here'; execute $ddl$create function billing_candidate.reserve_session_ask"),/halt here/);
+  assert.deepEqual(await summary(),before);
+  await reject(up.replace("then return 'disabled'","then return 'unqualified'"),/unexpected Ask candidate/);
+  await db.exec(up);
+  await db.exec('savepoint changed; grant select on private.complimentary_access to service_role');
+  await reject(down,/private and empty/);
+  await db.exec('rollback to changed; release savepoint changed');
+  await db.query('insert into public.profiles(id) values($1)',[id(774)]);
+  await db.query("insert into private.complimentary_access(profile_id,scope,note) values ($1,'subscription','fixture')",[id(774)]);
+  await reject(down,/private and empty/);
+  assert.equal((await rows('select count(*) n from private.complimentary_access'))[0].n,1);
+ });
+}
