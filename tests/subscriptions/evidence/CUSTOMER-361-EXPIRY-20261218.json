@@ -1,0 +1,107 @@
+{
+  "build": 361,
+  "scope": "Staging V2, Apple Sandbox, regular SOLAPATH bundle, Family Monthly",
+  "serverExpiry": "PASS",
+  "phoneExpiry": "pending",
+  "sampleTimes": "UTC",
+  "samples": [
+    {
+      "checked_utc": "2026-12-18 06:37:09.028435+00",
+      "plan": "family",
+      "checkoutEnabled": false,
+      "current_periods": 1,
+      "exact_expiry": null
+    },
+    {
+      "checked_utc": "2026-12-18 06:58:34.332582+00",
+      "plan": "family",
+      "checkoutEnabled": false,
+      "current_periods": 1,
+      "exact_expiry": null
+    },
+    {
+      "checked_utc": "2026-12-18 06:59:20.393317+00",
+      "plan": "family",
+      "checkoutEnabled": false,
+      "current_periods": 1,
+      "exact_expiry": null
+    },
+    {
+      "checked_utc": "2026-12-18 06:59:49.386599+00",
+      "plan": "family",
+      "checkoutEnabled": false,
+      "current_periods": 1,
+      "exact_expiry": null
+    },
+    {
+      "checked_utc": "2026-12-18 06:59:53.349434+00",
+      "plan": "free",
+      "checkoutEnabled": false,
+      "current_periods": 0,
+      "exact_expiry": null
+    },
+    {
+      "checked_utc": "2026-12-18 07:00:05.445188+00",
+      "plan": "free",
+      "checkoutEnabled": false,
+      "current_periods": 0,
+      "exact_expiry": "2026-12-18 06:59:54.089666+00"
+    },
+    {
+      "checked_utc": "2026-12-18 07:00:20.425971+00",
+      "plan": "free",
+      "checkoutEnabled": false,
+      "current_periods": 0,
+      "exact_expiry": "2026-12-18 06:59:54.089666+00"
+    }
+  ],
+  "readback": {
+    "checked_utc": "2026-12-18 07:00:29.239832+00",
+    "membership": {
+      "plan": "free",
+      "status": "available",
+      "expiresAt": null,
+      "evaluatedAt": "2026-12-18T07:00:29.239832+00:00",
+      "checkoutEnabled": false
+    },
+    "period_start": "2026-12-18 06:29:51+00",
+    "period_end": "2026-12-18 06:59:51+00",
+    "invalidated": false,
+    "receipts": 10,
+    "current_periods": 0,
+    "windows": 0,
+    "renewal_notices": 11,
+    "latest_renewal": "2026-12-18 06:29:06.025714+00",
+    "additional_renewal": null,
+    "exact_expiry": "2026-12-18 06:59:54.089666+00",
+    "other_adverse": null,
+    "other_expiry": null
+  },
+  "appleReceiver": [
+    {
+      "code": "200",
+      "len": "19121",
+      "t": "2026-12-18T06:59:54.109000"
+    }
+  ],
+  "customerRequestsFrom0658Through070029UTC": 0,
+  "series": {
+    "checked_utc": "2026-12-18 07:00:28.727733+00",
+    "current_family_periods": 0,
+    "transaction_count": 10,
+    "latest_recorded_utc": "2026-12-18 06:34:39.412591+00",
+    "latest_renewal_utc": "2026-12-18 06:29:06.025714+00",
+    "first_receipts": 1,
+    "matching_subscribed": 1,
+    "series_receipts": 10,
+    "latest_receipt_expiry": "2026-12-18 06:59:51+00",
+    "renewal_events": 11,
+    "distinct_renewals_matched": 9,
+    "renewals_without_receipt": 2,
+    "terminal_events": 1,
+    "queued_events": 13,
+    "window_removed": true,
+    "release_controls_off": true
+  },
+  "limits": "Free was sampled before the matching signed EXPIRED notice was recorded. This demonstrates expiry enforcement at the receipt boundary and separate notification delivery. It does not establish refund, revocation, queue processing or production access."
+}
