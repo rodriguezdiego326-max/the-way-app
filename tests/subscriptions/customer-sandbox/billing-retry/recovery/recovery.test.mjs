@@ -206,6 +206,26 @@ test('observer reports evidence without consuming proof or granting access',asyn
   await status();
   assert.equal(await observe(),'receipt_matches_verified_times');
 });
+test('an earlier recovered period is a valid anchor but cannot satisfy a second retry by itself',async()=>{
+  // The first recovery and its device claim predate deployment of the proof table.
+  // No second purchase, new series, or open checkout is involved.
+  await query(`select public.billing_record_sandbox_retry($1,$2,$3,'DID_FAIL_TO_RENEW','reconcile','11','10','retry')`,
+    [uuid(6),'f'.repeat(64),iso(-2100000)]);
+  await query(`select public.billing_record_sandbox_retry($1,$2,$3,'DID_RENEW','reconcile','11','12','recovery')`,
+    [uuid(7),'e'.repeat(64),iso(-1979500)]);
+  assert.equal((await status()).plan,'free');
+  await fail();
+  assert.equal((await status()).plan,'free');
+  assert.equal(await receipts(),1);
+  assert.equal(await send(),200);
+  assert.equal(await receipts(),1);
+  const recovered=await status();
+  assert.equal(recovered.plan,'family');
+  assert.equal(recovered.checkoutEnabled,false);
+  assert.equal(Date.parse(recovered.expiresAt),tx.expiresDate);
+  assert.equal(await receipts(),2);
+  assert.equal((await query('select prior_transaction from billing_candidate.sandbox_recovery_proofs')).prior_transaction,'12');
+});
 test('restoring original endpoints leaves previous evidence and receipts intact',async()=>{
   await fail();await send();
   await db.exec(source('disable.sql'));

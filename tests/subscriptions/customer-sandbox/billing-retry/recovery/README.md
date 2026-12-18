@@ -2,6 +2,12 @@
 
 Build 362 received a verified failure and a verified recovery. The device returned no eligible transactions after reopening, a fresh launch and manual verification. Receiver v8 retained the phase and IDs. It did not retain the independently signed transaction's purchase time, expiry or account match. The original event cannot be reconstructed from its hash. See [observations](../evidence.json).
 
+## Deployment on December 18
+
+Staging V2 now runs lifecycle v9 and customer v2. [Deployment checks](deployment.json) record source comparison, permissions and the existing Family period. The previous recovery came from a device receipt on v8 and v1. It does not prove automatic recovery with this change.
+
+For a second retry on the already recovered 10:03:07 UTC period, use [the period-specific readback](follow-recovered-period.sql). It excludes the original recovery event from the new notice count and separates ordinary renewals from recovery. Both observation queries are read only. Recheck the purchase period and receipt count before adapting them for another attempt.
+
 ## What changes
 
 The receiver checks both signatures using the existing pinned verifier. The request-local adapter accepts only an active, purchased Sandbox renewal of the regular Family Monthly product. It requires an app account token matching the latest owner receipt in the same series. Missing or unsupported proofs retain the existing notification behavior. The private table stores the earlier receipt reference, notification reference and three signed times. The receiver never writes a receipt.
