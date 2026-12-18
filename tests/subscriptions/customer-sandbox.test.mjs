@@ -13,7 +13,7 @@ const run=async sql=>db.exec(sql);
 const rows=async (sql,values=[])=>(await db.query(sql,values)).rows;
 async function compile(path,mode='customer-sandbox',host=url,familyTest=false){
   const built=await build({entryPoints:[path],bundle:true,platform:'node',target:'es2022',format:'esm',write:false,
-    define:{'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':JSON.stringify(familyTest?'360':''),
+    define:{'import.meta.env.VITE_CUSTOMER_FAMILY_TEST':JSON.stringify(familyTest?'361':''),
       'import.meta.env.MODE':JSON.stringify(mode),'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(host),
       'import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"','fetch':'globalThis.mockTransport'},
     plugins:[{name:'local',setup(b){
@@ -101,7 +101,7 @@ before(async()=>{
     },
     finish:async input=>{
       assert.deepEqual(input,{transactionId:proof.transactionId,accountToken:owner,productId:proof.productId});
-      assert.equal(await count(),1);flow.push('finish');
+      assert.equal(await count(),fx.expectedCount??1);flow.push('finish');
     }
   };
   globalThis.mockTransport=async (address,init)=>{
@@ -427,7 +427,7 @@ test('Sandbox catalog suppresses conflicting prices, wrong bundles and blank pri
   assert.deepEqual(flow,[]);
 });
 
-test('360 Family Monthly requires an explicit native gate and never retries app refresh',async()=>{
+test('361 Family Monthly requires an explicit native gate and never retries app refresh',async()=>{
   fx={familyGate:true,checkError:{code:'apple_sandbox_refresh_system:SKInternalErrorDomain:14'},
     catalog:[{id:product,price:'$9.99'},{id:bundle+'.family.annual',price:'$89.99'}]};
   assert.deepEqual(await familyClient.sandboxProducts(),[fx.catalog[0]]);
@@ -449,7 +449,7 @@ test('360 Family Monthly requires an explicit native gate and never retries app 
   assert.equal(await count(),1);
   assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'family');
 });
-test('360 fails closed on a pause or account change between the gate and the sheet',async()=>{
+test('361 fails closed on a pause or account change between the gate and the sheet',async()=>{
   await resume();fx={familyGate:true,switchAtGate:true};
   await assert.rejects(familyClient.sandboxAction('buy',product),/sandbox_account_required/);
   assert.deepEqual(flow,['status','family-gate']);
@@ -458,7 +458,7 @@ test('360 fails closed on a pause or account change between the gate and the she
   assert.deepEqual(flow,['status','family-gate','status']);
   assert.equal(await count(),0);
 });
-test('360 never finishes cancellation, pending, an invalid proof or a mismatched acknowledgement',async()=>{
+test('361 never finishes cancellation, pending, an invalid proof or a mismatched acknowledgement',async()=>{
   await resume();
   for(const purchase of ['pending','cancelled']){
     fx={familyGate:true,purchase};
@@ -478,9 +478,9 @@ test('360 never finishes cancellation, pending, an invalid proof or a mismatched
   assert.equal(await count(),1);
   assert.equal(flow.filter(x=>x==='finish').length,1);
 });
-test('360 native purchase is isolated, restricted to one SKU and retains signed transaction checks',()=>{
+test('361 native purchase is isolated, restricted to one SKU and retains signed transaction checks',()=>{
   const src=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
-  for(const fragment of ['customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER',
+  for(const fragment of ['self.notifyListeners("transactionsChanged", data: [:])','as? String) == "361"','customerFamilyCompiled = false // CUSTOMER_FAMILY_BUILD_MARKER',
     'customerFamilyCompiled && !productionCheckoutCompiled && !internalCheckoutCompiled',
     'Bundle.main.bundleIdentifier == "com.rfgforge.solapath"','SolapathCustomerSandboxOnly',
     'guard familyTest == customerFamilyCompiled','customerFamilyEnabled && mode == "standard"',
@@ -489,4 +489,91 @@ test('360 native purchase is isolated, restricted to one SKU and retains signed 
     'transaction.environment == .sandbox','transaction.appAccountToken == token, transaction.productID == id',
     'transaction.revocationDate == nil, !transaction.isUpgraded','transaction.ownershipType == .purchased',
     'let expiry = transaction.expirationDate, expiry > Date()'])assert.ok(src.includes(fragment),fragment);
+});
+
+test('paused Family renewal is verified against a new period before native finish, once per transaction',async()=>{
+  await run(`insert into billing_candidate.customer_sandbox_receipts
+      (transaction_id,original_id,account_id,product_id,purchased_at,expires_at,signed_at,invalidated)
+      values('100','100','${owner}','${product}',now()-interval '40 minutes',now()-interval '2 minutes',now()-interval '39 minutes',false);
+    insert into billing_candidate.notification_inbox values('Sandbox','100','123','DID_RENEW',now())`);
+  fx={familyGate:true,proofs:[]};
+  assert.equal((await familyClient.sandboxRenewalStatus(()=>true)).sandboxPlan,'free');
+  assert.equal(await count(),1);
+  fx={familyGate:true,proofs:[proof,proof],expectedCount:2};
+  for(let round=0;round<2;round++){
+    flow=[];
+    const status=await familyClient.sandboxRenewalStatus(()=>true);
+    assert.equal(status.sandboxPlan,'family');
+    assert.equal(status.checkoutEnabled,false);
+    assert.equal(await count(),2);
+    assert.deepEqual(flow,['status','family-gate','refresh','status','verify','write','finish','status']);
+  }
+});
+test('automatic read requires the test marker, closed checkout, live screen and matching account',async()=>{
+  await client.sandboxRenewalStatus(()=>true);
+  await familyClient.sandboxRenewalStatus(()=>true);
+  await resume();fx={familyGate:true};
+  await familyClient.sandboxRenewalStatus(()=>true);
+  assert.ok(!flow.includes('refresh'));
+  await pause();
+  await assert.rejects(familyClient.sandboxRenewalStatus(()=>false),/stale_check/);
+  fx={familyGate:true,switchAtRead:true};
+  await assert.rejects(familyClient.sandboxRenewalStatus(()=>true),/sandbox_account_required/);
+  assert.ok(!flow.includes('write')&&!flow.includes('finish'));
+});
+test('invalid or unrelated automatic proofs cannot grant access or finish, and never prompt Restore',async()=>{
+  for(const variant of [{readError:Error('offline')},{badSignature:true},{proofs:[{...proof,productId:bundle+'.plus.monthly'}]},{proofs:Array(101).fill(proof)}]){
+    fx={familyGate:true,...variant};
+    assert.equal((await familyClient.sandboxRenewalStatus(()=>true)).sandboxPlan,'free');
+    assert.equal(await count(),0);
+  }
+  fx={familyGate:true,alter:{transactionId:'111'}};
+  await familyClient.sandboxRenewalStatus(()=>true);
+  assert.ok(!flow.some(stage=>['finish','restore','buy','sandbox'].includes(stage)));
+});
+test('a listener removed before registration resolves ignores later signals and removes its handle',async()=>{
+  let resolveHandle,signal,calls=0,removed=0;
+  globalThis.fakeNative.addListener=(name,cb)=>{
+    assert.equal(name,'transactionsChanged');
+    signal=cb;
+    return new Promise(resolve=>{resolveHandle=resolve;});
+  };
+  const stop=familyClient.watchSandboxTransactions(()=>calls++);
+  signal();stop();signal();
+  resolveHandle({remove:async()=>{removed++}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls,1);
+  assert.equal(removed,1);
+  delete globalThis.fakeNative.addListener;
+});
+
+test('a foreground check that supersedes an in-flight read is serialized and cannot finish stale work',async()=>{
+  fx={familyGate:true};
+  let active=true,ready,release;
+  const started=new Promise(resolve=>{ready=resolve});
+  const paused=new Promise(resolve=>{release=resolve});
+  const native=globalThis.fakeNative;
+  const original=native.transactions;
+  native.transactions=async input=>{ready();await paused;return original(input)};
+  try{
+    const stale=familyClient.sandboxRenewalStatus(()=>active);
+    await started;
+    active=false;
+    const current=familyClient.sandboxRenewalStatus(()=>true);
+    release();
+    const results=await Promise.all([stale,current]);
+    assert.equal(results[1].sandboxPlan,'family');
+    assert.equal(flow.filter(e=>e==='write').length,1);
+    assert.equal(flow.filter(e=>e==='finish').length,1);
+  }finally{native.transactions=original;}
+});
+test('a late renewal read cannot re-enable a refunded Family period',async()=>{
+  fx={familyGate:true};
+  const first=tx;
+  assert.equal((await familyClient.sandboxRenewalStatus(()=>true)).sandboxPlan,'family');
+  tx={...first,revocationDate:Date.now()};
+  assert.equal((await familyClient.sandboxRenewalStatus(()=>true)).sandboxPlan,'free');
+  tx=first;
+  assert.equal((await familyClient.sandboxRenewalStatus(()=>true)).sandboxPlan,'free');
+  assert.equal(await count(),1);
 });

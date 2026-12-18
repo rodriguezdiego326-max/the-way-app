@@ -1,39 +1,49 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/customerSandboxSession';
-import { sandboxStatus, sandboxAction, sandboxProducts, sandboxStepNotice, type SandboxStatus } from '../lib/customerSandbox';
+import { sandboxRenewalStatus, watchSandboxTransactions, sandboxStatus, sandboxAction, sandboxProducts, sandboxStepNotice, type SandboxStatus } from '../lib/customerSandbox';
 import type { AppleProduct } from '../lib/appleSubscriptions';
 
 export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;es:boolean}) {
   const t=(en:string,spanish:string)=>es?spanish:en;
   const [status,setStatus]=useState<SandboxStatus|null>(null);
   const [products,setProducts]=useState<AppleProduct[]>([]);
-  const [attempt,reload]=useState(0);
+  const [attempt,reload]=useState({check:true});
+  const manual=useRef(false);
+  const checkRenewal=useCallback(()=>{
+    if(manual.current || document.visibilityState==='hidden')return;
+    setStatus(null);
+    setNotice('');
+    reload({check:true});
+  },[]);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   useEffect(()=>{
-    const reset=()=>{setStatus(null);setProducts([]);setNotice('');reload(n=>n+1);};
+    const reset=()=>{setStatus(null);setProducts([]);setNotice('');checkRenewal();};
     const {data}=supabase.auth.onAuthStateChange(event=>{
       if(event==='SIGNED_OUT'||event==='SIGNED_IN'||event==='USER_UPDATED') reset();
     });
     const visible=()=>{if(document.visibilityState==='visible')reset();};
+    const stop=watchSandboxTransactions(checkRenewal);
     document.addEventListener('visibilitychange',visible);
-    return ()=>{data.subscription.unsubscribe();document.removeEventListener('visibilitychange',visible);};
-  },[]);
+    return ()=>{stop();data.subscription.unsubscribe();document.removeEventListener('visibilitychange',visible);};
+  },[checkRenewal]);
   useEffect(()=>{
     let active=true;
     setLoading(true);setStatus(null);setProducts([]);
-    void sandboxStatus().then(s=>{if(active)setStatus(s);}).catch(()=>{}).finally(()=>{if(active)setLoading(false);});
+    const current=()=>active && !manual.current && document.visibilityState!=='hidden';
+    void (attempt.check?sandboxRenewalStatus(current):sandboxStatus()).then(s=>{if(active)setStatus(s);}).catch(()=>{}).finally(()=>{if(active)setLoading(false);});
     void sandboxProducts().then(rows=>{if(active)setProducts(rows);}).catch(()=>{});
     return ()=>{active=false;};
   },[attempt]);
   useEffect(()=>{
     if(!status?.expiresAt)return;
     const delay=Math.min(2147483000,Math.max(250,Date.parse(status.expiresAt)-Date.parse(status.evaluatedAt)+100));
-    const timer=setTimeout(()=>{setStatus(null);reload(n=>n+1);},delay);
+    const timer=setTimeout(checkRenewal,delay);
     return ()=>clearTimeout(timer);
-  },[status]);
+  },[status,checkRenewal]);
   async function run(action:'restore'|'refresh'|'buy',id?:string){
+    manual.current=true;
     setBusy(true);setNotice('');
     try{
       const result=await sandboxAction(action,id);
@@ -49,7 +59,7 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
         (action==='restore'?t('Restore incomplete. Your paid access is unchanged.','Restauración incompleta. Tu acceso de pago no cambia.'):
         action==='refresh'?t('Receipt verification incomplete. Your paid access is unchanged.','Verificación de recibos incompleta. Tu acceso de pago no cambia.'):
         t('Unable to confirm. Retry verification before buying again.','No se pudo confirmar. Reintenta la verificación antes de volver a comprar.')));
-    }finally{setBusy(false);reload(n=>n+1);}
+    }finally{manual.current=false;setBusy(false);reload({check:false});}
   }
   return <main className="space-y-4 p-5 text-ivory-100">
     <button className="btn-secondary" onClick={onBack}>{t('Sign out','Cerrar sesión')}</button>
@@ -61,7 +71,7 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
         status.sandboxPlan==='personal_plus'?'Personal Plus':t('Free','Gratis')):
         loading?t('Checking…','Verificando…'):t('Test account unavailable.','Cuenta de prueba no disponible.')}</h2>
       {status&&!status.checkoutEnabled&&<p>{t('New purchases are paused. Restore is available.','Compras nuevas en pausa. Puedes restaurar tus compras.')}</p>}
-      <button className="btn-secondary" disabled={busy||loading} onClick={()=>reload(n=>n+1)}>{t('Reload status','Actualizar estado')}</button>
+      <button className="btn-secondary" disabled={busy||loading} onClick={()=>reload({check:false})}>{t('Reload status','Actualizar estado')}</button>
       {status&&<>
         <button className="btn-secondary" disabled={busy} onClick={()=>void run('refresh')}>{t('Verify receipts','Verificar recibos')}</button>
         <button className="btn-secondary" disabled={busy} onClick={()=>void run('restore')}>{t('Restore Sandbox purchases','Restaurar compras de prueba')}</button>

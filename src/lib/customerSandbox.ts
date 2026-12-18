@@ -5,6 +5,7 @@ import type { AppleProduct } from './appleSubscriptions';
 
 type Proof = { transactionId:string; productId:string; signedTransaction:string };
 type Native = {
+  addListener(event:'transactionsChanged',notify:()=>void):Promise<{remove:()=>Promise<void>}>;
   customerFamilyStatus(): Promise<{enabled:boolean}>;
   checkSandbox(): Promise<{environment:string}>;
   products(): Promise<{products:AppleProduct[]}>;
@@ -56,7 +57,7 @@ const catalogOrder = [
   'com.rfgforge.solapath.plus.monthly',
   'com.rfgforge.solapath.plus.annual',
 ];
-const familyOnly=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='360';
+const familyOnly=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='361';
 const familyMonthly='com.rfgforge.solapath.family.monthly';
 const product=(id:unknown):id is string=>typeof id==='string' && catalogOrder.includes(id);
 const owner='38bd8279-0a13-462b-9563-45d5c830ea5d';
@@ -162,5 +163,53 @@ export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:
     }
     if(unresolved) throw Error('unconfirmed');
     return proofs.length?'recorded':'empty';
+  }finally{busy=false;}
+}
+
+// "transactionsChanged" is a wake-up signal only. Never trust event data for access.
+export function watchSandboxTransactions(notify:()=>void){
+  if(!familyOnly || Capacitor.getPlatform()!=='ios')return ()=>{};
+  let active=true;
+  const handle=native.addListener('transactionsChanged',()=>{if(active)notify();}).catch(()=>null);
+  return ()=>{active=false;void handle.then(h=>h?.remove()).catch(()=>{});};
+}
+
+// Only run on the isolated membership screen. No Apple prompt, sync or checkout.
+// Keep the manual controls independent of the scheduler, including on lookup failure.
+let checking:Promise<SandboxStatus>|undefined;
+export async function sandboxRenewalStatus(current:()=>boolean):Promise<SandboxStatus>{
+  // A listener can fire during a foreground read. Only the newest live caller follows it.
+  while(checking){
+    try{await checking;}catch{/* A later event can recover. */}
+    if(!current())throw Error('stale_check');
+  }
+  if(!current())throw Error('stale_check');
+  if(!familyOnly || busy)return sandboxStatus();
+  checking=checkFamily(current);
+  try{return await checking;}finally{checking=undefined;}
+}
+async function checkFamily(current:()=>boolean):Promise<SandboxStatus>{
+  busy=true;
+  try{
+    const before=await request();
+    if(before.checkoutEnabled || !current())return before;
+    try{
+      if((await native.customerFamilyStatus()).enabled!==true || !current())return before;
+      await session();
+      if(!current())return before;
+      const {proofs}=await native.transactions({accountToken:owner});
+      if(!Array.isArray(proofs)||proofs.length>100)throw Error('invalid_proofs');
+      // StoreKit can return unfinished older periods as well as current entitlements.
+      const seen=new Set<string>();
+      for(const proof of proofs){
+        if(!current())break;
+        if(proof?.productId!==familyMonthly || seen.has(proof.transactionId))continue;
+        seen.add(proof.transactionId);
+        await session();
+        if(!current())break;
+        try{await request(proof);}catch{/* A stale proof must not block a later valid renewal. */}
+      }
+    }catch{/* Keep the authoritative status available for a manual check. */}
+    return await request();
   }finally{busy=false;}
 }

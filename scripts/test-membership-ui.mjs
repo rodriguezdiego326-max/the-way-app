@@ -173,6 +173,8 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
   '../lib/customerSandbox':`
    const f=globalThis.__customerSandboxUI;
    export const sandboxStatus=async()=>({sandboxPlan:f.plan,checkoutEnabled:f.enabled,expiresAt:null});
+   export const watchSandboxTransactions=notify=>{f.notify=notify;return ()=>{f.notify=null}};
+   export const sandboxRenewalStatus=async()=>{f.checks++;return sandboxStatus()};
    export const sandboxProducts=async()=>[{id:'com.rfgforge.solapath.family.monthly',price:'$'+'9.99'}];
    export const sandboxStepNotice=(e,es)=>e===f.failure?(es?'Error de prueba':'Test failure'):null;
    export const sandboxAction=async(...args)=>{f.actions.push(args);if(f.failure)throw f.failure;if(args[0]==='refresh'||f.emptyRestore)return 'empty';f.plan='family';return 'recorded'};
@@ -188,10 +190,20 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
  const {default:Sandbox}=await import('data:text/javascript;base64,'+Buffer.from(code.outputFiles[0].text).toString('base64'));
  const paidCount=fixture.purchases.length+fixture.restores;
  for(const language of ['en','es']){
-   fixture.language=language;sandbox.enabled=false;sandbox.plan='free';sandbox.actions=[];
+   fixture.language=language;sandbox.enabled=false;sandbox.plan='free';sandbox.actions=[];sandbox.checks=0;
    const es=language==='es',root=createRoot(host);
    await act(async()=>root.render(createElement(Sandbox,{es,onBack:()=>{}})));
    assert.match(host.textContent,/Apple Sandbox/);
+   assert.equal(sandbox.checks,1);
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+   sandbox.plan='family';
+   await act(async()=>sandbox.notify());
+   assert.match(host.textContent,es?/Plan de prueba · Familia/:/Test plan · Family/);
+   assert.equal(sandbox.checks,2);
+   sandbox.plan='free';
+   await act(async()=>document.dispatchEvent(new window.Event('visibilitychange')));
+   assert.equal(sandbox.checks,3);
+   assert.deepEqual(sandbox.actions,[]);
    assert.match(host.textContent,es?/Solo para pruebas internas/:/Internal test only/);
    const buy=()=>[...host.querySelectorAll('button')].find(b=>b.textContent.includes('9.99'));
    assert.ok(buy().disabled);
@@ -225,6 +237,8 @@ test('customer Sandbox is clearly labeled in both languages, preserves Restore, 
    assert.deepEqual(sandbox.actions[1],['buy','com.rfgforge.solapath.family.monthly']);
    assert.equal(fixture.purchases.length+fixture.restores,paidCount);
    await act(async()=>root.unmount());
+   assert.equal(sandbox.notify,null);
+   delete document.visibilityState;
  }
  delete globalThis.__customerSandboxUI;
 });
