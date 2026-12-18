@@ -72,7 +72,7 @@ before(async()=>{
   });
   globalThis.fakeNative={
     checkSandbox:async()=>{flow.push('sandbox');if(fx.checkError)throw fx.checkError;if(fx.pause)await pause();return {environment:fx.env??'Sandbox'}},
-    products:async()=>({products:[{id:product,price:'test'},{id:bundle+'.staging.family.monthly',price:'test'}]}),
+    products:async()=>({products:fx.catalog??[{id:product,price:'test'},{id:bundle+'.staging.family.monthly',price:'test'}]}),
     purchase:async input=>{
       assert.deepEqual(input,{accountToken:owner,productId:tx.productId,mode:'standard'});
       flow.push('buy');return {...proof,status:fx.purchase??'purchased'};
@@ -391,4 +391,29 @@ test('after failed sync a separate Verify can record active Family, without revi
   assert.equal(await count(),1);
   assert.equal(flow.filter(x=>x==='restore').length,1);
   assert.ok(!flow.includes('buy')&&!flow.includes('sandbox'));
+});
+
+test('Sandbox catalog keeps the same price and product order across all 24 StoreKit permutations',async()=>{
+  const rows=[
+    {id:bundle+'.family.monthly',price:'$9.99'},
+    {id:bundle+'.family.annual',price:'$89.99'},
+    {id:bundle+'.plus.monthly',price:'5,99 €'},
+    {id:bundle+'.plus.annual',price:'49,99 €'},
+  ];
+  const permutations=items=>items.length===0?[[]]:items.flatMap((row,i)=>
+    permutations(items.filter((_,j)=>j!==i)).map(rest=>[row,...rest]));
+  const all=permutations(rows);
+  assert.equal(all.length,24);
+  for(const catalog of all){
+    fx.catalog=Object.freeze(catalog);
+    assert.deepEqual(await client.sandboxProducts(),rows);
+  }
+  assert.deepEqual(flow,[]);
+});
+test('Sandbox catalog suppresses conflicting prices, wrong bundles and blank prices',async()=>{
+  const annual={id:bundle+'.plus.annual',price:'$49.99'};
+  fx.catalog=[annual,{id:product,price:'$9.99'},{id:product,price:'$89.99'},
+    {id:bundle+'.family.annual',price:'  '},{id:bundle+'.staging.family.monthly',price:'$9.99'},null];
+  assert.deepEqual(await client.sandboxProducts(),[annual]);
+  assert.deepEqual(flow,[]);
 });

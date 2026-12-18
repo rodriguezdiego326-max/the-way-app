@@ -48,7 +48,14 @@ export function sandboxStepNotice(error:unknown,es:boolean):string|null{
   };
   return labels[error.step][es?1:0]+error.detail;
 }
-const product=(id:unknown):id is string=>typeof id==='string' && /^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/.test(id);
+// StoreKit can return the same products in a different order on reload.
+const catalogOrder = [
+  'com.rfgforge.solapath.family.monthly',
+  'com.rfgforge.solapath.family.annual',
+  'com.rfgforge.solapath.plus.monthly',
+  'com.rfgforge.solapath.plus.annual',
+];
+const product=(id:unknown):id is string=>typeof id==='string' && catalogOrder.includes(id);
 const owner='38bd8279-0a13-462b-9563-45d5c830ea5d';
 const url='https://axlfbhiedcrefyffmfvs.supabase.co';
 const endpoint='apple-customer-sandbox';
@@ -98,7 +105,13 @@ export async function sandboxProducts(){
   await session();
   const {products}=await native.products();
   await session();
-  return products.filter(p=>product(p.id)&&typeof p.price==='string'&&p.price.length>0);
+  // Keep Apple's localized price attached to its own ID. Omit ambiguous entries.
+  return catalogOrder.flatMap(id=>{
+    const matches=products.filter(p=>p?.id===id);
+    if(matches.length!==1)return [];
+    const item=matches[0];
+    return typeof item.price==='string' && item.price.trim() ? [item] : [];
+  });
 }
 let busy=false;
 export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:string){
