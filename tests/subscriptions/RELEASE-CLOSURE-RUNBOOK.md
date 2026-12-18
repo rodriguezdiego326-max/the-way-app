@@ -32,6 +32,52 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### Ask limits and checkout on December 18
+
+**Candidate only.** Keep all activation flags unchanged. The draft [usage limits](release-host/usage-family-api.sql) and synthetic test values do not establish the offer. Approve the prices, actual benefits, costs and daily attempt counts together before setting any commercial configuration.
+
+| Plan or path | Candidate behavior |
+| --- | --- |
+| Free | Standard questions can use the Free daily allowance. Deep study requires additional access. Reading, prayer and existing data remain independent of this purchase flow. |
+| Personal Plus | Standard and deep study questions use one Personal Plus allowance per account. |
+| Family purchaser | The purchaser uses the Family allowance. Monthly and yearly intervals have the same daily rule. |
+| Eligible shared adult | An accepted eligible adult otherwise on Free uses a separate Personal Plus allowance. Confirm household eligibility before advertising shared access. |
+| Owner and complimentary | The server resolves these separately. Their limits and personal usage stay out of the checkout response. |
+
+The [Ask handler](../../supabase/functions/the-way-intelligence/index.ts) checks consent and short-term rate limits separately. The [subscription check](../../supabase/functions/the-way-intelligence/subscriptionGate.ts) bypasses daily reservation for safety support or disabled enforcement. When enforced, an accepted reservation consumes one attempt even if the answer fails. Changing plans preserves the counter for the same account and UTC day. The [client](../../src/lib/intelligenceService.ts) distinguishes daily exhaustion from a temporary rate limit, restricted deep study, missing consent and unavailable access. No automatic paid request is repeated.
+
+**Before enabling any purchases**
+
+1. Verify the exact Ask handler, its session check, membership preview, reservation logic and server enforcement on an isolated deployment. Confirm an ordinary request at the cap, the next denial, reset, change of plan, an eligible shared adult and a revoked seat. Confirm no reservation on the safety path. The checkout switch cannot prove that a separate service enforces the advertised allowance.
+2. Require approved integer counts from 1 through 10,000 and exact agreement with the three database rows. The server-only setting `SOLAPATH_APPROVED_ASK_LIMITS` uses `v1:<free>:<personal_plus>:<family>` in that order. Leave it unset until reviews pass. Ensure an old client or a failed, stalled or incomplete lookup keeps checkout paused while membership and receipt recovery remain available.
+3. Check all three plan cards in English and Spanish under both intervals on the matching candidate. Confirm the UTC reset and shared daily count across plan changes. If terms change before the Apple sheet, the user must review them again. Always reconcile an already initiated purchase.
+
+**Read-only environment check.** Run this on the target test project before any rehearsal. The five billing functions should be service-only with empty search paths. Independently verify the authenticated preview resolves only the current user. Inspect the deployed functions for `the-way-intelligence` and compare its source, session handling and configuration to the candidate. This query cannot prove live enforcement.
+
+```sql
+begin read only;
+with required(signature) as (values
+ ('public.billing_check_active_session(uuid,uuid)'),
+ ('public.billing_reserve_ask(uuid,boolean,boolean,boolean)'),
+ ('billing_candidate.reserve_ask(uuid,boolean,boolean,boolean)'),
+ ('public.billing_checkout_ask_limits()'),
+ ('billing_candidate.checkout_ask_limits()'),
+ ('public.get_my_membership_preview_status()')
+)
+select signature, p.oid is not null as present,
+ has_function_privilege('anon',p.oid,'execute') as anonymous,
+ has_function_privilege('authenticated',p.oid,'execute') as signed_in,
+ has_function_privilege('service_role',p.oid,'execute') as service,
+ p.prosecdef as definer, coalesce(p.proconfig @> array['search_path=""'],false) as empty_path
+from required left join pg_catalog.pg_proc p on p.oid=to_regprocedure(signature)
+order by signature;
+rollback;
+```
+
+On December 18 at 14:45 Central, Staging V2 had the reservation functions and session check with service-only execution. The Ask endpoint, preview RPC and both checkout-limit functions were absent. The isolated candidate database had all five billing functions with expected grants, but no preview RPC. Hosted verification remains open. No configuration, schema or counters changed on Staging.
+
+[Initial checkout run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50384479215) passed 983 checks. [Combined run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50384812359) verified [candidate d716f5a](https://github.com/rodriguezdiego326-max/the-way-app/commit/d716f5a1ff54704bf8a3c8fab22d54a9011430e2) with 988 passing checks, full app type checking, language checks and offline packaging. All 134 Bible and 67 cross-reference JSON files matched the source. These checks used offline fixtures and did not exercise a paid AI request, Apple checkout or a new iPhone binary.
+
 ### Pausing new Apple purchases · December 17 candidate
 
 This candidate separates starting a purchase from verifying existing access. The customer deployment is unchanged. The native production build flag remains false. Existing release approval, project identity, session, ledger and entitlement checks still apply. Do not turn on any release gate for this exercise.
@@ -40,7 +86,8 @@ This candidate separates starting a purchase from verifying existing access. The
 | --- | --- |
 | Any required release gate closed | Production purchases and Restore remain disabled. |
 | Release prerequisites satisfied, `SOLAPATH_NEW_PURCHASES_ENABLED` missing or anything except literal `true` | Keep the verified plan and Restore available. Disable both purchase buttons for both intervals. |
-| Release prerequisites satisfied and the new-purchase switch explicitly enabled | The app rechecks server status and account identity before opening StoreKit. |
+| Switch enabled with missing approval, incomplete or stale limits, or no client support for the terms | Keep access and Restore available. Pause checkout. |
+| All release prerequisites satisfied, purchases enabled and approved daily limits displayed | Recheck the server, identity and displayed terms before and after reading unfinished transactions. |
 
 For an authorized checkout pause on a compatible deployment, set only the new-purchase switch to false on the subscription API. Leave the main billing gates, worker schedules, signed notification processing, feature enforcement, grace settings and content permissions unchanged. Recheck status across running instances. A switch change does not close an already presented Apple sheet, cancel auto-renewal, or prevent an outside purchase. A purchase can also pass its final check just before a pause propagates. Keep validating signed receipts and finish only after a matching durable acknowledgment. Preserve the ledger and queued work.
 
