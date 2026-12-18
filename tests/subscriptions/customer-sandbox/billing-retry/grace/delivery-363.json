@@ -63,5 +63,54 @@
     "isolated": true,
     "pairing": "awaiting_receipt"
   },
-  "device": "Awaiting iPhone confirmation on Build 363. Paid access, grace and automatic recovery on this binary have not been established."
+  "device": {
+    "status": "PASS_ACTIVE_FAMILY_PAUSED",
+    "basis": "Owner report in the Build 363 check, corroborated by Staging. The server does not attest the build number.",
+    "display": "Family, purchases paused",
+    "statusReadback": {
+      "status": "available",
+      "plan": "family",
+      "checkout": "false",
+      "expires": "2026-12-18T13:04:48+00:00"
+    },
+    "activePeriod": {
+      "checked_at": "2026-12-18 12:36:40.09131+00",
+      "prior_paid_end": "2026-12-18 12:04:48+00",
+      "notification_type": "DID_RENEW",
+      "phase": null,
+      "received_at": "2026-12-18 12:33:51.911236+00",
+      "prior_transaction": false,
+      "purchased_at": "2026-12-18 12:34:48+00",
+      "expires_at": "2026-12-18 13:04:48+00",
+      "recorded_at": "2026-12-18 12:35:45.280273+00",
+      "invalidated": false,
+      "consecutive": false,
+      "current_receipt": true
+    },
+    "history": {
+      "checked_at": "2026-12-18 12:36:40.505677+00",
+      "receipts": 19,
+      "series": 1,
+      "uniquely_matched_receipts": 19,
+      "ambiguous_periods": 0,
+      "notices_awaiting_receipt": 1,
+      "purchases": 3,
+      "regular_renewals": 13,
+      "recorded_after_expiry": 2,
+      "expirations": 1,
+      "refunds_invalidated": 1,
+      "retries": 3,
+      "recoveries": 3,
+      "proof_matches": 2,
+      "grace_notices": 0,
+      "grace_deadlines": 0,
+      "grace_expirations": 0,
+      "last_paid_end": "2026-12-18 13:04:48+00",
+      "unexpired_receipts": 1,
+      "isolated": true,
+      "pairing": "awaiting_receipt"
+    },
+    "checkoutWindows": 0,
+    "limits": "One preceding ordinary renewal lacks a matching receipt. Active receipt recorded once. Expiry timers, signed grace and automatic retry recovery on this build remain unproven. Production access unchanged."
+  }
 }
