@@ -12,6 +12,9 @@
   "purchasesPaused": true,
   "authenticationPrompt": "displayed",
   "authenticationPromptSource": "owner follow-up",
+  "authenticationPromptAction": "credentials_entered_and_submitted",
+  "authenticationPromptActionSource": "owner confirmation of the original attempt",
+  "errorObservedAfterSubmission": true,
   "authenticationOutcome": "unknown",
   "rootCause": "unknown",
   "stagingV2": {
