@@ -63,6 +63,16 @@ The updated suite passed 569 subscription checks, 60 additional checks and two P
 
 The read-only grace check now rejects a refunded period even when its scheduled end is in the future and the separate device flag is still false. The live check returned stop_refund_or_revocation on the same period after the server and phone showed Free. Five added cases cover refund, reversal, revocation, early expiry and early retry. Both source sets passed 574 subscription checks, 60 additional checks and two Python checks each, with no skips. These are diagnostic and test changes only.
 
+### Grace rehearsal and post-refund observation
+
+**Offline rehearsal passed. Live grace is still unverified.** Each local run passed 599 subscription checks, 60 additional checks and two Python checks. The two runs covered the QA branch and the Build 363 source with the same new tests and read-only diagnostics. The 25 added cases include seven full screen paths in each language and 11 evidence checks. Eight of those evidence checks failed on the earlier reports. The corrections are confined to read-only diagnostics. They cannot change the customer's plan.
+
+A matched recovery is now rejected as current when a later event ended that payment, another receipt has superseded it, the original is invalidated, the grace failure is ambiguous or the test controls are unsafe. An unclassified failure cannot qualify as an eligible starting period. The [screen tests](grace-screen.mjs) include equal grace and recovered end times, an expired grace interval with a subsequent recovery, revocation and no recovery. These tests use simulated Apple evidence.
+
+The Staging plan was Free both before and after the refunded 07:04:48 Central period reached its scheduled 07:34:48 end. The matched receipt count remained 21, checkout stayed paused, and the number of unexpired receipts dropped from one to zero. This verifies the server state at both checks. A separate expiry notification was not present in those samples. See the [redacted results](grace-rehearsal-363.json).
+
+The [configuration record](deployment.json) confirms Sandbox opt-in at 04:52:33 Central on December 18. For the next supervised test, allow the full [Apple change window](https://developer.apple.com/help/app-store-connect/manage-subscriptions/enable-billing-grace-period-for-auto-renewable-subscriptions/) through 04:52:33 Central on December 19. This is a testing recommendation. Apple did not return the renewal type or duration. If an eligible paid renewal again produces ordinary retry, inspect the Apple configuration before repeating it.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
