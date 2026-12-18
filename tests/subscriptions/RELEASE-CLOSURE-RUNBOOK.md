@@ -101,7 +101,7 @@ Rollback was tested only in a disposable database. It restores both prior servic
 - The [handler tests](release-host/ask-session-checks.mjs) simulate denied credentials, provider throttling, malformed responses, errors and failed validation. Provider failures use fixed codes in diagnostics. Every answer must pass validation, including a local fallback. If both fail, the service returns 503. The [client checks](release-feature-access.test.mjs) reject missing or failed validation and strip legacy provider diagnostics before history storage. The candidate identifies fallback guidance in English and Spanish. Existing messages were left untouched.
 - An unavailable short-term rate check blocks paid calls before daily reservation. An ordinary exhausted bucket returns 429. A storage outage still permits local safety guidance after authentication and consent. The update compares the previous timestamp and balance and checks the returned row. Verify concurrent writes against the target database before rollout.
 
-**Hosted work remaining.** The [service inventory](release-host/ask-service-readiness.sql) checks catalog metadata without reading questions or account rows. Staging V2 has the consent columns on profiles. Its ten deployed functions do not include `the-way-intelligence`. Seven supporting tables were absent.
+**Hosted baseline at 15:31 Central.** The [service inventory](release-host/ask-service-readiness.sql) checks catalog metadata without reading questions or account rows. Staging V2 has the consent columns on profiles. Its ten deployed functions do not include `the-way-intelligence`. Seven supporting tables were absent at this checkpoint. The subsequent Staging update below adds the request counter.
 
 | Area | Next check on an isolated host |
 | --- | --- |
@@ -111,6 +111,40 @@ Rollback was tested only in a disposable database. It restores both prior servic
 | Cache | `retrieval_cache` is bypassed when commercial rights enforcement or production billing is active. Keep it outside the commercial rehearsal. |
 
 A catalog match cannot establish runtime behavior. Verify the endpoint with a controlled offline provider first. Repeat the signed-in user, MFA, revocation, Family and reset checks above. Keep checkout and commercial controls paused pending the required approvals and independent release checks.
+
+### Ask request limits and commercial sources on December 18
+
+**Staging V2 at 15:46 Central.** Migration `20261218214600` installed an empty request counter for the isolated Ask rehearsal. Its 11,826-byte statement matched the [tested source](https://github.com/rodriguezdiego326-max/the-way-app/commit/e3e0e1a14829bf9d51ef2ab776d0dd661b5de191). The handler and client changes remain on the candidate branch. The installed Build 363, Apple settings, paid subscriptions and live provider were unchanged.
+
+| Evidence | Result |
+| --- | --- |
+| [First qualification](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50394687672) | 1,019 suite checks passed. Four concurrency cases passed again with independent PostgreSQL connections. |
+| [Access and cleanup](release-host/staging-ask-qualification.mjs) | Hosted row-level security is on. Anonymous and authenticated clients have no direct access. The service can read and insert the four request fields and update only balance and time. A foreign key removes the counter on profile deletion. The actual deletion and rollback tests used disposable profiles only. |
+| [Concurrent requests](release-host/ask-rate-concurrency.mjs) | Four simulated requests read the same initial state. With an empty account and again with one token left, one request reached the simulated provider. The others stopped before daily reservation. A lost write reply can spend one short-term token. It never triggered a daily reservation or a provider call in the rehearsal. |
+| Refill and precision | The stored balance must match the requested deduction to six decimal places. The tests verified a denial at 5,999 ms, admission at 6,000 ms and fractional credit at 6,001 ms. These are short-term controls independent of the daily subscription allowance. |
+| Hosted checks | The [service inventory](release-host/ask-service-readiness.sql) matched consent and rate control. Read-only service-role query plans accepted the read, insert and conditional update. The read and update used the primary key index. No hosted write to a counter was attempted. |
+| Billing isolation | All 11 Ask and 16 ledger checks matched. Ordered hashes and counts for 1,173 rows across 28 billing tables remained unchanged. Checkout, binding, grace and premium enforcement stayed off. |
+
+**Reproduction and recovery.** Run these from the repository root. The [PostgreSQL script](release-host/ask-rate-postgres.sh) creates and removes its own socket-only local database. The [SQL generator](release-host/staging-ask-rate.mjs) prints SQL without connecting to Staging. Pin the tested commit before comparing checksums.
+
+```sh
+bash tests/subscriptions/release-host/ask-rate-postgres.sh
+node tests/subscriptions/release-host/staging-ask-rate.mjs forward | sha256sum
+node tests/subscriptions/release-host/staging-ask-rate.mjs rollback | sha256sum
+```
+
+| Direction | SHA-256 |
+| --- | --- |
+| Forward | `4d320cbc250107fa0d211bb14c0a7b72a7018681769913f196edd8f0d7414443` |
+| Rollback | `9fed2f8d9c330c02e10242bb55ab28dc518a37118e4387f7e6ae63cd28e0d76c` |
+
+The rollback refuses a populated table, an open checkout window, unexpected permissions or dependencies. Inspect the schema and only use this rollback on the unchanged, empty Staging fixture. Never empty a counter to make rollback possible. The table accepts only the intelligence endpoint and canonical profile identifiers. Review any shared limit table separately before production integration.
+
+**Commercial sources.** [Candidate 4e30cfc](https://github.com/rodriguezdiego326-max/the-way-app/commit/4e30cfc0592461cc8ccc00c499316f471d7d1425) passed [the combined run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50395256381) with 1,025 suite checks plus four PostgreSQL repetitions. The [six source tests](release-host/ask-source-qualification.mjs) use the real empty commercial approval list and a separate test bundle with fictional approvals. With either commercial control enabled, the empty list results in no library or cache reads. For an approved test work, only the source identifier, verification flag and topic tags are requested from matching passages. Unmatched works, invalid clearances, changed editions and unverified matches cannot supply citations. Matching metadata cannot establish the accuracy of an answer or confer commercial rights.
+
+**Remaining hosted work.** The Ask endpoint is absent. Rehearse it with synthetic accounts, an isolated provider and the actual HTTP database interface. Check the losing request and lost-reply behavior, sign-out, consent, daily limits and Family access before any enforcement. The usage and audit tables remain absent. Confirm their data minimization, retention and deletion behavior before collecting records. Three citation tables and the noncommercial cache are absent. Keep the commercial cache bypass and empty clearance list until reviewed evidence permits a change.
+
+**Logging compatibility review.** The [Ask writer](../../supabase/functions/the-way-intelligence/index.ts) sends the verified account ID as `session_id`, estimates tokens by dividing character counts by four and sends `request_latency_ms`. The [administrative reader](../../src/lib/productionEngine.ts) uses `latency_ms`, and the [existing types](../../src/lib/productionTypes.ts) describe a different audit format. A failed usage read can display as zero. The [base export](../../src/lib/dataExport.ts) and [additional personal selections](../../src/lib/dataExportPersonal.ts) do not explicitly select the new counter. Before activating telemetry, reconcile field types with the deployed schema, verify requester scope and decide how these records should be handled in export and deletion. Never make a service table readable by app clients to fix an administrative display. No telemetry collection, retention period or export scope was changed here.
 
 ### Staging V2 ledger alignment on December 18
 
