@@ -4,6 +4,19 @@ Updated December 18, 2026, Central. Owner instruction: complete launch-required 
 
 The scope is the existing iOS subscription offering and the features actually included in it. This decision changes testing priority, not product prices, benefits, retention periods, content permissions, app permissions or production configuration. Android, encoder work, new languages and new translations remain outside this release. Keep the existing total $1 AI-provider cap and retired transcription windows closed.
 
+## Six work areas · December 18 evening
+
+**Keep checkout paused.** [Signed-in tests](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50413528466), [regular app checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50414026625) and [remaining allowance procedures](RELEASE-CLOSURE-RUNBOOK.md#membership-and-ask-balance-on-december-18-2026) supplement the historical results below.
+
+| Area | Verified | Next evidence |
+| --- | --- | --- |
+| Apple | At 17:56 Central, [Build 363 preflight](customer-sandbox/billing-retry/grace/preflight-363.mjs) found 21 paired receipts, zero unexpired, a refunded period and no signed grace deadline. | December 19 at 04:53 Central or later, verify Apple settings and a fresh eligible period before a supervised iPhone check. |
+| Ask | The bilingual balance matched the signed-in service during isolated use, expiry, sharing and revocation. Simultaneous sessions could spend the last use only once. | Approve terms, qualify hosted dependencies and verify the optional reader and service with real hosted accounts. |
+| Family and billing | All 22 Family and 16 ledger routines matched Staging. Four simulated products passed paid access and expiry. The alert check found no new issues. | Independent adult review process, customer StoreKit transactions, signed notifications and actual failed-job delivery. |
+| Privacy and recovery | Signed-in export isolation, interrupted deletion and retry passed in disposable stacks. Staging contained only an empty private temporary bucket. | Final retention and privacy review, hosted account tests, release storage inventory and physical cleanup. |
+| Signed app | 1,137 app and service checks plus 726 data checks passed. All 201 offline Scripture files matched. | Native signing, delivery and final device tests are outstanding. Build 363 does not contain the new changes. |
+| Submission | [English and Spanish drafts](app-store-listing.draft.json) passed automated field checks. Four public destinations opened. | [Public wording and review paths](APP-STORE-SUBMISSION-DRAFT.md), agreements, rights, product decisions and signed screenshots still need final verification. |
+
 ## Current customer Sandbox checkpoint
 
 **December 18, Build 363.** The owner saw Family continue across an [ordinary renewal](customer-sandbox/billing-retry/grace/rollover-363.json) and then change to Free after the [signed refund](customer-sandbox/billing-retry/grace/refund-363.json) with purchases paused. The refund arrived before the paid period ended. This confirms refund removal on that device. It leaves natural expiry without a refund as a separate case. All 21 receipts matched distinct Apple events in the latest Staging review.

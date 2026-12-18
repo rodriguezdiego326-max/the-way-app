@@ -45,6 +45,7 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
   tests/subscriptions/purchase-ownership-binding.test.mjs \
   tests/subscriptions/reconciliation-worker.test.mjs \
   tests/subscriptions/service-diagnostics.test.mjs \
+  tests/subscriptions/release-host/ask-allowance-readiness.test.mjs \
   tests/subscriptions/release-host/ask-source-qualification.mjs \
   tests/subscriptions/release-host/ask-access-timeouts.mjs \
   tests/subscriptions/release-host/ask-rate-concurrency.mjs \

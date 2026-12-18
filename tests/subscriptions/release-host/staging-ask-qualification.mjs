@@ -1,3 +1,4 @@
+import {assembleAllowance} from './staging-ask-allowance.mjs';
 import {assembleRate} from "./staging-ask-rate.mjs";
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -56,6 +57,29 @@ export function checkStagingAsk({test,db,id,rpc}){
    assert.equal(before.filter(r=>r.result==='review_service').length,2);
    await run({up,down,before,fixture,original});
   }finally{await db.exec('rollback')}
+ });
+ trial('optional balance installs and rolls back only against the expected locked Staging schema',async({up,original,fixture})=>{
+  const sql=assembleAllowance('forward'),rollback=assembleAllowance('rollback');
+  await reject(sql,/unexpected staging fingerprint/);
+  await reject(rollback,/unexpected staging fingerprint/);
+  const add=sql.replace(original,fixture),remove=rollback.replace(original,fixture);
+  await reject(add,/expected 11 matched/);
+  await db.exec(up);
+  const data=await inventory();
+  await reject(remove,/expected 2 matched/);
+  await db.exec(add);
+  assert.deepEqual(await inventory(),data);
+  await reject(add,/expected 2 missing/);
+  await db.exec('grant execute on function public.billing_session_ask_allowance(uuid,uuid,boolean) to authenticated');
+  await reject(remove,/expected 2 matched/);
+  await db.exec('revoke execute on function public.billing_session_ask_allowance(uuid,uuid,boolean) from authenticated');
+  await db.exec('update billing_candidate.purchase_binding_config set enabled=true');
+  await reject(remove,/controls or queues not idle/);
+  await db.exec('update billing_candidate.purchase_binding_config set enabled=false');
+  await db.exec(remove);
+  assert.deepEqual(await inventory(),data);
+  await db.exec(add);
+  assert.deepEqual(await inventory(),data);
  });
  trial('aligns 11 routines and preserves all counters and receipts through rollback',async({up,down,before})=>{
   const data=await inventory();
