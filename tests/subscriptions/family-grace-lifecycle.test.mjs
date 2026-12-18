@@ -267,3 +267,116 @@ test('valid evidence never becomes a new purchase when identity changes',async()
  assert.equal((await one("select count(*)::int n from billing_candidate.observations where transaction_id='102'")).n,0);
  assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
 });
+
+// A signed grace deadline can fall between two five-minute refreshes.
+// Simulate time passing inside the fixture, with no notification at the boundary.
+const planned=()=>service('select * from billing_candidate.plan_purchaser_refresh(10)');
+const jobs=()=>one('select count(*)::int n from billing_candidate.refresh_jobs');
+async function nearBoundary(){
+ const observed=iso(now-40000);
+ const saved=await one('select billing_candidate.record_grace_observation($1,$2,$3,$4,$4,$5,$6,$4,$7,true) r',
+  [original,owner,'101',observed,product,iso(tx.expiresDate),iso(now+60000)]);
+ assert.equal(saved.r,'stored');
+ assert.equal((await state()).shared,house);
+ assert.deepEqual(await planned(),[]);
+ assert.equal(await rpc('billing_enqueue_refresh'),0);
+ // Same recent snapshot, with the verified cutoff now ten seconds behind us.
+ await db.query('update billing_candidate.grace_evidence set grace_expires_at=$1',[iso(now-10000)]);
+ assert.deepEqual(await state(),{...denied,diagnostic:'expired'});
+ assert.equal(await ask(),'upgrade_required');
+}
+test('grace cutoff is the first due instant for both the planner and the worker queue',async()=>{
+ await nearBoundary();
+ const rows=await planned();assert.equal(rows.length,1);
+ assert.equal(rows[0].refresh_reason,'billing_recovery_check');
+ assert.equal(+rows[0].due_at,now-10000);
+ assert.equal(await rpc('billing_enqueue_refresh'),1);
+ assert.equal(await rpc('billing_enqueue_refresh'),0);
+ assert.equal((await jobs()).n,1);
+ assert.deepEqual(await state(),{...denied,diagnostic:'expired'});
+});
+test('missed recovery notification restores the existing Family seat on the first run after grace',async()=>{
+ await nearBoundary();successor();
+ assert.deepEqual(await run(),{http:200,status:'drained',notificationCommitted:0,refreshCommitted:1});
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+ assert.equal(await ask(),'allowed');
+ assert.equal((await one('select count(*)::int n from billing_candidate.family_seats')).n,1);
+ assert.deepEqual(await planned(),[]);assert.equal((await jobs()).n,0);
+ assert.equal((await run()).refreshCommitted,0);
+});
+test('an expired signed grace with no payment returns to retry cadence without repeated jobs',async()=>{
+ await nearBoundary();entry.status=3;
+ assert.equal((await run()).refreshCommitted,1);
+ assert.deepEqual(await state(),denied);
+ assert.equal(await ask(),'upgrade_required');
+ assert.equal((await run()).refreshCommitted,0);assert.equal((await jobs()).n,0);
+});
+test('refund discovered by a grace cutoff check cannot retain either seat',async()=>{
+ await nearBoundary();entry.status=5;tx.revocationDate=now;
+ assert.equal((await run()).refreshCommitted,1);
+ assert.deepEqual(await state(),denied);assert.equal(await ask(),'upgrade_required');
+ assert.deepEqual(await planned(),[]);assert.equal((await jobs()).n,0);
+});
+test('Apple outage at grace cutoff backs off once and never extends access',async()=>{
+ await nearBoundary();
+ const prior=apple.getAllSubscriptionStatuses;
+ apple.getAllSubscriptionStatuses=async()=>{throw Error('fixture outage')};
+ try{
+  assert.deepEqual(await run(),{http:503,status:'retry',notificationCommitted:0,refreshCommitted:0});
+ }finally{apple.getAllSubscriptionStatuses=prior}
+ const row=await one("select state,attempts,available_at>statement_timestamp() as delayed from billing_candidate.refresh_jobs");
+ assert.deepEqual(row,{state:'queued',attempts:1,delayed:true});
+ assert.equal(await rpc('billing_enqueue_refresh'),0);
+ assert.equal((await run()).refreshCommitted,0);
+ assert.deepEqual(await state(),{...denied,diagnostic:'expired'});
+ await exec('update billing_candidate.refresh_jobs set available_at=now()');
+ successor();assert.equal((await run()).refreshCommitted,1);assert.equal((await state()).shared,house);
+});
+
+test('disabled grace policy ignores a recent cutoff and does not accelerate checks',async()=>{
+ await nearBoundary();
+ await exec('update billing_candidate.grace_config set enabled=false');
+ assert.deepEqual(await state(),denied);
+ assert.deepEqual(await planned(),[]);
+ assert.equal(await rpc('billing_enqueue_refresh'),0);
+});
+test('a newer status 4 denial cannot reuse old grace evidence and cause a retry loop',async()=>{
+ await nearBoundary();renewal.gracePeriodExpiresDate=now-10000;
+ assert.equal((await run()).refreshCommitted,1);
+ assert.equal(await evidence(),1);
+ assert.deepEqual(await state(),denied);
+ assert.deepEqual(await planned(),[]);assert.equal((await run()).refreshCommitted,0);
+ assert.equal((await jobs()).n,0);
+});
+test('a scheduled cutoff never bypasses a held lease or a review decision',async()=>{
+ await nearBoundary();
+ assert.equal(await rpc('billing_enqueue_refresh'),1);
+ const [job]=await rpc('billing_claim_refresh');
+ assert.ok(job.lease_token);
+ assert.equal((await run()).refreshCommitted,0);
+ assert.equal((await one('select lease_token from billing_candidate.refresh_jobs')).lease_token,job.lease_token);
+ await exec("update billing_candidate.refresh_jobs set state='review',lease_token=null,lease_until=null");
+ assert.equal((await run()).refreshCommitted,0);
+ assert.deepEqual(await one('select state,attempts from billing_candidate.refresh_jobs'),{state:'review',attempts:1});
+ assert.deepEqual(await state(),{...denied,diagnostic:'expired'});
+});
+test('deadline helpers are private even for the service role',async()=>{
+ for(const name of ['coverage_deadline','refresh_due_at']){
+  for(const role of ['anon','authenticated','service_role']){
+   assert.equal((await one('select has_function_privilege($1::name,$2,\'EXECUTE\') ok',
+    [role,'billing_candidate.'+name+'(billing_candidate.observations)'])).ok,false);
+  }
+ }
+});
+
+test('a full notification batch leaves the next renewal unleased and reports the limit',async()=>{
+ await nearBoundary();successor();
+ for(let n=0;n<6;n++)await notice('DID_RENEW');
+ const first=await run();
+ assert.equal((await one("select count(*)::int n from billing_candidate.notification_inbox where state='queued' and attempts=0")).n,1);
+ assert.deepEqual(first,{http:200,status:'batch_limit',notificationCommitted:5,refreshCommitted:0});
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+ assert.deepEqual(await run(),{http:200,status:'drained',notificationCommitted:1,refreshCommitted:0});
+ assert.equal((await one("select count(*)::int n from billing_candidate.notification_inbox where state='completed'")).n,6);
+ assert.equal((await one('select count(*)::int n from billing_candidate.family_seats')).n,1);
+});

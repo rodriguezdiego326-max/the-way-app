@@ -53,3 +53,18 @@ test('hosted billing requires explicit approval, exact project and database swit
  for(const result of [false,null,'true',{}])assert.equal(await releaseEnabled(env,async()=>result),false);
  assert.equal(await releaseEnabled(env,async()=>{throw Error('database unavailable')}),false);
 });
+
+test('unbound notices count toward the batch limit without blocking refresh or hiding its errors',async()=>{
+ for(const outage of [false,true]){
+  const {calls,deps}=worker();
+  let claims=0;
+  deps.notifications.claim=async()=>{
+   claims++;
+   return {environment:'Production',notificationId:id.slice(0,-1)+claims,originalTransactionId:String(1000+claims),leaseToken:lease};
+  };
+  deps.refresh.claim=async()=>{calls.push('refresh');if(outage)throw Error('fixture outage');return null};
+  assert.deepEqual(await run(deps),{status:outage?'queue_unavailable':'batch_limit',notificationCommitted:0,refreshCommitted:0});
+  assert.equal(claims,5);
+  assert.deepEqual(calls,[...Array(5).fill('unbound'),'enqueue','refresh']);
+ }
+});

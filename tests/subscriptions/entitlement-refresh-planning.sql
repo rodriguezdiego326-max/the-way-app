@@ -11,25 +11,19 @@ begin
  end if;
  return query
  with latest as (
-  select distinct on (o.original_transaction_id) o.*
+  select distinct on (o.original_transaction_id) o as snapshot
   from billing_candidate.observations o
   order by o.original_transaction_id,o.observed_at desc
  ), schedule as (
-  select l.original_transaction_id,l.account_id,
+  select (l.snapshot).original_transaction_id,(l.snapshot).account_id,
+   billing_candidate.refresh_due_at(l.snapshot) as deadline,
    case
-    when l.eligible and l.apple_status=1 and l.expires_at>l.observed_at
-      then least(l.observed_at+interval '5 minutes',l.expires_at)
-    when l.apple_status=4 then l.observed_at+interval '5 minutes'
-    when l.apple_status=3 then l.observed_at+interval '15 minutes'
-    else l.observed_at+interval '24 hours'
-   end as deadline,
-   case
-    when l.eligible and l.apple_status=1 and l.expires_at<=statement_timestamp() then 'expiration_check'
-    when l.eligible and l.apple_status=1 then 'active_refresh'
-    when l.apple_status in (3,4) then 'billing_recovery_check'
+    when (l.snapshot).eligible and (l.snapshot).apple_status=1 and (l.snapshot).expires_at<=statement_timestamp() then 'expiration_check'
+    when (l.snapshot).eligible and (l.snapshot).apple_status=1 then 'active_refresh'
+    when (l.snapshot).apple_status in (3,4) then 'billing_recovery_check'
     else 'inactive_recheck'
    end as reason
-  from latest l where l.environment='Production' and l.observed_at<=statement_timestamp()
+  from latest l where (l.snapshot).environment='Production' and (l.snapshot).observed_at<=statement_timestamp()
  )
  select s.original_transaction_id,s.account_id,s.reason,s.deadline
  from schedule s where s.deadline<=statement_timestamp()

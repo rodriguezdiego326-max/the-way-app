@@ -73,6 +73,16 @@ The Staging plan was Free both before and after the refunded 07:04:48 Central pe
 
 The [configuration record](deployment.json) confirms Sandbox opt-in at 04:52:33 Central on December 18. For the next supervised test, allow the full [Apple change window](https://developer.apple.com/help/app-store-connect/manage-subscriptions/enable-billing-grace-period-for-auto-renewable-subscriptions/) through 04:52:33 Central on December 19. This is a testing recommendation. Apple did not return the renewal type or duration. If an eligible paid renewal again produces ordinary retry, inspect the Apple configuration before repeating it.
 
+### Grace deadline and notification backlog rehearsal
+
+Five new offline tests initially failed when the last grace observation was less than five minutes old and the signed deadline had just passed. Access had closed correctly, but the planner and queue deferred the next check. Both now use the earlier of the normal five-minute check and the verified deadline for the latest observation. Disabled policy and superseded evidence cannot accelerate the check. Execution still depends on worker scheduling, queue capacity and existing backoff.
+
+With a simulated missed notification, the first available worker run verified the renewal and restored the existing Family seat. Retry, refund and an Apple outage left both users without paid access. No duplicate seat or job was created. The fixture also checks held leases, review, expired evidence and helper permissions.
+
+Two additional tests exposed a misleading empty-queue response. With six renewal notices, the worker now reports `batch_limit` after five, leaves the sixth untouched, then completes it on the next run. The same limit applies to notices with no bound owner. Refresh errors retain priority.
+
+The [offline suite](check-candidate.sh) passed in the candidate and again with the Build 363 client source substituted locally. Each run passed 610 subscription checks, 60 Apple and Membership checks and two signing checks. The coordinator also passed strict TypeScript checking. These are local simulations with no deployment or new Apple evidence.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.

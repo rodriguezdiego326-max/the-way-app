@@ -20,16 +20,13 @@ declare n integer;
 begin
  if p_limit is null or p_limit<1 or p_limit>100 then raise exception 'invalid_batch_size'; end if;
  with latest as (
-  select distinct on (o.original_transaction_id) o.* from billing_candidate.observations o
+  select distinct on (o.original_transaction_id) o as snapshot from billing_candidate.observations o
   where o.environment='Production' order by o.original_transaction_id,o.observed_at desc
  ), due as (
-  select o.original_transaction_id,
-   case when o.eligible and o.apple_status=1 then least(o.observed_at+interval '5 minutes',o.expires_at)
-        when o.apple_status=4 then o.observed_at+interval '5 minutes'
-        when o.apple_status=3 then o.observed_at+interval '15 minutes'
-        else o.observed_at+interval '24 hours' end as due_at
-  from latest o where o.observed_at<=statement_timestamp()
-  and not exists(select 1 from billing_candidate.refresh_jobs j where j.original_transaction_id=o.original_transaction_id)
+  select (o.snapshot).original_transaction_id,
+   billing_candidate.refresh_due_at(o.snapshot) as due_at
+  from latest o where (o.snapshot).observed_at<=statement_timestamp()
+  and not exists(select 1 from billing_candidate.refresh_jobs j where j.original_transaction_id=(o.snapshot).original_transaction_id)
  ), batch as (
   select d.original_transaction_id from due d where d.due_at<=statement_timestamp()
   order by d.due_at,d.original_transaction_id limit p_limit

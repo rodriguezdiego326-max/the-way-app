@@ -58,15 +58,12 @@ begin
 end; $$;
 revoke all on function billing_candidate.record_grace_observation(text,uuid,text,timestamptz,timestamptz,text,timestamptz,timestamptz,timestamptz,boolean) from public,anon,authenticated,service_role;
 
--- One evaluation for the latest observation in each lineage. Keep the
--- diagnostic vocabulary used by the refresh planner. The signed grace
--- deadline replaces paid expiry only for a matching, enabled proof.
-create function billing_candidate.snapshot_state(o billing_candidate.observations)
-returns text language plpgsql stable security invoker set search_path='' as $$
-declare deadline timestamptz; at_time timestamptz:=statement_timestamp();
+-- Use the same evidence and policy for access and both refresh paths.
+create or replace function billing_candidate.coverage_deadline(o billing_candidate.observations)
+returns timestamptz language plpgsql stable security invoker set search_path='' as $$
+declare deadline timestamptz;
 begin
- if o.environment is distinct from 'Production' then return 'verified_denial'; end if;
- if o.observed_at>at_time then return 'invalid_clock'; end if;
+ if o.environment is distinct from 'Production' then return null; end if;
  if o.apple_status=1 and o.eligible then
   deadline:=o.expires_at;
  elsif o.apple_status=4 and not o.eligible then
@@ -77,6 +74,21 @@ begin
     and g.grace_expires_at-o.expires_at<=make_interval(days=>c.days)
     and (not c.paid_only or g.paid_renewal);
  end if;
+ return deadline;
+end; $$;
+revoke all on function billing_candidate.coverage_deadline(billing_candidate.observations)
+ from public,anon,authenticated,service_role;
+
+-- One evaluation for the latest observation in each lineage. Keep the
+-- diagnostic vocabulary used by the refresh planner. The signed grace
+-- deadline replaces paid expiry only for a matching, enabled proof.
+create function billing_candidate.snapshot_state(o billing_candidate.observations)
+returns text language plpgsql stable security invoker set search_path='' as $$
+declare deadline timestamptz; at_time timestamptz:=statement_timestamp();
+begin
+ if o.environment is distinct from 'Production' then return 'verified_denial'; end if;
+ if o.observed_at>at_time then return 'invalid_clock'; end if;
+ deadline:=billing_candidate.coverage_deadline(o);
  if deadline is null then return 'verified_denial'; end if;
  if deadline<=at_time then return 'expired'; end if;
  if o.observed_at<=at_time-interval '15 minutes' then return 'stale_snapshot'; end if;

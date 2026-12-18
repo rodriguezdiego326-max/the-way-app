@@ -96,6 +96,25 @@ begin
 end;
 $$;
 
+-- The optional grace ledger extends this private lookup. An elapsed
+-- deadline still matters for scheduling, even when it no longer grants access.
+create function billing_candidate.coverage_deadline(o billing_candidate.observations)
+returns timestamptz language sql stable security invoker set search_path='' as $$
+ select case when o.environment='Production' and o.apple_status=1 and o.eligible then o.expires_at end
+$$;
+
+-- A missing deadline (including unverified status 4) keeps the normal
+-- cadence. PostgreSQL LEAST ignores nulls. Never schedule from a prior row.
+create function billing_candidate.refresh_due_at(o billing_candidate.observations)
+returns timestamptz language sql stable security invoker set search_path='' as $$
+ select case
+  when (o.eligible and o.apple_status=1) or o.apple_status=4 then
+   least(o.observed_at+interval '5 minutes',billing_candidate.coverage_deadline(o))
+  when o.apple_status=3 then o.observed_at+interval '15 minutes'
+  else o.observed_at+interval '24 hours'
+ end
+$$;
+
 -- Server-only candidate resolver. No family seat inheritance, no grants, no
 -- app-owner override, no caller-supplied clock. The newest denied observation
 -- supersedes an older eligible one; expired/stale observations never grant.
