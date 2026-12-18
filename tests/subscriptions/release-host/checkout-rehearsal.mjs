@@ -146,6 +146,7 @@ export async function assemble({plans,expires,challengeHash}){
       ['./apple-server-adapter.ts','export const createAppleServerAdapter=()=>apple'],
       ['node:buffer','export {fixtureBuffer as Buffer}; const fixtureBuffer=Buffer;'],
       ['@capacitor/core',"export const Capacitor={getPlatform:()=>'ios'},registerPlugin=()=>native"],
+      ['@/lib/secureStorage','export const checkoutStorage={read:async()=>null}'],
       ['@/lib/supabase','export const supabase=api']
     ]);
     const result=await build({stdin:{contents:'import "./index.ts";export * from '+JSON.stringify(join(root,'src/lib/customerAppleSubscriptions.ts')),

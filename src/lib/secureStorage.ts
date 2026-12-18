@@ -56,3 +56,22 @@ export const secureStorageAdapter = {
     }
   },
 };
+
+// The checkout record is independent of the auth session. Propagate storage
+// failures and never fall back to clearing other keys on removal.
+async function checkoutKey(digest: string) {
+  await secureStorageReady;
+  if (initError || !/^[a-f0-9]{64}$/.test(digest)) throw Error('review_unavailable');
+  return 'production_checkout_v1_' + digest;
+}
+export const checkoutStorage = {
+  async read(digest: string) {
+    return SecureStorage.getItem(await checkoutKey(digest));
+  },
+  async write(digest: string, value: string) {
+    await SecureStorage.setItem(await checkoutKey(digest), value);
+  },
+  async remove(digest: string) {
+    await SecureStorage.removeItem(await checkoutKey(digest));
+  },
+};

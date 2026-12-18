@@ -115,6 +115,18 @@ The database rehearsal covered eight transitions between Personal Plus and Famil
 
 Both offline runs passed 746 checks each, including 657 subscription checks, 87 Apple and Membership checks and two signing configuration tests. One used the candidate throughout. The other substituted the Build 363 Sandbox client and Sandbox Membership screen with the same candidate release code. The updated client and Membership screen passed strict TypeScript checking. The runs used simulated Apple responses and no device, upload or deployment.
 
+### Checkout review across app restarts
+
+The earlier screen-only limitation is superseded for the iOS release candidate. Before handing off to the Apple sheet, the client writes and reads back a device-only reminder under an account-specific key. It records a random attempt ID, target tier, whether this is a tier change and a review state. It stores no receipt, signed transaction, token, Apple transaction ID or raw account ID. A reminder never changes paid access.
+
+A fresh login to the same account reloads an unresolved reminder. A different account gets its own independent check. A cancelled sheet removes its reminder. The client checks for a verified change to the requested tier, and a receipt for the existing tier cannot resolve a pending billing interval change. A delayed response from before the attempt cannot clear it. Storage failures block another checkout without disabling the existing plan or receipt recovery.
+
+When the member has independently established that nothing is pending, the English and Spanish screens offer a way to clear the reminder. Check receipts or Restore must first finish without unresolved records. Open Manage Apple subscriptions, review the reminder and explicitly confirm. Opening the link does not establish the Apple result. Clearing the reminder only removes that device record. It cannot buy, cancel, enable checkout or override a pause.
+
+The first ten added persistence tests failed before the change. Both full offline runs passed 768 checks each, with 657 subscription, 109 Apple and Membership, and two signing checks. One used the candidate throughout and one substituted the Build 363 Sandbox client and Sandbox Membership screen. Strict TypeScript checks passed. Three additional simulated Staging responses (Family, Free during recheck and Free after expiry) left customer billing closed and opened zero Apple purchase sheets.
+
+The tests recreated the client using a shared mock store and simulated the native storage adapter. They do not establish real Keychain persistence after a force-quit, behavior on another device or protection after storage loss. Test those device transitions in a suitable future internal build. No live Apple request, product change, distribution or deployment was performed.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.

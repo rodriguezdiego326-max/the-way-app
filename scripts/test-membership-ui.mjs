@@ -15,7 +15,26 @@ const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
  '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
- '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){return globalThis.__membership.billing};export async function purchaseCustomerMembership(id){const f=globalThis.__membership;f.purchases.push(id);if(f.outcome==='error')throw Error('private fixture');return f.outcome??'verified'};export async function restoreCustomerMembership(sync){
+ '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){
+   const f=globalThis.__membership;
+   if(!f.billing.enabled)return f.billing;
+   const r=f.savedReview;
+   if(r&&r.target===f.billing.plan&&(r.changingTier||r.outcome==='verified'))delete f.savedReview;
+   return {...f.billing,review:f.savedReview};
+  }
+  export async function dismissCheckoutReview(id){
+   const f=globalThis.__membership;
+   if(id!==f.savedReview?.id||f.clearFails)throw Error('stale');
+   delete f.savedReview;
+  }
+  export async function purchaseCustomerMembership(id){
+   const f=globalThis.__membership;f.purchases.push(id);
+   const target=id.includes('.family.')?'family':'personal_plus';
+   const outcome=f.outcome??'verified';
+   if(outcome!=='cancelled')f.savedReview={id:'attempt',target,changingTier:f.billing.plan!==target,outcome:outcome==='error'?'unconfirmed':outcome};
+   if(outcome==='error')throw Error('private fixture');
+   return outcome;
+  };export async function restoreCustomerMembership(sync){
    const f=globalThis.__membership;
    if(sync===true){f.restores++;if(f.syncFails)throw Error('private StoreKit text')}
    else if(sync===false){f.checks++;if(f.checkFails)throw Error('private receipt text')}
@@ -340,5 +359,40 @@ for(const es of [false,true]){
   assert.ok(buyButtons().every(b=>b.disabled));
   fixture.billing={enabled:true,checkoutEnabled:true,plan:'personal_plus'};await click(button(refresh));
   await locked();assert.equal(fixture.purchases.length,1);
+ }));
+ const manage=es?'Administrar suscripciones de Apple':'Manage Apple subscriptions';
+ const show=es?'Revisar este recordatorio':'Review this reminder';
+ const keep=es?'Conservar recordatorio':'Keep reminder';
+ const clear=es?'Confirmé que no hay nada pendiente. Borrar recordatorio':'I confirmed nothing is pending. Clear reminder';
+ const pending={id:'existing',target:'family',changingTier:true,outcome:'pending'};
+ test(language+' restored review requires clean receipts, Apple management and deliberate confirmation',()=>screen(async()=>{
+  fixture.savedReview=pending;await click(button(refresh));await locked();
+  await click(button(manage));assert.equal(button(show),undefined);
+  fixture.checkFails=true;await click(button(check));await click(button(manage));assert.equal(button(show),undefined);
+  fixture.checkFails=false;fixture.recoveryResult={verified:1,unresolved:1};
+  await click(button(check));await click(button(manage));assert.equal(button(show),undefined);
+  fixture.recoveryResult={verified:0,unresolved:0};await click(button(check));
+  assert.equal(button(show),undefined);await click(button(manage));
+  assert.equal(button(clear),undefined);await click(button(show));await click(button(keep));
+  assert.equal(button(clear),undefined);await locked();
+  await click(button(show));await click(button(clear));
+  assert.equal(fixture.savedReview,undefined);assert.equal(buyButtons()[0].disabled,false);
+  assert.equal(fixture.purchases.length,0);assert.equal(fixture.restores,0);
+  assert.match(host.textContent,es?/Tu suscripción sigue igual/:/Your subscription is unchanged/);
+ }));
+ test(language+' an older confirmation cannot clear a replacement or a record that failed to delete',()=>screen(async()=>{
+  fixture.savedReview=pending;await click(button(refresh));await click(button(check));await click(button(manage));
+  await click(button(show));fixture.clearFails=true;await click(button(clear));
+  await locked();assert.equal(button(clear),undefined);
+  fixture.clearFails=false;await click(button(check));await click(button(manage));await click(button(show));
+  fixture.savedReview={...pending,id:'replacement'};await click(button(clear));
+  assert.equal(fixture.savedReview.id,'replacement');assert.equal(button(show),undefined);
+  await locked();assert.equal(fixture.purchases.length,0);
+ }));
+ test(language+' storage failure keeps the current plan and recovery controls',()=>screen(async()=>{
+  fixture.billing={...fixture.billing,reviewUnavailable:true};
+  await click(button(refresh));await locked();
+  assert.match(host.textContent,es?/No pudimos leer el recordatorio/:/couldn’t read your purchase reminder/);
+  assert.match(host.textContent,/Personal Plus/);assert.equal(button(show),undefined);
  }));
 }

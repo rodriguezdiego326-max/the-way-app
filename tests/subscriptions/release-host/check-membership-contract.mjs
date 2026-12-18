@@ -11,6 +11,7 @@ assert.equal(membership.verifiedApplePurchase,true);
 assert.equal(membership.familyAccess,Date.parse(membership.expiresAt)>Date.parse(membership.evaluatedAt));
 assert.equal(membership.plan,membership.familyAccess?'family':'free');
 const modules={
+  '@/lib/secureStorage':'export const checkoutStorage={read:async()=>null}',
   '@/lib/supabase':`
     export const supabase={
       auth:{getSession:async()=>({data:{session:{user:{id:'71000000-0000-4000-8000-000000000001'}}}})},
@@ -48,8 +49,8 @@ assert.deepEqual(staged,membership);
 const delay=client.stagingMembershipRecheckDelay(staged);
 if(membership.familyAccess||membership.renewalCheckUntil)assert.ok(Number.isFinite(delay)&&delay>=100);
 else assert.equal(delay,null);
-assert.deepEqual(await client.loadCustomerBillingStatus(),{enabled:false});
-await assert.rejects(client.purchaseCustomerMembership('com.rfgforge.solapath.family.monthly'),/billing_disabled/);
+assert.deepEqual(await client.loadCustomerBillingStatus(),{enabled:false,unavailable:true});
+await assert.rejects(client.purchaseCustomerMembership('com.rfgforge.solapath.family.monthly'),/plan_unavailable/);
 assert.equal(globalThis.statusReads,2);
 assert.equal(globalThis.sheetCalls,0);
 console.log(JSON.stringify({staging:staged.plan,customerBilling:false,sheetCalls:0,reevaluation:delay!==null}));
