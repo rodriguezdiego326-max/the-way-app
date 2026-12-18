@@ -52,31 +52,61 @@ The [Ask handler](../../supabase/functions/the-way-intelligence/index.ts) checks
 2. Require approved integer counts from 1 through 10,000 and exact agreement with the three database rows. The server-only setting `SOLAPATH_APPROVED_ASK_LIMITS` uses `v1:<free>:<personal_plus>:<family>` in that order. Leave it unset until reviews pass. Ensure an old client or a failed, stalled or incomplete lookup keeps checkout paused while membership and receipt recovery remain available.
 3. Check all three plan cards in English and Spanish under both intervals on the matching candidate. Confirm the UTC reset and shared daily count across plan changes. If terms change before the Apple sheet, the user must review them again. Always reconcile an already initiated purchase.
 
-**Read-only environment check.** Run this on the target test project before any rehearsal. The five billing functions should be service-only with empty search paths. Independently verify the authenticated preview resolves only the current user. Inspect the deployed functions for `the-way-intelligence` and compare its source, session handling and configuration to the candidate. This query cannot prove live enforcement.
+[Initial checkout run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50384479215) passed 983 checks. [Combined run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50384812359) verified [candidate d716f5a](https://github.com/rodriguezdiego326-max/the-way-app/commit/d716f5a1ff54704bf8a3c8fab22d54a9011430e2) with 988 passing checks, full app type checking, language checks and offline packaging. All 134 Bible and 67 cross-reference JSON files matched the source. These checks used offline fixtures and did not exercise a paid AI request, Apple checkout or a new iPhone binary.
+
+### Ask session and owner access on December 18
+
+The [Ask handler](../../supabase/functions/the-way-intelligence/index.ts) first validates the caller with Auth. The [subscription check](../../supabase/functions/the-way-intelligence/subscriptionGate.ts) uses that same bearer to bind the account to its session and read the authentication level. The new [reservation procedure](release-host/ask-session.sql) checks the current session and personal grants in the same database call as the counter. The owner allowance requires both a current active owner role and MFA. An owner signed in without MFA keeps ordinary plan access. The membership preview remains a display feature and has no authority to grant Ask usage.
+
+**Deployment order for a separately authorized isolated rehearsal**
+
+1. Verify the grant table, active personal grant resolver, administrative role source and hardened self-only preview against the application migrations. The [offline fixture](release-host/ask-session-checks.mjs) selects the relevant SQL statements from those migrations. Do not copy its synthetic users or fixtures to a hosted project.
+2. Confirm the existing session check and the release schema, including the [counter and plan-limit functions](release-host/usage-family-api.sql). On an existing database, review only the missing changes. Replaying the table creation or provisional seeds could interrupt service.
+3. With checkout and enforcement still disabled, qualify the handler and [session reservation SQL](release-host/ask-session.sql) together. The SQL closes service access to both older flag-based functions. Applying the older grants again would reopen those paths. A rollback must preserve usage history, existing plan access and receipt recovery.
+4. Verify the endpoint source and server configuration independently. Test real authentication, MFA downgrade, sign-out, grant revocation, the daily limit and an eligible Family adult on isolated accounts. A database permission check alone cannot verify these behaviors.
+
+**Read-only permission check**
+
+The query checks named function signatures, execution privileges, definer mode and empty search paths. It reads no customer records and makes no reservation. Review any missing function or unexpected access before a hosted rehearsal.
 
 ```sql
 begin read only;
-with required(signature) as (values
- ('public.billing_check_active_session(uuid,uuid)'),
- ('public.billing_reserve_ask(uuid,boolean,boolean,boolean)'),
- ('billing_candidate.reserve_ask(uuid,boolean,boolean,boolean)'),
- ('public.billing_checkout_ask_limits()'),
- ('billing_candidate.checkout_ask_limits()'),
- ('public.get_my_membership_preview_status()')
+with expected(signature, access_mode, definer) as (values
+ ('public.billing_check_active_session(uuid,uuid)','service',false),
+ ('billing_candidate.check_active_session(uuid,uuid)','service',true),
+ ('public.billing_reserve_session_ask(uuid,uuid,boolean,boolean)','service',false),
+ ('billing_candidate.reserve_session_ask(uuid,uuid,boolean,boolean)','service',true),
+ ('public.billing_checkout_ask_limits()','service',false),
+ ('billing_candidate.checkout_ask_limits()','service',true),
+ ('public.resolve_complimentary_access(uuid,uuid,text)','service',true),
+ ('public.billing_reserve_ask(uuid,boolean,boolean,boolean)','internal',false),
+ ('billing_candidate.reserve_ask(uuid,boolean,boolean,boolean)','internal',true),
+ ('public.get_my_membership_preview_status()','self',false),
+ ('private.membership_preview_status()','self',true)
+), actual as (
+ select e.*,p.oid,p.prosecdef,p.proconfig,
+  has_function_privilege('anon',p.oid,'execute') as anonymous,
+  has_function_privilege('authenticated',p.oid,'execute') as signed_in,
+  has_function_privilege('service_role',p.oid,'execute') as service
+ from expected e left join pg_catalog.pg_proc p on p.oid=to_regprocedure(e.signature)
 )
-select signature, p.oid is not null as present,
- has_function_privilege('anon',p.oid,'execute') as anonymous,
- has_function_privilege('authenticated',p.oid,'execute') as signed_in,
- has_function_privilege('service_role',p.oid,'execute') as service,
- p.prosecdef as definer, coalesce(p.proconfig @> array['search_path=""'],false) as empty_path
-from required left join pg_catalog.pg_proc p on p.oid=to_regprocedure(signature)
-order by signature;
+select signature,case
+ when oid is null then 'missing'
+ when anonymous or signed_in is distinct from (access_mode='self')
+   or service is distinct from (access_mode='service') then 'check_grants'
+ when prosecdef is distinct from definer or not coalesce(proconfig @> array['search_path=""'],false)
+   then 'check_definition'
+ else 'matched' end as result
+from actual order by signature;
 rollback;
 ```
 
-On December 18 at 14:45 Central, Staging V2 had the reservation functions and session check with service-only execution. The Ask endpoint, preview RPC and both checkout-limit functions were absent. The isolated candidate database had all five billing functions with expected grants, but no preview RPC. Hosted verification remains open. No configuration, schema or counters changed on Staging.
+| Environment | Evidence |
+| --- | --- |
+| Isolated candidate database | All 11 signatures matched. The check identified a deliberately restored legacy grant in a disposable database. |
+| Staging V2 at 14:58 Central | Both session functions matched. Both legacy reservation functions still permit the service role. The new reservation pair, checkout-limit pair, preview pair and personal grant resolver are absent. The personal grants table and Ask endpoint are also absent. Billing remained disabled. |
 
-[Initial checkout run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50384479215) passed 983 checks. [Combined run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50384812359) verified [candidate d716f5a](https://github.com/rodriguezdiego326-max/the-way-app/commit/d716f5a1ff54704bf8a3c8fab22d54a9011430e2) with 988 passing checks, full app type checking, language checks and offline packaging. All 134 Bible and 67 cross-reference JSON files matched the source. These checks used offline fixtures and did not exercise a paid AI request, Apple checkout or a new iPhone binary.
+[Candidate 0509f2e](https://github.com/rodriguezdiego326-max/the-way-app/commit/0509f2e8146057b062fde6e3145a0d0cbb7578c7) passed [994 automated checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50386911801). The local transport exercised the real Ask request handler with synthetic Auth responses, an isolated PostgreSQL database and the development answer provider. English and Spanish fallback and prior-verse responses completed. A conversation reference alone cannot certify a source. The strict server type check uses minimal runtime declarations. Live Deno, hosted Auth and actual provider behavior remain unverified.
 
 ### Pausing new Apple purchases · December 17 candidate
 
