@@ -108,6 +108,35 @@ rollback;
 
 [Candidate 0509f2e](https://github.com/rodriguezdiego326-max/the-way-app/commit/0509f2e8146057b062fde6e3145a0d0cbb7578c7) passed [994 automated checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50386911801). The local transport exercised the real Ask request handler with synthetic Auth responses, an isolated PostgreSQL database and the development answer provider. English and Spanish fallback and prior-verse responses completed. A conversation reference alone cannot certify a source. The strict server type check uses minimal runtime declarations. Live Deno, hosted Auth and actual provider behavior remain unverified.
 
+### Billing ledger comparison on December 18
+
+Run the [read-only ledger check](release-host/ledger-readiness.sql) separately from the Ask permission check. It inspects the database catalog. It does not call a billing function or read receipts. Require 16 distinct matched rows and no extra signatures for this candidate. The check pins function bodies and argument lists and inspects the definer setting, empty search path and access for the three application roles. A changed hash requires source review. A hash difference alone cannot establish changed behavior.
+
+| Staging V2 result | Functions |
+| --- | --- |
+| 6 matched | `check_active_session`, `commit_grace_reconciliation`, `commit_grace_refresh_job`, `commit_refresh_job`, `release_enabled`, `resolve_shared_family` |
+| 6 different bodies | `enqueue_refresh_jobs`, `plan_purchaser_refresh`, `purchaser_refresh_state`, `record_grace_observation`, `record_observation`, `resolve_purchaser` |
+| 4 absent | `coverage_deadline`, `is_newer_than_revocation`, `refresh_due_at`, `snapshot_state` |
+
+The read-only Staging check covers the production-style billing ledger installed on the test project. The owner-only Build 363 Sandbox receiver uses a separate path. Its evidence is tracked in the [device test procedure](customer-sandbox/billing-retry/grace/README.md#physical-check).
+
+**Offline comparison of the two plan and refresh functions**
+
+Six synthetic Family Monthly cases used the same observation and optional grace rows for each pair of functions. The legacy plan and refresh functions were copied from Staging into a disposable database. Only that database had grace enabled for this comparison. All six plan results agreed, but the legacy refresh function labeled every grace observation as a denial.
+
+| Case | Both plans | Earlier refresh state | Candidate refresh state |
+| --- | --- | --- | --- |
+| Paid, observed 1 minute ago | Family | fresh | fresh |
+| Active grace, observed 1 minute ago | Family | verified_denial | fresh |
+| Active grace, observed 7 minutes ago | Family | verified_denial | refresh_due |
+| Active grace, observed 16 minutes ago | Free | verified_denial | stale_snapshot |
+| Grace deadline passed 1 minute ago | Free | verified_denial | expired |
+| Billing retry without grace | Free | verified_denial | verified_denial |
+
+Treat the legacy refresh result as insufficient evidence for a customer downgrade. Before hosted qualification, reconcile the [observation checks](entitlement-storage.sql), [grace logic](billing-grace-ledger.sql), [refresh planner](entitlement-refresh-planning.sql) and [queue](entitlement-refresh-queue.sql) as a set. Rerun both checks and confirm behavior with isolated accounts. Keep the original refund and revocation evidence. The comparison neither alters the database nor proves live Apple grace.
+
+The [automated run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50387583915) for [candidate 2922c38](https://github.com/rodriguezdiego326-max/the-way-app/commit/2922c38f3b8dfd9c2c7beccc1b23b3e9eaf350e2) passed 996 checks. Its tests cover the matching database and deliberately altered functions, missing helpers, permission changes and extra signatures. The six-case comparison above was a separate offline diagnostic.
+
 ### Pausing new Apple purchases · December 17 candidate
 
 This candidate separates starting a purchase from verifying existing access. The customer deployment is unchanged. The native production build flag remains false. Existing release approval, project identity, session, ledger and entitlement checks still apply. Do not turn on any release gate for this exercise.
