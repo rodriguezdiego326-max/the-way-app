@@ -1,0 +1,74 @@
+{
+  "dateCentral": "2026-12-17",
+  "scope": "Regular SOLAPATH Build 361, Family Monthly, isolated Sandbox on Staging V2",
+  "testedAgainst": "81cbbc2cf9c5d9fe62b547d8e45278e244bcba42",
+  "deployed": false,
+  "deviceObservationAtRollover": "unconfirmed",
+  "local": {
+    "runtime": "Node 24.24.0",
+    "classifierMatchedHostedSource": true,
+    "unitPass": 7,
+    "httpPass": 8,
+    "httpSource": "apple-sandbox-lifecycle v1 production-notification-http.ts, copied locally for rehearsal",
+    "httpCases": [
+      "stored",
+      "already_stored",
+      "unknown",
+      "conflict",
+      "write_error",
+      "bad_signature",
+      "revoked",
+      "diagnostic_failure"
+    ],
+    "verification": "Synthetic verifier output and mock inbox. No live Apple signature test."
+  },
+  "readOnlyReplay": [
+    {
+      "notified_utc": "2026-12-18 01:29:44.468428+00",
+      "start_utc": "2026-12-18 01:29:51+00",
+      "lead_seconds": "6.532",
+      "device_receipt_delay_seconds": "212.401",
+      "retrospective_only": "timing_aligned"
+    },
+    {
+      "notified_utc": "2026-12-18 01:59:03.715542+00",
+      "start_utc": null,
+      "lead_seconds": null,
+      "device_receipt_delay_seconds": null,
+      "retrospective_only": "missing_receipt"
+    },
+    {
+      "notified_utc": "2026-12-18 02:28:54.444584+00",
+      "start_utc": "2026-12-18 02:29:51+00",
+      "lead_seconds": "56.555",
+      "device_receipt_delay_seconds": "891.995",
+      "retrospective_only": "missing_unique_predecessor"
+    },
+    {
+      "notified_utc": "2026-12-18 02:58:55.998749+00",
+      "start_utc": "2026-12-18 02:59:51+00",
+      "lead_seconds": "55.001",
+      "device_receipt_delay_seconds": "1349.071",
+      "retrospective_only": "timing_aligned"
+    },
+    {
+      "notified_utc": "2026-12-18 03:29:18.243713+00",
+      "start_utc": "2026-12-18 03:29:51+00",
+      "lead_seconds": "32.756",
+      "device_receipt_delay_seconds": "1023.082",
+      "retrospective_only": "timing_aligned"
+    },
+    {
+      "notified_utc": "2026-12-18 03:59:04.596656+00",
+      "start_utc": "2026-12-18 03:59:51+00",
+      "lead_seconds": "46.403",
+      "device_receipt_delay_seconds": "4.127",
+      "retrospective_only": "timing_aligned"
+    }
+  ],
+  "limits": [
+    "The inbox does not retain the full nested transaction. Retrospective timing cannot establish whether its account token, reason, quantity or timestamps passed the new checks.",
+    "The first manually reported Family result after reopening and the subsequent timed server recovery are separate observations.",
+    "Timing alignment is diagnostic only. Access continuity remains unproven."
+  ]
+}
