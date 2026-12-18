@@ -32,6 +32,21 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### Daily Ask attempts and Today’s Walk on December 18
+
+[Daily allowance checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50400085364) passed 1,048 suite checks and 10 separate PostgreSQL tests on [2a215b7](https://github.com/rodriguezdiego326-max/the-way-app/commit/2a215b7f84395445545ba4c4102d6646df2ed74d). Run the two commands below from the root with locked dependencies. The second requires PostgreSQL server and client binaries and permission to create a local Unix socket.
+
+```sh
+bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh
+bash tests/subscriptions/release-host/ask-rate-postgres.sh
+```
+
+The [daily tests](release-host/ask-daily-concurrency.mjs) use the real handler and reservation routines with synthetic identities, short-term admission and generation. The in-memory database serializes queries. The PostgreSQL run holds the first transaction until the second session is waiting on its lock. One generation wins the first attempt under a one-attempt cap and the last under a five-attempt cap. Rolling back gives the waiting session the attempt. A lost reply after commit can consume the attempt without generating an answer. Both limits are test inputs. Prior-day usage stays intact. The shared adult keeps a separate count and loses deep study on seat revocation.
+
+**Follow-up candidate.** Each access request has a five-second deadline covering headers and JSON. No retry follows an ambiguous counter write. Check authentication failures separately from outages. Today’s Walk uses the same daily allowance as Ask. The client requests a corrective response only when the server explicitly permits an unmetered retry. A response recommending human support does not trigger correction. An unsuccessful correction must leave the saved reflection intact. Test both languages and old-server responses before distribution.
+
+**Hosted work remains open.** At 16:18 Central the Staging V2 catalog matched consent and the short-term counter. Usage, audit, three citation tables and the noncommercial cache were absent. Use isolated identities and a simulated provider to qualify the hosted endpoint before activating any limits. Check actual session revocation, consent changes, the UTC boundary, simultaneous requests and Family revocation. Do not infer hosted behavior from a local connection test. Keep Build 363 on the separate Apple grace track.
+
 ### Ask limits and checkout on December 18
 
 **Candidate only.** Keep all activation flags unchanged. The draft [usage limits](release-host/usage-family-api.sql) and synthetic test values do not establish the offer. Approve the prices, actual benefits, costs and daily attempt counts together before setting any commercial configuration.

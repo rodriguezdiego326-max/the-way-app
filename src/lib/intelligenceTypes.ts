@@ -113,6 +113,7 @@ export interface StructuredTheologicalResponse {
   divine_revelation_response: string | null;
   scripture_testing_flow: ScriptureTestingFlow | null;
   teacher_attribution_blocked: string | null;
+  automatic_reflection_retry_allowed?: boolean;
   validation_passed: boolean;
   validation_warnings: string[];
   // Phase 7 additions

@@ -12,6 +12,9 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
   tests/subscriptions/billing-grace-policy.test.mjs \
   tests/subscriptions/ask-subscription-gate.test.mjs \
   tests/subscriptions/checkout-pause.test.mjs \
+  tests/subscriptions/commercial-reader-policy.test.mjs \
+  tests/subscriptions/hosted-sandbox.test.mjs \
+  tests/subscriptions/sandbox-test-receiver.test.mjs \
   tests/subscriptions/checkout-rehearsal.test.mjs \
   tests/subscriptions/customer-sandbox-build.test.mjs \
   tests/subscriptions/customer-sandbox-lifecycle.test.mjs \
@@ -41,6 +44,7 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
   tests/subscriptions/reconciliation-worker.test.mjs \
   tests/subscriptions/service-diagnostics.test.mjs \
   tests/subscriptions/release-host/ask-source-qualification.mjs \
+  tests/subscriptions/release-host/ask-access-timeouts.mjs \
   tests/subscriptions/release-host/ask-rate-concurrency.mjs \
   tests/subscriptions/release-feature-access.test.mjs \
   tests/subscriptions/release-host-integration.test.mjs

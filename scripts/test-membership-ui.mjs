@@ -304,6 +304,7 @@ for(const es of [false,true]){
   const checkLimits=()=>{
    assert.ok(host.textContent.includes(es?'1 consulta diaria':'1 Ask SOLAPATH request'));
    assert.ok(host.textContent.includes('00:00 UTC'));
+   assert.ok(host.textContent.includes(es?'reflexiones diarias comparten un límite':'daily reflections share one limit'));
    assert.ok(host.textContent.includes(es?'incluso sin respuesta':'even if no answer arrives'));
    const cards=buyButtons().map(b=>b.closest('section'));
    assert.ok(cards[0].textContent.includes('17 '+unit));

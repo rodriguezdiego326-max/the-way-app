@@ -37,6 +37,7 @@ test('unavailable paid data fails closed; church translation is independent',asy
 // Run the actual Ask gate and client with a local transport. No provider, user or API key.
 const askBundle=await build({
  stdin:{contents:`
+   export {generateReflectionResponse} from './src/lib/reflectionEngine.ts';
    export {fetchIntelligenceResponse} from './src/lib/intelligenceService.ts';
    export {authorizeAskRequest} from './supabase/functions/the-way-intelligence/subscriptionGate.ts';
  `,resolveDir:process.cwd()},
@@ -47,7 +48,7 @@ const askBundle=await build({
   ctx.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase={auth:{getSession:async()=>({data:{session:{access_token:"fixture"}}})}}'}));
  }}],
 });
-const {fetchIntelligenceResponse:ask,authorizeAskRequest:gate}=await import('data:text/javascript;base64,'+Buffer.from(askBundle.outputFiles[0].text).toString('base64'));
+const {fetchIntelligenceResponse:ask,authorizeAskRequest:gate,generateReflectionResponse:reflect}=await import('data:text/javascript;base64,'+Buffer.from(askBundle.outputFiles[0].text).toString('base64'));
 
 test('Ask gate preserves safety and disabled paths without reserving daily usage',async()=>{
  let calls=0;
@@ -82,6 +83,9 @@ for(const lang of ['English','Spanish']){
   t.after(()=>delete globalThis.__askTransport);
   const send=()=>ask('question',null,'simple',[],undefined,lang);
   for(const [error,status,message] of [
+   ['rate_check_unavailable',503,es?/verificar tu acceso/:/verify your access/],
+   ['Consent check unavailable',503,es?/verificar tu permiso/:/verify your AI permission/],
+   ['Unauthorized',401,es?/Inicia sesión/:/sign in/],
    ['Rate limit exceeded',429,es?/un momento/:/a moment/],
    ['ai_consent_required',403,es?/permiso/:/permission/],
    ['limit_reached',503,es?/inténtalo de nuevo/i:/try again/i]
@@ -107,6 +111,49 @@ for(const lang of ['English','Spanish']){
   ]){
    globalThis.__askTransport=async()=>reply();
    await assert.rejects(send(),es?/^Error: No se pudo obtener una respuesta/:/^Error: Something went wrong/);
+  }
+ });
+}
+
+for(const responseLanguage of ['en','es']){
+ const es=responseLanguage==='es';
+ const args={responseLanguage,profile:null,theologicalDepth:'simple',reflection:'Saved reflection',
+  context:{passageReference:'John 1:5',passageText:null,readingObjective:null,observationPrompt:null,reflectionQuestion:null}};
+ const valid=es?'En Juan 1:4–6 la luz de Dios está con nosotros en nuestra vida.':'The light shines in John 1:4–6.';
+ const invalid=es?'En Juan 1:50 el Señor está con nosotros en la vida.':'Consider John 1:50 instead.';
+ const fixture=(t,replies)=>{
+  t.after(()=>delete globalThis.__askTransport);
+  const calls=[];
+  globalThis.__askTransport=async(_,opts)=>{
+   calls.push(JSON.parse(opts.body));
+   return Response.json({validation_passed:true,...replies[calls.length-1]});
+  };
+  return calls;
+ };
+ test(responseLanguage+' Today accepts overlapping passages and preserves human support in one request',async t=>{
+  for(const answer of [{answer_summary:valid},{answer_summary:invalid,human_support_recommended:true}]){
+   const calls=fixture(t,[answer]);
+   assert.equal((await reflect(args)).response.answer_summary,answer.answer_summary);
+   assert.equal(calls.length,1);
+  }
+ });
+ test(responseLanguage+' Today never silently spends a second daily attempt',async t=>{
+  for(const flag of [false,undefined,'true']){
+   for(const text of es?[invalid,'The light is with you in John 1:5.']:[invalid]){
+    const calls=fixture(t,[{answer_summary:text,automatic_reflection_retry_allowed:flag}]);
+    await assert.rejects(reflect(args),es?/sigue guardada.*otra consulta diaria/:/still saved.*another daily Ask/);
+    assert.equal(calls.length,1);
+   }
+  }
+ });
+ test(responseLanguage+' Today rechecks the single unmetered correction and never accepts another mismatch',async t=>{
+  for(const final of [invalid,valid]){
+   const calls=fixture(t,[{answer_summary:invalid,automatic_reflection_retry_allowed:true},
+    {answer_summary:final,automatic_reflection_retry_allowed:true}]);
+   if(final===valid)assert.equal((await reflect(args)).response.answer_summary,valid);
+   else await assert.rejects(reflect(args),es?/sigue guardada/:/still saved/);
+   assert.equal(calls.length,2);
+   assert.ok(calls[1].question.includes(args.reflection));
   }
  });
 }

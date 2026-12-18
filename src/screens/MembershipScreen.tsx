@@ -351,8 +351,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       </section>
       <h2 className="font-serif text-2xl text-ivory-100">{billing.enabled || unavailable ? text('Membership plans', 'Planes de membresía') : text('Upcoming plans', 'Próximos planes')}</h2>
       {dailyAsk && <p className="text-sm text-ivory-300">{text(
-        'Ask limits reset at 00:00 UTC. Each accepted request counts against your account, even if no answer arrives. Switching plans keeps today’s count.',
-        'Los límites se restablecen a las 00:00 UTC. Cada consulta aceptada se descuenta de tu límite por cuenta, incluso sin respuesta. Si cambias de plan, se conserva el recuento de hoy.'
+        'Ask and AI responses to your daily reflections share one limit. It resets at 00:00 UTC. Each accepted request counts against your account, even if no answer arrives. Switching plans keeps today’s count.',
+        'Las consultas y las respuestas de IA a tus reflexiones diarias comparten un límite. Se restablece a las 00:00 UTC. Cada consulta aceptada se descuenta de tu límite por cuenta, incluso sin respuesta. Si cambias de plan, se conserva el recuento de hoy.'
       )}</p>}
       <div className="grid grid-cols-2 gap-2" aria-label={text('Billing interval', 'Período de facturación')}>
         {[false, true].map(value => <button type="button" key={String(value)} aria-pressed={annual === value} onClick={() => setAnnual(value)} className={`p-3 rounded-xl border text-sm ${annual === value ? 'border-gold-400 bg-gold-500/10 text-ivory-100' : 'border-ink-700 text-ivory-300'}`}>{value ? text('Yearly', 'Anual') : text('Monthly', 'Mensual')}</button>)}

@@ -874,6 +874,26 @@ function generateNeutralMemoryProposal(raw: string): MemoryProposal | null {
 // RATE LIMITING (token bucket)
 // ============================================================
 
+// Bound each access check through body consumption. Never retry an ambiguous
+// write or forward a caller or service credential to a redirected request.
+async function askAccessJson(url: string, options: RequestInit) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal, redirect: "error" });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      return { status: response.status, data: null };
+    }
+    const data: unknown = await response.json();
+    return controller.signal.aborted ? null : { status: response.status, data };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // An empty lookup can create a bucket. An unavailable store cannot authorize
 // a paid call. Check the written row so concurrent requests cannot both spend
 // the same balance after reading it.
@@ -885,9 +905,7 @@ async function checkRateLimit(identifier: string): Promise<"allowed" | "limited"
   const maxTokens = 20;
   const refillPerMinute = 10;
   try {
-    const res = await fetch(url + filter + "&select=tokens,last_refill_at", { headers });
-    if (!res.ok) return "unavailable";
-    const rows = await res.json();
+    const rows = (await askAccessJson(url + filter + "&select=tokens,last_refill_at", { headers }))?.data;
     if (!Array.isArray(rows) || rows.length > 1) return "unavailable";
     const now = Date.now();
     let balance = maxTokens;
@@ -906,13 +924,12 @@ async function checkRateLimit(identifier: string): Promise<"allowed" | "limited"
     // Match the six decimal places on the request counter. Never accept an
     // arbitrary decrement or silently round a small fraction up to a full token.
     const update = { tokens: Math.floor((balance - 1) * 1e6) / 1e6, last_refill_at: new Date(now).toISOString() };
-    const write = await fetch(url + match + (match ? "&" : "?") + "select=tokens", {
+    const write = await askAccessJson(url + match + (match ? "&" : "?") + "select=tokens", {
       method: match ? "PATCH" : "POST",
       headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
       body: JSON.stringify(match ? update : { identifier, endpoint: "intelligence", ...update }),
     });
-    if (!write.ok) return "unavailable";
-    const saved = await write.json();
+    const saved = write?.data;
     return Array.isArray(saved) && saved.length === 1 && typeof saved[0]?.tokens === "number"
       && saved[0].tokens === update.tokens ? "allowed" : "unavailable";
   } catch {
@@ -2807,22 +2824,18 @@ Deno.serve(async (req: Request) => {
 
   const callerToken = authHeader.slice(7);
 
-  let verifiedUserId: string;
-  try {
-    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { "Authorization": `Bearer ${callerToken}`, "apikey": supabaseAnonKey },
-    });
-    if (!userRes.ok) {
-      return new Response(JSON.stringify({ error: "Unauthorized", message: "Authentication required." }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    const userData = await userRes.json();
-    if (!userData?.id) {
-      return new Response(JSON.stringify({ error: "Unauthorized", message: "Authentication required." }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    verifiedUserId = userData.id as string;
-  } catch {
-    return new Response(JSON.stringify({ error: "Unauthorized", message: "Authentication required." }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  const auth = await askAccessJson(`${supabaseUrl}/auth/v1/user`, {
+    headers: { "Authorization": `Bearer ${callerToken}`, "apikey": supabaseAnonKey },
+  });
+  if (auth?.status === 401 || auth?.status === 403) {
+    return Response.json({ error: "Unauthorized", message: "Authentication required." }, { status: 401, headers: corsHeaders });
   }
+  const identity = auth?.data;
+  if (!identity || typeof identity !== "object" || !("id" in identity)
+      || typeof identity.id !== "string" || !identity.id.trim()) {
+    return Response.json({ error: "unavailable" }, { status: 503, headers: corsHeaders });
+  }
+  const verifiedUserId = identity.id;
 
   const startTime = Date.now();
 
@@ -2851,15 +2864,14 @@ Deno.serve(async (req: Request) => {
 
     const sessionId = verifiedUserId;
 
-    const consentRes = await fetch(
+    const consentRes = await askAccessJson(
       `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(verifiedUserId)}&select=ai_processing_consent,ai_processing_consent_version&limit=1`,
       { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
     );
-    if (!consentRes.ok) {
+    if (!Array.isArray(consentRes?.data) || consentRes.data.length > 1) {
       return new Response(JSON.stringify({ error: "Consent check unavailable", message: "SOLAPATH couldn't verify AI permission right now. Please try again." }), { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const consentRows = await consentRes.json();
-    const consentRow = Array.isArray(consentRows) ? consentRows[0] : null;
+    const consentRow = consentRes.data[0];
     const aiConsentGranted = consentRow?.ai_processing_consent === true
       && consentRow?.ai_processing_consent_version === AI_PROCESSING_CONSENT_VERSION;
     if (!aiConsentGranted) {
@@ -2891,11 +2903,10 @@ Deno.serve(async (req: Request) => {
       // MFA in the reservation transaction, independently of UI preview.
       verifiedBearer: callerToken,
       reserve: async args => {
-        const r = await fetch(`${supabaseUrl}/rest/v1/rpc/billing_reserve_session_ask`, {
+        const r = await askAccessJson(`${supabaseUrl}/rest/v1/rpc/billing_reserve_session_ask`, {
           method: "POST", headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" }, body: JSON.stringify(args)
         });
-        if (!r.ok) throw Error("quota_unavailable");
-        return await r.json();
+        return r?.data;
       },
     });
     if (billingAccess !== "allowed") {
@@ -2940,6 +2951,8 @@ Deno.serve(async (req: Request) => {
         ...answer, provider: name, model_version: fallback ? "development" : source.model,
         system_versions: VERSIONS, is_development_mode: source === devProvider,
         validation_passed: true, validation_warnings: [],
+        // A corrective reflection would otherwise create another reservation.
+        automatic_reflection_retry_allowed: !enabled && !safetySupport,
       };
       await logUsage({ ...usage, outputTokens: answer.answer_summary.length / 4, latencyMs: Date.now() - startTime, success: true });
       await logAudit({ queryId: answer.query_id, retrievedSourceIds: ragRetrieval?.retrieved_source_ids || [],

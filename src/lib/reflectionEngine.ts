@@ -21,6 +21,7 @@
 // ============================================================
 
 import { supabase } from './supabase';
+import { parsePassageReference } from './passageParser';
 import { fetchIntelligenceResponse, retrieveStudyMemoryEvidence } from './intelligenceService';
 import type { StructuredTheologicalResponse } from './intelligenceTypes';
 import type { Profile, WalkReflection, WalkReflectionAIResponse } from './types';
@@ -120,60 +121,25 @@ function responseCentersAssignedPassage(
   answerSummary: string,
   assignedReference: string,
 ): boolean {
-  const assignedNorm = normalizePassageRef(assignedReference);
-  if (!assignedNorm) return true; // cannot validate, allow through
-  const answerLower = answerSummary.toLowerCase();
-  const assignedLower = assignedNorm.toLowerCase();
+  const parse = (ref: string) => parsePassageReference(ref.trim()
+    .replace(/^(psalms|salmo)\s+/i, 'Psalm ')
+    .replace(/^song\s+of\s+songs\s+/i, 'Song of Solomon ')
+    .replace(/^([1-3])(?=\p{L})/u, '$1 '));
+  const assigned = parse(assignedReference);
+  if (!assigned || assigned.verseStart === null || assigned.verseEnd === null) return true;
 
-  // Does the answer mention the assigned passage?
-  const mentionsAssigned = answerLower.includes(assignedLower) ||
-    answerLower.includes(assignedReference.toLowerCase());
-
-  // Extract all passage-like references from the answer
-  const refPattern = /(?:1\s*|2\s*|3\s*)?(?:genesis|exodus|leviticus|numbers|deuteronomy|joshua|judges|ruth|1\s*samuel|2\s*samuel|1\s*kings|2\s*kings|1\s*chronicles|2\s*chronicles|ezra|nehemiah|esther|job|psalm|psalms|proverbs|ecclesiastes|song\s*of\s*songs|isaiah|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi|matthew|mark|luke|john|acts|romans|1\s*corinthians|2\s*corinthians|galatians|ephesians|philippians|colossians|1\s*thessalonians|2\s*thessalonians|1\s*timothy|2\s*timothy|titus|philemon|hebrews|james|1\s*peter|2\s*peter|1\s*john|2\s*john|3\s*john|jude|revelation|génesis|éxodo|levítico|números|deuteronomio|josué|jueces|rut|samuel|reyes|crónicas|esdras|nehemías|ester|salmos|proverbios|eclesiastés|cantares|isaías|jeremías|lamentaciones|ezequiel|daniel|oseas|abdías|jonás|miqueas|sofonías|hageo|zacarías|malaquías|mateo|marcos|lucas|juan|hechos|romanos|corintios|gálatas|efesios|filipenses|colosenses|tesalonicenses|timoteo|tito|filemón|hebreos|santiago|pedro|apocalipsis)\s+\d+:\d+(?:-\d+)?/gi;
-  const foundRefs = answerLower.match(refPattern) || [];
-
-  // Normalize found refs for comparison
-  const otherRefs = foundRefs
-    .map((r) => r.replace(/\s+/g, ' ').trim())
-    .filter((r) => !r.includes(assignedLower) && !r.includes(assignedReference.toLowerCase()));
-
-  // If the answer doesn't mention the assigned passage AND mentions other passages, it's not grounded
-  if (!mentionsAssigned && otherRefs.length > 0) {
-    return false;
+  // Compare verse intervals in either language. A prefix such as John 1:5
+  // cannot establish a match for John 1:50. Ignore non-biblical numbers.
+  const candidates = answerSummary.match(/(?:[1-3]\s*)?(?:song\s+of\s+(?:songs|solomon)|\p{L}+)\s+\d+:\d+(?:[-–—]\d+)?/giu) ?? [];
+  let cited = false;
+  for (const text of candidates) {
+    const ref = parse(text);
+    if (!ref || ref.verseStart === null || ref.verseEnd === null) continue;
+    cited = true;
+    if (assigned.book === ref.book && assigned.chapter === ref.chapter &&
+        assigned.verseStart <= ref.verseEnd && ref.verseStart <= assigned.verseEnd) return true;
   }
-
-  return true;
-}
-
-// Normalize a passage reference for comparison (handles English/Spanish book names)
-function normalizePassageRef(ref: string): string | null {
-  const match = ref.trim().match(/^(.+?)\s+(\d+):(\d+)(?:-(\d+))?$/);
-  if (!match) return null;
-  const lower = match[1].toLowerCase().trim();
-  const SPANISH_TO_ENG: Record<string, string> = {
-    'mateo': 'matthew', 'marcos': 'mark', 'lucas': 'luke', 'juan': 'john',
-    'hechos': 'acts', 'romanos': 'romans', 'corintios': 'corinthians',
-    'gálatas': 'galatians', 'galatas': 'galatians', 'efesios': 'ephesians',
-    'filipenses': 'philippians', 'colosenses': 'colossians',
-    'tesalonicenses': 'thessalonians', 'timoteo': 'timothy', 'filemón': 'philemon',
-    'filemon': 'philemon', 'hebreos': 'hebrews', 'santiago': 'james',
-    'pedro': 'peter', 'apocalipsis': 'revelation', 'salmos': 'psalm',
-    'proverbios': 'proverbs', 'salmo': 'psalm', 'génesis': 'genesis',
-    'éxodo': 'exodus', 'levítico': 'leviticus', 'números': 'numbers',
-    'deuteronomio': 'deuteronomy', 'josué': 'joshua', 'jueces': 'judges',
-    'rut': 'ruth', 'reyes': 'kings', 'crónicas': 'chronicles',
-    'esdras': 'ezra', 'nehemías': 'nehemiah', 'ester': 'esther',
-    'isaías': 'isaiah', 'jeremías': 'jeremiah', 'ezequiel': 'ezekiel',
-    'daniel': 'daniel', 'oseas': 'hosea', 'joel': 'joel', 'amos': 'amos',
-    'abdías': 'obadiah', 'jonás': 'jonah', 'miqueas': 'micah',
-    'nahum': 'nahum', 'habacuc': 'habakkuk', 'sofonías': 'zephaniah',
-    'hageo': 'haggai', 'zacarías': 'zechariah', 'malaquías': 'malachi',
-    'cantares': 'song of solomon', 'eclesiastés': 'ecclesiastes',
-  };
-  const canonicalBook = SPANISH_TO_ENG[lower] || lower;
-  const versePart = match[4] ? `${match[2]}:${match[3]}-${match[4]}` : `${match[2]}:${match[3]}`;
-  return `${canonicalBook} ${versePart}`;
+  return !cited;
 }
 
 export async function generateReflectionResponse(
@@ -201,8 +167,19 @@ export async function generateReflectionResponse(
   const spanishNeeded = responseLanguage === 'es';
   const spanishOk = !spanishNeeded || isPredominantlySpanish(response.answer_summary);
 
-  if (passageOk && spanishOk) {
+  // Preserve human support without turning it into another study request.
+  if (response.human_support_recommended || (passageOk && spanishOk)) {
     return { response, reflectionPrompt };
+  }
+
+  const mismatch = spanishNeeded
+    ? 'No pudimos verificar la respuesta en español para el pasaje de hoy. Tu reflexión sigue guardada.'
+    : 'We couldn’t verify the answer for today’s passage. Your reflection is still saved.';
+  // Older servers do not establish whether a second request is unmetered.
+  if (response.automatic_reflection_retry_allowed !== true) {
+    throw new Error(mismatch + (spanishNeeded
+      ? ' Si vuelves a intentarlo, podrías usar otra consulta diaria.'
+      : ' Trying again may use another daily Ask request.'));
   }
 
   // Build a corrective prompt that addresses whichever validation failed.
@@ -236,6 +213,11 @@ export async function generateReflectionResponse(
     correctiveMemoryEvidence,
   );
 
+  if (!response.human_support_recommended &&
+      (!responseCentersAssignedPassage(response.answer_summary, context.passageReference) ||
+       (spanishNeeded && !isPredominantlySpanish(response.answer_summary)))) {
+    throw new Error(mismatch);
+  }
   return { response, reflectionPrompt };
 }
 

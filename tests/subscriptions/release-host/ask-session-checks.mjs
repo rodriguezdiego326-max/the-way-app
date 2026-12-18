@@ -198,6 +198,7 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
  await db.exec("update billing_candidate.usage_limits set daily_ask=1 where plan='owner'");
  assert.deepEqual(await send({aal:'aal2'}),[200,undefined]);
  assert.match(last.answer_summary,/Scripture/);
+ assert.equal(last.automatic_reflection_retry_allowed,false);
  assert.equal(await used(),1);
  assert.ok(downstream.includes('/rest/v1/ai_usage_log'));
  downstream.length=0;
@@ -217,9 +218,11 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
  for(const response_language of ['English','Spanish']){
   const es=response_language==='Spanish';
   assert.deepEqual(await send({},undefined,{response_language}),[200,undefined]);
+  assert.equal(last.automatic_reflection_retry_allowed,true);
   assert.match(last.answer_summary,es?/La Escritura/:/Scripture/);
   const question=es?'¿Qué versículo mencionaste?':'Which verse did you mention?';
   assert.deepEqual(await send({},undefined,{response_language,question,last_assistant_context:prior}),[200,undefined]);
+  assert.equal(last.automatic_reflection_retry_allowed,true);
   assert.match(last.answer_summary,es?/mencioné fue Juan 1:5/:/John 1:5/);
   assert.match(last.answer_summary,es?/1 Pedro 1:3-4/:/1 Peter 1:3-4/);
   assert.equal(last.inline_references[0].canonical_book,'John');
@@ -231,6 +234,7 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
  env.SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED='true';
  assert.deepEqual(await send({},undefined,{question:'Which verse did you mention? I am in immediate danger.',last_assistant_context:prior}),[200,undefined]);
  assert.equal(last.human_support_recommended,true);
+ assert.equal(last.automatic_reflection_retry_allowed,false);
  assert.equal(reservations.length,before);assert.equal(await used(),1);
  assert.deepEqual(unexpected,[]);
 }

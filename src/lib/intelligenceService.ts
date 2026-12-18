@@ -95,7 +95,7 @@ export async function fetchIntelligenceResponse(
       errorMessage = es
         ? 'El estudio profundo requiere otro plan. Elige otro nivel de estudio para continuar.'
         : 'Deep study requires a different plan. Choose another study level to continue.';
-    } else if (status === 503 && code === 'unavailable') {
+    } else if (status === 503 && (code === 'unavailable' || code === 'rate_check_unavailable')) {
       errorMessage = es
         ? 'No pudimos verificar tu acceso. Inténtalo de nuevo más tarde.'
         : 'We couldn’t verify your access. Please try again later.';
