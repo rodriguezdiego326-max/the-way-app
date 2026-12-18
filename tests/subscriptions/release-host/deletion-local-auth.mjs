@@ -22,7 +22,7 @@ const candidate=readFileSync(process.argv[2],'utf8');
 const bootstrap=buildBootstrap().sql;
 const deletion=buildDeletionExtension({withTranslation:true});
 const sha=s=>createHash('sha256').update(s).digest('hex');
-assert.equal(sha(candidate),'5687ef9f7aa1a91fafc52bfe01499a0f2755307afbb0a2d8a1714b5544ddffab');
+assert.equal(sha(candidate),'5dc3cbdd12d59c895a13a100a8a39be26f290e1319412f192241aa1998d111ce');
 assert.equal(sha(bootstrap),'7204e87872adddbcc9e8b1db508f9e5dc2689ba04ff456703f215b3fffc50f3a');
 assert.equal(deletion.sha256,'cc07501a4f241100ad4b5a1afe8634faf4177f496ff63b2c63a29b87f02db12e');
 sql(['begin;',bootstrap,candidate,deletion.sql,

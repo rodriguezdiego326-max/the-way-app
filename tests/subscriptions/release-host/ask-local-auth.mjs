@@ -120,6 +120,25 @@ sql(`insert into public.family_account_memberships values
  ('${m1}','${family}','${owner.id}','OWNER'),('${m2}','${family}','${member.id}','ADULT')`);
 assert.equal(rpc(`public.billing_bind_purchase('9501','${owner.id}','9601',now(),now()-interval '1 second',
  'com.rfgforge.solapath.family.monthly',now()+interval '1 day')`),'stored');
+// Exercise the restrictive INSERT policies through PostgREST. The fixture
+// models household authorization with two minimal tables, never child data.
+sql('update billing_candidate.feature_enforcement_config set enabled=true');
+const resources=['family_members','family_walks'];
+async function createContent(device,allowed,household=family){
+ for(const table of resources){
+  const {error}=await device.c.from(table).insert({id:crypto.randomUUID(),family_profile_id:household});
+  assert.equal(error?.code,allowed?undefined:'42501',table+' creation');
+ }
+}
+async function visibleContent(device,count){
+ for(const table of resources){
+  const records=ok(await device.c.from(table).select('id'),'household records');
+  assert.equal(records.length,count);
+ }
+}
+await createContent(o,true);
+await createContent(b,false);
+await visibleContent(b,1);
 // Use the actual app service against the CLI gateway. Only the native build
 // marker is simulated. No Apple methods or local receipt storage are provided.
 const familySource=(await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,
@@ -175,6 +194,10 @@ await ask(b,403,'Deep study',true);
 assert.equal(await adult.manageCustomerFamilySeat({action:'family_accept',invitationId:seat},member.id),true);
 assert.equal((await shared()).plan,'free');
 assert.equal((await own()).seats[0].state,'accepted');
+await createContent(b,true);
+await visibleContent(o,2);
+await createContent(reviewerDevice,false);
+await visibleContent(reviewerDevice,0);
 await ask(b,200,'',true);
 assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_revoke',invitationId:seat},owner.id),true);
 await ask(b,403,'estudio profundo',true,'Spanish');
@@ -184,6 +207,8 @@ assert.notEqual(nextSeat,seat);
 assert.equal(await adult.manageCustomerFamilySeat({action:'family_accept',invitationId:nextSeat},member.id),true);
 assert.equal(await adult.updateFamilyReview(member.id,m2,'withdraw'),true);
 assert.equal((await shared()).review.state,'withdrawn');
+await createContent(b,false);
+await visibleContent(b,2);
 assert.equal((await own()).seats.length,0);
 assert.equal(await adult.updateFamilyReview(member.id,m2,'request'),false);
 assert.equal(await invite(),false);
@@ -212,7 +237,10 @@ function totp(secret) {
 }
 sql(`insert into private.app_admins(profile_id,role) values ('${member.id}','APP_OWNER')`);
 await ask(b,403,'Deep study',true);
+await createContent(b,false);
 await verifyFactor(b);
+await createContent(b,true);
+await createContent(b,false,crypto.randomUUID());
 async function verifyFactor(device){
 const factor=ok(await device.c.auth.mfa.enroll({factorType:'totp',friendlyName:'local test'}),'MFA enrollment');
 const wait=30000-Date.now()%30000;
@@ -223,6 +251,9 @@ await ask(b,200,'',true);
 sql(`update private.app_admins set active=false where profile_id='${member.id}'`);
 await ask(b,403,'Deep study',true);
 assert.equal(used(member.id),4);
+await createContent(b,false);
+await visibleContent(b,3);
+console.log('PASS new profiles and walks require payment, sharing or current owner MFA, with existing household records preserved');
 console.log('PASS owner access requires real second factor and stops on role removal');
 for(const table of ['ai_usage_log','audit_trail']){
  assert.equal(Number(sql('select count(*) from public.'+table)),accepted);

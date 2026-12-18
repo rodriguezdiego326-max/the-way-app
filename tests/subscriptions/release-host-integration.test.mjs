@@ -184,6 +184,23 @@ test('new family content gates preserve legacy and existing data access without 
  await asUser(recipient,sid,'delete from public.family_members where id=$1',[id(91)]);
  assert.equal((await asUser(recipient,sid,'select * from public.family_members')).length,0);
 });
+test('Family creation requires MFA for the owner exception only, with continued household and session checks',async()=>{
+ const sid=id(90);
+ await db.query("insert into private.app_admins(profile_id,role) values($1,'APP_OWNER')",[recipient]);
+ try{
+  for(const table of ['family_members','family_walks']){
+   const create='insert into public.'+table+' values($1,$2)';
+   const deny=(session,household,aal)=>assert.rejects(asUser(recipient,session,create,[id(94),household],aal),/row-level security/);
+   await deny(sid,family,'aal1');
+   await deny(sid,family,null);
+   await deny(sid,id(93),'aal2');
+   await deny(id(93),family,'aal2');
+   await asUser(recipient,sid,create,[id(94),family],'aal2');
+   assert.equal((await asUser(recipient,sid,'select * from public.'+table)).length,1);
+   await asUser(recipient,sid,'delete from public.'+table+' where id=$1',[id(94)]);
+  }
+ }finally{await db.query('delete from private.app_admins where profile_id=$1',[recipient])}
+});
 test('adult eligibility request requires own active membership; independent MFA review, no self approval, withdrawal',async()=>{
  const reviewer=id(95),reviewSession=id(96),memberSession=id(90),membership=id(7);
  await db.query('insert into auth.users(id) values($1)',[reviewer]);await db.query('insert into public.profiles values($1)',[reviewer]);

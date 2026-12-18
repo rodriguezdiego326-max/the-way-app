@@ -20,7 +20,9 @@ begin
  sid:=auth.jwt()->>'session_id';
  if sid is null or sid !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then return false; end if;
  if not billing_candidate.check_active_session(actor,sid::uuid) then return false; end if;
- return coalesce(public.get_app_admin_role()='APP_OWNER',false)
+ -- Require the same second factor as Ask for the owner exception.
+ -- Ordinary paid and shared access still use their own entitlement checks.
+ return (coalesce(auth.jwt()->>'aal'='aal2',false) and coalesce(public.get_app_admin_role()='APP_OWNER',false))
  or billing_candidate.resolve_purchaser(actor)='family'
  or billing_candidate.resolve_shared_family(actor)=p_family;
 end; $$;

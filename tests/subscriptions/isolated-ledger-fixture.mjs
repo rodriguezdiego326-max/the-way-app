@@ -28,7 +28,7 @@ const candidate = '-- SOLAPATH OFFLINE CANDIDATE ONLY; NOT A TRACKED MIGRATION.\
   modules.map(f => `\n-- BEGIN MODULE ${f}.sql\n${read(f + '.sql')}\n-- END MODULE ${f}.sql\n`).join('');
 export const identity = {bootstrap: sha256(sql), candidate: sha256(candidate)};
 assert.equal(identity.bootstrap,'7204e87872adddbcc9e8b1db508f9e5dc2689ba04ff456703f215b3fffc50f3a');
-assert.equal(identity.candidate,'5687ef9f7aa1a91fafc52bfe01499a0f2755307afbb0a2d8a1714b5544ddffab');
+assert.equal(identity.candidate,'5dc3cbdd12d59c895a13a100a8a39be26f290e1319412f192241aa1998d111ce');
 
 // Historical installation packets forbid *any* user trigger. Their replay
 // must use the exact archived ledger. Never suppress current Family triggers.
