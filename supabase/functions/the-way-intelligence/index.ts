@@ -2765,7 +2765,7 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     const url = new URL(req.url);
-    if (url.pathname.endsWith("/health")) {
+    if (url.pathname.endsWith("/health") || url.pathname.endsWith("/status")) {
       // Public liveness must never initiate a billable request or claim that
       // provider connectivity was verified.
       return Response.json({ status: "ok", provider_check: "not_run" }, {

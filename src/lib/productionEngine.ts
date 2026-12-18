@@ -8,7 +8,7 @@ import { clearClosedRecovery } from '@/lib/transcriptionRecoveryJournal';
 import { clearClosedAccountCleanup } from '@/lib/transcriptionCleanupQueue';
 import { supabase } from '@/lib/supabase';
 import type {
-  FeatureFlag, BetaFeedback, AiUsageRecord, SystemVersion,
+  FeatureFlag, BetaFeedback, SystemVersion,
   AuditEntry, RateLimitBucket, FeatureFlagKey,
 } from '@/lib/productionTypes';
 
@@ -103,48 +103,7 @@ export async function updateFeedbackStatus(id: string, status: string): Promise<
 // AI USAGE TRACKING
 // ============================================================
 
-export async function getAiUsageStats(): Promise<{
-  totalRequests: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
-  totalCost: number;
-  failureRate: number;
-  avgLatency: number;
-  byModel: Array<{ model: string; count: number; cost: number }>;
-  recent: AiUsageRecord[];
-}> {
-  const { data, error } = await supabase
-    .from('ai_usage_log')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(500);
-  if (error) { console.error('[productionEngine] getAiUsageStats', error); return { totalRequests: 0, totalInputTokens: 0, totalOutputTokens: 0, totalCost: 0, failureRate: 0, avgLatency: 0, byModel: [], recent: [] }; }
-  const records = (data || []) as AiUsageRecord[];
-  const totalRequests = records.length;
-  const failures = records.filter(r => !r.success).length;
-  const totalInputTokens = records.reduce((sum, r) => sum + (r.input_tokens || 0), 0);
-  const totalOutputTokens = records.reduce((sum, r) => sum + (r.output_tokens || 0), 0);
-  const totalCost = records.reduce((sum, r) => sum + (r.estimated_cost || 0), 0);
-  const avgLatency = totalRequests > 0 ? records.reduce((sum, r) => sum + (r.latency_ms || 0), 0) / totalRequests : 0;
-  const modelMap = new Map<string, { count: number; cost: number }>();
-  for (const r of records) {
-    const key = r.model || 'unknown';
-    const existing = modelMap.get(key) || { count: 0, cost: 0 };
-    existing.count += 1;
-    existing.cost += r.estimated_cost || 0;
-    modelMap.set(key, existing);
-  }
-  return {
-    totalRequests,
-    totalInputTokens,
-    totalOutputTokens,
-    totalCost,
-    failureRate: totalRequests > 0 ? failures / totalRequests : 0,
-    avgLatency,
-    byModel: Array.from(modelMap.entries()).map(([model, v]) => ({ model, ...v })),
-    recent: records.slice(0, 20),
-  };
-}
+export { getAiUsageStats } from './serviceDiagnostics';
 
 // ============================================================
 // SYSTEM HEALTH

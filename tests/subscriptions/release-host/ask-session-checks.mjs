@@ -258,8 +258,11 @@ async function exerciseProvider(user){
   setTimeout:fn=>{timers.add(fn);return fn},clearTimeout:fn=>timers.delete(fn),
   console:{error:record,warn:record,log:record}};
  runInNewContext(bundle.outputFiles[0].text,context);
- const health=await handler(new Request(env.SUPABASE_URL+'/health'));
- assert.deepEqual(await health.json(),{status:'ok',provider_check:'not_run'});
+ for(const route of ['/health','/status']){
+  const health=await handler(new Request(env.SUPABASE_URL+route));
+  assert.equal(health.headers.get('Cache-Control'),'no-store');
+  assert.deepEqual(await health.json(),{status:'ok',provider_check:'not_run'});
+ }
  assert.equal(calls,0);
  const send=async(question="What is hope?")=>{
   telemetry.length=0;calls=0;
