@@ -8,12 +8,18 @@ December 15 authenticated readback: Paid Apps Agreement, bank account and U.S. t
 All prices must be read from StoreKit / App Store Connect per storefront, not hardcoded. The four product IDs are existing development references; review final availability before submission.
 | Product ID | English display name | Spanish display name | English description | Spanish description |
 |---|---|---|---|---|
-| com.rfgforge.solapath.plus.monthly | Personal Plus Monthly | Personal Plus mensual | Personalized discipleship and advanced study tools. | Discipulado personalizado y herramientas avanzadas de estudio. |
-| com.rfgforge.solapath.plus.annual | Personal Plus Yearly | Personal Plus anual | Personalized discipleship and advanced study tools. | Discipulado personalizado y herramientas avanzadas de estudio. |
-| com.rfgforge.solapath.family.monthly | Family Monthly | Familia mensual | Personal Plus and shared family discipleship. | Personal Plus y discipulado familiar compartido. |
-| com.rfgforge.solapath.family.annual | Family Yearly | Familia anual | Personal Plus and shared family discipleship. | Personal Plus y discipulado familiar compartido. |
+| com.rfgforge.solapath.plus.monthly | Personal Plus Monthly | Personal Plus mensual | Personalized discipleship and Bible study | Discipulado y estudio bíblico a tu medida |
+| com.rfgforge.solapath.plus.annual | Personal Plus Yearly | Personal Plus anual | Personalized discipleship and Bible study | Discipulado y estudio bíblico a tu medida |
+| com.rfgforge.solapath.family.monthly | Family Monthly | Familia mensual | Personal Plus and shared family discipleship. | Personal Plus y discipulado en familia |
+| com.rfgforge.solapath.family.annual | Family Yearly | Familia anual | Personal Plus and shared family discipleship. | Personal Plus y discipulado en familia |
 
 The second adult allocation must be verified end to end before advertising it. Do not promise unlimited AI usage, unlicensed translations, or live translation as a membership benefit. Disclose actual caps before purchase. Trial duration, eligibility, post-trial price, billing interval and auto-renewal terms must match StoreKit's verified offer for that customer; do not imply every product includes a trial.
+## December 18 preparation check
+
+- The offline test checks all four regular product IDs, both billing periods and both languages against [Apple’s product field limits](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information/). It allows 2–30 characters per name and up to 45 per description. This table is a draft. Verify the actual localized fields in App Store Connect before review.
+- Capture four review screenshots from a functioning customer candidate. Select Monthly for the two monthly IDs and Yearly for the two annual IDs. Show the matching plan, price, renewal interval, and only an eligible offer. Exclude diagnostics, real account details, and paused checkout screens. Compare both languages against the Apple sheet before release.
+- [Privacy](https://solapath.app/privacy), [Terms](https://solapath.app/terms), [Support](https://solapath.app/support) and [data deletion](https://solapath.app/delete-data) opened in a desktop browser. The visible pages lacked subscription-specific guidance. Review transaction data use and retention, renewal and cancellation, restore steps and the distinction between deleting an account and canceling Apple billing before launch. Verify in-app links on the signed build. No website edits or submission.
+
 ## Draft release notes (after validation)
 English: Optional memberships bring together personalized discipleship, advanced study, and family discipleship tools. Review your plan and manage purchases in Membership. Bible reading, personal prayer and access to your existing data remain available.
 Spanish: Las membresías opcionales reúnen herramientas de discipulado personalizado, estudio avanzado y discipulado familiar. Consulta tu plan y administra tus compras en Membresía. La lectura bíblica, la oración personal y el acceso a tus datos existentes siguen disponibles.

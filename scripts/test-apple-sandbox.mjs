@@ -56,14 +56,14 @@ test('real Apple verifier rejects a forged or unsigned transaction', async () =>
   ]) await assert.rejects(() => verifier.verifyAndDecodeTransaction(token));
 });
 
-async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored', internalEnabled = false, ack = {}, switchDuring = '', restoreProofs } = {}) {
+async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = 'ios', status = 'purchased', verificationError = false, sandboxError = false, environment = 'Sandbox', persistenceOutcome = 'stored', internalEnabled = false, ack = {}, switchDuring = '', restoreProofs, catalog, authErrorAt } = {}) {
   const counts = { purchase: 0, finish: 0, verify: 0, products: 0, sandbox: 0, transactions: 0, restore: 0 };
   const purchaseArgs = [], finishArgs = [];
   let account = owner;
   const switchIf = phase => { if (switchDuring === phase) account = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeef'; };
   const proof = { transactionId: sample.transactionId, productId: sample.productId, signedTransaction: 'fixture.tx.signature' };
   const native = {
-    products: async () => { counts.products++; return { products: [{ id: sample.productId, price: '$5.99' }] }; },
+    products: async () => { counts.products++; switchIf('products'); return { products: catalog ?? [{ id: sample.productId, price: '$5.99' }] }; },
     checkSandbox: async () => { counts.sandbox++; if (sandboxError) throw { code: 'apple_sandbox_refresh_unknown:StoreKit.StoreKitError:1' }; return { environment }; },
     internalCheckoutStatus: async () => ({enabled:internalEnabled}),
     transactions: async () => { counts.transactions++; return { proofs: [] }; },
@@ -72,7 +72,7 @@ async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = '
     finish: async args => { finishArgs.push(args); counts.finish++; },
   };
   const supabase = {
-    auth: { getSession: async () => ({ data: { session: signedIn ? { user: { id: account } } : null } }) },
+    auth: { getSession: async () => ({ error: counts.products === authErrorAt, data: { session: signedIn ? { user: { id: account } } : null } }) },
     functions: { invoke: async () => { counts.verify++; switchIf('verify'); return verificationError ? { error: new Error('rejected') } : { data: { ...describeVerifiedSample(sample, owner, now), ...ack, persistence: persistenceOutcome === null ? undefined : { outcome: persistenceOutcome } } }; } },
   };
   const key = `__appleTest${Math.random().toString(36).slice(2)}`;
@@ -340,4 +340,47 @@ test('native finish is scoped to the same account, product and StoreKit identifi
   assert.ok(read.includes('return ["proofs": proofs]') && read.includes('return ["transactions": transactions]'));
   const finish = swift.slice(swift.indexOf('@objc func finish'),swift.indexOf('@objc func manage'));
   assert.match(finish,/tx\.id == id,[^]*tx\.environment == \.sandbox,[^]*tx\.appAccountToken == token, tx\.productID == product[^]*await tx\.finish/);
+});
+
+test('duration and eligibility alone cannot establish a free trial',async()=>{
+  const {module}=await clientHarness();
+  const trial={eligibleForIntro:true,trialValue:7,trialUnit:'day',trialPeriodCount:1,introOfferPresent:true,introOfferIsFreeTrial:true};
+  for(const key of ['introOfferPresent','introOfferIsFreeTrial','eligibleForIntro']){
+    for(const value of [undefined,null,0,1,'true',false]){
+      assert.equal(module.appleTrialStatus({...trial,[key]:value}).trialAvailable,false,key);
+    }
+  }
+});
+test('membership catalog rejects ambiguous IDs and unusable prices without losing valid localized prices',async()=>{
+  const key='com.rfgforge.solapath.';
+  const valid=[{id:key+'family.annual',price:'49,99 €'},{id:key+'plus.annual',price:'‏٥٠٫٩٩ ر.س.'}];
+  const plus={id:key+'plus.monthly',price:'$5.99'};
+  for(const price of [null,0,undefined,'','  ','N/A','\n$4.99']){
+    const catalog=[null,...valid,plus,{...plus,price:'$7.99'},{id:key+'family.monthly',price},{id:key+'staging.family.monthly',price:'$8.99'}];
+    const {module,counts}=await clientHarness({catalog});
+    assert.deepEqual(await module.loadMembershipProducts(),valid);
+    assert.equal(counts.purchase,0);
+  }
+});
+test('membership prices are discarded across a session switch or auth error',async()=>{
+  for(const options of [{switchDuring:'products'},{authErrorAt:0},{authErrorAt:1}]){
+    const {module,counts}=await clientHarness(options);
+    await assert.rejects(module.loadMembershipProducts(),/account_changed|sign_in_required/);
+    assert.equal(counts.products,options.authErrorAt===0?0:1);
+  }
+});
+test('submission draft covers four regular SKUs with short localized names, intervals and descriptions',()=>{
+  const draft=fs.readFileSync(new URL('../tests/subscriptions/APP-STORE-SUBMISSION-DRAFT.md',import.meta.url),'utf8');
+  const rows=draft.split('\n').filter(line=>line.startsWith('| com.')).map(line=>line.split('|').slice(1,-1).map(s=>s.trim()));
+  const ids=['plus','family'].flatMap(plan=>['annual','monthly'].map(interval=>'com.rfgforge.solapath.'+plan+'.'+interval));
+  assert.deepEqual(rows.map(row=>row[0]).sort(),ids.sort());
+  for(const row of rows){
+    assert.equal(row.length,5);
+    const [id,en,es,...descriptions]=row;
+    const monthly=id.endsWith('.monthly');
+    assert.match(en,monthly?/ Monthly$/:/ Yearly$/);
+    assert.match(es,monthly?/ mensual$/:/ anual$/);
+    for(const name of [en,es])assert.ok(name.length>=2 && name.length<=30,name);
+    for(const description of descriptions)assert.ok(description.length>0 && description.length<=45,description);
+  }
 });

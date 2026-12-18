@@ -10,7 +10,10 @@ export function appleTrialStatus(product: AppleProduct) {
   const countValid = product.trialPeriodCount === undefined || product.trialPeriodCount === 1;
   const durationKnown = unitKnown && valueKnown && countValid;
   const duration = durationKnown && ((product.trialUnit === 'week' && product.trialValue === 1) || (product.trialUnit === 'day' && product.trialValue === 7));
-  const offer = product.introOfferPresent === false ? 'missing' : product.introOfferIsFreeTrial === false ? 'not_free' : duration ? 'seven_day' : product.introOfferIsFreeTrial === true && durationKnown ? 'different_duration' : 'unknown';
+  const offer = product.introOfferPresent === false ? 'missing'
+    : product.introOfferIsFreeTrial === false ? 'not_free'
+    : product.introOfferPresent !== true || product.introOfferIsFreeTrial !== true || !durationKnown ? 'unknown'
+    : duration ? 'seven_day' : 'different_duration';
   const eligibility = product.eligibleForIntro === true ? 'eligible' : product.eligibleForIntro === false ? 'ineligible' : 'unknown';
   return { offer, eligibility, trialAvailable: offer === 'seven_day' && eligibility === 'eligible' };
 }
@@ -44,10 +47,16 @@ export async function loadAppleProducts() {
 // Read-only customer catalog. Purchase/restore test functions remain owner-only.
 export async function loadMembershipProducts() {
   if (Capacitor.getPlatform() !== 'ios') throw new Error('ios_required');
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error('sign_in_required');
-  const result = await native.products();
-  return result.products.filter(product => /^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/.test(product.id));
+  const before = await supabase.auth.getSession();
+  const account = before.data.session?.user.id;
+  if (before.error || !account) throw new Error('sign_in_required');
+  const { products } = await native.products();
+  const after = await supabase.auth.getSession();
+  if (after.error || after.data.session?.user.id !== account) throw new Error('account_changed');
+  // A conflicting duplicate cannot establish which price or offer belongs to the selection.
+  const rows = products.filter(p => typeof p?.id === 'string' && sandboxProduct.test(p.id));
+  return rows.filter(p => rows.filter(row => row.id === p.id).length === 1
+    && typeof p.price === 'string' && /\p{Nd}/u.test(p.price) && !/\p{Cc}/u.test(p.price));
 }
 export async function verifyAppleTestEnvironment() {
   await requireOwner();

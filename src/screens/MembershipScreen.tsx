@@ -352,13 +352,19 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       </section>
       {(['plus', 'family'] as const).map(plan => {
         const product = products.find(p => p.id === `com.rfgforge.solapath.${plan}.${annual ? 'annual' : 'monthly'}`);
-        const trial = product ? appleTrialStatus(product).trialAvailable : false;
-        const benefits = plan === 'plus' ? [text('Personalized discipleship and Ask SOLAPATH', 'Discipulado personalizado y Pregunta a SOLAPATH'), text('Advanced study and REACH', 'Estudio avanzado y ALCANCE')] : [text('Personal Plus for two adults', 'Personal Plus para dos adultos'), text('Shared family discipleship and catechism', 'Discipulado familiar compartido y catecismo'), text('Parent-guided child profiles', 'Perfiles infantiles guiados por los padres')];
+        const trial = canPurchase && product?.trialPeriodCount === 1 && appleTrialStatus(product).trialAvailable;
+        const offerText = trial && product
+          ? text(`7 days free, then ${product.price} per ${annual ? 'year' : 'month'} unless you cancel.`,
+            `7 días gratis. Después, ${product.price} al ${annual ? 'año' : 'mes'} salvo que canceles.`)
+          : canPurchase
+            ? text('Check the price and renewal terms with Apple before confirming.', 'Revisa el precio y las condiciones de renovación con Apple antes de confirmar.')
+            : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.');
+        const benefits = plan === 'plus' ? [text('Personalized discipleship and Ask SOLAPATH', 'Discipulado personalizado y Pregunta a SOLAPATH'), text('Advanced study and REACH', 'Estudio avanzado y ALCANCE')] : [text('Everything in Personal Plus', 'Todo lo que incluye Personal Plus'), text('Shared family discipleship and catechism', 'Discipulado familiar compartido y catecismo'), text('Parent-guided child profiles', 'Perfiles infantiles guiados por los padres')];
         return <section key={plan} className="premium-card p-5 space-y-3">
           <h3 className="font-serif text-2xl text-ivory-100">{plan === 'plus' ? 'Personal Plus' : text('Family', 'Familia')}</h3>
           <p className="text-ivory-100 font-medium">{product ? `${product.price} ${annual ? text('per year, billed annually', 'al año, con cobro anual') : text('per month', 'al mes')}` : loading ? text('Loading price…', 'Cargando precio…') : text('Price unavailable', 'Precio no disponible')}</p>
           <ul className="space-y-2 text-sm text-ivory-300">{benefits.map(benefit => <li key={benefit} className="flex gap-2"><Check size={16} className="shrink-0 text-gold-300 mt-0.5" />{benefit}</li>)}</ul>
-          <p className="text-sm text-ivory-300">{checkoutHint ?? (trial ? text('Apple currently reports eligibility for a seven-day free trial. Eligibility will be checked again when subscriptions become available.', 'Apple indica actualmente que puedes recibir una prueba gratuita de siete días. Se comprobará de nuevo cuando estén disponibles las suscripciones.') : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.'))}</p>
+          <p className="text-sm text-ivory-300">{checkoutHint ?? offerText}</p>
           <button type="button" disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product.id); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutLabel()}</button>
         </section>;
       })}

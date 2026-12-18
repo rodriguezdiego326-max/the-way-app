@@ -14,7 +14,7 @@ const fixture=globalThis.__membership={language:'en',error:false,access:{owner:f
 const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
- '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
+ '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(p){return {trialAvailable:p.eligibleForIntro}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:p==='family'&&!!globalThis.__membership.trial,trialPeriodCount:globalThis.__membership.periods})));}`,
  '@/lib/customerAppleSubscriptions':`export function onCustomerBillingRefresh(cb){const f=globalThis.__membership;f.update=cb;return ()=>{delete f.update}}
   export async function loadCustomerBillingStatus(){
    const f=globalThis.__membership;
@@ -298,6 +298,30 @@ for(const es of [false,true]){
   finally{await act(async()=>root.unmount());for(const key of Object.keys(fixture))delete fixture[key];Object.assign(fixture,saved)}
  };
  const click=async b=>act(async()=>{b.click()});
+ test(language+' Family trial follows the selected StoreKit price and interval only for eligible checkout',()=>screen(async()=>{
+  const offer=es?'7 días gratis':'7 days free';
+  assert.ok(!host.textContent.includes(offer));
+  assert.doesNotMatch(host.textContent,/two adults|dos adultos/i);
+  fixture.trial=true;
+  await click(button(refresh));
+  assert.ok(!host.textContent.includes(offer));
+  fixture.periods=1;
+  await click(button(refresh));
+  const cards=buyButtons().map(b=>b.closest('section'));
+  assert.ok(!cards[0].textContent.includes(offer));
+  assert.ok(cards[1].textContent.includes(es?'7 días gratis. Después, $5.99 al mes':'7 days free, then $5.99 per month'));
+  await click(button(es?'Anual':'Yearly'));
+  assert.ok(cards[1].textContent.includes(es?'7 días gratis. Después, $49.99 al año':'7 days free, then $49.99 per year'));
+  assert.ok(!host.textContent.includes('$5.99'));
+  fixture.billing={...fixture.billing,checkoutEnabled:false};
+  await click(button(refresh));
+  assert.ok(!host.textContent.includes(offer));
+  await locked();
+  fixture.billing={enabled:false};
+  await click(button(refresh));
+  assert.ok(!host.textContent.includes(offer));
+  assert.deepEqual(fixture.purchases,[]);
+ }));
  for(const outcome of ['pending','error','verified']){
   test(language+' '+outcome+' cannot start another checkout or claim Family while Plus is active',()=>screen(async()=>{
    fixture.outcome=outcome;
