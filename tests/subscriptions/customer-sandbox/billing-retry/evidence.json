@@ -55,7 +55,7 @@
       "no_failure": "waiting_or_inconclusive",
       "notice_only": "waiting_or_inconclusive"
     },
-    "method": "Classifier, policy and SQL scenarios ran first as isolated V8 and read-only PostgreSQL checks. After the workspace recovered, the Node test suite ran against the actual TypeScript policies and PGlite. Test verification uses simulated inputs. No signed live billing retry or device recovery has been observed.",
+    "method": "Classifier, policy and SQL scenarios ran first as isolated V8 and read-only PostgreSQL checks. After the workspace recovered, the Node test suite ran against the actual TypeScript policies and PGlite. Test verification uses simulated inputs. The live retry and recovery observations below supersede the original preflight.",
     "node": {
       "version": "24.24.0",
       "networkGuard": true,
@@ -67,6 +67,47 @@
     }
   },
   "appleGraceSetting": "Last recorded as disabled. Current App Store Connect configuration unverified. No Apple settings changed.",
-  "liveRetry": "Awaiting a separate owner-authorized checkout and iPhone.",
-  "liveGrace": "Unverified. Grace access requires an independently verified deadline. This build only tests retry without grace."
+  "liveRetry": {
+    "test": "Regular Build 362, December 18, 2026. Staging V2, Sandbox only.",
+    "retry": "PASS. Signed failure without grace and observed Free. Owner restored the tester switch to ON.",
+    "recovery": "OPEN. Signed DID_RENEW / BILLING_RECOVERY for a different transaction in the same series received 10:03:12.159183 UTC. Free after reopen and fresh launch. Manual Verify found no eligible Sandbox transactions.",
+    "afterVerify": {
+      "checked_at": "2026-12-18 10:18:33.807561+00",
+      "plan": "free",
+      "paused": true,
+      "isolated": true,
+      "receipts": 14,
+      "new_periods": 1,
+      "unexpired": 0,
+      "purchased_at": "2026-12-18 09:30:44+00",
+      "expires_at": "2026-12-18 10:00:44+00",
+      "displayed_end": null,
+      "clean_start": true,
+      "failures": 1,
+      "failure_phase": "retry",
+      "failure_at": "2026-12-18 10:00:45.716388+00",
+      "recovery_notices": 1,
+      "recovered_periods": 0,
+      "recovered_end": null,
+      "observation": "waiting_or_inconclusive"
+    },
+    "customerPostsAfterRecoveryThroughVerifyUTC": [
+      {
+        "bytes": "19",
+        "code": "200",
+        "first_seen": "2026-12-18T10:03:47.243000",
+        "last_seen": "2026-12-18T10:16:25.230000",
+        "requests": 29
+      }
+    ],
+    "interpretation": "All observed payload lengths match status requests. No new signed receipt reached the customer endpoint in this window. The reason the device returned no eligible proof remains unknown. This is a historical pre-fix observation."
+  },
+  "liveGrace": "Unverified. Grace access requires an independently verified deadline. This build only tests retry without grace.",
+  "recoveryCandidate": {
+    "suite": 345,
+    "failed": 0,
+    "skipped": 0,
+    "newProofTests": 37,
+    "scope": "In-memory PostgreSQL, real classifier and HTTP routing with synthetic Apple verifier, browser fixtures for English and Spanish. Both staged edge entry points bundled with npm externals. No live Deno or TestFlight pass inferred."
+  }
 }

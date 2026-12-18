@@ -23,21 +23,31 @@ const fx=globalThis.__expiryFixture={
   schedule(fn,delay){timers.set(fn,delay);return fn},
   cancel(fn){timers.delete(fn)},
   native:{
-    async addListener(){return {remove(){}}},
+    async addListener(name,notify){
+      if(name==='transactionsChanged')fx.changed=notify;
+      return {remove(){if(fx.changed===notify)delete fx.changed}};
+    },
     async customerFamilyStatus(){return {enabled:true}},
     async products(){return {products:[{id:'com.rfgforge.solapath.family.monthly',price:'$9.99'}]}},
     async transactions(options){
       fx.lookups++;
-      return {proofs:options.refundOnly?[fx.proof]:[]};
+      return {proofs:options.refundOnly?[fx.proof]:(fx.renewals??[])};
     },
     async customerFamilyRefund(){fx.submissions++;return {status:fx.result}},
-    async finish(){fx.forbidden++},
+    async finish(input){
+      if(fx.finished)fx.finished.push(input);
+      else fx.forbidden++;
+    },
     async purchase(){fx.forbidden++},
     async restore(){fx.forbidden++}
   },
   async transport(url,init){
-    const {action}=JSON.parse(init.body);
+    const {action,signedTransaction}=JSON.parse(init.body);
     fx.calls.push(action);
+    if(action==='claim' && fx.renewals){
+      if(signedTransaction!==fx.proof.signedTransaction || fx.rejectProof)return new Response(null,{status:409});
+      if(fx.acceptProof)fx.plan='family';
+    }
     if(fx.plan==='offline')throw Error('synthetic timeout');
     const response=Response.json({environment:'Sandbox',bundleId:'com.rfgforge.solapath',
       ...(action==='claim'?{...fx.proof,status:'already_recorded'}:{status:'available'}),sandboxPlan:fx.plan,checkoutEnabled:false,grantsAccess:false,
@@ -176,6 +186,83 @@ for(const es of [false,true])for(const outcome of ['free','cancelled','offline',
       delete document.visibilityState;
       await act(async()=>root.unmount());
       assert.equal(fx.submissions,1);assert.equal(fx.forbidden,0);assert.equal(timers.size,0);
+    }
+  });
+}
+
+// A retry can leave no expiry timer running. Verify that a native update or
+// foreground transition recovers the plan without any manual membership action.
+for(const es of [false,true])for(const event of ['native','foreground','rejected','stale','hidden','delayed','server']){
+  test((es?'ES':'EN')+' automatic recovery after failed renewal via '+event,async()=>{
+    const time=Date.parse('2026-12-19T08:00:00Z');
+    const proof={transactionId:'987',productId:'com.rfgforge.solapath.family.monthly',signedTransaction:'new.signed.proof'};
+    Object.assign(fx,{time,end:time+1800000,plan:'family',calls:[],lookups:0,submissions:0,forbidden:0,
+      proof,finished:[],renewals:[],rejectProof:event==='rejected',acceptProof:event!=='stale'});
+    const host=document.getElementById('root'),root=createRoot(host);
+    const expectPlan=family=>{
+      const label=family?(es?'Familia':'Family'):(es?'Gratis':'Free');
+      assert.equal(host.querySelector('h2').textContent,(es?'Plan de prueba · ':'Test plan · ')+label);
+      assert.equal([...host.querySelectorAll('button')].find(b=>b.textContent.includes('$9.99')).disabled,true);
+      assert.equal(timers.size,family?1:0);
+    };
+    try{
+      await act(async()=>root.render(createElement(Screen,{es,onBack(){}})));
+      expectPlan(true);
+      const [expire]=timers.keys();
+      timers.delete(expire);
+      fx.time=fx.end+100;
+      fx.plan='free';
+      await act(async()=>expire());
+      expectPlan(false);
+      fx.calls=[];
+      fx.time+=60000;
+      fx.end=fx.time+1800000;
+      if(event==='delayed'){
+        // A recovery notice can precede local StoreKit availability. A status
+        // read alone must not grant Family or start a second checkout.
+        await act(async()=>document.dispatchEvent(new window.Event('visibilitychange')));
+        expectPlan(false);
+        assert.deepEqual(fx.calls,['status','status']);
+        assert.deepEqual(fx.finished,[]);
+        fx.calls=[];
+      }
+      if(event==='server'){
+        // Status now reflects an independently verified recovery. This device
+        // still has no eligible proofs. It may neither buy nor finish anything.
+        fx.plan='family';
+        await act(async()=>document.dispatchEvent(new window.Event('visibilitychange')));
+        expectPlan(true);
+        assert.deepEqual(fx.calls,['status','status']);
+        assert.deepEqual(fx.finished,[]);
+        assert.equal(fx.forbidden,0);
+        assert.equal(fx.submissions,0);
+        return;
+      }
+      fx.renewals=[{...proof,transactionId:'986',signedTransaction:'old.signed.proof'},proof,proof];
+      assert.equal(typeof fx.changed,'function');
+      if(event==='hidden'){
+        Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+        await act(async()=>fx.changed());
+        assert.deepEqual(fx.calls,[]);
+        expectPlan(false);
+        delete document.visibilityState;
+      }
+      await act(async()=>{
+        if(event==='foreground'||event==='hidden')document.dispatchEvent(new window.Event('visibilitychange'));
+        else fx.changed();
+      });
+      expectPlan(!fx.rejectProof && fx.acceptProof);
+      assert.deepEqual(fx.calls,['status','claim','claim','status']);
+      assert.deepEqual(fx.finished,fx.rejectProof?[]:[{accountToken:owner,transactionId:proof.transactionId,productId:proof.productId}]);
+      assert.equal(fx.forbidden,0);
+      assert.equal(fx.submissions,0);
+    }finally{
+      delete document.visibilityState;
+      await act(async()=>root.unmount());
+      assert.equal(timers.size,0);
+      assert.equal(fx.changed,undefined);
+      delete fx.renewals;
+      delete fx.finished;
     }
   });
 }
