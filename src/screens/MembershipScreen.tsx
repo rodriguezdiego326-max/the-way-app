@@ -5,7 +5,7 @@ import { Browser } from '@capacitor/browser';
 import { useLanguage } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { appleDiagnostic, loadMembershipProducts, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
-import { dismissCheckoutReview, loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerMembership, type CustomerBillingStatus } from '@/lib/customerAppleSubscriptions';
+import { onCustomerBillingRefresh, dismissCheckoutReview, loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerMembership, type CustomerBillingStatus } from '@/lib/customerAppleSubscriptions';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import { loadStagingSandboxPlan, stagingMembershipRecheckDelay, startStagingFamilyExpiryTest, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
 
@@ -64,6 +64,10 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       ? text('Receipt verified. Check Apple subscriptions for a scheduled plan change. Do not buy again.', 'Recibo verificado. Consulta las suscripciones de Apple para ver si hay un cambio de plan programado. No vuelvas a comprar.')
       : review ? text('We could not confirm your purchase. Check receipts before restoring. Do not buy again.', 'No pudimos confirmar tu compra. Verifica los recibos antes de restaurar. No vuelvas a comprar.') : '';
   const ios = Capacitor.getPlatform() === 'ios';
+  useEffect(() => {
+    if (!ios || stagingFamilyCheckoutEnabled) return;
+    return onCustomerBillingRefresh(() => setAttempt(n => n + 1));
+  }, [ios]);
   const stagingRenewalPending = checkingStagingSubscription || Boolean(stagingPlan?.renewalCheckUntil);
   const stagingRefundPending = Boolean(stagingPlan?.familyAccess) && Date.now() < stagingRefundCheckUntil;
   useEffect(() => {

@@ -22,6 +22,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stagingRefund", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionCheckoutStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionPurchase", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "productionUnfinished", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionTransactions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionRestore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "productionFinish", returnType: CAPPluginReturnPromise)
@@ -478,21 +479,34 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private func productionSamples(_ token: UUID) async throws -> [[String: String]] {
+    private func productionSamples(_ token: UUID, unfinishedOnly: Bool = false) async throws -> [[String: String]] {
         try await productionAppVerified()
         guard #available(iOS 16.0, *) else { throw Failure("ios_16_required") }
-        var rows: [UInt64: [String: String]] = [:]
-        for await result in Transaction.currentEntitlements {
-            if case .verified(let tx) = result, tx.environment == .production, tx.appAccountToken == token, productIDs.contains(tx.productID) {
-                rows[tx.id] = ["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation]
+        // Keep both sources intact. The client checks for conflicting
+        // signatures before sending or finishing any copy of a transaction.
+        var rows: [[String: String]] = []
+        if !unfinishedOnly {
+            for await result in Transaction.currentEntitlements {
+                if case .verified(let tx) = result, tx.environment == .production, tx.appAccountToken == token, productIDs.contains(tx.productID) {
+                    rows.append(["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation])
+                }
             }
         }
         for await result in Transaction.unfinished {
             if case .verified(let tx) = result, tx.environment == .production, tx.appAccountToken == token, productIDs.contains(tx.productID) {
-                rows[tx.id] = ["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation]
+                rows.append(["transactionId": String(tx.id), "signedTransaction": result.jwsRepresentation])
             }
         }
-        return Array(rows.values)
+        return rows
+    }
+
+    // Passive recovery never requests a sync or scans paid history.
+    @objc func productionUnfinished(_ call: CAPPluginCall) {
+        guard let raw = call.getString("accountToken"), let token = UUID(uuidString: raw) else { call.reject("invalid_account"); return }
+        Task { @MainActor in
+            do { call.resolve(["transactions": try await productionSamples(token, unfinishedOnly: true)]) }
+            catch { reject(call, error, stage: "production_unfinished") }
+        }
     }
 
     @objc func productionTransactions(_ call: CAPPluginCall) {

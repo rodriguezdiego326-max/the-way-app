@@ -15,7 +15,8 @@ const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
  '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
- '@/lib/customerAppleSubscriptions':`export async function loadCustomerBillingStatus(){
+ '@/lib/customerAppleSubscriptions':`export function onCustomerBillingRefresh(cb){const f=globalThis.__membership;f.update=cb;return ()=>{delete f.update}}
+  export async function loadCustomerBillingStatus(){
    const f=globalThis.__membership;
    if(!f.billing.enabled)return f.billing;
    const r=f.savedReview;
@@ -395,4 +396,18 @@ for(const es of [false,true]){
   assert.match(host.textContent,es?/No pudimos leer el recordatorio/:/couldn’t read your purchase reminder/);
   assert.match(host.textContent,/Personal Plus/);assert.equal(button(show),undefined);
  }));
+ test(language+' a recovery signal reloads the server plan and ignores event content',async()=>{
+  await screen(async()=>{
+   fixture.savedReview=pending;await click(button(refresh));await locked();
+   await act(async()=>fixture.update({plan:'family'}));
+   assert.match(host.textContent,es?/Plan de pago verificado: Personal Plus/:/Verified paid plan: Personal Plus/);
+   await locked();
+   fixture.billing={...fixture.billing,plan:'family',checkoutEnabled:false};
+   await act(async()=>fixture.update());
+   assert.match(host.textContent,es?/Plan de pago verificado: Familia/:/Verified paid plan: Family/);
+   assert.equal(fixture.savedReview,undefined);await locked();
+   assert.equal(fixture.purchases.length+fixture.restores+fixture.checks,0);
+  });
+  assert.equal(fixture.update,undefined);
+ });
 }

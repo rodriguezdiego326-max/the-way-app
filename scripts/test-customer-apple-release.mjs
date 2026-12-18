@@ -14,8 +14,10 @@ async function harness(patch={}){
   write:async (k,v)=>{if(f.writeError)throw Error('full');if(!f.dropWrites)f.storage.set(k,v);if(f.switchOnSave)f.account=f.switchOnSave},
   remove:async k=>{if(f.removeError)throw Error('locked');f.storage.delete(k)}
  };`,
- '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.onSheet)await f.onSheet();if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
- '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status'&&f.statusOverride)return f.statusOverride;if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:f.plan}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
+ '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),
+  addListener:async(name,cb)=>{if(name!=='transactionsChanged')throw Error('unexpected listener');f.notify=cb;if(f.listenWait)await f.listenWait;return {remove:async()=>{f.removed=true}}},
+  productionUnfinished:async x=>{f.calls.push(['unfinished',x]);if(f.readWait)await f.readWait;return {transactions:f.restored}},productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.onSheet)await f.onSheet();if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
+ '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status'&&f.statusOverride)return f.statusOverride;if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:f.plan}:{status:'disabled',checkoutEnabled:false}};if(f.claimWait)await f.claimWait;if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
  const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
  const module=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64')+'#'+Math.random());
@@ -336,4 +338,135 @@ test('device locking after the sheet preserves the preflight reminder and allows
  await assert.rejects(m.purchaseCustomerMembership(product),/checkout_review/);
  assert.equal(f.calls.filter(c=>c[0]==='purchase').length,1);
  assert.equal((await m.restoreCustomerMembership(false)).verified,1);
+});
+
+const row={transactionId:'8001',signedTransaction:'fixture.purchase.signature'};
+for(const sync of [false,true])test('receipt replay is deduplicated before '+(sync?'Restore':'Check receipts')+' acknowledges it',async()=>{
+ const {module:m,f}=await harness({...live,restored:[row,{...row}]});
+ assert.deepEqual(await m.restoreCustomerMembership(sync),{verified:1,unresolved:0});
+ assert.deepEqual(f.calls.map(c=>c[0]),['status',sync?'restore':'transactions','claim','finish']);
+});
+test('conflicting proofs for one transaction never finish either version',async()=>{
+ const {module:m,f}=await harness({...live,restored:[row,{...row,signedTransaction:'other.proof.signature'}]});
+ assert.deepEqual(await m.restoreCustomerMembership(false),{verified:0,unresolved:1});
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','transactions']);
+});
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const until=async predicate=>{
+ for(let i=0;i<200;i++){if(predicate())return;await pause(10)}
+ assert.fail('expected recovery step was not reached');
+};
+const count=(f,key)=>f.calls.filter(c=>c[0]===key).length;
+function deferred(){
+ let resume;const wait=new Promise(resolve=>{resume=resolve});return {wait,resume};
+}
+async function observe(t,patch={}){
+ const {module:m,f}=await harness({...live,checkoutEnabled:false,...patch});
+ const surface=new EventTarget();surface.visibilityState='visible';
+ globalThis.document=surface;
+ let refresh=0;
+ const off=m.onCustomerBillingRefresh(()=>{refresh++});
+ const stop=m.watchCustomerRecovery(account);
+ t.after(()=>{stop();off();delete globalThis.document});
+ return {m,f,stop,surface,countRefresh:()=>refresh};
+}
+test('startup recovers unfinished purchases during a checkout pause without any interactive action',async t=>{
+ const {f,countRefresh}=await observe(t,{restored:[row,row]});
+ await until(()=>countRefresh()===1);
+ assert.equal(count(f,'claim'),1);assert.equal(count(f,'finish'),1);
+ assert.deepEqual(f.calls.find(c=>c[0]==='unfinished')[1],{accountToken:account});
+ assert.deepEqual(f.calls.find(c=>c[0]==='finish')[1],{accountToken:account,transactionId:'8001'});
+ assert.equal(count(f,'purchase')+count(f,'restore')+count(f,'transactions'),0);
+});
+test('a burst of events ignores payloads, coalesces scans and never repeats a finished transaction',async t=>{
+ const {f}=await observe(t,{restored:[]});
+ await until(()=>count(f,'unfinished')===1);
+ for(let n=0;n<12;n++)f.notify({transactionId:'7777',signedTransaction:'forged.payload.signature'});
+ await until(()=>count(f,'unfinished')===2);
+ assert.equal(count(f,'claim'),0);
+ f.restored=[row];for(let n=0;n<12;n++)f.notify();
+ await until(()=>count(f,'finish')===1);
+ f.notify();await until(()=>count(f,'unfinished')===4);await pause(40);
+ assert.equal(count(f,'claim'),1);assert.equal(count(f,'finish'),1);
+});
+test('foreground retries a failed proof while a hidden app does no recovery work',async t=>{
+ const {f,surface}=await observe(t,{claim:{status:'retry'}});
+ await until(()=>count(f,'claim')===1);
+ surface.visibilityState='hidden';surface.dispatchEvent(new Event('visibilitychange'));f.notify();
+ await pause(350);assert.equal(count(f,'unfinished'),1);assert.equal(count(f,'finish'),0);
+ f.claim={status:'bound',transactionId:'8001',environment:'Production'};
+ surface.visibilityState='visible';surface.dispatchEvent(new Event('visibilitychange'));
+ await until(()=>count(f,'finish')===1);assert.equal(count(f,'claim'),2);
+});
+test('stopping the listener during verification prevents finish and stale UI updates',async t=>{
+ const gate=deferred();const {f,stop,countRefresh}=await observe(t,{claimWait:gate.wait});
+ await until(()=>count(f,'claim')===1);stop();gate.resume();await pause(50);
+ assert.equal(count(f,'finish'),0);assert.equal(countRefresh(),0);assert.equal(f.removed,true);
+});
+test('a switch during native lookup cannot bind a receipt for either account',async t=>{
+ const gate=deferred();const {f}=await observe(t,{readWait:gate.wait});
+ await until(()=>count(f,'unfinished')===1);f.account=other;gate.resume();await pause(50);
+ assert.equal(count(f,'claim')+count(f,'finish'),0);
+});
+test('late listener registration is removed and cannot restart a stopped account',async t=>{
+ const gate=deferred();const {f,stop}=await observe(t,{listenWait:gate.wait});
+ await until(()=>!!f.notify);stop();gate.resume();f.notify();await pause(350);
+ assert.equal(f.removed,true);assert.equal(count(f,'unfinished'),0);
+});
+for(const [key,patch] of [['web',{platform:'web'}],['native lock',{nativeEnabled:false}],['release lock',{serverEnabled:false}],['other login',{account:other}]]){
+ test('automatic checks honor '+key,async t=>{
+  const {f}=await observe(t,patch);await pause(350);
+  assert.ok(f.calls.every(c=>c[0]==='status'));
+ });
+}
+
+test('an update during checkout waits for the sheet and skips its completed transaction',async t=>{
+ const gate=deferred();
+ const {m,f}=await observe(t,{checkoutEnabled:true,onSheet:()=>gate.wait});
+ const payment=m.purchaseCustomerMembership(product);
+ await until(()=>!!f.notify&&count(f,'purchase')===1);
+ f.notify();await pause(300);
+ assert.equal(count(f,'unfinished'),0);gate.resume();
+ assert.equal(await payment,'verified');
+ await until(()=>count(f,'unfinished')===1);await pause(40);
+ assert.equal(count(f,'claim'),1);assert.equal(count(f,'finish'),1);
+});
+test('a late status update clears an interrupted reminder only after the requested tier is confirmed',async t=>{
+ const storage=new Map();
+ const prev=await harness({...live,storage,purchase:{status:'pending'}});
+ await prev.module.purchaseCustomerMembership(family);
+ const {m,f,countRefresh}=await observe(t,{storage});
+ await until(()=>countRefresh()===1);
+ assert.equal(count(f,'finish'),1);assert.equal(storage.size,1);
+ f.plan='family';f.notify();
+ await until(()=>countRefresh()===2);
+ assert.equal(storage.size,0);assert.equal(count(f,'finish'),1);
+ assert.deepEqual(await m.loadCustomerBillingStatus(),{enabled:true,checkoutEnabled:false,plan:'family'});
+});
+test('conflicting copies remain unresolved but an independent receipt still finishes',async t=>{
+ const {f,countRefresh}=await observe(t,{restored:[row,{...row,transactionId:'8002'},{transactionId:'8002',signedTransaction:'other.proof.signature'}]});
+ await until(()=>countRefresh()===1);
+ assert.equal(count(f,'claim'),1);assert.equal(count(f,'finish'),1);
+ assert.equal(f.calls.find(c=>c[0]==='finish')[1].transactionId,'8001');
+});
+test('a retryable outage never starts a timer loop or finishes an unacknowledged receipt',async t=>{
+ const {f,countRefresh}=await observe(t,{claimError:Error('fixture outage')});
+ await until(()=>countRefresh()===1);await pause(420);
+ assert.equal(count(f,'unfinished'),1);assert.equal(count(f,'finish'),0);
+ f.claimError=null;f.notify();await until(()=>count(f,'finish')===1);
+ assert.equal(count(f,'restore'),0);
+});
+test('startup is scoped to a signed-in regular session and the Swift passive path excludes interactive methods',async()=>{
+ const app=readFileSync('src/App.tsx','utf8');
+ await build({stdin:{contents:app,loader:'tsx'},bundle:false,write:false,format:'esm'});
+ assert.ok(app.includes('if (stagingRecovery || !signedInUserId) return;'));
+ assert.ok(app.includes('return watchCustomerRecovery(signedInUserId);'));
+ const swift=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+ assert.ok(swift.includes('CAPPluginMethod(name: "productionUnfinished"'));
+ const portion=swift.slice(swift.indexOf('private func productionSamples'),swift.indexOf('@objc func productionTransactions'));
+ assert.ok(portion.includes('productionSamples(token, unfinishedOnly: true)'));
+ assert.ok(portion.includes('if !unfinishedOnly {'));
+ assert.ok(portion.indexOf('Transaction.unfinished')>portion.indexOf('Transaction.currentEntitlements'));
+ assert.ok(!portion.includes('rows[tx.id] ='));
+ for(const forbidden of ['AppStore.sync','AppTransaction.refresh','.finish()','.purchase('])assert.ok(!portion.includes(forbidden));
 });

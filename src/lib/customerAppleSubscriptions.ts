@@ -17,6 +17,8 @@ type Result = { status: 'purchased' | 'cancelled' | 'pending'; transactionId?: s
 const native = registerPlugin<{
   productionCheckoutStatus(): Promise<{ enabled: boolean }>;
   productionPurchase(input: { productId: string; accountToken: string }): Promise<Result>;
+  addListener(event: 'transactionsChanged', notify: () => void): Promise<{ remove: () => Promise<void> }>;
+  productionUnfinished(input: { accountToken: string }): Promise<{ transactions: PurchaseProof[] }>;
   productionTransactions(input: { accountToken: string }): Promise<{ transactions: PurchaseProof[] }>;
   productionRestore(input: { accountToken: string }): Promise<{ transactions: PurchaseProof[] }>;
   productionFinish(input: { accountToken: string; transactionId: string }): Promise<void>;
@@ -25,6 +27,19 @@ const uuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{8}
 const product = /^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/;
 const proof = (x: PurchaseProof) => x && typeof x.transactionId === 'string' && /^\d{1,30}$/.test(x.transactionId) && typeof x.signedTransaction === 'string' && x.signedTransaction.length <= 65536 && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(x.signedTransaction);
 let busy = false;
+const idle = new Set<() => void>();
+const finished = new Set<(account: string, id: string) => void>();
+const refresh = new Set<() => void>();
+function releaseBilling() {
+  busy = false;
+  const waiting = Array.from(idle);
+  idle.clear();
+  for (const wake of waiting) wake();
+}
+export function onCustomerBillingRefresh(listener: () => void) {
+  refresh.add(listener);
+  return () => { refresh.delete(listener); };
+}
 async function session() {
   const { data, error } = await supabase.auth.getSession();
   if (error || !data.session || !uuid(data.session.user.id)) throw new Error('sign_in_required');
@@ -88,8 +103,9 @@ let generation = 0;
 let sheetOpen = false;
 
 type FamilySeatAction = {action:'family_list'} | {action:'family_invite';familyId:string;recipientId:string} | {action:'family_accept'|'family_revoke';invitationId:string};
-async function request(account: string, body: { action: 'status' } | { action: 'claim'; signedTransaction: string } | FamilySeatAction) {
+async function request(account: string, body: { action: 'status' } | { action: 'claim'; signedTransaction: string } | FamilySeatAction, current?: () => boolean) {
   const s = await sameAccount(account);
+  if (current && !current()) throw Error('recovery_stopped');
   const { data, error } = await supabase.functions.invoke('apple-subscription-production', { body, headers: { Authorization: 'Bearer ' + s.access_token } });
   if (error) throw new Error('billing_unavailable');
   await sameAccount(account);
@@ -115,12 +131,14 @@ async function requireEnabled(account: string) {
   await sameAccount(account);
   return status;
 }
-async function acknowledge(account: string, row: PurchaseProof) {
+async function acknowledge(account: string, row: PurchaseProof, current?: () => boolean) {
   if (!proof(row)) throw new Error('invalid_purchase_proof');
-  const data = await request(account, { action: 'claim', signedTransaction: row.signedTransaction });
+  const data = await request(account, { action: 'claim', signedTransaction: row.signedTransaction }, current);
   if (!['bound','already_bound'].includes(data?.status) || data.environment !== 'Production' || data.transactionId !== row.transactionId) throw new Error('verification_unconfirmed');
   await sameAccount(account);
+  if (current && !current()) throw Error('recovery_stopped');
   await native.productionFinish({ accountToken: account, transactionId: row.transactionId });
+  for (const remember of finished) remember(account, row.transactionId);
 }
 export async function purchaseCustomerMembership(productId: string): Promise<'verified'|'cancelled'|'pending'> {
   if (!product.test(productId) || busy) throw new Error('purchase_unavailable');
@@ -168,7 +186,7 @@ export async function purchaseCustomerMembership(productId: string): Promise<'ve
       : clearReview(key, review.id)).catch(() => { throw Error('review_update_failed'); });
     await sameAccount(account);
     return 'verified';
-  } finally { sheetOpen = false; busy = false; }
+  } finally { sheetOpen = false; releaseBilling(); }
 }
 // Explicit acknowledgement from the review UI. No checkout or Apple call.
 export async function dismissCheckoutReview(id: string): Promise<void> {
@@ -184,7 +202,7 @@ export async function dismissCheckoutReview(id: string): Promise<void> {
       await clearReview(key, id);
     });
     await sameAccount(account);
-  } finally { busy = false; }
+  } finally { releaseBilling(); }
 }
 export async function restoreCustomerMembership(explicitRestore: boolean): Promise<{ verified: number; unresolved: number }> {
   if (busy) throw new Error('purchase_busy');
@@ -193,17 +211,108 @@ export async function restoreCustomerMembership(explicitRestore: boolean): Promi
     const account = (await session()).user.id;
     await requireEnabled(account);
     const result = explicitRestore ? await native.productionRestore({ accountToken: account }) : await native.productionTransactions({ accountToken: account });
-    if (!Array.isArray(result.transactions) || result.transactions.length > 100) throw new Error('invalid_restore_result');
-    let verified=0, unresolved=0;
-    for (const row of result.transactions) {
-      await sameAccount(account);
-      try { await acknowledge(account,row); verified++; } catch { unresolved++; }
+    return await reconcileReceipts(account, result.transactions);
+  } finally { releaseBilling(); }
+}
+
+async function reconcileReceipts(account: string, rows: PurchaseProof[], automatic?: {
+  current: () => boolean; completed: Set<string>;
+}) {
+  if (!Array.isArray(rows) || rows.length > 100) throw Error('invalid_restore_result');
+  // Inspect the entire batch before submitting anything. A conflicting
+  // duplicate must never be finished just because it came second.
+  const unique = new Map<string, PurchaseProof | null>();
+  let verified = 0, unresolved = 0;
+  for (const row of rows) {
+    if (!row || typeof row.transactionId !== 'string' || !/^\d{1,30}$/.test(row.transactionId)) {
+      unresolved++;
+      continue;
     }
-    // The Apple prompt can outlive the session. Even an empty list or a
-    // completed final acknowledgement must belong to the current account.
+    const prior = unique.get(row.transactionId);
+    unique.set(row.transactionId, proof(row) && (prior === undefined || prior?.signedTransaction === row.signedTransaction) ? row : null);
+  }
+  for (const [id, row] of unique) {
+    if (!row) { unresolved++; continue; }
+    if (automatic && (!automatic.current() || automatic.completed.has(id))) continue;
     await sameAccount(account);
-    return { verified, unresolved };
-  } finally { busy = false; }
+    try {
+      await acknowledge(account, row, automatic?.current);
+      verified++;
+    } catch { unresolved++; }
+  }
+  // Even empty results and a final acknowledgement must belong to this login.
+  await sameAccount(account);
+  return { verified, unresolved };
+}
+
+// The native event carries no authority. Read only verified unfinished rows
+// for the current account. Never open the sheet or request an Apple sync.
+export function watchCustomerRecovery(account: string): () => void {
+  if (Capacitor.getPlatform() !== 'ios' || !uuid(account)) return () => {};
+  let active = true, scanning = false, queued = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let handle: { remove: () => Promise<void> } | undefined;
+  const completed = new Set<string>();
+  const current = () => active && document.visibilityState === 'visible';
+  const remember = (owner: string, id: string) => {
+    if (owner !== account) return;
+    completed.add(id);
+    if (completed.size > 100) completed.delete(completed.values().next().value!);
+  };
+  function wake() {
+    if (!current()) return;
+    if (scanning) { queued = true; return; }
+    if (busy) { idle.add(wake); return; }
+    if (timer === undefined) timer = setTimeout(scan, 200);
+  }
+  async function scan() {
+    timer = undefined;
+    if (!current()) return;
+    if (busy) { idle.add(wake); return; }
+    scanning = true;
+    try {
+      await sameAccount(account);
+      if (!current()) return;
+      await requireEnabled(account);
+      if (!current()) return;
+      if (busy) { idle.add(wake); return; }
+      const result = await native.productionUnfinished({ accountToken: account });
+      await sameAccount(account);
+      if (!current()) return;
+      if (busy) { idle.add(wake); return; }
+      // Manual operations take priority until actual verification starts.
+      if (result.transactions.length) {
+        busy = true;
+        try { await reconcileReceipts(account, result.transactions, { current, completed }); }
+        finally { releaseBilling(); }
+      }
+      if (current()) for (const listener of refresh) listener();
+    } catch {
+      // Leave unfinished transactions to the next foreground, Apple update
+      // or manual check. No automatic sync or continuous retry loop.
+    } finally {
+      scanning = false;
+      if (queued) { queued = false; wake(); }
+    }
+  }
+  void native.productionCheckoutStatus().then(async status => {
+    if (!active || status.enabled !== true) return;
+    finished.add(remember);
+    document.addEventListener('visibilitychange', wake);
+    wake();
+    const registration = await native.addListener('transactionsChanged', wake);
+    if (!active) await registration.remove();
+    else handle = registration;
+  }).catch(() => {});
+  return () => {
+    active = false;
+    if (timer !== undefined) clearTimeout(timer);
+    idle.delete(wake);
+    finished.delete(remember);
+    document.removeEventListener('visibilitychange', wake);
+    void handle?.remove().catch(() => {});
+    handle = undefined;
+  };
 }
 
 export type CustomerFamilySeat = {invitation_id:string;family_id:string;purchaser_id:string;recipient_id:string;state:'pending'|'accepted';expires_at:string};

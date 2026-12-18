@@ -1,3 +1,4 @@
+import { watchCustomerRecovery } from '@/lib/customerAppleSubscriptions';
 import { watchAudioCleanup } from '@/lib/watchAudioCleanup';
 import { sweepUserDrafts } from '@/lib/productionEngine';
 import { useOnboardingReminders } from '@/hooks/useOnboardingReminders';
@@ -418,6 +419,10 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   }, []);
 
   const signedInUserId = session?.user?.id ?? null;
+  useEffect(() => {
+    if (stagingRecovery || !signedInUserId) return;
+    return watchCustomerRecovery(signedInUserId);
+  }, [signedInUserId]);
   useEffect(() => {
     if (!signedInUserId) return;
     const sweep = () => sweepUserDrafts(signedInUserId);

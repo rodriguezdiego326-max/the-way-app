@@ -127,6 +127,14 @@ The first ten added persistence tests failed before the change. Both full offlin
 
 The tests recreated the client using a shared mock store and simulated the native storage adapter. They do not establish real Keychain persistence after a force-quit, behavior on another device or protection after storage loss. Test those device transitions in a suitable future internal build. No live Apple request, product change, distribution or deployment was performed.
 
+### Automatic recovery of unfinished purchases
+
+In the regular iOS release candidate, sign-in, returning to the foreground and StoreKit updates can trigger a check for unfinished purchases. The native release switch remains off. When enabled, the check requires the same signed-in account and the server's permission to reconcile. It never starts a purchase or opens an Apple sync prompt. Apple updates trigger a fresh read and cannot grant a plan. Membership refreshes from the service in English and Spanish.
+
+Recovery waits for an active checkout or manual check. Repeated copies of a receipt are checked once per batch. Conflicting copies remain unfinished while independent receipts can proceed. A successful finish requires server confirmation for the matching transaction. Automatic checks remember up to 100 completed IDs for the active login. An interrupted check can retry on a later foreground event, Apple update or manual check.
+
+All 94 focused checks passed. Both full offline runs passed 788 checks each (657 subscription, 129 Apple and Membership, two signing). The comparison initially caught a Build 362 marker copied into the local Build 363 test directory. Applying only the recovery changes to the original 363 Swift source preserved its marker and passed the unchanged checks. Targeted TypeScript checks passed. The Swift bridge had source checks only. Native compilation and device tests of delayed approval, relaunch and account changes remain open for an appropriate internal build. No binary, distribution or live settings changed.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
