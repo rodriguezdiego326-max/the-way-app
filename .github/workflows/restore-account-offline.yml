@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: d64acdab734deea98a6f398a61c3a3ade22e0c42
+          ref: c83cf0699b295360ed28cb2862741eaaada4f7da
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
@@ -25,5 +25,5 @@ jobs:
             tests/subscriptions/customer-sandbox*.test.mjs tests/subscriptions/customer-sandbox/ios/{audience,signing}.test.mjs
       - name: Typecheck both billing clients
         run: |
-          echo '{"extends":"./tsconfig.app.json","compilerOptions":{"types":["vite/client"]},"include":["src/lib/customerAppleSubscriptions.ts","src/lib/customerSandbox.ts","src/vite-env.d.ts"]}' > tsconfig.restore.json
+          echo '{"extends":"./tsconfig.app.json","compilerOptions":{"types":["vite/client"]},"include":["src/lib/customerAppleSubscriptions.ts","src/lib/customerSandbox.ts","src/vite-env.d.ts","src/screens/MembershipScreen.tsx","src/screens/CustomerSandboxMembership.tsx"]}' > tsconfig.restore.json
           node_modules/.bin/tsc --noEmit -p tsconfig.restore.json
