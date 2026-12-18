@@ -43,7 +43,7 @@
     "typechecksPassed": true,
     "controllerChecksLocal": 7,
     "applicationChangesSinceUnsigned": 0,
-    "status": "APPLE_PROCESSING",
+    "status": "TESTFLIGHT_TESTING_VERIFIED_IN_APP_STORE_CONNECT",
     "exportAndPermissionsUnitTestsPassed": 2,
     "authorization": {
       "scope": "One replacement owner-only M2 job for 0.3.1 (361)",
@@ -66,14 +66,48 @@
     ],
     "uploadStarts": 1,
     "uploadCommandAccepted": true,
-    "lastAppleState": "NOT_LISTED",
-    "appleAvailabilityVerified": false,
+    "lastAppleState": "Testing",
+    "appleAvailabilityVerified": true,
     "actualCostUsd": null,
     "dashboard": {
       "build": "0.3.1 (361)",
       "createdCentral": "2026-12-17 20:04",
       "state": "Processing",
       "seenCentral": "2026-12-17 20:19"
+    },
+    "readbackMethod": "Authenticated App Store Connect dashboard and TestFlight invitation email",
+    "buildDetails": "https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6803636196/testflight/ios/9e8b81d9-c211-4939-a432-1510dfc18f32",
+    "internalOnly": true,
+    "groupCount": 1,
+    "group": "SOLAPATH Internal",
+    "groupTesters": 1,
+    "individualTesterRowsShown": false,
+    "apiReceiptObtained": false,
+    "verifiedCentral": "2026-12-17 20:22"
+  },
+  "beforeDeviceCheck": {
+    "checked_utc": "2026-12-18 02:22:28.944315+00",
+    "current_family_periods": 0,
+    "transaction_count": 2,
+    "latest_recorded_utc": "2026-12-18 01:33:23.400893+00",
+    "latest_renewal_utc": "2026-12-18 01:59:03.715542+00",
+    "first_receipts": 1,
+    "matching_subscribed": 1,
+    "series_receipts": 2,
+    "latest_receipt_expiry": "2026-12-18 01:59:51+00",
+    "renewal_events": 2,
+    "distinct_renewals_matched": 1,
+    "renewals_without_receipt": 1,
+    "terminal_events": 0,
+    "queued_events": 3,
+    "window_removed": true,
+    "release_controls_off": true,
+    "membership": {
+      "plan": "free",
+      "status": "available",
+      "expiresAt": null,
+      "evaluatedAt": "2026-12-18T02:22:29.478294+00:00",
+      "checkoutEnabled": false
     }
   }
 }

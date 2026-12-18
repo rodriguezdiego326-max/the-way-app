@@ -6,7 +6,7 @@ The scope is the existing iOS subscription offering and the features actually in
 
 ## Current customer Sandbox checkpoint
 
-[Build 360](evidence/CUSTOMER-360-COMPARISON-20261217.json) recorded a genuine Family Monthly trial, a duplicate-safe receipt check, recovery of the first renewal and a successful restart. There was a gap after the first period expired. The renewal notification arrived before the renewed receipt. Keep checkout paused. The [Build 361 correction](evidence/CUSTOMER-361-UNSIGNED-20261217.json) passed offline checks after the first delivery job failed before upload. Test automatic recovery and then a new renewal without manual actions on the iPhone once delivery is verified. The older Build 281 observations below refer to a separate test.
+[Build 360](evidence/CUSTOMER-360-COMPARISON-20261217.json) recorded a genuine Family Monthly trial, a duplicate-safe receipt check, recovery of the first renewal and a successful restart. There was a gap after the first period expired. The renewal notification arrived before the renewed receipt. Keep checkout paused. The [Build 361 correction](evidence/CUSTOMER-361-UNSIGNED-20261217.json) passed offline checks after the first delivery job failed before upload. [Build 361 is now Testing](https://appstoreconnect.apple.com/teams/cba10613-7885-4304-b502-18e77d55781b/apps/6803636196/testflight/ios/9e8b81d9-c211-4939-a432-1510dfc18f32) with the one-person internal group. Test automatic recovery and then a new renewal without manual actions on the iPhone. The older Build 281 observations below refer to a separate test.
 
 ## Required before charging customers
 
