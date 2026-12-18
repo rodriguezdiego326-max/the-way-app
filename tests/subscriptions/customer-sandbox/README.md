@@ -392,3 +392,5 @@ The customer Sandbox button is limited to the marked regular bundle on the desig
 [Apple refund test instructions](https://developer.apple.com/documentation/storekit/testing-refund-requests) · [Owner delivery source](https://github.com/rodriguezdiego326-max/the-way-app/commit/58692f6e9030237f85634b61f80badb95bf8801b)
 
 [Qualification and device evidence](../evidence/CUSTOMER-362-REFUND-20261218.json) · [Unsigned package checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50247821130) · [Delivery safeguards](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50248092476)
+
+**Available in owner-only TestFlight.** [Run 50249010684](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50249010684) verified one upload of 0.3.1 (362), VALID and IN_BETA_TESTING with one automatic owner tester, no individual testers and no manual assignments. The 1:41 a.m. Central Staging readback showed Free, ten historical receipts and no checkout window. Device and live refund results remain pending.
