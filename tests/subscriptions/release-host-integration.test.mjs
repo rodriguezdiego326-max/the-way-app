@@ -405,3 +405,37 @@ test('profile deletion erases associated seat records but does not reassign purc
 });
 
 checkAskSessions({test,db,id,rpc});
+
+const ledgerPreflight=readFileSync(new URL('./release-host/ledger-readiness.sql',import.meta.url),'utf8');
+test('read-only release check matches the installed ledger, signatures and permissions',async()=>{
+ const commands=sqlStatements(ledgerPreflight);
+ assert.equal(commands.length,4);
+ assert.match(commands[0].text,/^begin read only;/i);
+ assert.match(commands[1].text,/^set local search_path=pg_catalog;/i);
+ assert.match(commands[3].text,/^rollback;/i);
+ const results=await db.exec(ledgerPreflight);
+ const rows=results[2].rows;
+ assert.equal(rows.length,16);
+ assert.equal(new Set(rows.map(r=>r.routine)).size,16);
+ assert.deepEqual(rows.filter(r=>r.result!=='matched'),[]);
+});
+test('ledger preflight flags missing helpers, changed logic, changed permissions and extra signatures',async()=>{
+ await db.exec('begin');
+ try{
+  await db.exec(`
+   alter function billing_candidate.snapshot_state(billing_candidate.observations) rename to fixture_snapshot;
+   create or replace function billing_candidate.release_enabled()
+     returns boolean language sql stable security definer set search_path='' as $$ select false $$;
+   revoke execute on function billing_candidate.check_active_session(uuid,uuid) from service_role;
+   create function billing_candidate.resolve_purchaser() returns text language sql as $$ select 'free'::text $$;
+   set local search_path=pg_catalog;
+  `);
+  const rows=(await db.query(sqlStatements(ledgerPreflight)[2].text)).rows;
+  assert.deepEqual(rows.filter(r=>r.result!=='matched'),[
+   {routine:'check_active_session',result:'review_permissions'},
+   {routine:'release_enabled',result:'review_body'},
+   {routine:'resolve_purchaser',result:'unexpected_signature'},
+   {routine:'snapshot_state',result:'missing'}
+  ]);
+ }finally{await db.exec('rollback')}
+});
