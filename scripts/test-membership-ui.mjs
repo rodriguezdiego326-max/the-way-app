@@ -14,10 +14,12 @@ const fixture=globalThis.__membership={language:'en',error:false,access:{owner:f
 const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
- '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
+ '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(){return {trialAvailable:false}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:false})));}`,
  '@/lib/customerAppleSubscriptions':`export function onCustomerBillingRefresh(cb){const f=globalThis.__membership;f.update=cb;return ()=>{delete f.update}}
   export async function loadCustomerBillingStatus(){
    const f=globalThis.__membership;
+   f.statusCalls=(f.statusCalls??0)+1;
+   if(f.delayedStatus)return f.delayedStatus;
    if(!f.billing.enabled)return f.billing;
    const r=f.savedReview;
    if(r&&r.target===f.billing.plan&&(r.changingTier||r.outcome==='verified'))delete f.savedReview;
@@ -32,6 +34,8 @@ const fixtures={
    const f=globalThis.__membership;f.purchases.push(id);
    const target=id.includes('.family.')?'family':'personal_plus';
    const outcome=f.outcome??'verified';
+   if(outcome==='interrupted')throw Error('checkout_interrupted');
+   if(outcome==='paused'){f.billing.checkoutEnabled=false;throw Error('checkout_paused')}
    if(outcome!=='cancelled')f.savedReview={id:'attempt',target,changingTier:f.billing.plan!==target,outcome:outcome==='error'?'unconfirmed':outcome};
    if(outcome==='error')throw Error('private fixture');
    return outcome;
@@ -423,6 +427,103 @@ for(const es of [false,true]){
   assert.equal(fixture.checks,1);assert.equal(fixture.restores,0);assert.equal(buyButtons()[0].disabled,false);
   assert.doesNotMatch(host.textContent,/unverified purchase|compra sin verificar|consultar las compras de Apple|check Apple purchases/);
  }));
+ test(language+' distinguishes a native checkout interruption from a payment or cancellation',()=>screen(async()=>{
+  fixture.outcome='interrupted';
+  await click(buyButtons()[1]);
+  assert.match(host.textContent,es?/No se inició la compra/:/Checkout did not open/);
+  assert.doesNotMatch(host.textContent,/Recibo verificado|Receipt verified|Compra cancelada|Purchase cancelled/);
+  assert.equal(fixture.savedReview,undefined);
+  assert.equal(fixture.restores+fixture.checks,0);
+ }));
+ // Advance only the visible Membership status timer. React and catalog
+ // timeout handling keep their own clocks.
+ const visibleScreen=async run=>{
+  const start=window.setTimeout,clear=window.clearTimeout;
+  const jobs=new Map();let handle=80000;
+  window.setTimeout=(fn,ms,...args)=>{
+   if(ms!==60000)return start.call(window,fn,ms,...args);
+   jobs.set(++handle,fn);return handle;
+  };
+  window.clearTimeout=id=>{if(!jobs.delete(id))clear.call(window,id)};
+  const visible=value=>{
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:value?'visible':'hidden'});
+   document.dispatchEvent(new window.Event('visibilitychange'));
+  };
+  const tick=async()=>{
+   assert.equal(jobs.size,1);
+   const [[id,fn]]=jobs;jobs.delete(id);
+   await act(async()=>{void fn()});
+  };
+  try{
+   visible(true);
+   await screen(()=>run({tick,visible,jobs}));
+   assert.equal(jobs.size,0);
+  }finally{
+   delete document.visibilityState;
+   window.setTimeout=start;window.clearTimeout=clear;
+  }
+ };
+ test(language+' on-screen expiration and recovery update plan and pause without an Apple event or price reload',()=>visibleScreen(async({tick})=>{
+  const catalogs=fixture.catalogs,calls=fixture.statusCalls;
+  fixture.billing={enabled:true,checkoutEnabled:false,plan:'free'};
+  await tick();await locked();
+  assert.match(host.textContent,es?/Plan de pago verificado: Gratis/:/Verified paid plan: Free/);
+  fixture.billing={...fixture.billing,plan:'family'};
+  await tick();await locked();
+  assert.match(host.textContent,es?/Plan de pago verificado: Familia/:/Verified paid plan: Family/);
+  assert.equal(fixture.catalogs,catalogs);assert.equal(fixture.statusCalls,calls+2);
+  assert.equal(fixture.purchases.length+fixture.checks+fixture.restores,0);
+ }));
+ test(language+' hidden, disabled and unavailable screens stop scheduled checks',()=>visibleScreen(async({tick,visible,jobs})=>{
+  const calls=fixture.statusCalls;
+  await act(async()=>visible(false));assert.equal(jobs.size,0);assert.equal(fixture.statusCalls,calls);
+  await act(async()=>visible(true));assert.equal(jobs.size,1);
+  fixture.billing={enabled:false,unavailable:true};await tick();
+  assert.equal(jobs.size,0);assert.ok(buyButtons().every(b=>b.disabled));
+  assert.doesNotMatch(host.textContent,/Verified paid plan:|Plan de pago verificado:/);
+  fixture.billing={enabled:true,checkoutEnabled:true,plan:'family'};await click(button(refresh));
+  assert.equal(jobs.size,1);
+  fixture.billing={enabled:false};await tick();
+  assert.equal(jobs.size,0);assert.ok(buyButtons().every(b=>b.disabled));
+ }));
+ test(language+' a slow scheduled response cannot replace a newer manual refresh',()=>visibleScreen(async({tick,jobs})=>{
+  let deliver;fixture.delayedStatus=new Promise(resolve=>{deliver=resolve});
+  await tick();assert.equal(jobs.size,0);
+  delete fixture.delayedStatus;
+  fixture.billing={enabled:true,plan:'family',checkoutEnabled:false};
+  await click(button(refresh));
+  await act(async()=>deliver({enabled:true,plan:'free',checkoutEnabled:true}));
+  await locked();assert.equal(jobs.size,1);
+  assert.match(host.textContent,es?/Plan de pago verificado: Familia/:/Verified paid plan: Family/);
+ }));
+ test(language+' scheduled checks preserve a pending change until the service confirms the new tier',()=>visibleScreen(async({tick})=>{
+  fixture.outcome='pending';await click(buyButtons()[1]);await locked();
+  await tick();await locked();assert.ok(fixture.savedReview);
+  fixture.billing={...fixture.billing,plan:'family'};
+  await tick();assert.equal(fixture.savedReview,undefined);
+  assert.equal(buyButtons()[0].disabled,false);assert.equal(fixture.purchases.length,1);
+ }));
+ test(language+' hide and return discards an earlier pending plan response',()=>visibleScreen(async({tick,visible,jobs})=>{
+  let deliver;fixture.delayedStatus=new Promise(resolve=>{deliver=resolve});
+  await tick();
+  await act(async()=>visible(false));
+  await act(async()=>visible(true));
+  delete fixture.delayedStatus;
+  fixture.billing={enabled:true,plan:'family',checkoutEnabled:false};
+  await tick();
+  await act(async()=>deliver({enabled:true,plan:'free',checkoutEnabled:true}));
+  await locked();assert.equal(jobs.size,1);
+  assert.match(host.textContent,es?/Plan de pago verificado: Familia/:/Verified paid plan: Family/);
+ }));
+ test(language+' removes an outdated pause warning as soon as checkout resumes',()=>visibleScreen(async({tick})=>{
+  fixture.outcome='paused';
+  await click(buyButtons()[1]);await locked();
+  assert.match(host.textContent,es?/Compras nuevas en pausa/:/New purchases paused/);
+  fixture.billing={...fixture.billing,checkoutEnabled:true};
+  await tick();
+  assert.doesNotMatch(host.textContent,/Las compras nuevas están en pausa|New purchases are paused/);
+  assert.equal(buyButtons()[0].disabled,false);assert.equal(fixture.purchases.length,1);
+ }));
 }
 
 // Run the real Membership component, recovery listener and billing client
@@ -458,7 +559,7 @@ async function recoveryScreen(){
     productionRestore:async()=>{f.syncs++;throw Error('unexpected sync')},
     productionFinish:async({accountToken,transactionId})=>{
      if(accountToken!==f.account||transactionId!=='123')throw Error('wrong transaction');
-     f.finishes++;f.waiting=false;
+     f.finishes++;f.waiting=false;return {status:'finished',transactionId};
     }
    });`
  };

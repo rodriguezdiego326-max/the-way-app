@@ -15,6 +15,17 @@ with latest as (
  select statement_timestamp() as checked_at,r.purchased_at,r.expires_at as paid_end,r.invalidated,
  r.product_id='com.rfgforge.solapath.family.monthly' as family_product,
  billing_candidate.family_grace_deadline(r.account_id) as effective_deadline,
+ -- A paid baseline needs a unique receipt. Never choose a tie by ID.
+ exists(select from billing_candidate.customer_sandbox_receipts other
+   where other.account_id=r.account_id and other.transaction_id<>r.transaction_id
+     and (other.purchased_at=r.purchased_at or
+       (not other.invalidated and other.expires_at>statement_timestamp()))) as competing_receipt,
+ -- Match the authenticated Family reader. An early DID_RENEW alone
+ -- does not end an existing paid period or establish the next one.
+ exists(select from billing_candidate.notification_inbox x
+   where x.environment='Sandbox' and x.original_transaction_id=r.original_id
+     and x.transaction_id is distinct from r.transaction_id and x.signed_at>=r.purchased_at
+     and x.notification_type in ('SUBSCRIBED','EXPIRED','REVOKE')) as series_conflict,
  exists(select from events where notification_type in ('REFUND','REFUND_REVERSED','REVOKE')) as adverse_event,
  exists(select from events where notification_type='EXPIRED') as expired_event,
  exists(select from events where notification_type='DID_FAIL_TO_RENEW'
@@ -25,7 +36,10 @@ with latest as (
  (select min(renewal_signed) from events) as renewal_signed,
  (select max(received_at) from events where notification_type='GRACE_PERIOD_EXPIRED') as expiry_event,
  (select count(*) from billing_candidate.customer_sandbox_receipts) as receipts,
- (not exists(select from billing_candidate.customer_sandbox_window)
+ ((select count(*)=1 from billing_candidate.staging_sandbox_membership_fixture where singleton)
+   and not exists(select from billing_candidate.customer_sandbox_receipts other
+     where other.original_id=r.original_id and other.account_id<>r.account_id)
+   and not exists(select from billing_candidate.customer_sandbox_window)
    and billing_candidate.release_enabled() is false
    and (select enabled from billing_candidate.feature_enforcement_config where singleton) is false
    and (select enabled from billing_candidate.grace_config where singleton) is false
@@ -37,6 +51,8 @@ select *,case
  when adverse_event then 'stop_refund_or_revocation'
  when unclassified_failure then 'review_unclassified_failure'
  when checked_at<purchased_at then 'stop_future_period'
+ when competing_receipt then 'ambiguous'
+ when series_conflict and checked_at<paid_end then 'review_series_conflict'
  when checked_at<paid_end and (expired_event or expiry_event is not null or grace_events>0 or retry_events>0)
    then 'review_early_event'
  when grace_events>1 or (retry_events>0 and grace_events>0) then 'ambiguous'

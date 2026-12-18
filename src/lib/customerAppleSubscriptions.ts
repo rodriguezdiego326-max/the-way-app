@@ -13,7 +13,7 @@ export type CheckoutReview = {
 };
 export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
-type Result = { status: 'purchased' | 'cancelled' | 'pending'; transactionId?: string; signedTransaction?: string };
+type Result = { status: 'purchased' | 'cancelled' | 'pending' | 'interrupted'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
   productionCheckoutStatus(): Promise<{ enabled: boolean }>;
   productionPurchase(input: { productId: string; accountToken: string }): Promise<Result>;
@@ -21,7 +21,7 @@ const native = registerPlugin<{
   productionUnfinished(input: { accountToken: string }): Promise<{ transactions: PurchaseProof[] }>;
   productionTransactions(input: { accountToken: string }): Promise<{ transactions: PurchaseProof[] }>;
   productionRestore(input: { accountToken: string }): Promise<{ transactions: PurchaseProof[] }>;
-  productionFinish(input: { accountToken: string; transactionId: string }): Promise<void>;
+  productionFinish(input: { accountToken: string; transactionId: string }): Promise<{ status: 'finished' | 'not_pending'; transactionId: string }>;
 }>('AppleSubscriptions');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const product = /^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/;
@@ -86,20 +86,26 @@ function withReview<T>(work: () => Promise<T>): Promise<T> {
   reviewQueue = next.then(() => {}, () => {});
   return next;
 }
-async function reviewStatus(account: string, plan: CustomerPlan, started: number) {
+async function reviewStatus(account: string, plan: CustomerPlan, current: () => boolean) {
   return withReview(async () => {
     const key = await reviewKey(account);
     const review = await readReview(key);
     if (!review) return {};
-    if (started === generation && !sheetOpen && review.target === plan &&
+    if (current() && review.target === plan &&
         (review.changingTier || review.outcome === 'verified')) {
-      await clearReview(key, review.id);
+      // The review lock already protects this read. Check freshness again
+      // immediately before removal, including time spent awaiting auth.
+      await sameAccount(account);
+      if (!current()) return { review };
+      await checkoutStorage.remove(key);
+      if (await checkoutStorage.read(key) !== null) throw Error('review_unavailable');
       return {};
     }
     return { review };
   });
 }
 let generation = 0;
+let latestPlanRead = 0;
 let transactionRevision = 0;
 let sheetOpen = false;
 
@@ -128,19 +134,20 @@ async function request(account: string, body: { action: 'status' } | { action: '
   await sameAccount(account);
   return data;
 }
-export function loadCustomerBillingStatus(): Promise<CustomerBillingStatus> {
-  return readBillingStatus(true);
+export function loadCustomerBillingStatus(current?: () => boolean): Promise<CustomerBillingStatus> {
+  return readBillingStatus(true, current);
 }
-async function readBillingStatus(inspectQueue: boolean): Promise<CustomerBillingStatus> {
+async function readBillingStatus(inspectQueue: boolean, current?: () => boolean): Promise<CustomerBillingStatus> {
   if (Capacitor.getPlatform() !== 'ios') return { enabled: false };
+  const read = ++latestPlanRead, started = generation;
+  const canRetire = () => read === latestPlanRead && started === generation && !sheetOpen && (!current || current());
   try {
     if ((await native.productionCheckoutStatus()).enabled !== true) return { enabled: false };
     const s = await session();
-    const started = generation;
     const data = await request(s.user.id, { action: 'status' });
     if (data?.status === 'disabled') return { enabled: false };
     if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' || !['free','personal_plus','family'].includes(data.plan)) return { enabled: false, unavailable: true };
-    const local = await reviewStatus(s.user.id, data.plan, started).catch(() => ({ reviewUnavailable: true as const }));
+    const local = await reviewStatus(s.user.id, data.plan, canRetire).catch(() => ({ reviewUnavailable: true as const }));
     await sameAccount(s.user.id);
     const status: CustomerBillingStatus = { enabled: true, checkoutEnabled: data.checkoutEnabled, plan: data.plan, ...local };
     if (inspectQueue && status.checkoutEnabled && !status.review && !status.reviewUnavailable) {
@@ -152,9 +159,9 @@ async function readBillingStatus(inspectQueue: boolean): Promise<CustomerBilling
     return status;
   } catch { return { enabled: false, unavailable: true }; }
 }
-async function requireEnabled(account: string) {
+async function requireEnabled(account: string, current?: () => boolean) {
   // Recovery must still run when a receipt is outstanding.
-  const status = await readBillingStatus(false);
+  const status = await readBillingStatus(false, current);
   if (!status.enabled) throw new Error(status.unavailable ? 'plan_unavailable' : 'billing_disabled');
   await sameAccount(account);
   return status;
@@ -165,7 +172,13 @@ async function acknowledge(account: string, row: PurchaseProof, current?: () => 
   if (!['bound','already_bound'].includes(data?.status) || data.environment !== 'Production' || data.transactionId !== row.transactionId) throw new Error('verification_unconfirmed');
   await sameAccount(account);
   if (current && !current()) throw Error('recovery_stopped');
-  await native.productionFinish({ accountToken: account, transactionId: row.transactionId });
+  const result = await native.productionFinish({ accountToken: account, transactionId: row.transactionId });
+  if (result?.transactionId !== row.transactionId || !['finished','not_pending'].includes(result.status)) {
+    throw Error('finish_unconfirmed');
+  }
+  // The server verified the receipt. Only remember a finish observed
+  // by this bridge, so a missing queue item can reappear on a later scan.
+  if (result.status === 'not_pending') return;
   for (const remember of finished) remember(account, row.transactionId);
 }
 function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true }>) {
@@ -210,6 +223,12 @@ export async function purchaseCustomerMembership(productId: string): Promise<'ve
       throw error;
     }
     const result = await native.productionPurchase({ productId, accountToken: account });
+    if (result.status === 'interrupted') {
+      // Native preflight stopped before presenting the Apple sheet.
+      await withReview(() => clearReview(key, review.id)).catch(() => { throw Error('review_update_failed'); });
+      await sameAccount(account);
+      throw Error('checkout_interrupted');
+    }
     // Update only the initiating account, including on a switch in the sheet.
     if (result.status === 'cancelled' || result.status === 'pending') {
       await withReview(() => result.status === 'cancelled'
@@ -319,7 +338,7 @@ export function watchCustomerRecovery(account: string): () => void {
     try {
       await sameAccount(account);
       if (!current()) return;
-      await requireEnabled(account);
+      await requireEnabled(account, current);
       if (!current()) return;
       if (busy) { idle.add(wake); return; }
       const rows = await readUnfinished(account);

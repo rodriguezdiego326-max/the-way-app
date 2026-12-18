@@ -104,6 +104,50 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await event(kind,'12');assert.equal((await status()).plan,'free');
   });
   const follow=async()=>(await db.exec(source('../grace/follow-grace.sql'))).flatMap(r=>r.rows);
+  for(const type of ['SUBSCRIBED','EXPIRED','REVOKE']){
+    test('conflicting series '+type+' prevents a paid grace baseline',async()=>{
+      await db.exec("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes'");
+      await event(type,'14');
+      assert.equal((await status()).plan,'free');
+      assert.equal(await observe(),'review_series_conflict');
+    });
+    test('conflicting series '+type+' cannot leave a verified recovery in the report',async()=>{
+      await grace();await send();assert.equal((await status()).plan,'family');
+      await event(type,'14');
+      assert.equal((await status()).plan,'free');
+      const [result]=await follow();
+      assert.equal(result.observation,'review_series_conflict');
+      assert.equal(result.active_receipt,false);
+    });
+  }
+  test('two paid receipts with the same start cannot qualify a baseline',async()=>{
+    await db.exec(`update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes';
+      insert into billing_candidate.customer_sandbox_receipts
+      select '14',original_id,account_id,product_id,purchased_at,expires_at,signed_at,false,recorded_at
+      from billing_candidate.customer_sandbox_receipts where transaction_id='12'`);
+    assert.equal((await status()).plan,'free');
+    assert.equal(await observe(),'ambiguous');
+  });
+  test('overlapping paid periods require review before the grace test',async()=>{
+    await db.exec("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes'");
+    await query("insert into billing_candidate.customer_sandbox_receipts values ('14','11',$1,$2,$3,$4,$5,false,$5)",
+      [owner,tx.productId,iso(-3000),iso(1797000),iso(-2000)]);
+    assert.equal(await observe(),'ambiguous');
+  });
+  test('early ordinary renewal alone is not a conflicting series event or a replacement receipt',async()=>{
+    await db.exec("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes'");
+    await event('DID_RENEW','14');
+    assert.equal((await status()).plan,'family');
+    assert.equal(await observe(),'before_paid_end');
+    assert.equal(await receipts(),1);
+  });
+  test('past review events before a new payment cannot erase valid recovery',async()=>{
+    await grace();await send();await status();
+    await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'EXPIRED','reconcile','11','14')",
+      [uuid(3),'d'.repeat(64),iso(-90000)]);
+    assert.equal((await status()).plan,'family');
+    assert.equal((await follow())[0].observation,'verified_successor_during_grace');
+  });
   test('a grace notice without signed deadline cannot start a recovery check',async()=>{
     await grace({data:{signedRenewalInfo:null}});assert.deepEqual(await follow(),[]);
   });

@@ -16,7 +16,7 @@ async function harness(patch={}){
  };`,
  '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),
   addListener:async(name,cb)=>{if(name!=='transactionsChanged')throw Error('unexpected listener');f.notify=cb;if(f.listenWait)await f.listenWait;return {remove:async()=>{f.removed=true}}},
-  productionUnfinished:async x=>{f.calls.push(['unfinished',x]);if(f.readWait)await f.readWait;if(f.readErrorNative)throw Error('unavailable');return {transactions:f.followRestored?f.restored:f.unfinished}},productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.onSheet)await f.onSheet();if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
+  productionUnfinished:async x=>{f.calls.push(['unfinished',x]);if(f.readWait)await f.readWait;if(f.readErrorNative)throw Error('unavailable');return {transactions:f.followRestored?f.restored:f.unfinished}},productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.onSheet)await f.onSheet();if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish;return 'finishResult' in f?f.finishResult:{status:'finished',transactionId:x.transactionId}}});`,
  '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status'&&f.statusOverride)return f.statusOverride;if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:f.plan}:{status:'disabled',checkoutEnabled:false}};if(f.claimWait)await f.claimWait;if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
  const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',
@@ -571,4 +571,93 @@ test('a stopped listener cannot interrupt a later login during checkout',async t
  f.onSave=()=>f.notify();
  assert.equal(await m.purchaseCustomerMembership(product),'cancelled');
  assert.equal(count(f,'purchase'),1);assert.equal(f.storage.size,0);
+});
+
+test('native interruption clears only the unsent attempt and never claims the interrupted result',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'interrupted',...row}});
+ await assert.rejects(m.purchaseCustomerMembership(family),/checkout_interrupted/);
+ assert.equal(f.storage.size,0);
+ assert.equal(count(f,'claim')+count(f,'finish')+count(f,'restore'),0);
+ f.purchase={status:'cancelled'};
+ assert.equal(await m.purchaseCustomerMembership(product),'cancelled');
+});
+test('native interruption cannot discard a new login reminder',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'pending'}});
+ f.account=other;await m.purchaseCustomerMembership(family);
+ const saved=(await m.loadCustomerBillingStatus()).review.id;
+ f.account=account;f.switchOnSheet=other;f.purchase={status:'interrupted'};
+ await assert.rejects(m.purchaseCustomerMembership(product),/account_changed/);
+ assert.equal(f.storage.size,1);
+ assert.equal((await m.loadCustomerBillingStatus()).review.id,saved);
+});
+test('a queued native interruption recovers the actual receipt once without reopening checkout',async t=>{
+ const {m,f}=await observe(t,{checkoutEnabled:true,restored:[],purchase:{status:'interrupted'}});
+ await until(()=>!!f.notify);
+ f.onSheet=()=>{f.restored=[row];f.notify();f.notify()};
+ await assert.rejects(m.purchaseCustomerMembership(product),/checkout_interrupted/);
+ await until(()=>count(f,'finish')===1);
+ assert.equal(count(f,'purchase'),1);assert.equal(count(f,'claim'),1);
+ assert.equal(f.storage.size,0);
+});
+for(const [label,result] of [
+ ['no matching native item',{status:'not_pending',transactionId:'8001'}],
+ ['no response',undefined],['wrong transaction',{status:'finished',transactionId:'8002'}],
+ ['malformed disposition',{status:'unknown',transactionId:'8001'}]
+])test(label+' does not suppress a later verified unfinished transaction',async t=>{
+ const {f,countRefresh}=await observe(t,{finishResult:result});
+ await until(()=>countRefresh()===1);assert.equal(count(f,'finish'),1);
+ delete f.finishResult;f.notify();await until(()=>countRefresh()===2);
+ assert.equal(count(f,'finish'),2);assert.equal(count(f,'claim'),2);
+ f.notify();await until(()=>countRefresh()===3);assert.equal(count(f,'finish'),2);
+});
+test('a checked current entitlement need not be unfinished but a mismatched finish remains unresolved',async()=>{
+ const {module:m,f}=await harness({...live,finishResult:{status:'not_pending',transactionId:'8001'}});
+ assert.deepEqual(await m.restoreCustomerMembership(false),{verified:1,unresolved:0});
+ f.finishResult={status:'finished',transactionId:'8002'};
+ assert.deepEqual(await m.restoreCustomerMembership(true),{verified:0,unresolved:1});
+});
+test('missing finish response after payment leaves the same-tier reminder in place',async()=>{
+ const {module:m,f}=await harness({...live,finishResult:undefined});
+ await assert.rejects(m.purchaseCustomerMembership(product),/finish_unconfirmed/);
+ assert.equal((await m.loadCustomerBillingStatus()).review.outcome,'unconfirmed');
+ await assert.rejects(m.purchaseCustomerMembership(product),/checkout_review/);
+ assert.equal(count(f,'purchase'),1);
+});
+test('native checkout checks the queue after product lookup and reports finish only on an exact match',()=>{
+ const swift=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
+ const purchase=swift.slice(swift.indexOf('@objc func productionPurchase'),swift.indexOf('private func productionSamples'));
+ let cursor=-1;
+ for(const fragment of ['let revision = productionRevision','try await productionAppVerified()','Product.products(for:',
+   'productionSamples(token, unfinishedOnly: true)','revision == productionRevision','"status": "interrupted"',
+   'UIApplication.shared.applicationState == .active','product.purchase(confirmIn:']){
+  const pos=purchase.indexOf(fragment);assert.ok(pos>cursor,fragment);cursor=pos;
+ }
+ assert.match(swift,/Transaction\.updates[\s\S]*?productionRevision &\+= 1[\s\S]*?notifyListeners/);
+ const finish=swift.slice(swift.indexOf('@objc func productionFinish'));
+ assert.match(finish,/tx\.id == id[\s\S]*?tx\.environment == \.production[\s\S]*?tx\.appAccountToken == token[\s\S]*?productIDs\.contains\(tx\.productID\)[\s\S]*?await tx\.finish\(\)[\s\S]*?"status": "finished"[\s\S]*?return[\s\S]*?"status": "not_pending"/);
+ assert.doesNotMatch(finish,/call\.resolve\(\)/);
+});
+
+test('a superseded status response cannot remove a pending reminder after a newer plan lookup',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'pending'}});
+ await m.purchaseCustomerMembership(family);
+ const gate=deferred();f.statusOverride=gate.wait.then(()=>({data:{status:'available',checkoutEnabled:true,plan:'family'}}));
+ const earlier=count(f,'status');
+ const slow=m.loadCustomerBillingStatus();await until(()=>count(f,'status')>earlier);
+ f.statusOverride=null;
+ assert.equal((await m.loadCustomerBillingStatus()).plan,'personal_plus');
+ gate.resume();await slow;
+ assert.equal(f.storage.size,1);
+ await assert.rejects(m.purchaseCustomerMembership(family),/checkout_review/);
+});
+test('a hidden screen cannot retire its pending review on a late reply',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'pending'}});
+ await m.purchaseCustomerMembership(family);
+ const gate=deferred();f.statusOverride=gate.wait.then(()=>({data:{status:'available',checkoutEnabled:true,plan:'family'}}));
+ let visible=true;
+ const earlier=count(f,'status');
+ const slow=m.loadCustomerBillingStatus(()=>visible);
+ await until(()=>count(f,'status')>earlier);visible=false;
+ gate.resume();await slow;
+ assert.equal(f.storage.size,1);
 });

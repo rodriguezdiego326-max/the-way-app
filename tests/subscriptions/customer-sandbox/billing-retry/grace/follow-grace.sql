@@ -45,6 +45,12 @@ with failure as (
    exists(select from billing_candidate.customer_sandbox_receipts s
      where s.account_id=f.account_id and s.transaction_id<>f.transaction_id
        and s.transaction_id is distinct from r.transaction_id and s.purchased_at>=f.purchased_at) as other_period,
+   -- Even without a replacement receipt the authenticated reader can
+   -- deny the successor after another event on the same subscription.
+   exists(select from billing_candidate.notification_inbox x
+     where x.environment='Sandbox' and x.original_transaction_id=f.original_id
+       and x.transaction_id is distinct from r.transaction_id and x.signed_at>=r.purchased_at
+       and x.notification_type in ('SUBSCRIBED','EXPIRED','REVOKE')) as series_conflict,
    p.purchased_at,p.expires_at,p.signed_at,r.recorded_at,
    (r.recorded_at is not null and r.expires_at>statement_timestamp()
       and r.purchased_at between f.expires_at and statement_timestamp()) as in_period,
@@ -62,7 +68,7 @@ with failure as (
  select *,count(*) over ()>1 or failures<>1 as ambiguous from matched
 ), evaluated as (
  select *,isolated and clean and not ambiguous and not successor_ended
-   and not other_period and in_period as active_receipt
+   and not other_period and not series_conflict and in_period as active_receipt
  from checked
 )
 select *,case
@@ -71,6 +77,7 @@ select *,case
  when not clean then 'stop_adverse_event'
  when successor_ended then 'stop_successor_ended'
  when other_period then 'superseded_or_ambiguous'
+ when series_conflict then 'review_series_conflict'
  when recovery_seen is null then 'awaiting_recovery'
  when active_receipt and times_match and within_grace then 'verified_successor_during_grace'
  when active_receipt and times_match then 'verified_successor_after_grace'

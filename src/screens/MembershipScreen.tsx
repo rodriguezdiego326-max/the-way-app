@@ -96,10 +96,39 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     };
     const catalog = ios ? Promise.race([loadPrices(), timeout]).then(rows => { if (active) setProducts(rows); }).catch(() => { if (active) setPriceError(true); }) : Promise.resolve();
     setBilling({ enabled: false });
-    const billingStatus = loadCustomerBillingStatus().then(value => { if (active) setBilling(value); });
+    const billingStatus = loadCustomerBillingStatus(() => active && document.visibilityState === 'visible')
+      .then(value => { if (active) setBilling(value); });
     Promise.allSettled([status, catalog, billingStatus]).then(() => { clearTimeout(timer); if (active) setLoading(false); });
     return () => { active = false; clearTimeout(timer); };
   }, [attempt, ios]);
+  // Expiry and server-side recovery can occur without a StoreKit event.
+  // Only re-read billing while this screen is visible and idle.
+  useEffect(() => {
+    if (!ios || stagingFamilyCheckoutEnabled || !billing.enabled || loading || purchaseBusy) return;
+    let revision = 0;
+    let timer: number | undefined;
+    const cancel = () => {
+      revision++;
+      window.clearTimeout(timer);
+    };
+    const schedule = () => {
+      cancel();
+      if (document.visibilityState !== 'visible') return;
+      const started = revision;
+      const current = () => revision === started && document.visibilityState === 'visible';
+      timer = window.setTimeout(async () => {
+        if (!current()) return;
+        const result = await loadCustomerBillingStatus(current);
+        if (current()) setBilling(result);
+      }, 60000);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      cancel();
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [attempt, ios, billing, loading, purchaseBusy]);
   useEffect(() => {
     if (!stagingPlan) return;
     const renewalDelay = stagingMembershipRecheckDelay(stagingPlan);
@@ -159,13 +188,13 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       if (result === 'cancelled') setPurchaseNotice(text('Purchase cancelled.', 'Compra cancelada.'));
       else if (result === 'verified') setAcknowledged(true);
     } catch (error) {
-      if (error instanceof Error && error.message === 'checkout_paused') {
-        setPurchaseNotice(text('New purchases are paused. You can still restore purchases.', 'Las compras nuevas están en pausa. Aún puedes restaurar tus compras.'));
-      } else if (error instanceof Error && ['billing_disabled','plan_unavailable','sign_in_required','account_changed'].includes(error.message)) {
+      if (error instanceof Error && ['billing_disabled','plan_unavailable','sign_in_required','account_changed'].includes(error.message)) {
         setPurchaseNotice(text('Refresh plan details for the current account.', 'Actualiza los detalles del plan de la cuenta actual.'));
       } else if (error instanceof Error && error.message === 'review_unavailable') {
         setPurchaseNotice(text('Could not save the purchase check. Checkout did not open. Please try again later.', 'No se pudo guardar la comprobación. La compra no se inició. Inténtalo más tarde.'));
-      } else if (error instanceof Error && ['checkout_review','receipt_check_required'].includes(error.message)) {
+      } else if (error instanceof Error && error.message === 'checkout_interrupted') {
+        setPurchaseNotice(text('Apple sent a purchase update. Checkout did not open.', 'Apple envió una actualización de compra. No se inició la compra.'));
+      } else if (error instanceof Error && ['checkout_paused','checkout_review','receipt_check_required'].includes(error.message)) {
         // The refreshed status owns these warnings, including their removal.
         return;
       } else {

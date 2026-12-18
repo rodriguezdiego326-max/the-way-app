@@ -66,17 +66,22 @@ async function exercise(plans,Buffer){
     }}};
   const native={
     productionCheckoutStatus:async()=>({enabled:true}),
+    productionUnfinished:async ({accountToken})=>{
+      if(accountToken!==account)throw Error('wrong account');
+      return {transactions:[]};
+    },
     productionPurchase:async()=>{purchases++;throw Error('unexpected sheet')},
     productionRestore:async()=>{restore++;return {transactions:[proof]}},
     productionTransactions:async()=>{recovery++;return {transactions:[proof]}},
     productionFinish:async row=>{
       if(row.accountToken!==owner||row.transactionId!==proof.transactionId||acks!==finishes+1)throw Error('bad finish');
       finishes++;
+      return {status:'finished',transactionId:proof.transactionId};
     }};
   const app=makeModules();
   const status=async(p,on)=>{
     const s=await app.loadCustomerBillingStatus();
-    return s.enabled===true&&s.plan===p&&s.checkoutEnabled===on;
+    return s.enabled===true&&s.plan===p&&s.checkoutEnabled===on&&!s.receiptCheck&&!s.reviewUnavailable;
   };
   const seats=async()=> (await app.listCustomerFamilySeats()).map(s=>s.recipient_id).join();
   const flag='SOLAPATH_NEW_PURCHASES_ENABLED';

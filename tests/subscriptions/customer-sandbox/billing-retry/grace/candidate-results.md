@@ -145,6 +145,20 @@ The combined screen and client tests reproduced a stale receipt warning after se
 
 Both offline runs passed 809 checks each (657 subscription, 150 Apple and Membership, two signing), including 21 new tests. One used the QA candidate and one used the Build 363 Sandbox client, screen and build marker with the same candidate changes. Targeted TypeScript checks passed. The tests simulated Apple, network status and storage. The deadline tests used an accelerated clock. They do not establish event delivery or timing on a real device, or cover an update arriving after the native purchase call starts. No live configuration, build, purchase or entitlement changed.
 
+### StoreKit handoff, plan changes and grace evidence
+
+The iOS candidate rechecks the unfinished queue and the Apple update counter after product lookup. When an update interrupts checkout before the sheet, the app clears only the unsent attempt and explains the interruption in English or Spanish. It records a finish for duplicate suppression only when the bridge reports finishing the exact transaction. A server-verified entitlement may already be absent from the queue. An absent item remains eligible for a future scan. Malformed and mismatched replies leave work unresolved.
+
+While an enabled Membership screen is visible and idle, it checks the plan every minute without reloading prices or requesting Apple sync. Hidden screens, manual actions and newer responses invalidate earlier checks. An older plan lookup cannot clear the current reminder. Expiry, recovery and a resumed checkout update the visible controls. The regular release switch remains off.
+
+Eight new simulations reproduced misleading precheck or recovery reports. The read-only diagnostics now flag a conflicting subscription, expiration or revocation on the same series and reject ambiguous starting receipts. Tests preserve early ordinary renewals and older events that predate the new period. The service's plan logic was unchanged.
+
+At 13:14 Central on December 18, the revised Staging V2 observation still excluded the refunded period and the recovery report returned no qualifying row. All 21 receipts matched unique events in the history check. There were no signed grace deadlines and no open checkout windows. The separate Staging billing monitor matched Free with no new alerts. These checks did not submit a receipt or change a setting.
+
+Both offline configurations passed 845 checks each, with 667 subscription, 176 Apple and Membership, and two signing checks. Each passed targeted strict TypeScript validation. The second run used the [Build 363 Sandbox client and screen](https://github.com/rodriguezdiego326-max/the-way-app/commit/54b45dc919d4ec53b32e5f7b3b99a1cf4e2f951e) and preserved the 363 marker alongside candidate changes. The first full run identified an outdated test adapter that omitted a finish response. The revised rehearsal checks the queue and returns the exact ID only after the matching server acknowledgement.
+
+Swift checks inspected source only. Native compilation, real StoreKit timing and physical validation of this candidate remain open. The installed Build 363 is unchanged. No upload or production deployment was performed.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
