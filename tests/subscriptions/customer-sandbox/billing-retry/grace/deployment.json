@@ -67,6 +67,46 @@
     "skipped": 0,
     "note": "Includes repeat coverage of the previous recovery suite. Simulated Apple signatures. Separate TypeScript and bundle checks passed."
   },
-  "appStoreConnect": "Not yet confirmed",
-  "liveGrace": "Pending. Earlier verified billing retry had no grace and cannot establish a grace pass."
+  "appStoreConnect": {
+    "status": "APPLE_SANDBOX_GRACE_VERIFIED",
+    "sourceCommit": "fe380a6ad9367e40e81056288eb3c58b6c927ec7",
+    "appId": "6803636196",
+    "changed": true,
+    "production": false,
+    "sandbox": true,
+    "renewalType": null,
+    "duration": null,
+    "codemagicBuildId": "6b25101b6ab779f54a4360de",
+    "workflowRun": 50279863253,
+    "controller": "7e0552bdbccacc59c536602c8a27355d1aef7048",
+    "verifiedUTC": "2026-12-18T10:52:33Z",
+    "scope": "One API-only run. V2 Sandbox URL and regular bundle matched. The only PATCH attribute was sandboxOptIn. No duration or renewal type was returned before or after the change.",
+    "maxM2Minutes": 5
+  },
+  "liveGrace": "Pending Apple notification after the paid end. The configuration readback alone cannot establish a live pass.",
+  "preRenewal": {
+    "device": "Owner reported Family, purchases paused, dedicated tester renewals switched off.",
+    "server": {
+      "checked_at": "2026-12-18 10:54:36.308791+00",
+      "purchased_at": "2026-12-18 10:34:00+00",
+      "paid_end": "2026-12-18 11:04:00+00",
+      "invalidated": false,
+      "family_product": true,
+      "effective_deadline": null,
+      "grace_events": 0,
+      "retry_events": 0,
+      "signed_deadline": null,
+      "renewal_signed": null,
+      "expiry_event": null,
+      "receipts": 16,
+      "isolated": true,
+      "observation": "before_paid_end"
+    }
+  },
+  "branchChecks": {
+    "passed": 366,
+    "failed": 0,
+    "source": "6af6707d93997a5ee3ce797354818ad08e8a60d9",
+    "note": "Reran the README command with follow-grace.sql and the new scenario checks, using branch-matched source, tests and Codemagic configuration. Supersedes the earlier mixed source count for this branch. No iOS signing or upload."
+  }
 }

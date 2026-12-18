@@ -24,3 +24,5 @@ Verify the regular app's [App Store Connect configuration](https://developer.app
 2. Switch off renewals on the dedicated Sandbox tester before renewal. Keep the switch off only for the agreed test interval. Restore it immediately if interrupted.
 3. Require signed_grace_active after the original paid end and verify Family automatically on the iPhone. Do not accept an ordinary retry, an unverified notice, a pre-expiry screenshot or a new payment as evidence of grace.
 4. Turn renewals back on. Verify a signed successor and automatic Family on the same account. To test an unrecovered expiration separately, observe the signed deadline and Free before re-enabling renewals. Track each result separately. No manual Restore, Verify, refund or repurchase.
+
+Use follow-grace.sql to track recovery after the receipt changes. Check that prior_expiry equals the pinned paid end. This query never submits a proof. Track a pending signed payment, a receipt with matching signed times and the device response separately. A receipt from another path or a conflicting event needs investigation. Recheck verify.sql for isolation and checkout controls.

@@ -89,6 +89,10 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await grace();assert.equal((await status()).plan,'family');
     await event(kind,'12');assert.equal((await status()).plan,'free');
   });
+  const follow=async()=>(await db.exec(source('../grace/follow-grace.sql'))).flatMap(r=>r.rows);
+  test('a grace notice without signed deadline cannot start a recovery check',async()=>{
+    await grace({data:{signedRenewalInfo:null}});assert.deepEqual(await follow(),[]);
+  });
   for(const phase of ['during','after'])test('verified payment '+phase+' grace replaces deadline with paid expiry',async()=>{
     await grace();assert.equal((await status()).basis,'verified_sandbox_grace');
     if(phase==='after'){
@@ -96,10 +100,15 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
         [uuid(5),'b'.repeat(64),iso(-50000)]);
       assert.equal((await status()).plan,'free');
     }
+    assert.equal((await follow())[0].observation,'awaiting_recovery');
     assert.equal(await send(),200);
+    assert.equal((await follow())[0].observation,'proof_awaiting_authenticated_status');
+    assert.equal(await receipts(),1);
     const s=await status();assert.equal(s.plan,'family');assert.equal(s.basis,undefined);
     assert.equal(Date.parse(s.expiresAt),tx.expiresDate);assert.equal(await receipts(),2);
+    assert.equal((await follow())[0].observation,'verified_successor_'+phase+'_grace');
     await event('REFUND');assert.equal((await status()).plan,'free');
+    assert.equal((await follow())[0].observation,'stop_adverse_event');
   });
   test('clock alone ends grace without a terminal event',async()=>{
     await grace();assert.equal((await status()).plan,'family');
