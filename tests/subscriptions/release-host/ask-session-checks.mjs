@@ -123,14 +123,14 @@ export function checkAskSessions({test,db,id,rpc}){
  });
 }
 
-export async function bundleHandler(exposeFallback=false){
+export async function bundleHandler(exposeFallback=false,extraPlugins=[]){
  const root='supabase/functions/the-way-intelligence';
  const entry=root+'/index.ts';
  return build({
   ...(exposeFallback?{stdin:{loader:'ts',resolveDir:process.cwd()+'/'+root,
    contents:readFileSync(entry,'utf8')+'\nglobalThis.fixtureFallback = devProvider;'}}:{entryPoints:[entry]}),
   bundle:true,write:false,format:'iife',platform:'neutral',
-  plugins:[{name:'deno-types',setup(ctx){
+  plugins:[...extraPlugins,{name:'deno-types',setup(ctx){
    ctx.onResolve({filter:/^jsr:@supabase\/functions-js\/edge-runtime\.d\.ts$/},()=>({path:'types',namespace:'local'}));
    ctx.onLoad({filter:/.*/,namespace:'local'},()=>({contents:''}));
   }}]

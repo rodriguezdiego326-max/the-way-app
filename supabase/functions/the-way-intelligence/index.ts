@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { commercialSourceAllowed } from "./commercialSourceGate.ts";
+import { commercialSourceAllowed, eligibleCommercialSourceIds } from "./commercialSourceGate.ts";
 import { authorizeAskRequest } from "./subscriptionGate.ts";
 
 // ============================================================
@@ -591,21 +591,31 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
   const rejectedSourceIds: string[] = [];
 
   try {
-    const srcRes = await fetch(`${supabaseUrl}/rest/v1/library_sources?content_status=eq.verified&verified=eq.true&select=id,title,source_type,authority_level,author_id,chapter,section,verified,content_status,public_domain,copyright_status,license_type&order=authority_level.asc&limit=50`, {
-      headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}` },
-    });
-
+    const eligibleIds = commercialRightsGate ? eligibleCommercialSourceIds() : [];
     let sources: Array<Record<string, unknown>> = [];
-    if (srcRes.ok) sources = await srcRes.json();
-    if (commercialRightsGate) sources = sources.filter(s => commercialSourceAllowed(s));
-
-    let chunks: Array<Record<string, unknown>> = [];
-    if (doctrineIds.length > 0) {
-      const doctrineFilter = doctrineIds.map((d) => `"${d}"`).join(",");
-      const chunkRes = await fetch(`${supabaseUrl}/rest/v1/source_chunks?verified=eq.true&select=*&doctrine_tags=ov.{${doctrineFilter}}&limit=30`, {
+    if (!commercialRightsGate || (eligibleIds.length && doctrineIds.length)) {
+      const scope = commercialRightsGate ? "&id=in.(" + eligibleIds.join(",") + ")" : "";
+      const srcRes = await fetch(`${supabaseUrl}/rest/v1/library_sources?content_status=eq.verified&verified=eq.true&select=id,title,source_type,authority_level,author_id,chapter,section,verified,content_status,public_domain,copyright_status,license_type&order=authority_level.asc&limit=50${scope}`, {
         headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}` },
       });
-      if (chunkRes.ok) chunks = await chunkRes.json();
+      const result = srcRes.ok ? await srcRes.json() : [];
+      if (Array.isArray(result)) sources = result.filter(s => s && typeof s.id === "string"
+        && (!commercialRightsGate || (eligibleIds.includes(s.id) && commercialSourceAllowed(s))));
+    }
+
+    // Only the source identifier and tag match are used. Do not retrieve
+    // passage text or inspect unapproved works when commercial controls apply.
+    let chunks: Array<Record<string, unknown>> = [];
+    if (doctrineIds.length && sources.length) {
+      const scope = commercialRightsGate ? "&source_id=in.(" + sources.map(s => s.id).join(",") + ")" : "";
+      const doctrineFilter = doctrineIds.map((d) => `"${d}"`).join(",");
+      const chunkRes = await fetch(`${supabaseUrl}/rest/v1/source_chunks?verified=eq.true&select=source_id,verified,doctrine_tags&doctrine_tags=ov.{${doctrineFilter}}&limit=30${scope}`, {
+        headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}` },
+      });
+      const matches = chunkRes.ok ? await chunkRes.json() : [];
+      if (Array.isArray(matches)) chunks = matches.filter(c => c && typeof c.source_id === "string"
+        && c.verified === true && Array.isArray(c.doctrine_tags)
+        && c.doctrine_tags.some((tag: unknown) => typeof tag === "string" && doctrineIds.includes(tag)));
     }
 
     const sourceMap = new Map<string, Record<string, unknown>>();
@@ -620,11 +630,11 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
 
     for (const sourceId of chunksBySource.keys()) {
       const source = sourceMap.get(sourceId);
-      if (!source) { rejectedSourceIds.push(sourceId); continue; }
+      if (!source) { if (!commercialRightsGate) rejectedSourceIds.push(sourceId); continue; }
       if (source.content_status !== "verified" || !source.verified) { rejectedSourceIds.push(sourceId); continue; }
 
       let authorName = source.title as string;
-      if (source.author_id) {
+      if (typeof source.author_id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(source.author_id)) {
         try {
           const authorRes = await fetch(`${supabaseUrl}/rest/v1/library_authors?id=eq.${source.author_id}&select=name&limit=1`, {
             headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}` },
@@ -649,7 +659,7 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
     }
 
     for (const s of sources) {
-      if (!chunksBySource.has(s.id as string) && s.authority_level === 1) {
+      if (!commercialRightsGate && !chunksBySource.has(s.id as string) && s.authority_level === 1) {
         citations.push({
           source_id: s.id as string,
           source_type: s.source_type as string,
@@ -996,6 +1006,7 @@ function computeVerificationState(
   isCrisis: boolean,
 ): VerificationState {
   if (isDivine || isCrisis) return 'NO_EXTERNAL_SOURCES_REQUIRED';
+  if (sourceUnavailable) return 'SOURCES_UNAVAILABLE';
   const allCitations = [...scriptureSources, ...confessionalSources, ...historicalSources];
   const verified = allCitations.filter((citation) => citation.verified);
   if (verified.length === 0) return 'SOURCES_UNAVAILABLE';
