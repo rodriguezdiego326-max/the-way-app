@@ -140,5 +140,24 @@
     "Free at 20:38 and Family at 20:45 Central are separate server measurements. Exact device recovery trigger unknown.",
     "One subsequent claim-sized POST returned HTTP 409. The rejected transaction and reason cannot be identified from these logs. The 19:59 renewal has no matching receipt.",
     "No paid-access, notification worker, or uninterrupted renewal pass is implied."
-  ]
+  ],
+  "mixedReceiptTests": {
+    "source": "c16c05f4f74c55795740353cc73c9d42bd738017",
+    "offlineRun": 50212074791,
+    "pass": 151,
+    "fail": 0,
+    "typechecksPassed": true,
+    "orders": [
+      [
+        200,
+        409
+      ],
+      [
+        409,
+        200
+      ]
+    ],
+    "replayVerified": true,
+    "observed": "The isolated client accepted and finished the valid renewal and did not finish the expired transaction. One transaction remained stored after replay. The evidence cannot identify the cause of the live 409."
+  }
 }
