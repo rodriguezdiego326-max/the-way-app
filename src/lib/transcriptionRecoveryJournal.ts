@@ -35,8 +35,12 @@ export function listRecovery(storage: CleanupQueueStorage, owner: string): Recov
 }
 function write(storage: CleanupQueueStorage, owner: string, entries: RecoveryEntry[]) {
   if (closedOwners.has(owner)) throw new Error('Recovery owner closed');
-  if (entries.length) storage.setItem(key(owner), JSON.stringify(entries));
-  else storage.removeItem(key(owner));
+  // A pending part must survive a restart before dispatch can begin.
+  const k = key(owner);
+  const expected = entries.length ? JSON.stringify(entries) : null;
+  if (expected === null) storage.removeItem(k);
+  else storage.setItem(k, expected);
+  if (storage.getItem(k) !== expected) throw new Error('Recovery journal write failed');
 }
 export function rememberRecovery(storage: CleanupQueueStorage, owner: string, recordingId: string, jobId: string) {
   const entry = { recordingId, jobId, pendingPart: null };

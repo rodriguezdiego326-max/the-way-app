@@ -5,7 +5,7 @@ import { forgetRecovery, listRecovery, pendingDispatch, rememberRecovery, setPen
 // A live mount owns its job until it settles. Foreground/reopen recovery may
 // close abandoned jobs only; it cannot race an in-process upload or export.
 const live = new Set<string>();
-const recovering = new Map<string, Promise<boolean>>();
+const recovering = new Map<string, { owner: string; recordingId: string; work: Promise<boolean> }>();
 export function beginDurableJob(job: TranscriptionJob, owner: string) {
   if (isSermonAccountErasureActive(owner)) throw new Error('Recording erasure pending');
   rememberRecovery(localStorage, owner, job.recordingId, job.jobId);
@@ -18,13 +18,20 @@ export function beginDurableJob(job: TranscriptionJob, owner: string) {
   };
 }
 export function releaseDurableJob(job: TranscriptionJob, complete: boolean) {
-  if (complete && job.ownerId) forgetRecovery(localStorage, job.ownerId, job.jobId);
-  live.delete(job.jobId);
+  try {
+    if (complete && job.ownerId) forgetRecovery(localStorage, job.ownerId, job.jobId);
+  } finally {
+    // A failed journal update must not strand a settled job in the live set.
+    live.delete(job.jobId);
+  }
 }
 function recoverEntry(owner: string, entry: RecoveryEntry): Promise<boolean> {
   if (live.has(entry.jobId)) return Promise.resolve(false);
   const existing = recovering.get(entry.jobId);
-  if (existing) return existing;
+  if (existing) {
+    return existing.owner === owner && existing.recordingId === entry.recordingId
+      ? existing.work : Promise.resolve(false);
+  }
   const work = (async () => {
     const job: TranscriptionJob = { ownerId: owner, recordingId: entry.recordingId,
       jobId: entry.jobId, token: entry.jobId, parts: [], texts: [], cancelled: true };
@@ -34,7 +41,7 @@ function recoverEntry(owner: string, entry: RecoveryEntry): Promise<boolean> {
     forgetRecovery(localStorage, owner, entry.jobId);
     return true;
   })();
-  recovering.set(entry.jobId, work);
+  recovering.set(entry.jobId, { owner, recordingId: entry.recordingId, work });
   void work.finally(() => recovering.delete(entry.jobId)).catch(() => undefined);
   return work;
 }

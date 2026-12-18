@@ -3,7 +3,8 @@ import { rememberTerminalCleanup, retryTerminalCleanup } from '@/lib/transcripti
 import { removeTemporaryCloudAudio } from '@/lib/transcriptionTempCleanup';
 const BUCKET = 'sermon-transcription-temp';
 async function currentOwner(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  if (error) return null;
   return data.session?.user.id ?? null;
 }
 export function queueTerminalAudioCleanup(owner: string, job: string): void {
@@ -16,6 +17,8 @@ export async function removeCloudAudio(owner: string, job: string): Promise<void
     list: async (path, options) => { await check(); return store.list(path, options); },
     remove: async paths => { await check(); return store.remove(paths); },
   }, owner, job);
+  // A session change can make the last listing appear empty.
+  await check();
 }
 
 export async function retryTerminalAudioCleanup(owner: string): Promise<void> {

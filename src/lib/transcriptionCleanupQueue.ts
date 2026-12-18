@@ -13,13 +13,21 @@ function read(storage: CleanupQueueStorage, owner: string): string[] {
   if (!Array.isArray(value) || value.length > MAX_JOBS || value.some(id => typeof id !== 'string' || !UUID.test(id)) || new Set(value).size !== value.length) throw new Error('Invalid cleanup queue');
   return value as string[];
 }
+function write(storage: CleanupQueueStorage, owner: string, jobs: string[]) {
+  const k = key(owner);
+  if (closedAccounts.has(owner)) throw new Error('Cleanup account closed');
+  const expected = jobs.length ? JSON.stringify(jobs) : null;
+  if (expected === null) storage.removeItem(k);
+  else storage.setItem(k, expected);
+  if (storage.getItem(k) !== expected) throw new Error('Cleanup queue write failed');
+}
 export function rememberTerminalCleanup(storage: CleanupQueueStorage, owner: string, job: string): void {
   if (!UUID.test(job)) throw new Error('Invalid cleanup job');
   if (closedAccounts.has(owner)) throw new Error('Cleanup account closed');
   const jobs = read(storage, owner);
   if (jobs.includes(job)) return;
   if (jobs.length >= MAX_JOBS) throw new Error('Cleanup queue is full');
-  storage.setItem(key(owner), JSON.stringify([...jobs, job]));
+  write(storage, owner, [...jobs, job]);
 }
 export function retryTerminalCleanup(storage: CleanupQueueStorage, owner: string, currentOwner: () => Promise<string | null>, remove: (job: string) => Promise<void>): Promise<void> {
   key(owner);
@@ -32,8 +40,7 @@ export function retryTerminalCleanup(storage: CleanupQueueStorage, owner: string
       await remove(job);
       if (closedAccounts.has(owner) || await currentOwner() !== owner) throw new Error('Cleanup account changed');
       const remaining = read(storage, owner).filter(id => id !== job);
-      if (remaining.length) storage.setItem(key(owner), JSON.stringify(remaining));
-      else storage.removeItem(key(owner));
+      write(storage, owner, remaining);
     }
   })();
   drains.set(owner, work);
