@@ -44,7 +44,7 @@ Replay schema and verify real Auth sessions, gateway checks, account revocation/
 | Eligible shared adult | An accepted eligible adult otherwise on Free uses a separate Personal Plus allowance. Confirm household eligibility before advertising shared access. |
 | Owner and complimentary | The server resolves these separately. Their limits and personal usage stay out of the checkout response. |
 
-The [Ask handler](../../supabase/functions/the-way-intelligence/index.ts) checks consent and short-term rate limits separately. The [subscription check](../../supabase/functions/the-way-intelligence/subscriptionGate.ts) bypasses daily reservation for safety support or disabled enforcement. When enforced, an accepted reservation consumes one attempt even if the answer fails. Changing plans preserves the counter for the same account and UTC day. The [client](../../src/lib/intelligenceService.ts) distinguishes daily exhaustion from a temporary rate limit, restricted deep study, missing consent and unavailable access. No automatic paid request is repeated.
+The [Ask handler](../../supabase/functions/the-way-intelligence/index.ts) checks consent and short-term rate limits separately. The [subscription check](../../supabase/functions/the-way-intelligence/subscriptionGate.ts) bypasses daily reservation for safety support or disabled enforcement. When enforced, an accepted reservation consumes one attempt even if the answer fails. Changing plans preserves the counter for the same account and UTC day. The [client](../../src/lib/intelligenceService.ts) distinguishes daily exhaustion from a temporary rate limit, restricted deep study, missing consent and unavailable access. The client sends a single request. The server can retry generation within its configured retry count. Authentication failures and provider throttling stop retries.
 
 **Before enabling any purchases**
 
@@ -65,48 +65,52 @@ The [Ask handler](../../supabase/functions/the-way-intelligence/index.ts) first 
 3. With checkout and enforcement still disabled, qualify the handler and [session reservation SQL](release-host/ask-session.sql) together. The SQL closes service access to both older flag-based functions. Applying the older grants again would reopen those paths. A rollback must preserve usage history, existing plan access and receipt recovery.
 4. Verify the endpoint source and server configuration independently. Test real authentication, MFA downgrade, sign-out, grant revocation, the daily limit and an eligible Family adult on isolated accounts. A database permission check alone cannot verify these behaviors.
 
-**Read-only permission check**
+**Staging V2 database result, December 18 at 15:26 Central**
 
-The query checks named function signatures, execution privileges, definer mode and empty search paths. It reads no customer records and makes no reservation. Review any missing function or unexpected access before a hosted rehearsal.
+The [original offline rehearsal](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50386911801) used synthetic Auth responses, a disposable database and the development answer provider. At 14:58 Central, Staging matched only the two session checks. Seven functions were missing and the service role could call both older reservation functions directly.
 
-```sql
-begin read only;
-with expected(signature, access_mode, definer) as (values
- ('public.billing_check_active_session(uuid,uuid)','service',false),
- ('billing_candidate.check_active_session(uuid,uuid)','service',true),
- ('public.billing_reserve_session_ask(uuid,uuid,boolean,boolean)','service',false),
- ('billing_candidate.reserve_session_ask(uuid,uuid,boolean,boolean)','service',true),
- ('public.billing_checkout_ask_limits()','service',false),
- ('billing_candidate.checkout_ask_limits()','service',true),
- ('public.resolve_complimentary_access(uuid,uuid,text)','service',true),
- ('public.billing_reserve_ask(uuid,boolean,boolean,boolean)','internal',false),
- ('billing_candidate.reserve_ask(uuid,boolean,boolean,boolean)','internal',true),
- ('public.get_my_membership_preview_status()','self',false),
- ('private.membership_preview_status()','self',true)
-), actual as (
- select e.*,p.oid,p.prosecdef,p.proconfig,
-  has_function_privilege('anon',p.oid,'execute') as anonymous,
-  has_function_privilege('authenticated',p.oid,'execute') as signed_in,
-  has_function_privilege('service_role',p.oid,'execute') as service
- from expected e left join pg_catalog.pg_proc p on p.oid=to_regprocedure(e.signature)
-)
-select signature,case
- when oid is null then 'missing'
- when anonymous or signed_in is distinct from (access_mode='self')
-   or service is distinct from (access_mode='service') then 'check_grants'
- when prosecdef is distinct from definer or not coalesce(proconfig @> array['search_path=""'],false)
-   then 'check_definition'
- else 'matched' end as result
-from actual order by signature;
-rollback;
+The [qualified change](https://github.com/rodriguezdiego326-max/the-way-app/commit/410520a93c7ca439462cb3ce630d99e362216bf3) passed [1,009 automated checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50391333771). Staging V2 migration `20261218212601` installed the seven functions and the private grant table and revoked both direct service paths. The stored 16,108-byte SQL statement matched the tested forward digest. The following checks passed again at 15:31 Central.
+
+| Check | Result |
+| --- | --- |
+| [Read-only Ask report](release-host/ask-readiness.sql) | All 11 signatures, bodies, return types, execution permissions, search paths and definer modes matched. |
+| Private grants | Row-level security on, zero grant rows and no direct table or column privileges for anonymous, signed-in or service roles. |
+| Role checks in read-only transactions | A random synthetic subject with the authenticated database role saw no owner, subscription or translation access. Service calls returned no checkout limits and a disabled reservation. This did not exercise a live Auth session. |
+| [Billing ledger](release-host/ledger-readiness.sql) | All 16 functions matched. All 1,173 rows across 28 billing tables retained the same counts and ordered hashes. Checkout window closed. Billing, grace and premium enforcement remained disabled. |
+| Sandbox | Free, 21 matched receipts, zero active periods and no signed deadline. The refunded receipt stays excluded. Six notification reviews and three refresh reviews remain on record. No new alert. |
+
+The [offline generator](release-host/staging-ask-assembly.mjs) produces the following checksums at the qualified commit.
+
+```sh
+node tests/subscriptions/release-host/staging-ask-assembly.mjs forward | sha256sum
+node tests/subscriptions/release-host/staging-ask-assembly.mjs rollback | sha256sum
 ```
 
-| Environment | Evidence |
+| Direction | SHA-256 |
 | --- | --- |
-| Isolated candidate database | All 11 signatures matched. The check identified a deliberately restored legacy grant in a disposable database. |
-| Staging V2 at 14:58 Central | Both session functions matched. Both legacy reservation functions still permit the service role. The new reservation pair, checkout-limit pair, preview pair and personal grant resolver are absent. The personal grants table and Ask endpoint are also absent. Billing remained disabled. |
+| Forward | `2ca0fb1fd136744f039fd6c160043482a898aca78ff7dc1e153c30c741673e62` |
+| Rollback | `182ed443813f5630975110a1c95330b3579dbce7d49a623e156723022db42c5b` |
 
-[Candidate 0509f2e](https://github.com/rodriguezdiego326-max/the-way-app/commit/0509f2e8146057b062fde6e3145a0d0cbb7578c7) passed [994 automated checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50386911801). The local transport exercised the real Ask request handler with synthetic Auth responses, an isolated PostgreSQL database and the development answer provider. English and Spanish fallback and prior-verse responses completed. A conversation reference alone cannot certify a source. The strict server type check uses minimal runtime declarations. Live Deno, hosted Auth and actual provider behavior remain unverified.
+Rollback was tested only in a disposable database. It restores both prior service grants. Use it only for recovery after reviewing that consequence, confirming the grant table is still empty and verifying the staging fingerprint, inactive controls and idle workers. Any mismatch must halt the operation. Repeat the permission report and compare the billing evidence with the baseline afterward.
+
+### Ask service readiness on December 18
+
+**Candidate only.** [Source b9dcf29](https://github.com/rodriguezdiego326-max/the-way-app/commit/b9dcf2902f1b2fde22c8de54407732b57eecacb5) passed [1,012 checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50392329126) with no skips, app type checking, language checks and offline packaging. All 134 Bible and 67 cross-reference files matched. The server and client changes are separate from Build 363. No paid provider request, deployment of the Ask endpoint or Apple operation took place.
+
+- Public health checks return `provider_check: not_run`. They make no provider request and establish liveness only. Any monitor expecting the old connection result must treat the new value as untested.
+- The [handler tests](release-host/ask-session-checks.mjs) simulate denied credentials, provider throttling, malformed responses, errors and failed validation. Provider failures use fixed codes in diagnostics. Every answer must pass validation, including a local fallback. If both fail, the service returns 503. The [client checks](release-feature-access.test.mjs) reject missing or failed validation and strip legacy provider diagnostics before history storage. The candidate identifies fallback guidance in English and Spanish. Existing messages were left untouched.
+- An unavailable short-term rate check blocks paid calls before daily reservation. An ordinary exhausted bucket returns 429. A storage outage still permits local safety guidance after authentication and consent. The update compares the previous timestamp and balance and checks the returned row. Verify concurrent writes against the target database before rollout.
+
+**Hosted work remaining.** The [service inventory](release-host/ask-service-readiness.sql) checks catalog metadata without reading questions or account rows. Staging V2 has the consent columns on profiles. Its ten deployed functions do not include `the-way-intelligence`. Seven supporting tables were absent.
+
+| Area | Next check on an isolated host |
+| --- | --- |
+| Request guard | Confirm one unique bucket per identifier and endpoint, numeric token precision and service-only writes to `rate_limit_buckets`. Exercise simultaneous first requests, two updates of the same balance and a lost write. Confirm only the winning request can reach paid generation. |
+| Usage and audit | Verify `ai_usage_log` and `audit_trail` permissions, successful inserts, retention and deletion coverage without logging question text or raw errors. |
+| Citations | Check `library_authors`, `library_sources` and `source_chunks` against approved content and the commercial rights filter. Test absent and unapproved sources. |
+| Cache | `retrieval_cache` is bypassed when commercial rights enforcement or production billing is active. Keep it outside the commercial rehearsal. |
+
+A catalog match cannot establish runtime behavior. Verify the endpoint with a controlled offline provider first. Repeat the signed-in user, MFA, revocation, Family and reset checks above. Keep checkout and commercial controls paused pending the required approvals and independent release checks.
 
 ### Staging V2 ledger alignment on December 18
 
