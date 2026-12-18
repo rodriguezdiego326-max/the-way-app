@@ -161,6 +161,27 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     assert.equal(row.recorded_after_expiry,1);assert.equal(row.unexpired_receipts,0);
     assert.equal((await status()).plan,'free');
   });
+  test('signed refund and later receipt invalidation are separate evidence for one period',async()=>{
+    await db.exec("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes'");
+    await event('DID_RENEW','12');
+    assert.equal((await status()).plan,'family');
+    assert.equal((await history()).periods_with_refund,0);
+    const refund=id=>query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'REFUND','reconcile','11',$4)",
+      [uuid(id),String(id).repeat(64),iso(-500),id===4?'99':'12']);
+    await refund(4);
+    assert.equal((await history()).unexpired_with_refund,0);
+    assert.equal((await status()).plan,'family');
+    await refund(5);
+    const pending=await history();
+    assert.equal(pending.periods_with_refund,1);assert.equal(pending.refunded_without_invalidation,1);
+    assert.equal(pending.unexpired_receipts,1);assert.equal(pending.unexpired_with_refund,1);
+    assert.equal(pending.refunds_invalidated,0);assert.equal((await status()).plan,'free');
+    await db.exec("update billing_candidate.customer_sandbox_receipts set invalidated=true where transaction_id='12'");
+    const after=await history();
+    assert.equal(after.periods_with_refund,1);assert.equal(after.refunded_without_invalidation,0);
+    assert.equal(after.unexpired_receipts,0);assert.equal(after.unexpired_with_refund,0);
+    assert.equal(after.refunds_invalidated,1);assert.equal((await status()).plan,'free');
+  });
   registerScreen({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,send,grace,source});
   registerHistory({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,source,history});
   test('guarded rollback restores the earlier status source',async()=>{

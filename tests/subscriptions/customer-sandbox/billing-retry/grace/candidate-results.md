@@ -47,8 +47,19 @@ Both languages cover a fresh proof after an ordinary renewal, a rejected proof, 
 
 The observation covers the visible result and the two adjacent paid intervals. Request metadata alone cannot establish which callback ran or rule out a momentary server response of Free before the receipt arrived. A normal renewal cannot establish recovery from a failed renewal or an Apple grace deadline.
 
+### Delayed refund on Build 363
+
+**Passed for the regular app in Sandbox.** The owner saw the pending message at 07:16 Central with Family still active, checkout closed and the duplicate refund button hidden. The renewal-status change and the unlinked request for usage information were insufficient to remove the plan.
+
+Staging received a signed REFUND for this same renewal at 07:23:52, approximately 10 minutes 56 seconds before the scheduled 07:34:48 end. The authenticated plan was Free at 07:23:59. Thirteen successful status-sized requests arrived at roughly 31-second intervals from 07:17:52 to 07:24:06. The owner reported the change to Free during the hands-off check. Staging still showed Free with checkout closed at 07:25:43. No extra receipt was recorded. The timing is consistent with polling, but the request metadata cannot prove the exact callback or screen transition time.
+
+[Period check](refund-363.sql) · [Redacted server and iPhone evidence](refund-363.json) · [Receipt history](history.sql)
+
+Two distinct receipts now have signed refunds. At the last check, the previous refunded receipt was flagged invalidated, while the new one was still inside its paid dates and lacked the separate device flag. The signed refund alone removed this period from the test plan. The unexpired receipt count is a date-based check and cannot establish access. Queue completion, separate revocation and a production entitlement remain independent.
+
+The updated suite passed 569 subscription checks, 60 additional checks and two Python checks per environment with no skips. The six added English and Spanish scenarios deliver a delayed refund, return from the background after the 20-check limit, and let the original period expire without a decision. One additional history test distinguishes an unrelated refund from a matching one and subsequent invalidation. The Apple verifier and device are simulated in those tests.
+
 ### Remaining physical checks
 
-1. Test the updated refund status on Build 363 against a verified active Sandbox period with checkout paused. Track the submission message, any signed refund, any receipt invalidation and the screen result separately. A submitted request alone is insufficient.
-2. Keep the dedicated tester switched on between tests. After the configuration window, require a signed grace deadline and a device result after the original period ends. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
-3. Delayed server polling still needs a delayed notice to establish a live result. The ordinary renewal above does not prove which timer fired.
+1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.
+2. The delayed checks after expiration are separate from refund polling. Their live assessment requires a delayed recovery notice on a new verified period. Neither the earlier ordinary renewal nor this refund established that result.

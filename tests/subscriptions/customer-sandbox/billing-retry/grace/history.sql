@@ -41,6 +41,11 @@ with owner as (
   count(*) filter(where paired and notification_type='DID_RENEW' and phase is null) as regular_renewals,
   count(*) filter(where paired and notification_type='DID_RENEW' and phase is null and late) as recorded_after_expiry,
   count(*) filter(where paired and notification_type='EXPIRED') as expirations,
+  -- The signed refund can deny access before a device reports revocation.
+  -- Count distinct periods independently of the existing event count below.
+  count(distinct transaction_id) filter(where paired and notification_type='REFUND') as periods_with_refund,
+  count(distinct transaction_id) filter(where paired and notification_type='REFUND' and not invalidated)
+    as refunded_without_invalidation,
   count(*) filter(where paired and notification_type='REFUND' and invalidated) as refunds_invalidated,
   count(*) filter(where paired and notification_type='DID_FAIL_TO_RENEW' and phase='retry') as retries,
   count(*) filter(where paired and notification_type='DID_RENEW' and phase='recovery') as recoveries,
@@ -49,6 +54,12 @@ with owner as (
   count(*) filter(where paired and phase='grace' and deadline is not null) as grace_deadlines,
   count(*) filter(where paired and notification_type='GRACE_PERIOD_EXPIRED') as grace_expirations,
   (select max(expires_at) from history) as last_paid_end,
+  -- These are clock and ledger observations only. Read the authenticated
+  -- membership status separately to establish the displayed plan.
+  (select count(*) from history r where not r.invalidated and r.purchased_at<=statement_timestamp()
+    and r.expires_at>statement_timestamp() and exists(select from signals s
+      where s.original_transaction_id=r.original_id and s.transaction_id=r.transaction_id
+        and s.notification_type='REFUND')) as unexpired_with_refund,
   (select count(*) from history where not invalidated and purchased_at<=statement_timestamp()
     and expires_at>statement_timestamp()) as unexpired_receipts,
   (select count(*)=1 from owner) and not exists(select from billing_candidate.customer_sandbox_window)

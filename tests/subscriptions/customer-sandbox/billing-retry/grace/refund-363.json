@@ -1,6 +1,6 @@
 {
   "scope": "Regular SOLAPATH Build 363 owner Sandbox, Staging V2 only",
-  "state": "SUBMISSION_CONFIRMED_DECISION_PENDING",
+  "state": "PASS_SANDBOX_REFUND_BEFORE_EXPIRY",
   "precheck": {
     "checked_at": "2026-12-18 13:10:16.810096+00",
     "purchased_at": "2026-12-18 13:04:48+00",
@@ -28,7 +28,7 @@
       "Build 363 source plus the same test and SQL files locally"
     ],
     "countsPerEnvironment": {
-      "subscriptions": 568,
+      "subscriptions": 569,
       "additional": 60,
       "python": 2,
       "failed": 0,
@@ -47,9 +47,10 @@
     "languages": [
       "en",
       "es"
-    ]
+    ],
+    "additionalCoverage": "Separate signed refund evidence from the later device invalidation flag."
   },
-  "limits": "The renewal status notice matches the current receipt. The separate information request has no stored transaction identifiers. Neither establishes a decision. No consumption data was sent. The owner screenshot shows submission only. Automatic removal requires an independent device observation before the original period ends.",
+  "limits": "The owner's 07:16 screenshot confirms a pending submission. The renewal status notice matches the current receipt. The separate information request has no stored transaction identifiers. No consumption data was sent. The matching REFUND is sufficient for the Staging server to deny this period even while the device invalidation flag is false. The phone result comes from the owner. Request metadata cannot identify which callback changed the display. The notification remained queued at observation. No device invalidation, separate REVOKE, or queue completion is inferred. No production result follows.",
   "deviceAtSubmission": {
     "observation": "07:16 Central, owner screenshot",
     "message": "Sandbox refund requested. Family is still active. No need to submit again.",
@@ -92,5 +93,133 @@
       "received_at": "2026-12-18 13:15:46.886233+00",
       "same_period": null
     }
-  ]
+  ],
+  "server": {
+    "lastFamily": "2026-12-18 13:23:24.124639+00",
+    "firstFree": {
+      "checked_at": "2026-12-18 13:23:59.546084+00",
+      "purchased_at": "2026-12-18 13:04:48+00",
+      "expires_at": "2026-12-18 13:34:48+00",
+      "invalidated": false,
+      "within_period": true,
+      "isolated": true,
+      "receipts": 21,
+      "receipts_since_start": 1,
+      "plan": "free",
+      "status": "available",
+      "checkout": false,
+      "plan_end": null,
+      "matched_renewals": 1,
+      "refunds": 1,
+      "signed_refund": "2026-12-18 13:23:51.329+00",
+      "received_refund": "2026-12-18 13:23:52.252459+00",
+      "revocations": 0,
+      "conflicts": 0,
+      "observation": "refund_and_free_before_expiry"
+    },
+    "event": {
+      "observed": "2026-12-18 13:24:56.237875+00",
+      "notification_type": "REFUND",
+      "kind": "reconcile",
+      "state": "queued",
+      "signed_at": "2026-12-18 13:23:51.329+00",
+      "received_at": "2026-12-18 13:23:52.252459+00",
+      "same_series": true,
+      "same_period": true,
+      "purchased_at": "2026-12-18 13:04:48+00",
+      "expires_at": "2026-12-18 13:34:48+00",
+      "invalidated": false
+    },
+    "recheck": {
+      "checked_at": "2026-12-18 13:24:53.765466+00",
+      "purchased_at": "2026-12-18 13:04:48+00",
+      "expires_at": "2026-12-18 13:34:48+00",
+      "invalidated": false,
+      "within_period": true,
+      "isolated": true,
+      "receipts": 21,
+      "receipts_since_start": 1,
+      "plan": "free",
+      "status": "available",
+      "checkout": false,
+      "plan_end": null,
+      "matched_renewals": 1,
+      "refunds": 1,
+      "signed_refund": "2026-12-18 13:23:51.329+00",
+      "received_refund": "2026-12-18 13:23:52.252459+00",
+      "revocations": 0,
+      "conflicts": 0,
+      "observation": "refund_and_free_before_expiry"
+    },
+    "afterOwnerReport": {
+      "checked_at": "2026-12-18 13:25:43.868574+00",
+      "purchased_at": "2026-12-18 13:04:48+00",
+      "expires_at": "2026-12-18 13:34:48+00",
+      "invalidated": false,
+      "within_period": true,
+      "isolated": true,
+      "receipts": 21,
+      "receipts_since_start": 1,
+      "plan": "free",
+      "status": "available",
+      "checkout": false,
+      "plan_end": null,
+      "matched_renewals": 1,
+      "refunds": 1,
+      "signed_refund": "2026-12-18 13:23:51.329+00",
+      "received_refund": "2026-12-18 13:23:52.252459+00",
+      "revocations": 0,
+      "conflicts": 0,
+      "observation": "refund_and_free_before_expiry"
+    },
+    "history": {
+      "checked_at": "2026-12-18 13:26:05.797237+00",
+      "receipts": 21,
+      "series": 1,
+      "uniquely_matched_receipts": 21,
+      "ambiguous_periods": 0,
+      "notices_awaiting_receipt": 0,
+      "purchases": 3,
+      "regular_renewals": 15,
+      "recorded_after_expiry": 3,
+      "expirations": 1,
+      "periods_with_refund": 2,
+      "refunded_without_invalidation": 1,
+      "refunds_invalidated": 1,
+      "retries": 3,
+      "recoveries": 3,
+      "proof_matches": 2,
+      "grace_notices": 0,
+      "grace_deadlines": 0,
+      "grace_expirations": 0,
+      "last_paid_end": "2026-12-18 13:34:48+00",
+      "unexpired_with_refund": 1,
+      "unexpired_receipts": 1,
+      "isolated": true,
+      "pairing": "paired_history"
+    }
+  },
+  "statusRequests": {
+    "scope": "Customer Sandbox v2, HTTP 200, 19-byte request bodies in UTC. These timestamps are consistent with the screen refresh schedule. No response body or client version is logged.",
+    "timestamps": [
+      "2026-12-18T13:17:52.154000Z",
+      "2026-12-18T13:18:22.835000Z",
+      "2026-12-18T13:18:54.137000Z",
+      "2026-12-18T13:19:25.403000Z",
+      "2026-12-18T13:19:56.523000Z",
+      "2026-12-18T13:20:27.405000Z",
+      "2026-12-18T13:20:58.594000Z",
+      "2026-12-18T13:21:29.505000Z",
+      "2026-12-18T13:22:00.639000Z",
+      "2026-12-18T13:22:32.003000Z",
+      "2026-12-18T13:23:04.195000Z",
+      "2026-12-18T13:23:35.354000Z",
+      "2026-12-18T13:24:06.309000Z"
+    ]
+  },
+  "deviceAfterDecision": {
+    "report": "Just changed to free",
+    "observedBeforeExpiry": true,
+    "context": "Owner reported the change during the no-button check. No exact time or callback source was supplied."
+  }
 }
