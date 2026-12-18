@@ -1,6 +1,6 @@
 # StoreKit follow-up for FB25926960
 
-Draft for review. No submission made.
+Submitted to [FB25926960](https://feedbackassistant.apple.com/feedback/25926960) on December 17, 2026 at 6:02 p.m. Central. Feedback Assistant displayed the full text below as follow-up 5947242 under “You.” The case remained Open. No attachment was added.
 
 ## TestFlight Restore fails when calling AppStore.sync()
 

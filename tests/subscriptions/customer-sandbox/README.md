@@ -169,7 +169,7 @@ In the [delivered source](https://github.com/rodriguezdiego326-max/the-way-app/c
 
 The [Staging evidence](../evidence/CUSTOMER-359-RESTORE-20261217.json) covers 5:24 to 5:27 p.m. Central. The six POSTs were HTTP 200 and matched the 19-byte status request. No receipt claim was observed. The account had zero receipts at 5:27:39 and checkout was paused. The counts do not identify individual taps.
 
-All 110 offline tests passed, including two new [error 21 tests](../customer-sandbox.test.mjs) with simulated Free and Family states. They check that a sync error stays visible as a failure, preserves the ledger and does not trigger another sync. Restoration on a device remains unqualified. Keep checkout closed. See the [unsent StoreKit follow-up](../evidence/STOREKIT-359-FOLLOWUP-20261217.md).
+All 110 offline tests passed, including two new [error 21 tests](../customer-sandbox.test.mjs) with simulated Free and Family states. They check that a sync error stays visible as a failure, preserves the ledger and does not trigger another sync. Restoration on a device remains unqualified. Keep checkout closed. The [StoreKit follow-up](../evidence/STOREKIT-359-FOLLOWUP-20261217.md) appeared as reply 5947242 on FB25926960 at 6:02 p.m. Central on December 17. The case remained Open.
 
 ### Restore account and cancellation checks after Build 359
 

@@ -75,5 +75,13 @@
     "billingClientsTypechecked": true,
     "storeKit": "simulated",
     "deliveredToDevice": false
+  },
+  "appleFeedback": {
+    "case": "FB25926960",
+    "followup": "5947242",
+    "displayedTimeCentral": "2026-12-17 18:02",
+    "verifiedInThread": true,
+    "resolutionAtSubmission": "Open",
+    "attachmentsAdded": 0
   }
 }
