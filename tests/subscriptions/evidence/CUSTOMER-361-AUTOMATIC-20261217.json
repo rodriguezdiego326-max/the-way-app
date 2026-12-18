@@ -303,6 +303,94 @@
       "window_removed": true,
       "release_controls_off": true
     },
-    "deviceRetest": "pending"
+    "deviceRetest": "FAMILY_CONFIRMED_AFTER_REOPEN"
+  },
+  "reopenAfterFix": {
+    "devicePlan": "family",
+    "status": {
+      "checked_ct": "2026-12-17 21:23:30.366803",
+      "windows": 0,
+      "sandbox_receipts": 4,
+      "release_enabled": false,
+      "binding": false,
+      "enforcement": false,
+      "grace": false,
+      "info": {
+        "login": "2026-12-18T02:33:15.064505+00:00",
+        "membership": {
+          "plan": "family",
+          "status": "available",
+          "expiresAt": "2026-12-18T03:29:51+00:00",
+          "evaluatedAt": "2026-12-18T03:23:30.366803+00:00",
+          "checkoutEnabled": false
+        }
+      }
+    },
+    "matchedPeriod": {
+      "notified_utc": "2026-12-18 02:58:55.998749+00",
+      "notifications": 1,
+      "starts_utc": "2026-12-18 02:59:51+00",
+      "ends_utc": "2026-12-18 03:29:51+00",
+      "recorded_utc": "2026-12-18 03:22:20.071055+00",
+      "notification_lead_seconds": "55.001",
+      "receipt_delay_seconds": "1349.071",
+      "period_match": "matched_current"
+    },
+    "ledger": {
+      "checked_utc": "2026-12-18 03:24:09.956145+00",
+      "current_family_periods": 1,
+      "transaction_count": 4,
+      "latest_recorded_utc": "2026-12-18 03:22:20.071055+00",
+      "latest_renewal_utc": "2026-12-18 02:58:55.998749+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 4,
+      "latest_receipt_expiry": "2026-12-18 03:29:51+00",
+      "renewal_events": 4,
+      "distinct_renewals_matched": 3,
+      "renewals_without_receipt": 1,
+      "terminal_events": 0,
+      "queued_events": 5,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "observedPostsUtc": [
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:22:21.232000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T03:22:20.914000"
+      },
+      {
+        "code": "200",
+        "len": "5690",
+        "t": "2026-12-18T03:22:20.111000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:22:19.437000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:22:18.998000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:22:17.801000"
+      },
+      {
+        "code": "200",
+        "len": "19",
+        "t": "2026-12-18T03:22:17.298000"
+      }
+    ],
+    "scope": "Family confirmed after requesting a reopen without membership actions. Server recovered the current period. This is separate from observing live renewal. One more claim-sized POST returned 409 without changing the active plan."
   }
 }
