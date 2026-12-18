@@ -17,6 +17,8 @@ with latest as (
  billing_candidate.family_grace_deadline(r.account_id) as effective_deadline,
  exists(select from events where notification_type in ('REFUND','REFUND_REVERSED','REVOKE')) as adverse_event,
  exists(select from events where notification_type='EXPIRED') as expired_event,
+ exists(select from events where notification_type='DID_FAIL_TO_RENEW'
+   and coalesce(phase,'') not in ('grace','retry')) as unclassified_failure,
  (select count(*) from events where phase='grace') as grace_events,
  (select count(*) from events where phase='retry') as retry_events,
  (select min(deadline) from events) as signed_deadline,
@@ -33,6 +35,7 @@ with latest as (
 select *,case
  when not isolated or not family_product or invalidated then 'stop_controls_or_product'
  when adverse_event then 'stop_refund_or_revocation'
+ when unclassified_failure then 'review_unclassified_failure'
  when checked_at<purchased_at then 'stop_future_period'
  when checked_at<paid_end and (expired_event or expiry_event is not null or grace_events>0 or retry_events>0)
    then 'review_early_event'

@@ -4,7 +4,7 @@ The owner-only test plan can retain Family during an Apple-signed grace interval
 
 The receiver uses the v9 files with recovery.ts replaced and grace.ts added. It verifies the outer notification, transaction and signed renewal from the same envelope. A paid, unrevoked Family Monthly purchase must match the designated owner and existing receipt. Status 4, the grace subtype, matching renewal date and a verified gracePeriodExpiresDate are required. The two-hour Sandbox ceiling is only a rejection limit. No duration is added locally. The private table stores event and receipt references, renewal signing time and deadline. A grace notification cannot create a purchase receipt.
 
-The existing authenticated status routine tries the verified successor first. If it has none and the paid receipt has expired, it checks the signed deadline. An expiration, refund, revocation, conflicting event or newer receipt can close grace earlier. The existing customer endpoint remains v2. Build 362 only shows the plan and has no grace-specific message.
+The existing authenticated status routine tries the verified successor first. If it has none and the paid receipt has expired, it checks the signed deadline. An expiration, refund, revocation, conflicting event or newer receipt can close grace earlier. The existing customer endpoint remains v2. The Build 363 screen shows the plan. A visible Family label alone cannot distinguish grace from the original period or a new payment.
 
 ## Validation
 
@@ -15,6 +15,15 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
 The run includes the original recovery suite on both schemas. Apple verifier inputs are synthetic. No offline result establishes a live Apple pass.
 
 Use install.sql atomically on Staging V2, then verify.sql to check private storage, service-only write paths, account isolation and receipt counts. Verify the published receiver matches the reviewed sources. For rollback, revert to v9 and use disable.sql once all signed deadlines have passed. Preserve historical evidence.
+
+## Build 363 grace rehearsal
+
+Run `bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh` from the root. The [screen rehearsal](grace-screen.mjs) advances the in-memory clock through the original paid end. The same customer screen, HTTP handlers, notification classifier and database routines run in English and Spanish. The simulated Apple verifier, session and StoreKit bridge never contact Apple. Clock changes are limited to the test process and its rolled-back database transaction.
+
+* Confirm no grant before the verified evidence arrives. A late grace notice can restore Family on a scheduled status check. A replay cannot create an extra receipt.
+* During grace, require the verified payment proof and one new receipt. A payment can end exactly when grace would have ended, so even the plan and expiration together cannot prove recovery.
+* At the signed deadline without payment, require Free, even if the expiration event is late. Check that a subsequent recovery can restore Family and that revocation can remove it.
+* The [read-only recovery check](follow-grace.sql) excludes a superseded or ended successor, conflicting failures, invalidation and open checkout. Run it alongside [observe.sql](observe.sql) and the authenticated plan. Do not treat a missing row as a pass.
 
 ## Physical check
 

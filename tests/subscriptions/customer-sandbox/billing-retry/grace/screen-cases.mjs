@@ -1,3 +1,4 @@
+import {lifecycleFlows,rehearseGrace} from './grace-screen.mjs';
 // Offline, in-process. Exercise the real screen, client, HTTP handler and SQL.
 // The device bridge, user session and Apple verifier outputs are synthetic.
 import {test,describe,before,after} from 'node:test';
@@ -53,8 +54,8 @@ export function registerScreen({db,owner,session,status,inspect,query,receipts,i
   });
   const refundFlows=['refundNotice','refundPrevious','refundCancel','refundMismatch','refundDevice',
     'refundDelayed','refundAfterPolls','refundNoDecision'];
-  for(const es of [false,true])for(const flow of [...refundFlows,'ordinary','declined','retry','grace','unsigned','expired','oldFirst','currentFirst']){
-   test((es?'ES ':'EN ')+flow,async()=>{
+  for(const es of [false,true])for(const flow of [...lifecycleFlows,...refundFlows,'ordinary','declined','retry','grace','unsigned','expired','oldFirst','currentFirst']){
+   test((es?'ES ':'EN ')+flow,async t=>{
     const refund=refundFlows.includes(flow);
     // The client scopes submission to an expiry. Use a unique end for each case.
     const end=now+1770000+(refund?(1+refundFlows.indexOf(flow)+(es?10:0))*1000:0);
@@ -153,6 +154,12 @@ export function registerScreen({db,owner,session,status,inspect,query,receipts,i
       await sync();await db.exec('set role service_role');
       await render(()=>root.render(createElement(Screen,{es,onBack(){}})));
       expectPlan(true);
+      if(lifecycleFlows.includes(flow)){
+        await rehearseGrace({t,flow,db,query,source,receipts,now,clock:()=>clock,
+          advance:async ms=>{clock+=ms;await sync()},grace,send,tick,render,notify,
+          expectPlan,calls,answers,finished,timers,forbidden:()=>forbidden});
+        return;
+      }
       if(refund){
         const button=()=>[...host.querySelectorAll('button')].find(b=>b.textContent===
           (es?'Solicitar reembolso de prueba':'Request Sandbox refund'));

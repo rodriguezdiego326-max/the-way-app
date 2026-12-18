@@ -124,6 +124,69 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await event('REFUND');assert.equal((await status()).plan,'free');
     assert.equal((await follow())[0].observation,'stop_adverse_event');
   });
+  for(const type of ['EXPIRED','DID_FAIL_TO_RENEW','GRACE_PERIOD_EXPIRED']){
+    test('grace readback cannot label a successor active after '+type,async()=>{
+      await grace();await send();assert.equal((await status()).plan,'family');
+      await event(type,'13');
+      assert.equal((await status()).plan,'free');
+      const [report]=await follow();
+      assert.equal(report.active_receipt,false);
+      assert.equal(report.observation,'stop_successor_ended');
+    });
+  }
+  test('grace readback rejects a superseded payment even when the same plan is still active',async()=>{
+    await grace();await send();await status();
+    await query("insert into billing_candidate.customer_sandbox_receipts values ('14','11',$1,$2,$3,$4,$5,false,$5)",
+      [owner,tx.productId,iso(-3000),iso(1797000),iso(-2000)]);
+    assert.equal((await status()).plan,'family');
+    const [report]=await follow();
+    assert.equal(report.active_receipt,false);
+    assert.equal(report.observation,'superseded_or_ambiguous');
+  });
+  test('grace readback stops while checkout is open even with an existing successor',async()=>{
+    await grace();await send();await status();
+    await db.exec("insert into billing_candidate.customer_sandbox_window values(true,now(),now()+interval '1 minute')");
+    assert.equal((await follow())[0].observation,'stop_controls_or_scope');
+  });
+  test('grace readback retains an invalidated original as negative evidence',async()=>{
+    await grace();await send();await status();
+    await db.exec("update billing_candidate.customer_sandbox_receipts set invalidated=true where transaction_id='12'");
+    assert.equal((await follow())[0]?.observation,'stop_adverse_event');
+  });
+  test('ordinary retry without a classified phase cannot qualify as a precheck or a grace pass',async()=>{
+    await db.exec("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes'");
+    await event('DID_FAIL_TO_RENEW','12');
+    assert.equal((await status()).plan,'free');
+    assert.equal(await observe(),'review_unclassified_failure');
+  });
+  test('two matching grace notices must never yield a single recovery pass',async()=>{
+    await grace();await grace({id:10});await send();await status();
+    assert.notEqual(await observe(),'signed_grace_active');
+    assert.equal((await follow())[0]?.observation,'ambiguous');
+  });
+  test('grace readback refuses a recovery when paid features are enabled',async()=>{
+    await grace();await send();await status();
+    await db.exec('update billing_candidate.grace_config set enabled=true');
+    const [report]=await follow();
+    assert.equal(report.active_receipt,false);assert.equal(report.observation,'stop_controls_or_scope');
+  });
+  test('a payment after a notice without an associated recovery proof needs device review',async()=>{
+    await grace();
+    assert.equal(await send({appAccountToken:undefined}),200);
+    assert.equal((await follow())[0].observation,'notice_only');
+    await query("insert into billing_candidate.customer_sandbox_receipts values ('13','11',$1,$2,$3,$4,$5,false,$5)",
+      [owner,tx.productId,iso(-10000),iso(1790000),iso(-9000)]);
+    assert.equal((await follow())[0].observation,'other_receipt_check_device_claim');
+    assert.equal((await status()).plan,'family');
+  });
+  test('a later renewal failure must not be attributed to an earlier grace deadline',async()=>{
+    await grace();await send();await status();
+    await query("select public.billing_record_sandbox_retry($1,$2,$3,'DID_FAIL_TO_RENEW','reconcile','11','13','retry')",
+      [uuid(5),'d'.repeat(64),iso(-250)]);
+    assert.equal((await follow())[0].observation,'stop_successor_ended');
+    assert.equal((await status()).plan,'free');
+    assert.equal(await observe(),'review_early_event');
+  });
   test('clock alone ends grace without a terminal event',async()=>{
     await grace();assert.equal((await status()).plan,'family');
     await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 second'");
