@@ -23,6 +23,10 @@ At 11:22:26 UTC, the [read-only history check](history.sql) matched 17 receipts 
 
 There was one invalidated refund, one expiration and three ordinary failed renewals. The two latest recoveries matched the signed transaction times and previous failed period. The first recovery required device evidence. No signed grace deadline has been observed. Production grace and paid checkout remain off.
 
+## Follow-up on the first ordinary renewal
+
+At 05:34:02 Central, Staging accepted an ordinary DID_RENEW for the same series. The previous paid period ended at 05:34:48. At 05:34:55 there were 17 matched receipts, zero unexpired receipts and one renewal waiting for a receipt. Staging returned Free with checkout disabled. At 05:37 the [period check](follow-ordinary.sql) still showed no receipt. This is a pending physical check. A notification before the previous paid end is insufficient evidence of a new paid period on this path.
+
 ## Outstanding device checks
 
 1. Confirm an ordinary renewal following the 05:04 Central recovery without a new purchase, manual verification or restore. Match the series and signed receipt dates, and recheck the latest account state.
