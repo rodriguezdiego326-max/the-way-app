@@ -196,6 +196,16 @@ test('multiple accounts may not anchor the same renewal series',async()=>{
   assert.equal((await status()).plan,'free');
   assert.equal(await receipts(),2);
 });
+test('observer reports evidence without consuming proof or granting access',async()=>{
+  const observe=async()=>(await db.exec(source('observe.sql'))).find(x=>x.rows.length).rows[0].observation;
+  await fail();
+  assert.equal(await observe(),'awaiting_recovery');
+  await send();
+  assert.equal(await observe(),'proof_awaiting_authenticated_status');
+  assert.equal(await receipts(),1);
+  await status();
+  assert.equal(await observe(),'receipt_matches_verified_times');
+});
 test('restoring original endpoints leaves previous evidence and receipts intact',async()=>{
   await fail();await send();
   await db.exec(source('disable.sql'));

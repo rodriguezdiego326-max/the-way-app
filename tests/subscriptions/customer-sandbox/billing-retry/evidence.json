@@ -104,10 +104,10 @@
   },
   "liveGrace": "Unverified. Grace access requires an independently verified deadline. This build only tests retry without grace.",
   "recoveryCandidate": {
-    "suite": 345,
+    "suite": 346,
     "failed": 0,
     "skipped": 0,
-    "newProofTests": 37,
+    "newProofTests": 38,
     "scope": "In-memory PostgreSQL, real classifier and HTTP routing with synthetic Apple verifier, browser fixtures for English and Spanish. Both staged edge entry points bundled with npm externals. No live Deno or TestFlight pass inferred."
   }
 }

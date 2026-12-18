@@ -16,13 +16,15 @@ end $guard$;
 -- No signed payload, account token or grant. The prior receipt fixes ownership.
 create table billing_candidate.sandbox_recovery_proofs(
  environment text not null default 'Sandbox' check(environment='Sandbox'),
- notification_id uuid primary key,
+ notification_id uuid not null,
+ primary key(environment,notification_id),
  prior_transaction text not null references billing_candidate.customer_sandbox_receipts(transaction_id) on delete cascade,
  purchased_at timestamptz not null, expires_at timestamptz not null, signed_at timestamptz not null,
  check(isfinite(purchased_at) and isfinite(expires_at) and isfinite(signed_at)
        and purchased_at<=signed_at and signed_at<expires_at),
  foreign key(environment,notification_id) references billing_candidate.sandbox_retry_evidence(environment,notification_id) on delete cascade
 );
+create index sandbox_recovery_prior_idx on billing_candidate.sandbox_recovery_proofs(prior_transaction);
 alter table billing_candidate.sandbox_recovery_proofs enable row level security;
 revoke all on billing_candidate.sandbox_recovery_proofs from public,anon,authenticated,service_role;
 
