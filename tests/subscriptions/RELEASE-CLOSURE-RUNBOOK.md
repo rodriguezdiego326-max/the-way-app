@@ -108,9 +108,41 @@ rollback;
 
 [Candidate 0509f2e](https://github.com/rodriguezdiego326-max/the-way-app/commit/0509f2e8146057b062fde6e3145a0d0cbb7578c7) passed [994 automated checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50386911801). The local transport exercised the real Ask request handler with synthetic Auth responses, an isolated PostgreSQL database and the development answer provider. English and Spanish fallback and prior-verse responses completed. A conversation reference alone cannot certify a source. The strict server type check uses minimal runtime declarations. Live Deno, hosted Auth and actual provider behavior remain unverified.
 
+### Staging V2 ledger alignment on December 18
+
+**Installed and verified at 15:14 Central.** The earlier comparison below is the pre-update baseline. The [qualified update](https://github.com/rodriguezdiego326-max/the-way-app/commit/eed5cd6c2a4a7052a469e37ce6c407e8544efa6a) replaced six private routines and added four internal helpers on SOLAPATH Staging V2. It preserved the existing billing, grace and feature controls in their disabled state. It did not deploy the Ask service, change any public endpoint or modify the Apple Sandbox receiver.
+
+| Check | Result |
+| --- | --- |
+| [Candidate tests](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50389392093) | 1,000 automated checks passed with no skips. The isolated rehearsal applied the update, restored the prior definitions and applied it again. |
+| Migration history | Version `20261218211351` contains one 24,204-byte statement. Its SHA-256 matched the tested forward script. |
+| [Installed ledger](release-host/ledger-readiness.sql) | 16 of 16 definitions and permission checks matched. No extra signatures. |
+| [Hosted timing checks](release-host/ledger-timing.sql) | All 10 synthetic records returned the expected access state and refresh time. No rows were inserted. |
+| Stored evidence | Counts and ordered row hashes were identical across all 28 billing tables and all 1,173 rows before and after the migration. The follow-up at 15:16 Central matched again. |
+| Operations | No open checkout window, active worker lease, new alert or overdue unbound period. Six notification reviews and three refresh reviews were preserved. |
+| Sandbox | The [receiver check](customer-sandbox/billing-retry/grace/verify.sql) confirmed restricted routines, private storage, 21 receipts, two recovery proofs and no signed grace record. |
+
+The offline rehearsal included seven synthetic cases covering payment, active grace, refresh due, stale proof, elapsed deadline, retry and revocation. It verified that an old signed payment cannot reverse a newer revocation. The hosted checks used constructed records with grace disabled. A positive Apple grace result still requires a fresh signed period and the matching device observation.
+
+**Reproduction and recovery**
+
+At source `eed5cd6c2a4a7052a469e37ce6c407e8544efa6a`, the [offline generator](release-host/staging-ledger-assembly.mjs) emits a single SQL block to standard output. It never opens a database connection. Use the pinned source for review and retain the recorded checksums.
+
+```sh
+node tests/subscriptions/release-host/staging-ledger-assembly.mjs forward | sha256sum
+node tests/subscriptions/release-host/staging-ledger-assembly.mjs rollback | sha256sum
+```
+
+| Direction | SHA-256 |
+| --- | --- |
+| Forward | `2a66a5082e249c3b700cb4f865d147a2ebe0b6222cb6b0cc97dd7d18ad68a24e` |
+| Rollback | `9421217adfcc3464f8630fea2534a9f0ad19f1f02536deb8d715eb8d05355660` |
+
+Both directions check the Staging catalog fingerprint, closed controls, worker activity and expected function set before making changes. An unexpected signature, grant, missing dependency or failed post-check aborts the transaction. If recovery becomes necessary, compare the current source and row evidence first. Restore only the six prior definitions and remove the four helpers through the guarded rollback. Its restricted drops fail if another object depends on a helper. Never replay the standalone baseline file. Recheck the original six differences, four absent helpers, unchanged billing rows, disabled controls and receiver isolation after rollback. No hosted rollback was performed.
+
 ### Billing ledger comparison on December 18
 
-Run the [read-only ledger check](release-host/ledger-readiness.sql) separately from the Ask permission check. It inspects the database catalog. It does not call a billing function or read receipts. Require 16 distinct matched rows and no extra signatures for this candidate. The check pins function bodies and argument lists and inspects the definer setting, empty search path and access for the three application roles. A changed hash requires source review. A hash difference alone cannot establish changed behavior.
+The following comparison preceded the [verified Staging update](#staging-v2-ledger-alignment-on-december-18). Run the [read-only ledger check](release-host/ledger-readiness.sql) separately from the Ask permission check. It inspects the database catalog. It does not call a billing function or read receipts. Require 16 distinct matched rows and no extra signatures for this candidate. The check pins function bodies and argument lists and inspects the definer setting, empty search path and access for the three application roles. A changed hash requires source review. A hash difference alone cannot establish changed behavior.
 
 | Staging V2 result | Functions |
 | --- | --- |
@@ -133,7 +165,7 @@ Six synthetic Family Monthly cases used the same observation and optional grace 
 | Grace deadline passed 1 minute ago | Free | verified_denial | expired |
 | Billing retry without grace | Free | verified_denial | verified_denial |
 
-Treat the legacy refresh result as insufficient evidence for a customer downgrade. Before hosted qualification, reconcile the [observation checks](entitlement-storage.sql), [grace logic](billing-grace-ledger.sql), [refresh planner](entitlement-refresh-planning.sql) and [queue](entitlement-refresh-queue.sql) as a set. Rerun both checks and confirm behavior with isolated accounts. Keep the original refund and revocation evidence. The comparison neither alters the database nor proves live Apple grace.
+Treat the legacy refresh result as insufficient evidence for a customer downgrade. The subsequent Staging update reconciled the [observation checks](entitlement-storage.sql), [grace logic](billing-grace-ledger.sql), [refresh planner](entitlement-refresh-planning.sql) and [queue](entitlement-refresh-queue.sql) as a set. Recheck the target environment and confirm behavior with isolated accounts before any wider release. Keep the original refund and revocation evidence. The comparison neither alters the database nor proves live Apple grace.
 
 The [automated run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50387583915) for [candidate 2922c38](https://github.com/rodriguezdiego326-max/the-way-app/commit/2922c38f3b8dfd9c2c7beccc1b23b3e9eaf350e2) passed 996 checks. Its tests cover the matching database and deliberately altered functions, missing helpers, permission changes and extra signatures. The six-case comparison above was a separate offline diagnostic.
 

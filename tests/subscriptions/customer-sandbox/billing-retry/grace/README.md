@@ -25,6 +25,22 @@ Run `bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candida
 * At the signed deadline without payment, require Free, even if the expiration event is late. Check that a subsequent recovery can restore Family and that revocation can remove it.
 * The [read-only recovery check](follow-grace.sql) excludes a superseded or ended successor, conflicting failures, invalidation and open checkout. Run it alongside [observe.sql](observe.sql) and the authenticated plan. Do not treat a missing row as a pass.
 
+## Reading recovery history
+
+[Recovery history](history.sql) separates a paired receipt from proof that a particular failed renewal led to its successor. The Staging V2 proof table arrived at 10:23:48 UTC on December 18, 2026. The report uses server receipt time for this boundary.
+
+| Field | Meaning |
+| --- | --- |
+| `recoveries_before_tracking` | An earlier recovery with a paired receipt and no separate proof. Keep it in history and exclude it from proof passes. |
+| `proof_matches` | The receipt has the verified successor timestamps and a prior failure on the same series. |
+| `recovery_proofs_pending` | A proof is present but its receipt is still missing. Check again after normal authenticated recovery. |
+| `recovery_proofs_missing` | Proof is absent at or after the start of tracking. Review the receiver and notification before proceeding. |
+| `recovery_proofs_inconsistent` | The evidence conflicts with the event, receipt or preceding failure. Preserve it for review. |
+
+Pause interpretation on `review_recovery_proof`. Never reconstruct a missing signed proof from a timestamp. The [queued-event report](queued-events.sql) counts Sandbox notifications by type and links them to this owner's Family Monthly receipts without leasing work. An event can contribute evidence while remaining queued. The production worker queue is separate.
+
+On December 18 all 29 queued Sandbox events matched a receipt and none had been claimed or attempted. The three recoveries comprised two verified proof matches and one receipt from before tracking. No new proof was pending, missing or inconsistent. This check did not verify Apple billing grace.
+
 ## Physical check
 
 For Build 363, wait until December 19, 2026 at 04:53 Central or later. The [recorded Sandbox change](grace-rehearsal-363.json) establishes the start of the waiting period. It does not establish the duration or renewal eligibility. The refunded December 18 receipt cannot be reused.
