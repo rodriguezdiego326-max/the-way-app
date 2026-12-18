@@ -58,24 +58,52 @@ begin
 end; $$;
 revoke all on function billing_candidate.record_grace_observation(text,uuid,text,timestamptz,timestamptz,text,timestamptz,timestamptz,timestamptz,boolean) from public,anon,authenticated,service_role;
 
--- Latest observation wins; ordinary denied status 4 cannot grant. If the
--- config is disabled or tightened, previously stored grace stops granting.
+-- One evaluation for the latest observation in each lineage. Keep the
+-- diagnostic vocabulary used by the refresh planner. The signed grace
+-- deadline replaces paid expiry only for a matching, enabled proof.
+create function billing_candidate.snapshot_state(o billing_candidate.observations)
+returns text language plpgsql stable security invoker set search_path='' as $$
+declare deadline timestamptz; at_time timestamptz:=statement_timestamp();
+begin
+ if o.environment is distinct from 'Production' then return 'verified_denial'; end if;
+ if o.observed_at>at_time then return 'invalid_clock'; end if;
+ if o.apple_status=1 and o.eligible then
+  deadline:=o.expires_at;
+ elsif o.apple_status=4 and not o.eligible then
+  select g.grace_expires_at into deadline
+  from billing_candidate.grace_evidence g
+  join billing_candidate.grace_config c on c.singleton and c.enabled
+  where g.original_transaction_id=o.original_transaction_id and g.observed_at=o.observed_at
+    and g.grace_expires_at-o.expires_at<=make_interval(days=>c.days)
+    and (not c.paid_only or g.paid_renewal);
+ end if;
+ if deadline is null then return 'verified_denial'; end if;
+ if deadline<=at_time then return 'expired'; end if;
+ if o.observed_at<=at_time-interval '15 minutes' then return 'stale_snapshot'; end if;
+ if o.observed_at<=at_time-interval '5 minutes' then return 'refresh_due'; end if;
+ return 'fresh';
+end; $$;
+revoke all on function billing_candidate.snapshot_state(billing_candidate.observations)
+ from public,anon,authenticated,service_role;
+
+create or replace function billing_candidate.purchaser_refresh_state(p_original text)
+returns text language sql stable security definer set search_path='' as $$
+ select coalesce((
+  select billing_candidate.snapshot_state(o) from billing_candidate.observations o
+  where o.original_transaction_id=p_original order by o.observed_at desc limit 1
+ ),'unbound_or_missing')
+$$;
+revoke all on function billing_candidate.purchaser_refresh_state(text) from public,anon,authenticated,service_role;
+grant execute on function billing_candidate.purchaser_refresh_state(text) to service_role;
+
 create or replace function billing_candidate.resolve_purchaser(p_account uuid)
 returns text language sql stable security definer set search_path='' as $$
  with newest as (
-  select distinct on(o.original_transaction_id) o.* from billing_candidate.observations o
+  select distinct on(o.original_transaction_id) o as snapshot from billing_candidate.observations o
   where o.account_id=p_account order by o.original_transaction_id,o.observed_at desc
  ), valid as (
-  select o.product_id from newest o
-  left join billing_candidate.grace_evidence g using(original_transaction_id,observed_at)
-  left join billing_candidate.grace_config c on c.singleton
-  where o.environment='Production' and o.observed_at<=statement_timestamp()
-   and o.observed_at>statement_timestamp()-interval '15 minutes'
-   and ((o.eligible and o.apple_status=1 and o.expires_at>statement_timestamp())
-    or (o.apple_status=4 and not o.eligible and c.enabled
-      and g.grace_expires_at>statement_timestamp()
-      and g.grace_expires_at-o.expires_at<=make_interval(days=>c.days)
-      and (not c.paid_only or g.paid_renewal)))
+  select (snapshot).product_id from newest
+  where billing_candidate.snapshot_state(snapshot) in ('fresh','refresh_due')
  )
  select case when exists(select 1 from valid where product_id like 'com.rfgforge.solapath.family.%') then 'family'
  when exists(select 1 from valid where product_id like 'com.rfgforge.solapath.plus.%') then 'personal_plus'

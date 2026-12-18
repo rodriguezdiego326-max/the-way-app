@@ -22,7 +22,7 @@ returns text language plpgsql security invoker set search_path='' as $$
 begin
  if not billing_candidate.release_enabled() then return 'retry'; end if;
  if p_renewal_signed is not null or p_grace_expires is not null or p_paid is not null then
-  if p_status<>4 or p_eligible is distinct from false then return 'retry'; end if;
+  if p_status is distinct from 4 or p_eligible is distinct from false then return 'retry'; end if;
   return billing_candidate.commit_grace_reconciliation(p_id,p_lease,p_original,p_account,p_transaction,p_observed,p_signed,p_product,p_expires,p_renewal_signed,p_grace_expires,p_paid);
  end if;
  return billing_candidate.commit_reconciliation(p_id,p_lease,p_original,p_account,p_transaction,p_observed,p_signed,p_product,p_status,p_expires,p_eligible);
@@ -32,7 +32,7 @@ returns text language plpgsql security invoker set search_path='' as $$
 begin
  if not billing_candidate.release_enabled() then return 'retry'; end if;
  if p_renewal_signed is not null or p_grace_expires is not null or p_paid is not null then
-  if p_status<>4 or p_eligible is distinct from false then return 'retry'; end if;
+  if p_status is distinct from 4 or p_eligible is distinct from false then return 'retry'; end if;
   return billing_candidate.commit_grace_refresh_job(p_original,p_lease,p_account,p_transaction,p_observed,p_signed,p_product,p_expires,p_renewal_signed,p_grace_expires,p_paid);
  end if;
  return billing_candidate.commit_refresh_job(p_original,p_lease,p_account,p_transaction,p_observed,p_signed,p_product,p_status,p_expires,p_eligible);

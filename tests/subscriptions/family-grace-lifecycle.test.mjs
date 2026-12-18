@@ -1,0 +1,269 @@
+import {test,beforeEach,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+import {PGlite} from '@electric-sql/pglite';
+
+// Local release adapter, real coordinator, policies, queue RPCs and seat SQL.
+// Synthetic Apple verifier and clock inputs. No credentials, network or app build.
+const db=new PGlite();
+const source=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const exec=sql=>db.exec(sql);
+const one=async(sql,args=[])=>(await db.query(sql,args)).rows[0];
+const iso=t=>new Date(t).toISOString();
+const id=n=>'51336626-0763-42ad-823b-'+String(n).padStart(12,'0');
+const owner=id(1),adult=id(2),house=id(3),original='100',product='com.rfgforge.solapath.family.monthly';
+const day=86400000;
+let now,deadline,entry,tx,renewal,handler,serial,workerError;
+await exec(`create role anon;create role authenticated;create role service_role;
+create schema auth;
+create table auth.users(id uuid primary key, deleted_at timestamptz,banned_until timestamptz);
+create table public.profiles(id uuid primary key);
+create table public.family_account_memberships(id uuid primary key,family_profile_id uuid,profile_id uuid,role text);`);
+for(const name of ['entitlement-storage','notification-inbox','reconciliation-commit',
+ 'entitlement-refresh-planning','entitlement-refresh-queue','billing-grace-ledger',
+ 'purchase-ownership-binding','authenticated-subscription-api','release-host/family-memberships',
+ 'release-host/notification-worker-controls','release-host/production-worker-rpc','release-host/usage-family-api']){
+ await exec(source(name+'.sql'));
+}
+after(()=>db.close());
+const service=async(sql,args=[])=>{
+ await exec('set role service_role');
+ try{return (await db.query(sql,args)).rows}finally{await exec('reset role')}
+};
+async function rpc(name,params={}){
+ assert.match(name,/^billing_[a-z_]+$/);
+ const keys=Object.keys(params);
+ keys.forEach(k=>assert.match(k,/^p_[a-z_]+$/));
+ const call='public.'+name+'('+keys.map((key,i)=>key+' => $'+(i+1)).join(',')+')';
+ const args=Object.values(params);
+ if(name.startsWith('billing_claim_'))return service('select * from '+call,args);
+ return (await service('select '+call+' as value',args))[0].value;
+}
+const apple={environment:'Production',appAppleId:6803636196,
+ async getAllSubscriptionStatuses(key){
+  assert.equal(key,original);
+  return {appAppleId:this.appAppleId,bundleId:'com.rfgforge.solapath',environment:'Production',data:[{lastTransactions:[entry]}]};
+ },
+ async verifyAndDecodeTransaction(input){assert.equal(input,'signed.tx.fixture');return tx},
+ async verifyAndDecodeRenewalInfo(input){assert.equal(input,'signed.renewal.fixture');return renewal}
+};
+const runtime={iso,apple:()=>apple,enabled:()=>rpc('billing_release_enabled'),
+ rpc:async(...args)=>{try{return await rpc(...args)}catch(e){workerError=e;throw e}}};
+const dir=fileURLToPath(new URL('.',import.meta.url));
+const bundle=await build({entryPoints:[dir+'release-host/worker.ts'],bundle:true,write:false,
+ format:'cjs',platform:'node',plugins:[{name:'offline',setup(b){
+  b.onResolve({filter:/^\.\/runtime\.ts$/},()=>({path:'runtime',namespace:'fixture'}));
+  b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const {rpc,enabled,apple,iso}=mockRuntime;'}));
+  b.onResolve({filter:/^\.\/(production-reconciliation-coordinator|entitlement-refresh-worker)\.ts$/},
+   ({path})=>({path:dir+path.slice(2)}));
+ }}]});
+const secret='offline-fixture-'.repeat(3);
+const Deno={env:{get:key=>key==='SOLAPATH_BILLING_WORKER_SECRET'?secret:undefined},serve:fn=>{handler=fn}};
+new Function('require','Deno','mockRuntime',bundle.outputFiles[0].text)(createRequire(import.meta.url),Deno,runtime);
+async function run(){
+ const res=await handler(new Request('https://offline.invalid',{method:'POST',headers:{'x-billing-worker-secret':secret}}));
+ if(workerError)throw workerError;
+ return {http:res.status,...await res.json()};
+}
+async function notice(type='DID_FAIL_TO_RENEW'){
+ const n=++serial;
+ const args={p_id:id(n),p_hash:n.toString(16).padStart(64,'0'),p_signed:iso(now-100),
+  p_type:type,p_kind:'reconcile',p_original:original,p_transaction:tx.transactionId};
+ assert.equal(await rpc('billing_record_notification',args),'stored');
+ return args;
+}
+const state=async()=>(await service(`select public.billing_resolve_purchaser($1) as plan,
+ billing_candidate.resolve_shared_family($2) as shared,billing_candidate.purchaser_refresh_state($3) as diagnostic`,
+ [owner,adult,original]))[0];
+const ask=async()=>rpc('billing_reserve_ask',{p_account:adult,p_owner:false,p_complimentary:false,p_advanced:true});
+const evidence=async()=>(await one('select count(*)::int n from billing_candidate.grace_evidence')).n;
+beforeEach(async()=>{
+ await exec(`truncate billing_candidate.lineages,billing_candidate.notification_inbox,public.profiles,
+ public.family_account_memberships,auth.users cascade;
+ update billing_candidate.purchase_binding_config set enabled=true;
+ update billing_candidate.grace_config set enabled=true,paid_only=true,days=3;
+ insert into auth.users(id) values('${owner}'),('${adult}');
+ insert into public.profiles values('${owner}'),('${adult}');
+ insert into public.family_account_memberships values('${id(4)}','${house}','${owner}','OWNER'),('${id(5)}','${house}','${adult}','ADULT');
+ insert into billing_candidate.family_adult_eligibility(membership_id,account_id,expires_at)
+ select id,profile_id,now()+interval '1 day' from public.family_account_memberships;`);
+ now=Date.now();deadline=now+day;serial=10;workerError=null;
+ entry={originalTransactionId:original,status:4,signedTransactionInfo:'signed.tx.fixture',signedRenewalInfo:'signed.renewal.fixture'};
+ tx={environment:'Production',bundleId:'com.rfgforge.solapath',appAccountToken:owner,productId:product,
+  type:'Auto-Renewable Subscription',inAppOwnershipType:'PURCHASED',price:9990,transactionId:'101',
+  originalTransactionId:original,purchaseDate:now-30*day,expiresDate:now-60000,signedDate:now-500};
+ renewal={environment:'Production',productId:product,originalTransactionId:original,appAccountToken:owner,
+  signedDate:now-500,isInBillingRetryPeriod:true,renewalDate:tx.expiresDate,gracePeriodExpiresDate:deadline};
+ assert.equal(await rpc('billing_bind_purchase',{p_original:original,p_account:owner,p_transaction:'101',
+  p_observed:iso(now-90000),p_signed:iso(now-91000),p_product:product,p_expires:iso(now+day)}),'stored');
+ const seat=(await service('select billing_candidate.invite_family_seat($1,$2,$3) s',[owner,house,adult]))[0].s;
+ assert.ok(seat);
+ assert.equal((await service('select billing_candidate.accept_family_seat($1,$2) ok',[adult,seat]))[0].ok,true);
+ assert.equal((await state()).shared,house);
+ // Advance the paid period in the local fixture without a wall clock sleep.
+ await db.query('update billing_candidate.observations set expires_at=$1',[iso(tx.expiresDate)]);
+});
+test('a verified grace notice preserves both seats and preserves the original paid date',async()=>{
+ const event=await notice();
+ assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+ assert.equal(await ask(),'allowed');
+ assert.equal(await rpc('billing_record_notification',event),'already_stored');
+ assert.equal((await run()).notificationCommitted,0);
+ assert.equal(await evidence(),1);
+ const row=await one('select expires_at,grace_expires_at from billing_candidate.observations join billing_candidate.grace_evidence using(original_transaction_id,observed_at)');
+ assert.equal(+row.expires_at,tx.expiresDate);assert.equal(+row.grace_expires_at,deadline);
+});
+for(const queue of ['notification','refresh'])test(queue+' requires explicit status 4 even with complete grace fields',async()=>{
+ if(queue==='notification')await notice();
+ else await exec("insert into billing_candidate.refresh_jobs(original_transaction_id,state) values('100','queued')");
+ const [j]=await rpc('billing_claim_'+queue);
+ const args={p_lease:j.lease_token,p_original:original,p_account:owner,p_transaction:'101',
+  p_observed:iso(now),p_signed:iso(tx.signedDate),p_product:product,p_status:null,p_expires:iso(tx.expiresDate),
+  p_eligible:false,p_renewal_signed:iso(renewal.signedDate),p_grace_expires:iso(deadline),p_paid:true};
+ if(j.notification_id)args.p_id=j.notification_id;
+ assert.equal(await rpc('billing_commit_'+queue,args),'retry');
+ assert.equal(await evidence(),0);
+ assert.equal(await rpc('billing_commit_'+queue,{...args,p_status:4}),'committed');
+ assert.equal(await evidence(),1);
+});
+
+async function grace(){
+ await notice();
+ assert.deepEqual(await run(),{http:200,status:'drained',notificationCommitted:1,refreshCommitted:0});
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+}
+function successor(){
+ entry.status=1;
+ tx={...tx,transactionId:'102',purchaseDate:now-100,expiresDate:now+30*day,signedDate:now};
+}
+const denied={plan:'free',shared:null,diagnostic:'verified_denial'};
+test('payment replaces the grace deadline and a refund of that payment closes both seats',async()=>{
+ await grace();successor();await notice('DID_RENEW');
+ assert.equal((await run()).notificationCommitted,1);
+ await exec('update billing_candidate.grace_config set enabled=false');
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+ assert.equal(await ask(),'allowed');
+ tx.revocationDate=now;entry.status=5;
+ await notice('REFUND');assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),denied);
+ assert.equal(await ask(),'upgrade_required');
+});
+test('grace expiration closes both seats and a later signed payment restores the existing seat',async()=>{
+ await grace();entry.status=3;await notice('GRACE_PERIOD_EXPIRED');
+ assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),denied);assert.equal(await ask(),'upgrade_required');
+ successor();await notice('DID_RENEW');
+ assert.equal((await run()).notificationCommitted,1);
+ assert.equal((await state()).shared,house);
+ assert.equal((await one('select count(*)::int n from billing_candidate.family_seats')).n,1);
+});
+test('the signed deadline stops both seats even when no expiration notice arrives',async()=>{
+ await grace();
+ await exec("update billing_candidate.grace_evidence set grace_expires_at=observed_at+interval '1 microsecond'");
+ assert.deepEqual(await state(),{...denied,diagnostic:'expired'});
+ assert.equal(await ask(),'upgrade_required');
+});
+test('removing an adult during grace prevents inheritance after recovery',async()=>{
+ await grace();
+ await db.query('delete from public.family_account_memberships where profile_id=$1',[adult]);
+ assert.equal((await state()).shared,null);
+ successor();await notice('DID_RENEW');await run();
+ assert.deepEqual(await state(),{plan:'family',shared:null,diagnostic:'fresh'});
+ assert.equal(await ask(),'upgrade_required');
+});
+test('a later Personal Plus period cannot inherit an earlier Family seat',async()=>{
+ await grace();successor();tx.productId='com.rfgforge.solapath.plus.annual';
+ await notice('DID_RENEW');assert.equal((await run()).notificationCommitted,1);
+ assert.deepEqual(await state(),{plan:'personal_plus',shared:null,diagnostic:'fresh'});
+ assert.equal(await ask(),'upgrade_required');
+});
+test('disabling grace closes both seats immediately and disabling billing stops new work',async()=>{
+ await grace();await exec('update billing_candidate.grace_config set enabled=false');
+ assert.deepEqual(await state(),denied);
+ await exec('update billing_candidate.purchase_binding_config set enabled=false');
+ assert.equal((await run()).http,503);
+ assert.equal((await state()).plan,null);
+ assert.equal(await ask(),'disabled');
+});
+for(const [reason,change] of Object.entries({
+ 'ordinary retry':()=>{entry.status=3},
+ 'unpaid trial':()=>{tx.price=0;tx.offerDiscountType='FREE_TRIAL'},
+ 'missing renewal':()=>{delete entry.signedRenewalInfo},
+ 'foreign subscription':()=>{renewal.originalTransactionId='999'},
+ 'wrong account':()=>{renewal.appAccountToken=adult},
+ 'sandbox evidence':()=>{renewal.environment='Sandbox'},
+ 'unapproved grace duration':()=>{renewal.gracePeriodExpiresDate=now+4*day},
+ 'disabled grace':()=>exec('update billing_candidate.grace_config set enabled=false')
+}))test(reason+' cannot preserve paid Family access',async()=>{
+ await change();await notice();const result=await run();
+ if(['ordinary retry','unpaid trial','disabled grace'].includes(reason)){
+  assert.deepEqual(result,{http:200,status:'drained',notificationCommitted:1,refreshCommitted:0});
+  assert.deepEqual(await state(),denied);
+ }else{
+  // The notification is held for review. The already expired period is
+  // also due for refresh, which must independently reject the same evidence.
+  assert.deepEqual(result,{http:503,status:'review',notificationCommitted:0,refreshCommitted:0});
+  assert.equal((await one("select reason from billing_candidate.notification_review")).reason,'review');
+  assert.equal((await one("select state from billing_candidate.refresh_jobs")).state,'review');
+  assert.equal((await one("select count(*)::int n from billing_candidate.observations")).n,1);
+ }
+ assert.equal((await state()).plan,'free');assert.equal((await state()).shared,null);
+ assert.equal(await evidence(),0);assert.equal(await ask(),'upgrade_required');
+});
+for(const minutes of [6,16])test('grace at '+minutes+' minutes follows snapshot freshness and refreshes both seats',async()=>{
+ // Insert historical observations in this local fixture only.
+ const observed=iso(now-minutes*60000);
+ tx.expiresDate=now-30*60000;renewal.renewalDate=tx.expiresDate;
+ await db.query('update billing_candidate.observations set observed_at=$1,signed_at=$1,expires_at=$2',[iso(now-31*60000),iso(tx.expiresDate)]);
+ const saved=await one('select billing_candidate.record_grace_observation($1,$2,$3,$4,$4,$5,$6,$4,$7,true) r',
+  [original,owner,'101',observed,product,iso(tx.expiresDate),iso(deadline)]);
+ assert.equal(saved.r,'stored');
+ assert.deepEqual(await state(),minutes===6?{plan:'family',shared:house,diagnostic:'refresh_due'}:{...denied,diagnostic:'stale_snapshot'});
+ assert.deepEqual(await run(),{http:200,status:'drained',notificationCommitted:0,refreshCommitted:1});
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+ assert.equal(await evidence(),2);
+});
+test('the private snapshot evaluation cannot be called by an app or worker role',async()=>{
+ for(const role of ['anon','authenticated','service_role']){
+  const row=await one("select has_function_privilege($1::name,'billing_candidate.snapshot_state(billing_candidate.observations)','execute') ok",[role]);
+  assert.equal(row.ok,false);
+ }
+});
+
+test('an Apple verification outage keeps the last decision and backs off the pending notification',async()=>{
+ const prior=apple.verifyAndDecodeRenewalInfo;
+ apple.verifyAndDecodeRenewalInfo=async()=>{throw Error('temporarily unavailable')};
+ try{
+  await notice();
+  assert.deepEqual(await run(),{http:503,status:'retry',notificationCommitted:0,refreshCommitted:0});
+  assert.equal(await evidence(),0);
+  assert.deepEqual(await state(),{...denied,diagnostic:'expired'});
+  assert.equal((await one("select state='queued' and available_at>statement_timestamp() as delayed from billing_candidate.notification_inbox")).delayed,true);
+ }finally{apple.verifyAndDecodeRenewalInfo=prior}
+ await exec('update billing_candidate.notification_inbox set available_at=now()');
+ assert.equal((await run()).notificationCommitted,1);assert.equal(await evidence(),1);
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+});
+for(const plan of ['plus','family'])for(const cadence of ['monthly','annual']){
+ test(plan+' '+cadence+' grace preserves only the current product',async()=>{
+  const sku='com.rfgforge.solapath.'+plan+'.'+cadence;
+  tx.productId=renewal.productId=sku;
+  renewal.autoRenewProductId=plan==='family'?'com.rfgforge.solapath.plus.monthly':product;
+  await db.query('update billing_candidate.observations set product_id=$1',[sku]);
+  await notice();assert.equal((await run()).notificationCommitted,1);
+  assert.deepEqual(await state(),{plan:plan==='family'?'family':'personal_plus',shared:plan==='family'?house:null,diagnostic:'fresh'});
+  assert.equal(await ask(),plan==='family'?'allowed':'upgrade_required');
+ });
+}
+test('valid evidence never becomes a new purchase when identity changes',async()=>{
+ await grace();successor();tx.appAccountToken=adult;
+ await notice('DID_RENEW');assert.equal((await run()).notificationCommitted,0);
+ assert.equal((await one('select count(*)::int n from billing_candidate.lineages')).n,1);
+ assert.equal(await rpc('billing_resolve_purchaser',{p_account:adult}),'free');
+ assert.equal((await one("select count(*)::int n from billing_candidate.observations where transaction_id='102'")).n,0);
+ assert.deepEqual(await state(),{plan:'family',shared:house,diagnostic:'fresh'});
+});
