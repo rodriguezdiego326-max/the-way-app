@@ -1,0 +1,103 @@
+{
+  "scope": "Regular SOLAPATH Build 363 on Staging V2, Apple Sandbox only",
+  "revision": "845b2484879c72bd80ccd2b72e432be570635043",
+  "offline": {
+    "subscription": 536,
+    "additional": 60,
+    "signing": 2,
+    "failed": 0,
+    "environments": [
+      "QA branch",
+      "Build 363 source with the same four SQL and test changes"
+    ],
+    "countBasis": "Executions per environment"
+  },
+  "before": {
+    "status": "available",
+    "plan": "family",
+    "checkout": "false",
+    "expires": "2026-12-18T13:04:48+00:00"
+  },
+  "afterInstall": {
+    "status": "available",
+    "plan": "family",
+    "checkout": "false",
+    "expires": "2026-12-18T13:04:48+00:00"
+  },
+  "receiptCountsAtInstall": [
+    19,
+    19
+  ],
+  "newAdvisories": 0,
+  "activePeriodUnchangedAndGapFilled": false,
+  "periods": [
+    {
+      "received_at": "2026-12-18 11:34:02.165451+00",
+      "purchased_at": "2026-12-18 11:34:48+00",
+      "expires_at": "2026-12-18 12:04:48+00",
+      "recorded_at": "2026-12-18 11:38:32.699925+00",
+      "adjacent": null,
+      "received_late": false,
+      "invalidated": false,
+      "active": false,
+      "ordinary": true
+    },
+    {
+      "received_at": "2026-12-18 12:04:05.984948+00",
+      "purchased_at": null,
+      "expires_at": null,
+      "recorded_at": null,
+      "adjacent": null,
+      "received_late": null,
+      "invalidated": null,
+      "active": null,
+      "ordinary": true
+    },
+    {
+      "received_at": "2026-12-18 12:33:51.911236+00",
+      "purchased_at": "2026-12-18 12:34:48+00",
+      "expires_at": "2026-12-18 13:04:48+00",
+      "recorded_at": "2026-12-18 12:35:45.280273+00",
+      "adjacent": null,
+      "received_late": false,
+      "invalidated": false,
+      "active": true,
+      "ordinary": true
+    }
+  ],
+  "history": {
+    "checked_at": "2026-12-18 12:44:18.131331+00",
+    "receipts": 19,
+    "series": 1,
+    "uniquely_matched_receipts": 19,
+    "ambiguous_periods": 0,
+    "notices_awaiting_receipt": 1,
+    "purchases": 3,
+    "regular_renewals": 13,
+    "recorded_after_expiry": 2,
+    "expirations": 1,
+    "refunds_invalidated": 1,
+    "retries": 3,
+    "recoveries": 3,
+    "proof_matches": 2,
+    "grace_notices": 0,
+    "grace_deadlines": 0,
+    "grace_expirations": 0,
+    "last_paid_end": "2026-12-18 13:04:48+00",
+    "unexpired_receipts": 1,
+    "isolated": true,
+    "pairing": "awaiting_receipt"
+  },
+  "app": {
+    "status": "available",
+    "plan": "family",
+    "checkout": "false",
+    "expires": "2026-12-18T13:04:48+00:00"
+  },
+  "checkoutWindows": 0,
+  "serverOnly": true,
+  "traffic": [],
+  "limits": "The owner reported Family and purchases paused on the initial check. No signed grace interval, interrupted renewal or delayed timer is established by these ordinary renewals.",
+  "status": "AWAITING_DEVICE_PROOF",
+  "scopeLimit": "Only the active immediate successor can support the repair. Leave an unmatched notice pending if StoreKit does not supply its proof. The server cannot identify which build submitted a receipt."
+}
