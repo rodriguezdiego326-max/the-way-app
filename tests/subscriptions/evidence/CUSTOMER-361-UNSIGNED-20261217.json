@@ -43,6 +43,7 @@
     "typechecksPassed": true,
     "controllerChecksLocal": 7,
     "applicationChangesSinceUnsigned": 0,
-    "status": "OFFLINE_CHECKS_PASSED"
+    "status": "OFFLINE_CHECKS_PASSED",
+    "exportAndPermissionsUnitTestsPassed": 2
   }
 }

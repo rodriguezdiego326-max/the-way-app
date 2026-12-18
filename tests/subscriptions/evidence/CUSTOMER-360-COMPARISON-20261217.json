@@ -100,5 +100,35 @@
     "devicePlan": "family",
     "checkout": false,
     "receipts": 2
+  },
+  "secondRenewal": {
+    "priorPlan": "family",
+    "priorCheckUtc": "2026-12-18T01:57:40.444332+00:00",
+    "notification": "DID_RENEW",
+    "receivedUtc": "2026-12-18 01:59:03.715542+00",
+    "sameSubscription": true,
+    "priorExpiryUtc": "2026-12-18T01:59:51+00:00",
+    "planCheckUtc": "2026-12-18T01:59:57.485532+00:00",
+    "plan": "free",
+    "checkout": false,
+    "ledger": {
+      "checked_utc": "2026-12-18 01:59:57.964395+00",
+      "current_family_periods": 0,
+      "transaction_count": 2,
+      "latest_recorded_utc": "2026-12-18 01:33:23.400893+00",
+      "latest_renewal_utc": "2026-12-18 01:59:03.715542+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 2,
+      "latest_receipt_expiry": "2026-12-18 01:59:51+00",
+      "renewal_events": 2,
+      "distinct_renewals_matched": 1,
+      "renewals_without_receipt": 1,
+      "terminal_events": 0,
+      "queued_events": 3,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "scope": "Server only. Device foreground state unknown. A queued event is not a verified client claim."
   }
 }
