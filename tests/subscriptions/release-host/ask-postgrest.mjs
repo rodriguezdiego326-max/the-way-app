@@ -177,3 +177,62 @@ test('HTTP clients cannot inspect or write counters or reserve directly',async()
  assert.equal(used(),0);
  assert.equal(sql(`select count(*) from public.rate_limit_buckets where identifier='${user}'`),'0');
 });
+
+test('HTTP Ask rejects missing, reassigned and revoked sessions even with a cached Auth response',async()=>{
+ reset();
+ const other=crypto.randomUUID(),revoked=crypto.randomUUID();
+ sql(`insert into auth.users(id) values ('${other}');
+  insert into auth.sessions(id,user_id) values ('${revoked}','${other}')`);
+ const unavailable=[503,'unavailable',1,0];
+ assert.deepEqual(await ask(revoked),unavailable);
+ sql(`update auth.sessions set user_id='${user}' where id='${revoked}'`);
+ assert.deepEqual(await ask(revoked),ok);
+ sql(`delete from auth.sessions where id='${revoked}'`);
+ assert.deepEqual(await ask(revoked),unavailable);
+ assert.equal(used(),1);
+ assert.deepEqual(await ask(second),ok);
+ assert.equal(used(),2);
+});
+
+test('HTTP Ask charges only the current UTC day even when yesterday is exhausted',async()=>{
+ reset();
+ const today="(clock_timestamp() at time zone 'UTC')::date";
+ sql(`insert into billing_candidate.daily_usage values ('${user}',${today}-1,'ask',2)`);
+ const history=()=>sql(`select day_utc-${today},used from billing_candidate.daily_usage
+  where account_id='${user}' order by day_utc`);
+ assert.deepEqual(await ask(first),ok);
+ assert.equal(history(),'-1|2\n0|1');
+ assert.deepEqual(await ask(second),ok);
+ assert.deepEqual(await ask(first),[429,'limit_reached',1,0]);
+ assert.equal(history(),'-1|2\n0|2');
+});
+
+test('HTTP Ask Family invitation, acceptance and revocation take effect across two sessions without charging the buyer',async()=>{
+ reset();
+ const buyer=crypto.randomUUID(),family=crypto.randomUUID(),owner=crypto.randomUUID(),adult=crypto.randomUUID();
+ const rpc=expression=>sql('set role service_role;select '+expression);
+ sql(`update billing_candidate.usage_limits set daily_ask=3 where plan='personal_plus';
+  insert into auth.users(id) values ('${buyer}');
+  insert into public.profiles(id) values ('${buyer}');
+  insert into public.family_account_memberships values
+   ('${owner}','${family}','${buyer}','OWNER'),('${adult}','${family}','${user}','ADULT');
+  insert into billing_candidate.family_adult_eligibility(membership_id,account_id,expires_at)
+   values ('${owner}','${buyer}',now()+interval '1 day'),('${adult}','${user}',now()+interval '1 day')`);
+ assert.equal(rpc(`public.billing_bind_purchase('9301','${buyer}','9401',now(),now()-interval '1 second',
+  'com.rfgforge.solapath.family.monthly',now()+interval '1 day')`),'stored');
+ const seat=rpc(`public.billing_invite_family_seat('${buyer}','${family}','${user}')`);
+ assert.match(seat,/^[a-f0-9-]{36}$/);
+ const deep={advanced:true},restricted=[403,'upgrade_required',1,0];
+ assert.deepEqual(await ask(first,deep),restricted);
+ assert.deepEqual(await ask(second),ok);
+ assert.equal(rpc(`public.billing_accept_family_seat('${user}','${seat}')`),'t');
+ assert.deepEqual(await ask(first,deep),ok);
+ assert.deepEqual(await ask(second,deep),ok);
+ assert.deepEqual(await ask(first),[429,'limit_reached',1,0]);
+ assert.equal(rpc(`public.billing_revoke_family_seat('${buyer}','${seat}')`),'t');
+ assert.deepEqual(await ask(second,deep),restricted);
+ assert.deepEqual(await ask(first,deep),restricted);
+ assert.deepEqual(await ask(first),[429,'limit_reached',1,0]);
+ assert.equal(used(),3);
+ assert.equal(sql(`select count(*) from billing_candidate.daily_usage where account_id='${buyer}'`),'0');
+});
