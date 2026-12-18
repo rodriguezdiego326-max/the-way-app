@@ -492,3 +492,70 @@ test('a later refund closes access again after a verified reversal',async()=>{
  assert.deepEqual(await state(),denied);
  assert.equal(await ask(),'upgrade_required');
 });
+
+// Exercise the public bridges against the release schema, including a
+// rejoin that reuses an ID. Old consent is scoped to one continuous membership.
+const listSeats=a=>service('select * from public.billing_list_family_seats($1)',[a]);
+const inviteSeat=(recipient=adult)=>rpc('billing_invite_family_seat',{p_actor:owner,p_family:house,p_recipient:recipient});
+const acceptSeat=(invitation,recipient=adult)=>rpc('billing_accept_family_seat',{p_actor:recipient,p_invitation:invitation});
+async function initialSeat(pending){
+ await grace();
+ const [{invitation_id:originalSeat}]=await listSeats(owner);
+ if(!pending)return originalSeat;
+ assert.equal(await rpc('billing_revoke_family_seat',{p_actor:adult,p_invitation:originalSeat}),true);
+ const invitation=await inviteSeat();assert.ok(invitation);return invitation;
+}
+for(const actor of [owner,adult])for(const pending of [false,true]){
+ test((actor===owner?'owner':'adult')+' departure during grace retires '+(pending?'pending':'accepted')+' consent',async()=>{
+  const seat=await initialSeat(pending);
+  const membership=actor===owner?id(4):id(5),role=actor===owner?'OWNER':'ADULT';
+  await db.query('delete from public.family_account_memberships where id=$1',[membership]);
+  assert.deepEqual(await listSeats(owner),[]);assert.deepEqual(await listSeats(adult),[]);
+  assert.deepEqual(await one('select state,revoked_at is not null closed from billing_candidate.family_seats where invitation_id=$1',[seat]),{state:'revoked',closed:true});
+  assert.equal((await state()).shared,null);assert.equal(await ask(),'upgrade_required');
+  await db.query('insert into public.family_account_memberships values($1,$2,$3,$4)',[membership,house,actor,role]);
+  await db.query("insert into billing_candidate.family_adult_eligibility(membership_id,account_id,expires_at) values($1,$2,now()+interval '1 day')",[membership,actor]);
+  successor();await notice('DID_RENEW');assert.equal((await run()).notificationCommitted,1);
+  assert.equal(await acceptSeat(seat),false);assert.equal((await state()).shared,null);
+  const replacement=await inviteSeat();assert.ok(replacement);assert.notEqual(replacement,seat);
+  assert.equal(await acceptSeat(replacement,owner),false);
+  assert.equal(await acceptSeat(replacement),true);
+  assert.equal((await state()).shared,house);assert.equal(await ask(),'allowed');
+ });
+}
+for(const field of ['role','family_profile_id','profile_id'])test('changing '+field+' and changing back cannot silently restore a seat',async()=>{
+ const invitation=await initialSeat(false);
+ const prior={role:'ADULT',family_profile_id:house,profile_id:adult}[field];
+ const next=field==='role'?'OWNER':id(89);
+ if(field==='profile_id')await db.query('insert into public.profiles values($1)',[next]);
+ for(const value of [next,prior])await db.query('update public.family_account_memberships set '+field+'=$1 where id=$2',[value,id(5)]);
+ assert.deepEqual(await listSeats(adult),[]);
+ assert.equal((await state()).shared,null);
+ assert.equal(await acceptSeat(invitation),false);
+ const fresh=await inviteSeat();assert.ok(fresh);assert.notEqual(fresh,invitation);
+});
+test('a different eligible adult can receive the freed seat during recovery',async()=>{
+ const seat=await initialSeat(false),replacement=id(66);
+ await db.query('delete from public.family_account_memberships where id=$1',[id(5)]);
+ await db.query('insert into auth.users(id) values($1)',[replacement]);
+ await db.query('insert into public.profiles values($1)',[replacement]);
+ await db.query("insert into public.family_account_memberships values($1,$2,$3,'ADULT')",[id(67),house,replacement]);
+ await db.query("insert into billing_candidate.family_adult_eligibility(membership_id,account_id,expires_at) values($1,$2,now()+interval '1 day')",[id(67),replacement]);
+ const fresh=await inviteSeat(replacement);assert.ok(fresh);
+ assert.equal(await acceptSeat(fresh),false);assert.equal(await acceptSeat(fresh,replacement),true);
+ assert.equal(await rpc('billing_revoke_family_seat',{p_actor:adult,p_invitation:seat}),false);
+ successor();await notice('DID_RENEW');assert.equal((await run()).notificationCommitted,1);
+ assert.equal((await state()).shared,null);assert.equal(await ask(),'upgrade_required');
+ assert.equal((await service('select billing_candidate.resolve_shared_family($1) house',[replacement]))[0].house,house);
+ assert.deepEqual(await listSeats(adult),[]);
+});
+test('unchanged membership and a temporary billing denial preserve seat consent and usage',async()=>{
+ const seat=await initialSeat(false);assert.equal(await ask(),'allowed');
+ await exec('update public.family_account_memberships set role=role,family_profile_id=family_profile_id,profile_id=profile_id');
+ entry.status=3;await notice('GRACE_PERIOD_EXPIRED');await run();
+ assert.equal((await state()).shared,null);assert.equal(await ask(),'upgrade_required');
+ successor();await notice('DID_RENEW');await run();
+ assert.equal((await listSeats(adult))[0].invitation_id,seat);
+ assert.equal((await state()).shared,house);assert.equal(await ask(),'allowed');
+ assert.equal((await one('select used from billing_candidate.daily_usage where account_id=$1',[adult])).used,2);
+});

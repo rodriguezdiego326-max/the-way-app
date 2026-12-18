@@ -20,7 +20,7 @@ test('assembled release host pauses only new checkout and preserves every releas
     SOLAPATH_PRODUCTION_BILLING_ENABLED:'true',SOLAPATH_BILLING_RELEASE_APPROVED:'true',
     SOLAPATH_BILLING_EXPECTED_PROJECT_URL:project
   };
-  let gate=true, handler;
+  let gate=true, handler, current=true, endDuring='';
   const calls=[];
   globalThis.__pauseHost={
     deno:{env:{get:key=>env[key]},serve:fn=>{handler=fn;}},
@@ -28,7 +28,8 @@ test('assembled release host pauses only new checkout and preserves every releas
       auth:{getUser:async value=>({data:{user:value===token?{id:account}:null}})},
       rpc:async (name,args)=>{
         calls.push(name);
-        if(name==='billing_check_active_session')return {data:args.p_account===account&&args.p_session===session};
+        if(name===endDuring)current=false;
+        if(name==='billing_check_active_session')return {data:current&&args.p_account===account&&args.p_session===session};
         if(name==='billing_release_enabled')return {data:gate};
         if(name==='billing_resolve_purchaser'&&args.p_account===account)return {data:'family'};
         if(name==='billing_list_family_seats'&&args.p_actor===account)return {data:[]};
@@ -75,6 +76,13 @@ test('assembled release host pauses only new checkout and preserves every releas
   assert.deepEqual(await request(),disabled);
   gate=true;
   assert.deepEqual(await request(),{...paused,checkoutEnabled:true});
+  for(const [action,step] of [['status','billing_resolve_purchaser'],['family_list','billing_list_family_seats']]){
+    current=true;endDuring=step;
+    const response=await handler(new Request('https://example.invalid',{method:'POST',
+      headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({action})}));
+    assert.equal(response.status,401);
+    assert.deepEqual(await response.json(),{status:'unauthorized'});
+  }
   assert.ok(calls.every(n=>['billing_check_active_session','billing_release_enabled',
     'billing_resolve_purchaser','billing_list_family_seats'].includes(n)));
 });

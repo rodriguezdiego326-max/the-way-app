@@ -8,7 +8,7 @@ async function harness(patch={}){
  const f={account,nativeEnabled:false,serverEnabled:false,checkoutEnabled:true,platform:'ios',claim:{status:'bound',transactionId:'8001',environment:'Production'},purchase:{status:'purchased',transactionId:'8001',signedTransaction:'fixture.purchase.signature'},restored:[{transactionId:'8001',signedTransaction:'fixture.purchase.signature'}],calls:[],...patch};
  globalThis.__customerRelease=f;
  const mocks={
- '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.pauseOnSheet)f.checkoutEnabled=false;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
+ '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish}});`,
  '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,plan:'personal_plus'}:{status:'disabled',checkoutEnabled:false}};if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
  const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'js'}))}}]});
@@ -146,4 +146,25 @@ test('receipt checks require release authorization and use only verified account
  assert.match(reader,/Transaction\.unfinished/);
  assert.equal(reader.match(/case \.verified\(let tx\) = result, tx\.environment == \.production, tx\.appAccountToken == token, productIDs\.contains\(tx\.productID\)/g)?.length,2);
  assert.doesNotMatch(reader,/AppStore\.sync|AppTransaction\.refresh|\.purchase\(|\.finish\(/);
+});
+
+for(const status of ['cancelled','pending','purchased']){
+ test('checkout result '+status+' stays with the account that opened the sheet',async()=>{
+  const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,switchOnSheet:other});
+  f.purchase.status=status;
+  await assert.rejects(m.purchaseCustomerMembership(product),/account_changed/);
+  assert.deepEqual(f.calls.map(c=>c[0]),['status','purchase']);
+  assert.equal(f.calls[1][1].accountToken,account);
+  f.account=account;f.switchOnSheet=null;f.purchase.status='cancelled';
+  assert.equal(await m.purchaseCustomerMembership(product),'cancelled');
+ });
+}
+test('a purchase finished during an account switch never reports success to the new account',async()=>{
+ const {module:m,f}=await harness({nativeEnabled:true,serverEnabled:true,switchOnFinish:other});
+ await assert.rejects(m.purchaseCustomerMembership(product),/account_changed/);
+ assert.deepEqual(f.calls.map(c=>c[0]),['status','purchase','claim','finish']);
+ assert.deepEqual(f.calls.at(-1)[1],{accountToken:account,transactionId:'8001'});
+ f.account=account;f.switchOnFinish=null;f.restored=[];
+ assert.deepEqual(await m.restoreCustomerMembership(false),{verified:0,unresolved:0});
+ assert.equal(f.calls.filter(c=>c[0]==='finish').length,1);
 });

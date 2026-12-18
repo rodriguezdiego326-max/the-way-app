@@ -68,9 +68,13 @@ export async function purchaseCustomerMembership(productId: string): Promise<'ve
     const status = await requireEnabled(account);
     if (!status.checkoutEnabled) throw new Error('checkout_paused');
     const result = await native.productionPurchase({ productId, accountToken: account });
+    // The sheet may outlive the initiating login, including for pending
+    // or cancelled results that never reach receipt verification.
+    await sameAccount(account);
     if (result.status === 'cancelled' || result.status === 'pending') return result.status;
     if (result.status !== 'purchased' || !result.transactionId || !result.signedTransaction) throw new Error('purchase_unconfirmed');
     await acknowledge(account, { transactionId: result.transactionId, signedTransaction: result.signedTransaction });
+    await sameAccount(account);
     return 'verified';
   } finally { busy = false; }
 }

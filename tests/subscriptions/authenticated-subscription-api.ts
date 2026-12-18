@@ -14,7 +14,8 @@ type Deps={
  // This switch controls starting a new Apple sheet only. Signed receipts,
  // restores and in-flight confirmations must still be verified during a pause.
  checkoutEnabled?:()=>boolean;
- authenticate:(bearer:string)=>Promise<string|null>;
+ authenticate:(bearer:string)=>Promise<{account:string;session:string}|null>;
+ sessionActive:(account:string,session:string)=>Promise<boolean>;
  apple:()=>Apple;
  write:(o:Observation)=>Promise<'stored'|'already_stored'|'ownership_conflict'|'rejected'|'stale'|'snapshot_conflict'>;
  resolve:(account:string)=>Promise<Plan|null>;
@@ -31,9 +32,15 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
   if(req.method!=='POST')return json({status:'method_not_allowed'},405);
   const token=req.headers.get('authorization')?.match(/^Bearer ([^\s]{1,8192})$/i)?.[1];
   if(!token)return json({status:'unauthorized'},401);
-  let account:string|null;
-  try{account=await deps.authenticate(token)}catch{return json({status:'unavailable'},503)}
-  if(!uuid(account))return json({status:'unauthorized'},401);
+  // Pin both verified IDs for the request. A new login, even for the same
+  // account, cannot take over a request from a session that has ended.
+  const unauthorized=()=>json({status:'unauthorized'},401);
+  let identity:Awaited<ReturnType<Deps['authenticate']>>;
+  try{identity=await deps.authenticate(token)}catch{return json({status:'unavailable'},503)}
+  if(!identity||!uuid(identity.account)||!uuid(identity.session))return unauthorized();
+  const {account,session}=identity;
+  const current=async()=>await deps.sessionActive(account,session)===true;
+  try{if(!await current())return unauthorized()}catch{return json({status:'unavailable'},503)}
   if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return json({status:'invalid_content_type'},415);
   const length=req.headers.get('content-length');
   if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))return json({status:'too_large'},413);
@@ -48,6 +55,7 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
     const enabled=await deps.enabled();
     if(!enabled)return json({status:'disabled',checkoutEnabled:false});
     const plan=await deps.resolve(account);
+    if(!await current())return unauthorized();
     if(!['free','personal_plus','family'].includes(plan??''))return json({status:'unavailable'},503);
     let checkoutEnabled=false;
     try{ checkoutEnabled=deps.checkoutEnabled?.()===true; }catch{ /* preserve access */ }
@@ -62,14 +70,17 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
    if(!valid)return json({status:'invalid_request'},400);
    try{
     if(!deps.family||(!await deps.enabled()&&action!=='family_revoke'))return json({status:'disabled'},403);
+    if(action!=='family_list'&&!await current())return unauthorized();
     const result=await deps.family(account,b as FamilyAction);
+    if(!await current())return unauthorized();
     return json({status:'ok',result});
    }catch{return json({status:'unavailable'},503)}
   }
   if(b.action!=='claim'||Object.keys(b).length!==2||!jws(b.signedTransaction))return json({status:'invalid_request'},400);
   try{
    if(!await deps.enabled())return json({status:'disabled'},403);
-   const apple=deps.apple();let proofId:unknown;
+   if(!await current())return unauthorized();
+   const apple=deps.apple();let proofId:unknown,sessionEnded=false;
    // Capture the exact presented transaction ID ONLY from verified Apple proof.
    // Never acknowledge a client-supplied identifier or finish a different transaction.
    const outcome=await bindVerifiedPurchase(account,b.signedTransaction,{
@@ -78,8 +89,17 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
      if(value===b.signedTransaction&&proofId===undefined)proofId=verified.transactionId;
      return verified;
     }
-   },deps.write,{enabled:true,now:deps.now});
+   },async observation=>{
+    // Verification can outlive the session. Do not persist the receipt or
+    // tell StoreKit to finish it when its original session has ended.
+    if(!await current()){sessionEnded=true;return 'rejected';}
+    return deps.write(observation);
+   },{enabled:true,now:deps.now});
+   if(sessionEnded)return unauthorized();
    if(outcome==='bound'||outcome==='already_bound'){
+    // A completed write stays bound to its owner. Recheck before sending
+    // the transaction identifier so a new session must retry with proof.
+    if(!await current())return unauthorized();
     if(typeof proofId!=='string'||!/^\d{1,30}$/.test(proofId))return json({status:'unavailable'},503);
     return json({status:outcome,transactionId:proofId,environment:'Production'});
    }

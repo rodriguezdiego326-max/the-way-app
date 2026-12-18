@@ -39,6 +39,27 @@ create unique index family_seat_recipient_active on billing_candidate.family_sea
 alter table billing_candidate.family_seats enable row level security;
 revoke all on billing_candidate.family_seats from public,anon,authenticated,service_role;
 
+-- Consent belongs to the two continuous memberships. End it in the
+-- membership change transaction, even if the same ID is reused later.
+-- Billing status, temporary account holds and ordinary edits do not do this.
+create function billing_candidate.retire_membership_seats()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_op='UPDATE' then
+  if (old.id,old.family_profile_id,old.profile_id,old.role) is not distinct from
+     (new.id,new.family_profile_id,new.profile_id,new.role) then return null; end if;
+ end if;
+ update billing_candidate.family_seats s set state='revoked',revoked_at=clock_timestamp()
+ where s.state in ('pending','accepted') and s.family_id=old.family_profile_id and
+ ((s.purchaser_id=old.profile_id and s.purchaser_membership_id=old.id)
+ or (s.recipient_id=old.profile_id and s.recipient_membership_id=old.id));
+ return null;
+end; $$;
+revoke all on function billing_candidate.retire_membership_seats() from public,anon,authenticated,service_role;
+create trigger billing_retire_membership_seats
+ after delete or update of id,family_profile_id,profile_id,role on public.family_account_memberships
+ for each row execute function billing_candidate.retire_membership_seats();
+
 -- Actor IDs below MUST be derived from authenticated sessions by the future
 -- trusted server adapter. A client may not supply an arbitrary actor ID.
 create function billing_candidate.invite_family_seat(p_actor uuid,p_family uuid,p_recipient uuid)
@@ -66,9 +87,11 @@ create function billing_candidate.accept_family_seat(p_actor uuid,p_invitation u
 returns boolean language plpgsql security definer set search_path='' as $$
 declare s billing_candidate.family_seats%rowtype;
 begin
+ -- Read the participant IDs first. Lock both memberships before the seat,
+ -- in the same order as invitation and departure. Recheck on the final write.
  select * into s from billing_candidate.family_seats
  where invitation_id=p_invitation and recipient_id=p_actor and state='pending'
- and expires_at>clock_timestamp() for update;
+ and expires_at>clock_timestamp();
  if not found then return false; end if;
  if not billing_candidate.release_enabled() or billing_candidate.resolve_purchaser(s.purchaser_id)<>'family' then return false; end if;
  perform 1 from billing_candidate.family_membership_authoritative
@@ -80,8 +103,10 @@ begin
  and role='ADULT' and adult_eligible for share;
  if not found then return false; end if;
  update billing_candidate.family_seats set state='accepted',accepted_at=clock_timestamp()
- where invitation_id=p_invitation;
- return true;
+ where invitation_id=p_invitation and state='pending' and expires_at>clock_timestamp()
+ and recipient_id=p_actor and purchaser_id=s.purchaser_id and family_id=s.family_id
+ and purchaser_membership_id=s.purchaser_membership_id and recipient_membership_id=s.recipient_membership_id;
+ return found;
 end; $$;
 
 create function billing_candidate.revoke_family_seat(p_actor uuid,p_invitation uuid)

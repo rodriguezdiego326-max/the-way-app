@@ -14,12 +14,14 @@ const tx={environment:'Production',bundleId:bundle,type:'Auto-Renewable Subscrip
 async function rpc(sql,args=[],role='service_role'){await db.exec('set role '+role);try{return (await db.query(sql,args)).rows}finally{await db.exec('reset role')}}
 function fixture(){
  const calls=[];
- const deps={checkoutEnabled:()=>true,authenticate:async token=>token==='valid'?uid:token==='other'?other:null,enabled:async()=>{calls.push('gate');return (await rpc('select public.billing_release_enabled() enabled'))[0].enabled},
+ const deps={checkoutEnabled:()=>true,authenticate:async token=>token==='valid'?{account:uid,session:sid}:token==='other'?{account:other,session:secondSid}:null,
+ sessionActive:async (account,session)=>(account===uid&&session===sid)||(account===other&&session===secondSid),enabled:async()=>{calls.push('gate');return (await rpc('select public.billing_release_enabled() enabled'))[0].enabled},
  apple:()=>{calls.push('apple');return {environment:'Production',appAppleId:6803636196,verifyAndDecodeTransaction:async jws=>({...tx,transactionId:jws==='old.proof.signature'?'7999':tx.transactionId}),getAllSubscriptionStatuses:async()=>({environment:'Production',appAppleId:6803636196,bundleId:bundle,data:[{lastTransactions:[{originalTransactionId:'7001',status:1,signedTransactionInfo:'current.tx.signature'}]}]})}},
  resolve:async id=>(await rpc('select public.billing_resolve_purchaser($1) p',[id]))[0].p,
  write:async o=>{calls.push('write');return (await rpc('select public.billing_bind_purchase($1,$2,$3,$4,$5,$6,$7) r',[o.originalTransactionId,o.accountId,o.transactionId,iso(o.observedAtMs),iso(o.signedAtMs),o.productId,iso(o.expiresAtMs)]))[0].r},now:()=>now};
  return {handler:make(deps),deps,calls};
 }
+const sid='bb60bd46-25f0-4baa-abe0-bbd09ffb2b99',secondSid='bb60bd46-25f0-4baa-abe0-bbd09ffb2b98';
 const request=(body,token='valid',options={})=>new Request('https://example.invalid',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body),...options});
 test('unauthenticated, oversized and injected account/status fields cannot reach Apple',async()=>{
  const f=fixture();
@@ -88,4 +90,105 @@ test('family action identity comes from verified session and rejects extra actor
  f.deps.enabled=async()=>false;
  assert.equal((await h(request({action:'family_list'}))).status,403);
  assert.equal((await h(request({action:'family_revoke',invitationId:uid}))).status,200);
+});
+
+function sessionFixture(){
+ const f=fixture();
+ let active=true;
+ const authenticate=f.deps.authenticate;
+ f.deps.authenticate=async token=>active?authenticate(token):null;
+ f.deps.sessionActive=async (account,session)=>active&&account===uid&&session===sid;
+ f.end=()=>{active=false};
+ return f;
+}
+for(const action of ['status','family_list'])test('sign-out during '+action+' suppresses the private response',async()=>{
+ const f=sessionFixture();f.deps.enabled=async()=>true;
+ f.deps.resolve=async()=>{f.end();return 'family'};
+ f.deps.family=async()=>{f.end();return [{recipient_id:other}]};
+ const r=await f.handler(request({action}));
+ assert.equal(r.status,401);assert.deepEqual(await r.json(),{status:'unauthorized'});
+ assert.equal(r.headers.get('cache-control'),'no-store');
+});
+for(const b of [{action:'family_invite',familyId:uid,recipientId:other},
+ {action:'family_accept',invitationId:other},{action:'family_revoke',invitationId:other}]){
+ test('sign-out during the release check prevents '+b.action,async()=>{
+  const f=sessionFixture();let writes=0;
+  f.deps.enabled=async()=>{f.end();return b.action!=='family_revoke'};
+  f.deps.family=async()=>{writes++;return true};
+  const r=await f.handler(request(b));
+  assert.equal(writes,0);assert.equal(r.status,401);
+ });
+}
+test('sign-out while Apple verifies a receipt prevents binding and acknowledgement',async()=>{
+ const f=sessionFixture();f.deps.enabled=async()=>true;
+ const apple=f.deps.apple(),verify=apple.verifyAndDecodeTransaction;
+ apple.verifyAndDecodeTransaction=async jws=>{const row=await verify(jws);if(jws==='current.tx.signature')f.end();return row};
+ f.deps.apple=()=>apple;f.deps.write=async()=>{f.calls.push('write');return 'stored'};
+ const r=await f.handler(request({action:'claim',signedTransaction:'old.proof.signature'}));
+ assert.ok(!f.calls.includes('write'));assert.equal(r.status,401);
+ assert.deepEqual(await r.json(),{status:'unauthorized'});
+});
+
+test('a new login to the same account cannot inherit an in-flight request',async()=>{
+ const f=fixture();let current=sid;const checks=[];
+ f.deps.authenticate=async()=>({account:uid,session:current});
+ f.deps.sessionActive=async (account,session)=>{checks.push([account,session]);return session===current};
+ f.deps.enabled=async()=>true;
+ f.deps.resolve=async()=>{current=secondSid;return 'family'};
+ const r=await f.handler(request({action:'status'}));
+ assert.equal(r.status,401);
+ assert.deepEqual(checks,[[uid,sid],[uid,sid]]);
+ assert.equal((await f.handler(request({action:'status'}))).status,200);
+ assert.deepEqual(checks.slice(-2),[[uid,secondSid],[uid,secondSid]]);
+});
+test('parallel family reads stay bound to their separate accounts when one session ends',async()=>{
+ const f=fixture();let close,started,ended=false;
+ const pending=new Promise(resolve=>{close=resolve});
+ const ready=new Promise(resolve=>{started=resolve});
+ f.deps.enabled=async()=>true;
+ f.deps.sessionActive=async (account,session)=>account===uid?session===sid&&!ended:account===other&&session===secondSid;
+ f.deps.family=async account=>{
+  if(account===uid){started();await pending;}
+  return [{recipient_id:account}];
+ };
+ const old=f.handler(request({action:'family_list'}));
+ await ready;ended=true;
+ const fresh=await f.handler(request({action:'family_list'},'other'));
+ close();const r=await old;
+ assert.deepEqual(await fresh.json(),{status:'ok',result:[{recipient_id:other}]});
+ assert.equal(r.status,401);assert.deepEqual(await r.json(),{status:'unauthorized'});
+});
+test('sign-out during a durable write withholds acknowledgement until an authenticated retry',async()=>{
+ const f=sessionFixture();let writes=0;
+ f.deps.enabled=async()=>true;
+ f.deps.write=async()=>{writes++;f.end();return 'stored'};
+ const claim={action:'claim',signedTransaction:'old.proof.signature'};
+ const r=await f.handler(request(claim));
+ assert.equal(writes,1);assert.equal(r.status,401);assert.deepEqual(await r.json(),{status:'unauthorized'});
+ const fresh=fixture();
+ fresh.deps.enabled=async()=>true;fresh.deps.write=async()=>{writes++;return 'already_stored'};
+ const retry=await fresh.handler(request(claim));
+ assert.deepEqual(await retry.json(),{status:'already_bound',transactionId:'7999',environment:'Production'});
+ assert.equal(writes,2);
+});
+test('a session lookup outage cannot acknowledge a receipt or return a private plan',async()=>{
+ for(const body of [{action:'status'},{action:'claim',signedTransaction:'old.proof.signature'}]){
+  const f=fixture();let down=false;
+  f.deps.enabled=async()=>true;f.deps.resolve=async()=>{down=true;return 'family'};
+  const apple=f.deps.apple(),verify=apple.verifyAndDecodeTransaction;
+  apple.verifyAndDecodeTransaction=async jws=>{down=true;return verify(jws)};
+  f.deps.apple=()=>apple;
+  f.deps.sessionActive=async()=>{if(down)throw Error('fixture outage');return true};
+  const r=await f.handler(request(body));
+  assert.equal(r.status,503);assert.ok(!f.calls.includes('write'));
+  const parsed=await r.json();assert.deepEqual(Object.keys(parsed),['status']);
+ }
+});
+
+test('a completed invitation cannot expose its identifier to a signed-out session',async()=>{
+ const f=sessionFixture();let sent=0;
+ f.deps.enabled=async()=>true;
+ f.deps.family=async()=>{sent++;f.end();return other};
+ const response=await f.handler(request({action:'family_invite',familyId:uid,recipientId:other}));
+ assert.equal(sent,1);assert.equal(response.status,401);assert.deepEqual(await response.json(),{status:'unauthorized'});
 });

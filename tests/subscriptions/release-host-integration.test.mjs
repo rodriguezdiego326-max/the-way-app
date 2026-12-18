@@ -80,9 +80,29 @@ test('real family membership alone does not prove adult eligibility; accepted se
  assert.equal(await shared(),family);
  await db.exec('update billing_candidate.purchase_binding_config set enabled=false');assert.equal(await shared(),null);
  await db.exec('update billing_candidate.purchase_binding_config set enabled=true');assert.equal(await shared(),family);
+});
+test('family management bridges list only actor seats and prohibit unrelated revocation',async()=>{
+ const list=async a=>await rpc('select * from public.billing_list_family_seats($1)',[a]);
+ assert.equal((await list(owner)).length,1);
+ assert.equal((await list(recipient)).length,1);
+ assert.equal((await list(id(999))).length,0);
+ const seat=(await list(owner))[0].invitation_id;
+ assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[id(999),seat]))[0].ok,false);
+ assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[recipient,seat]))[0].ok,true);
+ assert.equal((await list(owner)).length,0);
+});
+
+test('a replacement invitation ends on departure and remains hidden on rejoin',async()=>{
+ const fresh=await invite();assert.ok(fresh);
+ assert.equal((await rpc('select public.billing_accept_family_seat($1,$2) ok',[recipient,fresh]))[0].ok,true);
+ assert.equal(await shared(),family);
  await db.query('delete from public.family_account_memberships where id=$1',[m2]);assert.equal(await shared(),null);
  await db.query("insert into public.family_account_memberships values($1,$2,$3,'ADULT')",[id(7),family,recipient]);
  assert.equal(await shared(),null);
+ for(const actor of [owner,recipient])assert.deepEqual(await rpc('select * from public.billing_list_family_seats($1)',[actor]),[]);
+ for(const role of ['anon','authenticated','service_role']){
+  assert.equal((await db.query("select has_function_privilege($1::name,'billing_candidate.retire_membership_seats()','EXECUTE') ok",[role])).rows[0].ok,false);
+ }
 });
 test('private attestation and session bridge cannot be used directly by ordinary users',async()=>{
  for(const role of ['anon','authenticated']){
@@ -133,17 +153,6 @@ test('Ask quota reserves atomically, free advanced requests denied, no caller-co
  }
  await assert.rejects(rpc('select * from billing_candidate.daily_usage'),/permission denied/);
 });
-test('family management bridges list only actor seats and prohibit unrelated revocation',async()=>{
- const list=async a=>await rpc('select * from public.billing_list_family_seats($1)',[a]);
- assert.equal((await list(owner)).length,1);
- assert.equal((await list(recipient)).length,1);
- assert.equal((await list(id(999))).length,0);
- const seat=(await list(owner))[0].invitation_id;
- assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[id(999),seat]))[0].ok,false);
- assert.equal((await rpc('select public.billing_revoke_family_seat($1,$2) ok',[recipient,seat]))[0].ok,true);
- assert.equal((await list(owner)).length,0);
-});
-
 async function asUser(actor,sid,sql,args=[],aal='aal1',extraClaims={}){
  await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)",[actor,JSON.stringify({session_id:sid,aal,...extraClaims})]);
  try{return await rpc(sql,args,'authenticated')}finally{await db.exec("reset request.jwt.claim.sub; reset request.jwt.claims")}

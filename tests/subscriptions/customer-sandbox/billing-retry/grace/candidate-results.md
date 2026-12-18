@@ -91,6 +91,18 @@ The candidate treats a notification as a prompt to verify the current subscripti
 
 The isolated run passed 14 new checks, including duplicate and late notices, a second refund, an intervening denial, retry after a conflict, Restore with an old receipt, and expiry without payment. The reversal preserved the paid end and original Family seat. Strict TypeScript checks passed for the coordinator and purchase binding. The full suite passed 624 subscription, 60 Apple and Membership, and two signing checks in each of the candidate and the local Build 363 client configuration. Apple responses were simulated. No device reversal, deployment or production data change was involved.
 
+### Family seat continuity and account changes
+
+The release candidate treats a seat as consent between two continuous household memberships. Leaving, changing the household or account, or changing roles retires both pending and accepted invitations for that relationship. The old record stays revoked even if the identifiers are reused. Both parties stop seeing it in their active lists. A replacement adult still needs current eligibility and must accept a new invitation. Ordinary edits, temporary holds and billing retry leave consent intact. The same seat can resume when eligibility and payment recover.
+
+Eight new Family scenarios failed before this change. Local tests now cover departure by either party during grace, rejoining, membership changes, replacement, recovery, private trigger permissions and preserved Ask usage. The existing invitation management checks run while both members still belong to the household. The departure test separately checks that a previously accepted invitation disappears from both lists.
+
+The API now checks the original authenticated account and session again before changing seats or writing receipts and before returning a plan, seat information or a transaction acknowledgement. If a write completes during sign-out, the saved result remains with the original account. The response withholds the identifier and a receipt can be retried. These checks are separate from the database write and cannot cancel a write already in progress. The local tests include parallel accounts, a new session for the same account, an unavailable session lookup, and sign-out during Apple verification.
+
+The production checkout client checks the initiating account when the Apple sheet returns and after the final native acknowledgement. The simulated cancellation, pending and final completion cases previously returned a result to the wrong active account. An already completed native finish is never repeated by the check.
+
+Both offline runs passed 711 checks each, including 645 subscription checks, 64 Apple and Membership checks and two signing checks. One run used the candidate throughout. The other used the same candidate changes with the Build 363 Sandbox client and Membership screen substituted locally. The checkout client, subscription handler, coordinator and purchase binding passed strict TypeScript checks. No new binary, hosted release, live StoreKit event or physical test was part of this rehearsal.
+
 ### Remaining physical checks
 
 1. Keep tester renewals on between tests. Use a new eligible Sandbox period after the grace configuration window. Require a signed deadline and a device result after the original paid end. Check recovery during grace separately from expiration without payment. The previous failure was an ordinary retry.

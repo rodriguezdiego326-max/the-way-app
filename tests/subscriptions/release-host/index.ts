@@ -23,8 +23,9 @@ Deno.serve(makeAuthenticatedSubscriptionHandler({
   let sid:unknown;
   try{sid=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString('utf8')).session_id;}catch{return null;}
   if(!uuid(sid))return null;
-  return await rpc('billing_check_active_session',{p_account:data.user.id,p_session:sid})===true?data.user.id:null;
+  return {account:data.user.id,session:sid};
  },
+ sessionActive:async (account,session)=>await rpc('billing_check_active_session',{p_account:account,p_session:session})===true,
  enabled:()=>releaseEnabled({billingEnabled:Deno.env.get('SOLAPATH_PRODUCTION_BILLING_ENABLED'),releaseApproved:Deno.env.get('SOLAPATH_BILLING_RELEASE_APPROVED'),projectUrl:url,expectedProjectUrl:Deno.env.get('SOLAPATH_BILLING_EXPECTED_PROJECT_URL')},()=>rpc('billing_release_enabled')),
  checkoutEnabled:()=>Deno.env.get('SOLAPATH_NEW_PURCHASES_ENABLED')==='true',
  apple:()=>createAppleServerAdapter({environment:'Production',appAppleId:6803636196,issuerId:Deno.env.get('SOLAPATH_IAP_ISSUER_ID')??'',keyId:Deno.env.get('SOLAPATH_IAP_KEY_ID')??'',privateKey:Deno.env.get('SOLAPATH_IAP_PRIVATE_KEY')??''}),
