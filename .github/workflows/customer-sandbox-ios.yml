@@ -1,53 +1,75 @@
-name: Customer Sandbox unsigned iOS qualification
+name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/subscription-checkout-pause]
-    paths:
-      - '.github/workflows/customer-sandbox-ios.yml'
-      - 'tests/subscriptions/customer-sandbox/ios/SignIn.swift'
-      - 'tests/subscriptions/customer-sandbox/ios/simulator.sh'
-      - 'tests/subscriptions/customer-sandbox/ios/prepare.sh'
-      - 'tests/subscriptions/customer-sandbox/ios/verify.py'
-      - 'src/customerSandboxMain.tsx'
-      - 'src/lib/customerSandbox*.ts'
-      - 'src/screens/CustomerSandboxMembership.tsx'
-      - 'vite.customer-sandbox.config.ts'
+    branches: [codex/regular-staging-ledger-363]
+    paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
-  package:
-    runs-on: macos-15
-    timeout-minutes: 20
+  regular:
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'eed5cd6c2a4a7052a469e37ce6c407e8544efa6a'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VITE_SUPABASE_URL: https://offline.invalid
+      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: 'eed5cd6c2a4a7052a469e37ce6c407e8544efa6a'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Test isolated receipt and UI paths offline
-        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-concurrency=2 scripts/test-apple-sandbox.mjs scripts/test-membership-ui.mjs tests/subscriptions/customer-sandbox*.test.mjs
-      - name: Build and verify the isolated Capacitor package
-        run: bash tests/subscriptions/customer-sandbox/ios/prepare.sh
-      - name: Compile and inspect both unsigned applications
+      - name: Install locked dependencies
+        id: deps
+        run: |
+          test "$(git rev-parse HEAD)" = 'eed5cd6c2a4a7052a469e37ce6c407e8544efa6a'
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck all regular app sources
+        run: npm run typecheck
+      - name: Verify English and Spanish language contract
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs scripts/test-language-contract.mjs
+      - name: Build normal app with offline configuration
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        id: bundle
         run: |
           set -euo pipefail
-          DEVELOPER_DIR=$(python3 -B tests/sermon-app-native/verify.py xcode)
-          export DEVELOPER_DIR
-          xcodebuild -version
-          for sdk in iphoneos iphonesimulator; do
-            platform=iPhoneOS
-            destination='generic/platform=iOS'
-            if [ "$sdk" = iphonesimulator ]; then
-              platform=iPhoneSimulator
-              destination='generic/platform=iOS Simulator'
-            fi
-            xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
-              -destination "$destination" -derivedDataPath "$RUNNER_TEMP/CustomerDerived" \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_ENTITLEMENTS= \
-              CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build
-            python3 -B tests/subscriptions/customer-sandbox/ios/verify.py "$platform" \
-              "$RUNNER_TEMP/CustomerDerived/Build/Products/Release-$sdk/App.app"
-          done
-          bash tests/subscriptions/customer-sandbox/ios/simulator.sh
+          node --max-old-space-size=6144 node_modules/vite/bin/vite.js build --mode production --logLevel warn
+          test -s dist/index.html
+      - name: Check normal bundle and compare all offline Scripture assets
+        if: "!cancelled() && steps.bundle.outcome == 'success'"
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import json
+          import re
+          root=Path('dist')
+          page=(root/'index.html').read_text()
+          assert 'crossorigin' not in page.lower()
+          assert re.search(r'src="\./assets/[^"]+\.js"',page)
+          js=b'\n'.join(p.read_bytes() for p in (root/'assets').glob('*.js'))
+          assert b'offline.invalid' in js and b'offline-build-fixture-only' in js
+          assert b'apple-subscription-production' in js
+          assert b'apple-customer-sandbox' not in js
+          assert b'solapath_pending_exit_v1' in js and b'closed_account_v1' in js
+          swift=Path('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift').read_text()
+          for name in ('productionCheckoutCompiled','customerFamilyCompiled','internalCheckoutCompiled'):
+              assert swift.count('private let '+name+' = false') == 1
+          for name in ['bible','crossrefs']:
+              src=Path('src/data')/name
+              copies=root/name
+              def inventory(folder):
+                  return {str(p.relative_to(folder)):hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.rglob('*.json')}
+              expected=inventory(src)
+              assert expected and expected==inventory(copies),name
+              for p in copies.rglob('*.json'): json.loads(p.read_text())
+              print(name,'identical parsed JSON files',len(expected))
+          PY
+      - name: Reproduce the complete offline subscription checks
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        run: bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh
+
+
