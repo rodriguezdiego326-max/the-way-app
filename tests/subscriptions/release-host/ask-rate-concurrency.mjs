@@ -135,3 +135,9 @@ test('Ask refill handles fractional balances without crossing the threshold earl
 
 // Exercise the daily RPC separately so that the short-term guard cannot mask a double spend.
 checkDailyAllowance({query,source,env,user,session,psql:socket?psql:null,options});
+
+// These tests require distinct backend processes, unavailable in the in-memory fixture.
+if(socket){
+ const {checkFamilyConcurrency}=await import('./family-concurrency.mjs');
+ checkFamilyConcurrency({query,psql,options});
+}

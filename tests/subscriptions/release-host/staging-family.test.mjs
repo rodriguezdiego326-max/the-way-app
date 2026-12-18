@@ -11,6 +11,10 @@ await installReleaseFixture(sql=>db.exec(sql));
 const rows=async sql=>(await db.query(sql)).rows;
 const check=readFileSync(new URL('family-readiness.sql',import.meta.url),'utf8');
 const report=async()=> (await db.exec(check))[2].rows.filter(row=>row.result!=='matched');
+const wiring=async expected=>{
+ const result=await db.exec(readFileSync(new URL('family-wiring.sql',import.meta.url),'utf8'));
+ assert.deepEqual(result[2].rows,[{membership_trigger:expected,insert_policies:true,reviewed_owners:true,active_or_pending:0}]);
+};
 const prior=[
  {routine:'billing_candidate.accept_family_seat',result:'review_definition'},
  {routine:'billing_candidate.retire_membership_seats',result:'missing'},
@@ -38,14 +42,18 @@ const snapshot=async()=>Promise.all(['billing_candidate.family_seats','public.fa
 const baseline=await snapshot();
 test('Family alignment refuses incorrect target and verifies all 22 functions before and after rollback',async()=>{
  assert.deepEqual(await report(),[]);
+ await wiring(true);
  await assert.rejects(db.exec(undo),/unexpected staging fingerprint/);
  await db.exec(rollback);
  assert.deepEqual(await report(),prior);
+ await wiring(false);
  await assert.rejects(db.exec(next),/unexpected staging fingerprint/);
  await db.exec(forward);
  assert.deepEqual(await report(),[]);
+ await wiring(true);
  await db.exec(rollback);
  assert.deepEqual(await report(),prior);
+ await wiring(false);
  assert.deepEqual(await snapshot(),baseline);
 });
 test('open Sandbox window, non-idle seats, active controls and altered grants block alignment',async()=>{
@@ -61,6 +69,7 @@ test('open Sandbox window, non-idle seats, active controls and altered grants bl
   finally{await db.exec('rollback')}
  }
  assert.deepEqual(await report(),prior);
+ await wiring(false);
  assert.deepEqual(await snapshot(),baseline);
 });
 test('postcondition failure is atomic and the restored trigger ends consent on actual departure',async()=>{
@@ -68,6 +77,7 @@ test('postcondition failure is atomic and the restored trigger ends consent on a
  assert.notEqual(broken,forward);
  await assert.rejects(db.exec(broken),/unexpected Family trigger/);
  assert.deepEqual(await report(),prior);
+ await wiring(false);
  await db.exec(forward);
  await db.exec("update billing_candidate.family_seats set state='accepted',accepted_at=clock_timestamp(),revoked_at=null");
  await assert.rejects(db.exec(rollback),/not idle/);
