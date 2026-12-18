@@ -6,7 +6,7 @@
   "deviceButtonSequenceConfirmed": true,
   "testerReport": "Build 361 showed Family without any taps",
   "outcome": "AUTOMATIC_RECOVERY_PASS",
-  "liveRollover": "UNCONFIRMED_NO_PHONE_REQUEST_DURING_OBSERVATION",
+  "liveRollover": "EARLY_DOWNGRADE_PREVENTED_NEW_PERIOD_UNCONFIRMED",
   "earlierServerCheck": {
     "observedServerPlan": "free",
     "sessionStartUtc": "2026-12-18T02:33:15.064505+00:00",
@@ -392,5 +392,120 @@
       }
     ],
     "scope": "Family confirmed after requesting a reopen without membership actions. Server recovered the current period. This is separate from observing live renewal. One more claim-sized POST returned 409 without changing the active plan."
+  },
+  "postFixPeriodChange": {
+    "samples": [
+      {
+        "time": "2026-12-18T03:28:07.455734+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:29:51+00:00",
+        "receipts": 4,
+        "notified": "2026-12-18 02:58:55.998749+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:28:51.388811+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:29:51+00:00",
+        "receipts": 4,
+        "notified": "2026-12-18 02:58:55.998749+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:29:19.458064+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:29:51+00:00",
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:29:42.480191+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:29:51+00:00",
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:29:49.453578+00:00",
+        "plan": "family",
+        "expiry": "2026-12-18T03:29:51+00:00",
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:29:52.397109+00:00",
+        "plan": "free",
+        "expiry": null,
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:29:55.351042+00:00",
+        "plan": "free",
+        "expiry": null,
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:30:01.499589+00:00",
+        "plan": "free",
+        "expiry": null,
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:30:16.410929+00:00",
+        "plan": "free",
+        "expiry": null,
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:30:41.343161+00:00",
+        "plan": "free",
+        "expiry": null,
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      },
+      {
+        "time": "2026-12-18T03:31:01.431782+00:00",
+        "plan": "free",
+        "expiry": null,
+        "receipts": 4,
+        "notified": "2026-12-18 03:29:18.243713+00",
+        "checkout": false
+      }
+    ],
+    "ledgerAtEnd": {
+      "checked_utc": "2026-12-18 03:31:08.251734+00",
+      "current_family_periods": 0,
+      "transaction_count": 4,
+      "latest_recorded_utc": "2026-12-18 03:22:20.071055+00",
+      "latest_renewal_utc": "2026-12-18 03:29:18.243713+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 4,
+      "latest_receipt_expiry": "2026-12-18 03:29:51+00",
+      "renewal_events": 5,
+      "distinct_renewals_matched": 3,
+      "renewals_without_receipt": 2,
+      "terminal_events": 0,
+      "queued_events": 6,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "interval": "2026-12-18 03:28 to 03:31 UTC",
+    "earlyNotificationCheck": "PASS",
+    "observedClientPosts": 0,
+    "foregroundState": "unconfirmed",
+    "outcome": "No early downgrade at sampled times. No matching new period by 03:31:08 UTC. Uninterrupted renewal is unverified."
   }
 }
