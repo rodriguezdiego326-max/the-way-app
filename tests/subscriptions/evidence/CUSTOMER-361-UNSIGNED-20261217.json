@@ -43,7 +43,7 @@
     "typechecksPassed": true,
     "controllerChecksLocal": 7,
     "applicationChangesSinceUnsigned": 0,
-    "status": "MONITORING",
+    "status": "UPLOAD_ACCEPTED_READBACK_PENDING",
     "exportAndPermissionsUnitTestsPassed": 2,
     "authorization": {
       "scope": "One replacement owner-only M2 job for 0.3.1 (361)",
@@ -53,6 +53,21 @@
       "approved": true
     },
     "monitorRun": 50205862197,
-    "controllerCommit": "4125b6fe68a9211000f38727eac29a60ba44b91c"
+    "controllerCommit": "4125b6fe68a9211000f38727eac29a60ba44b91c",
+    "codemagicJob": "6b2493e731fc09bae70f13a9",
+    "jobConclusion": "failed",
+    "monitorReason": "processing_pending",
+    "priorOwnerScopeConfirmed": [
+      356,
+      357,
+      358,
+      359,
+      360
+    ],
+    "uploadStarts": 1,
+    "uploadCommandAccepted": true,
+    "lastAppleState": "NOT_LISTED",
+    "appleAvailabilityVerified": false,
+    "actualCostUsd": null
   }
 }
