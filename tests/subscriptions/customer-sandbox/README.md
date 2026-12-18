@@ -265,3 +265,10 @@ The [149 offline checks](https://github.com/rodriguezdiego326-max/the-way-app/ac
 The [unsigned iOS run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50203183565) verified iPhone and simulator packages for 0.3.1 (361) with Xcode 26.3, SDK 26.2. The simulator displayed the isolated sign-in screen in English and Spanish. The [qualification record](../evidence/CUSTOMER-361-UNSIGNED-20261217.json) identifies the exact source and delivery commits. These checks do not qualify live renewal.
 
 The owner approved [one 25-minute M2 delivery](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50204417168) with a $2.38 ceiling. Do not repeat the launch. Keep checkout closed. On device, check whether an existing renewal is recovered on entry, then observe the next renewed period without pressing Reload, Verify or Restore. Match the new signed receipt to its notification and the same test account before recording a pass.
+
+
+#### Signing correction
+
+The first job failed before upload. Its signing script required a different branch, parent and three outdated source hashes. No upload-start record appeared. Actual billed time is unknown. The first launch authorization is spent.
+
+The [replacement source](https://github.com/rodriguezdiego326-max/the-way-app/commit/136ccb7579a732cab77e0d17426757354d256348) keeps all eight qualified application inputs unchanged. A [read-only run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50205032166) executed the actual branch, commit, parent, directory and source assertions on that checkout and passed 66 delivery checks. [150 offline tests and both billing type checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50205055478) also passed. Seven local controller tests covered duplicate prevention, receipt verification and refusing a replacement if the prior job cannot be confirmed failed. The replacement control template requires a separate single-run authorization.

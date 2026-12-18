@@ -2,12 +2,12 @@ import {execFileSync} from 'node:child_process';
 import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 
-const source = '819db70abc69caf6b0e3a4159e92488773294cd6';
-const branch = 'codex/customer-361-owner-upload';
-const control = 'codex/customer-361-owner-upload-control';
+const source = '136ccb7579a732cab77e0d17426757354d256348';
+const branch = 'codex/customer-361-owner-recovery';
+const control = 'codex/customer-361-owner-recovery-control';
 const app = '6a873baf8b77c8db0eea5054';
 const team = '6a873b6283f29eaf6ae84119';
-const workflow = 'solapath-361-owner-upload';
+const workflow = 'solapath-361-owner-recovery';
 const application = '/api/v3/apps/' + app;
 const inventory = '/api/v3/teams/' + team + '/builds?' +
   new URLSearchParams({app_id:app,branch,workflow_id:workflow,page_size:'100'});
@@ -16,6 +16,10 @@ const check = (ok,code) => { if(!ok) throw Error(code); };
 const emit = row => console.log(JSON.stringify(row));
 
 export async function selectBuild(api, head) {
+  const previous=(await api('/api/v3/builds/6b24915531fc09bae70f12dd')).data;
+  check(previous?.id==='6b24915531fc09bae70f12dd' && previous.app_id===app && previous.status==='failed' &&
+    previous.branch==='codex/customer-361-owner-upload' && previous.commit?.hash==='819db70abc69caf6b0e3a4159e92488773294cd6' &&
+    previous.workflow?.id==='solapath-361-owner-upload','prior_run_unconfirmed');
   const owner = (await api(application)).data;
   check(owner?.id === app && owner.team_id === team && owner.archived === false, 'unexpected_app');
   const prior = await api(inventory);
@@ -31,7 +35,7 @@ export async function selectBuild(api, head) {
   if(api === liveAPI) emit({status:'SINGLE_UPLOAD_JOB_REQUEST',source});
   const launch = await api(application+'/builds','POST',{
     branch, workflow_id:workflow, inputs:{reviewed_commit:source},
-    ssh_access_enabled:false, labels:['solapath-361-owner-upload'],
+    ssh_access_enabled:false, labels:['solapath-361-owner-recovery'],
   });
   check(idOK(launch.data?.id),'uncertain_launch');
   return launch.data.id;

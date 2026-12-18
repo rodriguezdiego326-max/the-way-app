@@ -21,5 +21,28 @@
   "simulatorSignIn": [
     "en",
     "es"
-  ]
+  ],
+  "deliveryAttempt": {
+    "job": "6b24915531fc09bae70f12dd",
+    "monitorRun": 50204417168,
+    "status": "failed",
+    "uploadStartObserved": false,
+    "verifiedReceipt": false,
+    "actualCostUsd": null,
+    "maximumCostUsd": 2.38,
+    "finding": "Signing required a different branch, parent and source hashes. The reviewed branch could not pass those checks."
+  },
+  "replacement": {
+    "deliverySource": "136ccb7579a732cab77e0d17426757354d256348",
+    "deliveryBranch": "codex/customer-361-owner-recovery",
+    "deliveryTestsRun": 50205032166,
+    "deliveryTestsPassed": 66,
+    "sourceAssertionsPassed": 13,
+    "offlineRun": 50205055478,
+    "offlineTestsPassed": 150,
+    "typechecksPassed": true,
+    "controllerChecksLocal": 7,
+    "applicationChangesSinceUnsigned": 0,
+    "status": "OFFLINE_CHECKS_PASSED"
+  }
 }

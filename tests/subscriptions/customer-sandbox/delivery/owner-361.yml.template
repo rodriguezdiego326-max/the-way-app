@@ -1,7 +1,7 @@
 name: SOLAPATH 361 owner-only TestFlight delivery
 on:
   push:
-    branches: [codex/customer-361-owner-upload-control]
+    branches: [codex/customer-361-owner-recovery-control]
     paths: ['.github/workflows/customer-sandbox-361-owner-delivery.yml']
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   upload:
-    if: github.run_attempt == 1 && github.event.before == '819db70abc69caf6b0e3a4159e92488773294cd6' && github.actor == 'rodriguezdiego326-max'
+    if: github.run_attempt == 1 && github.event.before == '136ccb7579a732cab77e0d17426757354d256348' && github.actor == 'rodriguezdiego326-max'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

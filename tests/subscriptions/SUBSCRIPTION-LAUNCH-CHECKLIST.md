@@ -4,6 +4,10 @@ Updated December 17, 2026, Central. Owner instruction: complete launch-required 
 
 The scope is the existing iOS subscription offering and the features actually included in it. This decision changes testing priority, not product prices, benefits, retention periods, content permissions, app permissions or production configuration. Android, encoder work, new languages and new translations remain outside this release. Keep the existing total $1 AI-provider cap and retired transcription windows closed.
 
+## Current customer Sandbox checkpoint
+
+[Build 360](evidence/CUSTOMER-360-COMPARISON-20261217.json) recorded a genuine Family Monthly trial, a duplicate-safe receipt check, recovery of the first renewal and a successful restart. There was a gap after the first period expired. The renewal notification arrived before the renewed receipt. Keep checkout paused. The [Build 361 correction](evidence/CUSTOMER-361-UNSIGNED-20261217.json) passed offline checks after the first delivery job failed before upload. Test automatic recovery and then a new renewal without manual actions on the iPhone once delivery is verified. The older Build 281 observations below refer to a separate test.
+
 ## Required before charging customers
 
 | Gate | Minimum acceptance evidence | Current status / next action |
