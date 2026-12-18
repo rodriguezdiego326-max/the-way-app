@@ -32,6 +32,50 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### Signed-in Ask and account cleanup on December 18, 2026
+
+**Verified in disposable Supabase projects.** The [Ask run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50404562704) used [source fd438bd](https://github.com/rodriguezdiego326-max/the-way-app/commit/fd438bde95f5b90a3bfc729f9dd5392b4d6b129f). The [follow-up run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50405391842) used [source 22a3b00](https://github.com/rodriguezdiego326-max/the-way-app/commit/22a3b000eff2b67225433ddb5c557554869ddccc). The follow-up passed 1,083 regression checks, 10 PostgreSQL tests, 12 HTTP and permissions checks, and 703 data lifecycle checks. A download timed out on the first attempt. The retry passed the pinned archive digest check. Type checking, language checks, the offline web build and comparison of 134 Bible and 67 cross-reference files passed. These runs use isolated Linux runners. No hosted account, paid provider, customer receipt or TestFlight build participated.
+
+#### Ask with real sessions
+
+The [client test](release-host/ask-local-auth.mjs) signed in two synthetic accounts across three sessions. It bundled the app's Ask service against the local Supabase SDK and called the API gateway and Edge Runtime. The [local entry point](release-host/ask-local-edge.mjs) restricted requests to the local service and supplied a fixed answer at the provider boundary. Consent checks, Auth, database sessions, reservation RPCs, PostgREST writes and MFA were real. The product, eligibility, seats and limits used test data.
+
+- Five of 15 app requests succeeded as expected. The rest exercised denials, including disabled billing, a full daily allowance after token refresh, withdrawn consent, sign-out, deep study restrictions and shutdown. The client showed the expected English and Spanish messages. A separate request using the signed-out session also failed. The second session remained usable.
+- A Family invitation alone did not provide deep study. Acceptance enabled it and removal ended it. The two accounts consumed separate allowances. The owner role needed a verified second factor. Removing that role immediately stopped privileged access.
+- Five accepted requests produced five usage rows and five audit rows. The checks excluded account IDs, session IDs, question text and answer text. Direct log reads by the signed-in client failed. These checks do not establish anonymity or authorize retention.
+
+#### Database versions and old installation scripts
+
+The December 9 database fingerprint stopped the independent deletion suite before setup. The December 18 candidate differs in seven of 14 SQL modules covering revocation, refresh timing, grace, Family seat retirement, worker status validation and the checkout allowance query. The bootstrap is unchanged.
+
+| Offline input | SHA-256 | Use |
+| --- | --- | --- |
+| December 9 package | `d550644492cf86bfadc2c8235c1c9eaeb19b0d1143ed433bf6c46ac30e72465c` | Replay historical scripts whose original preconditions prohibit any application trigger. |
+| December 18 package | `5687ef9f7aa1a91fafc52bfe01499a0f2755307afbb0a2d8a1714b5544ddffab` | Default for the current ledger, account RPC, session boundary, recovery and Family checks. |
+
+The [offline fixture](isolated-ledger-fixture.mjs) checks the archive and the SQL inside it before using the historical package. The [version checks](ledger-generation.test.mjs) confirm that the earlier export seed and both earlier deletion scripts still refuse the current database with its Family trigger in place. No installation guard or trigger was disabled. The offline export bundle also supplies inert transcription settings at import time. Running all 254 affected checks first exposed 189 setup failures. All 254 subsequently passed and are included in the expanded suite.
+
+Run `bash tests/subscriptions/release-host/check-data-lifecycle.sh` from the repository root with Node 24, locked dependencies and Python 3. The 703 checks include historical replay, account switching, requester-only export, retry, household transfer, ledger recovery and the current Ask counter. A historical replay passing does not make an old installer suitable for current Staging.
+
+#### Interrupted deletion with real Auth
+
+The [local deletion test](release-host/deletion-local-auth.mjs) ran in a second, empty Supabase project. It used the verified bootstrap, December 18 ledger, 59-table deletion extension with translation attribution, and current Ask counter. A [local-only bundle](release-host/deletion-local-edge.mjs) used the guarded staging handler with the local gateway address and the same SDK version. It required an administrator-marked fixture, a reserved test email domain and an active session. The production endpoint was unchanged.
+
+| Interruption or caller | Result |
+| --- | --- |
+| Unmarked user or ended session | The endpoint refused the request. Both profiles survived and the audit count stayed at zero. |
+| Late error writing the audit row | The app-data transaction rolled back. The profile, rate counter, two linked historical usage rows, daily allowance and both sessions remained. |
+| Auth removal blocked by a temporary foreign key | The app-data step committed. The profile, rate counter and linked logs disappeared. The Auth user, two sessions and daily allowance remained. |
+| Retry from the other session | After releasing the test hold, the retry removed the Auth user, both sessions and the daily counter. Both old credentials failed afterward. The other account retained its profile, counters, usage rows and sign-in. |
+
+Two audit entries remained because both app-data transactions committed, including the explicit retry after the Auth error. A local cleanup retry after a confirmed server success follows a separate path and must never repeat the server request. The in-memory test also confirms that usage records without an account link remain. They need an approved retention policy.
+
+The [expanded recovery run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50405779175) on [b14193f](https://github.com/rodriguezdiego326-max/the-way-app/commit/b14193f2a731479634f4091f3976d61be67bf741) includes the original 703 checks plus 17 Edge and React recovery cases. The test now uses the actual **Retry device cleanup** control, waits for the asynchronous account switch and starts each scenario with independent app state. The focused 17 cases passed three consecutive runs locally. The expanded set passed all 720 checks locally and on GitHub with no skips. Count the 703 earlier cases only once.
+
+**Scope still open.** Both local stacks were removed. Reconfirm the final hosted endpoint, active-session policy, database privileges, log retention and source approvals before launch. The real local Auth result does not establish hosted configuration or iOS Keychain behavior. The Apple test continues independently on Build 363. Its next eligible attempt requires a fresh Sandbox period after the configuration window. Keep checkout closed between tests.
+
+At 16:55 Central the [Build 363 observation](customer-sandbox/billing-retry/grace/observe.sql) still excluded the refunded period. All 21 receipts matched uniquely. No active receipt, signed grace deadline, open checkout window or pending recovery proof was present. The Staging alert was quiet, with no new reviews. All ten functions, seven billing snapshots and receipt and daily usage digests matched the earlier inventory. The grace table, service routines and private reader retained their restricted access.
+
 ### Ask privacy and database checks on December 18, 2026
 
 [Candidate f6728d5](https://github.com/rodriguezdiego326-max/the-way-app/commit/f6728d59cc052b98f42545c59f7b9a0e9391d8a5) removes an unnecessary copy of the account ID from optional usage records. Previously the handler wrote it into `session_id`. The [regression test](release-host/ask-session-checks.mjs) failed on that identifier before the fix and passed after it. The account still controls consent, the request counter, daily usage and Family eligibility. Existing records and deletion rules are unchanged.
