@@ -147,6 +147,24 @@
     ]
   },
   "result": "PASS for sampled closed-app renewal on the designated Sandbox account. The previous expiry held until the boundary. No sampled Free response. No authority over production.",
-  "phoneCatchup": "pending",
-  "limits": "A time-limited exception for one verified period cannot establish behavior across multiple successive renewals. Device receipts and server observations are separate. Status samples cannot rule out a gap between reads."
+  "phoneCatchup": {
+    "screen": "11:31 p.m. Central. Test plan · Family. New purchases paused. Restore available.",
+    "recordedUTC": "2026-12-18 05:31:36.459546+00",
+    "receiptCountBefore": 8,
+    "receiptCountAfter": 9,
+    "activeFamilyPeriods": 1,
+    "exactMatch": true,
+    "serverFallbackEligible": false,
+    "plan": "family",
+    "expiry": "2026-12-18T05:59:51+00:00",
+    "extraPost": "A separate POST returned 409. Cause unknown. No second current receipt appeared.",
+    "originalStatusRestored": false,
+    "planAfterRestore": "family",
+    "checkoutEnabled": false
+  },
+  "limits": "A time-limited exception for one verified period cannot establish behavior across multiple successive renewals. Device receipts and server observations are separate. Status samples cannot rule out a gap between reads.",
+  "consecutiveRenewals": {
+    "offline": "7 new tests passed with synthetic verifier output. 28 total local checks including 8 HTTP rehearsals.",
+    "live": "Not tested. The original status and receiver code have been restored."
+  }
 }
