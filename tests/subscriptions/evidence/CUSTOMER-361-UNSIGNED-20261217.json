@@ -43,7 +43,7 @@
     "typechecksPassed": true,
     "controllerChecksLocal": 7,
     "applicationChangesSinceUnsigned": 0,
-    "status": "UPLOAD_ACCEPTED_READBACK_PENDING",
+    "status": "APPLE_PROCESSING",
     "exportAndPermissionsUnitTestsPassed": 2,
     "authorization": {
       "scope": "One replacement owner-only M2 job for 0.3.1 (361)",
@@ -68,6 +68,12 @@
     "uploadCommandAccepted": true,
     "lastAppleState": "NOT_LISTED",
     "appleAvailabilityVerified": false,
-    "actualCostUsd": null
+    "actualCostUsd": null,
+    "dashboard": {
+      "build": "0.3.1 (361)",
+      "createdCentral": "2026-12-17 20:04",
+      "state": "Processing",
+      "seenCentral": "2026-12-17 20:19"
+    }
   }
 }
