@@ -739,7 +739,20 @@ test('Supabase sign-out removes only auth keys and can retry after storage failu
 async function deletionHarness(t){
  const f=globalThis.__deletionCase={owner:account,keys:new Map(),deletes:0,exits:0};
  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
- Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{length:0,removeItem:()=>{}}});
+ f.local=new Map();
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:new Proxy({
+  get length(){return f.local.size},
+  key:i=>[...f.local.keys()][i]??null,
+  getItem:k=>f.local.get(k)??null,
+  setItem:(k,v)=>f.local.set(k,v),
+  removeItem:k=>{
+   if(f.rejectKey===k)throw Error('device locked');
+   if(f.keepKey!==k)f.local.delete(k);
+  }
+ },{
+  ownKeys:()=>[...f.local.keys()],
+  getOwnPropertyDescriptor:(_,k)=>f.local.has(k)?{configurable:true,enumerable:true}:undefined,
+ })});
  t.after(()=>{delete globalThis.__deletionCase;if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor);else delete globalThis.localStorage});
  const stubs={
   '@/lib/supabase':`export const supabase={auth:{
@@ -779,13 +792,11 @@ async function deletionHarness(t){
     }}`,
   '@/lib/sermonAccountErasure':`export class SermonAccountErasureError extends Error{};export const withSermonAccountErasure=async(a,b,fn)=>fn()`,
   '@/lib/dataExport':'export const exportUserData=()=>{}',
-  '@/lib/transcriptionRecoveryJournal':'export const clearClosedRecovery=()=>{}',
-  '@/lib/transcriptionCleanupQueue':'export const clearClosedAccountCleanup=()=>{}',
   '@capacitor/core':"export const Capacitor={getPlatform:()=>f.platform??'ios'},registerPlugin=()=>({})",
   '@capacitor/app':"export const App={getInfo:async()=>({version:'test',build:'offline'})}"
  };
  const bundle=await build({stdin:{contents:"export * from './src/lib/productionEngine';export {secureStorageAdapter} from './src/lib/secureStorage'",resolveDir:process.cwd()},write:false,bundle:true,platform:'node',format:'esm',
-  alias:{'@/lib/customerAppleSubscriptions':'./src/lib/customerAppleSubscriptions.ts','@/lib/secureStorage':'./src/lib/secureStorage.ts'},
+  alias:Object.fromEntries(['customerAppleSubscriptions','secureStorage','transcriptionRecoveryJournal','transcriptionCleanupQueue'].map(name=>['@/lib/'+name,'./src/lib/'+name+'.ts'])),
   plugins:[{name:'deleted-device',setup(b){
    b.onResolve({filter:/^@/},a=>stubs[a.path]?{path:a.path,namespace:'isolated'}:undefined);
    b.onLoad({filter:/.*/,namespace:'isolated'},a=>({contents:'const f=globalThis.__deletionCase;'+stubs[a.path]}));
@@ -891,3 +902,37 @@ test('device closure requires proof even when called directly and rejects duplic
  assert.equal(await m.finishDeletedSession(account),'exited');
  assert.equal(f.exits,1);assert.ok(!f.keys.has(a));assert.equal(f.keys.get(b),'other account');
 });
+
+const closureKeys=id=>[
+ 'theway_draft_'+id+'_note','theway_draft_'+id+'_prayer','solapath.transcriptionConsent.'+id,
+ 'solapath.sermonInsightsConsent.v1.'+id,'solapath.transcriptionCleanup.v1.'+id,
+ 'solapath.transcriptionRecovery.v1.'+id
+];
+for(const fault of ['keepKey','rejectKey'])for(const [index,key] of closureKeys(account).entries()){
+ test('closed account cache verifies removal and retries only on the device / '+fault+' '+index,async t=>{
+  const {m,f,restart}=await deletionHarness(t);
+  const keep=[...closureKeys(other),'theway_draft_global_prayer','theway_draft_'+account+'x_note','unrelated'];
+  for(const item of [...keep,...closureKeys(account)])f.local.set(item,'fixture');
+  f[fault]=key;
+  assert.ok((await m.deleteAccount(account)).ok);
+  assert.equal(await m.finishDeletedSession(account),'retry');
+  assert.ok(f.local.has(key));assert.equal(f.journal,account);
+  delete f[fault];
+  const next=await restart();
+  assert.equal(await next.resumeDeletedSession(),'ready');
+  assert.deepEqual([...f.local.keys()],keep);
+  assert.equal(f.deletes,1);assert.equal(f.exits,1);assert.equal(f.journal,undefined);
+ });
+}
+for(const owner of [account,other,null]){
+ test('closed account cache respects current login for shared navigation / '+(owner===account?'same':owner?'changed':'absent'),async t=>{
+  const {m,f,restart}=await deletionHarness(t);
+  const common=['solapath_active_ask_conv','solapath_ask_return_conv','solapath_pending_invite'];
+  assert.ok((await m.deleteAccount(account)).ok);
+  for(const item of [...common,...closureKeys(account),...closureKeys(other)])f.local.set(item,'fixture');
+  f.owner=owner;
+  assert.equal(await (await restart()).resumeDeletedSession(),'ready');
+  assert.deepEqual([...f.local.keys()],owner===account?closureKeys(other):[...common,...closureKeys(other)]);
+  assert.equal(f.deletes,1);assert.equal(f.exits,owner===account?1:0);
+ });
+}

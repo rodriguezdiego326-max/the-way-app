@@ -75,8 +75,8 @@ export default function AccountDeletionScreen({ userId, accountEmail, language, 
         {deleting
           ? <p role="status">{text('Signing out…', 'Cerrando sesión…')}</p>
           : <>
-            <p role="alert" className="text-ivory-300 text-sm">{text('This device could not finish signing out.', 'No se pudo cerrar la sesión en este dispositivo.')}</p>
-            <button type="button" onClick={handleDelete} className="btn-primary">{text('Try signing out again', 'Reintentar cerrar sesión')}</button>
+            <p role="alert" className="text-ivory-300 text-sm">{text('Your account was deleted. This device still needs to finish cleanup and sign-out. Retrying won’t send another deletion request.', 'Tu cuenta se eliminó. Falta terminar la limpieza y cerrar la sesión en este dispositivo. Reintentar no enviará otra solicitud de eliminación.')}</p>
+            <button type="button" onClick={handleDelete} className="btn-primary">{text('Retry device cleanup', 'Reintentar la limpieza del dispositivo')}</button>
           </>}
       </div>
     );

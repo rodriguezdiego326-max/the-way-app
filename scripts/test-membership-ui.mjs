@@ -885,8 +885,9 @@ for(const language of ['en','es'])for(const mode of ['retry','unknown','auth','d
    assert.deepEqual(f.deletes,['account-a']);assert.ok(host.querySelector('[role=alert]'));
    if(mode==='retry'){
     assert.deepEqual(f.local,['account-a']);assert.equal(host.querySelector('input'),null);
+    assert.match(host.textContent,es?/no enviará otra solicitud/:/won’t send another deletion request/);
     f.exit='changed';
-    await click(es?'Reintentar cerrar sesión':'Try signing out again');
+    await click(es?'Reintentar la limpieza del dispositivo':'Retry device cleanup');
     assert.equal(f.backs,1);assert.deepEqual(f.local,['account-a','account-a']);
     assert.equal(f.deletes.length,1);
    }else{

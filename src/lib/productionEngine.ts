@@ -283,20 +283,29 @@ export async function deleteAccount(expectedUserId: string): Promise<DeleteAccou
 }
 
 function removeDeletedAccountCache(userId: string, sameAccount: boolean): void {
-  clearClosedAccountCleanup(localStorage, userId);
-  clearClosedRecovery(localStorage, userId);
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (key === `solapath.transcriptionConsent.${userId}` ||
-          (key.startsWith('solapath.sermonInsightsConsent.') && key.endsWith(`.${userId}`))) {
-        localStorage.removeItem(key);
-      }
-    }
-    if (!sameAccount) return;
-    for (const key of ['solapath_active_ask_conv', 'solapath_ask_return_conv', 'solapath_pending_invite']) {
+  // Only the confirmed closure path requires proof of removal. Other draft
+  // housekeeping remains best effort. Keep the marker until every key is gone.
+  const storage = {
+    getItem: (key: string) => localStorage.getItem(key),
+    setItem: (key: string, value: string) => localStorage.setItem(key, value),
+    removeItem(key: string) {
       localStorage.removeItem(key);
+      if (localStorage.getItem(key) !== null) throw Error('cleanup_pending');
+    },
+  };
+  clearClosedAccountCleanup(storage, userId);
+  clearClosedRecovery(storage, userId);
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith(`theway_draft_${userId}_`) ||
+        key === `solapath.transcriptionConsent.${userId}` ||
+        (key.startsWith('solapath.sermonInsightsConsent.') && key.endsWith(`.${userId}`))) {
+      storage.removeItem(key);
     }
-  } catch { /* Unavailable browser storage must not block secure sign-out. */ }
+  }
+  if (!sameAccount) return;
+  for (const key of ['solapath_active_ask_conv', 'solapath_ask_return_conv', 'solapath_pending_invite']) {
+    storage.removeItem(key);
+  }
 }
 
 // A local sign-out retry must never resubmit a confirmed server deletion.
@@ -306,7 +315,6 @@ export async function finishDeletedSession(userId: string): Promise<'exited' | '
     if (confirmedClosure !== userId) return 'retry';
     const { forgetDeletedCheckoutReview } = await import('./customerAppleSubscriptions');
     await forgetDeletedCheckoutReview(userId);
-    clearAllUserDrafts(userId);
     // Recheck the session after storage work. The active user may have changed.
     const { data: { session }, error } = await checkedSessionRead(() => supabase.auth.getSession());
     if (error) return 'retry';
