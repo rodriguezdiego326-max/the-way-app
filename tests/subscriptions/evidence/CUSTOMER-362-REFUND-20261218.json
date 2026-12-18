@@ -1,0 +1,62 @@
+{
+  "build": 362,
+  "scope": "Regular SOLAPATH, internal owner only, Staging V2, Family Monthly, Apple Sandbox",
+  "unsignedSource": "255f9554ceb2d7f064144b4f5baebb241f312f9d",
+  "signingSource": "58692f6e9030237f85634b61f80badb95bf8801b",
+  "unsignedQualification": {
+    "run": 50247821130,
+    "passed": 147,
+    "iPhoneOS": true,
+    "iPhoneSimulator": true,
+    "simulatorSignIn": [
+      "en",
+      "es"
+    ],
+    "nativeLockedCompile": 50247821097
+  },
+  "deliveryGuards": {
+    "run": 50248092476,
+    "signingAssertions": 13,
+    "passed": 74
+  },
+  "localChecks": {
+    "nodePassed": 251,
+    "pythonPassed": 2,
+    "isolatedTypeScript": "PASS",
+    "includesOverlappingSuites": true
+  },
+  "baseline": {
+    "checked_utc": "2026-12-18 07:27:55.286752+00",
+    "membership": {
+      "plan": "free",
+      "status": "available",
+      "expiresAt": null,
+      "evaluatedAt": "2026-12-18T07:27:55.286752+00:00",
+      "checkoutEnabled": false
+    },
+    "checkout_removed": true,
+    "release_controls_off": true,
+    "purchased_at": null,
+    "recorded_at": null,
+    "expires_at": null,
+    "invalidated": null,
+    "inside_original_period": null,
+    "total_receipts": 10,
+    "periods_since_purchase": 0,
+    "refund_during_recorded_period": null,
+    "revoke_during_recorded_period": null,
+    "subscribed_at": null,
+    "refund_at": null,
+    "revoke_at": null,
+    "expired_at": null,
+    "contrary_events": 0
+  },
+  "delivery": {
+    "run": 50249010684,
+    "controller": "f08d025989c7fc192f7807243aebb1610d08d54e",
+    "result": "pending"
+  },
+  "device": "pending",
+  "refund": "pending",
+  "revocation": "pending"
+}

@@ -376,3 +376,19 @@ A matching REFUND, REVOKE or EXPIRED event blocked access regardless of whether 
 ### Expiration on the open screen
 
 The [Build 361 screen tests](expiry-ui.test.mjs) exercise the real React membership screen and client in JSDOM with synthetic session, native bridge, clock and status responses. Run `node --test tests/subscriptions/customer-sandbox/expiry-ui.test.mjs` from the repository root. Six checks passed in English and Spanish. At the simulated boundary, a Free response changed the plan without a tap, a renewed Family response scheduled another check, and an unavailable service cleared the old plan. Checkout stayed unavailable and no purchase or restore was attempted. The physical phone result covers Reload only. iOS timer delivery and foreground behavior at expiration still require a live period.
+
+### Build 362 • Family Monthly refund
+
+The customer Sandbox button is limited to the marked regular bundle on the designated Staging V2 account. A refund requires paused checkout, a current Family period with more than 60 seconds left, a single matching current Family Monthly proof and an existing matching server acknowledgment. The native code checks the transaction again before presenting Apple's sheet. It rejects an upgraded, expired, revoked, shared, non-Sandbox or mismatched transaction. The 60-second margin is a test safeguard. The separate Staging app remains unchanged.
+
+**Before testing.** Confirm the internal owner build and dedicated Sandbox tester. Start from Free. Use only an authorized test window for one Family Monthly attempt. Confirm Apple's test-only sheet with the designated tester. End the window and confirm Family and paused purchases on the device and server. Stop on ambiguity, a personal account prompt or an absent test-only notice.
+
+**Live evidence.** Use the [read-only Staging check](../release-host/customer-362-refund.sql) before requesting the refund, after Apple responds and after the app rechecks access. It selects the first new period after the December 18 baseline. Confirm its start and end match the authorized purchase and that there is only one new period. If unrelated activity, renewal or expiry makes the comparison ambiguous, stop and record the outcome as inconclusive.
+
+1. Request a Sandbox refund once. A submitted request only confirms submission.
+2. Require a matching verified REFUND in the recorded period, no contradictory event, Free on Staging and Free on the iPhone before the original expiry. Record any separate device invalidation or REVOKE event independently. A receipt can remain in the ledger after access ends.
+3. Recheck the same account without another purchase. The old receipt must not restore Family. Verify that checkout remains closed and paid controls remain off. A Free state first seen after natural expiration does not prove the refund removed active access.
+
+[Apple refund test instructions](https://developer.apple.com/documentation/storekit/testing-refund-requests) · [Owner delivery source](https://github.com/rodriguezdiego326-max/the-way-app/commit/58692f6e9030237f85634b61f80badb95bf8801b)
+
+[Qualification and device evidence](../evidence/CUSTOMER-362-REFUND-20261218.json) · [Unsigned package checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50247821130) · [Delivery safeguards](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50248092476)
