@@ -345,3 +345,14 @@ The [test record](../evidence/CUSTOMER-361-PERIOD-20261217.json) separates signe
 The 11:31 p.m. iPhone screen showed Family with purchases paused. Staging received a ninth distinct receipt at 11:31:36.460. Its transaction, series, owner, product and period matched the server observation. The temporary fallback stopped applying. Exactly one Family period was active through 11:59:51 p.m. Central. A separate POST returned 409 with an unknown cause. The service retained Family after the original status function was restored and the temporary writer was disabled.
 
 [Consecutive period evaluation](family-series.ts) and [seven tests](family-series.test.mjs) cover two synthetic periods with no intervening phone receipt, replay, reordering, absent periods, delayed admission, phone reconciliation, expiry, adverse events and conflicts. Run `node --test tests/subscriptions/customer-sandbox/family-series.test.mjs` with Node 24. The evaluator accepts only preverified candidates and an authoritative snapshot. It has no storage or entitlement authority. The live test covered one period. Before enabling repeated application, verify two signed renewals for the same established series with the app closed, then compare a later device receipt and test loss of access on expiry or revocation.
+
+### Two consecutive signed renewals with Build 361 closed
+
+**Passed on Staging, December 17–18 Central.** [Timed evidence](../evidence/CUSTOMER-361-CONSECUTIVE-20261218.json) covers two Sandbox renewals for one established Family Monthly series. The owner confirmed closing the app. Both notifications returned HTTP 200 after verification. The database required a distinct signed transaction and an unbroken link to the previous verified period. The test code was restricted to these two periods.
+
+| Period start | Family immediately before | Family immediately after | New expiry | Device receipt count |
+| --- | --- | --- | --- | --- |
+| 11:59:51 p.m. | 11:59:50.530 | 11:59:52.379 | 12:29:51 a.m. | 9 |
+| 12:29:51 a.m. | 12:29:50.342 | 12:29:52.478 | 12:59:51 a.m. | 9 |
+
+The old expiry held until each boundary. No Free response appeared in the samples and no app endpoint request was observed from 11:35 p.m. through 12:30:12 a.m. The original eight receiver files are restored and the temporary writer is disabled. The active test period ends at 12:59:51 a.m. Checkout and paid-access controls remained off. Pending checks include a later phone receipt, expiry or revocation and the final customer path. The [Staging rehearsal](chain-qualification/rehearse.sql) uses a rollback-only transaction. Do not reuse these time windows for future tests.

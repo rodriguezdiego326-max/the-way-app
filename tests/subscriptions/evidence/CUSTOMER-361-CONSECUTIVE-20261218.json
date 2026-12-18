@@ -102,5 +102,133 @@
       }
     ]
   },
-  "second": "pending"
+  "second": {
+    "result": "Family sampled on both sides of the second boundary with no intervening device receipt",
+    "observation": {
+      "end": "2026-12-18T06:59:51+00:00",
+      "start": "2026-12-18T06:29:51+00:00",
+      "valid": true,
+      "notice": "2026-12-18T06:29:06.025714+00:00",
+      "matched": false,
+      "recorded": "2026-12-18T06:29:06.192739+00:00"
+    },
+    "endpoint": {
+      "code": "200",
+      "len": "19002",
+      "t": "2026-12-18T06:29:06.233000"
+    },
+    "customerPostsSince2335": 0,
+    "checks": [
+      {
+        "timeCentral": "2026-12-18 00:00:37.884199",
+        "plan": "family",
+        "expiry": "2026-12-18T06:29:51+00:00",
+        "deviceReceipts": 9,
+        "serverPeriods": 1,
+        "checkout": false,
+        "windows": 0
+      },
+      {
+        "timeCentral": "2026-12-18 00:28:35.374179",
+        "plan": "family",
+        "expiry": "2026-12-18T06:29:51+00:00",
+        "deviceReceipts": 9,
+        "serverPeriods": 1,
+        "checkout": false,
+        "windows": 0
+      },
+      {
+        "timeCentral": "2026-12-18 00:29:20.396065",
+        "plan": "family",
+        "expiry": "2026-12-18T06:29:51+00:00",
+        "deviceReceipts": 9,
+        "serverPeriods": 2,
+        "checkout": false,
+        "windows": 0
+      },
+      {
+        "timeCentral": "2026-12-18 00:29:47.341687",
+        "plan": "family",
+        "expiry": "2026-12-18T06:29:51+00:00",
+        "deviceReceipts": 9,
+        "serverPeriods": 2,
+        "checkout": false,
+        "windows": 0
+      },
+      {
+        "timeCentral": "2026-12-18 00:29:50.3416",
+        "plan": "family",
+        "expiry": "2026-12-18T06:29:51+00:00",
+        "deviceReceipts": 9,
+        "serverPeriods": 2,
+        "checkout": false,
+        "windows": 0
+      },
+      {
+        "timeCentral": "2026-12-18 00:29:52.478085",
+        "plan": "family",
+        "expiry": "2026-12-18T06:59:51+00:00",
+        "deviceReceipts": 9,
+        "serverPeriods": 2,
+        "checkout": false,
+        "windows": 0
+      },
+      {
+        "timeCentral": "2026-12-18 00:29:55.3659",
+        "plan": "family",
+        "expiry": "2026-12-18T06:59:51+00:00",
+        "deviceReceipts": 9,
+        "serverPeriods": 2,
+        "checkout": false,
+        "windows": 0
+      },
+      {
+        "timeCentral": "2026-12-18 00:30:04.401065",
+        "plan": "family",
+        "expiry": "2026-12-18T06:59:51+00:00",
+        "deviceReceipts": 9,
+        "serverPeriods": 2,
+        "checkout": false,
+        "windows": 0
+      }
+    ]
+  },
+  "afterSecond": {
+    "membership": {
+      "plan": "family",
+      "status": "available",
+      "expiresAt": "2026-12-18T06:59:51+00:00",
+      "evaluatedAt": "2026-12-18T06:30:12.883809+00:00",
+      "checkoutEnabled": false
+    },
+    "deviceLedger": {
+      "checked_utc": "2026-12-18 06:30:13.302128+00",
+      "current_family_periods": 0,
+      "transaction_count": 9,
+      "latest_recorded_utc": "2026-12-18 05:31:36.459546+00",
+      "latest_renewal_utc": "2026-12-18 06:29:06.025714+00",
+      "first_receipts": 1,
+      "matching_subscribed": 1,
+      "series_receipts": 9,
+      "latest_receipt_expiry": "2026-12-18 05:59:51+00",
+      "renewal_events": 11,
+      "distinct_renewals_matched": 8,
+      "renewals_without_receipt": 3,
+      "terminal_events": 0,
+      "queued_events": 12,
+      "window_removed": true,
+      "release_controls_off": true
+    },
+    "receiver": {
+      "version": 7,
+      "status": "ACTIVE",
+      "match": true,
+      "sameId": true,
+      "files": 8,
+      "unchangedAuth": true
+    },
+    "serviceWriteDisabled": true,
+    "phoneCatchUp": "pending"
+  },
+  "conclusion": "Two consecutive Staging renewals passed while the app was closed. Both periods were individually verified. Zero current device periods at the checkpoint is expected. The app had yet to submit the two new receipts. Status was sampled. This does not certify continuous access between samples, expiry, revocation or production."
 }
