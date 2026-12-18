@@ -1,3 +1,4 @@
+import {checkStagingLedger} from "./release-host/staging-ledger-qualification.mjs";
 import {checkAskSessions} from "./release-host/ask-session-checks.mjs";
 import {readFileSync} from 'node:fs';
 import {test,after} from 'node:test';
@@ -439,3 +440,5 @@ test('ledger preflight flags missing helpers, changed logic, changed permissions
   ]);
  }finally{await db.exec('rollback')}
 });
+
+checkStagingLedger({test,db,ledgerPreflight,id});
