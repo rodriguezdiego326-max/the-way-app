@@ -80,7 +80,7 @@
     },
     "testflightEmailConfirmed": true
   },
-  "device": "Staging verified a new Sandbox Family Monthly purchase on retry. Device readback pending.",
+  "device": "Owner reported successful purchase and Family on Build 362. Screenshot shows Apple purchase success at 02:38 Central.",
   "refund": "Awaiting owner action and matching notification",
   "revocation": "Not tested live",
   "preDevice": {
@@ -380,6 +380,18 @@
       "expired_at": null,
       "contrary_events": 0
     },
-    "purchase": "One new verified Family Monthly receipt with matching Sandbox SUBSCRIBED. Closed early before refund instructions."
+    "purchase": "One new verified Family Monthly receipt with matching Sandbox SUBSCRIBED. Closed early before refund instructions.",
+    "device": "Owner reported successful purchase and Family on Build 362. Screenshot shows Apple purchase success at 02:38 Central.",
+    "localRegression": "35 passed, including 17 recovery tests and 18 terminal event tests (mock verifier, in-memory database).",
+    "beforeRefund": {
+      "checked_at": "2026-12-18 08:40:33.487221+00",
+      "checks": 8,
+      "passed": false,
+      "failed": [
+        "free_and_paused",
+        "matching_refund"
+      ]
+    },
+    "check": "tests/subscriptions/release-host/customer-362-refund-check.sql"
   }
 }
