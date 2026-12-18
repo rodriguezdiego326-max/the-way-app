@@ -713,3 +713,84 @@ test('362 refund requires an active matching Sandbox entitlement before presenta
     assert.ok(block.includes(gate),gate);
   assert.doesNotMatch(block,/AppStore.sync|\.finish\(|\.purchase\(|Transaction.unfinished/);
 });
+
+test('362 old proofs only: two unmatched expired renewals leave Free without acknowledging either',async()=>{
+  const end=Date.now()-3600000;
+  for(let i=0;i<12;i++){
+    const start=end-(12-i)*1800000;
+    const id=String(100+i);
+    await rows("insert into billing_candidate.notification_inbox values ('Sandbox','100',$1,$2,$3)",[id,i?'DID_RENEW':'SUBSCRIBED',new Date(start-5000)]);
+    if(i!==2&&i!==10) await rows(`insert into billing_candidate.customer_sandbox_receipts
+    (transaction_id,original_id,account_id,product_id,purchased_at,expires_at,signed_at,invalidated)
+    values ($1,'100',$2,$3,$4,$5,$6,false)`,[id,owner,product,new Date(start),new Date(start+1800000),new Date(start+500)]);
+  }
+  await rows("insert into billing_candidate.notification_inbox values ('Sandbox','100','111','EXPIRED',$1)",[new Date(end+3000)]);
+  const oldProofs=[2,10].map(i=>({productId:product,transactionId:String(100+i),signedTransaction:'old.'+i+'.proof'}));
+  const prior=handler;
+  try{
+    handler=(await compile('tests/subscriptions/customer-sandbox/handler.ts')).customerSandbox({
+      authenticate:async()=>({account:owner,session:sid}),
+      verify:async v=>{
+        const i=Number(v.split('.')[1]),start=end-(12-i)*1800000;
+        return {...tx,transactionId:String(100+i),purchaseDate:start,signedDate:start+500,expiresDate:start+1800000};
+      },
+      ledger:async(actor,payload)=>asRole('service_role',async()=>{
+        const r=(await rows('select public.billing_customer_sandbox($1,$2,$3) as result',[actor.account,actor.session,payload?JSON.stringify(payload):null]))[0].result;
+        if(payload)flow.push(r.status);
+        return r;
+      })
+    });
+    fx={familyGate:true,claimCodes:[],proofs:oldProofs};
+    await resume();
+    assert.equal((await familyClient.sandboxRenewalStatus(()=>true)).sandboxPlan,'free');
+    assert.deepEqual(fx.claimCodes,[]);
+    await pause();
+    await assert.rejects(familyClient.sandboxAction('refresh'),/unconfirmed/);
+    assert.deepEqual(fx.claimCodes,[409,409]);
+    assert.equal(flow.filter(x=>x==='expired').length,2);
+    assert.equal((await familyClient.sandboxStatus()).sandboxPlan,'free');
+    assert.equal(await count(),10);
+    assert.ok(!flow.some(x=>['finish','restore','buy'].includes(x)));
+  }finally{handler=prior;}
+});
+
+test('Family checkout diagnostics separate lookup, presentation, StoreKit and device verification without exposing raw errors',async()=>{
+  await resume();
+  fx.familyGate=true;
+  const original=globalThis.fakeNative.purchase;
+  try{
+    for(const [stage,message,english,spanish] of [
+      ['purchase_product_lookup','product_unavailable','Apple product lookup','consultar el producto'],
+      ['purchase_scene','purchase_scene_unavailable','prepare the purchase sheet','preparar la pantalla'],
+      ['purchase_scene_checkout','system','StoreKit could not complete','StoreKit no pudo completar'],
+      ['purchase_verification','account_mismatch','device could not verify','dispositivo no pudo verificar'],
+      ['purchase_verification','inactive_family_transaction','inactive Family transaction','transacción familiar inactiva'],
+      ['unexpected','private','Purchase result unavailable','Resultado de compra no disponible'],
+    ]){
+      flow=[];
+      globalThis.fakeNative.purchase=async()=>{
+        flow.push('native');
+        throw {message,code:'apple_'+stage+'_system:PrivateDomain:9:SKInternalErrorDomain:14'};
+      };
+      await assert.rejects(familyClient.sandboxAction('buy',product),error=>{
+        const en=familyClient.sandboxStepNotice(error,false),es=familyClient.sandboxStepNotice(error,true);
+        assert.ok(en.includes(english) && es.includes(spanish));
+        assert.doesNotMatch(en+es,/PrivateDomain|private|account_mismatch|product_unavailable|inactive_family_transaction/);
+        if(stage==='purchase_scene_checkout')assert.ok(en.endsWith('(SKInternalErrorDomain:14)'));
+        return true;
+      });
+      assert.deepEqual(flow,['status','family-gate','status','native']);
+      assert.equal(await count(),0);
+    }
+  }finally{globalThis.fakeNative.purchase=original;}
+});
+test('a rejected Family claim is separate from failure to present the purchase sheet',async()=>{
+  await resume();
+  fx.familyGate=true;
+  tx={...tx,appAccountToken:other};
+  await assert.rejects(familyClient.sandboxAction('buy',product),error=>
+    familyClient.sandboxStepNotice(error,false)?.includes('not confirmed by the server') &&
+    familyClient.sandboxStepNotice(error,true)?.includes('servidor no confirmó'));
+  assert.ok(flow.includes('verify') && !flow.includes('finish'));
+  assert.equal(await count(),0);
+});

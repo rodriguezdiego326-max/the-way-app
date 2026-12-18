@@ -18,7 +18,8 @@ type Native = {
   finish(input:{accountToken:string;productId:string;transactionId:string}): Promise<void>;
 };
 const native=registerPlugin<Native>('AppleSubscriptions');
-type Step='sandbox_check'|'sandbox_refresh'|'transactions'|'restore'|'restore_cancelled';
+const purchaseStages=['purchase_product_lookup','purchase_scene_checkout','purchase_scene','purchase_verification','purchase_checkout'] as const;
+type Step=typeof purchaseStages[number]|'purchase_unknown'|'inactive_period'|'purchase_claim'|'sandbox_check'|'sandbox_refresh'|'transactions'|'restore'|'restore_cancelled';
 
 // Only expose a known operation and a bounded StoreKit error number on the device.
 // Never pass the native message, receipt, account, or arbitrary domain to the UI.
@@ -40,9 +41,26 @@ function stepError(step:Step,error:unknown){
   }
   return new SandboxStepError(step,known?' ('+known[1]+':'+known[2]+')':'');
 }
+function purchaseError(error:unknown){
+  const e=error as {code?:unknown;message?:unknown}|null;
+  const code=e?.code;
+  if(typeof code!=='string'||code.length>256)return new SandboxStepError('purchase_unknown','');
+  const stage=purchaseStages.find(key=>code.startsWith('apple_'+key+'_'));
+  if(stage==='purchase_verification' && e?.message==='inactive_family_transaction')
+    return new SandboxStepError('inactive_period','');
+  return stage?stepError(stage,error):new SandboxStepError('purchase_unknown','');
+}
 export function sandboxStepNotice(error:unknown,es:boolean):string|null{
   if(!(error instanceof SandboxStepError))return null;
   const labels={
+    purchase_product_lookup:['Apple product lookup failed.','No se pudo consultar el producto de Apple.'],
+    purchase_scene:['The app could not prepare the purchase sheet.','La app no pudo preparar la pantalla de compra.'],
+    purchase_scene_checkout:['StoreKit could not complete checkout.','StoreKit no pudo completar la compra.'],
+    purchase_checkout:['Checkout could not proceed.','No se pudo continuar con la compra.'],
+    purchase_verification:['The device could not verify this purchase.','El dispositivo no pudo verificar esta compra.'],
+    inactive_period:['Apple returned an inactive Family transaction. No new purchase confirmed.','Apple devolvió una transacción familiar inactiva. No se confirmó una compra nueva.'],
+    purchase_unknown:['Purchase result unavailable. Check receipts before trying again.','Resultado de compra no disponible. Verifica los recibos antes de volver a intentarlo.'],
+    purchase_claim:['Purchase receipt not confirmed by the server. Verify receipts before trying again.','El servidor no confirmó el recibo de compra. Verifica los recibos antes de volver a intentarlo.'],
     sandbox_check:['Could not confirm Apple Sandbox.','No se pudo confirmar el entorno de pruebas de Apple.'],
     sandbox_refresh:['Apple app receipt refresh failed.','No se pudo actualizar el recibo de la app de Apple.'],
     transactions:['Could not read Apple receipts.','No se pudieron leer los recibos de Apple.'],
@@ -184,11 +202,19 @@ export async function sandboxAction(action:'restore'|'refresh'|'buy',productId?:
     if(action==='buy' && productId){
       if(!(await request()).checkoutEnabled) throw Error('paused');
       await session();
-      const item=await native.purchase({accountToken:owner,productId,mode:'standard',
-        ...(familyOnly?{customerFamilyTest:true as const}:{})});
+      let item:Awaited<ReturnType<Native['purchase']>>;
+      try{
+        item=await native.purchase({accountToken:owner,productId,mode:'standard',
+          ...(familyOnly?{customerFamilyTest:true as const}:{})});
+      }catch(error){if(familyOnly)throw purchaseError(error);throw error;}
       if(item.status==='cancelled' || item.status==='pending') return item.status;
       if(item.status!=='purchased' || !item.transactionId || !item.signedTransaction) throw Error('unconfirmed');
-      await request({productId,transactionId:item.transactionId,signedTransaction:item.signedTransaction});
+      try{await request({productId,transactionId:item.transactionId,signedTransaction:item.signedTransaction});}
+      catch(error){
+        if(familyOnly && error instanceof Error && error.message==='sandbox_unavailable')
+          throw new SandboxStepError('purchase_claim','');
+        throw error;
+      }
       return 'recorded';
     }
     let proofs:Proof[];

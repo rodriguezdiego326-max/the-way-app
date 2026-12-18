@@ -80,9 +80,9 @@
     },
     "testflightEmailConfirmed": true
   },
-  "device": "pending",
-  "refund": "pending",
-  "revocation": "pending",
+  "device": "Purchase unconfirmed",
+  "refund": "Blocked — no new confirmed active purchase",
+  "revocation": "Not tested live",
   "preDevice": {
     "checked_utc": "2026-12-18 07:41:54.524631+00",
     "membership": {
@@ -108,5 +108,79 @@
     "revoke_at": null,
     "expired_at": null,
     "contrary_events": 0
+  },
+  "attempt1": {
+    "reported": "Unable to confirm. Retry verification before buying again.",
+    "window": {
+      "opens_at": "2026-12-18 08:18:58.553068+00",
+      "closes_at": "2026-12-18 08:28:58.553068+00",
+      "removed_at": "2026-12-18 08:24:27.383034+00"
+    },
+    "readback": {
+      "checked_utc": "2026-12-18 08:27:31.575955+00",
+      "membership": {
+        "plan": "free",
+        "status": "available",
+        "expiresAt": null,
+        "evaluatedAt": "2026-12-18T08:27:31.575955+00:00",
+        "checkoutEnabled": false
+      },
+      "checkout_removed": true,
+      "release_controls_off": true,
+      "purchased_at": null,
+      "recorded_at": null,
+      "expires_at": null,
+      "invalidated": null,
+      "inside_original_period": null,
+      "total_receipts": 10,
+      "periods_since_purchase": 0,
+      "refund_during_recorded_period": null,
+      "revoke_during_recorded_period": null,
+      "subscribed_at": null,
+      "refund_at": null,
+      "revoke_at": null,
+      "expired_at": null,
+      "contrary_events": 0
+    },
+    "eventsSinceOpening": [],
+    "conflictRequests": [
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T08:25:42.853000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T08:25:42.348000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T08:25:09.067000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T08:25:08.448000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T08:20:54.003000"
+      },
+      {
+        "code": "409",
+        "len": "5690",
+        "t": "2026-12-18T08:20:52.397000"
+      }
+    ],
+    "observation": "Status calls succeeded. No new Family Monthly receipt or matching Apple notification was found as of the readback. The prior series had two unmatched renewal notices. A local reconstruction produced two 409 responses during verification with expired unrecorded proofs. The logs do not establish the identity of the live claims, or the cause of the purchase message.",
+    "localChecks": "254 offline tests passed including the two-expired-renewal reconstruction, source-only bilingual purchase stage diagnostics and isolated receipt checks. TypeScript passed. The installed build is unchanged.",
+    "device": {
+      "sheet": "No Apple purchase sheet appeared",
+      "afterCheckoutClosed": "Free — no eligible transactions",
+      "source": "Owner report"
+    }
   }
 }
