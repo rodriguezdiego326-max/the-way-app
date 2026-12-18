@@ -10,6 +10,7 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
   tests/subscriptions/authenticated-subscription-api.test.mjs \
   tests/subscriptions/billing-grace-ledger.test.mjs \
   tests/subscriptions/billing-grace-policy.test.mjs \
+  tests/subscriptions/ask-rehearsal.test.mjs \
   tests/subscriptions/ask-subscription-gate.test.mjs \
   tests/subscriptions/checkout-pause.test.mjs \
   tests/subscriptions/commercial-reader-policy.test.mjs \
