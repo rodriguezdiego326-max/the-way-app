@@ -7,13 +7,13 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
   const t=(en:string,spanish:string)=>es?spanish:en;
   const [status,setStatus]=useState<SandboxStatus|null>(null);
   const [products,setProducts]=useState<AppleProduct[]>([]);
-  const [attempt,reload]=useState({check:true});
+  const [attempt,reload]=useState<{check:boolean;endedAt?:number}>({check:true});
   const manual=useRef(false);
-  const checkRenewal=useCallback(()=>{
+  const checkRenewal=useCallback((endedAt?:number)=>{
     if(manual.current || document.visibilityState==='hidden')return;
     setStatus(null);
     setNotice('');
-    reload({check:true});
+    reload({check:true,endedAt});
   },[]);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
@@ -39,9 +39,42 @@ export default function CustomerSandboxMembership({onBack,es}:{onBack:()=>void;e
   useEffect(()=>{
     if(!status?.expiresAt)return;
     const delay=Math.min(2147483000,Math.max(250,Date.parse(status.expiresAt)-Date.parse(status.evaluatedAt)+100));
-    const timer=setTimeout(checkRenewal,delay);
+    const endedAt=import.meta.env.VITE_CUSTOMER_FAMILY_TEST==='362' &&
+      status.sandboxPlan==='family' && !status.checkoutEnabled && !familyRefundSubmitted(status)
+      ? Date.parse(status.expiresAt) : undefined;
+    const timer=setTimeout(()=>checkRenewal(endedAt),delay);
     return ()=>clearTimeout(timer);
   },[status,checkRenewal]);
+  // At expiry Apple can still be delivering the server notice. Keep Free
+  // until a fresh status confirms another period. No StoreKit action here.
+  useEffect(()=>{
+    const end=attempt.endedAt;
+    if(end===undefined || busy || loading || status?.sandboxPlan!=='free' || status.checkoutEnabled)return;
+    let evaluated=Date.parse(status.evaluatedAt);
+    if(evaluated<end || evaluated-end>=90000)return;
+    const delays=[3000,12000,45000];
+    let live=true, index=0;
+    const current=()=>live && !manual.current && document.visibilityState==='visible';
+    const check=async()=>{
+      if(!current())return;
+      try{
+        const next=await sandboxStatus();
+        if(!current() || Date.parse(next.evaluatedAt)<evaluated)return;
+        evaluated=Date.parse(next.evaluatedAt);
+        if(next.sandboxPlan!=='free' || next.checkoutEnabled){
+          setStatus(next);
+          return;
+        }
+        if(index<delays.length && evaluated-end+delays[index]<90000){
+          timer=setTimeout(check,delays[index++]);
+        }
+      }catch{
+        if(current())setStatus(null);
+      }
+    };
+    let timer=setTimeout(check,delays[index++]);
+    return ()=>{live=false;clearTimeout(timer);};
+  },[attempt,busy,loading,status]);
   const pending=familyRefundSubmitted(status);
   const poll=useRef({period:'',remaining:0});
   // Recheck only server status. Never ask StoreKit to present another sheet,

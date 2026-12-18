@@ -101,7 +101,7 @@ for(const es of [false,true]) for(const result of ['free','family','offline']){
       await act(async()=>fire());
       assert.equal(label(),result==='free'?(es?'Plan de prueba · Gratis':'Test plan · Free'):
         result==='family'?family:(es?'Cuenta de prueba no disponible.':'Test account unavailable.'));
-      assert.equal(timers.size,result==='family'?1:0);
+      assert.deepEqual([...timers.values()],result==='family'?[30100]:result==='free'?[3000]:[]);
       assert.equal(fx.lookups,result==='offline'?1:2);
       assert.deepEqual(fx.calls,Array(result==='offline'?3:4).fill('status'));
       assert.equal(fx.forbidden,0);
@@ -199,11 +199,12 @@ for(const es of [false,true])for(const event of ['native','foreground','rejected
     Object.assign(fx,{time,end:time+1800000,plan:'family',calls:[],lookups:0,submissions:0,forbidden:0,
       proof,finished:[],renewals:[],rejectProof:event==='rejected',acceptProof:event!=='stale'});
     const host=document.getElementById('root'),root=createRoot(host);
-    const expectPlan=family=>{
+    const expectPlan=(family,waiting=false)=>{
       const label=family?(es?'Familia':'Family'):(es?'Gratis':'Free');
       assert.equal(host.querySelector('h2').textContent,(es?'Plan de prueba · ':'Test plan · ')+label);
       assert.equal([...host.querySelectorAll('button')].find(b=>b.textContent.includes('$9.99')).disabled,true);
-      assert.equal(timers.size,family?1:0);
+      if(waiting)assert.deepEqual([...timers.values()],[3000]);
+      else assert.equal(timers.size,family?1:0);
     };
     try{
       await act(async()=>root.render(createElement(Screen,{es,onBack(){}})));
@@ -213,7 +214,7 @@ for(const es of [false,true])for(const event of ['native','foreground','rejected
       fx.time=fx.end+100;
       fx.plan='free';
       await act(async()=>expire());
-      expectPlan(false);
+      expectPlan(false,true);
       fx.calls=[];
       fx.time+=60000;
       fx.end=fx.time+1800000;
@@ -244,7 +245,7 @@ for(const es of [false,true])for(const event of ['native','foreground','rejected
         Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
         await act(async()=>fx.changed());
         assert.deepEqual(fx.calls,[]);
-        expectPlan(false);
+        expectPlan(false,true);
         delete document.visibilityState;
       }
       await act(async()=>{
@@ -265,4 +266,94 @@ for(const es of [false,true])for(const event of ['native','foreground','rejected
       delete fx.finished;
     }
   });
+}
+
+// A late verified server recovery can arrive after the expiry check returned
+// Free, with no native event or foreground transition. Use a synthetic clock.
+for(const es of [false,true])for(const scenario of ['late','expired','hidden','reload','stale','offline','immediate','cold','already_old','unmount','grace','old_reply','foreground']){
+ test((es?'ES':'EN')+' delayed notice '+scenario,async()=>{
+  const time=Date.parse('2026-12-22T10:00:00Z'),paidEnd=time+1800000;
+  Object.assign(fx,{time,end:paidEnd,plan:scenario==='cold'?'free':'family',calls:[],lookups:0,
+   submissions:0,forbidden:0,renewals:[],finished:[],rejectProof:false,acceptProof:false,defer:false});
+  const host=document.getElementById('root'),root=createRoot(host);
+  const label=()=>host.querySelector('h2').textContent;
+  const family=es?'Plan de prueba · Familia':'Test plan · Family';
+  const free=es?'Plan de prueba · Gratis':'Test plan · Free';
+  const tick=async ms=>{
+   assert.deepEqual([...timers.values()],[ms]);
+   const [callback]=timers.keys();timers.delete(callback);fx.time+=ms;
+   await act(async()=>{callback()});
+  };
+  const reload=async()=>act(async()=>[...host.querySelectorAll('button')].find(b=>
+   b.textContent===(es?'Actualizar estado':'Reload status')).click());
+  let mounted=true;
+  try{
+   await act(async()=>root.render(createElement(Screen,{es,onBack(){}})));
+   if(scenario==='cold'){assert.equal(label(),free);assert.equal(timers.size,0);return}
+   assert.equal(label(),family);
+   if(scenario==='already_old')fx.time+=120000;
+   fx.plan=scenario==='immediate'?'family':'free';fx.end=paidEnd+1800000;
+   await tick(1800100);
+   if(scenario==='immediate'){
+    assert.equal(label(),family);assert.deepEqual([...timers.values()],[1800000]);return;
+   }
+   assert.equal(label(),free);
+   if(scenario==='already_old'){assert.equal(timers.size,0);return}
+   assert.deepEqual([...timers.values()],[3000]);
+   const lookups=fx.lookups;fx.calls=[];
+   if(scenario==='hidden'){
+    Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+    await tick(3000);assert.deepEqual(fx.calls,[]);assert.equal(timers.size,0);return;
+   }
+   if(scenario==='reload'){
+    await reload();assert.deepEqual(fx.calls,['status']);assert.equal(timers.size,0);return;
+   }
+   if(scenario==='stale'||scenario==='unmount'){
+    fx.defer=true;fx.plan='family';await tick(3000);assert.ok(fx.release);
+    fx.plan='free';
+    if(scenario==='stale')await reload();
+    else {await act(async()=>root.unmount());mounted=false}
+    await act(async()=>fx.release());
+    if(mounted)assert.equal(label(),free);
+    assert.equal(timers.size,0);return;
+   }
+   if(scenario==='foreground'){
+    await act(async()=>document.dispatchEvent(new window.Event('visibilitychange')));
+    assert.deepEqual(fx.calls,['status','status']);
+    assert.equal(timers.size,0);assert.equal(label(),free);return;
+   }
+   if(scenario==='grace'){
+    fx.plan='family';fx.end=paidEnd+1800000;
+    await tick(3000);assert.equal(label(),family);
+    assert.deepEqual(fx.calls,['status']);assert.equal(fx.lookups,lookups);
+    fx.plan='free';await tick(1797000);assert.equal(label(),free);
+    await tick(3000);await tick(12000);await tick(45000);
+    assert.equal(timers.size,0);assert.equal(label(),free);return;
+   }
+   if(scenario==='old_reply'){
+    await tick(3000);fx.time-=13000;fx.plan='family';await tick(12000);
+    assert.equal(label(),free);assert.equal(timers.size,0);return;
+   }
+   if(scenario==='offline'){
+    fx.plan='offline';await tick(3000);
+    assert.equal(label(),es?'Cuenta de prueba no disponible.':'Test account unavailable.');
+    assert.equal(timers.size,0);return;
+   }
+   await tick(3000);assert.equal(label(),free);
+   await tick(12000);assert.equal(label(),free);
+   if(scenario==='late')fx.plan='family';
+   await tick(45000);
+   assert.equal(label(),scenario==='late'?family:free);
+   assert.deepEqual([...timers.values()],scenario==='late'?[1740000]:[]);
+   assert.deepEqual(fx.calls,['status','status','status']);
+   assert.equal(fx.lookups,lookups);
+   assert.equal([...host.querySelectorAll('button')].find(b=>b.textContent.includes('$9.99')).disabled,true);
+  }finally{
+   delete document.visibilityState;
+   if(mounted)await act(async()=>root.unmount());
+   assert.equal(timers.size,0);assert.equal(fx.forbidden,0);assert.equal(fx.submissions,0);
+   assert.deepEqual(fx.finished,[]);
+   delete fx.renewals;delete fx.finished;delete fx.release;
+  }
+ });
 }
