@@ -10,6 +10,8 @@ On December 17, 2026 at approximately 7:03 p.m. Central (December 18 at 01:03 UT
 
 On 359, the checkout attempt stopped at AppTransaction.refresh() with SKInternalErrorDomain:14. On 360 the isolated internal test calls Product.purchase(confirmIn:options:) with an active foreground UIWindowScene and an appAccountToken, without first refreshing the app receipt. Only the .userCancelled result maps to the observed purchase message. We cannot infer that the tester pressed Cancel.
 
-At 01:07 UTC, a check of verified current entitlements and unfinished transactions found no eligible Sandbox transaction matching the test account. The test server received no signed claim during the checkout window and observed no new Sandbox notification through 01:08:29 UTC.
+At 01:07 UTC, a check of verified current entitlements and unfinished transactions found no eligible Sandbox transaction matching the test account. The test server received no signed claim during the checkout window and observed no new Sandbox notification through 01:12:13 UTC.
+
+After the test, the tester confirmed that Media & Purchases was signed in and the Sandbox Apple Account under Developer settings was signed out. We have not established whether the account configuration contributed to the result.
 
 Could the StoreKit team correlate the sign-in and purchase result around 01:03–01:05 UTC and advise which device logs would distinguish authentication failure from dismissal of the purchase sheet?

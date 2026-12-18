@@ -63,5 +63,19 @@
     "checkout": false,
     "planOnServer": "free",
     "scope": "Verified current entitlements and unfinished transactions for this account only. No Apple purchase history or authentication outcome inferred."
+  },
+  "postTestAccountCheck": {
+    "source": "Tester report after the lookup, before any account comparison",
+    "mediaAndPurchases": "signed in",
+    "developerSandboxAppleAccount": "signed out",
+    "causeEstablished": false
+  },
+  "delayedCheck": {
+    "checkedCentral": "2026-12-17 19:12:12",
+    "plan": "free",
+    "checkout": false,
+    "windows": 0,
+    "receipts": 0,
+    "newSandboxEventsThrough191213": 0
   }
 }
