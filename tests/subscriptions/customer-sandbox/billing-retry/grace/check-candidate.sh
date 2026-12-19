@@ -23,6 +23,7 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
   tests/subscriptions/customer-sandbox.test.mjs \
   tests/subscriptions/customer-sandbox/billing-retry/billing-retry.test.mjs \
   tests/subscriptions/customer-sandbox/billing-retry/grace/grace.test.mjs \
+  tests/subscriptions/customer-sandbox/billing-retry/grace/compare-phone-363.test.mjs \
   tests/subscriptions/customer-sandbox/billing-retry/recovery/recovery.test.mjs \
   tests/subscriptions/customer-sandbox/delivery/controller.test.mjs \
   tests/subscriptions/customer-sandbox/expired-recovery/recovery.test.mjs \

@@ -101,6 +101,8 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **What happens to audio sent for transcription?** If you choose cloud transcription, the service uses a temporary private copy. If cleanup is interrupted, the app can retry when you reopen it with the same account. Your recording on this device is separate.
 
+**What if my question or answer doesn’t save?** If SOLAPATH can’t confirm that it saved your question, check Chat History before sending it again. If the answer is visible with a save warning, copy it before leaving the chat. Archive hides a chat from your recent list. Delete removes the chat and its messages. If a change can’t be confirmed, reopen Chat History to check it.
+
 ### Ayuda en español
 
 **¿Qué información guarda SOLAPATH sobre mi membresía?** Usamos las referencias de transacciones de Apple y los cambios de plan para verificar tu acceso y restaurar compras. Contamos las consultas diarias para mostrarte cuántas te quedan del límite que comparten Preguntar y las reflexiones. Si compartes el plan Familia, registramos las invitaciones, las decisiones de elegibilidad y los cambios de acceso.
@@ -117,6 +119,8 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **¿Qué pasa con el audio que envío para transcribir?** Si eliges la transcripción en la nube, el servicio usa una copia privada temporal. Si se interrumpe la eliminación de esa copia, la aplicación puede volver a intentarlo cuando la abras con la misma cuenta. La grabación en tu dispositivo se guarda por separado.
 
+**¿Qué hago si no se guarda mi pregunta o la respuesta?** Si SOLAPATH no puede confirmar que guardó la pregunta, revisa el Historial antes de volver a enviarla. Si ves la respuesta con un aviso de guardado, cópiala antes de salir del chat. Archivar oculta el chat de la lista de recientes. Eliminar borra el chat y sus mensajes. Si no se puede confirmar un cambio, vuelve a abrir el Historial para comprobarlo.
+
 ### Internal review on the signed build
 
 | Check | Evidence to keep |
@@ -127,6 +131,9 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 | Turn off Memory in a second session | Repeat a question with synthetic context. Check that Ask omits earlier messages. Verify that a question about the previous verse still resolves in both languages. |
 | Ask for help praying, then name a topic in each language | Use two synthetic prayers with different topics. Confirm no unrelated prayer title leaves the account. Repeat with Memory off. Verify the outgoing fields using test assertions, keeping only the result. |
 | Reopen after an interrupted temporary file removal | Use synthetic audio on a separate test account. Confirm the other account cannot retry the removal. Verify cleanup after returning to the original account and confirm the local recording remains available. |
+| Interrupt an Ask save on a disposable account | Confirm the draft or answer stays visible with the correct warning. Check that a second tap and Enter do not duplicate a request. Switch accounts while a reply is pending and verify no private text follows. |
+| Archive and delete two different synthetic chats | Check that archiving hides the chat while retaining its messages. A rejected deletion must preserve the conversation. A successful deletion should remove its messages and leave the other account intact. |
+| Review customer Membership and the owner panel | Require regular pricing and support links. Confirm there are no Sandbox purchase, test expiration or internal checkout controls. Use a separate diagnostic build for the owner test panel. |
 | Browse with 51 disposable records | Verify 50 entries on page one and one on page two. Remove the last item, return to page one and switch accounts during a reload. Confirm no old entries appear. |
 | Check the two deletion paths | Cancel memory deletion and verify the records remain. With disposable data, confirm it affects only the selected account’s memories. Use a separate disposable account for full deletion and verify the Apple renewal reminder. |
 

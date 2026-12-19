@@ -98,3 +98,18 @@ six fractional digits. A pin before purchase or at the paid end is invalid.
 - `expiry_notices` counts matching signed expiration notices for this transaction at or after its grace deadline through this check. Zero leaves delivery unconfirmed even if the phone and server both went to Free. Review duplicate notices separately.
 
 A match describes only that observation. A stop or review result supplies no plan to compare. Never infer an iPhone result from SQL.
+
+### Check a timed observation locally
+
+Use `node compare-phone-363.mjs` in this directory with a single JSON object on standard input. Put the fresh, sanitized tracker row under `tracker`. Under `phone`, provide these values from the supervised check.
+
+| Field | Value |
+| --- | --- |
+| `build`, `app` | 363 and `"regular"` |
+| `plan` | `"family"` or `"free"` as actually displayed |
+| `automatic`, `sameAccount`, `checkoutPaused` | Boolean observations for this exact check |
+| `earliest`, `latest` | Earliest and latest possible UTC observation times, including uncertainty. Use ISO timestamps with seconds and a Z suffix. |
+
+Record the display first. Then refresh the tracker report for the original period. Never invent a precise timestamp from a message that only gives a minute. Both ends of the observation range must fit inside the verified interval and be no later than the report. A manual refresh, a build mismatch, a conflicting period, duplicate expiry notices or an uncertain boundary leaves the comparison open.
+
+A `matches_observation` result covers that single display. Record `expiryNoticeObserved` independently. A `plan_mismatch` needs review before any manual recovery. A late recovery cannot establish recovery within grace. Keep the Apple settings check, eligibility, continuity and second unpaid period separate. Never include a login, account token, screenshot or transaction in the input.

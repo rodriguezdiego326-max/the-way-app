@@ -16,7 +16,7 @@ function selectOnly(raw){
 }
 const current=selectOnly(preflight);
 const follow=selectOnly(readFileSync(new URL('./follow-grace.sql',import.meta.url),'utf8'));
-function instant(input){
+export function instant(input){
  assert.equal(typeof input,'string');
  assert.match(input,/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00(?::00)?)$/);
  const iso=input.replace(' ','T').replace(/\+00(?::00)?$/,'Z');
@@ -26,7 +26,7 @@ function instant(input){
 }
 // Keep the six-digit precision of Postgres. Date.parse truncates fractional
 // milliseconds and can otherwise accept a pin just before purchase.
-function micros(iso){
+export function micros(iso){
  const fraction=iso.match(/\.(\d+)Z$/)?.[1]??'';
  return BigInt(Date.parse(iso.slice(0,19)+'Z'))*1000000n+BigInt(fraction.padEnd(6,'0'));
 }

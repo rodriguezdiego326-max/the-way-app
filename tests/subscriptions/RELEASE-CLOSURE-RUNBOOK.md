@@ -34,25 +34,43 @@ Replay schema and verify real Auth sessions, gateway checks, account revocation/
 
 ### December 18 candidate and hosted privacy checks
 
-The [unsigned app and service code](https://github.com/rodriguezdiego326-max/the-way-app/commit/381f9cc04f41afcd501e9e9ff73ae54df9fb8796) passed [five jobs](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50423132863). The automated total was 1,930, comprising 1,189 app and service checks and 741 data checks. Four additional jobs exercised disposable Supabase accounts with local services. Apple, the AI provider and licensed source data were simulated. The [previous run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50421342971) covered the earlier conversation and checkout changes. Build 363 remains the installed Sandbox build.
+The [Ask history candidate](https://github.com/rodriguezdiego326-max/the-way-app/commit/aa49e8a162abec7d5b7418c4bcf7e66708ac818f) passed [five jobs](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50431301445). The automated total was 1,970, comprising 1,220 app and service checks and 750 data checks. Four additional jobs used disposable Supabase accounts. Apple, AI provider responses and licensed source data were simulated. No new TestFlight build was created.
+
+- **Ask history.** The [screen tests](release-host/ask-history-ui.test.mjs) verified draft recovery before generation, one request for repeated submission, an answer still visible after a failed save, old chat text, account changes and late replies. A request may have reached the server even when confirmation is lost. Check history before retrying. Creating the conversation and saving its first message remain two requests, so an interrupted first save can leave a title without a message.
+- **Deletion and archive.** [Two local sign-ins](release-host/history-local-auth.mjs) demonstrated a denied delete preserving both messages, one successful parent deletion cascading to both, and 105 messages across two pages surviving archive. The job revoked temporary grants. Confirm the owner-bound foreign key, archive permissions and session policies on the intended service before device testing.
 
 - **Ask and Memory.** The [signed-in retrieval test](release-host/memory-local-auth.mjs) exercised seven sources, both languages, two accounts and consent changes. The client requests study evidence once per question. The handler checks the account and consent before reads and again before returning matches. The [client and handler tests](release-feature-access.test.mjs) found no prayer title for either generic request and only the matching record for a named topic. Word matching can miss synonyms or match an unintended shared word. Consent changes cannot retract information already sent.
 - **Temporary audio.** The [Storage test](release-host/storage-local-auth.mjs) seeded four synthetic private objects for two accounts. After a lost delete response and a simulated restart, the other account could not perform the retry. Only the active object and the other account’s file remained. An isolated copy matched both lengths and digests. No terminal object reappeared. The test ended with zero temporary objects and active sessions. Hosted backup coverage and device cleanup still need verification.
 - **Billing watch.** The [offline watch test](release-host/billing-alert-path.test.mjs) ran all 16 SQL scenarios through the actual response reader. A ready job followed by an expired lease and a clean result produced the expected sequence. An inconsistent quiet response was rejected. The separate Staging entitlement check matched Free with no unresolved purchase binding. No job was failed on the hosted service and no push was sent.
-- **Follow-up verification.** From the repository root run `bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh`. The local run passed 1,188 checks, including 190 grace cases. Many overlap the GitHub run, so do not add these totals. The later changes cover test code, operator reports and instructions. The app and service code remain identical to the pinned candidate.
+- **Follow-up verification.** From the repository root run `bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh`. The local run passed 1,192 checks, including 194 grace cases. Many overlap the GitHub run, so do not add these totals. The [phone comparison](customer-sandbox/billing-retry/grace/README.md#check-a-timed-observation-locally) uses a time range to distinguish a clear observation from uncertain timing.
+
+#### Regular iOS resource comparison
+
+The [next source revision](https://github.com/rodriguezdiego326-max/the-way-app/commit/c4a0d4745346159463a3007e94e3bdbd57c7ed8b) separates the owner panel and Staging expiry tools from regular app assets. The [targeted run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50431824928) passed 305 checks with no failures or skips. They overlap the broader run. Both fresh builds matched their local 218-file manifests, including all 201 Scripture and cross-reference files. Wrong versions, remote content, extra files, altered chapters and diagnostic flags were among the 15 rejected cases per configuration.
+
+Run `bash scripts/check-ios-build-modes.sh` from the repository root with the locked dependencies. It uses temporary directories and offline settings. Only the explicit `owner-apple-diagnostics` web mode contains the owner panel. Existing role checks and native restrictions still apply. The expiry tools require `staging-recovery` and the expiry flag. Never distribute these rehearsals. Build 363 is unchanged.
+
+When a checkout-paused regular device package exists, compare its extracted app against the independently reviewed web directory from the same build and approved backend. Supply the actual marketing version, build number, export choice and service origin. Use the existing signing workflow to verify the signature and provisioning separately.
+
+```sh
+python3 -B scripts/verify-regular-ios.py "$REVIEWED_WEB" "$EXTRACTED_APP" \
+  --scope "$EXPORT_VERSION" --version "$MARKETING_VERSION" --build "$BUILD_NUMBER" --origin "$APP_ORIGIN"
+```
+
+The [resource check](../../scripts/verify-regular-ios.py) checks files and app metadata only. A checkout-enabled build needs a separate review of the native switch, server settings and signed transaction path. A rehearsal cannot establish signing, installation or a real purchase.
 
 #### One read-only check during the Apple wait
 
 From the repository root run `node tests/subscriptions/release-host/staging-release-snapshot.mjs`. Run its SQL on Staging V2 only. It combines eight reports at the same statement timestamp and ends with rollback. It does not change tester settings, schedule an alert, call Apple or claim a receipt.
 
-| Field | December 18 at 19:13 Central | Decision |
+| Field | December 18 at 20:29 Central | Decision |
 | --- | --- | --- |
 | `regular_363` | Wait for the window. The latest paid period was invalidated. | Use the [regular Sandbox procedure](customer-sandbox/billing-retry/grace/README.md#physical-check) once the time and eligibility checks permit it. Preserve only the regular preflight row for the period tracker. |
 | `staging_monitor` | Quiet and Free, billing disabled | This is the other Sandbox app. Use it for operator health only. A quiet monitor cannot verify grace or notification delivery. |
 | `ask` | Project, idle controls, service authority, 13 routines, consent and request guard matched. Five relations missing. | Check the [detailed report](release-host/ask-service-readiness.sql) for missing or changed grants. Matching the database alone cannot authorize a provider or a source. |
 | `family`, `ledger`, `six_export_routines_match` | 22 of 22, 16 of 16 and six exact matches | Reconcile any discrepancy against the individual reports before relying on the affected service. |
 | `memory_sources` | Nine of nine ready for a signed-in test | [Inspect the field report](release-host/memory-readiness.sql) if a relation fails. Matching columns, row security and grants alone cannot establish that the hosted account sees only its own rows. |
-| `permissions` | Three signed-in tests indicated. Memory update and deletion lack permissions. | Use separate disposable accounts on the intended service for ownership and session checks. Leave the Staging export fixture read-only. |
+| `permissions` | Five operations ready for signed-in tests. Six writes are unavailable across memories, conversations and messages. | Use separate disposable accounts on the intended service for ownership and session checks. Leave the Staging export fixture read-only. |
 
 The [storage rehearsal](release-host/staging-ask-storage.mjs) builds a read-only preflight by default. Its separate in-memory trial rejects the actual Staging fingerprint. It requires the consent and Memory fields, idle billing controls and the two service readers. The [integration test](release-host/staging-ask-qualification.mjs) exercises the two log tables and three citation tables together. It verifies column-limited service inserts, denial of service reads of those logs, denial of direct client access and metadata-only service reads. The trial refuses partial installations, a checkout window, enabled billing or changed permissions. Rolling back the savepoint restored the initial inventory.
 
@@ -60,7 +78,7 @@ These five tables have **no hosted installation** from this test. Staging's func
 
 #### Device and checkout
 
-At 19:13 Central the separate Staging app showed Free. Regular Sandbox had 21 paired receipts, zero unexpired and no signed deadline. The latest receipt remains excluded by its refund. The [tracker](customer-sandbox/billing-retry/grace/track-period-363.mjs) now routes a premature or future-dated expiry notice to review, including after the deadline has passed. It distinguishes a signed deadline with no expiry push from notification delivery.
+At 20:29 Central the separate Staging app showed Free. Regular Sandbox had 21 paired receipts, zero unexpired and no signed deadline. The latest receipt remains excluded by its refund. The [tracker](customer-sandbox/billing-retry/grace/track-period-363.mjs) now routes a premature or future-dated expiry notice to review, including after the deadline has passed. It distinguishes a signed deadline with no expiry push from notification delivery.
 
 Membership checks the selected product again before handing off to the purchase client. A changed price or trial requires another review. An unavailable or conflicting product, a different account or leaving the screen during the check stops that tap. The later server checks for a purchase pause, changed allowance and outstanding transactions remain in place. Confirm the actual Apple sheet on the signed build. See the [product-by-product review](APP-STORE-SUBMISSION-DRAFT.md#product-review-on-the-signed-candidate).
 

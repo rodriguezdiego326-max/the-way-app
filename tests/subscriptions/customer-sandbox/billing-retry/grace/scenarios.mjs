@@ -1,3 +1,4 @@
+import {comparePhone} from './compare-phone-363.mjs';
 import {trackPeriod} from './track-period-363.mjs';
 import {earliest,preflight} from './preflight-363.mjs';
 import {registerScreen} from './screen-cases.mjs';
@@ -404,6 +405,14 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     assert.equal(rows.length,1);
     return rows[0];
   };
+  function compareSyntheticDisplay(row,plan,noticed){
+    const data=JSON.parse(JSON.stringify(row,(_,v)=>typeof v==='bigint'?String(v):v));
+    const observation={build:363,app:'regular',automatic:true,checkoutPaused:true,sameAccount:true,plan,
+      earliest:data.checked_at,latest:data.checked_at};
+    assert.deepEqual(comparePhone(data,observation),{result:'matches_observation',
+      phase:data.device_comparison,expiryNoticeObserved:noticed});
+    assert.equal(comparePhone(data,{...observation,plan:plan==='free'?'family':'free'}).result,'plan_mismatch');
+  }
   test('period pin uses full microsecond order and rejects a check before purchase',()=>{
     const paid={...baseline(),purchased_at:'2026-12-20T01:01:01.128222Z',paid_end:'2026-12-20T01:01:01.128225Z'};
     assert.throws(()=>trackPeriod({...paid,checked_at:'2026-12-20T01:01:01.128221Z'}));
@@ -413,6 +422,7 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
   test('automatic Family comparison changes from the grace interval to the signed successor only after confirmation',async()=>{
     await subscribedBeforeExpiry();await grace();
     const graceRow=await readTracking();
+    compareSyntheticDisplay(graceRow,'family',false);
     assert.equal(graceRow.expected_automatic_plan,'family');
     assert.equal(+graceRow.compare_from,+graceRow.original_paid_end);
     assert.equal(+graceRow.compare_before,+graceRow.grace_end);
@@ -420,6 +430,7 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await send();assert.equal((await readTracking()).expected_automatic_plan,null);
     await status();
     const renewed=await readTracking();
+    compareSyntheticDisplay(renewed,'family',false);
     assert.equal(renewed.expected_automatic_plan,'family');
     assert.equal(+renewed.compare_from,Math.max(+renewed.successor_start,+renewed.recovery_signed));
     assert.equal(+renewed.compare_before,+renewed.successor_end);
@@ -428,12 +439,14 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await subscribedBeforeExpiry();await grace();
     await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
     const elapsed=await readTracking();
+    compareSyntheticDisplay(elapsed,'free',false);
     assert.equal(elapsed.expected_automatic_plan,'free');
     assert.equal(+elapsed.compare_from,+elapsed.grace_end);
     assert.equal(elapsed.compare_before,null);assert.equal(Number(elapsed.expiry_notices),0);
     await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'GRACE_PERIOD_EXPIRED','reconcile','11','12')",
       [uuid(5),'b'.repeat(64),iso(-50000)]);
     const arrived=await readTracking();
+    compareSyntheticDisplay(arrived,'free',true);
     assert.equal(arrived.expected_automatic_plan,'free');assert.equal(Number(arrived.expiry_notices),1);
   });
   test('period tracking requires an eligible baseline and never emits an account or receipt ID',async()=>{
