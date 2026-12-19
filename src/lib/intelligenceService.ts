@@ -35,8 +35,29 @@ export async function fetchIntelligenceResponse(
       (profile && (!profile.id || data.session.user?.id !== profile.id))) throw new Error(changed);
     return data.session;
   };
-  // Use one account throughout. Token refresh for that same user is allowed.
+  // Compare the login as well as the account. This is a local continuity
+  // check only. Authentication and authorization stay on the service.
+  const loginId = (token: string, user: string | undefined): string | null => {
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3 || !user) return null;
+      const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
+      return claims?.sub === user && typeof claims.session_id === 'string' && claims.session_id.length > 0
+        ? claims.session_id : null;
+    } catch {
+      return null;
+    }
+  };
   const original = await sessionForQuestion();
+  const originalUser = original.user?.id;
+  const originalToken = original.access_token;
+  const sameLogin = (candidate: typeof original) => {
+    if (candidate.user?.id !== originalUser) return false;
+    if (candidate.access_token === originalToken) return true;
+    const id = loginId(originalToken, originalUser);
+    return id !== null && id === loginId(candidate.access_token, originalUser);
+  };
   const memoryOn = profile ? await isMemoryEnabled(profile.id) : false;
 
   const relevantMemories = memoryOn && profile ? await retrieveRelevantMemories(question, profile.id) : [];
@@ -65,7 +86,7 @@ export async function fetchIntelligenceResponse(
   };
 
   const current = await sessionForQuestion();
-  if (original.user?.id !== current.user?.id) throw new Error(changed);
+  if (!sameLogin(current)) throw new Error(changed);
   const headers = {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${current.access_token}`,
@@ -93,12 +114,21 @@ export async function fetchIntelligenceResponse(
       body: JSON.stringify(request),
       signal: controller.signal,
     });
-    return { response, data: await response.json().catch(() => null) };
+    const data = await response.json().catch(() => null);
+    // Keep the final session read inside the same deadline. Never return a
+    // late response (including plan details) to a replacement login.
+    const finalSession = await sessionForQuestion().catch(() => null);
+    return { response, data, originalLogin: !!finalSession && sameLogin(finalSession) };
   };
-  const { response, data } = await Promise.race([readAnswer(), deadline])
+  const { response, data, originalLogin } = await Promise.race([readAnswer(), deadline])
     .catch(() => { throw new Error(interrupted); })
     .finally(() => clearTimeout(timer));
 
+  if (!originalLogin) {
+    throw new Error(es
+      ? 'La sesión cambió. La consulta podría contar para tu límite diario. Revisa Membresía antes de volver a enviarla.'
+      : 'Your session changed. This request may count toward your daily limit. Check Membership before sending it again.');
+  }
   if (!response.ok) {
     const status = response.status;
     const detail = data;
@@ -146,7 +176,6 @@ export async function fetchIntelligenceResponse(
   if (data?.validation_passed !== true || typeof data.answer_summary !== 'string' || !data.answer_summary.trim()) {
     throw new Error(interrupted);
   }
-  if ((await sessionForQuestion()).user?.id !== original.user?.id) throw new Error(changed);
   // Discard legacy diagnostics before the UI saves the structured payload.
   delete data._provider_error;
   return data as StructuredTheologicalResponse;

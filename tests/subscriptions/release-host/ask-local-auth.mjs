@@ -126,8 +126,9 @@ const bundle=(await build({stdin:{contents:`
    'export const Browser={open(){throw Error("no browser")}}':'export const supabase=activeClient'}));
  }}]})).outputFiles[0].text;
 let accepted=0,requests=0;
-async function ask(device,status,expected='',deep=false,language='English',question='What is hope?'){
- let response,calls=0;
+async function ask(device,status,expected='',deep=false,language='English',question='What is hope?',nextLogin=null){
+ let response,calls=0,active=device.c;
+ const client={auth:{getSession:()=>active.auth.getSession()}};
  const transport=async(url,init)=>{
   assert.equal(url,endpoint);
   calls++;requests++;
@@ -145,9 +146,16 @@ async function ask(device,status,expected='',deep=false,language='English',quest
    await response.arrayBuffer();
    throw new TypeError('response lost after the server completed');
   }
+  if(status==='changed-login')active=nextLogin.c;
+  if(status==='refreshed-login'){
+   const prior=ok(await active.auth.getSession(),'prior session').session;
+   const refreshed=ok(await active.auth.refreshSession(),'refresh').session;
+   assert.notEqual(prior.access_token,refreshed.access_token);
+   assert.equal(JSON.parse(Buffer.from(refreshed.access_token.split('.')[1],'base64url')).session_id,device.sid);
+  }
   return response;
  };
- const app=runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,fetch:transport,AbortController,setTimeout,clearTimeout});
+ const app=runInNewContext(bundle+'\naskClient',{activeClient:client,origin,key:ANON_KEY,fetch:transport,atob,AbortController,setTimeout,clearTimeout});
  let result,message;
  try{result=await app.fetchIntelligenceResponse(question,null,deep?'deep_study':'simple',[],undefined,language)}
  catch(e){message=e.message}
@@ -163,6 +171,15 @@ async function ask(device,status,expected='',deep=false,language='English',quest
   accepted++; // Server-side completion, despite the lost client response.
   return;
  }
+ if(status==='changed-login'){
+  assert.equal(response.status,200);
+  assert.equal(result,undefined);
+  assert.ok(message.includes(language==='Spanish'?'La sesión cambió':'Your session changed'));
+  assert.ok(message.includes(language==='Spanish'?'Membresía':'Membership'));
+  accepted++;
+  return;
+ }
+ if(status==='refreshed-login')status=200;
  if(status==='closing'){
   assert.ok(!result&&[401,503].includes(response?.status),'closure must deny Ask HTTP '+response?.status);
   return;
@@ -839,7 +856,15 @@ for(const sku of ['plus.monthly','plus.annual','family.monthly','family.annual']
  const ref=String(++lineage);
  assert.equal(rpc(`public.billing_bind_purchase('${ref}','${account.id}','${ref}',now()-interval '2 seconds',
   now()-interval '3 seconds','com.rfgforge.solapath.${sku}',now()+interval '1 day')`),'stored');
- sql(`insert into billing_candidate.daily_usage values ('${account.id}',${utcDay}-1,'ask',${cap}),('${account.id}',${utcDay},'ask',${cap-2})`);
+ sql(`insert into billing_candidate.daily_usage values ('${account.id}',${utcDay}-1,'ask',${cap}),('${account.id}',${utcDay},'ask',${cap-4})`);
+ for(const client of clients)await checkBalance(client,account,tier,cap,4);
+ const lang=sku.endsWith('annual')?'Spanish':'English';
+ await ask(clients[0],'changed-login','',true,lang,'What is hope?',clients[1]);
+ assert.equal(used(account.id),cap-3);
+ for(const device of clients)await checkBalance(device,account,tier,cap,3);
+ await ask(clients[1],'refreshed-login','',true,lang);
+ assert.equal(used(account.id),cap-2);
+ console.log('PASS replacement login withheld a paid answer, same-login refresh kept it, exactly two uses',sku);
  for(const client of clients)await checkBalance(client,account,tier,cap,2);
  await ask(clients[0],'lost-reply','',true,sku.endsWith('annual')?'Spanish':'English');
  assert.equal(used(account.id),cap-1);
