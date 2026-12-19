@@ -14,16 +14,28 @@ import { loadStagingFamilyProduct, manageStagingFamilySubscription, purchaseStag
 const showExpiryTools = import.meta.env.MODE === 'staging-recovery' &&
   import.meta.env.VITE_STAGING_FAMILY_EXPIRY_TEST === 'true';
 
+const periodNames: Record<string, string[]> = {
+  day: ['day', 'days', 'día', 'días'], week: ['week', 'weeks', 'semana', 'semanas'],
+  month: ['month', 'months', 'mes', 'meses'], year: ['year', 'years', 'año', 'años'],
+};
+
+function otherTrialText(product: AppleProduct, annual: boolean, es: boolean) {
+  const status = appleTrialStatus(product);
+  const { trialValue: value, trialUnit: unit, trialPeriodCount: count } = product;
+  if (status.offer !== 'different_duration' || status.eligibility !== 'eligible' ||
+      count !== 1 || !value || !unit || !Object.prototype.hasOwnProperty.call(periodNames, unit)) return null;
+  const duration = value + ' ' + periodNames[unit][(es ? 2 : 0) + (value === 1 ? 0 : 1)];
+  return es
+    ? `${duration} gratis. Después, ${product.price} al ${annual ? 'año' : 'mes'} salvo que canceles.`
+    : `${duration} free, then ${product.price} per ${annual ? 'year' : 'month'} unless you cancel.`;
+}
+
 // Prices are already localized by StoreKit. Keep the number of payments
 // separate from the length of each period, including multi-month periods.
 function paidIntroText(product: AppleProduct, annual: boolean, es: boolean) {
   const { introPrice, introMode, introValue: n, introUnit, introPeriodCount: count } = product;
   if (!product.eligibleForIntro || !introPrice || !introMode || !n || !introUnit || !count) return null;
-  const units: Record<string, string[]> = {
-    day: ['day', 'days', 'día', 'días'], week: ['week', 'weeks', 'semana', 'semanas'],
-    month: ['month', 'months', 'mes', 'meses'], year: ['year', 'years', 'año', 'años'],
-  };
-  const unit = units[introUnit][(es ? 2 : 0) + (n === 1 ? 0 : 1)];
+  const unit = periodNames[introUnit][(es ? 2 : 0) + (n === 1 ? 0 : 1)];
   const duration = n + ' ' + unit;
   const interval = n === 1 ? unit : duration;
   if (es) {
@@ -452,7 +464,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         const product = products.find(p => p.id === `com.rfgforge.solapath.${plan}.${annual ? 'annual' : 'monthly'}`);
         const trial = canPurchase && product?.trialPeriodCount === 1 && appleTrialStatus(product).trialAvailable;
         const paidIntro = canPurchase && product ? paidIntroText(product, annual, es) : null;
-        const offerText = paidIntro ?? (trial && product
+        const otherTrial = canPurchase && product ? otherTrialText(product, annual, es) : null;
+        const offerText = paidIntro ?? otherTrial ?? (trial && product
           ? text(`7 days free, then ${product.price} per ${annual ? 'year' : 'month'} unless you cancel.`,
             `7 días gratis. Después, ${product.price} al ${annual ? 'año' : 'mes'} salvo que canceles.`)
           : canPurchase

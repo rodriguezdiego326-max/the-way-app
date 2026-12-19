@@ -469,6 +469,29 @@ for(const es of [false,true]){
   assert.ok(!host.textContent.includes('2,49 €'));
   assert.deepEqual(fixture.purchases,[]);
  }));
+ test(language+' a different verified Family trial follows the offer, eligibility and billing interval',()=>screen(async()=>{
+  fixture.paid={eligibleForIntro:true,introOfferPresent:true,introOfferIsFreeTrial:true,trialUnit:'month',trialValue:1,trialPeriodCount:1};
+  await click(button(refresh));
+  const details=()=>document.getElementById(buyButtons()[1].getAttribute('aria-describedby')).textContent;
+  assert.ok(details().includes(es?'1 mes gratis. Después, $5.99 al mes':'1 month free, then $5.99 per month'));
+  assert.doesNotMatch(details(),/7 days|7 días/);
+  fixture.paid.trialValue=3;
+  await click(button(es?'Anual':'Yearly'));
+  await click(button(refresh));
+  assert.ok(details().includes(es?'3 meses gratis. Después, $49.99 al año':'3 months free, then $49.99 per year'));
+  fixture.paid.eligibleForIntro=false;
+  await click(button(refresh));
+  assert.doesNotMatch(details(),/gratis|free/);
+  fixture.paid.eligibleForIntro=true;
+  fixture.paid.trialPeriodCount=2;
+  await click(button(refresh));
+  assert.doesNotMatch(details(),/gratis|free/);
+  fixture.paid.trialPeriodCount=1;
+  fixture.billing={...fixture.billing,checkoutEnabled:false};
+  await click(button(refresh));
+  assert.doesNotMatch(details(),/gratis|free/);
+  assert.deepEqual(fixture.purchases,[]);
+ }));
  test(language+' Family trial follows the selected StoreKit price and interval only for eligible checkout',()=>screen(async()=>{
   const offer=es?'7 días gratis':'7 days free';
   assert.ok(!host.textContent.includes(offer));

@@ -58,6 +58,16 @@ ${functions}
                 count += 1
             }
             try check(product,trial,true,true)
+            for (months,cycles) in [(1,1),(3,1),(0,1),(1,2)] {
+                let offer = Product.Offer(displayPrice: "0", paymentMode: .freeTrial, period: .init(unit: .month, value: months), periodCount: cycles)
+                let alternative = Product(id: id, displayPrice: price, subscription: .init(introductoryOffer: offer))
+                var row = trial
+                row["trialUnit"] = "month"
+                row["trialValue"] = months
+                row["trialPeriodCount"] = cycles
+                try check(alternative,row,true,months > 0 && cycles == 1)
+                try check(alternative,trial,true,false)
+            }
             try check(plain,regular,false,true)
             try check(plain,trial,true,false)
             try check(product,regular,false,false)

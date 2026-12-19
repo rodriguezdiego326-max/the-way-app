@@ -514,6 +514,9 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         guard quote.introMode == nil, quote.introPrice == nil, quote.introValue == nil,
               quote.introUnit == nil, quote.introPeriodCount == nil else { return false }
         if let offer, free {
+            // The customer screen can describe one complete trial period.
+            guard offer.periodCount == 1, offer.period.value > 0,
+                  periodUnit(offer.period.unit) != "unknown" else { return false }
             return quote.trialUnit == periodUnit(offer.period.unit)
                 && quote.trialValue == offer.period.value && quote.trialPeriodCount == offer.periodCount
         }

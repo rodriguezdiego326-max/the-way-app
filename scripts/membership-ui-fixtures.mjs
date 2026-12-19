@@ -1,6 +1,11 @@
 // Shared fixtures for the DOM and browser layout tests only.
 import {transform} from 'esbuild';
 import {readFileSync} from 'node:fs';
+// Keep the customer trial rules real while replacing the device catalog.
+const statusSource=readFileSync('src/lib/appleSubscriptions.ts','utf8')
+ .match(/export function appleTrialStatus\([\s\S]*?\n\}/)?.[0];
+if(!statusSource)throw Error('trial status helper missing');
+const trialStatus=(await transform(statusSource,{loader:'ts'})).code;
 export const fixtures={
  '@/lib/privacyConfig':(await transform(readFileSync('src/lib/privacyConfig.ts','utf8'),{loader:'ts'})).code,
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
@@ -11,7 +16,7 @@ export const fixtures={
   if(f.quoteWait)await f.quoteWait;
   if(f.quoteError)throw Error(f.quoteError);
   return 'quote-owner';
- };export function appleDiagnostic(){return ''};export function appleTrialStatus(p){return {trialAvailable:p.eligibleForIntro}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:p==='family'&&!!globalThis.__membership.trial,trialPeriodCount:globalThis.__membership.periods,...(p==="family"?globalThis.__membership.paid:{})})));}`,
+ };export function appleDiagnostic(){return ''};${trialStatus};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:p==='family'&&!!globalThis.__membership.trial,...(p==='family'&&globalThis.__membership.trial?{introOfferPresent:true,introOfferIsFreeTrial:true,trialUnit:'week',trialValue:1,trialPeriodCount:globalThis.__membership.periods}:{}),...(p==="family"?globalThis.__membership.paid:{})})));}`,
  '@/lib/customerAppleSubscriptions':`export function onCustomerBillingRefresh(cb){const f=globalThis.__membership;f.update=cb;return ()=>{delete f.update}}
   export async function loadCustomerBillingStatus(){
    const f=globalThis.__membership;
