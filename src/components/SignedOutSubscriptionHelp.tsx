@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Browser } from '@capacitor/browser';
 import { ExternalLink } from 'lucide-react';
 
@@ -13,15 +13,28 @@ export default function SignedOutSubscriptionHelp({ es }: { es: boolean }) {
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState<keyof typeof pages | null>(null);
 
+  const busy = useRef(false);
+
   async function open(page: keyof typeof pages) {
-    if (opening) return;
+    if (busy.current) return;
+    busy.current = true;
     setOpening(true);
     setFailed(null);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Browser.open({ url: pages[page] });
+      // A stalled plugin must not leave every help option disabled.
+      // A late completion cannot dismiss a newer failure or open a retry.
+      await Promise.race([
+        Browser.open({ url: pages[page] }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('open_timeout')), 12000);
+        }),
+      ]);
     } catch {
       setFailed(page);
     } finally {
+      clearTimeout(timer);
+      busy.current = false;
       setOpening(false);
     }
   }
@@ -48,9 +61,12 @@ export default function SignedOutSubscriptionHelp({ es }: { es: boolean }) {
         <p className="mt-2">{es
           ? 'Si conservas tu cuenta original de SOLAPATH, inicia sesión en ella. En Membresía, usa Verificar recibos y luego Restaurar compras si hace falta y está disponible. Si eliminaste la cuenta, usar el mismo correo en otra cuenta no transfiere la compra. Evita volver a comprar el plan.'
           : 'Sign in to your original SOLAPATH account if you still have it. In Membership, try Check receipts first, then Restore purchases if needed and available. If you deleted it, opening a new account with the same email won’t transfer your purchase. Avoid buying the plan again.'}</p>
+        <p className="mt-2">{es
+          ? 'Si se pausó el acceso familiar, comprueba la elegibilidad de ambos adultos. Después de retirar una aprobación, hay que aceptar una nueva invitación. Nunca compartas contraseñas ni códigos de verificación.'
+          : 'If Family access paused, check both adults’ eligibility. After either adult withdraws approval, sharing requires a new invitation and acceptance. Never share passwords or verification codes.'}</p>
         {link('support', 'SOLAPATH support', 'Soporte de SOLAPATH')}
         {failed && <p role="alert" className="break-words text-xs text-ivory-300">
-          {es ? 'No se pudo abrir el enlace. Prueba en Safari.' : 'The link couldn’t open. Try it in Safari.'}
+          {es ? 'Si el enlace no se abrió, copia esta dirección en Safari.' : 'If the link didn’t open, copy this address into Safari.'}
           {' '}<span className="select-text">{pages[failed]}</span>
         </p>}
       </div>

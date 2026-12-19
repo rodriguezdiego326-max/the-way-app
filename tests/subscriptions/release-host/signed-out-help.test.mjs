@@ -39,7 +39,7 @@ const button=label=>[...host.querySelectorAll('button')].find(el=>el.textContent
 for(const [platform,mode,lang,visible] of [
  ['ios','production','en',true],['ios','production','es',true],['web','production','en',false],
  ['android','production','es',false],['ios','staging-recovery','en',false],['ios','owner-apple-diagnostics','en',false]
-])test('signed-out billing help '+[platform,mode,lang].join(' '),async()=>{
+])test('signed-out billing help '+[platform,mode,lang].join(' '),async t=>{
  const es=lang==='es',calls=[];
  Object.assign(fixture,{lang,platform,auth:0,open:async args=>{calls.push(args);if(fixture.fail)throw Error('offline detail')}});
  const Welcome=await compile(mode);
@@ -78,6 +78,27 @@ for(const [platform,mode,lang,visible] of [
     assert.equal(host.querySelector('button[type=submit]').disabled,false);
    }
   }
+  assert.match(details.textContent,es?/nueva invitación/:/new invitation and acceptance/);
+  assert.match(details.textContent,es?/contraseñas ni códigos/:/passwords or verification codes/);
+  t.mock.timers.enable({apis:['setTimeout']});
+  const late=Promise.withResolvers();
+  fixture.open=args=>{calls.push(args);return late.promise};
+  await act(async()=>{links[0].click();links[0].click()});
+  assert.equal(calls.length,1);
+  assert.ok([...links].every(b=>b.disabled));
+  await act(async()=>t.mock.timers.tick(12000));
+  assert.ok([...links].every(b=>!b.disabled));
+  const message=()=>details.querySelector('[role=alert]').textContent;
+  assert.ok(message().includes(urls[0]));
+  assert.match(message(),/Safari/);
+  fixture.open=async args=>{calls.push(args);throw Error('private failure')};
+  await act(async()=>links[1].click());
+  await act(async()=>late.resolve());
+  assert.ok(message().includes(urls[1]));
+  assert.ok(!message().includes(urls[0]));
+  assert.deepEqual(calls,[{url:urls[0]},{url:urls[1]}]);
+  assert.deepEqual(inputs.map(input=>input.value),values);
+  assert.ok(!details.textContent.includes('private failure'));
   assert.equal(fixture.auth,0);
  }finally{await act(async()=>root.unmount())}
 });

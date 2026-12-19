@@ -14,7 +14,7 @@ for(const es of [false,true]){
  const lang=es?'es':'en';
  for(const [page,urls,terms] of [
   ['terms',[manage],es?['primer cobro','todo el año','24 horas','automáticamente']:['first charge','full year','24 hours','automatically']],
-  ['privacy',[site+'delete-data'],es?['límite diario','elegibilidad','conservamos','cuenta original']:['daily limit','eligibility','we keep','original account ID']],
+  ['privacy',[site+'delete-data'],es?['nueva invitación','fecha de vencimiento','sin darte acceso','límite diario','elegibilidad','conservamos','cuenta original']:['new invitation','end date','without giving you access','daily limit','eligibility','we keep','original account ID']],
   ['deletion',[manage,site+'privacy',site+'support'],es?['no cancela','sin esperar','mismo correo']:['does not cancel','without waiting','same email']]
  ]){
   test(lang+' '+page+' has the expected customer guidance and destinations',()=>{
