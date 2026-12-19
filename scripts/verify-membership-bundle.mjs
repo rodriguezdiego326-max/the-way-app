@@ -42,6 +42,9 @@ export function verifyBundle(js,scope){
   'quote_unavailable','memory_page_unavailable','apple-subscription-production',
   'Check History before sending again','Revisa el historial antes de volver',
   'Copy it before leaving this chat','Cópiala antes de salir del chat',
+  'https://solapath.app/support','Get help with a purchase','Ayuda con una compra',
+  'original account ID','identificador de la cuenta original','same email','mismo correo',
+  'ask_settings_changed','ask_settings_unavailable','Memory setting and remaining requests','las consultas disponibles',
   'start_ask_chat_v1','message_unconfirmed','change_unconfirmed','memory-retrieval','solapath_pending_exit_v1','closed_account_v1']){
   assert.ok(js.includes(marker),'missing bundle text or route: '+marker);
  }

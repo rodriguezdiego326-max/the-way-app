@@ -47,7 +47,7 @@ export async function fetchIntelligenceResponse(
     response_language: responseLanguage,
     profile: profile && memoryOn
       ? {
-          display_name: profile.display_name,
+          display_name: null,
           life_stage: profile.life_stage,
           season: profile.season,
           current_study: profile.current_study,

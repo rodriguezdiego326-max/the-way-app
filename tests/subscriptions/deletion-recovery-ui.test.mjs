@@ -162,6 +162,22 @@ test('an Auth-step failure in Privacy can be retried after relaunch without recr
     assert.equal(reloads,1);
   });
 });
+for(const es of [false,true])test((es?'Spanish':'English')+' discloses retained purchases before confirmation even when Apple cannot open',()=>mount(async()=>{
+  await openSetup(es);
+  const copy=host.textContent;
+  assert.match(copy,es?/identificador de la cuenta original/:/original account ID/);
+  assert.match(copy,es?/mismo correo/:/same email/);
+  assert.match(copy,es?/sin cancelar la suscripción/:/without cancelling/);
+  assert.equal(host.querySelector('#account-deletion-confirmation'),null);
+  await click(es?'Administrar suscripciones de Apple':'Manage Apple subscriptions');
+  assert.match(host.querySelector('[role=alert]').textContent,es?/Puedes continuar/:/still continue/);
+  await click(es?'Ayuda con una compra':'Get help with a purchase');
+  assert.ok(host.textContent.includes('solapath.app/support'));
+  await click(es?'Entiendo, continuar':'I Understand, Continue');
+  assert.equal(host.querySelector('#account-deletion-confirmation').value,'');
+  assert.equal(state.calls.length,0);
+  assert.equal(state.signouts.length,0);
+}));
 test('Spanish recovery keeps the Apple disclosure, requires ELIMINAR, and clears confirmation when cancelled',()=>mount(async()=>{
   await openSetup(true);
   assert.match(host.textContent,/no cancela una suscripción de Apple/);

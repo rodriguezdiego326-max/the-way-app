@@ -2517,7 +2517,7 @@ function createOpenAIProvider(config: ProviderConfig): AIProvider {
             rag_retrieved_source_ids: ragRetrieval?.retrieved_source_ids || [],
             rag_rejected_source_ids: ragRetrieval?.rejected_source_ids || [],
             personal_context_used: [],
-            personal_context_items: (request.memory_evidence || []).filter((e) => Array.isArray(parsed.used_memory_ids) && parsed.used_memory_ids.includes(e.source_id)).map((e) => ({
+            personal_context_items: (request.memory_evidence || []).filter((_, index) => Array.isArray(parsed.used_memory_ids) && parsed.used_memory_ids.includes(promptReference(index))).map((e) => ({
               source_type: e.source_type,
               scripture_reference: e.scripture_reference,
               topic: e.topic,
@@ -2586,11 +2586,16 @@ function getProvider(): AIProvider {
 // CONTEXT BUILDER
 // ============================================================
 
+// Provider attribution needs a way to point at an item in this one prompt.
+// Keep stable personal record IDs inside SOLAPATH. Library citations are separate.
+function promptReference(index: number): string {
+  return "context-" + (index + 1);
+}
+
 function buildUserContext(request: IntelligenceRequest): string {
   const parts: string[] = [];
   if (request.profile) {
     const p = request.profile;
-    if (p.display_name) parts.push(`Name: ${p.display_name}`);
     if (p.life_stage) parts.push(`Life stage: ${p.life_stage}`);
     if (p.season) parts.push(`Current season: ${p.season}`);
     if (p.current_study) parts.push(`Current Bible study: ${p.current_study}`);
@@ -2605,8 +2610,8 @@ function buildUserContext(request: IntelligenceRequest): string {
   const memoryEvidence = (request.memory_evidence || []) as Array<{ source_type: string; source_id: string; created_at: string; scripture_reference?: string; topic?: string; factual_summary: string; relevance_reason: string }>;
   if (memoryEvidence.length > 0) {
     parts.push("\nVerified personal context (real user-owned records — you may reference these naturally):");
-    for (const e of memoryEvidence) {
-      parts.push(`- [source_id=${e.source_id}] [${e.source_type}] ${e.scripture_reference || e.topic || 'N/A'}: ${e.factual_summary} (${e.created_at.split('T')[0]})`);
+    for (const [index, e] of memoryEvidence.entries()) {
+      parts.push(`- [source_id=${promptReference(index)}] [${e.source_type}] ${e.scripture_reference || e.topic || 'N/A'}: ${e.factual_summary} (${e.created_at.split('T')[0]})`);
     }
     parts.push("IMPORTANT: You may ONLY say 'Remember when you studied...' or 'You recently read...' or 'You wrote...' or 'You prayed...' or 'We talked about...' if the exact record is listed above. Use factual, qualified language. Do NOT infer spiritual conclusions from these records. Do NOT fabricate any study, prayer, or experience not listed.");
   } else {

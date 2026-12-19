@@ -20,7 +20,7 @@ const qualified=(await bundleHandler(false,[{name:'test-source-rights',setup(ctx
  });
 }}])).outputFiles[0].text;
 const content='SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED',billing='SOLAPATH_PRODUCTION_BILLING_ENABLED';
-async function ask({memory,extra={},flag=content,rights=[approved],sources=[source],chunks=[chunk],question='What is faith?',language='English',real=false}={}){
+async function ask({memory,used=[],extra={},flag=content,rights=[approved],sources=[source],chunks=[chunk],question='What is faith?',language='English',real=false}={}){
  const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
   [flag]:'true',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',AI_RETRY_COUNT:'0'};
  const requests=[],external=[],output=[];
@@ -29,7 +29,7 @@ async function ask({memory,extra={},flag=content,rights=[approved],sources=[sour
   const url=new URL(target);
   if(target==='https://api.openai.com/v1/chat/completions'){
    prompt=options.body;
-   return Response.json({choices:[{message:{content:'{"answer_summary":"Fixture response."}'}}]});
+   return Response.json({choices:[{message:{content:JSON.stringify({answer_summary:"Fixture response.",used_memory_ids:used})}}]});
   }
   if(url.origin!==env.SUPABASE_URL){external.push(target);throw Error('external call')}
   switch(url.pathname){
@@ -124,13 +124,14 @@ test('Spanish questions about Calvin cannot credit an unrelated work',async()=>{
 });
 
 test('only server-confirmed Memory opt-in permits cached profile, memories and both evidence channels',async()=>{
- const extra={memory_enabled:true,profile:{display_name:'privateName'},
+ const extra={memory_enabled:true,profile:{display_name:'privateName',current_study:'privateLesson'},
   relevant_memories:[{category:'study',content:'faith? privateContent'}],
   memory_evidence:[{source_id:'one',source_type:'study',created_at:'2026-01-01',factual_summary:'privateTopic'}],
   study_memory_evidence:[{id:'two',source_type:'study',created_at:'2026-01-02',summary:'privateStudy'}]};
  for(const memory of [true,false,'true',1,undefined,null]){
   const {prompt,body,output}=await ask({real:true,memory,extra});
-  for(const marker of ['privateName','privateContent','privateTopic','privateStudy']){
+  assert.ok(!prompt.includes('privateName'));
+  for(const marker of ['privateLesson','privateContent','privateTopic','privateStudy']){
    assert.equal(prompt.includes(marker),memory===true,marker);
    assert.ok(!JSON.stringify(output).includes(marker));
    if(memory!==true)assert.ok(!JSON.stringify(body).includes(marker));
@@ -149,5 +150,20 @@ test('a stale full thread reaches neither provider nor logs when Memory is off a
    assert.ok(!JSON.stringify([body,output]).includes(marker));
   }
   assert.ok(prompt.includes('What is faith?'));
+ }
+});
+
+test('Ask attributes evidence by position without sending names or stable personal record IDs',async()=>{
+ const id=crypto.randomUUID();
+ const extra={profile:{display_name:'fixture-name'},memory_evidence:[
+  {source_type:'prayer',source_id:id,factual_summary:'First item',created_at:'2026-12-01'},
+  {source_type:'study',source_id:id,factual_summary:'Second item',created_at:'2026-12-02'}],
+  study_memory_evidence:[{source_type:'study',id:'internal-study-key',summary:'Third item',created_at:'2026-12-03'}]};
+ for(const [used,expected] of [[['context-2','context-2','context-99'],['Second item']],
+   [[id,'internal-study-key',1],[]],[['context-1','context-3'],['First item','Third item']]]){
+  const {prompt,body,output}=await ask({real:true,memory:true,used,extra});
+  for(const marker of [id,'internal-study-key','fixture-name'])assert.ok(!JSON.stringify([prompt,body,output]).includes(marker));
+  for(const n of [1,2,3])assert.ok(prompt.includes('[source_id=context-'+n+']'));
+  assert.deepEqual(body.personal_context_items.map(e=>e.factual_summary),expected);
  }
 });

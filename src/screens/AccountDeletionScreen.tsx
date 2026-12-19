@@ -18,6 +18,12 @@ export default function AccountDeletionScreen({ userId, accountEmail, language, 
   const es = language === 'es';
   const text = (en: string, spanish: string) => es ? spanish : en;
   const confirmWord = es ? 'ELIMINAR' : 'DELETE';
+  const [supportLinkError, setSupportLinkError] = useState(false);
+  const openSupport = async () => {
+    setSupportLinkError(false);
+    try { await Browser.open({ url: 'https://solapath.app/support' }); }
+    catch { setSupportLinkError(true); }
+  };
   const [subscriptionLinkError, setSubscriptionLinkError] = useState(false);
   const openSubscriptions = async () => {
     setSubscriptionLinkError(false);
@@ -97,7 +103,7 @@ export default function AccountDeletionScreen({ userId, accountEmail, language, 
                 <AlertCircle size={18} className="text-error" />
                 <p className="text-error text-sm font-medium">{text("This is permanent.", "Esta acción es permanente.")}</p>
               </div>
-              <p className="text-ivory-400 text-xs leading-relaxed mb-4">{text("Deleting your account permanently removes your personal data from our servers. This includes the following items.", "Al eliminar tu cuenta, se borrarán de forma permanente tus datos personales de nuestros servidores. Esto incluye lo siguiente.")}</p>
+              <p className="text-ivory-400 text-xs leading-relaxed mb-4">{text("Deleting your account removes the following personal records from the active service.", "Al eliminar tu cuenta, se borran los siguientes datos personales del servicio activo.")}</p>
               <ul className="space-y-1 mb-4">
                 {(es ? ['Tu perfil y configuración', 'Todos los recuerdos', 'Todas las oraciones y actualizaciones', 'Todas las conversaciones de Pregunta a SOLAPATH', 'Tus datos personales de Familia. Si queda otro adulto en el hogar, se conservan los registros compartidos.', 'Todos tus registros de ALCANCE', 'Todas tus notas de sermones', 'Todos tus registros de Legado, cartas, etapas, hitos y testimonio', 'Membresías de círculos y contenido compartido que creaste'] : ['Your profile and settings', 'All memories', 'All prayers and updates', 'All Ask SOLAPATH conversations', 'Your personal Family data. Shared household records remain if another adult stays in the household.', 'All REACH records', 'All sermon notes', 'All Legacy records, letters, seasons, milestones, and testimony', 'Circle memberships and shared content you created']).map(item => (
                   <li key={item} className="text-ivory-500 text-xs flex items-start gap-2"><span className="text-error mt-0.5">•</span> {item}</li>
@@ -108,11 +114,17 @@ export default function AccountDeletionScreen({ userId, accountEmail, language, 
                 'Tus grabaciones, transcripciones guardadas, notas de análisis y grabaciones interrumpidas identificadas en este dispositivo se eliminarán antes de borrar la cuenta del servidor. Si la limpieza se interrumpe, vuelve a confirmar con la misma cuenta. No incluye otros dispositivos, copias externas ni archivos cuya propiedad no pueda verificarse.'
               )}</p>
               <div className="premium-card p-3 mb-4 bg-ink-800/30">
-                <p className="text-ivory-500 text-xs leading-relaxed">{text("A minimal deletion audit record is retained. If you have made purchases, limited billing records may also need to be retained for applicable legal, fraud prevention or dispute purposes. See our privacy policy.", "Se conserva un registro mínimo de auditoría de la eliminación. Si has realizado compras, también puede ser necesario conservar registros limitados de facturación por motivos legales, de prevención de fraude o de resolución de disputas. Consulta nuestra política de privacidad.")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("We keep a record of the deletion. If you purchased a subscription, we keep Apple transaction references, plan history and the original account ID to prevent someone else from claiming your purchase.", "Conservamos un registro de la eliminación. Si compraste una suscripción, guardamos las referencias de las transacciones de Apple, el historial del plan y el identificador de la cuenta original para evitar que otra persona reclame tu compra.")}</p>
               </div>
               <div className="premium-card p-3 mb-4 space-y-2">
                 <p className="text-ivory-200 text-sm font-medium">{text('Apple subscriptions', 'Suscripciones de Apple')}</p>
                 <p className="text-ivory-400 text-xs leading-relaxed">{text('Deleting your SOLAPATH account does not cancel an Apple subscription. Cancel through Apple to avoid future renewal charges. You can continue deleting your account without cancelling or waiting for expiration.', 'Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple. Cancélala con Apple para evitar futuros cobros de renovación. Puedes continuar con la eliminación de tu cuenta sin cancelar la suscripción ni esperar a que venza.')}</p>
+                <p className="text-ivory-400 text-xs leading-relaxed">{text(
+                  'A new SOLAPATH account, even with the same email, won’t automatically recover this purchase. If you need help with an active plan, contact support before deleting.',
+                  'Una cuenta nueva de SOLAPATH, incluso con el mismo correo, no recuperará automáticamente esta compra. Si necesitas ayuda con un plan activo, comunícate con soporte antes de eliminar tu cuenta.'
+                )}</p>
+                <button type="button" onClick={() => void openSupport()} className="btn-secondary w-full">{text('Get help with a purchase', 'Ayuda con una compra')}</button>
+                {supportLinkError && <p role="alert" className="text-error text-xs">{text('Visit solapath.app/support for help. You can still continue.', 'Visita solapath.app/support para obtener ayuda. Puedes continuar.')}</p>}
                 <button type="button" onClick={() => void openSubscriptions()} className="btn-secondary w-full">{text('Manage Apple subscriptions', 'Administrar suscripciones de Apple')}</button>
                 {subscriptionLinkError && <p role="alert" className="text-error text-xs">{text('Could not open Apple subscriptions. You can still continue.', 'No se pudieron abrir las suscripciones de Apple. Puedes continuar.')}</p>}
               </div>

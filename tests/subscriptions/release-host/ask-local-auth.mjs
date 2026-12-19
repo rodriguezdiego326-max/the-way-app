@@ -344,10 +344,37 @@ assert.equal((await readMember()).memory_enabled,false);
 await privateChat();
 console.log('PASS ended second login denied chat reads, creation, deletion and Memory changes while first login remains active');
 await checkBalance(b,member,'free',7,4);
+// Keep the accepted seat intact while the purchaser's paid state changes.
+// These are synthetic normalized observations, never live Apple transactions.
+const renewFamily=tx=>assert.equal(rpc(`public.billing_bind_purchase('9501','${owner.id}','${tx}',now(),now(),
+ 'com.rfgforge.solapath.family.monthly',now()+interval '1 day')`),'stored');
+assert.equal(rpc(`billing_candidate.record_observation('9501','${owner.id}','9601',now(),now(),
+ 'com.rfgforge.solapath.family.monthly',2,now(),false,'Production')`),'stored');
+await checkBalance(o,owner,'free',2,2);
+await checkBalance(b,member,'free',2,0);
+await ask(b,403,'estudio profundo',true,'Spanish');
+await ask(o,403,'Deep study',true);
+await createContent(b,false);
+await createContent(o,false);
+await visibleContent(b,2);
+await visibleContent(o,2);
+await privateChat();
+renewFamily('9602');
+await checkBalance(o,owner,'family',11,11);
+await checkBalance(b,member,'free',7,4);
+assert.equal((await own()).seats[0].invitation_id,seat);
+assert.equal((await own()).seats[0].state,'accepted');
+await privateChat();
+console.log('PASS Family lapse removes paid access for both accounts and preserves prior content, then renewal restores only the accepted seat');
 assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_revoke',invitationId:seat},owner.id),true);
 await checkBalance(b,member,'free',2,0);
 await ask(b,403,'estudio profundo',true,'Spanish');
+renewFamily('9603');
+await checkBalance(o,owner,'family',11,11);
+await checkBalance(b,member,'free',2,0);
+await createContent(b,false);
 await privateChat();
+console.log('PASS a later purchaser renewal cannot reactivate a removed adult');
 console.log('PASS private Ask history retained across Family removal, hidden from purchaser before and after');
 assert.equal(await invite(),true);
 const nextSeat=(await shared()).seats[0].invitation_id;

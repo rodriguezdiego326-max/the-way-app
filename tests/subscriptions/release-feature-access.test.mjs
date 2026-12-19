@@ -229,7 +229,7 @@ for(const memory_enabled of [true,false,null,'true']){
   const history=[{role:'user',body:'never-send'},{role:'assistant',body:'never-send'.repeat(201)},
    {role:'user',body:'most recent',extra:'never-send'}];
   const prior={topic:'never-send',scripture_references:[{canonical_book:'John',chapter:1,verse_start:5,verse_end:5,role:'primary',detail:'never-send'}]};
-  const answer=await app.fetchIntelligenceResponse('Which verse did you mention?',{id:uid},'simple',history,undefined,'English',prior);
+  const answer=await app.fetchIntelligenceResponse('Which verse did you mention?',{id:uid,display_name:'never-send'},'simple',history,undefined,'English',prior);
   assert.equal(answer.answer_summary,'Synthetic answer');
  });
 }
