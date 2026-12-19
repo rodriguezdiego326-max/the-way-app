@@ -1,9 +1,9 @@
 // Fixed Staging fixtures only. No independently exposed customer endpoint.
 // The signed-in request goes through the candidate handler with a guarded
-// adapter for the installed tables. The missing audit insert is not emulated.
+// adapter. The missing tables and audit are transaction-local models.
 import postgres from 'npm:postgres@3.4.7';
 import {handle} from './close-handler.ts';
-import {subset} from './closure-subset.ts';
+import {block} from './closure-block.ts';
 const expect=(ok:unknown)=>{if(!ok)throw Error('closure check')};
 export async function closeFixture({a,b,previousToken,second,secondId,admin,marker,read,dispose,checks,progress}:any){
  expect(Deno.env.get('SUPABASE_URL')==='https://axlfbhiedcrefyffmfvs.supabase.co');
@@ -17,7 +17,7 @@ export async function closeFixture({a,b,previousToken,second,secondId,admin,mark
  const sql=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:1,connect_timeout:8,idle_timeout:4,onnotice:()=>{}});
  const token=(await second.auth.getSession()).data.session.access_token;
  let mode='deny',attempts=0,removed=false;
- const interrupted=new Error('forced rollback');
+ let auditFailed=false;
  const scope={
   auth:{
    getUser:async(value:string)=>{
@@ -56,9 +56,9 @@ export async function closeFixture({a,b,previousToken,second,secondId,admin,mark
          and created_at>now()-interval '5 minutes') as ok`;
      expect(guard?.ok===true);
      await tx`select set_config('solapath.fixture_id',${a.id},true)`;
-     // The only SQL text comes from the digest-checked rehearsal. Its user
-     // parameter is bound above and verified independently of the JSON body.
-     await tx.unsafe("do $isolated$ declare p_user_id uuid:=current_setting('solapath.fixture_id')::uuid; v_membership public.family_account_memberships%rowtype; v_successor uuid; begin "+subset+" end; $isolated$;");
+     await tx`select set_config('solapath.fixture_peer',${b.id},true),
+       set_config('solapath.fail_audit',${mode==='data'?'yes':'no'},true)`;
+     await tx.unsafe(block);
      const [state]=await tx`select not exists(select from public.profiles where id=${a.id})
       and not exists(select from public.ask_messages where user_id=${a.id})
       and not exists(select from public.ask_conversations where user_id=${a.id})
@@ -66,9 +66,13 @@ export async function closeFixture({a,b,previousToken,second,secondId,admin,mark
       and exists(select from public.memories where user_id=${b.id})
       and exists(select from public.ask_messages where user_id=${b.id}) as ok`;
      expect(state.ok===true);
-     if(mode==='data')throw interrupted;
+     expect(mode!=='data');
     });
-   }catch(e){if(e!==interrupted)throw e;return {error:{code:'fixture_interruption'}}}
+   }catch(e:any){
+    if(mode!=='data'||e.code!=='23514'||e.constraint_name!=='continuity_audit_check')throw e;
+    auditFailed=true;
+    return {error:{code:'fixture_interruption'}};
+   }
    return {error:null};
   }
  };
@@ -91,6 +95,8 @@ export async function closeFixture({a,b,previousToken,second,secondId,admin,mark
   checks.push('ended_login_cannot_start_closure');
   progress('closure_rollback');
   mode='data';await invoke(token,500,'data');
+  expect(auditFailed);
+  checks.push('temporary_audit_refusal_rolled_back_deletion');
   await preserved({c:second,id:a.id,name:a.name});await preserved(b);
   checks.push('failed_cleanup_restored_both_private_downloads');
   progress('closure_retry');
@@ -105,6 +111,7 @@ export async function closeFixture({a,b,previousToken,second,secondId,admin,mark
   progress('closure_finish');
   mode='finish';await invoke(token,200);
   expect(removed&&attempts===3);
+  checks.push('pinned_body_45_installed_14_temporary_peer_rows_and_audit');
   await invoke(token,401);await preserved(b);
   checks.push('retry_closed_only_original_login_and_preserved_peer_data');
  }finally{await sql.end({timeout:2}).catch(()=>{})}

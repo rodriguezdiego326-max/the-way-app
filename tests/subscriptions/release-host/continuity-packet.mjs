@@ -1,4 +1,4 @@
-import {createHash} from 'node:crypto';
+import {compile} from './continuity-deletion.mjs';
 import assert from 'node:assert/strict';
 import {assemble} from '../staging-deletion/build.mjs';
 // Generates a fixed Staging V2 test bundle. No deploy or network side effects.
@@ -37,7 +37,7 @@ export function packet({sha,branch,run,expires}){
 }
 
 // Use the candidate handler with only the Staging fixture client injected.
-// Its data RPC is represented by the supported subset on this export schema.
+// The PostgreSQL block is compiled offline from the pinned migration.
 function closureFiles(){
  const files=assemble()['delete-account'];
  const code=files['index.ts'].replace(/^import \{ createClient \}.*$/m,'')
@@ -46,11 +46,7 @@ function closureFiles(){
   .replace('Deno.serve(handle);','');
  assert.ok(!code.includes('Deno.serve')&&!code.includes('createClient')&&!code.includes('SERVICE_ROLE_KEY'));
  assert.ok(code.includes('!await verifyActive')&&code.includes('deletion-v1')&&code.includes('handle(req: Request, admin:any)'));
- const source=read('staging-household-trial.sql');
- assert.equal(createHash('sha256').update(source).digest('hex'),'bbe6c1b1b0ea0ffd3f3bd643cde77e8a969eab87f4102a64add61e348610914c');
- const subset=source.slice(source.indexOf('DELETE FROM public.legacy_events'),source.indexOf('    if pass=1 then raise exception'));
- assert.ok(subset.startsWith('DELETE FROM public.legacy_events')&&subset.trimEnd().endsWith('DELETE FROM public.profiles WHERE id = p_user_id;'));
  return [{name:'continuity-close.ts',content:read('continuity-close.ts')},
   {name:'close-handler.ts',content:code},{name:'verify-active.ts',content:files['verify-active.ts']},
-  {name:'closure-subset.ts',content:'export const subset='+JSON.stringify(subset)+';'}];
+  {name:'closure-block.ts',content:'export const block='+JSON.stringify(compile())+';'}];
 }
