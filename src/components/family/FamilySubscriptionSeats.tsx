@@ -84,10 +84,16 @@ function SharingPanel({ familyId, accountId, adults, isOwner }: Props) {
         ? 'Ambos adultos deben solicitar y recibir aprobación por separado para compartir una plaza. Esto no cambia los permisos familiares ni la facturación de Apple.'
         : 'Both adults must request and receive approval separately to share a seat. This leaves family permissions and Apple billing unchanged.'}</p>
       <p className="text-sm text-ivory-200">{es ? 'Tu revisión de elegibilidad' : 'Your eligibility review'} · {labels[review.state]}</p>
+      {!confirming && review.state === 'expired' && <div className="space-y-2">
+        <p className="text-sm text-ivory-300">{es
+          ? 'Tu revisión venció. Si ambos vuelven a tener la aprobación, una plaza aceptada puede reactivarse. Si retiras tu aprobación, necesitarás otra invitación para volver a compartir el plan.'
+          : 'Your review expired. An accepted seat can resume when both adults are approved again. If you withdraw, sharing will require a new invitation.'}</p>
+        <button type="button" className="btn-ghost" disabled={busy} onClick={() => setConfirming(true)}>{es ? 'Retirar aprobación vencida' : 'Withdraw expired approval'}</button>
+      </div>}
       {confirming ? <div className="space-y-2">
         <p role="alert">{es
-          ? 'Retirar tu solicitud o aprobación cancela las invitaciones y el acceso compartido vinculados. Tu familia y tu suscripción de Apple se mantienen.'
-          : 'Withdrawing your request or approval ends linked invitations and shared access. You keep your household membership and Apple subscription.'}</p>
+          ? 'Retirar tu solicitud o aprobación cancela las invitaciones y el acceso compartido vinculados. Tu familia y tu suscripción de Apple se mantienen. Para volver a compartir el plan, se necesita otra invitación.'
+          : 'Withdrawing your request or approval ends linked invitations and shared access. You keep your household membership and Apple subscription. Sharing again requires a new invitation.'}</p>
         <button type="button" className="btn-secondary" disabled={busy} onClick={() => void refresh(() => updateFamilyReview(accountId, review.membership_id, 'withdraw'))}>{es ? 'Confirmar retiro' : 'Confirm withdrawal'}</button>
         <button type="button" className="btn-ghost" onClick={() => setConfirming(false)}>{es ? 'Volver' : 'Go back'}</button>
       </div> : review.state === 'pending' || review.state === 'approved'

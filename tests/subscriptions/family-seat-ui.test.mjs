@@ -125,3 +125,27 @@ test('stalled list times out without an invitation or automatic retry',async t=>
  assert.ok(button('Refresh seats'));assert.ok(!button('Invite Lee'));
  assert.equal(calls.filter(c=>c==='status').length,1);
 });
+
+for(const language of ['en','es'])for(const actor of [owner,adult]){
+ test(language+' expired '+(actor===owner?'purchaser':'recipient')+' can renew or deliberately end sharing',async()=>{
+  const es=language==='es';
+  Object.assign(api,{language,account:actor,state:'expired',rows:[{...invitation,state:'accepted'}]});
+  await render(actor);
+  assert.match(host.textContent,es?/puede reactivarse/:/can resume/);
+  const withdraw=es?'Retirar aprobación vencida':'Withdraw expired approval';
+  const request=es?'Solicitar revisión':'Request review';
+  assert.ok(button(request));
+  await click(withdraw);
+  assert.ok(!button(request));
+  assert.match(host.querySelector('[role=alert]').textContent,es?/otra invitación/:/new invitation/);
+  await click(es?'Volver':'Go back');
+  assert.deepEqual(writes,[]);
+  await click(withdraw);
+  api.rows=[];
+  await click(es?'Confirmar retiro':'Confirm withdrawal',2);
+  assert.deepEqual(writes,[['withdraw_family_adult_review',{p_membership:membership_id}]]);
+  assert.ok(!button(withdraw));
+  assert.ok(button(request));
+  assert.match(host.textContent,es?/Retirada/:/Withdrawn/);
+ });
+}

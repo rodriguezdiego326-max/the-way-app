@@ -167,7 +167,7 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **What if deletion is already in progress?** Check the device where you started deleting the account. If the result is unclear, wait two minutes before trying again. The message alone does not confirm deletion. Deleting your SOLAPATH account does not cancel an Apple subscription.
 
-**What if my Family eligibility review expires?** Shared access pauses if either adult’s review expires. Your own active Personal Plus subscription can still provide access. If sharing resumes, requests already used today still count.
+**What if my Family eligibility review expires?** Shared access pauses if either adult’s review expires. Your own active Personal Plus subscription can still provide access. If sharing resumes, requests already used today still count. An accepted seat can resume when both approvals are current. To end that arrangement while your approval is expired, choose **Withdraw expired approval** and **Confirm withdrawal**. Sharing again requires a new invitation and acceptance. This does not cancel an Apple subscription.
 
 **What happens to our Family household if I delete my account as the owner?** If another adult is already a member, that adult can take over the household and keep shared records, including family prayers. If no other adult has joined, deleting your account removes the household and its shared prayers. Another adult won’t inherit your private Ask chats. Shared paid access from your purchase ends. The Apple subscription stays with you. To stop renewal, cancel it through Apple.
 
@@ -203,7 +203,7 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **¿Qué hago si la eliminación ya está en curso?** Revisa el dispositivo donde empezaste a eliminar la cuenta. Si el resultado no está claro, espera dos minutos antes de volver a intentarlo. El aviso por sí solo no confirma la eliminación. Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple.
 
-**¿Qué ocurre si vence la revisión de elegibilidad de Familia?** Se pausa el acceso compartido si vence la revisión de cualquiera de los dos adultos. Tu propia suscripción activa a Personal Plus puede seguir dándote acceso. Si se reanuda el acceso compartido, las consultas que usaste hoy siguen contando.
+**¿Qué ocurre si vence la revisión de elegibilidad de Familia?** Se pausa el acceso compartido si vence la revisión de cualquiera de los dos adultos. Tu propia suscripción activa a Personal Plus puede seguir dándote acceso. Si se reanuda el acceso compartido, las consultas que usaste hoy siguen contando. Una plaza aceptada puede reactivarse cuando ambas aprobaciones estén vigentes. Para terminar el acuerdo mientras tu aprobación esté vencida, elige **Retirar aprobación vencida** y **Confirmar retiro**. Para volver a compartir el plan, se necesita otra invitación y hay que aceptarla. Esto no cancela una suscripción de Apple.
 
 **¿Qué pasa con nuestro hogar si elimino mi cuenta como titular?** Si otro adulto ya forma parte del hogar, puede hacerse cargo de él y conservar los datos compartidos, incluidas las oraciones familiares. Si no se ha unido otro adulto, al eliminar tu cuenta también se eliminan el hogar y sus oraciones compartidas. Ningún otro adulto heredará tus chats privados de Ask. El acceso de pago que compartías con ese adulto termina. La suscripción de Apple sigue a tu nombre. Para detener la renovación, cancélala con Apple.
 

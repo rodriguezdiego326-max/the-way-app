@@ -15,6 +15,7 @@ import {createClient} from '@supabase/supabase-js';
 import {installReleaseFixture} from './release-fixture.mjs';
 import {installAskFixture} from './ask-session-checks.mjs';
 import {prepareLogs} from './ask-log-fixture.mjs';
+import {legacy,change} from './ask-rate-legacy.mjs';
 import {rateDDL} from './staging-ask-rate.mjs';
 
 const origin='http://127.0.0.1:54321';
@@ -33,7 +34,8 @@ await installReleaseFixture(s=>statements.push(s),{localSupabase:true});
 await installAskFixture(s=>statements.push(s));
 statements.push(readFileSync(new URL('./ask-allowance.sql',import.meta.url),'utf8'));
 prepareLogs(s=>statements.push(s));
-sql(['begin;',...statements,rateDDL,chatFixture,citationFixture,
+const migrated=process.env.SOLAPATH_COUNTER_TRANSITION==='1';
+sql(['begin;',...statements,migrated ? legacy+change : rateDDL,chatFixture,citationFixture,
  readFileSync(new URL('owner-read-candidate.sql',import.meta.url),'utf8'),`
  create table public.memories(id uuid primary key,user_id uuid not null references public.profiles,
   active boolean,category text,content text,created_at timestamptz);
@@ -194,6 +196,26 @@ assert.equal((await health.json()).provider_check,'not_run');
 await ask(a,503,'verify your access');
 assert.equal(used(member.id),0);
 sql('update billing_candidate.purchase_binding_config set enabled=true');
+if(migrated){
+ // Exercise a paused UPDATE and INSERT over the real local REST boundary.
+ // The short-term token bucket is independent of the daily allowance.
+ sql(`insert into public.rate_limit_buckets(identifier,tokens) values('${member.id}',7.123456);
+ revoke insert(identifier,endpoint,tokens,last_refill_at),update(tokens,last_refill_at)
+ on public.rate_limit_buckets from service_role;`);
+ const counters=()=>sql('select id,identifier,tokens::text,last_refill_at from public.rate_limit_buckets order by id');
+ const before=counters();
+ assert.ok(before.includes('7.123456'));
+ const logs=sql('select count(*) from public.ai_usage_log');
+ await Promise.all([ask(a,503,'verify your access'),ask(o,503,'verificar tu acceso',false,'Spanish')]);
+ assert.equal(counters(),before);
+ assert.equal(used(member.id),0);
+ assert.equal(used(owner.id),0);
+ assert.equal(sql('select count(*) from public.ai_usage_log'),logs);
+ sql(`grant insert(identifier,endpoint,tokens,last_refill_at),update(tokens,last_refill_at)
+ on public.rate_limit_buckets to service_role;`);
+ assert.equal(counters(),before);
+ console.log('PASS paused insert and update through PostgREST denied in both languages, precise counters and daily allowance unchanged');
+}
 await ask(a,200);
 ok(await b.c.auth.refreshSession(),'refresh');
 await ask(b,200);
@@ -683,6 +705,11 @@ await ask(b,429,'daily limit',true);
 await checkBalance(o,owner,'family',11,11);
 await privateChat();
 console.log('PASS re-invited Family adult, cross-login consent denial, one shared last use and untouched purchaser allowance');
+// Distinguish a temporary lapse from deliberately ending the arrangement.
+sql(`update billing_candidate.family_adult_eligibility set verified_at=now()-interval '2 days',
+ expires_at=now()-interval '1 day' where membership_id='${m2}'`);
+assert.equal((await shared()).review.state,'expired');
+assert.equal((await own()).seats[0].invitation_id,nextSeat);
 assert.equal(await adult.updateFamilyReview(member.id,m2,'withdraw'),true);
 await checkBalance(paired,member,'free',2,0);
 await ask(paired,403,'estudio profundo',true,'Spanish');
@@ -696,6 +723,32 @@ assert.equal(await adult.updateFamilyReview(member.id,m2,'request'),false);
 assert.equal(await invite(),false);
 await checkBalance(b,member,'free',2,0);
 await ask(b,403,'estudio profundo',true,'Spanish');
+// Advance the synthetic request timestamp beyond the cooldown. A new
+// independent review must not restore consent for the withdrawn seat.
+sql(`update billing_candidate.adult_review_requests set requested_at=now()-interval '25 hours'
+ where membership_id='${m2}';
+ insert into private.app_admins(profile_id,role) values ('${reviewer.id}','APP_OWNER')`);
+assert.equal(await adult.updateFamilyReview(member.id,m2,'request'),true);
+assert.equal((await shared()).review.state,'pending');
+assert.equal(ok(await approve(m2,false),'missing renewed check'),false);
+assert.equal(ok(await approve(m2,true),'independent reapproval'),true);
+sql(`delete from private.app_admins where profile_id='${reviewer.id}'`);
+assert.equal((await shared()).review.state,'approved');
+assert.equal((await shared()).seats.length,0);
+assert.equal(await adult.manageCustomerFamilySeat({action:'family_accept',invitationId:nextSeat},member.id),false);
+await checkBalance(b,member,'free',2,0);
+await privateChat();
+assert.equal(await invite(),true);
+const replacement=(await shared()).seats[0].invitation_id;
+assert.match(replacement,uuid);
+assert.notEqual(replacement,nextSeat);
+await checkBalance(b,member,'free',2,0);
+assert.equal(await adult.manageCustomerFamilySeat({action:'family_accept',invitationId:replacement},member.id),true);
+await checkBalance(b,member,'free',7,0);
+assert.equal(await retire(replacement),true);
+await checkBalance(b,member,'free',2,0);
+await privateChat();
+console.log('PASS withdrawal while expired, independent reapproval, old seat refused, fresh invitation and acceptance without a usage reset');
 console.log('PASS actual seat client and Edge, consent withdrawal, cooldown and immediate loss of shared Deep study');
 assert.equal(used(member.id),7);
 assert.equal(used(owner.id),0);
@@ -843,4 +896,9 @@ sql('update billing_candidate.purchase_binding_config set enabled=false');
 console.log('PASS temporary service shutdown and restart preserve paid balance, private chat and household rows with checkout paused');
 assert.equal(used(owner.id),1);
 console.log('PASS optional record privacy and shutdown with active sessions');
+if(migrated){
+ assert.equal(sql("select count(*) from public.rate_limit_buckets where identifier='anonymous' and tokens=3.25 and profile_id is null"),'1');
+ assert.equal(sql("select count(*) from public.rate_limit_buckets where identifier<>'anonymous' and profile_id is null"),'0');
+ console.log('PASS migrated counters stayed linked through Family changes, sentinel preserved');
+}
 console.log('Real client calls:',requests,'accepted:',accepted,'plus one revoked session check');
