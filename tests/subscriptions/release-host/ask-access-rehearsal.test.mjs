@@ -172,7 +172,7 @@ import {build} from 'esbuild';
 import {runInNewContext} from 'node:vm';
 const code=(await build({entryPoints:['src/lib/libraryEngine.ts'],bundle:true,write:false,
  platform:'neutral',format:'iife',globalName:'preview',plugins:[{name:'catalog',setup(b){
- b.onResolve({filter:/^\.\/supabase$/},()=>({path:'catalog',namespace:'local'}));
+ b.onResolve({filter:/^(?:\.|@\/lib)\/supabase$/},()=>({path:'catalog',namespace:'local'}));
  b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=catalog'}));
 }}]})).outputFiles[0].text;
 const scripture={id:'a',title:'Unrelated title',source_type:'scripture',authority_level:1,verified:true,content_status:'verified'};

@@ -276,6 +276,24 @@ for(const es of [false,true]){
   }
   assert.deepEqual(fixture.purchases,[]);
  }));
+ test(language+' lost Family access refreshes the current plan without reopening checkout',()=>screen(async()=>{
+  const day=new Date().toISOString().slice(0,10);
+  fixture.billing={enabled:true,checkoutEnabled:true,plan:'free',askAllowance:{day,viaFamily:true,remaining:2,limit:17}};
+  await click(button(refresh));
+  const shared=es?'Un plan Familia compartido':'A shared Family plan';
+  assert.ok(host.textContent.includes(shared));
+  fixture.accessChange={enabled:true,checkoutEnabled:true,plan:'free',askAllowance:{day,remaining:0,limit:1}};
+  await click(buyButtons()[1]);
+  assert.deepEqual(fixture.seenAccess,{plan:'free',shared:true});
+  assert.ok(host.textContent.includes(es?'Tu plan o acceso compartido cambió':'Your plan or shared access changed'));
+  assert.ok(!host.textContent.includes(shared));
+  assert.equal(fixture.savedReview,undefined);
+  assert.deepEqual(fixture.purchases,[]);
+  assert.equal(button(restore).disabled,false);
+  fixture.outcome='cancelled';
+  await click(buyButtons()[0]);
+  assert.deepEqual(fixture.purchases,['com.rfgforge.solapath.plus.monthly']);
+ }));
  test(language+' displays daily limits for each plan, rechecks changes and hides paused offers',()=>screen(async()=>{
   const unit=es?'consultas diarias':'Ask SOLAPATH requests';
   const checkLimits=()=>{

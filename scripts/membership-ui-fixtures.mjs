@@ -27,11 +27,16 @@ export const fixtures={
    if(id!==f.savedReview?.id||f.clearFails)throw Error('stale');
    delete f.savedReview;
   }
-  export async function purchaseCustomerMembership(id,limits,owner,current){
+  export async function purchaseCustomerMembership(id,limits,owner,current,shown,access){
    if(owner!=='quote-owner'||id!==globalThis.__membership.quoteId)throw Error('account_changed');
    const f=globalThis.__membership;
    if(f.queueWait)await f.queueWait;
    if(!current())throw Error('quote_unavailable');
+   if(f.accessChange){
+    f.seenAccess=access;
+    f.billing=f.accessChange;delete f.accessChange;
+    throw Error('checkout_access_changed');
+   }
    f.purchases.push(id);f.shown=limits;
    if(f.outcome==='changed'){f.billing.dailyAsk={...limits,family:31};throw Error('checkout_terms_changed')}
    const target=id.includes('.family.')?'family':'personal_plus';

@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabase } from '@/lib/supabase';
 
 // Enable only with the matching server functions. A failed read must never
 // silently retry using the older direct table permissions.
