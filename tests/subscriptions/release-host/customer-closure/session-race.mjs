@@ -23,7 +23,7 @@ export async function signoutFirst({sql,admin,account,session}) {
   for(let i=0;i<100&&!pid.includes('\n');i++)await delay(30);
   assert.match(pid.trim(),/^\d+$/);
   const pending=Promise.resolve(admin.rpc('delete_account_for_session_v1',{
-    p_user_id:account,p_session:session,p_app_version:'unknown'
+    p_attempt:crypto.randomUUID(),p_user_id:account,p_session:session,p_app_version:'unknown'
   }));
   let waiting=false;
   for(let i=0;i<15&&!waiting;i++){

@@ -70,12 +70,15 @@ Deno.serve(async (req: Request) => {
     // either the account or the session. The RPC locks both before erasure.
     const session = verifiedSession(token, userId);
     if (!session) return json({ ok: false, error: "unauthorized" }, 401);
+    const attempt = crypto.randomUUID();
     const { data: committed, error: dataError } = await admin.rpc("delete_account_for_session_v1", {
       p_session: session,
+      p_attempt: attempt,
       p_user_id: userId,
       p_app_version: appVersion,
     });
-    if (!dataError && committed === false) return json({ ok: false, error: "unauthorized" }, 401);
+    if (dataError?.code === "PT409") return json({ ok: false, error: "deletion_in_progress" }, 409);
+    if (dataError?.code === "PT401" || (!dataError && committed === false)) return json({ ok: false, error: "unauthorized" }, 401);
     if (dataError || committed !== true) {
       console.error("account data deletion failed", dataError?.code);
       return json({ ok: false, error: "deletion_failed", step: "data" }, 500);
@@ -84,6 +87,11 @@ Deno.serve(async (req: Request) => {
     const { error: authError } = await admin.auth.admin.deleteUser(userId);
     if (authError) {
       console.error("auth user deletion failed", authError.status);
+      if (authError.name === "AuthApiError" && authError.status) {
+        await admin.rpc("release_closure_attempt_v1", { p_user_id: userId, p_attempt: attempt })
+          .then(({ error }) => { if (error) console.error("closure release deferred"); },
+                () => { console.error("closure release deferred"); });
+      }
       return json({ ok: false, error: "deletion_failed", step: "auth" }, 500);
     }
 

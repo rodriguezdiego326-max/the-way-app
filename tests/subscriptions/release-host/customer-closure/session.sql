@@ -4,8 +4,18 @@
 create schema account_closure;
 revoke all on schema account_closure from public, anon, authenticated, service_role;
 grant usage on schema account_closure to service_role;
+-- A second request must not repeat the erasure between data commit
+-- and Auth deletion. This is a short lease, never a deletion history.
+create table account_closure.in_flight (
+  account_id uuid primary key references auth.users(id) on delete cascade,
+  attempt uuid not null,
+  expires_at timestamptz not null
+);
+alter table account_closure.in_flight enable row level security;
+revoke all on account_closure.in_flight from public, anon, authenticated, service_role;
+
 create function account_closure.erase_data(
-  p_user_id uuid, p_session uuid, p_app_version text
+  p_user_id uuid, p_session uuid, p_app_version text, p_attempt uuid
 ) returns boolean
 language plpgsql security definer set search_path = '' set lock_timeout = '3s'
 as $body$
@@ -23,23 +33,52 @@ begin
   if not found or (deadline is not null and deadline <= clock_timestamp()) then
     return false;
   end if;
+  if p_attempt is null then return false; end if;
+  insert into account_closure.in_flight as held(account_id,attempt,expires_at)
+    values(p_user_id,p_attempt,clock_timestamp()+interval '90 seconds')
+    on conflict(account_id) do update set attempt=excluded.attempt, expires_at=excluded.expires_at
+    where held.expires_at <= clock_timestamp();
+  if not found then
+    raise exception 'account closure in progress' using errcode='PT409';
+  end if;
+  -- Recheck the session deadline after any wait on another writer.
+  if deadline is not null and deadline <= clock_timestamp() then
+    raise exception 'session ended' using errcode='PT401';
+  end if;
   perform public.delete_account_data(p_user_id, p_app_version);
+  update account_closure.in_flight set expires_at=clock_timestamp()+interval '90 seconds'
+    where account_id=p_user_id and attempt=p_attempt;
   return true;
 end;
 $body$;
-revoke all on function account_closure.erase_data(uuid,uuid,text)
+revoke all on function account_closure.erase_data(uuid,uuid,text,uuid)
   from public, anon, authenticated, service_role;
-grant execute on function account_closure.erase_data(uuid,uuid,text) to service_role;
+grant execute on function account_closure.erase_data(uuid,uuid,text,uuid) to service_role;
 
 -- The exposed route does not inherit the privileges of the function owner.
 create function public.delete_account_for_session_v1(
-  p_user_id uuid, p_session uuid, p_app_version text
+  p_user_id uuid, p_session uuid, p_app_version text, p_attempt uuid
 ) returns boolean
 language sql security invoker set search_path = ''
 as $entry$
-  select account_closure.erase_data(p_user_id, p_session, p_app_version)
+  select account_closure.erase_data(p_user_id, p_session, p_app_version, p_attempt)
 $entry$;
-revoke all on function public.delete_account_for_session_v1(uuid,uuid,text)
+revoke all on function public.delete_account_for_session_v1(uuid,uuid,text,uuid)
   from public, anon, authenticated, service_role;
-grant execute on function public.delete_account_for_session_v1(uuid,uuid,text) to service_role;
+grant execute on function public.delete_account_for_session_v1(uuid,uuid,text,uuid) to service_role;
 revoke all on function public.delete_account_data(uuid,text) from public, anon, authenticated, service_role;
+
+-- Only the service attempt that received a definite Auth failure may
+-- release its lease early. An ambiguous network failure relies on expiry.
+create function account_closure.release_attempt(p_user_id uuid,p_attempt uuid)
+returns void language sql security definer set search_path='' as $body$
+  delete from account_closure.in_flight where account_id=p_user_id and attempt=p_attempt
+$body$;
+revoke all on function account_closure.release_attempt(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function account_closure.release_attempt(uuid,uuid) to service_role;
+create function public.release_closure_attempt_v1(p_user_id uuid,p_attempt uuid)
+returns void language sql security invoker set search_path='' as $body$
+  select account_closure.release_attempt(p_user_id,p_attempt)
+$body$;
+revoke all on function public.release_closure_attempt_v1(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.release_closure_attempt_v1(uuid,uuid) to service_role;

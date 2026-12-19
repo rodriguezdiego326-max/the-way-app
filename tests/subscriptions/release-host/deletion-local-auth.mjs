@@ -140,7 +140,7 @@ if(!customer)await invoke(peer.token,401);
 else {
  const session=actor=>JSON.parse(Buffer.from(actor.token.split('.')[1],'base64url')).session_id;
  for(const actor of [peer,account,other])assert.match(session(actor),/^[a-f0-9-]{36}$/);
- const guard='public.delete_account_for_session_v1(uuid,uuid,text)';
+ const guard='public.delete_account_for_session_v1(uuid,uuid,text,uuid)';
  assert.equal(sql(`select prosecdef from pg_proc where oid='${guard}'::regprocedure`),'f');
  assert.equal(sql("select has_schema_privilege('authenticated','account_closure','usage'),has_schema_privilege('anon','account_closure','usage')"),'f|f');
  const transient=await login(account.credentials);
@@ -153,8 +153,12 @@ else {
   assert.equal(sql(`select has_function_privilege('${role}','${guard}','EXECUTE'),
     has_function_privilege('${role}','public.delete_account_data(uuid,text)','EXECUTE')`),role==='service_role'?'t|f':'f|f');
  }
+ for(const role of ['anon','authenticated','service_role']){
+  assert.equal(sql(`select has_function_privilege('${role}','public.release_closure_attempt_v1(uuid,uuid)','EXECUTE'),
+    has_table_privilege('${role}','account_closure.in_flight','SELECT,INSERT,UPDATE,DELETE')`),role==='service_role'?'t|f':'f|f');
+ }
  const check=(id,sid)=>sql(`begin; set local role service_role;
-  select public.delete_account_for_session_v1('${id}','${sid}','unknown'); rollback;`);
+  select public.delete_account_for_session_v1('${id}','${sid}','unknown',gen_random_uuid()); rollback;`);
  assert.equal(check(account.id,session(peer)),'f');
  assert.equal(check(peer.id,session(account)),'f');
  assert.equal(check(account.id,crypto.randomUUID()),'f');
@@ -240,7 +244,20 @@ console.log('PASS late app-data error rolls back profiles, counters and legacy l
 sql(`drop trigger stop_audit on public.account_deletion_audit;
  create table private.local_hold(id uuid references auth.users(id) on delete restrict);
  insert into private.local_hold values('${account.id}');`);
+if(customer){
+ const active=()=>sql('select count(*) from account_closure.in_flight');
+ assert.equal(active(),'0');
+ sql(`insert into account_closure.in_flight values('${account.id}',gen_random_uuid(),now()+interval '90 seconds');
+      set role service_role; select public.release_closure_attempt_v1('${account.id}',gen_random_uuid());`);
+ assert.equal(active(),'1');
+ await invoke(second.token,409);
+ assert.equal(audits(),0);
+ assert.equal(state(account.id),intact);
+ sql("update account_closure.in_flight set expires_at=now()-interval '1 second'");
+ console.log('PASS conflicting attempt refused without data loss and incorrect release token ignored');
+}
 await invoke(account.token,500,'auth');
+if(customer)assert.equal(sql('select count(*) from account_closure.in_flight'),'0');
 assert.equal(state(account.id),'1|2|0|0|0|1');
 assert.equal(audits(),1);
 await verifyHousehold(true);

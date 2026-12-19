@@ -122,6 +122,36 @@ $candidate$;
    raise exception 'unexpected view';
   exception when invalid_parameter_value then if sqlerrm<>'unsupported owner view' then raise; end if; end;
   reset role;
+  -- Neither excessive metadata nor oversized tag lists may be silently truncated.
+  insert into public.source_chunks(id,source_id,verified,doctrine_tags)
+    values(gen_random_uuid(),title_id,true,array(select 'test_'||n from generate_series(1,50) n));
+  set local role authenticated;
+  begin
+   perform public.solapath_owner_snapshot('catalog');
+   raise exception 'long tags not rejected';
+  exception when raise_exception then if sqlerrm<>'preview exceeds bounds' then raise; end if; end;
+  reset role;
+  delete from public.source_chunks where source_id=title_id and cardinality(doctrine_tags)=50;
+  insert into public.library_sources(id,title,source_type,authority_level,verified,content_status,copyright_status,license_type)
+    select title_id||'test'||n,'Synthetic','book',2,true,'verified','test','test' from generate_series(1,99) n;
+  set local role authenticated;
+  if jsonb_array_length(public.solapath_owner_snapshot('catalog')) is distinct from 100 then raise exception 'full catalog'; end if;
+  reset role;
+  insert into public.library_sources(id,title,source_type,authority_level,verified,content_status,copyright_status,license_type)
+    values(title_id||'extra','Additional','book',2,true,'verified','test','test');
+  set local role authenticated;
+  begin
+   perform public.solapath_owner_snapshot('catalog');
+   raise exception 'oversized catalog not rejected';
+  exception when raise_exception then if sqlerrm<>'preview exceeds bounds' then raise; end if; end;
+  reset role;
+  insert into public.ai_usage_log(id,user_id,provider,model,input_tokens,output_tokens,request_latency_ms,success,created_at)
+    select gen_random_uuid(),actor,'other','batch',1,2,3,true,statement_timestamp()+n*interval '1 second' from generate_series(1,500) n;
+  set local role authenticated;
+  if public.solapath_owner_snapshot('usage') is distinct from
+    '{"n":500,"known":500,"failed":0,"samples":500,"latency":3,"input":500,"output":1000,"models":[{"model":"batch","n":500}]}'::jsonb
+   or public.solapath_owner_snapshot('openai')->'n' is distinct from '1'::jsonb then raise exception 'sample bounds'; end if;
+  reset role;
   for attempt in 1..6 loop
    if attempt=5 then update private.app_admins set active=false where profile_id=actor; end if;
    if attempt=6 then update private.app_admins set active=true,role='APP_ADMIN' where profile_id=actor; end if;
@@ -140,7 +170,7 @@ $candidate$;
   end loop;
   if denied<>6 then raise exception 'denial coverage'; end if;
   report:=jsonb_build_object('catalog',true,'usage',true,'openai',true,'sources',true,
-    'grants',true,'unsupported_rejected',true,'denied',denied);
+    'bounds',true,'grants',true,'unsupported_rejected',true,'denied',denied);
   raise exception using errcode='P7142',message='rollback complete trial';
  exception when sqlstate 'P7142' then
   if sqlerrm<>'rollback complete trial' then raise; end if;

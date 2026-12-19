@@ -155,8 +155,9 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
    if(customer&&owner==='A'){
     const outcomes=await Promise.all([invoke('A','race'),invoke('A','race',undefined,second)]);
     console.log('Concurrent closure HTTP',outcomes.join('/'),'audit count',sql('select count(*) from public.account_deletion_audit'));
-    assert.ok(outcomes.includes(200)&&outcomes.every(x=>[200,401,409].includes(x)), 'concurrent closure HTTP '+outcomes.join('/'));
+    assert.ok(outcomes.filter(x=>x===200).length===1&&outcomes.every(x=>[200,401,409].includes(x)), 'concurrent closure HTTP '+outcomes.join('/'));
     assert.equal(sql('select count(*) from public.account_deletion_audit'),'1');
+    assert.equal(sql('select count(*) from account_closure.in_flight'),'0');
     console.log('PASS overlapping closure requests from two logins, single audit',outcomes.join('/'));
    }else await invoke(owner,200);
    if(drill)await drill.closed(owner);
