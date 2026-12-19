@@ -528,6 +528,14 @@ const lastShared=await Promise.all([ask(b,'last-use','',true),ask(paired,'last-u
 assert.equal(lastShared.filter(r=>r==='stopped').length,1);
 assert.equal(accepted,beforeRace+1);
 for(const device of [paired,b])await checkBalance(device,member,'free',7,0);
+// Keep the short burst limiter separate from the daily limit, removal
+// and MFA assertions below. Let seven real tokens refill if needed. No
+// counter edits or retry of a denied call, even on very fast runners.
+const waitMs=Number(sql(`select ceil(greatest(0,(7-tokens)*6000-
+ extract(epoch from clock_timestamp()-last_refill_at)*1000))::int
+ from public.rate_limit_buckets where identifier='${member.id}' and endpoint='intelligence'`));
+assert.ok(Number.isInteger(waitMs)&&waitMs>=0&&waitMs<=43000);
+if(waitMs)await delay(waitMs+100);
 await ask(paired,429,'límite diario',true,'Spanish');
 await ask(b,429,'daily limit',true);
 await checkBalance(o,owner,'family',11,11);

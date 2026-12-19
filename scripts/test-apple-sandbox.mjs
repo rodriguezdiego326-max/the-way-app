@@ -417,7 +417,9 @@ test('all four regular quotes require the same account, price, offer and duratio
   assert.equal(await module.recheckMembershipQuote(shown),owner);
   assert.ok(!JSON.stringify(shown).includes(owner));
   await assert.rejects(module.recheckMembershipQuote({...shown}),/account_changed/);
-  for(const patch of [{price:'59,99 €'},{eligibleForIntro:false},{introOfferPresent:false},{introOfferIsFreeTrial:false},
+  for(const patch of [{price:'59,99 €'},{eligibleForIntro:false},{introOfferPresent:false},
+   {introOfferIsFreeTrial:false,trialUnit:undefined,trialValue:undefined,trialPeriodCount:undefined,
+    introMode:'payUpFront',introPrice:'2,49 €',introUnit:'month',introValue:1,introPeriodCount:1},
    {trialUnit:'month'},{trialValue:3},{trialPeriodCount:2}]){
    catalog[0]={...record,...patch};
    await assert.rejects(module.recheckMembershipQuote(shown),/quote_changed/);
