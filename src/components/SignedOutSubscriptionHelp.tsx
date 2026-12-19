@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { Browser } from '@capacitor/browser';
+import { ExternalLink } from 'lucide-react';
+
+// No session, purchase lookup or form input is needed to open these pages.
+const pages = {
+  subscriptions: 'https://apps.apple.com/account/subscriptions',
+  billing: 'https://support.apple.com/billing',
+  support: 'https://solapath.app/support',
+} as const;
+
+export default function SignedOutSubscriptionHelp({ es }: { es: boolean }) {
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState<keyof typeof pages | null>(null);
+
+  async function open(page: keyof typeof pages) {
+    if (opening) return;
+    setOpening(true);
+    setFailed(null);
+    try {
+      await Browser.open({ url: pages[page] });
+    } catch {
+      setFailed(page);
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  const link = (page: keyof typeof pages, en: string, spanish: string) => (
+    <button type="button" disabled={opening} onClick={() => void open(page)}
+      className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-gold-200 underline underline-offset-4 disabled:opacity-50">
+      {es ? spanish : en}
+      <ExternalLink aria-hidden="true" size={15} />
+    </button>
+  );
+
+  return (
+    <details className="mt-4 rounded-2xl border border-ink-600/40 bg-ink-800/60 px-4 text-left text-sm text-ivory-200">
+      <summary className="cursor-pointer py-3 font-medium">
+        {es ? 'Ayuda con mi suscripción de Apple' : 'Help with my Apple subscription'}
+      </summary>
+      <div className="pb-3 leading-relaxed">
+        <p>{es
+          ? 'Puedes revisar los cobros o detener la renovación con Apple aunque no puedas entrar a SOLAPATH. Eliminar tu cuenta no cancela la suscripción.'
+          : 'You can check charges or stop renewal with Apple even if you can’t sign in to SOLAPATH. Deleting your account does not cancel your subscription.'}</p>
+        {link('subscriptions', 'Manage Apple subscriptions', 'Administrar suscripciones de Apple')}
+        {link('billing', 'Get help with an Apple charge', 'Obtener ayuda con un cobro de Apple')}
+        <p className="mt-2">{es
+          ? 'Si conservas tu cuenta original de SOLAPATH, inicia sesión en ella. En Membresía, usa Verificar recibos y luego Restaurar compras si hace falta y está disponible. Si eliminaste la cuenta, usar el mismo correo en otra cuenta no transfiere la compra. Evita volver a comprar el plan.'
+          : 'Sign in to your original SOLAPATH account if you still have it. In Membership, try Check receipts first, then Restore purchases if needed and available. If you deleted it, opening a new account with the same email won’t transfer your purchase. Avoid buying the plan again.'}</p>
+        {link('support', 'SOLAPATH support', 'Soporte de SOLAPATH')}
+        {failed && <p role="alert" className="break-words text-xs text-ivory-300">
+          {es ? 'No se pudo abrir el enlace. Prueba en Safari.' : 'The link couldn’t open. Try it in Safari.'}
+          {' '}<span className="select-text">{pages[failed]}</span>
+        </p>}
+      </div>
+    </details>
+  );
+}

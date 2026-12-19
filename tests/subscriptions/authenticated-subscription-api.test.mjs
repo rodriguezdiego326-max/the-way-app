@@ -226,7 +226,9 @@ test('a private balance cannot authorize checkout, leak a privileged tier or out
  await handler(request({action:'status'}));
  assert.equal(count,0);
  const paused={status:'available',checkoutEnabled:false,plan:'free'};
- assert.deepEqual(await read(),{...paused,askAllowance:{day,remaining:5,limit:17}});
+ assert.deepEqual(await read(),{...paused,askAllowance:{day,remaining:5,limit:17,viaFamily:true}});
+ deps.askAllowance=async()=>({...balance,tier:'free',viaFamily:true,remaining:1});
+ assert.deepEqual(await read(),{...paused,askAllowance:{day,remaining:1,limit:dailyAsk.free}});
  for(const patch of [{tier:'owner'},{tier:'family'},{day:'2000-01-01'},{remaining:-1},{remaining:18},{plan:'family'},{caps:null}]){
   deps.askAllowance=async()=>({...balance,...patch});
   assert.deepEqual(await read(),paused);

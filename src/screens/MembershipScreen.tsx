@@ -47,6 +47,8 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const unavailable = !billing.enabled && billing.unavailable === true && !stagingFamilyCheckoutEnabled;
   const dailyAsk = billing.enabled && billing.checkoutEnabled && !stagingFamilyCheckoutEnabled ? billing.dailyAsk : undefined;
   const balance = billing.enabled && !stagingFamilyCheckoutEnabled ? billing.askAllowance : undefined;
+  const sharedAsk = billing.enabled && billing.plan === 'free' && balance?.viaFamily === true &&
+    balance.day === new Date().toISOString().slice(0, 10);
   // Do not keep a previous day's balance on screen during checkout or suspension.
   useEffect(() => {
     if (!balance) return;
@@ -353,7 +355,10 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           {stagingRenewalPending
             ? text('Checking Sandbox subscription…', 'Comprobando la suscripción de prueba…')
             : <>{text('Sandbox plan:', 'Plan de prueba:')} {stagingPlan.familyAccess ? text('Family Monthly', 'Familiar mensual') : text('Free', 'Gratis')}</>}
-        </p> : billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : unavailable ? <p role="status" className="text-sm text-ivory-300">{text('We couldn’t check your plan. Refresh plan details to try again.', 'No pudimos consultar tu plan. Actualiza los detalles del plan para volver a intentarlo.')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
+        </p> : sharedAsk ? <p className="text-sm text-ivory-100">{text(
+          'Your personal plan is Free. A shared Family plan gives you Deep Study and your own Ask allowance.',
+          'Tu plan personal es Gratis. Un plan Familia compartido te da acceso al estudio profundo y a tu propio límite de consultas.'
+        )}</p> : billing.enabled ? <p className="text-sm text-ivory-300">{text('Verified paid plan:', 'Plan de pago verificado:')} {billing.plan === 'family' ? text('Family', 'Familia') : billing.plan === 'personal_plus' ? 'Personal Plus' : text('Free', 'Gratis')}</p> : unavailable ? <p role="status" className="text-sm text-ivory-300">{text('We couldn’t check your plan. Refresh plan details to try again.', 'No pudimos consultar tu plan. Actualiza los detalles del plan para volver a intentarlo.')}</p> : <p className="text-sm text-ivory-300">{text('Paid memberships are not available yet. Your current access continues, and viewing these plans does not start a trial or charge.', 'Las membresías de pago aún no están disponibles. Tu acceso actual continúa y ver estos planes no inicia una prueba ni un cobro.')}</p>}
         {stagingPlan && ios && stagingFamilyCheckoutEnabled && <div className="space-y-3">
           <p className="text-sm text-ivory-300">{stagingPrice
             ? text(`Family Monthly (Sandbox) · ${stagingPrice}`, `Familiar mensual (prueba) · ${stagingPrice}`)

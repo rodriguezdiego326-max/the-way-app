@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import SignedOutSubscriptionHelp from './SignedOutSubscriptionHelp';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, Languages } from 'lucide-react';
 import AuthForm from '@/components/AuthForm';
@@ -27,6 +29,7 @@ function PrivacyPolicyLink() {
 type AuthMode = 'signin' | 'signup';
 
 export default function WelcomeScreen({ onAuthed, onReadOfflineBible }: WelcomeScreenProps) {
+  const showSubscriptionHelp = import.meta.env.MODE === 'production' && Capacitor.getPlatform() === 'ios';
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const { language, setLanguage } = useLanguage();
   function chooseLanguage(next: AppLanguage) {
@@ -87,6 +90,7 @@ export default function WelcomeScreen({ onAuthed, onReadOfflineBible }: WelcomeS
             {onReadOfflineBible && <button type="button" className="btn-secondary w-full mt-4" onClick={onReadOfflineBible}>
               {language === 'es' ? 'Leer la Biblia sin conexión' : 'Read Bible offline'}
             </button>}
+            {showSubscriptionHelp && <SignedOutSubscriptionHelp es={language === 'es'} />}
             <PrivacyPolicyLink />
           </div>
         </div>

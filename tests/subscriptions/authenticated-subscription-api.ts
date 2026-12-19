@@ -92,7 +92,10 @@ export function makeAuthenticatedSubscriptionHandler(deps:Deps){
      if(row.plan===plan&&caps&&tier&&(!dailyAsk||JSON.stringify(caps)===JSON.stringify(dailyAsk))&&
         day===new Date((deps.now??Date.now)()).toISOString().slice(0,10)&&
         typeof remaining==='number'&&Number.isInteger(remaining)&&remaining>=0&&remaining<=caps[tier]){
-      askAllowance={day,remaining,limit:caps[tier]};
+      // Only the verified shared allowance combines a Free purchaser with
+      // a Personal Plus tier. Send no seat, purchaser or household identifier.
+      const viaFamily=plan==='free'&&tier==='personal_plus';
+      askAllowance={day,remaining,limit:caps[tier],...(viaFamily?{viaFamily:true}:{})};
      }
     }
     return json({status:'available',checkoutEnabled:!!dailyAsk,plan,dailyAsk,askAllowance});

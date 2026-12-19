@@ -1004,3 +1004,16 @@ test('a visibility change inside the Apple sheet preserves verification and fini
  assert.equal(await m.purchaseCustomerMembership(product,limits,account,()=>current),'verified');
  assert.equal(current,false);assert.equal(count(f,'claim'),1);assert.equal(count(f,'finish'),1);
 });
+
+test('Family source needs a current explicit flag and cannot change checkout or an individual purchase',async()=>{
+ const {module:m,f}=await harness({...live});
+ const day=new Date().toISOString().slice(0,10);
+ for(const plan of ['free','personal_plus','family'])for(const viaFamily of [true,false,'true',1,undefined]){
+  const balance={day,remaining:1,limit:17};
+  f.statusOverride={data:{status:'available',plan,checkoutEnabled:false,askAllowance:{...balance,viaFamily,member:'hidden'}}};
+  const result=await m.loadCustomerBillingStatus();
+  assert.equal(result.plan,plan);
+  assert.equal(result.checkoutEnabled,false);
+  assert.deepEqual(result.askAllowance,plan==='free'&&viaFamily===true?{...balance,viaFamily:true}:balance);
+ }
+});

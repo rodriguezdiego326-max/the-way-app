@@ -239,6 +239,9 @@ async function checkBalance(device,account,plan,limit,remaining){
  assert.equal(status.checkoutEnabled,false);
  assert.equal(status.askAllowance?.limit,limit);
  assert.equal(status.askAllowance?.remaining,remaining);
+ // The fixture sets Free to 2 and shared adults to 7. The client must
+ // receive an explicit flag and must never derive sharing from a number.
+ assert.equal(status.askAllowance?.viaFamily,plan==='free'&&limit===7?true:undefined);
  assert.equal(remaining,Math.max(0,limit-before));
  assert.equal(used(account.id),before);
 }

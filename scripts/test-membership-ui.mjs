@@ -994,3 +994,26 @@ for(const language of ['en','es'])for(const mode of ['retry','unknown','auth','d
   }finally{await act(async()=>root.unmount());delete globalThis.__deleteUI}
  });
 }
+
+for(const es of [false,true])test('shared Ask is explained only while confirmed, without changing checkout '+(es?'es':'en'),async()=>{
+ const day=new Date().toISOString().slice(0,10);
+ const balance={day,limit:17,remaining:0};
+ fixture.language=es?'es':'en';fixture.access={owner:false,subscription:false,translation:false};fixture.error=false;
+ fixture.billing={enabled:true,checkoutEnabled:false,plan:'free',askAllowance:{...balance,viaFamily:true}};
+ const root=createRoot(host),buys=fixture.purchases.length;
+ const shared=es?/Un plan Familia compartido/:/A shared Family plan/;
+ const reload=()=>act(async()=>button(es?'Actualizar detalles de los planes':'Refresh plan details').click());
+ try{
+  await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));
+  assert.match(host.textContent,shared);
+  assert.match(host.textContent,es?/Quedan 0 de 17/:/0 of 17 requests left/);
+  assert.equal(button(es?'Compras nuevas en pausa':'New purchases paused').disabled,true);
+  assert.equal(button(es?'Restaurar compras':'Restore purchases').disabled,false);
+  for(const askAllowance of [balance,{...balance,viaFamily:true,day:'2000-01-01'},undefined]){
+   fixture.billing={enabled:true,checkoutEnabled:false,plan:'free',askAllowance};
+   await reload();
+   assert.doesNotMatch(host.textContent,shared);
+  }
+  assert.equal(fixture.purchases.length,buys);
+ }finally{await act(async()=>root.unmount())}
+});

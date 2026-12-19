@@ -44,6 +44,9 @@ export function verifyBundle(js,scope){
   'Copy it before leaving this chat','Cópiala antes de salir del chat',
   'https://solapath.app/support','Get help with a purchase','Ayuda con una compra',
   'original account ID','identificador de la cuenta original','same email','mismo correo',
+  'Help with my Apple subscription','Ayuda con mi suscripción de Apple','https://support.apple.com/billing',
+  'A shared Family plan','Un plan Familia compartido',
+  'ask_session_unavailable','confirm your session','confirmar tu sesión',
   'ask_settings_changed','ask_settings_unavailable','Memory setting and remaining requests','las consultas disponibles',
   'start_ask_chat_v1','message_unconfirmed','change_unconfirmed','memory-retrieval','solapath_pending_exit_v1','closed_account_v1']){
   assert.ok(js.includes(marker),'missing bundle text or route: '+marker);
