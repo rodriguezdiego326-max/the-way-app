@@ -33,6 +33,11 @@ begin
  perform 1 from public.profiles where id=p_account for key share;
  if not found then return 'unavailable'; end if;
 
+ -- Wait out a simultaneous removal, then resolve the effective tier
+ -- from the committed seat state before touching the daily count.
+ perform 1 from billing_candidate.family_seats s
+ where s.recipient_id=p_account and s.state='accepted' for share;
+
  -- Role discovery is allowed before MFA. Only a verified second factor
  -- together with current owner authority permits the owner allowance.
  select p_aal2 and exists (

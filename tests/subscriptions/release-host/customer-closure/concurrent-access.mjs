@@ -53,12 +53,14 @@ export async function concurrentAccess(sql){
  sql(['begin;',...ask,read('../ask-allowance.sql'),read('ask-profile.sql'),read('ordered-reservation.sql'),
    read('shared-links.sql'),routines,'update billing_candidate.purchase_binding_config set enabled=true;commit;'].join('\n'));
  try{
-  for(const mode of ['buyer','adult','circle','joining']){
+  for(const mode of ['buyer','adult','removal','circle','joining']){
    for(const order of ['close','action','abort']){
     const [a,b,c,sa,sb,sc,h,ma,mb,g]=Array.from({length:10},()=>randomUUID());
     const code=randomBytes(12).toString('hex'),tx='91'+String(Date.now())+String(Math.floor(Math.random()*1e4)).padStart(4,'0');
     const target=mode==='joining'?c:a,session=mode==='joining'?sc:sa;
-    const close=`set local role service_role;select public.delete_account_for_session_v1('${target}','${session}','unknown',gen_random_uuid());`;
+    const remove=mode==='removal';
+    const close=remove?`select billing_candidate.revoke_family_seat('${a}',(
+      select invitation_id from billing_candidate.family_seats where family_id='${h}' and state='accepted'));`:`set local role service_role;select public.delete_account_for_session_v1('${target}','${session}','unknown',gen_random_uuid());`;
     const askFor=(u,s)=>`set local role service_role;select public.billing_reserve_session_ask('${u}','${s}',false,true);`;
     const join=`set local role authenticated;set local request.jwt.claim.sub='${c}';select public.accept_circle_invitation('${code}')->>'status';`;
     const circle=mode==='circle'||mode==='joining';
@@ -78,19 +80,19 @@ export async function concurrentAccess(sql){
      insert into public.circles(id,name,owner_profile_id) values('${g}','Race','${a}');
      insert into public.circle_members(circle_id,profile_id,role) values('${g}','${a}','OWNER'),('${g}','${b}','MEMBER');
      insert into public.circle_invitations(circle_id,invited_by_profile_id,invite_code) values('${g}','${a}','${code}');
-     insert into public.family_prayers(family_profile_id,title) values('${h}','Keep');
+     insert into public.family_walks(family_profile_id,topic,passage_reference) values('${h}','Keep','John 1');
      commit;`),'stored\nt');
     const approved=circle?'joined':'allowed';
     const denied=circle?'invalid':mode==='buyer'?'unavailable':'upgrade_required';
     const first=order==='action';
     assert.deepEqual(await overlap(sql,first?action:close,first?close:action,order==='abort'),
       first?[approved,'t']:['t',order==='abort'?approved:denied],mode+' '+order);
-    const gone=order!=='abort',ownerGone=gone&&target===a;
+    const gone=!remove&&order!=='abort',ownerGone=gone&&target===a,seatLost=ownerGone||(remove&&order!=='abort');
     assert.equal(sql(`select
      exists(select from public.profiles where id='${target}'),
      exists(select from account_closure.pending_auth where account_id='${target}'),
      exists(select from public.family_profiles where id='${h}' and profile_id='${ownerGone?b:a}'),
-     exists(select from public.family_prayers where family_profile_id='${h}' and title='Keep'),
+     exists(select from public.family_walks where family_profile_id='${h}' and topic='Keep'),
      exists(select from public.circle_members where circle_id='${g}' and profile_id='${b}' and role='MEMBER'),
      exists(select from public.circle_members where circle_id='${g}' and profile_id='${c}'),
      (select coalesce(sum(used),0) from billing_candidate.daily_usage where account_id='${b}'),
@@ -98,8 +100,17 @@ export async function concurrentAccess(sql){
      (select owner_profile_id is null from public.circles where id='${g}'),
      public.billing_session_ask_allowance('${b}','${sb}',false)->>'tier'`),
      [gone?'f':'t',gone?'t':'f','t','t','t',circle&&order!=='close'&&!(gone&&target===c)?'t':'f',
-      mode==='adult'&&order!=='close'?1:0,mode==='buyer'&&!gone?1:0,ownerGone?'t':'f',ownerGone?'free':'personal_plus'].join('|'),mode+' '+order);
-    if(gone)assert.equal(sql(askFor(target,session)),'unavailable');
+      (mode==='adult'||remove)&&order!=='close'?1:0,mode==='buyer'&&order!=='close'?1:0,ownerGone?'t':'f',seatLost?'free':'personal_plus'].join('|'),mode+' '+order);
+    if(gone){
+     assert.equal(sql(askFor(target,session)),'unavailable');
+     // This isolated stack has synthetic, email-less Auth users only for
+     // these races. The last charge stays private until login removal.
+     assert.equal(sql(`delete from auth.users where id='${target}' and email is null
+       and exists(select from account_closure.pending_auth where account_id='${target}') returning 1;
+       select count(*) from billing_candidate.daily_usage where account_id='${target}';
+       select count(*) from account_closure.pending_auth where account_id='${target}';
+       select count(*) from auth.sessions where user_id='${target}';`),'1\n0\n0\n0');
+    }
     console.log('PASS blocked overlap',mode,order);
    }
   }

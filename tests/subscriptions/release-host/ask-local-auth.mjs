@@ -897,7 +897,9 @@ const closure=readFileSync(new URL('customer-closure/session.sql',import.meta.ur
 const endTables=closure.indexOf('create function account_closure.erase_data(');
 const billingGuard=closure.indexOf("do $check$");
 assert.ok(endTables>0 && billingGuard>endTables);
-sql(['begin;',closure.slice(0,endTables),closure.slice(billingGuard),'commit;'].join('\n'));
+sql(['begin;',closure.slice(0,endTables),closure.slice(billingGuard),
+ readFileSync(new URL('customer-closure/ask-profile.sql',import.meta.url),'utf8'),
+ readFileSync(new URL('customer-closure/ordered-reservation.sql',import.meta.url),'utf8'),'commit;'].join('\n'));
 await exerciseCheckout({sql,createAccount,signIn,ask,used,checkBalance});
 for(const table of ['ai_usage_log','audit_trail']){
  assert.equal(Number(sql('select count(*) from public.'+table)),accepted);
