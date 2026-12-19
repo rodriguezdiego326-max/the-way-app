@@ -61,7 +61,11 @@ select component,relation,case
      and has_column_privilege('service_role',i.oid,a.attname,'INSERT')
        is distinct from (a.attname::text=any(string_to_array(columns_needed,' '))))
  ) then 'review_service'
- when component<>'citations' and relation not in ('rate_limit_buckets','ai_usage_log','audit_trail') and exists (select from unnest(string_to_array(operations,' ')) operation
+ when component='consent' and exists (
+   select from unnest(string_to_array(columns_needed,' ')) col
+    where not has_column_privilege('service_role',i.oid,col,'SELECT')
+ ) then 'review_service'
+ when component='noncommercial cache' and exists (select from unnest(string_to_array(operations,' ')) operation
    where not has_table_privilege('service_role',i.oid,operation)) then 'review_service'
  when relation='rate_limit_buckets' and not exists (
    select from pg_index x where x.indrelid=i.oid and x.indisunique and x.indisvalid and x.indisready

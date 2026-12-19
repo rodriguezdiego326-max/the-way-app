@@ -38,7 +38,7 @@ The [December 15 App Store Connect readback](evidence/APPLE-LAUNCH-READBACK-2026
 | [6840273488](https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840273488) | Yearly → Family | Anual → Familia | Pending |
 
 1. Record the signed build, storefront, locale, product and observed time. Confirm that the displayed allowance and benefits are approved for that tier. Verify the price, currency, interval, renewal wording, trial eligibility and duration against the Apple sheet. A quote change must prompt a fresh review. Never use the fixture prices in the listing.
-2. Cancel without buying and verify that Restore remains available. Confirm that the management, refund, license and privacy links open from the actual device. Verify that returning to Membership does not start checkout.
+2. Leave Membership during a price check. Confirm that returning requires a fresh tap. On the next attempt, cancel the visible Apple sheet without buying and verify that Restore remains available. Confirm that the management, refund, license and privacy links open from the actual device. Verify that returning to Membership does not start checkout.
 3. Save one appropriate review image per product from the enabled build with synthetic data only. Keep screenshots out of the repository. Match the image to the product ID above before attaching it in the authorized submission workflow. Check the Spanish product localization separately.
 4. Record each discrepancy against its exact build and storefront. A disabled preview, a simulated purchase or the Build 363 Family Monthly grace test does not complete this table.
 
@@ -93,6 +93,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **Can I save a copy before I delete my account?** Open **Download My Data** in Privacy & Data and check the list of records included. Save your file somewhere private. Device recordings are separate. Any copies you save or share remain at their destination. **Delete All Memories** removes the saved memories for this account. **Delete My Account** is a separate action. If you want to stop renewal, cancel the subscription through Apple as well.
 
+**How do I review what SOLAPATH remembers?** Open **You → What SOLAPATH Remembers**. Use **Next** or **Previous** to browse 50 entries at a time. You can turn off or delete one memory. Deleting all memories applies to every page. If the list changes while you browse, reload it before trying again.
+
+**What happens when I ask a follow-up?** With Memory off, include the details you want Ask to use in your new question. The app can carry forward the Bible references from the previous answer. With Memory on, Ask may include up to four recent messages. Turning off Memory leaves saved conversations in place.
+
 ### Ayuda en español
 
 **¿Qué información guarda SOLAPATH sobre mi membresía?** Usamos las referencias de transacciones de Apple y los cambios de plan para verificar tu acceso y restaurar compras. Contamos las consultas diarias para mostrarte cuántas te quedan del límite que comparten Preguntar y las reflexiones. Si compartes el plan Familia, registramos las invitaciones, las decisiones de elegibilidad y los cambios de acceso.
@@ -101,6 +105,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **¿Puedo guardar una copia antes de eliminar mi cuenta?** En Privacidad y datos, abre **Descargar mis datos** y revisa qué registros se incluyen. Guarda el archivo en un lugar privado. Las grabaciones del dispositivo se manejan por separado. Las copias que guardes o compartas permanecerán en su destino. **Eliminar todos los recuerdos** borra los recuerdos guardados de esta cuenta. **Eliminar mi cuenta** es una acción distinta. Para detener la renovación, también debes cancelar la suscripción con Apple.
 
+**¿Cómo reviso lo que SOLAPATH recuerda?** Abre **Tú → Lo que SOLAPATH recuerda**. Usa **Siguiente** o **Anterior** para ver hasta 50 recuerdos por página. Puedes desactivar o eliminar un recuerdo. Si eliminas todos los recuerdos, se borran los de todas las páginas. Si cambia la lista, vuelve a cargarla antes de intentarlo de nuevo.
+
+**¿Qué ocurre si hago otra pregunta?** Si desactivas Memoria, incluye en tu nueva pregunta los detalles que quieras que use SOLAPATH. La aplicación puede conservar las referencias bíblicas de la respuesta anterior para esa consulta. Con Memoria activada, puede incluir hasta cuatro mensajes recientes. Desactivar Memoria conserva las conversaciones guardadas.
+
 ### Internal review on the signed build
 
 | Check | Evidence to keep |
@@ -108,6 +116,8 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 | Decline AI, then grant and withdraw on a synthetic account | English and Spanish status after relaunch. Check that declining preserves Bible access and that withdrawal prevents a further AI request. |
 | Compare the actual download with its disclosure | Record the build, displayed scope and manifest version. The standard build uses version 3. Only the explicitly enabled version 9 includes the additional membership, notification, community and communication categories. |
 | Interrupt a download and change accounts | No file or prior account data appears for the next user. Retry with the original account. Retain only pass or fail and the version, never a personal export. |
+| Turn off Memory in a second session | Repeat a question with synthetic context. Check that Ask omits earlier messages. Verify that a question about the previous verse still resolves in both languages. |
+| Browse with 51 disposable records | Verify 50 entries on page one and one on page two. Remove the last item, return to page one and switch accounts during a reload. Confirm no old entries appear. |
 | Check the two deletion paths | Cancel memory deletion and verify the records remain. With disposable data, confirm it affects only the selected account’s memories. Use a separate disposable account for full deletion and verify the Apple renewal reminder. |
 
 ## Public page follow-up

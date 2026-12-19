@@ -1,3 +1,4 @@
+import {disposableStorageTrial,preflight} from './staging-ask-storage.mjs';
 import {citationFixture} from './ask-citation-fixture.mjs';
 import {prepareLogs} from './ask-log-fixture.mjs';
 import {assembleAllowance} from './staging-ask-allowance.mjs';
@@ -174,8 +175,67 @@ export function checkStagingAsk({test,db,id,rpc}){
   const originalRows=await inventory();
   await db.exec(install);
   assert.equal(await reportRate(),'catalog_match');
-  await run({install,undo});
+  await run({install,undo,fixture,original});
   assert.deepEqual(await inventory(),originalRows);
+ });
+ rateTrial('read-only preflight and five-relation rehearsal preserve billing, history and account controls',async({fixture,original})=>{
+  const report=sqlStatements(preflight)[2].text;
+  const evaluate=async()=> (await rows(report.replace(original,fixture)))[0];
+  assert.equal((await rows(report))[0].staging_match,false);
+  assert.equal((await evaluate()).prerequisites,false);
+  // Only change the two positive matches in the disposable copy. Retain
+  // the original project refusal and exercise the opt-in separately.
+  const parts=disposableStorageTrial().split(original);
+  assert.equal(parts.length,4);
+  const install=parts[0]+original+parts.slice(1).join(fixture);
+  await reject(install,/disposable database required/);
+  await db.exec("set local solapath.fixture='disposable-ask-storage'");
+  await reject(install,/unexpected Ask storage state/);
+  await db.exec(assembleAllowance('forward').replace(original,fixture));
+  await db.exec(`alter table public.profiles add column ai_processing_consent boolean,
+    add column ai_processing_consent_version text,add column memory_enabled boolean;
+    alter table public.profiles enable row level security;
+    revoke select on public.profiles from public,service_role;
+    grant select(id,ai_processing_consent,ai_processing_consent_version) on public.profiles to service_role;`);
+  assert.equal((await evaluate()).prerequisites,false);
+  await reject(install,/unexpected Ask storage state/);
+  await db.exec('grant select(memory_enabled) on public.profiles to service_role');
+  const baseline=await evaluate();
+  assert.deepEqual(baseline,{staging_match:true,controls_idle:true,ask_match:true,readers_match:true,
+   service_authority:true,prerequisites:true,missing:5,matched:0});
+  for(const change of [
+   'update billing_candidate.purchase_binding_config set enabled=true',
+   'insert into billing_candidate.customer_sandbox_window values(true)',
+   'alter role service_role nobypassrls',
+   'create table public.audit_trail(dummy text)',
+   'grant execute on function public.billing_session_ask_allowance(uuid,uuid,boolean) to authenticated'
+  ])await reject(change+';'+install,/unexpected Ask storage state/);
+  await db.exec('savepoint empty_storage;'+install);
+  assert.deepEqual(await evaluate(),{...baseline,missing:0,matched:5});
+  await reject(install,/unexpected Ask storage state/);
+  const log="insert into public.ai_usage_log(provider,model) values('fixture','test')";
+  const audit="insert into public.audit_trail(query_id) values('fixture')";
+  for(const role of ['anon','authenticated']){
+   for(const q of [log,audit,'select title from public.library_sources','select doctrine_tags from public.source_chunks',
+    'select name from public.library_authors','select provider from public.ai_usage_log','select query_id from public.audit_trail'])
+    await reject('set local role '+role+';'+q,/permission denied/);
+  }
+  await rpc(log);await rpc(audit);
+  for(const q of ['select provider from public.ai_usage_log','select query_id from public.audit_trail',
+   'insert into public.ai_usage_log(user_id,provider,model) values(null,\'fixture\',\'test\')',
+   'update public.library_sources set verified=true','delete from public.source_chunks','select id from public.source_chunks'])
+   await reject('set local role service_role;'+q,/permission denied/);
+  const metadata='select source_id,doctrine_tags from public.source_chunks where verified';
+  assert.deepEqual(await rpc(metadata),[]);
+  await db.exec(`insert into public.library_authors values ('a','Test');
+   insert into public.library_sources(id,title,source_type,authority_level,author_id,content_status,copyright_status,license_type)
+   values('s','Test','test',1,'a','pending','pending','pending');
+   insert into public.source_chunks(source_id,doctrine_tags) values ('s',array['test']);`);
+  assert.deepEqual(await rpc(metadata),[]);
+  assert.deepEqual(await rpc('select title from public.library_sources where verified and public_domain'),[]);
+  assert.equal((await rows('select count(*)::int n from public.ai_usage_log where user_id is null and session_id is null'))[0].n,1);
+  await db.exec('rollback to empty_storage;release savepoint empty_storage');
+  assert.deepEqual(await evaluate(),baseline);
  });
  rateTrial('limits citation reads to required metadata and detects unexpected access',async()=>{
   const report=sqlStatements(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'))[2].text;

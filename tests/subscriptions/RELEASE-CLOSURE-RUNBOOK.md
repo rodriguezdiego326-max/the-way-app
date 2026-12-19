@@ -34,15 +34,35 @@ Replay schema and verify real Auth sessions, gateway checks, account revocation/
 
 ### December 18 candidate and hosted privacy checks
 
-The [candidate](https://github.com/rodriguezdiego326-max/the-way-app/commit/ce2389fb678cc746176c82880568ca2fbf6ac6f9) is unsigned. Its [validation run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50419445640) uses temporary local services. The earlier [purchase verification run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50418756233) covered the same checkout changes. StoreKit, the AI provider and commercial rights records were simulated. No offer, checkout setting, public page or commercial clearance changed.
+The [unsigned candidate](https://github.com/rodriguezdiego326-max/the-way-app/commit/26a94d09a758d2cc8506ae3b3987dce398d49ffb) passed [all four jobs](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50421342971). The app and service suites passed 1,179 checks and the data suites passed 741, for 1,920 automated checks. Three separate sign-in jobs covered Ask and checkout, export and account deletion. Each used a disposable local database. The store, provider and rights records were simulated. Build 363 remains the installed Sandbox version.
 
-The run passed 1,160 app and service checks and 736 data checks. The three local sign-in jobs passed separately. Afterward, eight additional reviewer cases brought the local membership, Apple catalog and purchase suite from 277 to 285 passing checks. Only tests and documentation changed after the automated build.
+The [earlier run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50420879729) isolated the Memory pages and checkout changes. The later run includes those changes and verifies the reduced conversation history. Count each case once using the later run.
+
+#### One read-only check during the Apple wait
+
+From the repository root run `node tests/subscriptions/release-host/staging-release-snapshot.mjs`. Run its SQL on Staging V2 only. It combines seven reports at the same statement timestamp and ends with rollback. It does not change tester settings, schedule an alert, call Apple or claim a receipt.
+
+| Field | December 18 at 18:59 Central | Decision |
+| --- | --- | --- |
+| `regular_363` | Wait for the window. The latest paid period was invalidated. | Use the [regular Sandbox procedure](customer-sandbox/billing-retry/grace/README.md#physical-check) once the time and eligibility checks permit it. Preserve only the regular preflight row for the period tracker. |
+| `staging_monitor` | Quiet and Free, billing disabled | This is the other Sandbox app. Use it for operator health only. A quiet monitor cannot verify grace or notification delivery. |
+| `ask` | Project, idle controls, service authority, 13 routines, consent and request guard matched. Five relations missing. | Check the [detailed report](release-host/ask-service-readiness.sql) for missing or changed grants. Matching the database alone cannot authorize a provider or a source. |
+| `family`, `ledger`, `six_export_routines_match` | 22 of 22, 16 of 16 and six exact matches | Reconcile any discrepancy against the individual reports before relying on the affected service. |
+| `permissions` | Three signed-in tests indicated. Memory update and deletion lack permissions. | Use separate disposable accounts on the intended service for ownership and session checks. Leave the Staging export fixture read-only. |
+
+The [storage rehearsal](release-host/staging-ask-storage.mjs) builds a read-only preflight by default. Its separate in-memory trial rejects the actual Staging fingerprint. It requires the consent and Memory fields, idle billing controls and the two service readers. The [integration test](release-host/staging-ask-qualification.mjs) exercises the two log tables and three citation tables together. It verifies column-limited service inserts, denial of service reads of those logs, denial of direct client access and metadata-only service reads. The trial refuses partial installations, a checkout window, enabled billing or changed permissions. Rolling back the savepoint restored the initial inventory.
+
+These five tables have **no hosted installation** from this test. Staging's function list also lacked the Ask and memory-retrieval endpoints. Before a hosted trial, confirm applicable retention, source permissions, the intended destination and provider limits. Verify nonempty authorized sources separately. Keep questions, prior conversation text, user IDs and tokens out of logs and test evidence.
+
+The snapshot and storage checks were added after the pinned app run. The follow-up offline suite passed 1,151 checks, including four new cases. The other 1,147 cases overlap the pinned run. They change operator reports and tests only. The app, native bridge and Ask runtime remain identical to the tested candidate.
 
 #### Device and checkout
 
-At 18:39 Central Staging showed Free, 21 paired receipts, zero unexpired and no signed deadline. The latest receipt remains excluded by its refund. The [tracker](customer-sandbox/billing-retry/grace/track-period-363.mjs) now routes a premature or future-dated expiry notice to review, including after the deadline has passed. It distinguishes a signed deadline with no expiry push from notification delivery.
+At 18:59 Central Staging showed Free, 21 paired receipts, zero unexpired and no signed deadline. The latest receipt remains excluded by its refund. The [tracker](customer-sandbox/billing-retry/grace/track-period-363.mjs) now routes a premature or future-dated expiry notice to review, including after the deadline has passed. It distinguishes a signed deadline with no expiry push from notification delivery.
 
 Membership checks the selected product again before handing off to the purchase client. A changed price or trial requires another review. An unavailable or conflicting product, a different account or leaving the screen during the check stops that tap. The later server checks for a purchase pause, changed allowance and outstanding transactions remain in place. Confirm the actual Apple sheet on the signed build. See the [product-by-product review](APP-STORE-SUBMISSION-DRAFT.md#product-review-on-the-signed-candidate).
+
+The [checkout client](../../src/lib/customerAppleSubscriptions.ts) checks whether the original Membership view is still current after the queue read and immediately before calling the native bridge. An abandoned preflight retires only its own reminder. After handoff the app still processes verified receipts, even if iOS changes visibility. On the signed candidate, check interruption before presentation separately from leaving during an Apple sheet. Confirm a fresh tap is needed in the first case and that recovery cannot duplicate a purchase in the second.
 
 #### Privacy controls
 
@@ -50,15 +70,29 @@ The [read-only operations report](release-host/privacy-write-readiness.sql) foun
 
 The [permission regression](release-host/privacy-write-readiness.test.mjs) uses a disposable database. It checks missing grants, missing policies, the active owner, a second account, an ended session, prohibited content edits and overly broad anonymous privileges. The [real sign-in test](release-host/export-local-auth.mjs) first checks read-only and zero-row denials, then exercises temporary owner-only actions. Of 1,005 synthetic memories, it changed and deleted one, checked a stale retry, deleted the remaining 1,004 and verified the other two accounts and personal prayers. Temporary grants and policies were removed in that test database.
 
+The [Memory screen tests](release-host/memory-pages.test.mjs) cover both languages, switching accounts while a page is loading, changing the last row, retrying a denied write and rejecting incomplete or foreign pages. The [reader](../../src/lib/ownedMemories.ts) fetches 50 records at a time, ordered by creation time and ID. A changed total during navigation requires a reload. This is a live list, so it does not guarantee a snapshot across simultaneous inserts and removals with an unchanged total.
+
+A real local login reached all 1,005 distinct IDs in 21 requests for pages. Deleting one left four on the last page. Removing the rest preserved prayers and the two other users. The [test permissions](release-host/memory-controls-fixture.mjs) use the existing active-session reader. The test rejected a disabled row policy, broad access, a second installation and an altered rollback target. Removing these permissions restored read-only access. Keep this fixture out of hosted migrations.
+
 Before release, compare two authorized test sessions on the intended server. Change the preference and consent separately. Confirm the other session sees the saved values, withdrawal blocks Ask without spending quota, and a different account cannot change either setting. Check unavailable reads, filtered writes, sign-out and retries. Verify the two deletion paths independently. Retain only the scope and result.
 
 #### Ask source and account checks
+
+The [conversation filter](../../supabase/functions/the-way-intelligence/askContext.ts) is shared by the app and server. The service checks the current account setting with AI consent. Only an explicit true value allows personal profile fields, relevant memories, either evidence collection or earlier messages. At most four recent messages are eligible. An empty, malformed or overlong message stops inclusion of that message and everything older. The current question is independent. A verse follow-up can carry structured Bible references with no earlier answer text. The filter does not erase stored records or recall information already processed.
+
+Use synthetic data for the hosted check. Turn off Memory on the second session before sending a previously prepared question on the first. Use a controlled test provider to verify that the question arrives without prior text or saved context. Repeat with permission withdrawn and confirm the service refuses the call before reserving usage. Record counts and outcomes only. The three citation tables and two logging tables still require qualification on the intended service.
 
 The real [commercial source list](../../supabase/functions/the-way-intelligence/commercialSourceGate.ts) remains empty. The isolated catalog accepts only reviewed metadata. Tests reject unapproved sources, changed editions, passage text access and unrelated attributions. English and Spanish recognition uses whole words. For the Spanish setting, “sin” is a preposition and “pecado” selects the sin topic. Tests distinguish “fe” from “fecha” and “sin” from “sing”.
 
 The [service inventory](release-host/ask-service-readiness.sql) now checks column access for the citation relations. Staging still lacks the usage and audit logs and all three citation relations. The noncommercial cache remains out of the commercial flow. Confirm actual approval, rights, coverage, consent, audit handling and spending limits before connecting real services. A same-account token refresh may continue an Ask request. A different profile or a changed account during memory retrieval or response handling must discard the operation.
 
 In the [local Auth rehearsal](release-host/ask-local-auth.mjs), two independent sessions saw matching consent and Memory settings. A request after consent withdrawal returned a permission denial without another usage entry or quota charge. A signed-out client made no call and an independent unsigned request received HTTP 401. The local client made 25 Ask calls, 11 accepted. Signed-in Spanish citation selection, removal of a Family adult, access expiry and checkout recovery all passed.
+
+#### Recheck of Staging and the two unsigned builds
+
+The December 18 read-only comparison matched all 11 Ask functions, two balance readers, 22 Family functions, 16 ledger functions and six export functions. The 38-table comparison remained unchanged. The Family monitor agreed with Free, with zero ready jobs, expired leases or stale active lineages. The existing three refresh reviews and six notification quarantines remained. All 16 simulated alert decisions matched. A real delivery failure still requires a separate check.
+
+After building both offline configurations, run `node scripts/verify-membership-bundle.mjs dist dist-extended`. The tool checks both languages, support and privacy links, marker exclusions and version-specific download routes. It compares the native product list, tier order, durations, Apple links and English and Spanish selections with the December 15 readback. Retain the signed product and link checks in the [submission draft](APP-STORE-SUBMISSION-DRAFT.md#product-review-on-the-signed-candidate). The offline test cannot attest to live pricing, listing state or screen reachability on iOS.
 
 ### December 18 evening verification
 
