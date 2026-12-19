@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {build} from 'esbuild';
 
-export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkBalance}){
+export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkBalance,sharedBuyer}){
  assert.equal(process.env.API_URL,'http://127.0.0.1:54321');
  assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
- const buyer=await createAccount(),other=await createAccount();
- const login=await signIn(buyer),stranger=await signIn(other);
+ const buyer=sharedBuyer?.buyer??await createAccount(),other=sharedBuyer?null:await createAccount();
+ const login=sharedBuyer?.login??await signIn(buyer),stranger=sharedBuyer?null:await signIn(other);
  assert.ok((await login.c.from('checkout_cases').select('sku')).error);
  const source=(await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,
   format:'iife',globalName:'checkoutApp',write:false,platform:'neutral',plugins:[{name:'fixtures',setup(b){
@@ -20,8 +20,8 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   }}]})).outputFiles[0].text;
  const prefix='com.rfgforge.solapath.',caps={free:2,personal_plus:7,family:11};
  const reminders=new Map(),finished=[],presented=[];
- let pauseOnSave=false,replaceLogin;
- const storage={read:async k=>reminders.get(k)??null,write:async(k,v)=>{reminders.set(k,v);if(pauseOnSave)paused=true;if(replaceLogin)await replaceLogin();},remove:async k=>reminders.delete(k)};
+ let pauseOnSave=false,afterReminder;
+ const storage={read:async k=>reminders.get(k)??null,write:async(k,v)=>{reminders.set(k,v);if(pauseOnSave)paused=true;if(afterReminder)await afterReminder();},remove:async k=>reminders.delete(k)};
  const proof=tx=>({transactionId:tx,signedTransaction:'sample.'+tx+'.local'});
  let pending=[],restorable=[],offer,loseReply=false,paused=false;
  const ownerRows=()=>Number(sql(`select count(*) from billing_candidate.lineages where account_id='${buyer.id}'`));
@@ -63,6 +63,39 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   return runInNewContext(source+'\ncheckoutApp',{currentClient,nativeBridge,storage,crypto,TextEncoder,setTimeout,clearTimeout});
  };
  let app=open(login);
+ if(sharedBuyer){
+  const initial=await app.loadCustomerBillingStatus();
+  assert.equal(initial.checkoutEnabled,true);
+  assert.equal(initial.plan,'free');
+  const before=initial.askAllowance;
+  assert.equal(before.viaFamily,true);
+  assert.equal(before.remaining,5);
+  const buyShared=()=>app.purchaseCustomerMembership(prefix+'plus.monthly',caps,buyer.id,()=>true,undefined,
+   {plan:'free',shared:true,balanceDay:before.day,balanceLimit:before.limit});
+  offer={sku:'plus.monthly',status:'cancelled'};
+  for(const membership of sharedBuyer.memberships){
+   assert.match(membership,/^[a-f0-9-]{36}$/);
+   const times=sql(`select verified_at::text||'|'||expires_at::text from billing_candidate.family_adult_eligibility where membership_id='${membership}'`);
+   assert.match(times,/^[0-9. :+-]+\|[0-9. :+-]+$/);
+   const [start,end]=times.split('|');
+   afterReminder=async()=>sql(`update billing_candidate.family_adult_eligibility set verified_at=now()-interval '2 days',expires_at=now()-interval '1 day' where membership_id='${membership}'`);
+   await assert.rejects(buyShared(),/checkout_access_changed/);
+   afterReminder=undefined;
+   assert.equal(presented.length+finished.length+pending.length+reminders.size+ownerRows(),0);
+   const stopped=await app.loadCustomerBillingStatus();
+   assert.equal(stopped.askAllowance?.viaFamily,undefined);
+   assert.equal(stopped.askAllowance?.remaining,0);
+   assert.equal(stopped.review,undefined);
+   sql(`update billing_candidate.family_adult_eligibility set verified_at='${start}',expires_at='${end}' where membership_id='${membership}'`);
+   assert.deepEqual((await app.loadCustomerBillingStatus()).askAllowance,before);
+  }
+  assert.equal(await buyShared(),'cancelled');
+  assert.deepEqual(presented,['cancelled']);
+  assert.equal(used(buyer.id),2);
+  assert.equal(reminders.size+finished.length+ownerRows(),0);
+  console.log('PASS real Family eligibility loss after saving stopped both handoffs and fresh cancellation retained two uses');
+  return;
+ }
  let spent=0,displayed;
  const verify=async(plan,limit)=>{
   const status=await app.loadCustomerBillingStatus();
@@ -109,9 +142,9 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
  // account at the storage boundary, before the native purchase call.
  const holder={c:login.c};
  app=open(holder);
- replaceLogin=async()=>{holder.c=(await signIn(buyer)).c};
+ afterReminder=async()=>{holder.c=(await signIn(buyer)).c};
  await assert.rejects(buy(plus,'cancelled'),/account_changed/);
- replaceLogin=undefined;
+ afterReminder=undefined;
  assert.notEqual(holder.c,login.c);
  await verify('free',2);
  assert.equal(reminders.size+presented.length+finished.length+pending.length+ownerRows(),0);

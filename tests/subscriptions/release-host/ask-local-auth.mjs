@@ -427,6 +427,10 @@ assert.equal(await adult.manageCustomerFamilySeat({action:'family_accept',invita
 assert.equal((await shared()).plan,'free');
 await checkBalance(b,member,'free',7,5);
 assert.equal((await own()).seats[0].state,'accepted');
+await exerciseCheckout({sql,used,sharedBuyer:{buyer:member,login:b,memberships:[m1,m2]}});
+await checkBalance(b,member,'free',7,5);
+await checkBalance(o,owner,'family',11,11);
+assert.equal((await own()).seats[0].invitation_id,seat);
 await createContent(b,true);
 await visibleContent(o,2);
 await createContent(reviewerDevice,false);
