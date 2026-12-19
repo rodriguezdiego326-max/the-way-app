@@ -1,37 +1,35 @@
-name: Regular SOLAPATH candidate checks
+name: Staging privacy and consent check
 on:
   push:
-    branches: [codex/household-invitation-continuity-363]
+    branches: [codex/staging-continuity-run-363-3]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
-  contents: read
+  id-token: write
 jobs:
-  local-auth:
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: [export, ask, deletion, storage]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '2ab05b62ef79eba45270c6626ee59831f843fd75'
+  continuity:
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '12983a899dd545d406fd70dd5321d51bafd83364'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    env:
-      VITE_SUPABASE_URL: https://offline.invalid
-      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+    timeout-minutes: 4
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-          ref: '2ab05b62ef79eba45270c6626ee59831f843fd75'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24.24.0'
-      - name: Install locked dependencies
-        id: deps
+      - name: Wait for the exact run binding
+        run: sleep 50
+      - name: Request only the fixed Staging exercise
         run: |
-          test "$(git rev-parse HEAD)" = '2ab05b62ef79eba45270c6626ee59831f843fd75'
-          npm ci --ignore-scripts --no-audit --no-fund
-      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
-        with:
-          version: '2.84.2'
-      - name: Exercise real local Auth and Edge Runtime
-        run: SOLAPATH_CONTINUITY_TEST=1 bash tests/subscriptions/release-host/ask-local-auth.sh ${{ matrix.scenario }}
+          node --input-type=module <<'NODE'
+          const run=process.env.GITHUB_RUN_ID;
+          const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          if(url.protocol!=='https:'||!url.hostname.endsWith('.actions.githubusercontent.com'))throw Error('Issuer URL');
+          url.searchParams.set('audience','solapath-continuity-'+run);
+          const auth=await fetch(url,{redirect:'error',headers:{authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+          if(!auth.ok)throw Error('OIDC unavailable');
+          const token=(await auth.json()).value;
+          if(typeof token!=='string'||token.length<100)throw Error('Missing credential');
+          const r=await fetch('https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/staging-continuity-probe',{
+            method:'POST',redirect:'error',headers:{authorization:'Bearer '+token},signal:AbortSignal.timeout(90000)});
+          const d=await r.json().catch(()=>({}));
+          const valid=x=>typeof x==='string'&&/^[a-z0-9_]{1,65}$/.test(x);
+          const checks=Array.isArray(d?.checks)?d.checks.filter(valid).slice(0,14):[];
+          const ok=r.status===200&&d?.ok===true&&d.clean===true&&checks.length===14&&d.failed==='';
+          console.log('Staging continuity',JSON.stringify({status:r.status,ok,clean:d?.clean===true,failed:valid(d?.failed)?d.failed:'',checks}));
+          if(!ok)throw Error('Staging rehearsal incomplete');
+          NODE
