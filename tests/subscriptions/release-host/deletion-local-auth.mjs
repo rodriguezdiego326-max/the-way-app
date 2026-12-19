@@ -54,6 +54,24 @@ assert.equal(missing[0][3],'{absent_in_fixture}');
 assert.ok(catalogRows(deletionCatalog.replace('public.delete_account_data(uuid,text)','public.absent_in_fixture(uuid,text)')).every(row=>row.at(-1)==='absent'));
 console.log('PASS catalog matched 59 direct and 3 related relations and the deletion function, then detected missing inputs and changed expected body');
 console.log('PASS verified bootstrap, current ledger, deletion RPC and current Ask counter installed');
+// Reuse the real grant resolver against the full church_profiles table.
+if(customer){
+ const ask=[];
+ const {installAskFixture}=await import('./ask-session-checks.mjs');
+ await installAskFixture(stmt=>ask.push(stmt.replace(/^create table public\.church_profiles\(id uuid primary key\);/,'')));
+ const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
+ const input=read('family-closure-local.sql');
+ assert.ok(input.trimEnd().endsWith('rollback;'));
+ assert.doesNotMatch(input,/\bcommit\s*;|delete from auth\./i);
+ const proof=JSON.parse(sql(input.replace('begin;',()=>['begin;',...ask,read('ask-allowance.sql')].join('\n'))));
+ assert.equal(Object.keys(proof).length,18);
+ assert.ok(Object.values(proof).every(v=>v===true));
+ assert.equal(sql(`select (select count(*) from auth.users),(select count(*) from account_closure.in_flight),
+  (select count(*) from public.account_deletion_audit),(select count(*) from billing_candidate.lineages),
+  (select count(*) from billing_candidate.daily_usage),public.billing_release_enabled(),
+  to_regprocedure('public.billing_session_ask_allowance(uuid,uuid,boolean)') is null`),'0|0|0|0|0|f|t');
+ console.log('PASS isolated cross-service rollback',Object.keys(proof).length,JSON.stringify(proof));
+}
 await delay(2000);
 const client=(key=ANON_KEY)=>createClient(origin,key,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}});
 const admin=client(SERVICE_ROLE_KEY);
