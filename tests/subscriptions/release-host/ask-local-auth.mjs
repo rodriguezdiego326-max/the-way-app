@@ -405,6 +405,34 @@ assert.equal((await own()).seats[0].invitation_id,seat);
 assert.equal((await own()).seats[0].state,'accepted');
 await privateChat();
 console.log('PASS Family lapse removes paid access for both accounts and preserves prior content, then renewal restores only the accepted seat');
+// A revocation before the paid end must be seen across the purchaser,
+// two adult sessions and both languages. No tester or live StoreKit data.
+const extra=await signIn(member);
+await checkBalance(extra,member,'free',7,4);
+const familySku='com.rfgforge.solapath.family.monthly';
+const reversalTime=sql("select (statement_timestamp() at time zone 'UTC')::text||'+00'");
+assert.match(reversalTime,/^[0-9. :+-]+$/);
+const revoke=()=>rpc(`billing_candidate.record_observation('9501','${owner.id}','9602','${reversalTime}','${reversalTime}',
+ '${familySku}',5,'${reversalTime}'::timestamptz+interval '1 day',false,'Production')`);
+assert.equal(revoke(),'stored');
+assert.equal(revoke(),'already_stored');
+assert.equal(rpc(`billing_candidate.record_observation('9501','${owner.id}','9602',now(),'${reversalTime}',
+ '${familySku}',1,now()+interval '1 day',true,'Production')`),'stale');
+await checkBalance(o,owner,'free',2,2);
+for(const login of [b,extra])await checkBalance(login,member,'free',2,0);
+await ask(extra,403,'estudio profundo',true,'Spanish');
+await ask(b,429,'daily limit');
+await ask(o,403,'Deep study',true);
+assert.equal(used(member.id),3);
+await privateChat();
+await visibleContent(extra,2);
+await createContent(extra,false);
+renewFamily('9698');
+await checkBalance(o,owner,'family',11,11);
+for(const login of [b,extra])await checkBalance(login,member,'free',7,4);
+await privateChat();
+ok(await extra.c.auth.signOut({scope:'local'}),'close third login');
+console.log('PASS early revocation denied both accounts across three sessions, replay failed and a new paid period restored the accepted seat without resetting usage');
 // A seat and an independent Personal Plus purchase may overlap. Neither
 // switching the source of access nor losing the seat resets today's usage.
 const personalSku='com.rfgforge.solapath.plus.annual';
@@ -520,6 +548,31 @@ for(const product of ['plus.monthly','plus.annual','family.monthly','family.annu
  await ask(device,403,'Deep study',true);
  await checkBalance(device,account,'free',2,1);
  console.log('PASS signed-in app balance and Deep study before and after simulated expiration',product);
+}
+// Repeat the last-use race with every paid SKU on separate accounts.
+// Short-lived test limits stay private to the disposable database.
+for(const sku of ['plus.monthly','plus.annual','family.monthly','family.annual']){
+ const account=await createAccount(),clients=await Promise.all([signIn(account),signIn(account)]);
+ const tier=sku.startsWith('family.')?'family':'personal_plus',cap=tier==='family'?11:7;
+ const ref=String(++lineage);
+ assert.equal(rpc(`public.billing_bind_purchase('${ref}','${account.id}','${ref}',now()-interval '2 seconds',
+  now()-interval '3 seconds','com.rfgforge.solapath.${sku}',now()+interval '1 day')`),'stored');
+ sql(`insert into billing_candidate.daily_usage values ('${account.id}',${utcDay}-1,'ask',${cap}),('${account.id}',${utcDay},'ask',${cap-1})`);
+ for(const client of clients)await checkBalance(client,account,tier,cap,1);
+ await preferences(clients[0]).withdrawAiConsent(account.id);
+ await ask(clients[1],403,'permiso',true,'Spanish');
+ assert.equal(used(account.id),cap-1);
+ await preferences(clients[1]).grantAiConsent(account.id);
+ const first=accepted;
+ const results=await Promise.all(clients.map((device,i)=>ask(device,'last-use','',true,i?'Spanish':'English')));
+ assert.equal(results.filter(v=>v==='stopped').length,1);
+ assert.equal(accepted,first+1);
+ assert.equal(used(account.id),cap);
+ for(const client of clients)await checkBalance(client,account,tier,cap,0);
+ await ask(clients[0],429,'daily limit',true);
+ await ask(clients[1],429,'límite diario',true,'Spanish');
+ for(const login of clients)ok(await login.c.auth.signOut({scope:'local'}),'finish race');
+ console.log('PASS paid last-use race, consent withdrawal, daily boundary and bilingual exhausted limits',sku);
 }
 const report=sql(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'));
 const readings=report.split('\n').filter(s=>s.startsWith('citations|'));
