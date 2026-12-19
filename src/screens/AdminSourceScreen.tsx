@@ -1,3 +1,5 @@
+import { ownerCatalog, ownerSnapshotsEnabled } from '@/lib/ownerAskSnapshot';
+import { useLanguage } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { X, Plus, Check, AlertCircle, Archive, Eye, Shield } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -26,7 +28,62 @@ interface ChunkDetail {
   verified: boolean;
 }
 
-export default function AdminSourceScreen({ onBack }: Props) {
+export default function AdminSourceScreen(props: Props) {
+  return ownerSnapshotsEnabled ? <VerifiedCatalog {...props} /> : <SourceEditor {...props} />;
+}
+
+function VerifiedCatalog({ onBack }: Props) {
+  const { language } = useLanguage();
+  const text = (en: string, es: string) => language === 'es' ? es : en;
+  const [entries, setEntries] = useState<Awaited<ReturnType<typeof ownerCatalog>> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let current = true;
+    const clear = () => {
+      current = false;
+      setEntries(null);
+      setFailed(true);
+    };
+    const { data } = supabase.auth.onAuthStateChange(event => {
+      if (event !== 'INITIAL_SESSION') clear();
+    });
+    const hide = () => { if (document.visibilityState === 'hidden') clear(); };
+    document.addEventListener('visibilitychange', hide);
+    if (document.visibilityState === 'hidden') clear();
+    else ownerCatalog().then(rows => { if (current) setEntries(rows); }, () => { if (current) clear(); });
+    return () => {
+      current = false;
+      data.subscription.unsubscribe();
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [revision]);
+  const reload = () => { setEntries(null); setFailed(false); setRevision(last => last + 1); };
+  return (
+    <div className="app-container bg-ink-950 min-h-screen px-6 pt-14 pb-28 overflow-y-auto">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="ui-label">{text('Verified sources', 'Fuentes verificadas')}</h1>
+        <button onClick={onBack} className="btn-ghost" aria-label={text('Close', 'Cerrar')}><X size={20} /></button>
+      </header>
+      <p className="text-sm text-ivory-300 my-4">{text(
+        'Read-only preview. Editing and full passages are unavailable here.',
+        'Vista de solo lectura. Aquí no se pueden editar las fuentes ni leer los pasajes completos.'
+      )}</p>
+      {failed ? <ErrorState message={text('Could not confirm access. Check your session and try again.',
+        'No se pudo confirmar el acceso. Revisa tu sesión y vuelve a intentarlo.')} onRetry={reload} />
+        : !entries ? <LoadingState message={text('Loading sources…', 'Cargando fuentes…')} />
+        : entries.length === 0 ? <EmptyState message={text('No verified sources yet.', 'Aún no hay fuentes verificadas.')} />
+        : <ul className="space-y-2">{entries.map(item => (
+          <li key={item.id} className="premium-card p-4 break-words">
+            <p className="text-ivory-100 font-medium">{item.title}</p>
+            <p className="text-ivory-300 text-sm">{[item.author, item.section].filter(Boolean).join(' · ')}</p>
+          </li>
+        ))}</ul>}
+    </div>
+  );
+}
+
+function SourceEditor({ onBack }: Props) {
   const [sources, setSources] = useState<LibrarySource[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,8 +113,7 @@ export default function AdminSourceScreen({ onBack }: Props) {
         .limit(50);
       if (err) throw err;
       setSources((data as LibrarySource[]) || []);
-    } catch (err) {
-      console.error('[AdminSource] load error:', err);
+    } catch {
       setError('Could not load sources from the database.');
     } finally {
       setLoading(false);
@@ -83,8 +139,7 @@ export default function AdminSourceScreen({ onBack }: Props) {
       if (data) setSources((prev) => [data as LibrarySource, ...prev]);
       setTitle(''); setChapter('');
       setShowNew(false);
-    } catch (err) {
-      console.error('[AdminSource] create error:', err);
+    } catch {
       setFormError('Could not add this source. Please try again.');
     } finally {
       setSaving(false);
@@ -102,10 +157,14 @@ export default function AdminSourceScreen({ onBack }: Props) {
       updates.verified = false;
     }
     try {
-      await supabase.from('library_sources').update(updates).eq('id', id);
-      loadSources();
-    } catch (err) {
-      console.error('[AdminSource] update error:', err);
+      const { data, error: writeError } = await supabase.from('library_sources')
+        .update(updates).eq('id', id).select('id,content_status,verified').single();
+      if (writeError || data?.id !== id || data?.content_status !== status || data?.verified !== updates.verified) {
+        setError('Could not confirm the update. Reload sources before trying again.');
+        return;
+      }
+      await loadSources();
+    } catch {
       setError('Could not update source status.');
     }
   }
@@ -123,8 +182,9 @@ export default function AdminSourceScreen({ onBack }: Props) {
         .order('chunk_index', { ascending: true });
       if (err) throw err;
       setChunks((data as ChunkDetail[]) || []);
-    } catch (err) {
-      console.error('[AdminSource] chunk inspect error:', err);
+    } catch {
+      setInspectingChunks(null);
+      setError('Could not load the passages. Reload sources and try again.');
     } finally {
       setChunksLoading(false);
     }
