@@ -42,7 +42,7 @@ function assemble(){
  return lines.join('\n');
 }
 
-export async function exerciseClosure({sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family}){
+export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family}){
  assert.equal(origin,'http://127.0.0.1:54321');
  assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
  assert.equal(process.env.SOLAPATH_COMBINED_TEST,'1');
@@ -115,7 +115,16 @@ export async function exerciseClosure({sql,origin,actorIds,sessions,extended,exp
  assert.deepEqual((await extended('C')).billing_family_seats,householdBefore.billing_family_seats);
  sql('drop trigger test_stop on public.account_deletion_audit;');
  console.log('PASS unmarked adult refused and failed deletion kept owner data and seat available for download');
- await invoke('A',200);
+ // Change household ownership after the adult's request reads shared
+ // prayers. A stale download must fail even though the adult still belongs.
+ const closeDuring=async(reader,owner,download)=>{
+  let completed=0;
+  duringDownload.set(reader,async()=>{await invoke(owner,200);completed++;});
+  await assert.rejects(download,/data_export_unavailable/);
+  assert.equal(completed,1);
+  assert.equal(duringDownload.size,0);
+ };
+ await closeDuring('C','A',()=>extended('C'));
  assert.equal(counts(),'0|0|0|0|0|1');
  assert.equal(sql(`select (select count(*) from auth.users where id='${A}'),
   (select count(*) from auth.sessions where user_id='${A}'),
@@ -134,7 +143,26 @@ export async function exerciseClosure({sql,origin,actorIds,sessions,extended,exp
  for(const name of ['family_walks','family_members','family_prayers'])assert.deepEqual(next[name],householdBefore[name]);
  assert.equal(next.billing_family_seats.length,0);
  assert.deepEqual((await readSimple('C')).ask_messages,next.ask_messages);
- for(const label of ['B','C'])ok(await sessions[label].auth.signOut({scope:'local'}),'sign out');
+ assert.equal(sql("select count(*) from public.family_account_memberships where role='OWNER' and profile_id='"+C+"'"),'1');
+ console.log('PASS ownership change suppressed the stale adult download and the retry returned the successor view');
+ // B owns a separate household with no joined adult. Attempt a standard
+ // export during closure. The previous result is never a fallback.
+ const lone=sql("select id from public.family_profiles where profile_id='"+B+"'");
+ assert.match(lone,/^[a-f0-9-]{36}$/);
+ const alone=()=>sql('select '+['family_profiles','family_account_memberships','family_members','family_walks','family_prayers']
+  .map((name,i)=>"(select count(*) from public."+name+" where "+(i?'family_profile_id':'id')+"='"+lone+"')").join(','));
+ assert.equal(alone(),'1|1|1|1|1');
+ ok(await admin.auth.admin.updateUserById(B,{app_metadata:{solapath_fixture:'deletion-v1'}}),'mark second');
+ await closeDuring('B','B',()=>readSimple('B'));
+ assert.equal(alone(),'0|0|0|0|0');
+ await assert.rejects(extended('B'),/data_export_unavailable/);
+ assert.equal(sql("select count(*) from auth.users where id='"+C+"'"),'1');
+ assert.equal(sql("select count(*) from public.account_deletion_audit"),'2');
+ const last=await extended('C');
+ for(const name of ['family_profiles','family_members','family_walks','family_prayers','memories','ask_messages','billing_daily_usage'])
+  assert.deepEqual(last[name],next[name]);
+ ok(await sessions.C.auth.signOut({scope:'local'}),'sign out');
+ console.log('PASS lone owner closure blocked the in-progress download, removed that household and preserved the other household');
  assert.equal(sql('select count(*) from auth.sessions'),'0');
- console.log('PASS owner closure removed 1005 memories, private chat, daily count and rate bucket, retired the seat, transferred the household once, preserved both peers and refused stale downloads');
+ console.log('PASS owner closure removed 1005 memories, private chat, daily count and rate bucket, retired the seat, transferred the household once, preserved both peers at handoff and refused stale downloads');
 }

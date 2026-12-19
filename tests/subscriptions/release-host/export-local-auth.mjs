@@ -74,6 +74,7 @@ const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts
 const exporter=new Function('activeClient',built.outputFiles[0].text+'\nreturn app;');
 const loss={drop:false,calls:0};
 let leave=false,pages=0;
+const duringDownload=new Map();
 await delay(2000);
 for(const label of LABELS){
  const c=client(ANON_KEY,async(url,init)=>{
@@ -90,6 +91,11 @@ for(const label of LABELS){
   }
   // Remove C from a second, independently signed-in client after shared
   // data was read but before the exporter's final membership check.
+  if(reply.ok&&path==='/rest/v1/family_prayers'&&duringDownload.has(label)){
+   const act=duringDownload.get(label);
+   duringDownload.delete(label);
+   await act();
+  }
   if(label==='C'&&leave&&path==='/rest/v1/family_prayers'){
    leave=false;
    ok(await sessions.A.rpc('remove_family_adult',{p_family_profile_id:family,p_target_profile_id:actorIds.C}),'remove adult');
@@ -146,7 +152,7 @@ const householdBefore=await extended('C');
 assert.equal(householdBefore.billing_family_seats[0].state,'accepted');
 if(process.env.SOLAPATH_COMBINED_TEST==='1'){
  const {exerciseClosure}=await import('./export-closure-local.mjs');
- await exerciseClosure({sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family});
+ await exerciseClosure({duringDownload,sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family});
 }else{
 leave=true;
 await assert.rejects(extended('C'),/data_export_unavailable/);
