@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build, transform } from 'esbuild';
+import {fixtures} from './membership-ui-fixtures.mjs';
+import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -12,57 +13,6 @@ const {createElement,act}=await import('react');
 const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url);
 const fixture=globalThis.__membership={language:'en',error:false,access:{owner:false,subscription:true,translation:false},links:[],billing:{enabled:false},purchases:[],restores:0};
-const fixtures={
- '@/lib/privacyConfig':(await transform(readFileSync('src/lib/privacyConfig.ts','utf8'),{loader:'ts'})).code,
- '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
- '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
- '@/lib/appleSubscriptions':`export async function recheckMembershipQuote(p){
-  const f=globalThis.__membership;
-  f.quoteId=p.id;
-  if(f.quoteWait)await f.quoteWait;
-  if(f.quoteError)throw Error(f.quoteError);
-  return 'quote-owner';
- };export function appleDiagnostic(){return ''};export function appleTrialStatus(p){return {trialAvailable:p.eligibleForIntro}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:p==='family'&&!!globalThis.__membership.trial,trialPeriodCount:globalThis.__membership.periods})));}`,
- '@/lib/customerAppleSubscriptions':`export function onCustomerBillingRefresh(cb){const f=globalThis.__membership;f.update=cb;return ()=>{delete f.update}}
-  export async function loadCustomerBillingStatus(){
-   const f=globalThis.__membership;
-   f.statusCalls=(f.statusCalls??0)+1;
-   if(f.delayedStatus)return f.delayedStatus;
-   if(!f.billing.enabled)return f.billing;
-   const r=f.savedReview;
-   if(r&&r.target===f.billing.plan&&(r.changingTier||r.outcome==='verified'))delete f.savedReview;
-   return {dailyAsk:{free:1,personal_plus:17,family:29},...f.billing,review:f.savedReview};
-  }
-  export async function dismissCheckoutReview(id){
-   const f=globalThis.__membership;
-   if(id!==f.savedReview?.id||f.clearFails)throw Error('stale');
-   delete f.savedReview;
-  }
-  export async function purchaseCustomerMembership(id,limits,owner,current){
-   if(owner!=='quote-owner'||id!==globalThis.__membership.quoteId)throw Error('account_changed');
-   const f=globalThis.__membership;
-   if(f.queueWait)await f.queueWait;
-   if(!current())throw Error('quote_unavailable');
-   f.purchases.push(id);f.shown=limits;
-   if(f.outcome==='changed'){f.billing.dailyAsk={...limits,family:31};throw Error('checkout_terms_changed')}
-   const target=id.includes('.family.')?'family':'personal_plus';
-   const outcome=f.outcome??'verified';
-   if(outcome==='interrupted')throw Error('checkout_interrupted');
-   if(outcome==='paused'){f.billing.checkoutEnabled=false;throw Error('checkout_paused')}
-   if(outcome!=='cancelled')f.savedReview={id:'attempt',target,changingTier:f.billing.plan!==target,outcome:outcome==='error'?'unconfirmed':outcome};
-   if(outcome==='error')throw Error('private fixture');
-   return outcome;
-  };export async function restoreCustomerMembership(sync){
-   const f=globalThis.__membership;
-   if(sync===true){f.restores++;if(f.syncFails)throw Error('private StoreKit text')}
-   else if(sync===false){f.checks++;if(f.checkFails)throw Error('private receipt text')}
-   else throw Error('unexpected recovery action');
-   return f.recoveryResult??{verified:1,unresolved:0};
- }`,
-
- '@capacitor/core':`export const Capacitor={getPlatform:()=> 'ios'};export const registerPlugin=()=>({});`,
- '@capacitor/browser':`export const Browser={open:async({url})=>globalThis.__membership.links.push(url)};`,
-};
 const result=await build({entryPoints:['src/screens/MembershipScreen.tsx'],bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.env.MODE':'"production"'},mainFields:['module','main'],jsx:'automatic',plugins:[{name:'fixture',setup(b){
  b.onResolve({filter:/^react(?:\/|$)/},args=>({path:pathToFileURL(require.resolve(args.path)).href,external:true}));
  b.onResolve({filter:/^(@\/|@capacitor\/)/},args=>fixtures[args.path]?{path:args.path,namespace:'fixture'}:undefined);
@@ -374,6 +324,29 @@ for(const es of [false,true]){
     'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/','https://solapath.app/privacy']);
   }));
  }
+ test(language+' help links work with checkout paused and a failed link allows retry',()=>screen(async()=>{
+  fixture.links=[];
+  fixture.billing={...fixture.billing,checkoutEnabled:false};
+  await click(button(refresh));
+  const panel=host.querySelector('nav');
+  assert.equal(panel.getAttribute('aria-label'),es?'Ayuda y políticas':'Support and policies');
+  const labels=es?['Términos estándar de Apple','Términos de SOLAPATH','Política de privacidad','Ayuda de SOLAPATH','Cómo eliminar tus datos']:
+    ['Apple standard terms','SOLAPATH terms','Privacy policy','SOLAPATH support','How to delete your data'];
+  const urls=['https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',...['terms','privacy','support','delete-data'].map(p=>'https://solapath.app/'+p)];
+  assert.deepEqual([...panel.querySelectorAll('button')].map(b=>b.textContent),labels);
+  fixture.failedLink=urls[3];
+  await click(button(labels[3]));
+  assert.match(host.querySelector('[role=alert]').textContent,es?/No se pudo abrir/:/Could not open/);
+  assert.ok(!host.textContent.includes('private navigation'));
+  fixture.failedLink=null;
+  for(const name of labels)await click(button(name));
+  assert.equal(host.querySelector('[role=alert]'),null);
+  assert.deepEqual(fixture.links,urls);
+  assert.deepEqual(fixture.purchases,[]);
+  assert.equal(fixture.restores,0);
+  assert.equal(fixture.checks,0);
+  await locked();
+ }));
  test(language+' stale and missing Apple offers block the sheet and require a new explicit tap',()=>screen(async()=>{
   for(const [kind,message] of [['quote_changed',es?'Apple actualizó':'Apple updated'],
    ['quote_unavailable',es?'No pudimos confirmar el precio':'Could not confirm the Apple price']]){

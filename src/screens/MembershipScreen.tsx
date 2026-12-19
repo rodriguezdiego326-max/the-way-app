@@ -341,7 +341,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       setAttempt(n => n + 1);
     }
   };
-  return <div className="app-container bg-ink-950 bg-parchment min-h-screen nav-safe-padding">
+  return <div className="app-container bg-ink-950 bg-parchment min-h-screen nav-safe-padding [overflow-wrap:anywhere]">
     <header className="px-6 pt-14 safe-top flex items-center justify-between">
       <button type="button" onClick={onBack} className="btn-ghost" aria-label={text('Back to profile', 'Volver al perfil')}><X size={20} /></button>
       <p className="ui-label">{text('Membership', 'Membresía')}</p><span className="w-10" />
@@ -476,10 +476,13 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         <p className="text-sm text-ivory-300">{text('If you have an active purchase but cannot access it, sign in to the original SOLAPATH account and use the Apple Account used for the purchase. Restore when available; do not buy again to resolve a verification problem.', 'Si tienes una compra activa pero no puedes acceder a ella, inicia sesión en la cuenta original de SOLAPATH y usa la cuenta de Apple con la que compraste. Restaura la compra cuando esté disponible; no vuelvas a comprar para resolver un problema de verificación.')}</p>
         <button type="button" className="btn-secondary" onClick={() => void open('https://support.apple.com/118223')}>{text('Request an Apple refund', 'Solicitar un reembolso a Apple')}</button>
       </section>
-      <div className="flex flex-wrap gap-4 text-sm">
-        <button type="button" className="underline text-ivory-300" onClick={() => void open('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')}>{text('Apple standard terms', 'Términos estándar de Apple')}</button>
-        <button type="button" className="underline text-ivory-300" onClick={() => void openPrivacyPolicy()}>{text('Privacy policy', 'Política de privacidad')}</button>
-      </div>
+      <nav aria-label={text('Support and policies', 'Ayuda y políticas')} className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+        <button type="button" className="min-h-[44px] underline text-ivory-300" onClick={() => void open('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')}>{text('Apple standard terms', 'Términos estándar de Apple')}</button>
+        <button type="button" className="min-h-[44px] underline text-ivory-300" onClick={() => void open('https://solapath.app/terms')}>{text('SOLAPATH terms', 'Términos de SOLAPATH')}</button>
+        <button type="button" className="min-h-[44px] underline text-ivory-300" onClick={() => { setLinkError(false); void openPrivacyPolicy().catch(() => setLinkError(true)); }}>{text('Privacy policy', 'Política de privacidad')}</button>
+        <button type="button" className="min-h-[44px] underline text-ivory-300" onClick={() => void open('https://solapath.app/support')}>{text('SOLAPATH support', 'Ayuda de SOLAPATH')}</button>
+        <button type="button" className="min-h-[44px] underline text-ivory-300" onClick={() => void open('https://solapath.app/delete-data')}>{text('How to delete your data', 'Cómo eliminar tus datos')}</button>
+      </nav>
       {linkError && <p role="alert" className="text-sm text-ivory-300">{text('Could not open the link. Please try again.', 'No se pudo abrir el enlace. Inténtalo de nuevo.')}</p>}
     </main>
   </div>;
