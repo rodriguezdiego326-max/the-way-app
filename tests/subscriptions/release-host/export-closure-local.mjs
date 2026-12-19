@@ -107,8 +107,45 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
   (select count(*) from billing_candidate.daily_usage where account_id='${A}'),
   (select count(*) from public.account_deletion_audit)`);
  assert.equal(counts(),'1005|1|1|1|1|0');
+ // A reviewed B in another household. C has no part in this review.
+ // Seed a past decision only. Exercise withdrawal through B's real session.
+ const reviewFields=['billing_adult_review_requests','billing_adult_review_audit','billing_adult_eligibility'];
+ if(customer){
+  const mid=sql(`select id from public.family_account_memberships where profile_id='${B}'`);
+  assert.match(mid,/^[a-f0-9-]{36}$/);
+  sql(`begin;
+   insert into billing_candidate.adult_review_requests(membership_id,account_id,requested_at,state,reviewed_at,reviewer_id)
+    values('${mid}','${B}',now()-interval '3 days','approved',now()-interval '2 days','${A}');
+   insert into billing_candidate.adult_review_audit(membership_id,account_id,reviewer_id,action,recorded_at)
+    values('${mid}','${B}','${A}','approved',now()-interval '2 days');
+   insert into billing_candidate.family_adult_eligibility(membership_id,account_id,verified_at,expires_at)
+    values('${mid}','${B}',now()-interval '2 days',now()-interval '1 day');
+   commit;`);
+  const data=await extended('B');
+  const fields=[['requested_at','reviewed_at','state'],['action','recorded_at'],['expires_at','verified_at']];
+  for(const [i,key] of reviewFields.entries()){
+   assert.equal(data[key].length,1);
+   assert.deepEqual(Object.keys(data[key][0]).sort(),fields[i]);
+  }
+  assert.equal(data.billing_adult_review_requests[0].state,'approved');
+  assert.equal(data.billing_adult_review_audit[0].action,'approved');
+  assert.ok(Date.parse(data.billing_adult_eligibility[0].expires_at)<Date.now());
+  const current=ok(await sessions.B.rpc('get_my_family_adult_review'),'expired status');
+  assert.equal(current.state,'expired');
+  const withdraw=who=>sessions[who].rpc('withdraw_family_adult_review',{p_membership:mid});
+  assert.equal(ok(await withdraw('C'),'unrelated withdrawal'),false);
+  assert.equal(ok(await withdraw('B'),'own withdrawal'),true);
+  assert.equal(ok(await withdraw('B'),'repeated withdrawal'),false);
+  console.log('PASS recorded approval, expired access, private review fields and subject-only withdrawal through signed-in RPC');
+ }
  const previous=await extended('B');
  const owner=await extended('A');
+ if(customer){
+  for(const key of reviewFields)for(const report of [owner,householdBefore])assert.deepEqual(report[key],[]);
+  assert.equal(previous.billing_adult_review_requests[0].state,'withdrawn');
+  assert.equal(previous.billing_adult_review_audit[0].action,'approved');
+  assert.deepEqual(previous.billing_adult_eligibility,[]);
+ }
  assert.equal(owner.memories.length,1005);
  assert.equal(owner.ask_messages.length,1);
  assert.equal(owner.billing_family_seats[0].state,'accepted');
@@ -227,6 +264,14 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  await assert.rejects(extended('A'));
  await assert.rejects(readSimple('A'));
  const next=await extended('C'),peer=await extended('B');
+ if(customer){
+  for(const key of reviewFields){
+   assert.deepEqual(peer[key],previous[key]);
+   assert.deepEqual(next[key],[]);
+  }
+  assert.equal(sql(`select count(*) from billing_candidate.adult_review_audit where account_id='${B}' and reviewer_id is null`),'1');
+  console.log('PASS reviewer closure removed reviewer attribution without changing the other account’s download');
+ }
  for(const name of ['ask_conversations','ask_messages','memories','billing_daily_usage']){
   assert.deepEqual(next[name],householdBefore[name]);
   assert.deepEqual(peer[name],previous[name]);
@@ -249,6 +294,12 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  await assert.rejects(extended('B'),/data_export_unavailable/);
  assert.equal(sql("select count(*) from auth.users where id='"+C+"'"),'1');
  assert.equal(sql("select count(*) from public.account_deletion_audit"),'2');
+ if(customer){
+  for(const table of ['adult_review_requests','adult_review_audit','family_adult_eligibility']){
+   assert.equal(sql(`select count(*) from billing_candidate.${table} where account_id='${B}'`),'0');
+  }
+  console.log('PASS subject closure cleared the withdrawn decision and the prior approval audit');
+ }
  const last=await extended('C');
  for(const name of ['family_profiles','family_members','family_walks','family_prayers','memories','ask_messages','billing_daily_usage'])
   assert.deepEqual(last[name],next[name]);

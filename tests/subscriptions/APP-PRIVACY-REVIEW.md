@@ -43,6 +43,12 @@ The [isolated restore](release-host/storage-local-auth.mjs) captured four synthe
 
 The regular service had the expected deletion fields and a known indentation-only variant of the reviewed routine. Its subscription schema still differs. Confirm the regular release's actual handling of ownership, rate limits and usage after integration. The separate Staging service now requires an active session for profile access. Its app-facing chat and memory tables retain the restricted export permissions. No hosted account was erased.
 
+## Family review decisions in a download
+
+A review decision and the current right to use shared features answer different questions. In the extended export, compare the eligibility end time with the decision date. A past approval may appear after the eligibility period has ended. After withdrawal, check for the withdrawn request, the separate earlier decision and no current eligibility period.
+
+For the hosted rehearsal use three disposable adults. Verify that the subject’s review export omits the reviewer and membership identifiers. Compare it after closing the reviewer’s account and verify that the stored attribution clears. Close the subject’s account separately and confirm disposal of their review records. Confirm the unrelated household receives no review details. Record counts and results only. Keep the retention decision open until the hosted behavior, provider copies and backups are accounted for.
+
 ## Closing a Family household
 
 Before publishing, confirm these outcomes on the intended service using two separate test households. Keep the Apple grace tester out of both. The [combined rehearsal](release-host/export-closure-local.mjs) checks these cases with synthetic records.
