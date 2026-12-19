@@ -103,6 +103,8 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **What if my question or answer doesn’t save?** If SOLAPATH can’t confirm that it saved your question, check Chat History before sending it again. If the answer is visible with a save warning, copy it before leaving the chat. Archive hides a chat from your recent list. Delete removes the chat and its messages. If a change can’t be confirmed, reopen Chat History to check it.
 
+**Can the person paying for Family see my Ask chats?** Your personal Ask history stays with your account. If the purchaser removes your Family access, you can still read your saved chats. Your available features and daily limit may change. Your download includes archived chats. Deleting a chat removes it from future downloads. It won’t erase copies you already saved.
+
 ### Ayuda en español
 
 **¿Qué información guarda SOLAPATH sobre mi membresía?** Usamos las referencias de transacciones de Apple y los cambios de plan para verificar tu acceso y restaurar compras. Contamos las consultas diarias para mostrarte cuántas te quedan del límite que comparten Preguntar y las reflexiones. Si compartes el plan Familia, registramos las invitaciones, las decisiones de elegibilidad y los cambios de acceso.
@@ -121,6 +123,8 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **¿Qué hago si no se guarda mi pregunta o la respuesta?** Si SOLAPATH no puede confirmar que guardó la pregunta, revisa el Historial antes de volver a enviarla. Si ves la respuesta con un aviso de guardado, cópiala antes de salir del chat. Archivar oculta el chat de la lista de recientes. Eliminar borra el chat y sus mensajes. Si no se puede confirmar un cambio, vuelve a abrir el Historial para comprobarlo.
 
+**¿Puede ver mis chats la persona que paga el plan Familia?** Tu historial personal sigue siendo privado. Si te quitan el acceso al plan Familia, puedes seguir leyendo tus conversaciones guardadas. Las funciones disponibles y el límite diario pueden cambiar. La descarga de tus datos incluye los chats archivados. Si eliminas un chat, ya no aparecerá en las descargas nuevas. Las copias que ya guardaste se conservan.
+
 ### Internal review on the signed build
 
 | Check | Evidence to keep |
@@ -132,6 +136,9 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 | Ask for help praying, then name a topic in each language | Use two synthetic prayers with different topics. Confirm no unrelated prayer title leaves the account. Repeat with Memory off. Verify the outgoing fields using test assertions, keeping only the result. |
 | Reopen after an interrupted temporary file removal | Use synthetic audio on a separate test account. Confirm the other account cannot retry the removal. Verify cleanup after returning to the original account and confirm the local recording remains available. |
 | Interrupt an Ask save on a disposable account | Confirm the draft or answer stays visible with the correct warning. Check that a second tap and Enter do not duplicate a request. Switch accounts while a reply is pending and verify no private text follows. |
+| Start an Ask chat with a rejected first message | Verify that neither the title nor the question remains and the allowance is unchanged. Separately simulate loss of the response after commit. Require a single owner chat, one question and at most one answer request. |
+| Remove a second adult after a private Deep Study chat | With separate accounts verify that the purchaser cannot read or download the conversation before or after removal. Confirm the member keeps the saved chat and their new allowance matches the service. |
+| Compare downloads after archive and deletion | Confirm only the archived chat appears in the owner’s next download. Check the other account’s download for both synthetic markers. Neither should appear. Keep the results only. |
 | Archive and delete two different synthetic chats | Check that archiving hides the chat while retaining its messages. A rejected deletion must preserve the conversation. A successful deletion should remove its messages and leave the other account intact. |
 | Review customer Membership and the owner panel | Require regular pricing and support links. Confirm there are no Sandbox purchase, test expiration or internal checkout controls. Use a separate diagnostic build for the owner test panel. |
 | Browse with 51 disposable records | Verify 50 entries on page one and one on page two. Remove the last item, return to page one and switch accounts during a reload. Confirm no old entries appear. |

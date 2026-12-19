@@ -12,12 +12,13 @@ export function comparePhone(row,phone){
  try{
   const first=time(phone.earliest),last=time(phone.latest),checked=time(row.checked_at);
   const paid=time(row.original_paid_end),deadline=time(row.grace_end);
-  if(first>last || last>checked || paid>=deadline)return unknown;
+  const failure=time(row.failure_seen);
+  if(first>last || last>checked || paid>=deadline || failure>=deadline || first<failure)return unknown;
   let from,until,expected='family';
   switch(row.device_comparison){
    case 'compare_family_in_grace':
     if(Number(row.expiry_notices)!==0)return unknown;
-    from=paid;until=deadline;break;
+    from=paid>failure?paid:failure;until=deadline;break;
    case 'compare_free_at_deadline':
     expected='free';from=deadline;until=null;break;
    case 'compare_recovery_in_grace':
@@ -26,7 +27,8 @@ export function comparePhone(row,phone){
     const early=row.device_comparison==='compare_recovery_in_grace';
     if(start<paid || signed<paid || (start<deadline)!==early || (signed<deadline)!==early ||
       (early && Number(row.expiry_notices)!==0))return unknown;
-    from=start>signed?start:signed;until=time(row.successor_end);break;
+    from=[start,signed,failure,time(row.recovery_seen),time(row.successor_recorded)].reduce((a,b)=>a>b?a:b);
+    until=time(row.successor_end);break;
    }
    default:return unknown;
   }

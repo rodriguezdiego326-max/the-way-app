@@ -94,7 +94,8 @@ six fractional digits. A pin before purchase or at the paid end is invalid.
 
 - Record the first automatic plan and its observation time before using any controls. If the phone clock cannot distinguish the boundary, leave the timing unresolved.
 - Use the same period's fresh report. Compare only if `expected_automatic_plan` is present, starting at `compare_from` inclusive and ending at `compare_before` exclusive. Do not extrapolate beyond `checked_at`. For Free, a null upper bound means to compare only through this check. Rerun after a later event or plan change.
-- For a recovery, the comparison begins at the later of the new purchase and signed recovery. A later Family observation alone cannot establish uninterrupted access. Keep the observation during grace as separate evidence.
+- For Family during grace, start at the later of the original paid end and server receipt of the grace notification. If that notification reached the server at or after the signed deadline, `review_grace_delivery` leaves the transition unverified.
+- For a recovery, wait until the service has received the grace and recovery notifications and recorded the new receipt. The comparison can begin only after all three are available and the purchase and signature times have been reached. A later Family observation alone cannot establish uninterrupted access. Keep the observation during grace as separate evidence.
 - `expiry_notices` counts matching signed expiration notices for this transaction at or after its grace deadline through this check. Zero leaves delivery unconfirmed even if the phone and server both went to Free. Review duplicate notices separately.
 
 A match describes only that observation. A stop or review result supplies no plan to compare. Never infer an iPhone result from SQL.
@@ -110,6 +111,6 @@ Use `node compare-phone-363.mjs` in this directory with a single JSON object on 
 | `automatic`, `sameAccount`, `checkoutPaused` | Boolean observations for this exact check |
 | `earliest`, `latest` | Earliest and latest possible UTC observation times, including uncertainty. Use ISO timestamps with seconds and a Z suffix. |
 
-Record the display first. Then refresh the tracker report for the original period. Never invent a precise timestamp from a message that only gives a minute. Both ends of the observation range must fit inside the verified interval and be no later than the report. A manual refresh, a build mismatch, a conflicting period, duplicate expiry notices or an uncertain boundary leaves the comparison open.
+Record the display first. Then refresh the tracker report for the original period. Never invent a precise timestamp from a message that only gives a minute. Use a fresh report that includes `failure_seen` and, for recovery, `recovery_seen` and `successor_recorded`. Both ends of the observation range must fit inside the verified interval and be no later than the report. A manual refresh, a build mismatch, a conflicting period, duplicate expiry notices or an uncertain boundary leaves the comparison open.
 
 A `matches_observation` result covers that single display. Record `expiryNoticeObserved` independently. A `plan_mismatch` needs review before any manual recovery. A late recovery cannot establish recovery within grace. Keep the Apple settings check, eligibility, continuity and second unpaid period separate. Never include a login, account token, screenshot or transaction in the input.

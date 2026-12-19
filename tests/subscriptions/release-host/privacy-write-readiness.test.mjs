@@ -90,4 +90,10 @@ test('chat transaction requires the reviewed invoker, active owner and both inse
  assert.deepEqual(await counts(),{chats:1,messages:1});
  await db.query('delete from auth.sessions where id=$1',[sessionId('A')]);
  await assert.rejects(start(crypto.randomUUID()),/active_session_required/);
+ const audit=readFileSync(new URL('privacy-write-readiness.sql',import.meta.url),'utf8');
+ const removal=async()=> (await db.exec(audit))[2].rows.find(r=>r.relation==='ask_conversations'&&r.operation==='DELETE').next_check;
+ assert.equal(await removal(),'test_signed_in');
+ // The remaining single-column cascade alone cannot guarantee matching owners.
+ await db.exec('alter table public.ask_messages drop constraint a17_ask_messages_parent_owner');
+ assert.equal(await removal(),'review_cascade');
 });

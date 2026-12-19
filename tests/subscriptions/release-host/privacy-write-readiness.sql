@@ -35,8 +35,12 @@ select relation, operation, fields,case
    select from pg_constraint fk join pg_class child on child.oid=fk.conrelid
    where child.relnamespace='public'::regnamespace and child.relname='ask_messages'
     and fk.contype='f' and fk.confrelid=t.oid and fk.convalidated and fk.confdeltype='c'
+    and cardinality(fk.conkey)=2
     and exists(select from unnest(fk.conkey,fk.confkey) as pair(k,f)
-       join pg_attribute x on x.attrelid=fk.conrelid and x.attnum=k and x.attname='conversation_id'
+       join pg_attribute x on x.attrelid=fk.conrelid and x.attnum=k and x.attname='user_id' and x.attnotnull
+       join pg_attribute y on y.attrelid=t.oid and y.attnum=f and y.attname='user_id' and y.attnotnull)
+    and exists(select from unnest(fk.conkey,fk.confkey) as pair(k,f)
+       join pg_attribute x on x.attrelid=fk.conrelid and x.attnum=k and x.attname='conversation_id' and x.attnotnull
        join pg_attribute y on y.attrelid=t.oid and y.attnum=f and y.attname='id')
  ) then 'review_cascade'
  when not exists (select from pg_policy p where p.polrelid=t.oid and p.polpermissive

@@ -424,7 +424,7 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     const graceRow=await readTracking();
     compareSyntheticDisplay(graceRow,'family',false);
     assert.equal(graceRow.expected_automatic_plan,'family');
-    assert.equal(+graceRow.compare_from,+graceRow.original_paid_end);
+    assert.equal(+graceRow.compare_from,Math.max(+graceRow.original_paid_end,+graceRow.failure_seen));
     assert.equal(+graceRow.compare_before,+graceRow.grace_end);
     assert.equal(Number(graceRow.expiry_notices),0);
     await send();assert.equal((await readTracking()).expected_automatic_plan,null);
@@ -432,12 +432,23 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     const renewed=await readTracking();
     compareSyntheticDisplay(renewed,'family',false);
     assert.equal(renewed.expected_automatic_plan,'family');
-    assert.equal(+renewed.compare_from,Math.max(+renewed.successor_start,+renewed.recovery_signed));
+    assert.equal(+renewed.compare_from,Math.max(+renewed.successor_start,+renewed.recovery_signed,+renewed.failure_seen,+renewed.recovery_seen,+renewed.successor_recorded));
     assert.equal(+renewed.compare_before,+renewed.successor_end);
+  });
+  // Backdate only the synthetic server receipt when modelling timely delivery.
+  async function elapsedAfterTimelyDelivery(){
+    await db.exec(`update billing_candidate.notification_inbox set received_at=statement_timestamp()-interval '2 minutes'
+      where notification_type='DID_FAIL_TO_RENEW';
+      update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'`);
+  }
+  test('an already elapsed grace notice cannot demonstrate an automatic transition',async()=>{
+    await subscribedBeforeExpiry();await grace();
+    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    assert.equal(await compare(),'review_grace_delivery');
   });
   test('Free comparison is independent of a matching grace expiry delivery',async()=>{
     await subscribedBeforeExpiry();await grace();
-    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    await elapsedAfterTimelyDelivery();
     const elapsed=await readTracking();
     compareSyntheticDisplay(elapsed,'free',false);
     assert.equal(elapsed.expected_automatic_plan,'free');
@@ -477,13 +488,13 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await subscribedBeforeExpiry();await grace();
     await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,$4,'reconcile','11','12')",
       [uuid(5),'b'.repeat(64),iso(-90000),type]);
-    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    await elapsedAfterTimelyDelivery();
     assert.equal(await compare(),'review_expiry_timing');
     assert.equal(await receipts(),1);
   });
   test('a signed deadline without an expiry push remains comparable after the original period',async()=>{
     await subscribedBeforeExpiry();await grace();
-    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    await elapsedAfterTimelyDelivery();
     assert.equal(await compare(),'compare_free_at_deadline');
     assert.equal(await receipts(),1);
   });
@@ -492,7 +503,7 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'GRACE_PERIOD_EXPIRED','reconcile','11','12')",
       [uuid(5),'b'.repeat(64),iso(-50000)]);
     assert.equal(await compare(),'review_expiry_timing');
-    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    await elapsedAfterTimelyDelivery();
     assert.equal(await compare(),'compare_free_at_deadline');
     await send();await status();
     assert.equal(await compare(),'compare_late_recovery');

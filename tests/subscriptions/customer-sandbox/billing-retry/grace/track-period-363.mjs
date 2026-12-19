@@ -56,7 +56,7 @@ baseline as (
 ), comparison as (
 select s.checked_at,b.end_at as original_paid_end,s.receipts,s.pairing,
  s.observation as latest_period,g.grace_end,g.observation as recovery_state,
- g.failure_seen,g.recovery_seen,g.recovery_signed,g.purchased_at as successor_start,g.expires_at as successor_end,
+ g.failure_seen,g.recovery_seen,g.recovery_signed,g.recorded_at as successor_recorded,g.purchased_at as successor_start,g.expires_at as successor_end,
  (select count(*) from billing_candidate.notification_inbox i
   join billing_candidate.customer_sandbox_receipts r on r.original_id=i.original_transaction_id and r.transaction_id=i.transaction_id
   join billing_candidate.staging_sandbox_membership_fixture a on a.account_id=r.account_id
@@ -79,6 +79,8 @@ select s.checked_at,b.end_at as original_paid_end,s.receipts,s.pairing,
  when g.prior_expiry is null or g.grace_end<=b.end_at or g.isolated is not true
    then 'no_matching_grace'
  when g.conflicting_end then 'review_expiry_timing'
+ when g.failure_seen is null or g.failure_seen>=g.grace_end or g.failure_seen>s.checked_at
+   then 'review_grace_delivery'
  when s.receipts=b.initial_count and g.observation='awaiting_recovery' and s.signed_deadline=g.grace_end
    and s.next_check='follow_existing_grace' and s.checked_at>=b.end_at and s.checked_at<g.grace_end
    then 'compare_family_in_grace'
@@ -87,6 +89,7 @@ select s.checked_at,b.end_at as original_paid_end,s.receipts,s.pairing,
    then 'compare_free_at_deadline'
  when s.receipts=b.initial_count+1 and s.next_check='compare_with_device_and_apple_settings'
    and g.purchased_at=s.purchased_at and g.expires_at=s.paid_end and g.recovery_signed<=s.checked_at
+   and g.recovery_seen<=s.checked_at and g.recorded_at<=s.checked_at
    and g.purchased_at>=b.end_at then case
     when g.observation='verified_successor_during_grace' and g.purchased_at<g.grace_end
       and g.recovery_signed<g.grace_end then 'compare_recovery_in_grace'
@@ -103,10 +106,10 @@ select *,
   when 'compare_recovery_in_grace' then 'family'
   when 'compare_late_recovery' then 'family' end as expected_automatic_plan,
  case
-  when device_comparison='compare_family_in_grace' then original_paid_end
+  when device_comparison='compare_family_in_grace' then greatest(original_paid_end,failure_seen)
   when device_comparison='compare_free_at_deadline' then grace_end
   when device_comparison in ('compare_recovery_in_grace','compare_late_recovery')
-    then greatest(successor_start,recovery_signed) end as compare_from,
+    then greatest(successor_start,recovery_signed,failure_seen,recovery_seen,successor_recorded) end as compare_from,
  case
   when device_comparison='compare_family_in_grace' then grace_end
   when device_comparison in ('compare_recovery_in_grace','compare_late_recovery')
