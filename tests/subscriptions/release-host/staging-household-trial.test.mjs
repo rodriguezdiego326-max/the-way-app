@@ -42,3 +42,17 @@ test('revocation and expired session exercise stays inside an aborted branch',()
  assert.match(section,/remaining' is distinct from '0'[\s\S]*'limit_reached'[\s\S]*'upgrade_required'/);
  assert.match(section,/count\(distinct user_id\) from public.ask_messages[\s\S]*from public.memories[\s\S]*errcode='P7143'[\s\S]*exception when sqlstate 'P7143'[\s\S]*is distinct from house/);
 });
+
+const eligibility=readFileSync(new URL('staging-eligibility-trial.sql',import.meta.url),'utf8');
+test('eligibility trial uses only the staging guards and synthetic membership pair',()=>{
+ const slice=s=>s.slice(s.indexOf(' if (select encode'),s.indexOf(' if (select count(*) from billing_candidate.usage_limits'));
+ assert.ok(slice(eligibility).startsWith(slice(trial)));
+ assert.match(eligibility,/review eligibility triggers/);
+ assert.equal(eligibility.match(/foreach who in array array\[hm,gm\]/g)?.length,2);
+ assert.equal(eligibility.match(/where membership_id=who and account_id in \(holder,guest\)/g)?.length,4);
+ assert.match(eligibility,/where membership_id=gm and account_id=guest/);
+ assert.equal(eligibility.match(/update billing_candidate\.family_adult_eligibility/g)?.length,5);
+ assert.match(eligibility,/raise exception using errcode='P7142'[\s\S]*exception when sqlstate 'P7142'[\s\S]*baseline not restored/);
+ assert.match(eligibility,/rollback;\s*$/);
+ assert.doesNotMatch(eligibility,/\b(commit|delete|truncate|drop|alter|grant|create|execute)\b/i);
+});

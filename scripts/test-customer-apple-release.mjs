@@ -1153,3 +1153,13 @@ test('same account with a replaced session after saving needs a new checkout tap
  assert.equal(count(f,'purchase'),1);
  assert.equal(f.storage.size,0);
 });
+
+test('credential refresh in an open purchase sheet preserves receipt verification for the original account',async()=>{
+ const {module:m,f}=await harness({...live});
+ f.onSheet=()=>{f.token='refreshed-during-sheet'};
+ assert.equal(await m.purchaseCustomerMembership(product,limits,account,()=>true,undefined,
+  {plan:'personal_plus',shared:false}),'verified');
+ for(const action of ['purchase','claim','finish'])assert.equal(count(f,action),1);
+ assert.equal(f.storage.size,0);
+ assert.equal(count(f,'restore'),0);
+});
