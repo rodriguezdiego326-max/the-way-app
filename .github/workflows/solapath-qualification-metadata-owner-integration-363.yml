@@ -1,0 +1,53 @@
+name: SOLAPATH disposable subscription checks
+on:
+  push:
+    branches: ['codex/solapath-qualification-metadata-owner-integration-363']
+permissions:
+  contents: read
+env:
+  VITE_SUPABASE_URL: https://offline.invalid
+  VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+  SUPABASE_TELEMETRY_DISABLED: "true"
+jobs:
+  verify:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [ask, customer, grants, privacy, payment]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d92c9ac9478aee7961e471b86fd8872b78dd7689
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: matrix.area == 'ask' || matrix.area == 'closure' || matrix.area == 'deletion'
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: 2.84.2
+      - name: Test isolated services
+        env:
+          SOLAPATH_CUSTOMER_CLOSURE: "1"
+          AREA: ${{ matrix.area }}
+        run: |
+          set -euo pipefail
+          case "$AREA" in
+            ask|storage|deletion) bash tests/subscriptions/release-host/ask-local-auth.sh "$AREA" ;;
+            export) SOLAPATH_CONTINUITY_TEST=1 bash tests/subscriptions/release-host/ask-local-auth.sh export ;;
+            closure) SOLAPATH_COMBINED_TEST=1 SOLAPATH_RECOVERY_TEST=1 bash tests/subscriptions/release-host/ask-local-auth.sh export ;;
+            offline) node --test tests/subscriptions/release-host/{continuity-close,continuity-memory,staging-household-trial,store-review-checks,us-launch-catalog}.test.mjs ;;
+            archive) node tests/subscriptions/release-host/ask-recovery-archive.mjs ;;
+            privacy) bash tests/subscriptions/release-host/check-data-lifecycle.sh 2>&1 | cut -c1-300 ;;
+            alert) node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-host/{ask-rate-preserve,billing-alert-path,store-review-checks,regular-catalog-boundary,us-launch-catalog}.test.mjs ;;
+            swift) node tests/subscriptions/release-host/native-membership-period.mjs && node tests/subscriptions/release-host/native-membership-quote.mjs ;;
+            customer) npm run typecheck && bash scripts/check-ios-build-modes.sh ;;
+            payment) node --import ./tests/subscriptions/offline-network-guard.mjs --test scripts/test-customer-apple-release.mjs scripts/test-membership-ui.mjs scripts/test-apple-sandbox.mjs ;;
+            hosted) node --test tests/subscriptions/release-host/{continuity-ask,continuity-memory,continuity-close,continuity-preflight,staging-household-trial}.test.mjs ;;
+            grants) node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-host/ask-access-rehearsal.test.mjs ;;
+            *) exit 2 ;;
+          esac
