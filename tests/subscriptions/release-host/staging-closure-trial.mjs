@@ -76,6 +76,16 @@ const check=`
       or not exists(select from public.church_live_translation_settings where church_id=org and created_by_profile_id is null and updated_by_profile_id=guest)
       or not exists(select from public.church_profiles where id=org and user_id is null and source='released')
     then raise exception 'survivor continuity'; end if;
+    a:=public.billing_session_ask_allowance(guest,gs,false);
+    if a->>'tier' is distinct from 'free' or a->>'remaining' is distinct from '0'
+      or public.billing_session_ask_allowance(guest,gs2,false) is distinct from a
+      or public.billing_reserve_session_ask(guest,gs,false,false) is distinct from 'limit_reached'
+      then raise exception 'handoff should not transfer access or reset usage'; end if;
+    -- Measure the service-only database boundary during the Auth gap.
+    -- No external provider is invoked. Both observations roll back.
+    report:=report||jsonb_build_object('handoff_free_capped',true,
+      'pending_auth_tier',public.billing_session_ask_allowance(holder,hs,false)->>'tier',
+      'pending_auth_reservation',public.billing_reserve_session_ask(holder,hs,false,false));
     report:=report||jsonb_build_object('interrupted_then_retried',true,'handoff_and_shared_prayer',true,
      'private_data_cleared',true,'survivor_counter_and_history',true,'translation_attribution',true,
      'remaining_profile_links',jsonb_build_object(

@@ -196,6 +196,7 @@ assert.equal((await health.json()).provider_check,'not_run');
 await ask(a,503,'verify your access');
 assert.equal(used(member.id),0);
 sql('update billing_candidate.purchase_binding_config set enabled=true');
+(await import('./customer-closure/ask-profile-local.mjs')).verifyClosedAsk(sql,member.id,a.sid,b.sid,owner.id,o.sid);
 if(migrated){
  // Exercise a paused UPDATE and INSERT over the real local REST boundary.
  // The short-term token bucket is independent of the daily allowance.
