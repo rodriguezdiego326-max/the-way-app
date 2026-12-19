@@ -1,13 +1,13 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-allowance-continuity-363]
+    branches: [codex/regular-privacy-and-grace-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
   regular:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'f2c83427f2b23b92541cafdebc4769174d9e4816'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '7c6895f9f3887747f8c872c1849d9ef1c7c93f64'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -17,14 +17,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 'f2c83427f2b23b92541cafdebc4769174d9e4816'
+          ref: '7c6895f9f3887747f8c872c1849d9ef1c7c93f64'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = 'f2c83427f2b23b92541cafdebc4769174d9e4816'
+          test "$(git rev-parse HEAD)" = '7c6895f9f3887747f8c872c1849d9ef1c7c93f64'
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck all regular app sources
         run: |
@@ -70,6 +70,15 @@ jobs:
               for p in copies.rglob('*.json'): json.loads(p.read_text())
               print(name,'identical parsed JSON files',len(expected))
           PY
+      - name: Require an explicit build choice for the extended download
+        if: "!cancelled() && steps.bundle.outcome == 'success'"
+        run: |
+          set -euo pipefail
+          if grep -q 'export_my_communication_email_history_v1' dist/assets/*.js; then exit 1; fi
+          VITE_SOLAPATH_ACCOUNT_EXPORT=v9 node --max-old-space-size=6144 node_modules/vite/bin/vite.js build --mode production --logLevel warn --outDir dist-extended
+          grep -q 'export_my_communication_email_history_v1' dist-extended/assets/*.js
+          grep -q 'export_my_billing_records_v1' dist-extended/assets/*.js
+          if grep -qE 'checkout_cases|apple-customer-sandbox|checkout-local' dist-extended/assets/*.js; then exit 1; fi
       - name: Reproduce the complete offline subscription checks
         if: "!cancelled() && steps.deps.outcome == 'success'"
         run: |
@@ -85,8 +94,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [ask]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'f2c83427f2b23b92541cafdebc4769174d9e4816'
+        scenario: [export]
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '7c6895f9f3887747f8c872c1849d9ef1c7c93f64'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -96,14 +105,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 'f2c83427f2b23b92541cafdebc4769174d9e4816'
+          ref: '7c6895f9f3887747f8c872c1849d9ef1c7c93f64'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = 'f2c83427f2b23b92541cafdebc4769174d9e4816'
+          test "$(git rev-parse HEAD)" = '7c6895f9f3887747f8c872c1849d9ef1c7c93f64'
           npm ci --ignore-scripts --no-audit --no-fund
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
