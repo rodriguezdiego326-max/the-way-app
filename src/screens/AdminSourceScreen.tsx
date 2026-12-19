@@ -1,4 +1,4 @@
-import { ownerCatalog, ownerSnapshotsEnabled } from '@/lib/ownerAskSnapshot';
+import { ownerCatalog, ownerSnapshotsEnabled } from '../lib/ownerAskSnapshot';
 import { useLanguage } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { X, Plus, Check, AlertCircle, Archive, Eye, Shield } from 'lucide-react';
