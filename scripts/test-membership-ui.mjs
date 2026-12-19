@@ -839,7 +839,7 @@ async function signOutApp(f){
       releasePushForSignOut=async()=>{f.push++},releaseOnboardingRemindersForSignOut=async()=>f.wait,
       cancelOnboardingReminderWork=noop,watchAudioCleanup=noop,sweepUserDrafts=noop,resumeDeletedSession=async()=>f.resume?.()??'ready',watchCustomerRecovery=id=>{
        f.seen?.push(id);f.watching=id;return ()=>{f.watching=null}
-      },parsePassageReference=noop,isDevOverlayType=()=>false,finishSetup=noop,PURPOSE_FILM_SOURCES={},
+      },parsePassageReference=noop,isDevOverlayType=()=>false,finishSetup=noop,PendingProfileRemoval=class extends Error {},PURPOSE_FILM_SOURCES={},
       loadCircleForActivity=noop,resolveActivityDestination=noop,fetchActivityById=noop,markActivityRead=noop;
     `};
    });

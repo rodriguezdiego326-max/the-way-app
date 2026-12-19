@@ -87,3 +87,16 @@ for(const [heading,end,options,retry,pending,local] of [
   }
  });
 }
+
+const setup=readFileSync(new URL('../../../src/components/Onboarding.tsx',import.meta.url),'utf8');
+for(const [button,action] of [
+ ['Review account deletion','It does not submit a request.'],
+ ['Revisar la eliminación de la cuenta','sin enviar una solicitud.']
+]){
+ test('pending account recovery in setup / '+button,()=>{
+  assert.ok(setup.includes("'"+button+"'"));
+  const paragraphs=draft.split(/\n\n/).filter(line=>line.includes('**'+button+'**'));
+  assert.equal(paragraphs.length,1);
+  assert.ok(paragraphs[0].includes(action));
+ });
+}
