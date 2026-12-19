@@ -108,6 +108,8 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  const standard=await readSimple('A');
  assert.equal(standard.memories.length,1005);
  console.log('PASS same database supports both owner exports, service-only log appends and current Ask rate counters');
+ const drill=process.env.SOLAPATH_RECOVERY_TEST==='1'?
+  await (await import('./closure-restore-local.mjs')).capture({sql,actorIds,sessions,admin,ok,origin}):null;
  // Only the disposable owner is marked for this one guarded Edge function.
  ok(await admin.auth.admin.updateUserById(A,{app_metadata:{solapath_fixture:'deletion-v1'}}),'mark');
  const invoke=async(label,status,step)=>{
@@ -133,7 +135,7 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  // prayers. A stale download must fail even though the adult still belongs.
  const closeDuring=async(reader,owner,download)=>{
   let completed=0;
-  duringDownload.set(reader,async()=>{await invoke(owner,200);completed++;});
+  duringDownload.set(reader,async()=>{await invoke(owner,200);if(drill)await drill.closed(owner);completed++;});
   await assert.rejects(download,/data_export_unavailable/);
   assert.equal(completed,1);
   assert.equal(duringDownload.size,0);
@@ -175,6 +177,7 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  const last=await extended('C');
  for(const name of ['family_profiles','family_members','family_walks','family_prayers','memories','ask_messages','billing_daily_usage'])
   assert.deepEqual(last[name],next[name]);
+ if(drill)await drill.restore();
  ok(await sessions.C.auth.signOut({scope:'local'}),'sign out');
  console.log('PASS lone owner closure blocked the in-progress download, removed that household and preserved the other household');
  assert.equal(sql('select count(*) from auth.sessions'),'0');

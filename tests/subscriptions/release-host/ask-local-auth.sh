@@ -29,6 +29,9 @@ cleanup() {
 }
 supabase init >/dev/null
 exclude=realtime,storage-api,imgproxy,inbucket,postgres-meta,studio,logflare,vector,supavisor
+if [[ "$mode" == export && "${SOLAPATH_COMBINED_TEST:-}" == 1 && "${SOLAPATH_RECOVERY_TEST:-}" == 1 ]]; then
+  exclude=realtime,imgproxy,inbucket,postgres-meta,studio,logflare,vector,supavisor
+fi
 if [[ "$mode" == storage ]]; then
   sed -i "s/^project_id = .*/project_id = \"$project\"/" supabase/config.toml
   exclude=realtime,imgproxy,inbucket,postgres-meta,studio,logflare,vector,supavisor
