@@ -32,6 +32,28 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### December 18 household deletion and active downloads
+
+**Verification.** [Source 8e04cb33](https://github.com/rodriguezdiego326-max/the-way-app/commit/8e04cb332db4831fdc1d49b8e19abfff0f0ada88) passed [all four jobs](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50449111036). The regular job passed 1,246 app and service checks plus 782 data checks, with no failures or skips. Separate jobs covered signed-in Ask, ordinary export and combined closure. The latter matched 72 field types and 16 foreign keys after setup and detected four intentionally wrong expectations. All three disposable stacks were removed. The store and AI provider were simulated. These checks overlap earlier runs.
+
+**Where to resume.** Keep Staging V2 read-only. The [combined test](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50448895621) starts from the export schema with three synthetic accounts and two households. It adds the current Ask rate guard and reproduces the same missing table list seen on Staging. This is a disposable copy of the fixture design. No hosted data was copied.
+
+1. Compare the service with `node tests/subscriptions/release-host/staging-release-snapshot.mjs`. Run the generated SQL in a read-only session on Staging V2. At 23:30 Central, all 22 Family, 16 ledger and six export routines matched. The nine Memory sources and three read paths qualified for signed-in checks. Six writes were unavailable. Consent and Memory changes need active-session review. The chat-start routine, five Ask tables and the Ask, Memory retrieval and account deletion endpoints were absent.
+2. Generate [the table inventory](release-host/deletion-catalog.mjs) and [the field and relationship inventory](release-host/deletion-links.mjs) separately with Node. Run each generated read-only report. Compare the results below before deciding which service needs work. Do not replay an empty-database installer on this project.
+3. On a disposable GitHub-hosted Ubuntu runner with the locked dependencies and Supabase CLI 2.84.2, run `SOLAPATH_COMBINED_TEST=1 bash tests/subscriptions/release-host/ask-local-auth.sh export`. Use a separate job for the ordinary export scenario without the flag. Confirm removal of both temporary stacks. These tests do not install a hosted service.
+4. Before a hosted rehearsal, reconcile session checks, field permissions, approved content, retention and the endpoint versions on the intended service. Use separate test households there. Keep the grace tester out of deletion and restore exercises.
+
+| Check | Staging V2, December 18 | What requires review |
+| --- | --- | --- |
+| Tables and routine | 44 of 59 direct and one of three related tables. Deletion routine absent. | Determine which missing modules belong in the planned service. |
+| Routine fields | 52 types matched. All 20 remaining fields belong to the 15 absent direct tables. | Treat a missing field on a present table separately from a missing table. Recheck assignment rules, indexes, grants and triggers. |
+| Selected foreign keys | 16 of 16 matched, including the message-to-conversation ownership pair. | The household references its owner with a restriction. Transfer or remove that household before removing the profile. Review unlisted links separately. |
+| Operations | Staging billing disabled and quiet, three prior refresh reviews and six prior quarantines. Regular Build 363 had 21 paired receipts, zero unexpired periods and no signed grace deadline. | A quiet Staging monitor cannot verify the regular app. Preserve the refunded period as historical evidence only. |
+
+**What the isolated run demonstrated.** Rolling back the schema changes restored the original inventory. An unmarked caller could not delete data. An injected audit failure preserved the owner’s export and accepted seat. A successful retry removed 1,005 memories, the owner’s chat, daily usage and rate bucket. The two synthetic log entries without account keys remained. Test provider retention separately.
+
+When ownership changed during an adult’s download, the app discarded the result. A fresh request returned shared prayers, walks and members alongside the adult’s own private records. The purchaser’s seat ended. Closing the other household’s only adult account interrupted that owner’s download and removed the household. The survivor could still export their own records. See the [privacy worksheet](APP-PRIVACY-REVIEW.md#closing-a-family-household) and [reviewer checks](APP-STORE-SUBMISSION-DRAFT.md#internal-review-on-the-signed-build).
+
 ### December 18 interrupted answers and account deletion
 
 [App revision](https://github.com/rodriguezdiego326-max/the-way-app/commit/f6b2a173f2f476f1724e1f17d4503340335782e4) · [Regular app, Ask and export results](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50446996052) · [Account deletion results](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50447158448)
