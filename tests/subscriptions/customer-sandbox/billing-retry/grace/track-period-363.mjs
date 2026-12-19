@@ -24,6 +24,12 @@ function instant(input){
  assert.equal(date.toISOString().slice(0,19),iso.slice(0,19));
  return iso;
 }
+// Keep the six-digit precision of Postgres. Date.parse truncates fractional
+// milliseconds and can otherwise accept a pin just before purchase.
+function micros(iso){
+ const fraction=iso.match(/\.(\d+)Z$/)?.[1]??'';
+ return BigInt(Date.parse(iso.slice(0,19)+'Z'))*1000000n+BigInt(fraction.padEnd(6,'0'));
+}
 export function trackPeriod(row){
  assert.equal(row.next_check,'compare_with_device_and_apple_settings');
  assert.equal(row.pairing,'paired_history');
@@ -33,7 +39,7 @@ export function trackPeriod(row){
  const {receipts}=row;
  assert.ok(Number.isSafeInteger(receipts)&&receipts>0);
  const start=instant(row.purchased_at),end=instant(row.paid_end),checked=instant(row.checked_at);
- assert.ok(Date.parse(start)<=Date.parse(checked)&&Date.parse(checked)<Date.parse(end));
+ assert.ok(micros(start)<=micros(checked)&&micros(checked)<micros(end));
  return `begin read only;
 with current_status as (${current}),
 recovery as (${follow}),
@@ -47,9 +53,17 @@ baseline as (
    where a.singleton and r.product_id='com.rfgforge.solapath.family.monthly'
     and r.purchased_at=b.start_at and r.expires_at=b.end_at) as retained
  from baseline b
-)
+), comparison as (
 select s.checked_at,b.end_at as original_paid_end,s.receipts,s.pairing,
  s.observation as latest_period,g.grace_end,g.observation as recovery_state,
+ g.failure_seen,g.recovery_seen,g.recovery_signed,g.purchased_at as successor_start,g.expires_at as successor_end,
+ (select count(*) from billing_candidate.notification_inbox i
+  join billing_candidate.customer_sandbox_receipts r on r.original_id=i.original_transaction_id and r.transaction_id=i.transaction_id
+  join billing_candidate.staging_sandbox_membership_fixture a on a.account_id=r.account_id
+  where a.singleton and r.purchased_at=b.start_at and r.expires_at=b.end_at
+    and r.product_id='com.rfgforge.solapath.family.monthly' and i.environment='Sandbox'
+    and i.kind='reconcile' and i.notification_type='GRACE_PERIOD_EXPIRED'
+    and i.signed_at between g.grace_end and s.checked_at and i.received_at<=s.checked_at) as expiry_notices,
  case
  when s.next_check in ('stop_check_controls','stop_check_scope','wait_for_window')
     or s.checked_at<b.pinned_at or b.start_at<s.earliest then 'stop_controls_or_window'
@@ -80,7 +94,24 @@ select s.checked_at,b.end_at as original_paid_end,s.receipts,s.pairing,
       and g.recovery_signed>=g.grace_end then 'compare_late_recovery'
     else 'review_recovery_timing' end
  else 'review_period' end as device_comparison
-from current_status s cross join pin b left join recovery g on g.prior_purchase=b.start_at and g.prior_expiry=b.end_at;
+from current_status s cross join pin b left join recovery g on g.prior_purchase=b.start_at and g.prior_expiry=b.end_at
+)
+select *,
+ case device_comparison
+  when 'compare_family_in_grace' then 'family'
+  when 'compare_free_at_deadline' then 'free'
+  when 'compare_recovery_in_grace' then 'family'
+  when 'compare_late_recovery' then 'family' end as expected_automatic_plan,
+ case
+  when device_comparison='compare_family_in_grace' then original_paid_end
+  when device_comparison='compare_free_at_deadline' then grace_end
+  when device_comparison in ('compare_recovery_in_grace','compare_late_recovery')
+    then greatest(successor_start,recovery_signed) end as compare_from,
+ case
+  when device_comparison='compare_family_in_grace' then grace_end
+  when device_comparison in ('compare_recovery_in_grace','compare_late_recovery')
+    then successor_end end as compare_before
+from comparison;
 rollback;
 `;
 }

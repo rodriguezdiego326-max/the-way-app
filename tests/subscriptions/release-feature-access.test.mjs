@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {runInNewContext} from 'node:vm';
 const b=await build({entryPoints:[fileURLToPath(new URL('./release-feature-access.ts',import.meta.url))],bundle:true,write:false,format:'esm',platform:'node'});
 const {authorizeSubscriptionFeature:run}=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64'));
 const uid='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf7',family='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf8',other='bb60bd46-25f0-4baa-abe0-bbd09ffb2bf9';
@@ -227,5 +229,48 @@ for(const memory_enabled of [true,false,null,'true']){
   const prior={topic:'never-send',scripture_references:[{canonical_book:'John',chapter:1,verse_start:5,verse_end:5,role:'primary',detail:'never-send'}]};
   const answer=await app.fetchIntelligenceResponse('Which verse did you mention?',{id:uid},'simple',history,undefined,'English',prior);
   assert.equal(answer.answer_summary,'Synthetic answer');
+ });
+}
+
+// Join the actual app request builder to the bundled Edge handler, replacing
+// only its data sources and the final AI endpoint with disposable fixtures.
+const retrievalSource=execFileSync(process.execPath,['tests/subscriptions/release-host/export-local-edge.mjs'],{encoding:'utf8'});
+for(const [language,question,specific] of [
+ ['English','Please help me pray',false],['Spanish','Ayúdame a orar',false],
+ ['English','Prayer for patience',true],['Spanish','Oración por paciencia',true],
+]){
+ test('Ask forwards one filtered response from the retrieval handler / '+question,async()=>{
+  const calls=[],answers=[],profile={id:uid,memory_enabled:true,ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'};
+  const prayers=['Patience paciencia','unrelated-private'].map((title,i)=>({
+   title,id:'p'+i,user_id:uid,description:'private-body',status:'active',created_at:'2026-11-01T00:00:00Z'
+  }));
+  let handler,profiles=0;
+  runInNewContext(retrievalSource,{URL,Request,Response,AbortSignal,
+   Deno:{serve:fn=>{handler=fn},env:{get:key=>key==='SUPABASE_URL'?'http://kong:8000':'fixture'}},
+   fetch:async url=>{
+    const table=new URL(url).pathname.split('/').pop();
+    if(table==='user')return Response.json({id:uid});
+    if(table==='profiles'){profiles++;return Response.json([profile])}
+    return Response.json(table==='prayers'?prayers:[]);
+   }});
+  const app=actorClient({
+   auth:{getSession:async()=>({data:{session:{access_token:'test',user:{id:uid}}}})},
+   from(){return {select(){return this},eq(){return this},order(){return this},maybeSingle:async()=>({data:profile}),
+    limit:async()=>({data:prayers.map(p=>({category:'PRAYER_CONTEXT',content:p.title}))})}}
+  },async(url,init)=>{
+   calls.push(new URL(url).pathname.split('/').pop());
+   if(calls.at(-1)==='memory-retrieval')return handler(new Request(url,init));
+   answers.push(JSON.parse(init.body));
+   return Response.json({validation_passed:true,answer_summary:'Synthetic answer'});
+  });
+  await app.fetchIntelligenceResponse(question,{id:uid},'simple',[],undefined,language);
+  assert.deepEqual(calls,['memory-retrieval','the-way-intelligence']);
+  // No results means nothing can be returned. Recheck permission before releasing a match.
+  assert.equal(profiles,specific?2:1);
+  assert.equal(answers.length,1);
+  const [body]=answers;
+  assert.doesNotMatch(JSON.stringify(body),/unrelated-private|private-body|study_memory_evidence/);
+  assert.deepEqual(body.memory_evidence?.map(e=>e.source_id)??[],specific?['p0']:[]);
+  assert.deepEqual(body.relevant_memories.map(m=>m.content),specific?['Patience paciencia']:[]);
  });
 }

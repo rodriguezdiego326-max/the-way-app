@@ -34,13 +34,14 @@ const overrides = [
   ['combined', {refresh_ready:2, notification_ready:3}, ['NOTIFICATION_JOBS_READY','REFRESH_JOBS_READY']]
 ];
 const data = overrides.map(([name,changes,expected])=>({name, expected, inputs:{
+  checked_at:'2026-12-18T18:00:00Z',current_plan:'free',billing_enabled:false,
   status:'MATCHED',overdue_unbound_periods:0,notification_ready:0,notification_expired_leases:0,
   refresh_ready:0,refresh_expired_leases:0,stale_active_lineages:0,notification_quarantine:6,
   refresh_review:3,new_notification_reviews:0,new_refresh_reviews:0,...changes
 }}));
 assert.equal(data.length, 16);
 assert.ok(!JSON.stringify(data).includes("'"));
-process.stdout.write(`begin read only;
+const scenarios=`begin read only;
 with scenarios as (
   select * from jsonb_to_recordset('${JSON.stringify(data)}'::jsonb)
     as x(name text, inputs jsonb, expected jsonb)
@@ -55,9 +56,11 @@ with scenarios as (
     ${decision}from alerts
   ) actual
 )
-select count(*) as checks, coalesce(array_agg(name order by name) filter (
+`;
+const report = process.argv[2]==='--synthetic-responses'
+ ? 'select name,expected,output from results order by name;'
+ : `select count(*) as checks, coalesce(array_agg(name order by name) filter (
   where output->'issue_codes' is distinct from expected
      or output->>'state' is distinct from case when expected='[]'::jsonb then 'QUIET' else 'ALERT' end
-), array[]::text[]) as failures from results;
-rollback;
-`);
+), array[]::text[]) as failures from results;`;
+process.stdout.write(scenarios+report+'\nrollback;\n');

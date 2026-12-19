@@ -86,3 +86,15 @@ with the deadline or the observation time. Keep the result open even if the
 phone already shows Free. Compare the signed event time, deadline and first
 automatic transition. A signed deadline can elapse without an expiry push.
 Record that case separately from notification delivery.
+
+### Comparing a screen observation
+
+Use the exact UTC timestamps in the preflight row. The tracker preserves up to
+six fractional digits. A pin before purchase or at the paid end is invalid.
+
+- Record the first automatic plan and its observation time before using any controls. If the phone clock cannot distinguish the boundary, leave the timing unresolved.
+- Use the same period's fresh report. Compare only if `expected_automatic_plan` is present, starting at `compare_from` inclusive and ending at `compare_before` exclusive. Do not extrapolate beyond `checked_at`. For Free, a null upper bound means to compare only through this check. Rerun after a later event or plan change.
+- For a recovery, the comparison begins at the later of the new purchase and signed recovery. A later Family observation alone cannot establish uninterrupted access. Keep the observation during grace as separate evidence.
+- `expiry_notices` counts matching signed expiration notices for this transaction at or after its grace deadline through this check. Zero leaves delivery unconfirmed even if the phone and server both went to Free. Review duplicate notices separately.
+
+A match describes only that observation. A stop or review result supplies no plan to compare. Never infer an iPhone result from SQL.

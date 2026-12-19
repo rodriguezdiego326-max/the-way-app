@@ -50,6 +50,8 @@ node --import ./tests/subscriptions/offline-network-guard.mjs --test --test-conc
   tests/subscriptions/release-host/ask-access-timeouts.mjs \
   tests/subscriptions/release-host/ask-rate-concurrency.mjs \
   tests/subscriptions/release-feature-access.test.mjs \
+  tests/subscriptions/release-host/billing-alert-path.test.mjs \
+  tests/subscriptions/release-host/read-billing-alert.test.mjs \
   tests/subscriptions/release-host/memory-retrieval.test.mjs \
   tests/subscriptions/release-host/staging-release-snapshot.test.mjs \
   tests/subscriptions/release-host/staging-family.test.mjs \

@@ -390,8 +390,52 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     const sql=trackPeriod({...baseline(),...patch}).replace(earliest,iso(window));
     const rows=(await db.exec(sql)).find(x=>x.rows.length).rows;
     assert.equal(rows.length,1);
-    return rows[0].device_comparison;
+    const result=rows[0];
+    if(!result.device_comparison.startsWith('compare_')){
+      assert.equal(result.expected_automatic_plan,null);
+      assert.equal(result.compare_from,null);
+      assert.equal(result.compare_before,null);
+    }
+    return result.device_comparison;
   }
+  const readTracking=async()=>{
+    const sql=trackPeriod(baseline()).replace(earliest,iso(-86400000));
+    const {rows}=(await db.exec(sql)).find(r=>r.rows.length);
+    assert.equal(rows.length,1);
+    return rows[0];
+  };
+  test('period pin uses full microsecond order and rejects a check before purchase',()=>{
+    const paid={...baseline(),purchased_at:'2026-12-20T01:01:01.128222Z',paid_end:'2026-12-20T01:01:01.128225Z'};
+    assert.throws(()=>trackPeriod({...paid,checked_at:'2026-12-20T01:01:01.128221Z'}));
+    assert.throws(()=>trackPeriod({...paid,checked_at:paid.paid_end}));
+    assert.ok(trackPeriod({...paid,checked_at:'2026-12-20T01:01:01.128223Z'}).includes('128223Z'));
+  });
+  test('automatic Family comparison changes from the grace interval to the signed successor only after confirmation',async()=>{
+    await subscribedBeforeExpiry();await grace();
+    const graceRow=await readTracking();
+    assert.equal(graceRow.expected_automatic_plan,'family');
+    assert.equal(+graceRow.compare_from,+graceRow.original_paid_end);
+    assert.equal(+graceRow.compare_before,+graceRow.grace_end);
+    assert.equal(Number(graceRow.expiry_notices),0);
+    await send();assert.equal((await readTracking()).expected_automatic_plan,null);
+    await status();
+    const renewed=await readTracking();
+    assert.equal(renewed.expected_automatic_plan,'family');
+    assert.equal(+renewed.compare_from,Math.max(+renewed.successor_start,+renewed.recovery_signed));
+    assert.equal(+renewed.compare_before,+renewed.successor_end);
+  });
+  test('Free comparison is independent of a matching grace expiry delivery',async()=>{
+    await subscribedBeforeExpiry();await grace();
+    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    const elapsed=await readTracking();
+    assert.equal(elapsed.expected_automatic_plan,'free');
+    assert.equal(+elapsed.compare_from,+elapsed.grace_end);
+    assert.equal(elapsed.compare_before,null);assert.equal(Number(elapsed.expiry_notices),0);
+    await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'GRACE_PERIOD_EXPIRED','reconcile','11','12')",
+      [uuid(5),'b'.repeat(64),iso(-50000)]);
+    const arrived=await readTracking();
+    assert.equal(arrived.expected_automatic_plan,'free');assert.equal(Number(arrived.expiry_notices),1);
+  });
   test('period tracking requires an eligible baseline and never emits an account or receipt ID',async()=>{
     for(const patch of [{receipts:-1},{pairing:'missing_notice'},{next_check:'wait_for_window'},
       {paid_end:'2026-12-10'},{purchased_at:'invalid'},{checked_at:iso(0)},{signed_deadline:iso(0)}])

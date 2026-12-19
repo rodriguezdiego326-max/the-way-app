@@ -97,6 +97,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **What happens when I ask a follow-up?** With Memory off, include the details you want Ask to use in your new question. The app can carry forward the Bible references from the previous answer. With Memory on, Ask may include up to four recent messages. Turning off Memory leaves saved conversations in place.
 
+**How can I ask about a saved prayer?** With Memory on, include a word from the prayer’s topic. For example, ask “How can I pray for patience?” A shared word can help find a saved prayer. A different word with the same meaning may miss it. To ask without using saved memories, turn Memory off before sending the question.
+
+**What happens to audio sent for transcription?** If you choose cloud transcription, the service uses a temporary private copy. If cleanup is interrupted, the app can retry when you reopen it with the same account. Your recording on this device is separate.
+
 ### Ayuda en español
 
 **¿Qué información guarda SOLAPATH sobre mi membresía?** Usamos las referencias de transacciones de Apple y los cambios de plan para verificar tu acceso y restaurar compras. Contamos las consultas diarias para mostrarte cuántas te quedan del límite que comparten Preguntar y las reflexiones. Si compartes el plan Familia, registramos las invitaciones, las decisiones de elegibilidad y los cambios de acceso.
@@ -109,6 +113,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **¿Qué ocurre si hago otra pregunta?** Si desactivas Memoria, incluye en tu nueva pregunta los detalles que quieras que use SOLAPATH. La aplicación puede conservar las referencias bíblicas de la respuesta anterior para esa consulta. Con Memoria activada, puede incluir hasta cuatro mensajes recientes. Desactivar Memoria conserva las conversaciones guardadas.
 
+**¿Cómo pregunto por una oración guardada?** Con Memoria activada, incluye una palabra del tema de la oración. Por ejemplo, pregunta «¿Cómo puedo orar por paciencia?». Una palabra en común ayuda a encontrar la oración. Si usas un sinónimo, es posible que no aparezca. Para preguntar sin usar recuerdos guardados, desactiva Memoria antes de enviar la pregunta.
+
+**¿Qué pasa con el audio que envío para transcribir?** Si eliges la transcripción en la nube, el servicio usa una copia privada temporal. Si se interrumpe la eliminación de esa copia, la aplicación puede volver a intentarlo cuando la abras con la misma cuenta. La grabación en tu dispositivo se guarda por separado.
+
 ### Internal review on the signed build
 
 | Check | Evidence to keep |
@@ -117,6 +125,8 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 | Compare the actual download with its disclosure | Record the build, displayed scope and manifest version. The standard build uses version 3. Only the explicitly enabled version 9 includes the additional membership, notification, community and communication categories. |
 | Interrupt a download and change accounts | No file or prior account data appears for the next user. Retry with the original account. Retain only pass or fail and the version, never a personal export. |
 | Turn off Memory in a second session | Repeat a question with synthetic context. Check that Ask omits earlier messages. Verify that a question about the previous verse still resolves in both languages. |
+| Ask for help praying, then name a topic in each language | Use two synthetic prayers with different topics. Confirm no unrelated prayer title leaves the account. Repeat with Memory off. Verify the outgoing fields using test assertions, keeping only the result. |
+| Reopen after an interrupted temporary file removal | Use synthetic audio on a separate test account. Confirm the other account cannot retry the removal. Verify cleanup after returning to the original account and confirm the local recording remains available. |
 | Browse with 51 disposable records | Verify 50 entries on page one and one on page two. Remove the last item, return to page one and switch accounts during a reload. Confirm no old entries appear. |
 | Check the two deletion paths | Cancel memory deletion and verify the records remain. With disposable data, confirm it affects only the selected account’s memories. Use a separate disposable account for full deletion and verify the Apple renewal reminder. |
 
