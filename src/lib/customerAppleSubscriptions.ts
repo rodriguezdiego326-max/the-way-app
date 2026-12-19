@@ -222,12 +222,13 @@ function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true 
     throw Error('checkout_terms_changed');
   }
 }
-export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits, quoteOwner?: string): Promise<'verified'|'cancelled'|'pending'> {
+export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits, quoteOwner?: string, quoteCurrent: () => boolean = () => true): Promise<'verified'|'cancelled'|'pending'> {
   if (!product.test(productId) || busy) throw new Error('purchase_unavailable');
   busy = true;
   try {
     const account = (await session()).user.id;
     if (quoteOwner !== undefined && account !== quoteOwner) throw new Error('account_changed');
+    if (!quoteCurrent()) throw Error('quote_unavailable');
     // Recheck even if the app rendered an enabled button before a pause.
     requireCheckout(await requireEnabled(account), displayed);
     // Another device or an earlier install may have no local reminder.
@@ -239,6 +240,7 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
     // The queue read can outlive the user's session or a checkout pause.
     const status = await requireEnabled(account);
     requireCheckout(status, displayed);
+    if (!quoteCurrent()) throw Error('quote_unavailable');
     const target = productId.includes('.family.') ? 'family' : 'personal_plus';
     const review: CheckoutReview = { id: crypto.randomUUID(), target, changingTier: status.plan !== target, outcome: 'unconfirmed' };
     generation++;
@@ -254,6 +256,9 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
       // An Apple signal during status or storage work makes the empty
       // queue snapshot stale. Let the waiting recovery scan run first.
       if (revision !== transactionRevision) throw Error('receipt_check_required');
+      // Last synchronous check before handoff. Once Apple owns the sheet,
+      // visibility changes must never interrupt receipt recovery.
+      if (!quoteCurrent()) throw Error('quote_unavailable');
     } catch (error) {
       // We have not handed off to StoreKit. Retire only this attempt.
       await withReview(() => clearReview(key, review.id)).catch(() => {});

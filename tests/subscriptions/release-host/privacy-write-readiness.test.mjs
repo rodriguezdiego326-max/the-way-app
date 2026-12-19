@@ -1,3 +1,4 @@
+import {localPurpose,memoryControls} from './memory-controls-fixture.mjs';
 // Disposable in-memory database only. These policies never ship with the app.
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -25,11 +26,15 @@ test('memory controls require both permissions and an active owner policy',async
  await db.exec('grant update(active),delete on public.memories to authenticated');
  assert.deepEqual(await checks(),['missing_policy','test_signed_in','missing_policy']);
  assert.equal((await run('B',remove,'B')).rows.length,0);
- await db.exec(`create policy local_update on public.memories for update to authenticated
-  using (user_id=(select private.staging_export_actor()))
-  with check (user_id=(select private.staging_export_actor()));
-  create policy local_delete on public.memories for delete to authenticated
-  using (user_id=(select private.staging_export_actor()));`);
+ const apply=(action,prefix=localPurpose)=>db.transaction(tx=>tx.exec("set local solapath.staging_project='';"+prefix+memoryControls(action)));
+ await assert.rejects(apply('install',''),/disposable_only/);
+ await assert.rejects(apply('install'),/memory_access_drift/);
+ await db.exec('revoke update(active),delete on public.memories from authenticated');
+ await assert.rejects(apply('install',localPurpose+'alter table public.memories disable row level security;'),/memory_access_drift/);
+ await assert.rejects(apply('install',localPurpose+'create policy broad on public.memories using(true);'),/memory_policy_drift/);
+ await apply('install');
+ await assert.rejects(apply('install'),/memory_access_drift/);
+ await assert.rejects(apply('remove',localPurpose+'alter policy local_active_only on public.memories using(true);'),/memory_policy_drift/);
  assert.deepEqual(await checks(),Array(3).fill('test_signed_in'));
  for(const command of [toggle,remove])assert.equal((await run('B',command,'A')).rows.length,0);
  assert.equal((await run('B',toggle,'B')).rows.length,1);
@@ -39,6 +44,9 @@ test('memory controls require both permissions and an active owner policy',async
  await startSyntheticSession(db,'B');
  assert.equal((await run('B',remove,'B')).rows.length,1);
  assert.equal((await db.query('select count(*)::int n from public.memories where user_id=$1',[INPUT.actorIds.A])).rows[0].n,1005);
+ await apply('remove');
+ assert.deepEqual(await checks(),['missing_role_grant','test_signed_in','missing_field_or_grant']);
+ await assert.rejects(run('A',remove,'A'),/permission denied/);
  await db.exec('grant delete on public.memories to anon');
  assert.equal((await checks())[0],'review_anonymous_grants');
 });

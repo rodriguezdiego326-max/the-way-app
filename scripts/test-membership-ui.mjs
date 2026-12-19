@@ -38,9 +38,12 @@ const fixtures={
    if(id!==f.savedReview?.id||f.clearFails)throw Error('stale');
    delete f.savedReview;
   }
-  export async function purchaseCustomerMembership(id,limits,owner){
+  export async function purchaseCustomerMembership(id,limits,owner,current){
    if(owner!=='quote-owner'||id!==globalThis.__membership.quoteId)throw Error('account_changed');
-   const f=globalThis.__membership;f.purchases.push(id);f.shown=limits;
+   const f=globalThis.__membership;
+   if(f.queueWait)await f.queueWait;
+   if(!current())throw Error('quote_unavailable');
+   f.purchases.push(id);f.shown=limits;
    if(f.outcome==='changed'){f.billing.dailyAsk={...limits,family:31};throw Error('checkout_terms_changed')}
    const target=id.includes('.family.')?'family':'personal_plus';
    const outcome=f.outcome??'verified';
@@ -380,6 +383,16 @@ for(const es of [false,true]){
   await act(async()=>resolve());
   assert.equal(fixture.purchases.length,0);
   assert.equal(button(restore).disabled,false);
+ }));
+ test(language+' leaving Membership after price confirmation cancels a queued checkout',()=>screen(async()=>{
+  let resolve;fixture.queueWait=new Promise(done=>{resolve=done});
+  await click(buyButtons()[1]);
+  assert.ok(fixture.quoteId);
+  await act(async()=>document.dispatchEvent(new window.Event('visibilitychange')));
+  await act(async()=>resolve());
+  assert.equal(fixture.purchases.length,0);
+  assert.equal(button(restore).disabled,false);
+  assert.match(host.textContent,es?/No pudimos confirmar el precio/:/Could not confirm the Apple price/);
  }));
  test(language+' Family trial follows the selected StoreKit price and interval only for eligible checkout',()=>screen(async()=>{
   const offer=es?'7 días gratis':'7 days free';

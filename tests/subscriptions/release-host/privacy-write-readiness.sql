@@ -5,7 +5,7 @@ set local search_path=pg_catalog;
 with required(relation,operation,fields) as (values
  ('profiles','UPDATE','ai_processing_consent ai_processing_consent_at ai_processing_consent_version'),
  ('profiles','UPDATE','memory_enabled'),
- ('memories','SELECT','id user_id active category content created_at'),
+ ('memories','SELECT','id user_id active category content source sensitivity user_confirmed created_at'),
  ('memories','UPDATE','active'),
  ('memories','DELETE','')
 ), targets as (

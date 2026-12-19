@@ -19,4 +19,6 @@ export async function changeOwnedMemory(ownerId: string, id: string, action: 'de
   const change = action === 'delete' ? table.delete() : table.update({ active: action });
   const { data, error } = await change.eq('user_id', ownerId).eq('id', id).select('id,active').maybeSingle();
   if (error || data?.id !== id || (action !== 'delete' && data.active !== action)) throw new Error('memory_unconfirmed');
+  const current = await supabase.auth.getSession();
+  if (current.error || current.data.session?.user?.id !== ownerId) throw new Error('account_changed');
 }

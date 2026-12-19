@@ -135,7 +135,7 @@ async function runProbe(origin,op,account,session){
   enabled:[rpc+'billing_release_enabled',{}],
   session:[rpc+'billing_check_active_session',ids],
   limits:[rpc+'billing_checkout_ask_limits',{}],
-  profile:['/rest/v1/profiles?id=eq.'+account+'&select=ai_processing_consent,ai_processing_consent_version&limit=1'],
+  profile:['/rest/v1/profiles?id=eq.'+account+'&select=ai_processing_consent,ai_processing_consent_version,memory_enabled&limit=1'],
   bucket:['/rest/v1/rate_limit_buckets?identifier=eq.'+account+'&endpoint=eq.intelligence&select=tokens,last_refill_at'],
   reserve:[rpc+'billing_reserve_session_ask',{...ids,p_aal2:false,p_advanced:false}]
  };

@@ -2888,7 +2888,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const consentRes = await askAccessJson(
-      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(verifiedUserId)}&select=ai_processing_consent,ai_processing_consent_version&limit=1`,
+      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(verifiedUserId)}&select=ai_processing_consent,ai_processing_consent_version,memory_enabled&limit=1`,
       { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
     );
     if (!Array.isArray(consentRes?.data) || consentRes.data.length > 1) {
@@ -2899,6 +2899,16 @@ Deno.serve(async (req: Request) => {
       && consentRow?.ai_processing_consent_version === AI_PROCESSING_CONSENT_VERSION;
     if (!aiConsentGranted) {
       return new Response(JSON.stringify({ error: "ai_consent_required", message: "AI processing permission is required before SOLAPATH can generate this response." }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // A second device can turn Memory off after the first prepared its
+    // request. Apply the current profile setting before prompts, evidence
+    // resolution and claim validation, including the development fallback.
+    if (consentRow?.memory_enabled !== true) {
+      delete request.profile;
+      delete request.relevant_memories;
+      delete request.memory_evidence;
+      delete request.study_memory_evidence;
     }
 
     const rateLimit = await checkRateLimit(verifiedUserId);

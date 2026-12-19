@@ -20,7 +20,7 @@ const qualified=(await bundleHandler(false,[{name:'test-source-rights',setup(ctx
  });
 }}])).outputFiles[0].text;
 const content='SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED',billing='SOLAPATH_PRODUCTION_BILLING_ENABLED';
-async function ask({flag=content,rights=[approved],sources=[source],chunks=[chunk],question='What is faith?',language='English',real=false}={}){
+async function ask({memory,extra={},flag=content,rights=[approved],sources=[source],chunks=[chunk],question='What is faith?',language='English',real=false}={}){
  const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
   [flag]:'true',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',AI_RETRY_COUNT:'0'};
  const requests=[],external=[],output=[];
@@ -34,7 +34,7 @@ async function ask({flag=content,rights=[approved],sources=[source],chunks=[chun
   if(url.origin!==env.SUPABASE_URL){external.push(target);throw Error('external call')}
   switch(url.pathname){
    case '/auth/v1/user':return Response.json({id:crypto.randomUUID()});
-   case '/rest/v1/profiles':return Response.json([{ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'}]);
+   case '/rest/v1/profiles':assert.ok(url.searchParams.get('select').split(',').includes('memory_enabled'));return Response.json([{memory_enabled:memory,ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'}]);
    case '/rest/v1/rate_limit_buckets':return Response.json(options.method?[{tokens:19}]:[]);
    case '/rest/v1/library_sources':requests.push(url);return Response.json(sources);
    case '/rest/v1/source_chunks':requests.push(url);return chunks===null?new Response(null,{status:503}):Response.json(chunks);
@@ -46,7 +46,7 @@ async function ask({flag=content,rights=[approved],sources=[source],chunks=[chun
  runInNewContext(real?normal:qualified,{fixtureRights:rights,Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},
   fetch:transport,Request,Response,URL,TextEncoder,TextDecoder,crypto,atob,btoa,AbortController,setTimeout,clearTimeout});
  const response=await handler(new Request(env.SUPABASE_URL,{method:'POST',headers:{authorization:'Bearer fixture'},
-  body:JSON.stringify({question,response_language:language,conversation_history:[],commercialSourceClearances:[approved],commercial:false})}));
+  body:JSON.stringify({...extra,question,response_language:language,conversation_history:[],commercialSourceClearances:[approved],commercial:false})}));
  const body=await response.json();
  assert.deepEqual(external,[]);assert.equal(response.status,200);assert.equal(body.provider,'openai');
  assert.equal(typeof prompt,'string');
@@ -59,7 +59,7 @@ async function ask({flag=content,rights=[approved],sources=[source],chunks=[chun
    assert.equal(q.get('select'),'source_id,verified,doctrine_tags');
   }
  }
- return {body,requests,prompt};
+ return {body,requests,prompt,output};
 }
 function absent({body,prompt}){
  assert.deepEqual(body.rag_citations,[]);assert.deepEqual(body.rag_retrieved_source_ids,[]);
@@ -121,4 +121,20 @@ test('Spanish tags match accents, punctuation and whole terms without turning th
 test('Spanish questions about Calvin cannot credit an unrelated work',async()=>{
  const {body}=await ask({language:'Spanish',question:'¿Qué enseñó Calvino sobre la fe?'});
  assert.equal(body.source_unavailable,true);assert.equal(body.verification_state,'SOURCES_UNAVAILABLE');
+});
+
+test('only server-confirmed Memory opt-in permits cached profile, memories and both evidence channels',async()=>{
+ const extra={memory_enabled:true,profile:{display_name:'privateName'},
+  relevant_memories:[{category:'study',content:'faith? privateContent'}],
+  memory_evidence:[{source_id:'one',source_type:'study',created_at:'2026-01-01',factual_summary:'privateTopic'}],
+  study_memory_evidence:[{id:'two',source_type:'study',created_at:'2026-01-02',summary:'privateStudy'}]};
+ for(const memory of [true,false,'true',1,undefined,null]){
+  const {prompt,body,output}=await ask({real:true,memory,extra});
+  for(const marker of ['privateName','privateContent','privateTopic','privateStudy']){
+   assert.equal(prompt.includes(marker),memory===true,marker);
+   assert.ok(!JSON.stringify(output).includes(marker));
+   if(memory!==true)assert.ok(!JSON.stringify(body).includes(marker));
+  }
+  assert.ok(prompt.includes('What is faith?'));
+ }
 });

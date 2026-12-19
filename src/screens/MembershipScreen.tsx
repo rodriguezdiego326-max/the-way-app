@@ -216,8 +216,9 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
     setPurchaseBusy(true); setPurchaseNotice(''); setAcknowledged(false);
     try {
       const owner = await recheckMembershipQuote(product);
-      if (pendingQuote.current !== stamp || document.visibilityState === 'hidden') throw new Error('quote_unavailable');
-      const result = await purchaseCustomerMembership(product.id, dailyAsk, owner);
+      const current = () => pendingQuote.current === stamp && document.visibilityState !== 'hidden';
+      if (!current()) throw new Error('quote_unavailable');
+      const result = await purchaseCustomerMembership(product.id, dailyAsk, owner, current);
       if (result === 'cancelled') setPurchaseNotice(text('Purchase cancelled.', 'Compra cancelada.'));
       else if (result === 'verified') setAcknowledged(true);
     } catch (error) {

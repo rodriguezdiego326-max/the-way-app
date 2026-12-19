@@ -1,3 +1,4 @@
+import {localPurpose,memoryControls} from './memory-controls-fixture.mjs';
 // Disposable CLI stack only. No hosted client, upload, file delivery or external e-mail.
 import {extendedFixture} from './export-extended-fixture.mjs';
 import {collectorFor} from '../email-history/collector.mjs';
@@ -63,7 +64,7 @@ sql(`insert into billing_candidate.daily_usage(account_id,day_utc,feature,used)
  notify pgrst,'reload schema';`);
 const fixture=buildFixture(input);
 const family=fixture.perActor.A.family_profiles[0].id;
-const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts'; export * from './src/lib/deleteOwnedMemories.ts'; export * from './src/lib/memoryPreference.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,
+const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts'; export * from './src/lib/ownedMemories.ts'; export * from './src/lib/deleteOwnedMemories.ts'; export * from './src/lib/memoryPreference.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,
  format:'iife',globalName:'app',platform:'neutral',plugins:[{name:'local-auth',setup(b){
   b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'client',namespace:'local'}));
   b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=activeClient'}));
@@ -154,16 +155,27 @@ const erase=(actor,owner)=>exporter(sessions[actor]).deleteOwnedMemories(actorId
 const memoryCount=label=>Number(sql("select count(*) from public.memories where user_id='"+actorIds[label]+"'"));
 const original=LABELS.map(memoryCount);
 assert.deepEqual(original,[1005,1,1]);
+const browse=exporter(sessions.A);
+const seen=new Set();
+for(let page=0;page<21;page++){
+ const {rows,total}=await browse.readOwnedMemoryPage(actorIds.A,page,1005);
+ assert.equal(total,1005);assert.equal(rows.length,page===20?5:50);
+ for(const row of rows)seen.add(row.id);
+}
+assert.deepEqual(seen,new Set(fixture.perActor.A.memories.map(row=>row.id)));
+await assert.rejects(browse.readOwnedMemoryPage(actorIds.B,0),/account_changed/);
+assert.equal((await exporter(sessions.B).readOwnedMemoryPage(actorIds.B,0)).total,1);
+console.log('PASS signed-in Memory pages reach all 1005 IDs exactly once and isolate the second account');
 await assert.rejects(erase('B','A'),/account_changed/);
 await assert.rejects(erase('A','A'),/delete_failed/);
 assert.deepEqual(LABELS.map(memoryCount),original);
 sql("grant delete on public.memories to authenticated;");
 await assert.rejects(erase('A','A'),/delete_unconfirmed/);
 assert.deepEqual(LABELS.map(memoryCount),original);
-sql("create policy local_delete_only on public.memories for delete to authenticated using (user_id=(select private.staging_export_actor()))");
-sql(`grant update(active) on public.memories to authenticated;
- create policy local_active_only on public.memories for update to authenticated
- using (user_id=(select private.staging_export_actor())) with check (user_id=(select private.staging_export_actor()));`);
+const permissions=action=>sql('begin;'+localPurpose+memoryControls(action)+'commit;');
+sql('revoke delete on public.memories from authenticated');
+permissions('install');
+assert.deepEqual(LABELS.map(memoryCount),original);
 const change=exporter(sessions.A).changeOwnedMemory;
 const one=fixture.perActor.A.memories[0], otherRecord=fixture.perActor.B.memories[0];
 await assert.rejects(change(actorIds.A,otherRecord.id,'delete'),/memory_unconfirmed/);
@@ -172,8 +184,10 @@ await change(actorIds.A,one.id,!one.active);
 assert.equal(sql("select active from public.memories where id='"+one.id+"'"),one.active?'f':'t');
 await change(actorIds.A,one.id,'delete');
 assert.deepEqual(LABELS.map(memoryCount),[1004,1,1]);
+await assert.rejects(browse.readOwnedMemoryPage(actorIds.A,20,1005),/memory_page_unavailable/);
+assert.equal((await browse.readOwnedMemoryPage(actorIds.A,20)).rows.length,4);
 await assert.rejects(change(actorIds.A,one.id,'delete'),/memory_unconfirmed/);
-sql('drop policy local_active_only on public.memories; revoke update(active) on public.memories from authenticated');
+
 console.log('PASS single-record toggle and delete confirmed, filtered and stale changes refused');
 await erase('A','A');
 assert.deepEqual(LABELS.map(memoryCount),[0,1,1]);
@@ -183,7 +197,10 @@ const cleaned=await extended('A');
 assert.equal(cleaned.memories.length,0);
 assert.equal(cleaned.prayers.length,fixture.expected.A.prayers.length);
 assert.equal((await extended('B')).memories.length,1);
-sql('drop policy local_delete_only on public.memories; revoke delete on public.memories from authenticated');
+permissions('remove');
+await assert.rejects(erase('B','B'),/delete_failed/);
+assert.deepEqual(LABELS.map(memoryCount),[0,1,1]);
+console.log('PASS rollback restores read-only access without deleting either remaining record');
 console.log('PASS real Auth rejects wrong owner, read-only and silent zero-row deletion, verifies removal and preserves two accounts and prayers');
 for(const session of Object.values(sessions))ok(await session.auth.signOut({scope:'local'}),'sign out');
 assert.equal(sql('select count(*) from auth.sessions'),'0');

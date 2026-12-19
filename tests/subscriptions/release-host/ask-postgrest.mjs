@@ -55,9 +55,9 @@ before(async()=>{
  prepareLogs(sql);
  sql(`create role ask_gateway login noinherit;
   grant anon,authenticated,service_role to ask_gateway;
-  alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text;
+  alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text,add column memory_enabled boolean default false;
   alter table public.profiles enable row level security;
-  grant select(id,ai_processing_consent,ai_processing_consent_version) on public.profiles to service_role;
+  grant select(id,ai_processing_consent,ai_processing_consent_version,memory_enabled) on public.profiles to service_role;
   insert into auth.users(id) values ('${user}');
   insert into public.profiles values ('${user}',true,'2026-11-05-v1');
   insert into auth.sessions(id,user_id) values ('${first}','${user}'),('${second}','${user}');

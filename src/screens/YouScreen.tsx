@@ -1,6 +1,7 @@
+import { memoryPageSize, readOwnedMemoryPage, type MemoryItem } from '@/lib/ownedMemories';
 import { changeOwnedMemory } from '@/lib/memoryPreference';
 import { useMemoryPreference } from '@/hooks/useMemoryPreference';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Brain, Heart, Users, Church, Settings, ChevronRight, Trash2, Eye, EyeOff, X, ShieldCheck, Sparkles, Landmark, FlaskConical, Search, Shield, BarChart3, Package, Cpu, BookHeart, MessageSquare, Bell, Languages, BookOpenCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
@@ -10,7 +11,7 @@ import { vibrate, formatDate } from '@/lib/utils';
 import { useLanguage, type AppLanguage } from '@/lib/i18n';
 import DeleteAllMemoriesDialog from '@/components/DeleteAllMemoriesDialog';
 const TestSuite = import.meta.env.DEV ? lazy(() => import('@/screens/TestSuite')) : null;
-import type { Profile, Memory, TheologicalDepth, TheologicalAuthor, ConfessionalDocument } from '@/lib/types';
+import type { Profile, TheologicalDepth, TheologicalAuthor, ConfessionalDocument } from '@/lib/types';
 
 interface YouScreenProps {
   ownerLibraryAllowed: boolean;
@@ -115,9 +116,13 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
   const { language, setLanguage, t } = useLanguage();
   const [subView, setSubView] = useState<SubView>('main');
   const [appAdminRole, setAppAdminRole] = useState<AppAdminRole | null>(null);
-  const [memories, setMemories] = useState<Memory[]>([]);
+  const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [memoryState, setMemoryState] = useState<'loading' | 'ready' | 'saving' | 'loadError' | 'saveError'>('loading');
-  const [memoryAttempt, setMemoryAttempt] = useState(0);
+  const [pageRequest, setPageRequest] = useState<{ page: number; expected?: number }>({ page: 0 });
+  const [memoryTotal, setMemoryTotal] = useState(0);
+  const memoryEpoch = useRef(0);
+  const first = pageRequest.page * memoryPageSize;
+  const reloadMemories = () => setPageRequest({ page: 0 });
   const memorySetting = useMemoryPreference(profile, onProfileUpdate);
   const [confirmedOwner, setConfirmedOwner] = useState<string | null>(null);
   const memoryOwner = profile?.id === session?.user?.id ? profile?.id : undefined;
@@ -130,16 +135,15 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
     setMemoryState('loading');
     if (subView !== 'memories') return;
     if (!memoryOwner) { setMemoryState('loadError'); return; }
-    let current = true;
-    void supabase.from('memories').select('*').eq('user_id', memoryOwner)
-      .order('created_at', { ascending: false }).then(({ data, error }) => {
-        if (!current) return;
-        if (error || !data) { setMemoryState('loadError'); return; }
-        setMemories(data as Memory[]);
-        setMemoryState('ready');
-      }, () => { if (current) setMemoryState('loadError'); });
-    return () => { current = false; };
-  }, [subView, memoryOwner, memoryAttempt]);
+    const epoch = ++memoryEpoch.current;
+    void readOwnedMemoryPage(memoryOwner, pageRequest.page, pageRequest.expected).then(({ rows, total }) => {
+      if (epoch !== memoryEpoch.current) return;
+      setMemories(rows);
+      setMemoryTotal(total);
+      setMemoryState('ready');
+    }, () => { if (epoch === memoryEpoch.current) setMemoryState('loadError'); });
+    return () => { memoryEpoch.current++; };
+  }, [subView, memoryOwner, pageRequest]);
 
   useEffect(() => {
     if (subView !== 'library' || !ownerLibraryAllowed) {
@@ -174,17 +178,24 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
     };
   }, [session?.user?.id]);
 
-  async function changeMemory(memory: Memory, action: boolean | 'delete') {
+  async function changeMemory(memory: MemoryItem, action: boolean | 'delete') {
     if (!memoryOwner || memoryState !== 'ready') return;
     vibrate(action === 'delete' ? 15 : 8);
+    const epoch = memoryEpoch.current;
     setMemoryState('saving');
     try {
       await changeOwnedMemory(memoryOwner, memory.id, action);
-      setMemories(prev => action === 'delete' ? prev.filter(m => m.id !== memory.id) :
-        prev.map(m => m.id === memory.id ? { ...m, active: action } : m));
+      if (epoch !== memoryEpoch.current) return;
+      if (action === 'delete') {
+        // Refill the current page or return to the previous one if the
+        // final row was deleted. Read the new count from the server.
+        setPageRequest({ page: first > 0 && memories.length === 1 ? pageRequest.page - 1 : pageRequest.page });
+        return;
+      }
+      setMemories(prev => prev.map(m => m.id === memory.id ? { ...m, active: action } : m));
       setMemoryState('ready');
     } catch {
-      setMemoryState('saveError');
+      if (epoch === memoryEpoch.current) setMemoryState('saveError');
     }
   }
 
@@ -203,7 +214,7 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
           <button onClick={() => setSubView('main')} className="btn-ghost">
             <X size={20} />
           </button>
-          <p className="ui-label">What SOLAPATH Remembers</p>
+          <p className="ui-label">{language === 'es' ? 'Lo que SOLAPATH recuerda' : 'What SOLAPATH Remembers'}</p>
           <span className="w-10" />
         </header>
 
@@ -214,9 +225,10 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
                 <Brain size={18} className="text-gold-300" />
               </div>
               <div>
-                <h2 className="font-serif text-2xl text-ivory-50">What SOLAPATH Remembers</h2>
+                <h2 className="font-serif text-2xl text-ivory-50">{language === 'es' ? 'Lo que SOLAPATH recuerda' : 'What SOLAPATH Remembers'}</h2>
                 <p className="text-ivory-500 text-sm mt-1 leading-relaxed">
-                  Memory is transparent and user-controlled. You can view, edit, forget individual memories, disable memory, or delete everything.
+                  {language === 'es' ? 'Puedes desactivar o eliminar recuerdos individuales. Eliminar todos incluye todas las páginas.'
+                    : 'You can disable or delete individual memories. Delete all includes every page.'}
                 </p>
               </div>
             </div>
@@ -230,19 +242,22 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
                     ? (language === 'es' ? 'No pudimos cargar tus recuerdos.' : 'Could not load your memories.')
                     : (language === 'es' ? 'No pudimos confirmar el cambio. Vuelve a cargar tus recuerdos.' : 'Could not confirm the change. Reload your memories.')}
                 </p>
-                <button className="btn-secondary" onClick={() => setMemoryAttempt(n => n + 1)}>
+                <button className="btn-secondary" onClick={reloadMemories}>
                   {language === 'es' ? 'Volver a cargar' : 'Reload memories'}
                 </button>
               </div>
             ) : memories.length === 0 ? (
               <div className="premium-card p-6 text-center">
-                <p className="text-ivory-400 text-sm">SOLAPATH doesn't remember anything yet.</p>
+                <p className="text-ivory-400 text-sm">{language === 'es' ? 'No hay recuerdos guardados.' : 'No memories saved.'}</p>
                 <p className="text-ivory-600 text-xs mt-2">
-                  As you walk, pray, and reflect, SOLAPATH will remember your context — only with your permission — to walk with you more personally.
+                  {language === 'es' ? 'Puedes cambiar la opción Memoria en Ajustes.' : 'You can change Memory in Settings.'}
                 </p>
               </div>
             ) : (
               <>
+                <p role="status" className="text-ivory-300 text-sm mb-3">
+                  {first + 1}–{first + memories.length} {language === 'es' ? 'de' : 'of'} {memoryTotal}
+                </p>
                 <div className="flex flex-col gap-2 mb-6">
                   {memories.map((m) => (
                     <div key={m.id} className={`premium-card p-4 ${!m.active ? 'opacity-50' : ''}`}>
@@ -294,6 +309,18 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
                   ))}
                 </div>
 
+                {memoryTotal > memoryPageSize && (
+                  <nav aria-label={language === 'es' ? 'Páginas de recuerdos' : 'Memory pages'} className="flex justify-between gap-2 mb-6">
+                    <button className="btn-secondary" disabled={first === 0 || memoryState !== 'ready'}
+                      onClick={() => setPageRequest({ page: pageRequest.page - 1, expected: memoryTotal })}>
+                      {language === 'es' ? 'Anterior' : 'Previous'}
+                    </button>
+                    <button className="btn-secondary" disabled={first + memories.length >= memoryTotal || memoryState !== 'ready'}
+                      onClick={() => setPageRequest({ page: pageRequest.page + 1, expected: memoryTotal })}>
+                      {language === 'es' ? 'Siguiente' : 'Next'}
+                    </button>
+                  </nav>
+                )}
                 <button
                   disabled={memoryState === 'saving'}
                   onClick={() => { vibrate(8); setConfirmedOwner(memoryOwner ?? null); }}
@@ -311,7 +338,7 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
           ownerId={memoryOwner ?? ''}
           open={!!memoryOwner && confirmedOwner === memoryOwner}
           onClose={() => setConfirmedOwner(null)}
-          onDeleted={() => setMemories([])}
+          onDeleted={reloadMemories}
         />
       </div>
     );
@@ -628,15 +655,15 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
         <p className="ui-label mb-3">Control & Library</p>
         <div className="flex flex-col gap-2">
           <button
-            onClick={() => setSubView('memories')}
+            onClick={() => { reloadMemories(); setSubView('memories'); }}
             className="premium-card p-4 flex items-center gap-3 text-left no-tap-highlight hover:border-gold-500/30 transition-all duration-300 group"
           >
             <div className="w-10 h-10 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center shrink-0">
               <Brain size={17} className="text-gold-300" />
             </div>
             <div className="flex-1">
-              <p className="text-ivory-100 font-medium text-sm">What SOLAPATH Remembers</p>
-              <p className="text-ivory-600 text-xs">View · Edit · Forget · Disable · Delete</p>
+              <p className="text-ivory-100 font-medium text-sm">{language === 'es' ? 'Lo que SOLAPATH recuerda' : 'What SOLAPATH Remembers'}</p>
+              <p className="text-ivory-600 text-xs">{language === 'es' ? 'Ver, desactivar o eliminar recuerdos' : 'View, disable or delete memories'}</p>
             </div>
             <ChevronRight size={16} className="text-ivory-600 shrink-0" />
           </button>

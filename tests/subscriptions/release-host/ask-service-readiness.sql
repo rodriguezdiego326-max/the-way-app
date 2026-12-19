@@ -3,7 +3,7 @@
 begin read only;
 set local search_path=pg_catalog;
 with required(component,relation,columns_needed,operations) as (values
- ('consent','profiles','id ai_processing_consent ai_processing_consent_version','SELECT'),
+ ('consent','profiles','id ai_processing_consent ai_processing_consent_version memory_enabled','SELECT'),
  ('request guard','rate_limit_buckets','identifier endpoint tokens last_refill_at','SELECT INSERT UPDATE'),
  ('usage','ai_usage_log','provider model input_tokens output_tokens retrieval_operations request_latency_ms success error_code','INSERT'),
  ('audit','audit_trail','query_id model_version retrieved_source_ids validators_passed validators_failed response_version provider confidence_state source_unavailable warnings','INSERT'),

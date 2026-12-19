@@ -983,3 +983,24 @@ test('an account change between catalog confirmation and checkout cannot open th
  await assert.rejects(module.purchaseCustomerMembership(product,limits,other),/account_changed/);
  assert.deepEqual(f.calls,[]);assert.equal(f.storage.size,0);
 });
+
+test('a hidden or obsolete quote cannot hand off after a queue read or a durable review write',async()=>{
+ for(const phase of ['start','queue','save']){
+  let current=phase!=='start';
+  const gate=deferred();
+  const {module:m,f}=await harness({...live,readWait:gate.wait,onSave:()=>{if(phase==='save')current=false}});
+  const attempt=m.purchaseCustomerMembership(product,limits,account,()=>current);
+  if(phase==='queue'){await until(()=>count(f,'unfinished')===1);current=false}
+  gate.resume();
+  await assert.rejects(attempt,/quote_unavailable/);
+  assert.equal(count(f,'purchase'),0);assert.equal(f.storage.size,0);
+  if(phase==='start')assert.deepEqual(f.calls,[]);
+  if(phase==='save')assert.equal(current,false);
+ }
+});
+test('a visibility change inside the Apple sheet preserves verification and finish',async()=>{
+ let current=true;
+ const {module:m,f}=await harness({...live,onSheet:()=>{current=false}});
+ assert.equal(await m.purchaseCustomerMembership(product,limits,account,()=>current),'verified');
+ assert.equal(current,false);assert.equal(count(f,'claim'),1);assert.equal(count(f,'finish'),1);
+});
