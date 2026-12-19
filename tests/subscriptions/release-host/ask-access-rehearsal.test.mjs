@@ -141,6 +141,10 @@ test('six regular Ask tables preserve data and policies with restricted service 
  assert.deepEqual(await inspect(),expected('catalog_match'));
  assert.deepEqual(await rows(),before);
  assert.deepEqual(await policy(),original);
+ await db.exec('revoke select(id) on public.rate_limit_buckets from service_role');
+ assert.equal((await inspect()).rate_limit_buckets,'review_service');
+ await db.exec('grant select(id) on public.rate_limit_buckets to service_role');
+ assert.equal((await inspect()).rate_limit_buckets,'catalog_match');
  for(const role of ['anon','authenticated']){
   await db.exec('set role '+role);
   for(const table of tables)await assert.rejects(db.exec('select * from public.'+table),/permission denied/);
@@ -160,6 +164,7 @@ test('six regular Ask tables preserve data and policies with restricted service 
  await db.exec('reset role');
  for(const [table,extra] of [['source_chunks','select(text)'],['library_authors','select(era)'],
   ['library_sources','select(license_notes)'],['audit_trail','select(query_id)'],['ai_usage_log','insert(user_id)'],
+  ['rate_limit_buckets','insert(id)'],['rate_limit_buckets','select(created_at)'],
   ['rate_limit_buckets','update(id)'],['rate_limit_buckets','select(profile_id)'],['rate_limit_buckets','references(created_at)']]){
    await db.exec('grant '+extra+' on public.'+table+' to service_role');
    assert.equal((await inspect())[table],'review_service',extra);

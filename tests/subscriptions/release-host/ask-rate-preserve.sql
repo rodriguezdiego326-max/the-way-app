@@ -4,6 +4,10 @@ do $change$
 begin
  lock table public.rate_limit_buckets in access exclusive mode nowait;
  if not exists(select from pg_class where oid='public.rate_limit_buckets'::regclass and relrowsecurity)
+ or not exists(select from pg_constraint k join pg_attribute a
+    on a.attrelid=k.conrelid and k.conkey=array[a.attnum]
+    where k.conrelid='public.rate_limit_buckets'::regclass and k.contype='p'
+    and a.attname='id' and a.atttypid='uuid'::regtype and a.attnotnull)
  or not exists(select from pg_constraint where conrelid='public.rate_limit_buckets'::regclass
     and pg_get_constraintdef(oid)='UNIQUE (identifier, endpoint)')
  or exists(select from pg_attribute where attrelid='public.rate_limit_buckets'::regclass
@@ -30,7 +34,9 @@ begin
  alter table public.rate_limit_buckets add constraint ask_rate_owned_write check(profile_id is not null) not valid;
  create index ask_rate_owner_cleanup on public.rate_limit_buckets(profile_id);
  revoke all on public.rate_limit_buckets from public,anon,authenticated,service_role;
- grant select(identifier,endpoint,tokens,last_refill_at),insert(identifier,endpoint,tokens,last_refill_at),
+ -- PostgREST returns the primary key internally on a representation write.
+ -- Only the service can read this legacy row key. It cannot insert or edit it.
+ grant select(id,identifier,endpoint,tokens,last_refill_at),insert(identifier,endpoint,tokens,last_refill_at),
        update(tokens,last_refill_at) on public.rate_limit_buckets to service_role;
  if exists(select from unnest(array['anon','authenticated']) r where
     has_any_column_privilege(r,'public.rate_limit_buckets','SELECT,INSERT,UPDATE,REFERENCES'))

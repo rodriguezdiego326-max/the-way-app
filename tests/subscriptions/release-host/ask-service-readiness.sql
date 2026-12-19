@@ -38,9 +38,16 @@ select component,relation,case
          or not has_column_privilege('service_role',i.oid,col,'INSERT'))
     or exists(select from unnest(array['tokens','last_refill_at']) col
       where not has_column_privilege('service_role',i.oid,col,'UPDATE'))
+    -- Only a legacy UUID primary key needs this extra read for PostgREST.
+    -- On Staging the primary key is the identifier/endpoint pair itself.
     or exists(select from pg_attribute a where a.attrelid=i.oid and a.attnum>0 and not a.attisdropped and (
-       (a.attname not in ('identifier','endpoint','tokens','last_refill_at')
-        and has_column_privilege('service_role',i.oid,a.attnum,'SELECT,INSERT'))
+       (a.attname='id' and (a.atttypid<>'uuid'::regtype or not exists(
+         select from pg_constraint k where k.conrelid=i.oid and k.contype='p' and k.conkey=array[a.attnum])
+         or not has_column_privilege('service_role',i.oid,a.attnum,'SELECT')))
+       or (a.attname not in ('identifier','endpoint','tokens','last_refill_at','id')
+        and has_column_privilege('service_role',i.oid,a.attnum,'SELECT'))
+       or (a.attname not in ('identifier','endpoint','tokens','last_refill_at')
+        and has_column_privilege('service_role',i.oid,a.attnum,'INSERT'))
        or (a.attname not in ('tokens','last_refill_at')
         and has_column_privilege('service_role',i.oid,a.attnum,'UPDATE'))))
     or has_any_column_privilege('service_role',i.oid,'REFERENCES')

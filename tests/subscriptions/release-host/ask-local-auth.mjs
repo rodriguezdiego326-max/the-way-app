@@ -199,12 +199,12 @@ sql('update billing_candidate.purchase_binding_config set enabled=true');
 if(migrated){
  // Exercise a paused UPDATE and INSERT over the real local REST boundary.
  // The short-term token bucket is independent of the daily allowance.
- sql(`insert into public.rate_limit_buckets(identifier,tokens) values('${member.id}',7.123456);
+ sql(`insert into public.rate_limit_buckets(identifier,tokens) values('${member.id}',19.123456);
  revoke insert(identifier,endpoint,tokens,last_refill_at),update(tokens,last_refill_at)
  on public.rate_limit_buckets from service_role;`);
  const counters=()=>sql('select id,identifier,tokens::text,last_refill_at from public.rate_limit_buckets order by id');
  const before=counters();
- assert.ok(before.includes('7.123456'));
+ assert.ok(before.includes('19.123456'));
  const logs=sql('select count(*) from public.ai_usage_log');
  await Promise.all([ask(a,503,'verify your access'),ask(o,503,'verificar tu acceso',false,'Spanish')]);
  assert.equal(counters(),before);
@@ -214,6 +214,20 @@ if(migrated){
  sql(`grant insert(identifier,endpoint,tokens,last_refill_at),update(tokens,last_refill_at)
  on public.rate_limit_buckets to service_role;`);
  assert.equal(counters(),before);
+ // A service-role read alone did not detect this regression. A real
+ // representation write needs the single-column primary key on this layout.
+ const project=()=>admin.from('rate_limit_buckets').update({tokens:19.123456})
+  .eq('identifier',member.id).eq('endpoint','intelligence').select('tokens');
+ sql('revoke select(id) on public.rate_limit_buckets from service_role');
+ const denied=await project();
+ assert.equal(denied.error?.code,'42501');
+ assert.equal(counters(),before);
+ sql('grant select(id) on public.rate_limit_buckets to service_role');
+ assert.deepEqual(ok(await project(),'returning counter'),[{tokens:19.123456}]);
+ assert.equal(counters(),before);
+ for(const device of [client(),a.c,b.c])assert.ok((await device.from('rate_limit_buckets').select('id')).error);
+ for(const field of ['profile_id','created_at'])assert.ok((await admin.from('rate_limit_buckets').select(field)).error);
+ console.log('PASS returning update requires legacy key read, no client, generated owner or creation time access');
  console.log('PASS paused insert and update through PostgREST denied in both languages, precise counters and daily allowance unchanged');
 }
 await ask(a,200);
