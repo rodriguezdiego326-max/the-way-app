@@ -1,5 +1,5 @@
 import {questionAcrossPlans} from './question-across-plans.mjs';
-import {profileSessionFixture} from './profile-session-fixture.mjs';
+import {profileChange} from './staging-profile-session.mjs';
 // Real password sessions on the one-use Supabase stack created by ask-local-auth.sh.
 import {chatFixture} from './history-local-schema.mjs';
 import {citationFixture,testRight} from './ask-citation-fixture.mjs';
@@ -54,14 +54,33 @@ sql(['begin;',...statements,rateDDL,chatFixture,citationFixture,`
  grant select(id,ai_processing_consent,ai_processing_consent_version,memory_enabled) on public.profiles to service_role;
  grant select on public.profiles to authenticated;
  grant update(ai_processing_consent,ai_processing_consent_at,ai_processing_consent_version,memory_enabled) on public.profiles to authenticated;
- create policy local_profile_read on public.profiles for select to authenticated using(id=(select auth.uid()));
+ create policy local_profile_read on public.profiles for select to authenticated using(auth.uid()=id);
  create policy local_profile_change on public.profiles for update to authenticated
-  using(id=(select auth.uid())) with check(id=(select auth.uid()));
- ${profileSessionFixture}
+  using(auth.uid()=id) with check(auth.uid()=id);
+ create policy local_profile_add on public.profiles for insert to authenticated with check(auth.uid()=id);
+ create policy local_profile_remove on public.profiles for delete to authenticated using(auth.uid()=id);
  update billing_candidate.usage_limits set daily_ask=2 where plan='free';
  update billing_candidate.usage_limits set daily_ask=7 where plan='personal_plus';
  update billing_candidate.usage_limits set daily_ask=11 where plan='family';
  notify pgrst,'reload schema';commit;`].join('\n'));
+// Only exercise the profile section in this temporary CLI database. The
+// wrapper also requires the dedicated Staging project, closed billing and
+// pinned routine inventory, all checked separately before a hosted change.
+const profilePart=direction=>{
+ const source=profileChange(direction);
+ const start=source.indexOf(' lock table public.profiles');
+ const end=source.indexOf(" perform set_config('lock_timeout',previous_timeout");
+ assert.ok(start>0&&end>start);
+ return "do $probe$ begin perform set_config('search_path','pg_catalog',true);"+
+   source.slice(start,end)+"end; $probe$;";
+};
+const beforeGuard=sql(readFileSync(new URL('privacy-write-readiness.sql',import.meta.url),'utf8'));
+assert.equal(beforeGuard.split('review_profile_session').length,3);
+sql(profilePart('forward'));
+sql(profilePart('rollback'));
+assert.equal(sql(readFileSync(new URL('privacy-write-readiness.sql',import.meta.url),'utf8')),beforeGuard);
+sql(profilePart('forward'));
+console.log('PASS profile policy round trip returns the initial permissions and retains the reviewed active-session restriction on reinstall');
 const profileChecks=sql(readFileSync(new URL('privacy-write-readiness.sql',import.meta.url),'utf8'))
  .split('\n').filter(row=>row.startsWith('profiles|UPDATE|')).map(row=>row.split('|').at(-1));
 assert.deepEqual(profileChecks,['test_signed_in','test_signed_in']);
