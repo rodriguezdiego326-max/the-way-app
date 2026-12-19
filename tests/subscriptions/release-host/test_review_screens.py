@@ -2,10 +2,12 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+import json
+from PIL.PngImagePlugin import PngInfo
 
 from PIL import Image
 
-from review_screens import catalog, inspect_folder, inspect_capture
+from review_screens import EVIDENCE, catalog, inspect_folder, inspect_capture
 
 
 class Captures(unittest.TestCase):
@@ -33,6 +35,32 @@ class Captures(unittest.TestCase):
         self.pattern()
         self.paths[1].write_bytes(self.paths[0].read_bytes())
         self.assertEqual(sum(v.startswith('repeated') for v in inspect_folder(self.dir).values()), 2)
+
+    def test_wrong_app_and_group(self):
+        for key in ('id', 'bundleId', 'groupId', 'groupUrl'):
+            data = json.loads(EVIDENCE.read_text())
+            data['app'][key] += '0'
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                catalog(data)
+
+    def test_misassigned_filenames_and_terms(self):
+        for key in ('productId', 'duration', 'level', 'url', 'appleId'):
+            data = json.loads(EVIDENCE.read_text())
+            first, last = data['products'][0], data['products'][-1]
+            first[key], last[key] = last[key], first[key]
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                catalog(data)
+        data['products'][0] = data['products'][1]
+        with self.assertRaises(ValueError):
+            catalog(data)
+
+    def test_embedded_text_never_returned(self):
+        info = PngInfo()
+        info.add_itxt('Comment', 'private fixture')
+        self.pattern()
+        with Image.open(self.paths[0]) as image:
+            image.save(self.paths[1], pnginfo=info)
+        self.assertEqual(inspect_capture(self.paths[1]), 'embedded text requires review')
 
     def test_wrong_size(self):
         self.pattern(size=(30, 42))

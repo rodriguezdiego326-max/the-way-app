@@ -406,6 +406,32 @@ for(const es of [false,true]){
   assert.equal(button(restore).disabled,false);
   assert.match(host.textContent,es?/No pudimos confirmar el precio/:/Could not confirm the Apple price/);
  }));
+ test(language+' checkout controls identify the offer, interval and current terms by plan',()=>screen(async()=>{
+  fixture.trial=true;
+  fixture.periods=1;
+  await click(button(refresh));
+  for(const annual of [false,true]){
+   if(annual)await click(button(es?'Anual':'Yearly'));
+   const price=annual?(es?'$49.99 al año, con cobro anual':'$49.99 per year, billed annually'):(es?'$5.99 al mes':'$5.99 per month');
+   for(const [i,b] of buyButtons().entries()){
+    const plan=i?(es?'Familia':'Family'):'Personal Plus';
+    assert.equal(b.getAttribute('aria-label'),b.textContent+', '+plan+', '+price);
+    const id=b.getAttribute('aria-describedby');
+    const matches=[...host.querySelectorAll('[id]')].filter(el=>el.id===id);
+    assert.equal(matches.length,1);
+    assert.equal(matches[0].closest('section'),b.closest('section'));
+    assert.equal(matches[0].textContent.includes(es?'7 días gratis':'7 days free'),i===1);
+   }
+  }
+  fixture.billing={...fixture.billing,checkoutEnabled:false};
+  await click(button(refresh));
+  for(const b of buyButtons()){
+   assert.ok(b.disabled);
+   assert.ok(b.getAttribute('aria-label').startsWith(es?'Compras nuevas en pausa':'New purchases paused'));
+   assert.doesNotMatch(b.closest('section').textContent,/7 days free|7 días gratis/);
+  }
+  assert.deepEqual(fixture.purchases,[]);
+ }));
  test(language+' Family trial follows the selected StoreKit price and interval only for eligible checkout',()=>screen(async()=>{
   const offer=es?'7 días gratis':'7 days free';
   assert.ok(!host.textContent.includes(offer));

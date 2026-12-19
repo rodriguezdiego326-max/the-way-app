@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -16,6 +16,7 @@ const showExpiryTools = import.meta.env.MODE === 'staging-recovery' &&
 
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {
+  const offerId = useId();
   const { language } = useLanguage();
   const es = language === 'es';
   const text = (en: string, spanish: string) => es ? spanish : en;
@@ -423,17 +424,21 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
             ? text('Check the price and renewal terms with Apple before confirming.', 'Revisa el precio y las condiciones de renovación con Apple antes de confirmar.')
             : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.');
         const benefits = plan === 'plus' ? [text('Personalized discipleship and Ask SOLAPATH', 'Discipulado personalizado y Pregunta a SOLAPATH'), text('Deep Study for Bible questions', 'Estudio profundo para preguntas bíblicas')] : [text('Everything in Personal Plus', 'Todo lo que incluye Personal Plus'), text('Shared family discipleship and catechism', 'Discipulado familiar compartido y catecismo'), text('Parent-guided child profiles', 'Perfiles infantiles guiados por los padres')];
+        const planName = plan === 'plus' ? 'Personal Plus' : text('Family', 'Familia');
+        const priceText = product ? `${product.price} ${annual ? text('per year, billed annually', 'al año, con cobro anual') : text('per month', 'al mes')}` : loading ? text('Loading price…', 'Cargando precio…') : text('Price unavailable', 'Precio no disponible');
+        const detailsId = `${offerId}-${plan}`;
         return <section key={plan} className="premium-card p-5 space-y-3">
-          <h3 className="font-serif text-2xl text-ivory-100">{plan === 'plus' ? 'Personal Plus' : text('Family', 'Familia')}</h3>
-          <p className="text-ivory-100 font-medium">{product ? `${product.price} ${annual ? text('per year, billed annually', 'al año, con cobro anual') : text('per month', 'al mes')}` : loading ? text('Loading price…', 'Cargando precio…') : text('Price unavailable', 'Precio no disponible')}</p>
+          <h3 className="font-serif text-2xl text-ivory-100">{planName}</h3>
+          <p className="text-ivory-100 font-medium">{priceText}</p>
           {dailyAsk && <p className="text-sm text-ivory-100">{askLimit(plan === 'plus' ? dailyAsk.personal_plus : dailyAsk.family)}</p>}
           <ul className="space-y-2 text-sm text-ivory-300">{benefits.map(benefit => <li key={benefit} className="flex gap-2"><Check size={16} className="shrink-0 text-gold-300 mt-0.5" />{benefit}</li>)}</ul>
           {plan === 'family' && <p className="text-sm text-ivory-300">{text(
             'Joining a household does not start paid access. Both adults need an eligibility review. The invited adult must accept a separate invitation to share the plan.',
             'Unirte al hogar no activa el acceso de pago. Ambos adultos deben pasar una revisión de elegibilidad. El adulto invitado debe aceptar otra invitación para compartir el plan.'
           )}</p>}
-          <p className="text-sm text-ivory-300">{checkoutHint ?? offerText}</p>
-          <button type="button" disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutLabel()}</button>
+          <p id={detailsId} className="text-sm text-ivory-300">{checkoutHint ?? offerText}</p>
+          <button type="button" aria-label={`${checkoutLabel()}, ${planName}, ${priceText}`} aria-describedby={detailsId}
+            disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutLabel()}</button>
         </section>;
       })}
       <p className="text-sm text-ivory-300">{text('Apple bills auto-renewable subscriptions at the displayed price and interval unless you cancel. If Apple offers you a free trial, check its duration and renewal price before confirming. Cancel at least 24 hours before the trial ends if you do not want it to renew.', 'Apple cobra las suscripciones de renovación automática al precio y período indicados, salvo que las canceles. Si Apple te ofrece una prueba gratuita, comprueba su duración y precio de renovación antes de confirmar. Cancela al menos 24 horas antes de que termine la prueba si no deseas renovarla.')}</p>

@@ -11,18 +11,34 @@ EVIDENCE = Path(__file__).resolve().parent.parent / 'evidence' / 'APPLE-LAUNCH-R
 # https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/
 SIZES = {(1260, 2736), (1290, 2796), (1320, 2868), (1284, 2778), (1242, 2688),
          (1179, 2556), (1206, 2622), (1170, 2532), (1125, 2436), (1080, 2340)}
-PRODUCTS = {'com.rfgforge.solapath.' + plan + '.' + term
-            for plan in ('family', 'plus') for term in ('monthly', 'annual')}
+BUNDLE = 'com.rfgforge.solapath'
+APP = '6803636196'
+GROUP = '22633810'
+BASE = f'https://appstoreconnect.apple.com/apps/{APP}/distribution'
+OFFERS = {
+    '6840272143': ('plus.monthly', '1 month', 2),
+    '6840272973': ('plus.annual', '1 year', 2),
+    '6840273137': ('family.monthly', '1 month', 1),
+    '6840273488': ('family.annual', '1 year', 1),
+}
 
 
-def catalog():
-    recorded = json.loads(EVIDENCE.read_text(encoding='utf8'))
+def catalog(recorded=None):
+    if recorded is None:
+        recorded = json.loads(EVIDENCE.read_text(encoding='utf8'))
+    app = recorded['app']
     items = recorded['products']
-    ids = {p['appleId'] for p in items}
-    if (recorded['app']['id'] != '6803636196' or len(items) != 4 or len(ids) != 4
-            or any(not i.isascii() or not i.isdigit() for i in ids)
-            or {p['productId'] for p in items} != PRODUCTS):
+    if (app['id'] != APP or app['bundleId'] != BUNDLE or app['groupId'] != GROUP
+            or app['groupUrl'] != f'{BASE}/subscription-groups/{GROUP}'
+            or len(items) != len(OFFERS) or {p['appleId'] for p in items} != set(OFFERS)):
         raise ValueError('Reconcile the app and product catalog before using these filenames')
+    for item in items:
+        key = item['appleId']
+        suffix, term, level = OFFERS[key]
+        if (item['productId'] != f'{BUNDLE}.{suffix}' or item['duration'] != term
+                or type(item['level']) is not int or item['level'] != level
+                or item['url'] != f'{BASE}/subscriptions/{key}'):
+            raise ValueError('Review image would map to a different offer')
     return {p['appleId']: p['productId'] for p in items}
 
 
@@ -40,6 +56,8 @@ def inspect_capture(path):
             im.load()
             if im.getexif().get(34853) or 34853 in im.getexif():
                 return 'location metadata requires review'
+            if im.text:
+                return 'embedded text requires review'
             if im.mode == 'RGBA' and im.getextrema()[3] != (255, 255):
                 return 'transparent pixels'
             rgb = im.convert('RGB')
