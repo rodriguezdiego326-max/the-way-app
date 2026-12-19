@@ -118,7 +118,11 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  console.log('PASS same database supports both owner exports, service-only log appends and current Ask rate counters');
  // End only the extra login at the server after household rows arrive.
  // No local sign-out event is delivered to the exporting client.
- for(const version of ['standard','extended']){
+ for(const version of [1,3,9]){
+  // v1 only reads owned households. v3 and v9 also read an adult's household.
+  const label=version===1?'B':'C';
+  const actor=actorIds[label];
+  const collect=c=>version===1?exporter(c).exportUserData:version===3?exporter(c).exportPersonalAccountData:collectorFor(c);
   let ended=false,token;
   const extra=client(process.env.ANON_KEY,async(url,init)=>{
    const reply=await fetch(url,init);
@@ -129,17 +133,18 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
    }
    return reply;
   });
-  const active=ok(await extra.auth.signInWithPassword(credentials.C),'temporary export login').session;
-  assert.equal(active.user.id,C);
+  const active=ok(await extra.auth.signInWithPassword(credentials[label]),'temporary export login').session;
+  assert.equal(active.user.id,actor);
   token=active.access_token;
-  const download=version==='standard'?exporter(extra).exportUserData:collectorFor(extra);
-  await assert.rejects(download(C,AbortSignal.timeout(30000)),/data_export_unavailable/);
+  const download=collect(extra);
+  await assert.rejects(download(actor,AbortSignal.timeout(30000)),/data_export_unavailable/);
   assert.equal(ended,true);
-  assert.equal(sql(`select count(*) from auth.sessions where user_id='${C}'`),'1');
-  const survivor=version==='standard'?await readSimple('C'):await extended('C');
-  assert.deepEqual(survivor.family_prayers,householdBefore.family_prayers);
+  assert.equal(sql(`select count(*) from auth.sessions where user_id='${actor}'`),'1');
+  const survivor=await collect(sessions[label])(actor,AbortSignal.timeout(30000));
+  assert.ok(survivor.family_prayers.length>0);
+  assert.deepEqual(survivor.family_prayers,version===1?previous.family_prayers:householdBefore.family_prayers);
   assert.equal(counts(),'1005|1|1|1|1|0');
-  console.log('PASS server sign-out mid-export suppressed '+version+' while original login retained its household');
+  console.log('PASS server sign-out mid-export suppressed v'+version+' while original login retained its household');
  }
  const drill=process.env.SOLAPATH_RECOVERY_TEST==='1'?
   await (await import('./closure-restore-local.mjs')).capture({sql,actorIds,sessions,admin,ok,origin}):null;
