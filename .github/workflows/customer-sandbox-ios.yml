@@ -1,77 +1,35 @@
-name: Regular SOLAPATH candidate checks
+name: SOLAPATH isolated populated-account check
 on:
   push:
-    branches: [codex/regular-archive-recall-363]
-    paths: ['.github/workflows/customer-sandbox-ios.yml']
-permissions:
-  contents: read
+    branches: [codex/staging-continuity-run-363-6]
+permissions: {}
 jobs:
-  regular:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '6a7a34eeaff675968abfb0077d8230b30edafec1'
+  continuity:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    env:
-      VITE_SUPABASE_URL: https://offline.invalid
-      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+    timeout-minutes: 4
+    permissions:
+      id-token: write
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-          ref: '6a7a34eeaff675968abfb0077d8230b30edafec1'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24.24.0'
-      - name: Install locked dependencies
-        id: deps
+      - name: Wait for the exact run binding
+        run: sleep 55
+      - name: Request only the fixed Staging exercise
         run: |
-          test "$(git rev-parse HEAD)" = '6a7a34eeaff675968abfb0077d8230b30edafec1'
-          npm ci --ignore-scripts --no-audit --no-fund
-      - name: Typecheck all regular app sources
-        run: |
-          git grep -l -E 'getAiUsageStats|ProductionStatusScreen|SystemHealthScreen|the-way-intelligence/health' -- src
-          npm run typecheck
-      - name: Verify English and Spanish language contract
-        if: "!cancelled() && steps.deps.outcome == 'success'"
-        run: node --import ./tests/subscriptions/offline-network-guard.mjs scripts/test-language-contract.mjs
-      - name: Verify regular builds and resource separation
-        run: bash scripts/check-ios-build-modes.sh
-      - name: Reproduce the complete offline subscription checks
-        if: "!cancelled() && steps.deps.outcome == 'success'"
-        run: |
-          set -eo pipefail
-          bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh 2>&1 | cut -c1-380
-      - name: Verify Ask over private PostgreSQL and PostgREST sockets
-        run: bash tests/subscriptions/release-host/ask-http-ci.sh
-
-      - name: Check data export, deletion and ledger recovery
-        run: bash tests/subscriptions/release-host/check-data-lifecycle.sh
-
-  local-auth:
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: [export, ask]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '6a7a34eeaff675968abfb0077d8230b30edafec1'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    env:
-      VITE_SUPABASE_URL: https://offline.invalid
-      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-          ref: '6a7a34eeaff675968abfb0077d8230b30edafec1'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24.24.0'
-      - name: Install locked dependencies
-        id: deps
-        run: |
-          test "$(git rev-parse HEAD)" = '6a7a34eeaff675968abfb0077d8230b30edafec1'
-          npm ci --ignore-scripts --no-audit --no-fund
-      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
-        with:
-          version: '2.84.2'
-      - name: Exercise real local Auth and Edge Runtime
-        run: bash tests/subscriptions/release-host/ask-local-auth.sh ${{ matrix.scenario }}
+          node --input-type=module - <<'JS'
+          const run=process.env.GITHUB_RUN_ID;
+          const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          url.searchParams.set('audience','solapath-continuity-'+run);
+          const auth=await fetch(url,{redirect:'error',headers:{authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+          if(!auth.ok)throw Error('Identity unavailable');
+          const token=(await auth.json()).value;
+          if(typeof token!=='string'||token.length<100)throw Error('Missing identity');
+          const r=await fetch('https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/staging-continuity-probe',{
+            method:'POST',redirect:'error',headers:{authorization:'Bearer '+token},signal:AbortSignal.timeout(110000)});
+          const d=await r.json().catch(()=>null);
+          const expected=["ended_login_cannot_start_closure","temporary_audit_refusal_rolled_back_deletion","failed_cleanup_restored_both_private_downloads","committed_data_cleanup_before_interrupted_auth","pinned_body_45_installed_14_temporary_peer_rows_and_audit","retry_closed_only_original_login_and_preserved_peer_data","only_own_prior_title_in_two_languages","second_device_withdrawal_before_response_discards_recall","archived_chat_no_longer_recalled","private_chat_and_memory_exports_while_joined","own_plus_survives_family_removal_without_counter_reset","last_paid_use_shared_between_two_live_sessions_only","family_expiry_preserves_history_and_other_adult_balance","live_logins_synthetic_seat_consent_and_separate_limits","revocation_preserves_count_then_ledger_rolled_back","two_accounts_three_sessions","both_wrong_owner_exports_denied","seven_private_readers_both_languages_only_when_allowed","consent_withdrawal_and_memory_opt_out_each_stop_reads","consent_and_memory_shared_across_logins_only","no_shared_eligibility_or_reviewer_access","owner_revocation_prevents_join","new_invite_joined_once_by_second_account","both_private_downloads_after_adult_removal","adult_request_retry_withdrawal_and_removal","three_session_bindings_and_closed_ask_balance","two_private_app_exports","only_the_ended_session_lost_service_access","signout_stops_export_and_preserves_second_login","surviving_chat_and_memory_after_peer_cleanup","fixture_removal_blocks_download_and_preserves_peer"];
+          const checks=Array.isArray(d?.checks)?d.checks.filter(v=>expected.includes(v)):[];
+          const ok=r.status===200&&d?.ok===true&&d.clean===true&&checks.length===expected.length&&expected.every(v=>checks.includes(v))&&d.failed==='';
+          const failed=typeof d?.failed==='string'&&/^[a-z_]{1,48}$/.test(d.failed)?d.failed:'';
+          console.log('Staging continuity',JSON.stringify({status:r.status,ok,clean:d?.clean===true,failed,checks}));
+          if(!ok)process.exitCode=1;
+          JS
