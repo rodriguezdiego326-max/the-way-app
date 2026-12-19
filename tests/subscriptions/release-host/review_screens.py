@@ -42,10 +42,38 @@ def catalog(recorded=None):
     return {p['appleId']: p['productId'] for p in items}
 
 
+# Local review safeguards only. Never log the embedded values or file path.
+def png_container(path):
+    # Pillow accepts data beyond IEND. A review copy should contain exactly
+    # one PNG, with no sidecar content appended to its container.
+    with path.open('rb') as src:
+        if src.read(8) != b'\x89PNG\r\n\x1a\n':
+            return 'unreadable PNG'
+        while True:
+            header = src.read(8)
+            if len(header) != 8:
+                return 'unreadable PNG'
+            size, kind = int.from_bytes(header[:4], 'big'), header[4:]
+            if kind == b'IEND':
+                if size or len(src.read(4)) != 4:
+                    return 'unreadable PNG'
+                return 'extra content after image' if src.read(1) else None
+            if kind in (b'acTL', b'fcTL', b'fdAT'):
+                return 'animated container requires review'
+            if kind == b'eXIf':
+                return 'embedded camera or device metadata requires review'
+            if kind in (b'iTXt', b'tEXt', b'zTXt'):
+                return 'embedded text requires review'
+            src.seek(size + 4, 1)
+
+
 def inspect_capture(path):
     if path.is_symlink() or not path.is_file():
         return 'missing or linked file'
     try:
+        problem = png_container(path)
+        if problem:
+            return problem
         with Image.open(path, formats=['PNG']) as im:
             if tuple(sorted(im.size)) not in SIZES:
                 return 'size outside this test set'
@@ -58,7 +86,7 @@ def inspect_capture(path):
                 return 'location metadata requires review'
             if im.text:
                 return 'embedded text requires review'
-            if im.mode == 'RGBA' and im.getextrema()[3] != (255, 255):
+            if ('transparency' in im.info or im.mode == 'RGBA') and im.convert('RGBA').getextrema()[3] != (255, 255):
                 return 'transparent pixels'
             rgb = im.convert('RGB')
             if all(lo == hi for lo, hi in rgb.getextrema()):

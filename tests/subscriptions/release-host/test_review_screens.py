@@ -62,6 +62,43 @@ class Captures(unittest.TestCase):
             image.save(self.paths[1], pnginfo=info)
         self.assertEqual(inspect_capture(self.paths[1]), 'embedded text requires review')
 
+    def test_embedded_device_details_do_not_reach_report(self):
+        self.pattern()
+        private = Image.Exif()
+        private[271] = 'private fixture device'
+        private[315] = 'private fixture author'
+        with Image.open(self.paths[0]) as im:
+            im.save(self.paths[1], exif=private)
+        self.assertIn('metadata requires review', inspect_capture(self.paths[1]))
+        self.assertNotIn('private fixture', json.dumps(inspect_folder(self.dir)))
+
+    def test_extra_bytes_and_concatenated_images(self):
+        self.pattern()
+        img = self.paths[0].read_bytes()
+        for extra in (b'private fixture', img):
+            self.paths[1].write_bytes(img + extra)
+            self.assertEqual(inspect_capture(self.paths[1]), 'extra content after image')
+        self.paths[2].write_bytes(img[:-1])
+        self.assertEqual(inspect_capture(self.paths[2]), 'unreadable PNG')
+
+    def test_rgb_color_key_transparency(self):
+        self.pattern()
+        with Image.open(self.paths[0]) as im:
+            im.convert('RGB').save(self.paths[1], transparency=(200, 60, 10))
+        self.assertEqual(inspect_capture(self.paths[1]), 'transparent pixels')
+
+    def test_link_is_not_a_capture(self):
+        self.pattern()
+        self.paths[1].symlink_to(self.paths[0])
+        self.assertEqual(inspect_capture(self.paths[1]), 'missing or linked file')
+
+    def test_animated_capture(self):
+        self.pattern()
+        self.pattern(1)
+        with Image.open(self.paths[0]) as a, Image.open(self.paths[1]) as b:
+            a.save(self.paths[2],save_all=True,append_images=[b],duration=100)
+        self.assertEqual(inspect_capture(self.paths[2]), 'animated container requires review')
+
     def test_wrong_size(self):
         self.pattern(size=(30, 42))
         self.assertIn('size', inspect_capture(self.paths[0]))
