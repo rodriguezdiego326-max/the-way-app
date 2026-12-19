@@ -1,3 +1,5 @@
+import {preferenceEnvelope} from './communication-preferences/app-fixture.mjs';
+import {emailHistoryEnvelope} from './email-history/app-fixture.mjs';
 import {test,beforeEach,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -17,7 +19,7 @@ for(const key of ['window','document','HTMLElement','Node','localStorage'])Objec
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {createElement,act}=await import('react');const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url),host=document.getElementById('root');
-let state,Screen,collectPush,collectBilling,collectCommunity,collectFormerHousehold;
+let state,Screen,regularAccountExport,collectPush,collectBilling,collectCommunity,collectFormerHousehold;
 beforeEach(async()=>{
  ({state}=fixture());
  addPersonalRows(state);
@@ -33,12 +35,12 @@ beforeEach(async()=>{
   '@/components/DeleteAllMemoriesDialog':'export default ()=>null',
   '@/screens/AccountDeletionScreen':'export default ()=>null',
  };
- const bundle=await build({stdin:{contents:"export {default} from './src/screens/PrivacyCenterScreen.tsx'; export {exportAccountDataWithPush} from './src/lib/dataExport.ts'; export {exportAccountDataWithBilling} from './src/lib/dataExportBilling.ts'; export {exportAccountDataWithCommunity} from './src/lib/dataExportCommunity.ts'; export {exportAccountDataWithFormerHousehold} from './src/lib/dataExportFormerHousehold.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
+ const bundle=await build({stdin:{contents:"export {regularAccountExport} from './src/lib/regularAccountExport.ts'; export {default} from './src/screens/PrivacyCenterScreen.tsx'; export {exportAccountDataWithPush} from './src/lib/dataExport.ts'; export {exportAccountDataWithBilling} from './src/lib/dataExportBilling.ts'; export {exportAccountDataWithCommunity} from './src/lib/dataExportCommunity.ts'; export {exportAccountDataWithFormerHousehold} from './src/lib/dataExportFormerHousehold.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',define:{'import.meta.env.VITE_SOLAPATH_ACCOUNT_EXPORT':'"v9"'},bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
   b.onResolve({filter:/^(react(?:\/|$)|lucide-react$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
   b.onResolve({filter:/^@\//},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);
   b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path]}));
  }}]});
- ({default:Screen,exportAccountDataWithPush:collectPush,exportAccountDataWithBilling:collectBilling,exportAccountDataWithCommunity:collectCommunity,exportAccountDataWithFormerHousehold:collectFormerHousehold}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
+ ({default:Screen,regularAccountExport,exportAccountDataWithPush:collectPush,exportAccountDataWithBilling:collectBilling,exportAccountDataWithCommunity:collectCommunity,exportAccountDataWithFormerHousehold:collectFormerHousehold}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#'+Math.random()));
 });
 after(()=>{dom.window.close();assert.deepEqual(errors,[]);});
 for(const es of [false,true])for(const corrupt of [false,true])test((es?'Spanish':'English')+' v7 '+(corrupt?'rejects peer invitation data without a partial file':'delivers own invitation history and clears it on account switch'),async()=>{
@@ -239,4 +241,48 @@ test('device text export cannot deliver after account changes or back navigation
    assert.equal(state.deliveries.length,0);
   });
  }
+});
+
+for(const es of [false,true])test((es?'Spanish':'English')+' regular privacy path discloses the exact export scope and rejects a partial v9 response',async()=>{
+ state.language=es?'es':'en';
+ state.rows.family_account_memberships=state.rows.family_account_memberships.map(({id,profile_id,family_profile_id,role})=>({id,profile_id,family_profile_id,role}));
+ const records={
+  export_my_communication_email_history_v1:emailHistoryEnvelope('A'),
+  export_my_communication_preferences_v1:preferenceEnvelope('A'),
+  export_my_former_household_invitations_v1:formerHouseholdEnvelope(A),
+  export_my_community_records_v1:communityEnvelope(A),
+  export_my_billing_records_v1:billingEnvelope(A),
+  export_my_push_records_v1:{schema_version:1,profile_id:A,table_counts:{push_devices:0,push_deliveries:0},push_devices:[],push_deliveries:[]}
+ };
+ let missing=true;
+ globalThis.__exportApi.rpc=(name,args)=>({abortSignal:async signal=>{
+  assert.deepEqual(args,{});assert.ok(!signal.aborted);
+  if(name==='export_my_communication_preferences_v1'&&missing)return {data:null,error:{message:PRIVATE}};
+  return {data:records[name],error:null};
+ }});
+ await mount(async()=>{
+  const title=es?'Qué guarda SOLAPATH':'What SOLAPATH Stores';
+  const link=[...host.querySelectorAll('button')].find(b=>b.textContent.startsWith(title));
+  await act(async()=>link.click());
+  assert.match(host.textContent,es?/Membresía y uso de consultas/:/Membership and Ask usage/);
+  await act(async()=>host.querySelector('button[aria-label]').click());
+  await open(es);
+  assert.match(host.textContent,es?/transacciones de Apple/:/Apple transaction references/);
+  await click(es?'Solicitar exportación de datos':'Request Data Export');
+  assert.ok(host.querySelector('[role=alert]'));
+  assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));
+  assert.equal(state.deliveries.length,0);
+  assert.ok(!host.textContent.includes(PRIVATE));
+  missing=false;
+  await click(es?'Intentar de nuevo':'Try Again');
+  await click(es?'Descargar archivo JSON':'Download JSON File');
+  const file=state.deliveries[0];
+  assert.equal(file.export_manifest.schema_version,9);
+  assert.equal(Object.keys(file.export_manifest.table_counts).length,72);
+  assert.equal(file.communication_preferences.length,3);
+  assert.equal(file.communication_email_enrollments.length,1);
+  assert.deepEqual(file.billing_daily_usage,records.export_my_billing_records_v1.billing_daily_usage);
+  await act(async()=>state.emitAuth(B));
+  assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));
+ },regularAccountExport);
 });

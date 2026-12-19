@@ -19,17 +19,18 @@ interface Props {
   onBack: () => void;
   onProfileUpdate?: () => void;
   exportOnly?: boolean;
+  extendedExport?: boolean;
   exportCollector?: typeof exportPersonalAccountData;
 }
 
 type Section = 'main' | 'stores' | 'ai_data' | 'recording' | 'download' | 'delete';
 type DownloadPhase = 'idle' | 'file' | 'share';
 
-export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate, exportOnly = false, exportCollector = exportPersonalAccountData }: Props) {
-  return <PrivacyCenterContent key={profile.id} profile={profile} onBack={onBack} onProfileUpdate={onProfileUpdate} exportOnly={exportOnly} exportCollector={exportCollector} />;
+export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate, exportOnly = false, extendedExport = false, exportCollector = exportPersonalAccountData }: Props) {
+  return <PrivacyCenterContent key={profile.id + (extendedExport ? '-extended' : '-standard')} profile={profile} onBack={onBack} onProfileUpdate={onProfileUpdate} exportOnly={exportOnly} extendedExport={extendedExport} exportCollector={exportCollector} />;
 }
 
-function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, exportCollector = exportPersonalAccountData }: Props) {
+function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, extendedExport, exportCollector = exportPersonalAccountData }: Props) {
   const { language } = useLanguage();
   const es = language === 'es';
   const text = (en: string, spanish: string) => es ? spanish : en;
@@ -76,6 +77,9 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     setDownloadError(null);
     try {
       const data = await exportWithCleanupQueue(exportCollector, profile.id, task.signal);
+      if (extendedExport && (data.export_manifest as { schema_version?: number } | undefined)?.schema_version !== 9) {
+        throw new Error('export_scope_changed');
+      }
       if (mounted.current && !task.signal.aborted) {
         setExportData(data);
         vibrate(10);
@@ -88,7 +92,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
       if (exportTask.current === task) exportTask.current = null;
       if (mounted.current) setExporting(false);
     }
-  }, [profile.id, es, exportCollector]);
+  }, [profile.id, es, exportCollector, extendedExport]);
 
   const handleDownload = async () => {
     if (!exportData || downloadPhase !== 'idle' || exportTask.current) return;
@@ -156,10 +160,10 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
   };
 
   const sections = [
-    { icon: Shield, label: 'What SOLAPATH Stores', desc: 'Understand your data', onClick: () => setSection('stores') },
-    { icon: FileText, label: 'Privacy Policy', desc: 'Read how SOLAPATH collects, uses, protects, and deletes data.', onClick: () => void openPrivacyPolicy() },
-    { icon: Brain, label: 'AI & My Data', desc: 'How AI uses your context', onClick: () => setSection('ai_data') },
-    { icon: Mic, label: 'Recording & Transcription', desc: 'How sermon audio, transcripts, and insights are handled', onClick: () => setSection('recording') },
+    { icon: Shield, label: text('What SOLAPATH Stores', 'Qué guarda SOLAPATH'), desc: text('Understand your data', 'Conoce tus datos'), onClick: () => setSection('stores') },
+    { icon: FileText, label: text('Privacy Policy', 'Política de privacidad'), desc: text('Read how SOLAPATH collects, uses, protects, and deletes data.', 'Consulta cómo SOLAPATH recopila, usa, protege y elimina tus datos.'), onClick: () => void openPrivacyPolicy() },
+    { icon: Brain, label: text('AI & My Data', 'La IA y mis datos'), desc: text('How AI uses your context', 'Cómo usa la IA tu información'), onClick: () => setSection('ai_data') },
+    { icon: Mic, label: text('Recording & Transcription', 'Grabación y transcripción'), desc: text('How sermon audio, transcripts, and insights are handled', 'Cómo se manejan el audio, las transcripciones y las reflexiones de los sermones'), onClick: () => setSection('recording') },
     { icon: Download, label: text('Download My Data', 'Descargar mis datos'), desc: text('Export your data as JSON', 'Exporta tus datos como JSON'), onClick: () => setSection('download') },
     { icon: Trash2, label: text('Delete My Account', 'Eliminar mi cuenta'), desc: text('Permanently remove your data', 'Elimina tus datos permanentemente'), onClick: () => setSection('delete') },
   ];
@@ -168,8 +172,8 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     return (
       <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
-          <button onClick={() => setSection('main')} className="btn-ghost"><X size={20} /></button>
-          <p className="ui-label">Recording & Transcription</p><span className="w-10" />
+          <button onClick={() => setSection('main')} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
+          <p className="ui-label">{text('Recording & Transcription', 'Grabación y transcripción')}</p><span className="w-10" />
         </header>
         <div className="flex-1 overflow-y-auto px-6 mt-4">
           <div className="animate-fade-in-up space-y-6">
@@ -242,20 +246,24 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     return (
       <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
-          <button onClick={() => setSection('main')} className="btn-ghost"><X size={20} /></button>
-          <p className="ui-label">What SOLAPATH Stores</p><span className="w-10" />
+          <button onClick={() => setSection('main')} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
+          <p className="ui-label">{text('What SOLAPATH Stores', 'Qué guarda SOLAPATH')}</p><span className="w-10" />
         </header>
         <div className="flex-1 overflow-y-auto px-6 mt-4">
           <div className="animate-fade-in-up space-y-3">
-            <DataCategory icon={Users} title="Account Information" desc="Your display name, life stage, season, preferred translation, theological depth, and onboarding settings." visibility="PRIVATE" />
-            <DataCategory icon={Brain} title="What SOLAPATH Remembers" desc="Memories derived from your walks, prayers, reflections, and check-ins. You can view, disable, or delete all memories." visibility="PRIVATE" />
-            <DataCategory icon={Heart} title="Prayers" desc="Your prayer requests, updates, and status. Prayers are private unless you explicitly share them in a Circle." visibility="PRIVATE" />
-            <DataCategory icon={BookOpen} title="Ask SOLAPATH Conversations" desc="Your questions and AI responses. These are private and never shared with Circles, Church, or accountability partners." visibility="PRIVATE" />
-            <DataCategory icon={Users} title="Family Records" desc="Family Walks, family prayers, children's questions, and parent reflections. Parent-controlled with heightened child privacy." visibility="PRIVATE" />
-            <DataCategory icon={Heart} title="REACH Records" desc="People you're praying for and gospel conversation notes. Minimized third-party data — no addresses or phone numbers required." visibility="PRIVATE" />
-            <DataCategory icon={Users} title="Circle Shared Records" desc="Prayers, reflections, and sermon discussions you choose to share within a Circle. Only visible to Circle members." visibility="CIRCLE" />
-            <DataCategory icon={Church} title="Church Records" desc="Sermon notes and church-related reflections you create. Church admins cannot access your private data." visibility="PRIVATE" />
-            <DataCategory icon={BookHeart} title="Legacy Records" desc="Your intentional permanent record — events, seasons, letters, milestones, testimony. Fully private unless you explicitly share." visibility="PRIVATE" />
+            <DataCategory icon={Users} title={text("Account Information", "Información de la cuenta")} desc={text("Your display name, life stage, season, preferred translation, theological depth, and onboarding settings.", "Nombre, etapa de vida, temporada, traducción preferida, profundidad teológica y configuración inicial.")} visibility="PRIVATE" />
+            <DataCategory icon={Brain} title={text("What SOLAPATH Remembers", "Lo que SOLAPATH recuerda")} desc={text("Memories derived from your walks, prayers, reflections, and check-ins. You can view, disable, or delete all memories.", "Recuerdos de tus caminatas, oraciones, reflexiones y registros. Puedes verlos, desactivar la memoria o eliminarlos.")} visibility="PRIVATE" />
+            <DataCategory icon={Heart} title={text("Prayers", "Oraciones")} desc={text("Your prayer requests, updates, and status. Prayers are private unless you explicitly share them in a Circle.", "Tus peticiones, actualizaciones y estado. Son privadas salvo que decidas compartirlas en un círculo.")} visibility="PRIVATE" />
+            <DataCategory icon={BookOpen} title={text("Ask SOLAPATH Conversations", "Conversaciones de Pregunta a SOLAPATH")} desc={text("Your questions and AI responses. These are private and never shared with Circles, Church, or accountability partners.", "Tus preguntas y las respuestas de la IA. No se comparten con los círculos, la iglesia ni tus compañeros de apoyo.")} visibility="PRIVATE" />
+            <DataCategory icon={Shield} title={text('Membership and Ask usage', 'Membresía y uso de consultas')} desc={text(
+              'When you use these features, SOLAPATH can link Apple transaction references, plan changes and daily request counts to your account. Family sharing records include invitations, eligibility decisions and access changes.',
+              'Al usar estas funciones, SOLAPATH puede asociar a tu cuenta las referencias de transacciones de Apple, los cambios de plan y el número de consultas diarias. Los registros de Familia incluyen invitaciones, decisiones de elegibilidad y cambios de acceso.'
+            )} visibility="PRIVATE" />
+            <DataCategory icon={Users} title={text("Family Records", "Registros familiares")} desc={text("Family Walks, family prayers, children's questions, and parent reflections. Parent-controlled with heightened child privacy.", "Caminatas, oraciones en familia, preguntas de los hijos y reflexiones de los padres. Los padres controlan estos datos.")} visibility="PRIVATE" />
+            <DataCategory icon={Heart} title={text("REACH Records", "Registros de ALCANCE")} desc={text("People you're praying for and gospel conversation notes. Minimized third-party data — no addresses or phone numbers required.", "Personas por quienes oras y notas de conversaciones sobre el evangelio. No necesitas agregar direcciones ni teléfonos.")} visibility="PRIVATE" />
+            <DataCategory icon={Users} title={text("Circle Shared Records", "Registros del círculo")} desc={text("Prayers, reflections, and sermon discussions you choose to share within a Circle. Only visible to Circle members.", "Oraciones, reflexiones y conversaciones sobre sermones que decides compartir con los miembros del círculo.")} visibility="CIRCLE" />
+            <DataCategory icon={Church} title={text("Church Records", "Registros de la iglesia")} desc={text("Sermon notes and church-related reflections you create. Church admins cannot access your private data.", "Notas de sermones y reflexiones que creas. Los administradores de la iglesia no pueden ver tus datos privados.")} visibility="PRIVATE" />
+            <DataCategory icon={BookHeart} title={text("Legacy Records", "Legado")} desc={text("Your intentional permanent record — events, seasons, letters, milestones, testimony. Fully private unless you explicitly share.", "Eventos, etapas, cartas, logros, testimonio y referencias bíblicas. Tú eliges qué compartir.")} visibility="PRIVATE" />
           </div>
         </div>
       </div>
@@ -266,8 +274,8 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     return (
       <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
-          <button onClick={() => setSection('main')} className="btn-ghost"><X size={20} /></button>
-          <p className="ui-label">AI & My Data</p><span className="w-10" />
+          <button onClick={() => setSection('main')} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
+          <p className="ui-label">{text('AI & My Data', 'La IA y mis datos')}</p><span className="w-10" />
         </header>
         <div className="flex-1 overflow-y-auto px-6 mt-4">
           <div className="animate-fade-in-up space-y-3">
@@ -357,7 +365,10 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
           <div className="animate-fade-in-up">
             <div className="premium-card p-5 mb-4">
               <p className="text-ivory-100 font-medium text-sm mb-2">{text('Export Your Data', 'Exportar tus datos')}</p>
-              <p className="text-ivory-500 text-xs leading-relaxed mb-4">{text(
+              <p className="text-ivory-500 text-xs leading-relaxed mb-4">{extendedExport ? text(
+                'Download your listed account records as JSON. These include your profile, prayers, study history, eligible household and community records, your invitation history, push notification records, communication preferences and email history. Your membership records can include Apple transaction references, Family access decisions and daily Ask counts. Device recordings are separate.',
+                'Descarga en JSON los registros de tu cuenta. Incluyen tu perfil, oraciones, historial de estudio, datos familiares y comunitarios a los que tienes acceso, invitaciones, registros de notificaciones, preferencias de comunicación e historial de correo. La membresía puede incluir referencias de transacciones de Apple, decisiones de acceso familiar y recuentos diarios de consultas. Las grabaciones del dispositivo se exportan por separado.'
+              ) : text(
                 'Download your profile, memories, prayers and updates, walks and reflections, Ask conversations, Bible annotations and reading progress, preferences, personal REACH and Legacy records, feedback, and saved server transcripts as JSON. Shared Family records and catechism progress come from households where you are an owner or adult member. Protected service records, other community activity, and device-only recordings are not included.',
                 'Descarga tu perfil, memorias, oraciones y actualizaciones, Caminatas y reflexiones, conversaciones de Preguntar, anotaciones bíblicas y progreso de lectura, preferencias, registros personales de ALCANCE y Legado, comentarios y transcripciones guardadas en el servidor en JSON. Los registros familiares compartidos y el progreso del catecismo provienen de los hogares donde eres titular o miembro adulto. No se incluyen registros de servicios protegidos, otras actividades comunitarias ni grabaciones guardadas solo en el dispositivo.',
               )}</p>
@@ -422,8 +433,8 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
               <Shield size={18} className="text-gold-300" />
             </div>
             <div>
-              <h2 className="font-serif text-2xl text-ivory-50">PRIVACY & DATA</h2>
-              <p className="text-ivory-500 text-sm mt-1 leading-relaxed">Your data belongs to you.</p>
+              <h2 className="font-serif text-2xl text-ivory-50">{text('PRIVACY & DATA', 'PRIVACIDAD Y DATOS')}</h2>
+              <p className="text-ivory-500 text-sm mt-1 leading-relaxed">{text('Your data belongs to you.', 'Tus datos te pertenecen.')}</p>
             </div>
           </div>
           <div className="space-y-2 mb-4">
@@ -441,7 +452,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
           </div>
           <div className="flex items-start gap-2 mt-5 px-1">
             <Lock size={13} className="text-gold-400/60 shrink-0 mt-0.5" />
-            <p className="text-ivory-600 text-xs leading-relaxed font-medium">PRIVATE MEANS PRIVATE. THE USER OWNS THEIR STORY. AI IS THE SERVANT. SCRIPTURE IS THE AUTHORITY.</p>
+            <p className="text-ivory-600 text-xs leading-relaxed font-medium">{text('Your story belongs to you. AI serves. Scripture is the authority.', 'Tu historia te pertenece. La IA está para servir. La Escritura es la autoridad.')}</p>
           </div>
         </div>
       </div>
@@ -450,6 +461,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
 }
 
 function DataCategory({ icon: Icon, title, desc, visibility }: { icon: typeof Heart; title: string; desc: string; visibility: string }) {
+  const { language } = useLanguage();
   return (
     <div className="premium-card p-4">
       <div className="flex items-start gap-3">
@@ -459,7 +471,7 @@ function DataCategory({ icon: Icon, title, desc, visibility }: { icon: typeof He
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-1">
             <p className="text-ivory-100 font-medium text-sm">{title}</p>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${visibility === 'PRIVATE' ? 'bg-sage-500/10 text-sage-400' : 'bg-clay-500/10 text-clay-400'}`}>{visibility}</span>
+            <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${visibility === 'PRIVATE' ? 'bg-sage-500/10 text-sage-400' : 'bg-clay-500/10 text-clay-400'}`}>{language === 'es' ? (visibility === 'PRIVATE' ? 'PRIVADO' : 'CÍRCULO') : visibility}</span>
           </div>
           <p className="text-ivory-500 text-xs leading-relaxed">{desc}</p>
         </div>

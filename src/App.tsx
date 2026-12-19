@@ -110,6 +110,7 @@ import LegacySearchScreen from '@/screens/LegacySearchScreen';
 import BuildLegacyScreen from '@/screens/BuildLegacyScreen';
 
 // Phase 10 imports
+import { regularAccountExport } from '@/lib/regularAccountExport';
 import PrivacyCenterScreen from '@/screens/PrivacyCenterScreen';
 import BetaFeedbackScreen from '@/screens/BetaFeedbackScreen';
 
@@ -1410,7 +1411,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
 
   // Phase 10 overlays
   if (overlay.type === 'privacy_center' && profile) {
-    return <ErrorBoundary><PrivacyCenterScreen profile={profile} onBack={() => setOverlay({ type: 'none' })} onProfileUpdate={handleProfileUpdate} /></ErrorBoundary>;
+    return <ErrorBoundary><PrivacyCenterScreen {...regularAccountExport} profile={profile} onBack={() => setOverlay({ type: 'none' })} onProfileUpdate={handleProfileUpdate} /></ErrorBoundary>;
   }
   if (overlay.type === 'beta_feedback' && profile) {
     return <ErrorBoundary><BetaFeedbackScreen profile={profile} onBack={() => setOverlay({ type: 'none' })} /></ErrorBoundary>;

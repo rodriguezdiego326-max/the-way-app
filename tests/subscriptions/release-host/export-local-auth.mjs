@@ -1,4 +1,6 @@
 // Disposable CLI stack only. No hosted client, upload, file delivery or external e-mail.
+import {extendedFixture} from './export-extended-fixture.mjs';
+import {collectorFor} from '../email-history/collector.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
@@ -52,6 +54,13 @@ const {body,verify}=exportTrial(buildHostedPacket(input,execFileSync('git',['rev
 sql('begin;'+settings(FIXTURE)+'\n'+body+'\ncommit;');
 sql(settings(FIXTURE).replaceAll('set local','set')+'\n'+verify);
 console.log('PASS synthetic three-account seed and independent column comparison');
+for(const [purpose,definition] of extendedFixture()){
+ sql('begin;'+settings(purpose)+'\n'+definition+'\ncommit;');
+ console.log('PASS installed',purpose);
+}
+sql(`insert into billing_candidate.daily_usage(account_id,day_utc,feature,used)
+ select id,(now() at time zone 'UTC')::date,'ask',row_number() over(order by email)::integer from auth.users;
+ notify pgrst,'reload schema';`);
 const fixture=buildFixture(input);
 const family=fixture.perActor.A.family_profiles[0].id;
 const built=await build({entryPoints:['src/lib/dataExport.ts'],tsconfig:'tsconfig.app.json',bundle:true,write:false,
@@ -102,15 +111,37 @@ const household=['family_profiles','family_members','family_walks','family_praye
 for(const table of household)assert.deepEqual(before[table],fixture.expected.A[table]);
 for(const id of Object.values(actorIds))assert.ok(!JSON.stringify(before).includes(id));
 console.log('PASS shared adult receives only allowed household fields');
+const extended=label=>collectorFor(sessions[label])(actorIds[label],AbortSignal.timeout(30000));
+for(const [index,label] of LABELS.entries()){
+ const data=await extended(label);
+ assert.equal(data.export_manifest.schema_version,9);
+ assert.equal(Object.keys(data.export_manifest.table_counts).length,72);
+ for(const [name,count] of Object.entries(data.export_manifest.table_counts))assert.equal(data[name].length,count,name);
+ assert.deepEqual(data.billing_daily_usage.map(r=>r.used),[index+1]);
+ assert.equal(data.communication_preferences.length,[3,1,0][index]);
+ assert.equal(data.communication_email_enrollments.length,label==='C'?0:1);
+ assert.equal(data.communication_email_unsubscribe_tests.length,label==='C'?0:1);
+ assert.ok(!/address_hash|token_hash|invite_code|lease_token|signed_payload/.test(JSON.stringify(data)));
+ await assert.rejects(collectorFor(sessions[label])(actorIds[label==='A'?'B':'A']),/data_export_unavailable/);
+ console.log('PASS 72 categories, daily counts, preference and email isolation for account '+label);
+}
 sql(`insert into billing_candidate.family_seats(family_id,purchaser_id,recipient_id,purchaser_membership_id,recipient_membership_id,state,accepted_at)
  select a.family_profile_id,a.profile_id,b.profile_id,a.id,b.id,'accepted',clock_timestamp()
  from public.family_account_memberships a join public.family_account_memberships b using(family_profile_id)
  where a.role='OWNER' and b.role='ADULT';`);
 assert.equal(sql("select count(*) from billing_candidate.family_seats where state='accepted'"),'1');
+const householdBefore=await extended('C');
+assert.equal(householdBefore.billing_family_seats[0].state,'accepted');
 leave=true;
-await assert.rejects(shared(),/data_export_unavailable/);
+await assert.rejects(extended('C'),/data_export_unavailable/);
 assert.equal(leave,false);
 assert.equal(sql("select count(*) from billing_candidate.family_seats where state='revoked'"),'1');
+const former=await extended('C');
+assert.equal(former.billing_family_seats[0].state,'revoked');
+assert.deepEqual(former.billing_daily_usage,householdBefore.billing_daily_usage);
+assert.deepEqual(former.community_family_memberships,[]);
+for(const table of household)assert.deepEqual(former[table],[]);
+console.log('PASS removal during v9 export suppresses the file and retry excludes household data');
 const after=await shared();
 for(const table of household)assert.deepEqual(after[table],[]);
 assert.deepEqual(after.profile,before.profile);
