@@ -1094,3 +1094,23 @@ test('a new tier before the first check stops checkout before queue inspection',
   {plan:'personal_plus',shared:false}),/checkout_access_changed/);
  assert.equal(count(f,'unfinished')+count(f,'purchase')+f.storage.size,0);
 });
+
+for(const [change,reason] of [['pause','checkout_paused'],['tier','checkout_access_changed'],
+ ['terms','checkout_terms_changed'],['offline','plan_unavailable'],['removed','review_unavailable'],['none','']]){
+ test('fresh checkout read after storing the reminder / '+change,async()=>{
+  const {module:m,f}=await harness({...live,purchase:{status:'cancelled'}});
+  f.onSave=()=>{
+   if(change==='pause')f.checkoutEnabled=false;
+   if(change==='tier')f.plan='family';
+   if(change==='terms')f.dailyAsk={...limits,family:81};
+   if(change==='offline')f.statusOverride={error:{message:'no connection'}};
+   if(change==='removed')f.storage.clear();
+  };
+  const work=m.purchaseCustomerMembership(family,limits,account,()=>true,undefined,{plan:'personal_plus',shared:false});
+  if(reason)await assert.rejects(work,e=>e.message===reason);
+  else assert.equal(await work,'cancelled');
+  assert.equal(count(f,'purchase'),reason?0:1);
+  assert.equal(f.storage.size,0);
+  assert.equal(count(f,'finish')+count(f,'restore')+count(f,'claim'),0);
+ });
+}

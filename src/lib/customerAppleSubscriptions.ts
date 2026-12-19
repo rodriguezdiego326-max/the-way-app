@@ -273,6 +273,17 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
       // An Apple signal during status or storage work makes the empty
       // queue snapshot stale. Let the waiting recovery scan run first.
       if (revision !== transactionRevision) throw Error('receipt_check_required');
+      // Secure storage can suspend while the phone locks. When a displayed
+      // membership is supplied, verify it again after the durable write.
+      if (access) {
+        if (!quoteCurrent()) throw Error('quote_unavailable');
+        const latest = await requireEnabled(account);
+        if (latest.reviewUnavailable || !latest.review) throw Error('review_unavailable');
+        if (latest.review.id !== review.id || latest.review.outcome !== 'unconfirmed' ||
+            latest.review.target !== target) throw Error('checkout_review');
+        requireCheckout({ ...latest, review: undefined }, displayed, access);
+        if (revision !== transactionRevision) throw Error('receipt_check_required');
+      }
       // Last synchronous check before handoff. Once Apple owns the sheet,
       // visibility changes must never interrupt receipt recovery.
       if (!quoteCurrent()) throw Error('quote_unavailable');

@@ -119,12 +119,16 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
   await (await import('./closure-restore-local.mjs')).capture({sql,actorIds,sessions,admin,ok,origin}):null;
  // Only the disposable owner is marked for this one guarded Edge function.
  if(!customer)ok(await admin.auth.admin.updateUserById(A,{app_metadata:{solapath_fixture:'deletion-v1'}}),'mark');
- const invoke=async(label,status,step)=>{
-  const token=ok(await sessions[label].auth.getSession(),'session').session.access_token;
+ const invoke=async(label,status,step,session=sessions[label])=>{
+  const token=ok(await session.auth.getSession(),'session').session.access_token;
   const response=await fetch(origin+'/functions/v1/delete-account',{method:'POST',redirect:'error',
    headers:{apikey:process.env.ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({appVersion:'combined-local',userId:B}),signal:AbortSignal.timeout(20000)});
   const result=await response.json();
+  if(status==='race'){
+   if(response.status===200)assert.deepEqual(result,{ok:true});
+   return response.status;
+  }
   if(response.status!==status)throw Error('closure HTTP '+response.status+' expected '+status+' step '+(result?.step??'none'));
   if(step)assert.equal(result.step,step);
   if(status===200)assert.deepEqual(result,{ok:true});
@@ -146,7 +150,16 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  // prayers. A stale download must fail even though the adult still belongs.
  const closeDuring=async(reader,owner,download)=>{
   let completed=0;
-  duringDownload.set(reader,async()=>{await invoke(owner,200);if(drill)await drill.closed(owner);completed++;});
+  duringDownload.set(reader,async()=>{
+   if(customer&&owner==='A'){
+    const outcomes=await Promise.all([invoke('A','race'),invoke('A','race',undefined,second)]);
+    assert.ok(outcomes.includes(200)&&outcomes.every(x=>[200,401,409].includes(x)), 'concurrent closure HTTP '+outcomes.join('/'));
+    assert.equal(sql('select count(*) from public.account_deletion_audit'),'1');
+    console.log('PASS overlapping closure requests from two logins, single audit',outcomes.join('/'));
+   }else await invoke(owner,200);
+   if(drill)await drill.closed(owner);
+   completed++;
+  });
   await assert.rejects(download,/data_export_unavailable/);
   assert.equal(completed,1);
   assert.equal(duringDownload.size,0);
