@@ -233,6 +233,8 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
     id: shown.id, price: shown.price, eligibleForIntro: shown.eligibleForIntro,
     introOfferPresent: shown.introOfferPresent, introOfferIsFreeTrial: shown.introOfferIsFreeTrial,
     trialValue: shown.trialValue, trialUnit: shown.trialUnit, trialPeriodCount: shown.trialPeriodCount,
+    introMode: shown.introMode, introPrice: shown.introPrice, introValue: shown.introValue,
+    introUnit: shown.introUnit, introPeriodCount: shown.introPeriodCount,
   });
   busy = true;
   try {

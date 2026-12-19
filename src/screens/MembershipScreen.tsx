@@ -14,6 +14,28 @@ import { loadStagingFamilyProduct, manageStagingFamilySubscription, purchaseStag
 const showExpiryTools = import.meta.env.MODE === 'staging-recovery' &&
   import.meta.env.VITE_STAGING_FAMILY_EXPIRY_TEST === 'true';
 
+// Prices are already localized by StoreKit. Keep the number of payments
+// separate from the length of each period, including multi-month periods.
+function paidIntroText(product: AppleProduct, annual: boolean, es: boolean) {
+  const { introPrice, introMode, introValue: n, introUnit, introPeriodCount: count } = product;
+  if (!product.eligibleForIntro || !introPrice || !introMode || !n || !introUnit || !count) return null;
+  const units: Record<string, string[]> = {
+    day: ['day', 'days', 'día', 'días'], week: ['week', 'weeks', 'semana', 'semanas'],
+    month: ['month', 'months', 'mes', 'meses'], year: ['year', 'years', 'año', 'años'],
+  };
+  const unit = units[introUnit][(es ? 2 : 0) + (n === 1 ? 0 : 1)];
+  const duration = n + ' ' + unit;
+  const interval = n === 1 ? unit : duration;
+  if (es) {
+    const first = count === 1 ? `${introPrice} en total por ${duration}.`
+      : `${count} pagos de ${introPrice}, uno cada ${interval}.`;
+    return `${first} Después, ${product.price} al ${annual ? 'año' : 'mes'} salvo que canceles.`;
+  }
+  const first = count === 1 ? `${introPrice} total for ${duration}.`
+    : `${count} payments of ${introPrice}, one every ${interval}.`;
+  return `${first} Then ${product.price} per ${annual ? 'year' : 'month'} unless you cancel.`;
+}
+
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const offerId = useId();
@@ -418,12 +440,13 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       {(['plus', 'family'] as const).map(plan => {
         const product = products.find(p => p.id === `com.rfgforge.solapath.${plan}.${annual ? 'annual' : 'monthly'}`);
         const trial = canPurchase && product?.trialPeriodCount === 1 && appleTrialStatus(product).trialAvailable;
-        const offerText = trial && product
+        const paidIntro = canPurchase && product ? paidIntroText(product, annual, es) : null;
+        const offerText = paidIntro ?? (trial && product
           ? text(`7 days free, then ${product.price} per ${annual ? 'year' : 'month'} unless you cancel.`,
             `7 días gratis. Después, ${product.price} al ${annual ? 'año' : 'mes'} salvo que canceles.`)
           : canPurchase
             ? text('Check the price and renewal terms with Apple before confirming.', 'Revisa el precio y las condiciones de renovación con Apple antes de confirmar.')
-            : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.');
+            : text('Trial availability will be confirmed by Apple before checkout.', 'Apple confirmará la disponibilidad de la prueba antes de la compra.'));
         const benefits = plan === 'plus' ? [text('Personalized discipleship and Ask SOLAPATH', 'Discipulado personalizado y Pregunta a SOLAPATH'), text('Deep Study for Bible questions', 'Estudio profundo para preguntas bíblicas')] : [text('Everything in Personal Plus', 'Todo lo que incluye Personal Plus'), text('Shared family discipleship and catechism', 'Discipulado familiar compartido y catecismo'), text('Parent-guided child profiles', 'Perfiles infantiles guiados por los padres')];
         const planName = plan === 'plus' ? 'Personal Plus' : text('Family', 'Familia');
         const priceText = product ? `${product.price} ${annual ? text('per year, billed annually', 'al año, con cobro anual') : text('per month', 'al mes')}` : loading ? text('Loading price…', 'Cargando precio…') : text('Price unavailable', 'Precio no disponible');

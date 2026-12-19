@@ -24,8 +24,10 @@ struct Product {
         let unit: Unit
         let value: Int
     }
-    enum Mode { case freeTrial, payAsYouGo }
+    enum Mode { case freeTrial, payAsYouGo, payUpFront, unknown }
+    typealias SubscriptionOffer = Offer
     struct Offer {
+        let displayPrice: String
         let paymentMode: Mode
         let period: SubscriptionPeriod
         let periodCount: Int
@@ -43,7 +45,7 @@ ${functions}
         for name in ["plus.monthly","plus.annual","family.monthly","family.annual"] {
             let id = "com.rfgforge.solapath." + name
             let price = "9,99 €"
-            let free = Product.Offer(paymentMode: .freeTrial, period: .init(unit: .week, value: 1), periodCount: 1)
+            let free = Product.Offer(displayPrice: "0", paymentMode: .freeTrial, period: .init(unit: .week, value: 1), periodCount: 1)
             let product = Product(id: id, displayPrice: price, subscription: .init(introductoryOffer: free))
             let plain = Product(id: id, displayPrice: price, subscription: .init(introductoryOffer: nil))
             let trial: [String:Any] = ["id":id,"price":price,"eligibleForIntro":true,
@@ -64,6 +66,32 @@ ${functions}
             let changes:[String:Any] = ["id":"other","price":"8,99 €","eligibleForIntro":false,
                 "introOfferPresent":false,"introOfferIsFreeTrial":false,"trialUnit":"month","trialValue":2,"trialPeriodCount":2]
             for (key,value) in changes { var row=trial;row[key]=value;try check(product,row,true,false) }
+            for mode in [Product.Mode.payAsYouGo, .payUpFront, .unknown] {
+                let upfront = mode == .payUpFront
+                let cycles = upfront ? 1 : 3
+                let promo = Product.Offer(displayPrice: "2,49 €", paymentMode: mode, period: .init(unit: .month, value: 1), periodCount: cycles)
+                let paid = Product(id: id, displayPrice: price, subscription: .init(introductoryOffer: promo))
+                var shown = regular
+                shown["introOfferPresent"] = true
+                shown["introPrice"] = "2,49 €"
+                shown["introMode"] = upfront ? "payUpFront" : "payAsYouGo"
+                shown["introUnit"] = "month"
+                shown["introValue"] = 1
+                shown["introPeriodCount"] = cycles
+                try check(paid,shown,false,mode != .unknown)
+                shown["eligibleForIntro"] = true
+                try check(paid,shown,true,mode != .unknown)
+                try check(paid,trial,true,false)
+                try check(product,shown,true,false)
+                let swaps:[String:Any] = ["introPrice":"2,59 €","introMode":upfront ? "payAsYouGo" : "payUpFront",
+                    "introPeriodCount":4,"introValue":2,"introUnit":"week"]
+                for (key,value) in swaps {
+                    var row=shown;row[key]=nil;try check(paid,row,true,false)
+                    row[key]=value;try check(paid,row,true,false)
+                    var mixed=trial;mixed[key]=value;try check(product,mixed,true,false)
+                    mixed=regular;mixed[key]=value;try check(plain,mixed,false,false)
+                }
+            }
             for bad in [nil, "{}", "invalid", String(repeating:"a",count:2049)] {
                 precondition(!quoteMatches(bad,product:product,eligible:true))
                 count += 1

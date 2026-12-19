@@ -2,7 +2,22 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 
-export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; introOfferPresent?: boolean; introOfferIsFreeTrial?: boolean; trialValue?: number; trialUnit?: string; trialPeriodCount?: number };
+export type AppleProduct = { id: string; name: string; price: string; eligibleForIntro: boolean; introOfferPresent?: boolean; introOfferIsFreeTrial?: boolean; trialValue?: number; trialUnit?: string; trialPeriodCount?: number;
+  introMode?: 'payAsYouGo' | 'payUpFront'; introPrice?: string; introValue?: number; introUnit?: string; introPeriodCount?: number;
+};
+
+function validPaidIntro(p: AppleProduct) {
+  if (!(p.introOfferPresent === true && p.introOfferIsFreeTrial === false)) {
+    return [p.introPrice, p.introMode, p.introUnit, p.introValue, p.introPeriodCount].every(value => value === undefined);
+  }
+  return (p.introMode === 'payAsYouGo' || (p.introMode === 'payUpFront' && p.introPeriodCount === 1))
+    && typeof p.eligibleForIntro === 'boolean'
+    && typeof p.introPrice === 'string' && /\p{Nd}/u.test(p.introPrice) && !/\p{Cc}/u.test(p.introPrice)
+    && ['day','week','month','year'].includes(p.introUnit ?? '')
+    && Number.isSafeInteger(p.introValue) && (p.introValue ?? 0) > 0
+    && Number.isSafeInteger(p.introPeriodCount) && (p.introPeriodCount ?? 0) > 0
+    && p.trialUnit === undefined && p.trialValue === undefined && p.trialPeriodCount === undefined;
+}
 export type AppleTestMode = 'trial' | 'standard' | 'internal_diagnostic';
 export function appleTrialStatus(product: AppleProduct) {
   const unitKnown = ['day', 'week', 'month', 'year'].includes(product.trialUnit ?? '');
@@ -57,7 +72,7 @@ export async function loadMembershipProducts() {
   if (after.error || after.data.session?.user.id !== account) throw new Error('account_changed');
   // A conflicting duplicate cannot establish which price or offer belongs to the selection.
   const rows = products.filter(p => typeof p?.id === 'string' && sandboxProduct.test(p.id));
-  const usable = rows.filter(p => rows.filter(row => row.id === p.id).length === 1
+  const usable = rows.filter(p => rows.filter(row => row.id === p.id).length === 1 && validPaidIntro(p)
     && typeof p.price === 'string' && /\p{Nd}/u.test(p.price) && !/\p{Cc}/u.test(p.price));
   for (const row of usable) catalogOwners.set(row, account);
   return usable;
@@ -79,7 +94,7 @@ export async function recheckMembershipQuote(shown: AppleProduct): Promise<strin
     if (!selected) throw new Error('quote_unavailable');
     if (catalogOwners.get(selected) !== owner) throw new Error('account_changed');
     const fields = ['price', 'eligibleForIntro', 'introOfferPresent', 'introOfferIsFreeTrial',
-      'trialValue', 'trialUnit', 'trialPeriodCount'] as const;
+      'trialValue', 'trialUnit', 'trialPeriodCount', 'introMode', 'introPrice', 'introValue', 'introUnit', 'introPeriodCount'] as const;
     if (fields.some(field => selected[field] !== snapshot[field])) throw new Error('quote_changed');
     return owner;
   } catch (error) {

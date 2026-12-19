@@ -180,6 +180,13 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                         row["trialValue"] = offer.period.value
                         row["trialUnit"] = periodUnit(offer.period.unit)
                         row["trialPeriodCount"] = offer.periodCount
+                    } else if let offer = subscription.introductoryOffer {
+                        guard let mode = paidMode(offer) else { continue }
+                        row["introMode"] = mode
+                        row["introPrice"] = offer.displayPrice
+                        row["introValue"] = offer.period.value
+                        row["introUnit"] = periodUnit(offer.period.unit)
+                        row["introPeriodCount"] = offer.periodCount
                     }
                     rows.append(row)
                 }
@@ -473,6 +480,17 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         let trialValue: Int?
         let trialUnit: String?
         let trialPeriodCount: Int?
+        let introMode: String?
+        let introPrice: String?
+        let introValue: Int?
+        let introUnit: String?
+        let introPeriodCount: Int?
+    }
+
+    private func paidMode(_ offer: Product.SubscriptionOffer) -> String? {
+        if offer.paymentMode == .payAsYouGo { return "payAsYouGo" }
+        if offer.paymentMode == .payUpFront && offer.periodCount == 1 { return "payUpFront" }
+        return nil
     }
 
     private func quoteMatches(_ encoded: String?, product: Product, eligible: Bool) -> Bool {
@@ -484,6 +502,17 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         let offer = info.introductoryOffer
         let free = offer?.paymentMode == .freeTrial
         guard quote.introOfferPresent == (offer != nil), quote.introOfferIsFreeTrial == free else { return false }
+        if let offer, !free {
+            guard let mode = paidMode(offer), !offer.displayPrice.isEmpty,
+                  offer.period.value > 0, offer.periodCount > 0, periodUnit(offer.period.unit) != "unknown"
+                  else { return false }
+            return quote.trialUnit == nil && quote.trialValue == nil && quote.trialPeriodCount == nil
+                && quote.introMode == mode && quote.introPrice == offer.displayPrice
+                && quote.introValue == offer.period.value && quote.introUnit == periodUnit(offer.period.unit)
+                && quote.introPeriodCount == offer.periodCount
+        }
+        guard quote.introMode == nil, quote.introPrice == nil, quote.introValue == nil,
+              quote.introUnit == nil, quote.introPeriodCount == nil else { return false }
         if let offer, free {
             return quote.trialUnit == periodUnit(offer.period.unit)
                 && quote.trialValue == offer.period.value && quote.trialPeriodCount == offer.periodCount

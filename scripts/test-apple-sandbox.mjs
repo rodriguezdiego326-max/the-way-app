@@ -471,3 +471,25 @@ test('both deletion drafts use the help and renewal destinations available befor
   assert.ok(fs.statSync(new URL('../tests/subscriptions/'+href,import.meta.url)).isFile(),href);
  }
 });
+
+test('paid terms must be complete and unchanged at checkout for every product',async()=>{
+ for(const plan of ['plus','family'])for(const interval of ['monthly','annual']){
+  const record={id:'com.rfgforge.solapath.'+plan+'.'+interval,price:'49,99 €',eligibleForIntro:true,
+   introOfferPresent:true,introOfferIsFreeTrial:false,introMode:'payAsYouGo',introPrice:'2,49 €',
+   introUnit:'month',introValue:1,introPeriodCount:3};
+  const catalog=[record],{module,counts}=await clientHarness({catalog});
+  const [shown]=await module.loadMembershipProducts();
+  assert.equal(await module.recheckMembershipQuote(shown),owner);
+  for(const patch of [{introPrice:'2,59 €'},{introPeriodCount:2},{introUnit:'week'},{introValue:2},
+   {introMode:'payUpFront',introPeriodCount:1}]){
+   catalog[0]={...record,...patch};
+   await assert.rejects(module.recheckMembershipQuote(shown),/quote_changed/);
+  }
+  for(const patch of [{introPrice:' '},{introMode:'unknown'},{introMode:'payUpFront'},{introPeriodCount:0},
+   {introValue:0.5},{introUnit:'days'},{introOfferIsFreeTrial:true},{trialValue:1},{introPrice:undefined}]){
+   catalog[0]={...record,...patch};
+   assert.deepEqual(await module.loadMembershipProducts(),[]);
+  }
+  assert.equal(counts.purchase,0);
+ }
+});

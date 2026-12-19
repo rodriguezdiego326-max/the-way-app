@@ -11,7 +11,7 @@ export const fixtures={
   if(f.quoteWait)await f.quoteWait;
   if(f.quoteError)throw Error(f.quoteError);
   return 'quote-owner';
- };export function appleDiagnostic(){return ''};export function appleTrialStatus(p){return {trialAvailable:p.eligibleForIntro}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:p==='family'&&!!globalThis.__membership.trial,trialPeriodCount:globalThis.__membership.periods})));}`,
+ };export function appleDiagnostic(){return ''};export function appleTrialStatus(p){return {trialAvailable:p.eligibleForIntro}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:p==='family'&&!!globalThis.__membership.trial,trialPeriodCount:globalThis.__membership.periods,...(p==="family"?globalThis.__membership.paid:{})})));}`,
  '@/lib/customerAppleSubscriptions':`export function onCustomerBillingRefresh(cb){const f=globalThis.__membership;f.update=cb;return ()=>{delete f.update}}
   export async function loadCustomerBillingStatus(){
    const f=globalThis.__membership;

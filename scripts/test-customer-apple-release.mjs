@@ -1033,3 +1033,12 @@ test('last native quote check uses only displayed fields and clears an unsent at
  assert.equal(f.storage.size,0);
  assert.equal(f.calls.some(c=>['claim','finish','restore'].includes(c[0])),false);
 });
+
+test('paid offer fields reach native checkout intact without unrelated data',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'quote_changed',...row}});
+ const offer={id:family,price:'$9.99',eligibleForIntro:true,introOfferPresent:true,introOfferIsFreeTrial:false,
+  introMode:'payAsYouGo',introPrice:'$2.49',introUnit:'month',introValue:1,introPeriodCount:3};
+ await assert.rejects(m.purchaseCustomerMembership(family,limits,account,()=>true,{...offer,privateNote:'omit'}),/quote_changed/);
+ assert.deepEqual(JSON.parse(f.calls.find(c=>c[0]==='purchase')[1].displayedQuote),offer);
+ assert.equal(f.storage.size,0);
+});
