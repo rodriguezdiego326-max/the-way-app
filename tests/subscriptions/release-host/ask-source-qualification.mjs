@@ -20,7 +20,7 @@ const qualified=(await bundleHandler(false,[{name:'test-source-rights',setup(ctx
  });
 }}])).outputFiles[0].text;
 const content='SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED',billing='SOLAPATH_PRODUCTION_BILLING_ENABLED';
-async function ask({flag=content,rights=[approved],sources=[source],chunks=[chunk],question='What is faith?',real=false}={}){
+async function ask({flag=content,rights=[approved],sources=[source],chunks=[chunk],question='What is faith?',language='English',real=false}={}){
  const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
   [flag]:'true',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',AI_RETRY_COUNT:'0'};
  const requests=[],external=[],output=[];
@@ -46,7 +46,7 @@ async function ask({flag=content,rights=[approved],sources=[source],chunks=[chun
  runInNewContext(real?normal:qualified,{fixtureRights:rights,Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},
   fetch:transport,Request,Response,URL,TextEncoder,TextDecoder,crypto,atob,btoa,AbortController,setTimeout,clearTimeout});
  const response=await handler(new Request(env.SUPABASE_URL,{method:'POST',headers:{authorization:'Bearer fixture'},
-  body:JSON.stringify({question,conversation_history:[],commercialSourceClearances:[approved],commercial:false})}));
+  body:JSON.stringify({question,response_language:language,conversation_history:[],commercialSourceClearances:[approved],commercial:false})}));
  const body=await response.json();
  assert.deepEqual(external,[]);assert.equal(response.status,200);assert.equal(body.provider,'openai');
  assert.equal(typeof prompt,'string');
@@ -102,5 +102,23 @@ test('Only approved matching metadata reaches the provider, history and audit lo
 });
 test('An unrelated source cannot establish an attribution to the requested teacher',async()=>{
  const {body}=await ask({question:'What did Calvin teach about faith?'});
+ assert.equal(body.source_unavailable,true);assert.equal(body.verification_state,'SOURCES_UNAVAILABLE');
+});
+
+test('Spanish tags match accents, punctuation and whole terms without turning the preposition sin into a doctrine',async()=>{
+ for(const [question,tag] of [['¿Qué es la FE?', 'soteriology_faith'],['Justificación y justificacion','soteriology_justification'],
+  ['¿Cómo orar sin distracciones?', 'christian_life_prayer'],['¿Qué es el pecado?', 'hamartiology_original_sin']]){
+  const r=await ask({question,language:'Spanish',chunks:[{...chunk,doctrine_tags:[tag]}]});
+  assert.deepEqual(r.body.rag_retrieved_source_ids,[source.id]);
+  const terms=JSON.parse(r.requests[1].searchParams.get('doctrine_tags').slice(3).replace('{','[').replace('}',']'));
+  assert.ok(terms.includes(tag));assert.equal(new Set(terms).size,terms.length);
+  if(question.includes(' sin '))assert.ok(!terms.some(t=>t.startsWith('hamartiology')));
+ }
+ for(const [language,question] of [['English','sing since last spring'],['Spanish','fecha sin definir'],['es','sin fecha']]){
+  const r=await ask({question,language});assert.equal(r.requests.length,0);absent(r);
+ }
+});
+test('Spanish questions about Calvin cannot credit an unrelated work',async()=>{
+ const {body}=await ask({language:'Spanish',question:'¿Qué enseñó Calvino sobre la fe?'});
  assert.equal(body.source_unavailable,true);assert.equal(body.verification_state,'SOURCES_UNAVAILABLE');
 });

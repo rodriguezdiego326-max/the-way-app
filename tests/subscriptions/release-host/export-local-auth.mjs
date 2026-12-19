@@ -63,7 +63,7 @@ sql(`insert into billing_candidate.daily_usage(account_id,day_utc,feature,used)
  notify pgrst,'reload schema';`);
 const fixture=buildFixture(input);
 const family=fixture.perActor.A.family_profiles[0].id;
-const built=await build({entryPoints:['src/lib/dataExport.ts'],tsconfig:'tsconfig.app.json',bundle:true,write:false,
+const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts'; export * from './src/lib/deleteOwnedMemories.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,
  format:'iife',globalName:'app',platform:'neutral',plugins:[{name:'local-auth',setup(b){
   b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'client',namespace:'local'}));
   b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=activeClient'}));
@@ -148,6 +148,29 @@ assert.deepEqual(after.profile,before.profile);
 assert.deepEqual((await exporter(sessions.A).exportUserDataWithSharedHouseholds(actorIds.A)).family_walks,before.family_walks);
 assert.equal(sql('select public.billing_release_enabled()'),'f');
 assert.equal(sql('select '+reviewedFamilyTrigger),'t');
+// The Staging export fixture is deliberately read-only. Prove the client refuses
+// to report success before exercising a synthetic owner policy in this container.
+const erase=(actor,owner)=>exporter(sessions[actor]).deleteOwnedMemories(actorIds[owner],AbortSignal.timeout(15000));
+const memoryCount=label=>Number(sql("select count(*) from public.memories where user_id='"+actorIds[label]+"'"));
+const original=LABELS.map(memoryCount);
+assert.deepEqual(original,[1005,1,1]);
+await assert.rejects(erase('B','A'),/account_changed/);
+await assert.rejects(erase('A','A'),/delete_failed/);
+assert.deepEqual(LABELS.map(memoryCount),original);
+sql("grant delete on public.memories to authenticated;");
+await assert.rejects(erase('A','A'),/delete_unconfirmed/);
+assert.deepEqual(LABELS.map(memoryCount),original);
+sql("create policy local_delete_only on public.memories for delete to authenticated using (user_id=(select private.staging_export_actor()))");
+await erase('A','A');
+assert.deepEqual(LABELS.map(memoryCount),[0,1,1]);
+await erase('A','A');
+assert.deepEqual(LABELS.map(memoryCount),[0,1,1]);
+const cleaned=await extended('A');
+assert.equal(cleaned.memories.length,0);
+assert.equal(cleaned.prayers.length,fixture.expected.A.prayers.length);
+assert.equal((await extended('B')).memories.length,1);
+sql('drop policy local_delete_only on public.memories; revoke delete on public.memories from authenticated');
+console.log('PASS real Auth rejects wrong owner, read-only and silent zero-row deletion, verifies removal and preserves two accounts and prayers');
 for(const session of Object.values(sessions))ok(await session.auth.signOut({scope:'local'}),'sign out');
 assert.equal(sql('select count(*) from auth.sessions'),'0');
 console.log('PASS removal during export discards the file, retires the seat, preserves personal and owner rows and ends sessions');

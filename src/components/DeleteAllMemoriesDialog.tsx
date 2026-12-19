@@ -1,7 +1,7 @@
 import { useLanguage } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Trash2 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { deleteOwnedMemories } from '@/lib/deleteOwnedMemories';
 import { vibrate } from '@/lib/utils';
 
 interface Props {
@@ -24,8 +24,6 @@ function ConfirmDeletion({ ownerId, onClose, onDeleted }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-
-
   const close = () => {
     if (pending.current) return;
     setError(null);
@@ -40,12 +38,8 @@ function ConfirmDeletion({ ownerId, onClose, onDeleted }: Props) {
     setError(null);
     vibrate(20);
     try {
-      const { data, error: authError } = await supabase.auth.getUser();
+      await deleteOwnedMemories(ownerId, task.signal);
       if (task.signal.aborted) return;
-      if (authError || data.user?.id !== ownerId) throw new Error('account_changed');
-      const { error: deleteError } = await supabase.from('memories')
-        .delete().eq('user_id', ownerId).abortSignal(task.signal);
-      if (deleteError || task.signal.aborted) throw new Error('delete_failed');
     } catch {
       if (!task.signal.aborted) setError(es
         ? 'No pudimos eliminar tus recuerdos. Comprueba tu cuenta e inténtalo de nuevo.'

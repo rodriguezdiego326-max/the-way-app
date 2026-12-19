@@ -24,10 +24,22 @@ export async function fetchIntelligenceResponse(
   studyMemoryEvidence?: StudyMemoryEvidence[],
   lastAssistantContext?: IntelligenceRequest['last_assistant_context'],
 ): Promise<StructuredTheologicalResponse> {
+  const es = responseLanguage === 'Spanish' || responseLanguage === 'es';
+  const changed = es
+    ? 'La sesión cambió. Comprueba tu cuenta y vuelve a intentarlo.'
+    : 'Your session changed. Check your account and try again.';
+  const sessionForQuestion = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.access_token ||
+      (profile && (!profile.id || data.session.user?.id !== profile.id))) throw new Error(changed);
+    return data.session;
+  };
+  // Use one account throughout. Token refresh for that same user is allowed.
+  const original = await sessionForQuestion();
   const memoryOn = profile ? await isMemoryEnabled(profile.id) : false;
 
-  const relevantMemories = memoryOn ? await retrieveRelevantMemories(question) : [];
-  const memoryEvidence = memoryOn ? await retrieveMemoryEvidence(question) : [];
+  const relevantMemories = memoryOn && profile ? await retrieveRelevantMemories(question, profile.id) : [];
+  const memoryEvidence = memoryOn && profile ? await retrieveMemoryEvidence(question, profile.id) : [];
 
   const request: IntelligenceRequest = {
     question,
@@ -52,19 +64,14 @@ export async function fetchIntelligenceResponse(
     session_id: sessionId,
   };
 
-  // Call the edge function
-  const { data: sessionData } = await supabase.auth.getSession();
-  const headers: Record<string, string> = {
+  const current = await sessionForQuestion();
+  if (original.user?.id !== current.user?.id) throw new Error(changed);
+  const headers = {
     'Content-Type': 'application/json',
+    Authorization: `Bearer ${current.access_token}`,
   };
-
-  if (sessionData?.session?.access_token) {
-    headers['Authorization'] = `Bearer ${sessionData.session.access_token}`;
-  }
-
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  const es = responseLanguage === 'Spanish' || responseLanguage === 'es';
   const retryMessage = es ? 'No se pudo obtener una respuesta. Inténtalo de nuevo.' : 'Something went wrong. Please try again.';
   const response = await fetch(
     `${supabaseUrl}/functions/v1/the-way-intelligence`,
@@ -117,6 +124,7 @@ export async function fetchIntelligenceResponse(
   if (data?.validation_passed !== true || typeof data.answer_summary !== 'string' || !data.answer_summary.trim()) {
     throw new Error(retryMessage);
   }
+  if ((await sessionForQuestion()).user?.id !== original.user?.id) throw new Error(changed);
   // Discard legacy diagnostics before the UI saves the structured payload.
   delete data._provider_error;
   return data as StructuredTheologicalResponse;
@@ -140,10 +148,12 @@ export async function isMemoryEnabled(profileId: string): Promise<boolean> {
 
 async function retrieveRelevantMemories(
   question: string,
+  ownerId: string,
 ): Promise<Array<{ category: string; content: string }>> {
   const { data: memories } = await supabase
     .from('memories')
     .select('category, content')
+    .eq('user_id', ownerId)
     .eq('active', true)
     .order('created_at', { ascending: false })
     .limit(50);
@@ -258,7 +268,7 @@ export async function retrieveStudyMemoryEvidence(
 
   try {
     const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData?.session?.access_token) return [];
+    if (!sessionData?.session?.access_token || sessionData.session.user?.id !== profile.id) return [];
 
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -276,7 +286,7 @@ export async function retrieveStudyMemoryEvidence(
     if (!res.ok) return [];
 
     const data = await res.json() as { evidence?: MemoryEvidence[] };
-    if (!data.evidence) return [];
+    if (!data.evidence || (await supabase.auth.getSession()).data.session?.user?.id !== profile.id) return [];
 
     return data.evidence.map((e) => ({
       source_type: e.source_type as StudyMemoryEvidence['source_type'],
@@ -290,12 +300,13 @@ export async function retrieveStudyMemoryEvidence(
   }
 }
 
-export async function retrieveMemoryEvidence(
+async function retrieveMemoryEvidence(
   question: string,
+  ownerId: string,
 ): Promise<MemoryEvidence[]> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData?.session?.access_token) return [];
+    if (!sessionData?.session?.access_token || sessionData.session.user?.id !== ownerId) return [];
 
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -312,6 +323,7 @@ export async function retrieveMemoryEvidence(
 
     if (!res.ok) return [];
     const data = await res.json() as { evidence?: MemoryEvidence[] };
+    if ((await supabase.auth.getSession()).data.session?.user?.id !== ownerId) return [];
     return data.evidence || [];
   } catch {
     return [];

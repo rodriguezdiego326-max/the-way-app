@@ -42,6 +42,18 @@ select component,relation,case
     or has_column_privilege('service_role',i.oid,'endpoint','UPDATE')
     or has_table_privilege('service_role',i.oid,'DELETE,TRUNCATE,TRIGGER,REFERENCES')
  ) then 'review_service'
+ when component='citations' and exists (
+   select from unnest(array['anon','authenticated']) r where
+    has_table_privilege(r,i.oid,'select,insert,update,delete,truncate,references,trigger')
+    or has_any_column_privilege(r,i.oid,'select,insert,update,references')
+ ) then 'review_client_access'
+ when component='citations' and (
+   has_table_privilege('service_role',i.oid,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
+   or has_any_column_privilege('service_role',i.oid,'INSERT,UPDATE,REFERENCES')
+   or exists (select from pg_attribute a where a.attrelid=i.oid and a.attnum>0 and not a.attisdropped
+     and has_column_privilege('service_role',i.oid,a.attname,'SELECT')
+       is distinct from (a.attname::text=any(string_to_array(columns_needed,' '))))
+ ) then 'review_service'
  when component in ('usage','audit') and (
    has_table_privilege('service_role',i.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
    or has_any_column_privilege('service_role',i.oid,'SELECT,UPDATE,REFERENCES')
@@ -49,7 +61,7 @@ select component,relation,case
      and has_column_privilege('service_role',i.oid,a.attname,'INSERT')
        is distinct from (a.attname::text=any(string_to_array(columns_needed,' '))))
  ) then 'review_service'
- when relation not in ('rate_limit_buckets','ai_usage_log','audit_trail') and exists (select from unnest(string_to_array(operations,' ')) operation
+ when component<>'citations' and relation not in ('rate_limit_buckets','ai_usage_log','audit_trail') and exists (select from unnest(string_to_array(operations,' ')) operation
    where not has_table_privilege('service_role',i.oid,operation)) then 'review_service'
  when relation='rate_limit_buckets' and not exists (
    select from pg_index x where x.indrelid=i.oid and x.indisunique and x.indisvalid and x.indisready

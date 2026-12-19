@@ -157,3 +157,51 @@ for(const responseLanguage of ['en','es']){
   }
  });
 }
+
+const actorBundle=await build({entryPoints:['src/lib/intelligenceService.ts'],bundle:true,write:false,
+ platform:'neutral',format:'iife',globalName:'askApp',
+ define:{'import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"'},
+ plugins:[{name:'session-change',setup(ctx){
+  ctx.onResolve({filter:/^\.\/supabase$/},()=>({path:'session',namespace:'actor'}));
+  ctx.onLoad({filter:/.*/,namespace:'actor'},()=>({contents:'export const supabase=client;'}));
+ }}]});
+const actorClient=new Function('client','fetch',actorBundle.outputFiles[0].text+'\nreturn askApp');
+for(const phase of ['wrong-profile','before-memory','during-memory','during-answer','refresh']){
+ test('Ask binds account data and in-flight answers to one profile / '+phase,async()=>{
+  let owner=phase==='wrong-profile'?other:uid,token='first';
+  const routes=[];
+  const client={
+   auth:{getSession:async()=>({data:{session:{access_token:token,user:{id:owner}}}})},
+   from(table){
+    const filters=[];
+    return {select(){return this},eq(k,v){filters.push([k,v]);return this},order(){return this},
+     async maybeSingle(){
+      assert.equal(table,'profiles');assert.deepEqual(filters,[['id',uid]]);
+      return {data:{memory_enabled:true}};
+     },
+     async limit(){
+      assert.equal(table,'memories');assert.deepEqual(filters,[['user_id',uid],['active',true]]);
+      if(phase==='before-memory')owner=other;
+      return {data:[{category:'prayer',content:'private prayer'}]};
+     }};
+   }};
+  const app=actorClient(client,async(url,init)=>{
+   routes.push(new URL(url).pathname.split('/').pop());
+   if(routes.at(-1)==='memory-retrieval'){
+    assert.equal(init.headers.Authorization,'Bearer first');
+    if(phase==='during-memory')owner=other;
+    if(phase==='refresh')token='renewed';
+    return Response.json({evidence:[]});
+   }
+   assert.equal(init.headers.Authorization,'Bearer '+token);
+   assert.equal(JSON.parse(init.body).relevant_memories[0].content,'private prayer');
+   if(phase==='during-answer')owner=other;
+   return Response.json({validation_passed:true,answer_summary:'Synthetic answer'});
+  });
+  const sent=app.fetchIntelligenceResponse('prayer',{id:uid},'simple',[],undefined,'Spanish');
+  if(phase==='refresh')assert.equal((await sent).answer_summary,'Synthetic answer');
+  else await assert.rejects(sent,/sesión cambió/);
+  assert.deepEqual(routes,['refresh','during-answer'].includes(phase)?['memory-retrieval','the-way-intelligence']:
+    phase==='during-memory'?['memory-retrieval']:[]);
+ });
+}

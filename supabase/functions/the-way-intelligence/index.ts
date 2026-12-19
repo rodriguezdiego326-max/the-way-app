@@ -461,12 +461,18 @@ const TEACHER_NAMES = [
   "cocceius", "alexander",
 ];
 
+function normalizeTerms(question: string): string {
+  return question.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
+    .replace(/’/g, "'").replace(/[^\p{L}\p{N}']+/gu, " ").trim();
+}
+
 function detectTeacherQuestion(question: string): string | null {
+  const normalized = normalizeTerms(question).replace(/\bcalvino\b/g, "calvin");
   for (const name of TEACHER_NAMES) {
     // Use word-boundary matching to avoid false positives (e.g. "James" contains "ames")
     const regex = new RegExp(`\\b${name}\\b`, "i");
-    if (regex.test(question)) {
-      if (/(?:what did|what does|what taught|teach|said|wrote|argue|believe)/i.test(question)) {
+    if (regex.test(normalized)) {
+      if (/\b(?:what did|what does|what taught|teach|teaches|teaching|said|wrote|argue|argued|believe|believed|dijo|dice|escribio|enseno|ensena|creia|pensaba|segun)\b/.test(normalized)) {
         return name.charAt(0).toUpperCase() + name.slice(1);
       }
     }
@@ -484,7 +490,7 @@ async function hashRetrievalQuery(question: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult> {
+async function retrieveFromLibrary(question: string, language?: string): Promise<RAGRetrievalResult> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const detectedAuthor = detectTeacherQuestion(question);
@@ -492,7 +498,8 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
   // Commercial launch candidate: exclude pending-rights sources and bypass
   // old retrieval cache until its contents can be revalidated against rights metadata.
   const commercialRightsGate = Deno.env.get('SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED') === 'true' || Deno.env.get('SOLAPATH_PRODUCTION_BILLING_ENABLED') === 'true';
-  const cacheKey = await hashRetrievalQuery(question);
+  const spanish = /^(es(-[a-z]+)?|spanish)$/i.test(language ?? "");
+  const cacheKey = await hashRetrievalQuery((spanish ? "topics-v2-es:" : "topics-v2-en:") + question);
   const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
   if (!detectedAuthor && !commercialRightsGate) {
     const nowIso = encodeURIComponent(new Date().toISOString());
@@ -526,8 +533,7 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
     } catch { /* cache miss */ }
   }
 
-  const lower = question.toLowerCase();
-  const doctrineIds: string[] = [];
+  const terms = " " + normalizeTerms(question) + " ";
   const doctrineMap: Record<string, string[]> = {
     "justification": ["soteriology_justification"],
     "predestination": ["soteriology_predestination", "soteriology_election"],
@@ -580,11 +586,31 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
     "discipline": ["christian_life_diligence"],
   };
 
-  for (const [keyword, ids] of Object.entries(doctrineMap)) {
-    if (lower.includes(keyword)) {
-      doctrineIds.push(...ids);
-    }
+  // Match words, not fragments such as "sin" in "sing" or "fe" in "fecha".
+  // A Spanish preposition must not select material about original sin.
+  const aliases: Record<string, string> = {
+    justificacion: "justification", predestinacion: "predestination", eleccion: "election",
+    santificacion: "sanctification", perseverancia: "perseverance", "seguridad de salvacion": "assurance",
+    fe: "faith", regeneracion: "regeneration", llamamiento: "calling", arrepentimiento: "repentance",
+    trinidad: "trinity", providencia: "providence", soberania: "sovereignty", santidad: "holiness",
+    expiacion: "atonement", pecado: "sin", pecados: "sin", pacto: "covenant", pactos: "covenant",
+    escritura: "scripture", escrituras: "scripture", iglesia: "church", bautismo: "baptism",
+    oracion: "prayer", oraciones: "prayer", orar: "prayer", evangelismo: "evangelism",
+    adopcion: "adoption", ensenanza: "teaching", discipulo: "disciple", perdonar: "forgive",
+    perdon: "forgiveness", viuda: "widow", viudas: "widows", pereza: "laziness",
+    meditacion: "meditation", meditar: "meditate", aprendizaje: "learning", estudio: "study",
+    lectura: "reading", "palabra de dios": "word of god", "estudio biblico": "bible study",
+    "lectura biblica": "scripture reading", disciplina: "discipline",
+    sins: "sin", churches: "church", prayers: "prayer", scriptures: "scripture",
+    disciples: "disciple", teachings: "teaching", covenants: "covenant",
+  };
+  const topics = new Set<string>();
+  for (const keyword of [...Object.keys(doctrineMap), ...Object.keys(aliases)]) {
+    if (keyword === "sin" && spanish) continue;
+    if (!terms.includes(" " + keyword + " ")) continue;
+    for (const id of doctrineMap[aliases[keyword] ?? keyword]) topics.add(id);
   }
+  const doctrineIds = [...topics];
 
   const citations: RAGCitation[] = [];
   const retrievedSourceIds: string[] = [];
@@ -683,7 +709,7 @@ async function retrieveFromLibrary(question: string): Promise<RAGRetrievalResult
   else if (citations.length > 0) confidence = "partially_supported";
 
   if (detectedAuthor) {
-    const hasAuthorSource = citations.some((c) => c.display_author.toLowerCase().includes(detectedAuthor.toLowerCase()));
+    const hasAuthorSource = citations.some((c) => normalizeTerms(c.display_author).split(" ").includes(detectedAuthor.toLowerCase()));
     if (!hasAuthorSource) confidence = "source_unavailable";
   }
 
@@ -2918,7 +2944,7 @@ Deno.serve(async (req: Request) => {
     let ragRetrieval: RAGRetrievalResult | null = null;
     let retrievalOps = 0;
     try {
-      ragRetrieval = await retrieveFromLibrary(request.question);
+      ragRetrieval = await retrieveFromLibrary(request.question, request.response_language);
       retrievalOps = ragRetrieval.retrieved_source_ids.length + ragRetrieval.rejected_source_ids.length;
     } catch {
       console.error("[RAG] Retrieval failed");

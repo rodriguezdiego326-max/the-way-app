@@ -2,7 +2,14 @@
 // Intercept the single provider URL before networking. No real provider key.
 import {bundleHandler} from './ask-session-checks.mjs';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {testRight} from './ask-citation-fixture.mjs';
 const source=(await bundleHandler(false,[{name:'local-boundary',setup(ctx){
+ ctx.onLoad({filter:/commercialSourceGate\.ts$/},({path})=>{
+  const raw=readFileSync(path,'utf8');
+  assert.equal(raw.split('Object.freeze([])').length,2);
+  return {loader:'ts',contents:raw.replace('Object.freeze([])','Object.freeze('+JSON.stringify([testRight])+')')};
+ });
  ctx.initialOptions.define={Deno:'localRuntime',fetch:'localRequest'};
 }}])).outputFiles[0].text;
 assert.doesNotMatch(source,/\b(fetch|Deno|XMLHttpRequest|WebSocket|globalThis)\b/);
@@ -20,11 +27,13 @@ const localRuntime={
 };
 async function localRequest(url,opts={}){
  if(url==='https://api.openai.com/v1/chat/completions'){
+  if(opts.body.includes('excluded-marker'))throw Error('unexpected private metadata');
   return Response.json({choices:[{message:{content:JSON.stringify({answer_summary:'A local fixture response.'})}}]});
  }
  const target=new URL(url);
  if(target.origin!==root||!['/auth/v1/user','/rest/v1/profiles','/rest/v1/rate_limit_buckets',
-  '/rest/v1/rpc/billing_reserve_session_ask','/rest/v1/ai_usage_log','/rest/v1/audit_trail'].includes(target.pathname))
+  '/rest/v1/rpc/billing_reserve_session_ask','/rest/v1/ai_usage_log','/rest/v1/audit_trail',
+  '/rest/v1/library_authors','/rest/v1/library_sources','/rest/v1/source_chunks'].includes(target.pathname))
   throw Error('unexpected local route');
  return fetch(target,{...opts,redirect:'error'});
 }

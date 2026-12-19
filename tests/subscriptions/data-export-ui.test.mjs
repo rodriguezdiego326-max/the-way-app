@@ -318,7 +318,12 @@ for(const es of [false,true]){
  test(ai+' cancels a stale confirmation and scopes retries to the authenticated owner',async()=>{
   state.language=es?'es':'en';
   const writes=[];
-  globalThis.__exportApi.from=table=>({delete:()=>({eq:(key,value)=>({abortSignal:async signal=>{
+  globalThis.__exportApi.from=table=>({
+   select:fields=>({eq:(key,value)=>({limit:n=>({abortSignal:async()=>{
+    assert.deepEqual([table,fields,key,value,n],['memories','id','user_id',A,1]);
+    return {data:writes.length===2?[{id:'remaining'}]:[],error:null};
+   }})})}),
+   delete:()=>({eq:(key,value)=>({abortSignal:async signal=>{
    writes.push([table,key,value]);assert.equal(signal.aborted,false);
    if(writes.length===1)throw Error(PRIVATE);
    return {error:null};
@@ -333,7 +338,9 @@ for(const es of [false,true]){
    state.actor=A;await confirm();
    assert.ok(host.querySelector('[role=alert]'));assert.ok(!host.textContent.includes(PRIVATE));
    await confirm();
-   assert.deepEqual(writes,Array(2).fill(['memories','user_id',A]));
+   assert.ok(host.querySelector('[role=alert]'));
+   await confirm();
+   assert.deepEqual(writes,Array(3).fill(['memories','user_id',A]));
    assert.equal(host.querySelector('[role=alertdialog]'),null);
    let finish;
    state.onUser=()=>new Promise(resolve=>{finish=resolve});
@@ -341,7 +348,7 @@ for(const es of [false,true]){
    await act(async()=>state.emitAuth(B));
    assert.equal(host.querySelector('[role=alertdialog]'),null);
    await act(async()=>finish({data:{user:{id:A}},error:null}));
-   assert.equal(writes.length,2);
+   assert.equal(writes.length,3);
   });
  });
 }

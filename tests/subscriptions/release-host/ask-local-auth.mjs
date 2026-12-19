@@ -1,4 +1,5 @@
 // Real password sessions on the one-use Supabase stack created by ask-local-auth.sh.
+import {citationFixture,testRight} from './ask-citation-fixture.mjs';
 import {exerciseCheckout} from './checkout-local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ await installReleaseFixture(s=>statements.push(s),{localSupabase:true});
 await installAskFixture(s=>statements.push(s));
 statements.push(readFileSync(new URL('./ask-allowance.sql',import.meta.url),'utf8'));
 prepareLogs(s=>statements.push(s));
-sql(['begin;',...statements,rateDDL,`
+sql(['begin;',...statements,rateDDL,citationFixture,`
  create table public.checkout_cases(
   tx text primary key,original text not null,owner uuid not null,sku text not null,issued bigint not null,
   expires bigint not null,env text not null,state int not null,latest boolean not null);
@@ -76,7 +77,7 @@ const bundle=(await build({entryPoints:['src/lib/intelligenceService.ts'],bundle
   ctx.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export const supabase=activeClient'}));
  }}]})).outputFiles[0].text;
 let accepted=0,requests=0;
-async function ask(device,status,expected='',deep=false,language='English'){
+async function ask(device,status,expected='',deep=false,language='English',question='What is hope?'){
  let response,calls=0;
  const transport=async(url,init)=>{
   assert.equal(url,endpoint);
@@ -86,7 +87,7 @@ async function ask(device,status,expected='',deep=false,language='English'){
  };
  const app=runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,fetch:transport});
  let result,message;
- try{result=await app.fetchIntelligenceResponse('What is hope?',null,deep?'deep_study':'simple',[],undefined,language)}
+ try{result=await app.fetchIntelligenceResponse(question,null,deep?'deep_study':'simple',[],undefined,language)}
  catch(e){message=e.message}
  assert.equal(calls,1);
  assert.equal(response?.status,status,'Ask request '+requests+' HTTP '+response?.status+', expected '+status);
@@ -94,6 +95,7 @@ async function ask(device,status,expected='',deep=false,language='English'){
   assert.equal(result?.answer_summary,'A local fixture response.');
   assert.equal(result.automatic_reflection_retry_allowed,false);
   accepted++;
+  return result;
  }else assert.ok(!result&&message?.includes(expected),'unexpected localized denial at '+requests);
 }
 const used=id=>Number(sql(`select coalesce(sum(used),0) from billing_candidate.daily_usage where account_id='${id}'`));
@@ -305,10 +307,32 @@ for(const product of ['plus.monthly','plus.annual','family.monthly','family.annu
  await checkBalance(device,account,'free',2,1);
  console.log('PASS signed-in app balance and Deep study before and after simulated expiration',product);
 }
+const report=sql(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'));
+const readings=report.split('\n').filter(s=>s.startsWith('citations|'));
+assert.equal(readings.length,3);
+assert.ok(readings.every(s=>s.endsWith('|catalog_match')));
+for(const [table,column,hidden] of [['source_chunks','source_id','body'],['library_sources','id','private_note'],['library_authors','name','private_note']]){
+ for(const c of [client(),o.c])assert.ok((await c.from(table).select(column)).error);
+ assert.ok((await admin.from(table).select(hidden)).error);
+}
+const reader=await createAccount(),testSession=await signIn(reader);
+const citation=await ask(testSession,200,'',false,'Spanish','¿Qué es la fe?');
+assert.deepEqual(citation.rag_retrieved_source_ids,[testRight.sourceId]);
+assert.equal(citation.rag_citations.length,1);
+assert.equal(citation.rag_citations[0].display_author,'Synthetic author');
+assert.equal(citation.rag_citations[0].display_title,testRight.title);
+assert.ok(!JSON.stringify(citation).includes('excluded-marker'));
+sql("update public.library_sources set title='Changed edition' where id='local-reviewed'");
+const changed=await ask(testSession,200,'',false,'English','What is faith?');
+assert.deepEqual(changed.rag_citations,[]);
+assert.equal(changed.verification_state,'SOURCES_UNAVAILABLE');
+assert.equal(used(reader.id),2);
+assert.equal(sql("select count(*) from public.audit_trail where retrieved_source_ids=array['local-reviewed']"),'1');
+console.log('PASS metadata-only Spanish citation through Auth, Edge and PostgREST, blocked text and changed-edition rejection');
 for(const table of ['ai_usage_log','audit_trail']){
  assert.equal(Number(sql('select count(*) from public.'+table)),accepted);
  const records=sql('select to_jsonb(t) from public.'+table+' t');
- for(const secret of [owner.id,member.id,a.sid,b.sid,o.sid,'What is hope?','A local fixture response.','Bearer '])
+ for(const secret of [reader.id,'excluded-marker','¿Qué es la fe?','What is faith?',owner.id,member.id,a.sid,b.sid,o.sid,'What is hope?','A local fixture response.','Bearer '])
   assert.ok(!records.includes(secret),'unexpected private information in '+table);
  const {error}=await o.c.from(table).select('provider');
  assert.ok(error,'direct signed-in access to logs');

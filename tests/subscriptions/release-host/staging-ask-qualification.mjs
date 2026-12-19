@@ -1,3 +1,4 @@
+import {citationFixture} from './ask-citation-fixture.mjs';
 import {prepareLogs} from './ask-log-fixture.mjs';
 import {assembleAllowance} from './staging-ask-allowance.mjs';
 import {assembleRate} from "./staging-ask-rate.mjs";
@@ -175,6 +176,28 @@ export function checkStagingAsk({test,db,id,rpc}){
   assert.equal(await reportRate(),'catalog_match');
   await run({install,undo});
   assert.deepEqual(await inventory(),originalRows);
+ });
+ rateTrial('limits citation reads to required metadata and detects unexpected access',async()=>{
+  const report=sqlStatements(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'))[2].text;
+  const check=async()=> (await rows(report)).filter(r=>r.component==='citations').map(r=>r.result);
+  const ok=['catalog_match','catalog_match','catalog_match'];
+  assert.deepEqual(await check(),['missing','missing','missing']);
+  await db.exec(citationFixture);
+  assert.deepEqual(await check(),ok);
+  assert.equal((await rpc("select name from public.library_authors where id='local-author'"))[0].name,'Synthetic author');
+  await reject('set local role service_role; select body from public.source_chunks',/permission denied/);
+  for(const [sql,expected] of [
+   ['grant select(body) on public.source_chunks to service_role','review_service'],
+   ['grant select on public.source_chunks to authenticated','review_client_access'],
+   ['grant update(name) on public.library_authors to service_role','review_service'],
+   ['revoke select(license_type) on public.library_sources from service_role','review_service'],
+   ['alter table public.source_chunks disable row level security','review_table_security']
+  ]){
+   await db.exec('savepoint changed_metadata;'+sql);
+   assert.ok((await check()).includes(expected));
+   await db.exec('rollback to changed_metadata; release savepoint changed_metadata');
+  }
+  assert.deepEqual(await check(),ok);
  });
  rateTrial('rehearses write-only service logs alongside the disabled billing controls and undoes both tables',async()=>{
   const report=sqlStatements(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'))[2].text;
