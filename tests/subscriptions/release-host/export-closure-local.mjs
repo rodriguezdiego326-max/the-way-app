@@ -43,7 +43,7 @@ function assemble(){
  return lines.join('\n');
 }
 
-export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family}){
+export async function exerciseClosure({client,credentials,duringDownload,sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family}){
  assert.equal(origin,'http://127.0.0.1:54321');
  assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
  assert.equal(process.env.SOLAPATH_COMBINED_TEST,'1');
@@ -151,7 +151,22 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
   assert.equal(completed,1);
   assert.equal(duringDownload.size,0);
  };
+ // Keep a second login active throughout handoff. Its old credentials
+ // must become unusable even if the other login never receives a reply.
+ const second=client();
+ const secondLogin=ok(await second.auth.signInWithPassword(credentials.A),'other login').session;
+ assert.equal(secondLogin.user.id,A);
+ assert.equal(sql("select count(*) from auth.sessions where user_id='"+A+"'"),'2');
+ const secondExport=()=>exporter(second).exportUserData(A,AbortSignal.timeout(30000));
+ assert.equal((await secondExport()).memories.length,1005);
  await closeDuring('C','A',()=>extended('C'));
+ await assert.rejects(secondExport);
+ const refresh=await second.auth.refreshSession({refresh_token:secondLogin.refresh_token});
+ assert.ok(refresh.error && refresh.error.status===400 && !refresh.data.session);
+ const password=await client().auth.signInWithPassword(credentials.A);
+ assert.ok(password.error && password.error.status===400 && !password.data.session);
+ assert.equal(sql("select count(*) from auth.refresh_tokens where user_id='"+A+"'"),'0');
+ console.log('PASS second login lost export, refresh and password access after household handoff');
  assert.equal(counts(),'0|0|0|0|0|1');
  assert.equal(sql(`select (select count(*) from auth.users where id='${A}'),
   (select count(*) from auth.sessions where user_id='${A}'),

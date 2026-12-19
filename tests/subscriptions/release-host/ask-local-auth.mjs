@@ -137,6 +137,11 @@ async function ask(device,status,expected='',deep=false,language='English',quest
   payload.memory_evidence=[{source_id:'x',source_type:'study',created_at:'2026-01-01',factual_summary:'excluded-marker'}];
   payload.study_memory_evidence=[{id:'y',source_type:'study',created_at:'2026-01-01',summary:'excluded-marker'}];
   response=await fetch(url,{...init,body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(status==='lost-reply'){
+   assert.equal(response.status,200);
+   await response.arrayBuffer();
+   throw new TypeError('response lost after the server completed');
+  }
   return response;
  };
  const app=runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,fetch:transport,AbortController,setTimeout,clearTimeout});
@@ -149,6 +154,12 @@ async function ask(device,status,expected='',deep=false,language='English',quest
   return;
  }
  assert.equal(calls,1);
+ if(status==='lost-reply'){
+  assert.equal(response?.status,200);
+  assert.ok(!result&&message?.includes(language==='Spanish'?'Membresía':'Membership'));
+  accepted++; // Server-side completion, despite the lost client response.
+  return;
+ }
  if(status==='last-use'){
   if(response?.status!==200){
    const daily=response?.status===429&&message?.includes(language==='Spanish'?'límite diario':'daily limit');
@@ -606,7 +617,11 @@ for(const sku of ['plus.monthly','plus.annual','family.monthly','family.annual']
  const ref=String(++lineage);
  assert.equal(rpc(`public.billing_bind_purchase('${ref}','${account.id}','${ref}',now()-interval '2 seconds',
   now()-interval '3 seconds','com.rfgforge.solapath.${sku}',now()+interval '1 day')`),'stored');
- sql(`insert into billing_candidate.daily_usage values ('${account.id}',${utcDay}-1,'ask',${cap}),('${account.id}',${utcDay},'ask',${cap-1})`);
+ sql(`insert into billing_candidate.daily_usage values ('${account.id}',${utcDay}-1,'ask',${cap}),('${account.id}',${utcDay},'ask',${cap-2})`);
+ for(const client of clients)await checkBalance(client,account,tier,cap,2);
+ await ask(clients[0],'lost-reply','',true,sku.endsWith('annual')?'Spanish':'English');
+ assert.equal(used(account.id),cap-1);
+ console.log('PASS lost Ask reply after completion, single request and localized balance guidance',sku);
  for(const client of clients)await checkBalance(client,account,tier,cap,1);
  await preferences(clients[0]).withdrawAiConsent(account.id);
  await ask(clients[1],403,'permiso',true,'Spanish');

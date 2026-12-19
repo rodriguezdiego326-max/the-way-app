@@ -197,7 +197,7 @@ const householdBefore=await extended('C');
 assert.equal(householdBefore.billing_family_seats[0].state,'accepted');
 if(process.env.SOLAPATH_COMBINED_TEST==='1'){
  const {exerciseClosure}=await import('./export-closure-local.mjs');
- await exerciseClosure({duringDownload,sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family});
+ await exerciseClosure({client,credentials,duringDownload,sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family});
 }else{
 leave=true;
 await assert.rejects(extended('C'),/data_export_unavailable/);
