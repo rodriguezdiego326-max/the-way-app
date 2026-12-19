@@ -44,6 +44,8 @@ export async function loadAppleProducts() {
   const result = await native.products();
   return result.products;
 }
+// Remember who saw a quote without adding account details to the product.
+const catalogOwners = new WeakMap<AppleProduct, string>();
 // Read-only customer catalog. Purchase/restore test functions remain owner-only.
 export async function loadMembershipProducts() {
   if (Capacitor.getPlatform() !== 'ios') throw new Error('ios_required');
@@ -55,8 +57,37 @@ export async function loadMembershipProducts() {
   if (after.error || after.data.session?.user.id !== account) throw new Error('account_changed');
   // A conflicting duplicate cannot establish which price or offer belongs to the selection.
   const rows = products.filter(p => typeof p?.id === 'string' && sandboxProduct.test(p.id));
-  return rows.filter(p => rows.filter(row => row.id === p.id).length === 1
+  const usable = rows.filter(p => rows.filter(row => row.id === p.id).length === 1
     && typeof p.price === 'string' && /\p{Nd}/u.test(p.price) && !/\p{Cc}/u.test(p.price));
+  for (const row of usable) catalogOwners.set(row, account);
+  return usable;
+}
+
+export async function recheckMembershipQuote(shown: AppleProduct): Promise<string> {
+  const owner = catalogOwners.get(shown);
+  if (!owner) throw new Error('account_changed');
+  const snapshot = { ...shown };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const current = await Promise.race([
+      loadMembershipProducts(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('catalog_timeout')), 15000);
+      }),
+    ]);
+    const selected = current.find(row => row.id === snapshot.id);
+    if (!selected) throw new Error('quote_unavailable');
+    if (catalogOwners.get(selected) !== owner) throw new Error('account_changed');
+    const fields = ['price', 'eligibleForIntro', 'introOfferPresent', 'introOfferIsFreeTrial',
+      'trialValue', 'trialUnit', 'trialPeriodCount'] as const;
+    if (fields.some(field => selected[field] !== snapshot[field])) throw new Error('quote_changed');
+    return owner;
+  } catch (error) {
+    if (error instanceof Error && ['account_changed', 'sign_in_required', 'quote_changed'].includes(error.message)) throw error;
+    throw new Error('quote_unavailable');
+  } finally {
+    clearTimeout(timer);
+  }
 }
 export async function verifyAppleTestEnvironment() {
   await requireOwner();

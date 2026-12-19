@@ -89,6 +89,11 @@ async function ask(device,status,expected='',deep=false,language='English',quest
  let result,message;
  try{result=await app.fetchIntelligenceResponse(question,null,deep?'deep_study':'simple',[],undefined,language)}
  catch(e){message=e.message}
+ if(status==='signed-out'){
+  assert.equal(calls,0);
+  assert.ok(!result&&message?.includes('session changed'));
+  return;
+ }
  assert.equal(calls,1);
  assert.equal(response?.status,status,'Ask request '+requests+' HTTP '+response?.status+', expected '+status);
  if(status===200){
@@ -121,7 +126,11 @@ await ask(b,403,'permiso',false,'Spanish');
 sql(`update public.profiles set ai_processing_consent=true where id='${member.id}'`);
 ok(await a.c.auth.signOut({scope:'local'}),'local sign out');
 assert.equal(sql(`select count(*) from auth.sessions where id='${a.sid}'`),'0');
-await ask(a,401,'sign in');
+await ask(a,'signed-out');
+const unsigned=await fetch(endpoint,{method:'POST',headers:{apikey:ANON_KEY,
+ 'Content-Type':'application/json'},body:JSON.stringify({question:'What is hope?'})});
+assert.equal(unsigned.status,401);
+console.log('PASS signed-out client makes no call and the gateway independently rejects unsigned requests');
 const revoked=await fetch(endpoint,{method:'POST',headers:{apikey:ANON_KEY,Authorization:'Bearer '+a.token,
  'Content-Type':'application/json'},body:JSON.stringify({question:'What is hope?'})});
 assert.ok([401,503].includes(revoked.status),'revoked session HTTP '+revoked.status);

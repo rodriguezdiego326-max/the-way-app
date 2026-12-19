@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { useLanguage } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { appleDiagnostic, loadMembershipProducts, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
+import { appleDiagnostic, loadMembershipProducts, recheckMembershipQuote, appleTrialStatus, type AppleProduct } from '@/lib/appleSubscriptions';
 import { onCustomerBillingRefresh, dismissCheckoutReview, loadCustomerBillingStatus, purchaseCustomerMembership, restoreCustomerMembership, type CustomerBillingStatus } from '@/lib/customerAppleSubscriptions';
 import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import { loadStagingSandboxPlan, stagingMembershipRecheckDelay, startStagingFamilyExpiryTest, type StagingSandboxPlan } from '../lib/stagingSandboxPlan';
@@ -203,11 +203,21 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       setPurchaseBusy(false); setAttempt(n => n + 1);
     }
   };
-  const checkout = async (productId: string) => {
-    if (!billing.enabled || !dailyAsk || !canPurchase || purchaseBusy || loading) return;
+  const pendingQuote = useRef<symbol | null>(null);
+  useEffect(() => {
+    const clear = () => { pendingQuote.current = null; };
+    document.addEventListener('visibilitychange', clear);
+    return () => { clear(); document.removeEventListener('visibilitychange', clear); };
+  }, [attempt]);
+  const checkout = async (product: AppleProduct) => {
+    if (!billing.enabled || !dailyAsk || !canPurchase || purchaseBusy || loading || pendingQuote.current) return;
+    const stamp = Symbol();
+    pendingQuote.current = stamp;
     setPurchaseBusy(true); setPurchaseNotice(''); setAcknowledged(false);
     try {
-      const result = await purchaseCustomerMembership(productId, dailyAsk);
+      const owner = await recheckMembershipQuote(product);
+      if (pendingQuote.current !== stamp || document.visibilityState === 'hidden') throw new Error('quote_unavailable');
+      const result = await purchaseCustomerMembership(product.id, dailyAsk, owner);
       if (result === 'cancelled') setPurchaseNotice(text('Purchase cancelled.', 'Compra cancelada.'));
       else if (result === 'verified') setAcknowledged(true);
     } catch (error) {
@@ -215,6 +225,12 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         setPurchaseNotice(text('Refresh plan details for the current account.', 'Actualiza los detalles del plan de la cuenta actual.'));
       } else if (error instanceof Error && error.message === 'review_unavailable') {
         setPurchaseNotice(text('Could not save the purchase check. Checkout did not open. Please try again later.', 'No se pudo guardar la comprobación. La compra no se inició. Inténtalo más tarde.'));
+      } else if (error instanceof Error && error.message === 'quote_changed') {
+        setPurchaseNotice(text('Apple updated the price or offer. Review the new details before continuing.',
+          'Apple actualizó el precio o la oferta. Revisa los nuevos detalles antes de continuar.'));
+      } else if (error instanceof Error && error.message === 'quote_unavailable') {
+        setPurchaseNotice(text('Could not confirm the Apple price. Checkout did not open. Refresh plan details.',
+          'No pudimos confirmar el precio de Apple. La compra no se inició. Actualiza los detalles del plan.'));
       } else if (error instanceof Error && error.message === 'checkout_terms_changed') {
         setPurchaseNotice(text('Plan limits changed. Review the updated limits before continuing.', 'Los límites cambiaron. Revisa los nuevos límites antes de continuar.'));
       } else if (error instanceof Error && error.message === 'checkout_interrupted') {
@@ -225,7 +241,10 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       } else {
         setPurchaseNotice(text('Check receipts before trying again.', 'Verifica los recibos antes de volver a intentarlo.'));
       }
-    } finally { setPurchaseBusy(false); setAttempt(n => n + 1); }
+    } finally {
+      if (pendingQuote.current === stamp) pendingQuote.current = null;
+      setPurchaseBusy(false); setAttempt(n => n + 1);
+    }
   };
   const recoverPurchases = async (syncWithApple: boolean) => {
     if (!billing.enabled || stagingFamilyCheckoutEnabled || purchaseBusy || loading) return;
@@ -378,7 +397,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         'Las consultas y las respuestas de IA a tus reflexiones diarias comparten un límite. Se restablece a las 00:00 UTC. Cada consulta aceptada se descuenta de tu límite por cuenta, incluso sin respuesta. Si cambias de plan, se conserva el recuento de hoy.'
       )}</p>}
       <div className="grid grid-cols-2 gap-2" aria-label={text('Billing interval', 'Período de facturación')}>
-        {[false, true].map(value => <button type="button" key={String(value)} aria-pressed={annual === value} onClick={() => setAnnual(value)} className={`p-3 rounded-xl border text-sm ${annual === value ? 'border-gold-400 bg-gold-500/10 text-ivory-100' : 'border-ink-700 text-ivory-300'}`}>{value ? text('Yearly', 'Anual') : text('Monthly', 'Mensual')}</button>)}
+        {[false, true].map(value => <button type="button" key={String(value)} disabled={purchaseBusy} aria-pressed={annual === value} onClick={() => setAnnual(value)} className={`p-3 rounded-xl border text-sm ${annual === value ? 'border-gold-400 bg-gold-500/10 text-ivory-100' : 'border-ink-700 text-ivory-300'}`}>{value ? text('Yearly', 'Anual') : text('Monthly', 'Mensual')}</button>)}
       </div>
       <section className="premium-card p-5 space-y-2">
         <h3 className="font-serif text-2xl text-ivory-100">{text('Free', 'Gratis')}</h3>
@@ -401,7 +420,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           {dailyAsk && <p className="text-sm text-ivory-100">{askLimit(plan === 'plus' ? dailyAsk.personal_plus : dailyAsk.family)}</p>}
           <ul className="space-y-2 text-sm text-ivory-300">{benefits.map(benefit => <li key={benefit} className="flex gap-2"><Check size={16} className="shrink-0 text-gold-300 mt-0.5" />{benefit}</li>)}</ul>
           <p className="text-sm text-ivory-300">{checkoutHint ?? offerText}</p>
-          <button type="button" disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product.id); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutLabel()}</button>
+          <button type="button" disabled={!canPurchase || !product || loading || purchaseBusy} onClick={() => { if (canPurchase && product) void checkout(product); }} className="w-full rounded-xl border border-ink-700 p-3 text-ivory-300 disabled:cursor-not-allowed">{checkoutLabel()}</button>
         </section>;
       })}
       <p className="text-sm text-ivory-300">{text('Apple bills auto-renewable subscriptions at the displayed price and interval unless you cancel. If Apple offers you a free trial, check its duration and renewal price before confirming. Cancel at least 24 hours before the trial ends if you do not want it to renew.', 'Apple cobra las suscripciones de renovación automática al precio y período indicados, salvo que las canceles. Si Apple te ofrece una prueba gratuita, comprueba su duración y precio de renovación antes de confirmar. Cancela al menos 24 horas antes de que termine la prueba si no deseas renovarla.')}</p>

@@ -82,7 +82,7 @@ async function clientHarness({ signedIn = true, role = 'APP_OWNER', platform = '
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   const module = await import('data:text/javascript;base64,' + Buffer.from(`const { Capacitor, registerPlugin, supabase, getAppAdminRole } = globalThis['${key}'];\n${outputText}`).toString('base64'));
   delete globalThis[key];
-  return { module, counts, purchaseArgs, finishArgs };
+  return { module, counts, purchaseArgs, finishArgs, changeUser:()=>{ account='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeef'; } };
 }
 test('client blocks non-owner and non-iOS purchase attempts', async () => {
   for (const options of [{ role: 'APP_ADMIN' }, { role: null }, { platform: 'web' }]) {
@@ -403,5 +403,31 @@ test('storefront drafts meet field limits in both languages and explain shared u
   assert.match(description,locale==='en-US'?/renew automatically/:/renuevan automáticamente/);
   assert.match(description,locale==='en-US'?/does not cancel renewal/:/no cancela la renovación/);
   assert.doesNotMatch(JSON.stringify(copy),/sandbox|testflight|unlimited|sin límite|free trial|prueba gratis|\$\d/i);
+ }
+});
+
+test('all four regular quotes require the same account, price, offer and duration on a fresh read',async()=>{
+ for(const plan of ['plus','family'])for(const interval of ['monthly','annual']){
+  const id='com.rfgforge.solapath.'+plan+'.'+interval;
+  const record={id,price:'49,99 €',eligibleForIntro:true,introOfferPresent:true,introOfferIsFreeTrial:true,
+   trialUnit:'week',trialValue:1,trialPeriodCount:1};
+  const catalog=[record];
+  const {module,counts,changeUser}=await clientHarness({catalog});
+  const [shown]=await module.loadMembershipProducts();
+  assert.equal(await module.recheckMembershipQuote(shown),owner);
+  assert.ok(!JSON.stringify(shown).includes(owner));
+  await assert.rejects(module.recheckMembershipQuote({...shown}),/account_changed/);
+  for(const patch of [{price:'59,99 €'},{eligibleForIntro:false},{introOfferPresent:false},{introOfferIsFreeTrial:false},
+   {trialUnit:'month'},{trialValue:3},{trialPeriodCount:2}]){
+   catalog[0]={...record,...patch};
+   await assert.rejects(module.recheckMembershipQuote(shown),/quote_changed/);
+  }
+  catalog.length=0;
+  await assert.rejects(module.recheckMembershipQuote(shown),/quote_unavailable/);
+  catalog.push({...record},{...record});
+  await assert.rejects(module.recheckMembershipQuote(shown),/quote_unavailable/);
+  catalog.pop();changeUser();
+  await assert.rejects(module.recheckMembershipQuote(shown),/account_changed/);
+  assert.equal(counts.purchase,0);assert.equal(counts.finish,0);
  }
 });

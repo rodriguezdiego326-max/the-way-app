@@ -14,7 +14,13 @@ const fixture=globalThis.__membership={language:'en',error:false,access:{owner:f
 const fixtures={
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
- '@/lib/appleSubscriptions':`export function appleDiagnostic(){return ''};export function appleTrialStatus(p){return {trialAvailable:p.eligibleForIntro}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:p==='family'&&!!globalThis.__membership.trial,trialPeriodCount:globalThis.__membership.periods})));}`,
+ '@/lib/appleSubscriptions':`export async function recheckMembershipQuote(p){
+  const f=globalThis.__membership;
+  f.quoteId=p.id;
+  if(f.quoteWait)await f.quoteWait;
+  if(f.quoteError)throw Error(f.quoteError);
+  return 'quote-owner';
+ };export function appleDiagnostic(){return ''};export function appleTrialStatus(p){return {trialAvailable:p.eligibleForIntro}};export async function loadMembershipProducts(){globalThis.__membership.catalogs=(globalThis.__membership.catalogs??0)+1;if(globalThis.__membership.error)throw Error('offline');return ['plus','family'].flatMap(p=>['monthly','annual'].map(i=>({id:'com.rfgforge.solapath.'+p+'.'+i,price:i==='monthly'?'$5.99':'$49.99',eligibleForIntro:p==='family'&&!!globalThis.__membership.trial,trialPeriodCount:globalThis.__membership.periods})));}`,
  '@/lib/customerAppleSubscriptions':`export function onCustomerBillingRefresh(cb){const f=globalThis.__membership;f.update=cb;return ()=>{delete f.update}}
   export async function loadCustomerBillingStatus(){
    const f=globalThis.__membership;
@@ -30,7 +36,8 @@ const fixtures={
    if(id!==f.savedReview?.id||f.clearFails)throw Error('stale');
    delete f.savedReview;
   }
-  export async function purchaseCustomerMembership(id,limits){
+  export async function purchaseCustomerMembership(id,limits,owner){
+   if(owner!=='quote-owner'||id!==globalThis.__membership.quoteId)throw Error('account_changed');
    const f=globalThis.__membership;f.purchases.push(id);f.shown=limits;
    if(f.outcome==='changed'){f.billing.dailyAsk={...limits,family:31};throw Error('checkout_terms_changed')}
    const target=id.includes('.family.')?'family':'personal_plus';
@@ -322,6 +329,28 @@ for(const es of [false,true]){
   fixture.billing.checkoutEnabled=false;await click(button(refresh));
   assert.ok(!host.textContent.includes(unit));assert.ok(!host.textContent.includes('00:00 UTC'));
   await locked();
+ }));
+ test(language+' stale and missing Apple offers block the sheet and require a new explicit tap',()=>screen(async()=>{
+  for(const [kind,message] of [['quote_changed',es?'Apple actualizó':'Apple updated'],
+   ['quote_unavailable',es?'No pudimos confirmar el precio':'Could not confirm the Apple price']]){
+   fixture.quoteError=kind;
+   await click(buyButtons()[1]);
+   assert.equal(fixture.purchases.length,0);
+   assert.ok(host.textContent.includes(message));assert.equal(fixture.savedReview,undefined);
+   assert.equal(button(restore).disabled,false);
+  }
+  delete fixture.quoteError;fixture.outcome='cancelled';
+  await click(button(es?'Anual':'Yearly'));await click(buyButtons()[0]);
+  assert.deepEqual(fixture.purchases,['com.rfgforge.solapath.plus.annual']);
+ }));
+ test(language+' leaving Membership during the price check cannot open checkout on return',()=>screen(async()=>{
+  let resolve;fixture.quoteWait=new Promise(done=>{resolve=done});
+  await click(buyButtons()[0]);
+  assert.ok(button(es?'Anual':'Yearly').disabled);
+  await act(async()=>document.dispatchEvent(new window.Event('visibilitychange')));
+  await act(async()=>resolve());
+  assert.equal(fixture.purchases.length,0);
+  assert.equal(button(restore).disabled,false);
  }));
  test(language+' Family trial follows the selected StoreKit price and interval only for eligible checkout',()=>screen(async()=>{
   const offer=es?'7 días gratis':'7 days free';

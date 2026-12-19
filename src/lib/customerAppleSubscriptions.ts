@@ -222,11 +222,12 @@ function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true 
     throw Error('checkout_terms_changed');
   }
 }
-export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits): Promise<'verified'|'cancelled'|'pending'> {
+export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits, quoteOwner?: string): Promise<'verified'|'cancelled'|'pending'> {
   if (!product.test(productId) || busy) throw new Error('purchase_unavailable');
   busy = true;
   try {
     const account = (await session()).user.id;
+    if (quoteOwner !== undefined && account !== quoteOwner) throw new Error('account_changed');
     // Recheck even if the app rendered an enabled button before a pause.
     requireCheckout(await requireEnabled(account), displayed);
     // Another device or an earlier install may have no local reminder.

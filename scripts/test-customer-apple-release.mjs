@@ -977,3 +977,9 @@ test('the app shows a current, bounded account balance even during a purchase pa
   assert.deepEqual(result.askAllowance,askAllowance===value?value:undefined);
  }
 });
+
+test('an account change between catalog confirmation and checkout cannot open the sheet or save a reminder',async()=>{
+ const {module,f}=await harness({nativeEnabled:true,serverEnabled:true});
+ await assert.rejects(module.purchaseCustomerMembership(product,limits,other),/account_changed/);
+ assert.deepEqual(f.calls,[]);assert.equal(f.storage.size,0);
+});
