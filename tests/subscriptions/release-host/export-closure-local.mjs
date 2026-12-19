@@ -110,6 +110,7 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  sql(prefix+ddl+"\nnotify pgrst,'reload schema';commit;");
  assert.deepEqual(inventory(),[['t','59','59','','','definition_match_only'],['f','3','3','','','definition_match_only']]);
  assert.deepEqual(fields(linkQuery),['field|matched|72','link|matched|16']);
+ if(customer)(await import('./customer-closure/shared-links-local.mjs')).testSharedLinks(sql,A,C);
  // Alter expectations only. A missed column or changed delete behavior
  // must fail even when the tables and function still exist.
  const drift=linkQuery.replace("('ask_messages','user_id','uuid')","('ask_messages','unknown_field','uuid')")
