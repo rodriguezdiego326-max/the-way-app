@@ -66,6 +66,51 @@ sql(`insert into billing_candidate.daily_usage(account_id,day_utc,feature,used)
  notify pgrst,'reload schema';`);
 const fixture=buildFixture(input);
 const family=fixture.perActor.A.family_profiles[0].id;
+// Rehearse the candidate addition against a populated fixture using
+// its earlier single-column cascade. All changes, including the simulated
+// inconsistent row, stay inside a single rolled-back transaction.
+const readOwnership=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+const changeOwnership=readOwnership('ask-ownership-change.sql');
+assert.equal(sql(readOwnership('ask-ownership-preflight.sql')),'t|t|t');
+const rehearsal=sql(`begin;
+ alter table public.ask_messages drop constraint a17_ask_messages_parent_owner;
+ alter table public.ask_conversations drop constraint a17_ask_conversations_id_owner;
+ savepoint consistent;
+ update public.ask_messages set user_id='${actorIds.B}' where user_id='${actorIds.A}';
+ do $check$
+ begin
+  begin
+   execute $statement$${changeOwnership}$statement$;
+   raise exception 'expected refusal';
+  exception when raise_exception then
+   if sqlerrm<>'chat owner reconciliation required' then raise; end if;
+  end;
+ end;
+ $check$;
+ rollback to consistent;
+ ${changeOwnership}
+ do $check$
+ begin
+  begin
+   update public.ask_messages set user_id='${actorIds.B}' where user_id='${actorIds.A}';
+   raise exception 'expected owner check';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+   execute $statement$${changeOwnership}$statement$;
+   raise exception 'expected duplicate refusal';
+  exception when raise_exception then
+   if sqlerrm<>'review existing chat owner keys' then raise; end if;
+  end;
+ end;
+ $check$;
+ delete from public.ask_conversations where user_id='${actorIds.A}';
+ select (select count(*) from public.ask_messages where user_id='${actorIds.A}'),
+   (select count(*) from public.ask_messages where user_id in ('${actorIds.B}','${actorIds.C}'));
+ rollback;`);
+assert.equal(rehearsal,'0|2');
+assert.equal(sql(readOwnership('ask-ownership-preflight.sql')),'t|t|t');
+console.log('PASS owner key rehearsal rejected inconsistent chat history, duplicate install and wrong owner, preserved two peers and rolled back');
 const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts'; export * from './src/lib/ownedMemories.ts'; export * from './src/lib/ownedAskHistory.ts'; export * from './src/lib/deleteOwnedMemories.ts'; export * from './src/lib/memoryPreference.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,
  format:'iife',globalName:'app',platform:'neutral',plugins:[{name:'local-auth',setup(b){
   b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'client',namespace:'local'}));
