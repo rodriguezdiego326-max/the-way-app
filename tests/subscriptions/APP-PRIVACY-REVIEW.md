@@ -23,6 +23,12 @@ The [deletion test](release-host/deletion-local-auth.mjs) distinguished four out
 
 The [Staging catalog comparison](release-host/deletion-catalog.mjs) identified missing deletion dependencies. These results cannot support a claim of hosted deletion, backup erasure or anonymous diagnostics. The [retention register](staging-export/retention-proposals-v5.json) remains provisional.
 
+## December 19 signed-in Staging checks
+
+Two disposable profiles and three logins passed [hosted checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50452457751). Consent and Memory settings followed the account across logins. The other profile stayed separate. Both users could export their own version 1 data and neither could request the other's download. A signed-out client lost access while the second login kept it. Administrative removal ended that remaining download access and left the other user's export working. No question went to an AI service.
+
+The temporary household used seeded memberships and no independent approval. A pending review could be withdrawn only by its requester. Removing the adult ended access to that membership's review. The [runbook](RELEASE-CLOSURE-RUNBOOK.md#december-19-hosted-consent-family-review-and-exports) separates fixture cleanup from in-app deletion. These checks cover neither the optional 72-category export on a device nor erasure of purchases, device copies, provider records, logs or backups. Keep the proposed answers under review.
+
 ## December 18 hosted comparison
 
 The [two-service report](release-host/regular-service-comparison.mjs) found an empty temporary transcription bucket in each project. The regular backend contained four nonempty public help objects. Staging held no files. This was an inventory of Storage metadata. No file contents were opened and device recordings, provider copies, backups and downloads remain separate.
