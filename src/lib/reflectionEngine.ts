@@ -22,7 +22,7 @@
 
 import { supabase } from './supabase';
 import { parsePassageReference } from './passageParser';
-import { fetchIntelligenceResponse, retrieveStudyMemoryEvidence } from './intelligenceService';
+import { fetchIntelligenceResponse } from './intelligenceService';
 import type { StructuredTheologicalResponse } from './intelligenceTypes';
 import type { Profile, WalkReflection, WalkReflectionAIResponse } from './types';
 
@@ -149,7 +149,6 @@ export async function generateReflectionResponse(
   const responseLanguageName = responseLanguage === 'es' ? 'Spanish' : 'English';
   const reflectionPrompt = buildReflectionPrompt(reflection, context, responseLanguage);
 
-  const studyMemoryEvidence = await retrieveStudyMemoryEvidence(reflectionPrompt, profile);
 
   let response = await fetchIntelligenceResponse(
     reflectionPrompt,
@@ -158,7 +157,6 @@ export async function generateReflectionResponse(
     [],
     `today-reflection-${context.passageReference}`,
     responseLanguageName,
-    studyMemoryEvidence,
   );
 
   // Combined validation: both passage grounding AND language must pass.
@@ -202,7 +200,6 @@ export async function generateReflectionResponse(
     );
   }
 
-  const correctiveMemoryEvidence = await retrieveStudyMemoryEvidence(correctivePrompt, profile);
   response = await fetchIntelligenceResponse(
     correctivePrompt,
     profile,
@@ -210,7 +207,6 @@ export async function generateReflectionResponse(
     [],
     `today-reflection-${context.passageReference}`,
     responseLanguageName,
-    correctiveMemoryEvidence,
   );
 
   if (!response.human_support_recommended &&

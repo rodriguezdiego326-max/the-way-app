@@ -8,8 +8,9 @@ test "$(supabase --version)" = 2.84.2
 unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD OPENAI_API_KEY
 export SUPABASE_TELEMETRY_DISABLED=true
 case "${1:-ask}" in
+  storage) mode=storage; slug= ;;
   ask) mode=ask; slug=the-way-intelligence ;;
-  export) mode=export; slug= ;;
+  export) mode=export; slug=memory-retrieval ;;
   deletion) mode=deletion; slug=delete-account ;;
   *) exit 2 ;;
 esac
@@ -17,7 +18,7 @@ root="$PWD"
 work="$(mktemp -d)"
 cd "$work"
 project="${mode}local${GITHUB_RUN_ID}"
-[[ "$project" =~ ^(ask|deletion|export)local[0-9]+$ ]]
+[[ "$project" =~ ^(ask|deletion|export|storage)local[0-9]+$ ]]
 if docker inspect "supabase_db_$project" >/dev/null 2>&1; then exit 1; fi
 cleanup() {
   cd "$work"
@@ -27,8 +28,10 @@ cleanup() {
   echo "Disposable Supabase stack removed"
 }
 supabase init >/dev/null
-if [[ "$mode" == export ]]; then
+exclude=realtime,storage-api,imgproxy,inbucket,postgres-meta,studio,logflare,vector,supavisor
+if [[ "$mode" == storage ]]; then
   sed -i "s/^project_id = .*/project_id = \"$project\"/" supabase/config.toml
+  exclude=realtime,imgproxy,inbucket,postgres-meta,studio,logflare,vector,supavisor
 else
 python3 - "$project" "$slug" <<'PY'
 import sys,pathlib,re
@@ -54,7 +57,7 @@ fi
 fi
 trap cleanup EXIT
 echo 'Starting local Auth, API gateway, PostgREST, database and Edge Runtime'
-if ! supabase start --exclude realtime,storage-api,imgproxy,inbucket,postgres-meta,studio,logflare,vector,supavisor >start.log 2>&1; then
+if ! supabase start --exclude "$exclude" >start.log 2>&1; then
   grep -Ei 'error|unhealthy|failed|fatal|timeout|refused|invalid|unknown|unexpected' start.log | tail -10 | sed -E 's/(eyJ[A-Za-z0-9._-]+|sb_secret_[A-Za-z0-9_-]+)/[redacted]/g' | cut -c1-180 || true
   exit 1
 fi
@@ -65,7 +68,9 @@ set +a
 test "$API_URL" = http://127.0.0.1:54321
 test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY"
 cd "$root"
-if [[ "$mode" != ask ]]; then
+if [[ "$mode" == storage ]]; then
+  node tests/subscriptions/release-host/storage-local-auth.mjs
+elif [[ "$mode" != ask ]]; then
   node scripts/assemble-subscription-release-db.mjs "$work/ledger"
   node tests/subscriptions/release-host/"$mode"-local-auth.mjs "$work/ledger/candidate.sql"
 else

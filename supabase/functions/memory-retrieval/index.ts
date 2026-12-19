@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { matchesPrayerTopic } from "./prayerTopic.ts";
 
 // ============================================================
 // SOLAPATH Memory Retrieval Edge Function
@@ -8,6 +9,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // ============================================================
 
 const corsHeaders = {
+  "Cache-Control": "no-store",
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
@@ -36,8 +38,9 @@ async function isMemoryEnabledForUser(
 ): Promise<boolean> {
   try {
     const res = await fetch(
-      `${supabaseUrl}/rest/v1/profiles?select=memory_enabled&id=eq.${encodeURIComponent(userId)}`,
+      `${supabaseUrl}/rest/v1/profiles?select=id,memory_enabled,ai_processing_consent,ai_processing_consent_version&id=eq.${encodeURIComponent(userId)}`,
       {
+        redirect: "error", signal: AbortSignal.timeout(3000),
         headers: {
           Authorization: `Bearer ${callerToken}`,
           apikey: supabaseAnonKey,
@@ -47,7 +50,9 @@ async function isMemoryEnabledForUser(
     );
     if (!res.ok) return false;
     const rows = await res.json();
-    return Array.isArray(rows) && rows.length === 1 && rows[0]?.memory_enabled === true;
+    return Array.isArray(rows) && rows.length === 1 && rows[0]?.id === userId &&
+      rows[0].memory_enabled === true && rows[0].ai_processing_consent === true &&
+      rows[0].ai_processing_consent_version === "2026-11-05-v1";
   } catch {
     return false;
   }
@@ -81,6 +86,7 @@ Deno.serve(async (req: Request) => {
   let verifiedUserId: string;
   try {
     const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      redirect: "error", signal: AbortSignal.timeout(3000),
       headers: { Authorization: `Bearer ${callerToken}`, apikey: supabaseAnonKey },
     });
     if (!userRes.ok) {
@@ -90,7 +96,7 @@ Deno.serve(async (req: Request) => {
       });
     }
     const userData = await userRes.json();
-    if (!userData?.id) {
+    if (typeof userData?.id !== "string" || !userData.id) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -106,7 +112,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const { question } = (await req.json()) as MemoryRequest;
-    if (!question || !question.trim()) {
+    if (typeof question !== "string" || !question.trim()) {
       return new Response(JSON.stringify({ evidence: [] }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -120,7 +126,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const q = question.toLowerCase().trim();
+    const q = question.normalize("NFC").toLowerCase().trim();
     const keywords = extractKeywords(q);
     const recallInfo = classifyRecallIntent(q);
 
@@ -131,14 +137,28 @@ Deno.serve(async (req: Request) => {
       "Content-Type": "application/json",
     };
 
+    // Also scope each request explicitly. Never depend on an implicit
+    // owner filter for a table shared with another app feature.
+    const read: ReadRecords = async (path) => {
+      const url = new URL(supabaseUrl + "/rest/v1/" + path);
+      url.searchParams.set("user_id", "eq." + verifiedUserId);
+      const response = await fetch(url.toString(), {
+        headers, redirect: "error", signal: AbortSignal.timeout(3000),
+      });
+      if (!response.ok) return [];
+      const rows = await response.json();
+      if (!Array.isArray(rows) || rows.length > Number(url.searchParams.get("limit")) ||
+          rows.some(row => row?.user_id !== verifiedUserId || typeof row.id !== "string" || !row.id)) return [];
+      return rows;
+    };
     const queries: Promise<MemoryEvidence[]>[] = [
-      queryBibleNotes(supabaseUrl, headers, q, keywords, recallInfo),
-      queryReadingHistory(supabaseUrl, headers, q, keywords, recallInfo),
-      queryBookmarks(supabaseUrl, headers, q, keywords, recallInfo),
-      queryHighlights(supabaseUrl, headers, q, keywords, recallInfo),
-      queryWalks(supabaseUrl, headers, q, keywords, recallInfo),
-      queryPrayers(supabaseUrl, headers, q, keywords, recallInfo),
-      queryAskConversations(supabaseUrl, headers, q, keywords, recallInfo),
+      queryBibleNotes(read, q, keywords, recallInfo),
+      queryReadingHistory(read, q, keywords, recallInfo),
+      queryBookmarks(read, q, keywords, recallInfo),
+      queryHighlights(read, q, keywords, recallInfo),
+      queryWalks(read, q, keywords, recallInfo),
+      queryPrayers(read, q, keywords, recallInfo),
+      queryAskConversations(read, q, keywords, recallInfo),
     ];
 
     const results = await Promise.allSettled(queries);
@@ -149,7 +169,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const ranked = rankEvidence(evidence, q, keywords, recallInfo);
-    const limited = ranked.slice(0, 8);
+    // A second device can opt out or withdraw consent during these reads.
+    const limited = ranked.length && await isMemoryEnabledForUser(supabaseUrl, supabaseAnonKey, callerToken, verifiedUserId)
+      ? ranked.slice(0, 8) : [];
 
     return new Response(JSON.stringify({ evidence: limited }), {
       status: 200,
@@ -176,11 +198,11 @@ interface RecallIntent {
 }
 
 function classifyRecallIntent(q: string): RecallIntent {
-  const isRecall = /\b(?:did i|do i|have i|what (?:verse|passage|chapter) did i|what did i|what was i|what were we|what have i|do you remember|what did we|what \w+ did we|what was that|last time|previously|what have we|what has god been|what is god (?:trying|doing)|what has god been teaching|what has god been showing|qué he|qué estaba|qué guardé|qué marqué|qué resalté|he orado|recuerdas cuando|de qué hablamos|qué he leído|qué he estudiado)\b/.test(q);
+  const isRecall = /(?:^|[^\p{L}])(?:qué (?:versículo |pasaje )?(?:guardé|marqué|resalté|anoté|leí|escribí)|por qué oré)(?!\p{L})/u.test(q) || /\b(?:did i|do i|have i|what (?:verse|passage|chapter) did i|what did i|what was i|what were we|what have i|do you remember|what did we|what \w+ did we|what was that|last time|previously|what have we|what has god been|what is god (?:trying|doing)|what has god been teaching|what has god been showing|qué he|qué estaba|qué guardé|qué marqué|qué resalté|he orado|recuerdas cuando|de qué hablamos|qué he leído|qué he estudiado)\b/.test(q);
   const isSpiritualInterpretation = /\b(?:what has god been (?:teaching|showing|doing)|what is god (?:trying to (?:tell|show|teach)|doing)|what is the lord (?:teaching|showing|doing))\b/.test(q);
 
   let recallType: RecallIntent["recallType"] = null;
-  if (/\b(?:save|saved|bookmark|guardé|guardado)\b/i.test(q)) recallType = "bookmark";
+  if (/(?:^|[^\p{L}])(?:save|saved|bookmark|guardé|guardado)(?!\p{L})/iu.test(q)) recallType = "bookmark";
   else if (/\b(?:highlight|highlighted|underline|marked|resalté|resaltado)\b/i.test(q)) recallType = "highlight";
   else if (/\b(?:note|noted|wrote|wrote down|jot|nota|anoté|escribí)\b/i.test(q)) recallType = "note";
   else if (/\b(?:pray|prayed|prayer|oré|oraba|he orado|oración)\b/i.test(q)) recallType = "prayer";
@@ -218,13 +240,13 @@ const STOP_WORDS = new Set([
   "save", "saved", "verse", "passage", "chapter", "scripture", "bible",
   "word", "words", "god", "jesus", "christ", "lord", "holy", "spirit",
   "church", "pray", "prayer", "prayed", "study", "studied", "highlight",
-  "qué", "he", "recientemente", "guardé", "marqué", "resalté", "orado", "recuerdas", "hablamos",
+  "qué", "versículo", "pasaje", "guardado", "he", "recientemente", "guardé", "marqué", "resalté", "orado", "recuerdas", "hablamos",
   "highlighted", "bookmark", "note", "remember", "talk", "talked",
 ]);
 
 function extractKeywords(q: string): string[] {
   return q
-    .split(/[\s,.?!;:'"()-]+/)
+    .split(/[\s,.?!¿¡;:'"()-]+/)
     .filter((w) => w.length > 2 && !STOP_WORDS.has(w))
     .map((w) => w.toLowerCase());
 }
@@ -324,23 +346,18 @@ function formatRef(book: string, chapter: number, verseStart?: number, verseEnd?
 // Each query filters by recall type when specified.
 // ============================================================
 
+type ReadRecords = (path: string) => Promise<Record<string, string>[]>;
 async function queryBibleNotes(
-  supabaseUrl: string,
-  headers: Record<string, string>,
+  read: ReadRecords,
   q: string,
   keywords: string[],
   recall: RecallIntent,
 ): Promise<MemoryEvidence[]> {
   if (recall.recallType === "highlight" || recall.recallType === "prayer") return [];
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/bible_notes?select=id,book,chapter,verse_start,verse_end,title,content,created_at&order=created_at.desc&limit=20`,
-    { headers },
-  );
-  if (!res.ok) return [];
-  const rows = await res.json();
+  const rows = await read("bible_notes?select=user_id,id,book,chapter,verse_start,verse_end,title,content,created_at&order=created_at.desc&limit=20");
   const results: MemoryEvidence[] = [];
   for (const note of rows) {
-    const ref = formatRef(note.book, note.chapter, note.verse_start, note.verse_end);
+    const ref = formatRef(note.book, Number(note.chapter), Number(note.verse_start), Number(note.verse_end) || undefined);
     const noteText = `${note.title || ""} ${note.content || ""}`.toLowerCase();
     const refLower = ref.toLowerCase();
     const matches = recall.isRecall
@@ -362,8 +379,7 @@ async function queryBibleNotes(
 }
 
 async function queryReadingHistory(
-  supabaseUrl: string,
-  headers: Record<string, string>,
+  read: ReadRecords,
   q: string,
   keywords: string[],
   recall: RecallIntent,
@@ -371,15 +387,10 @@ async function queryReadingHistory(
   if (recall.recallType && !["reading", "cross_memory", "general", null].includes(recall.recallType)) {
     if (recall.recallType !== "reading" && recall.recallType !== "general") return [];
   }
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/bible_reading_history?select=id,book,chapter,verse,updated_at&order=updated_at.desc&limit=20`,
-    { headers },
-  );
-  if (!res.ok) return [];
-  const rows = await res.json();
+  const rows = await read("bible_reading_history?select=user_id,id,book,chapter,verse,updated_at&order=updated_at.desc&limit=20");
   const results: MemoryEvidence[] = [];
   for (const h of rows) {
-    const ref = formatRef(h.book, h.chapter, h.verse);
+    const ref = formatRef(h.book, Number(h.chapter), Number(h.verse) || undefined);
     const refLower = ref.toLowerCase();
     const matches = recall.isRecall
       ? matchesSemantic(refLower, q, keywords)
@@ -399,24 +410,19 @@ async function queryReadingHistory(
 }
 
 async function queryBookmarks(
-  supabaseUrl: string,
-  headers: Record<string, string>,
+  read: ReadRecords,
   q: string,
   keywords: string[],
   recall: RecallIntent,
 ): Promise<MemoryEvidence[]> {
   if (recall.recallType && recall.recallType !== "bookmark" && recall.recallType !== "cross_memory" && recall.recallType !== "general") return [];
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/bible_bookmarks?select=id,book,chapter,verse_start,verse_end,label,created_at&order=created_at.desc&limit=20`,
-    { headers },
-  );
-  if (!res.ok) return [];
-  const rows = await res.json();
+  const rows = await read("bible_bookmarks?select=user_id,id,book,chapter,verse_start,verse_end,label,created_at&order=created_at.desc&limit=20");
   const results: MemoryEvidence[] = [];
-  // For bookmark-specific recall, return ALL bookmarks — ranking will sort by relevance
-  const returnAll = recall.recallType === "bookmark";
+  // Only an explicit general recall question can request recent bookmarks without a matching topic.
+  const returnAll = recall.recallType === "bookmark" && keywords.length === 0 &&
+    /(?:^|[^\p{L}])(?:what (?:verse |passage |chapter )?did i (?:save|bookmark)|qué (?:versículo |pasaje )?guardé)(?!\p{L})/u.test(q);
   for (const bm of rows) {
-    const ref = formatRef(bm.book, bm.chapter, bm.verse_start, bm.verse_end);
+    const ref = formatRef(bm.book, Number(bm.chapter), Number(bm.verse_start), Number(bm.verse_end) || undefined);
     const labelText = (bm.label || "").toLowerCase();
     const refLower = ref.toLowerCase();
     const matches = returnAll || matchesSemantic(labelText, q, keywords) || matchesSemantic(refLower, q, keywords);
@@ -436,22 +442,16 @@ async function queryBookmarks(
 }
 
 async function queryHighlights(
-  supabaseUrl: string,
-  headers: Record<string, string>,
+  read: ReadRecords,
   q: string,
   keywords: string[],
   recall: RecallIntent,
 ): Promise<MemoryEvidence[]> {
   if (recall.recallType && recall.recallType !== "highlight" && recall.recallType !== "cross_memory" && recall.recallType !== "general") return [];
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/bible_highlights?select=id,book,chapter,verse_start,verse_end,selected_text,color_key,created_at&order=created_at.desc&limit=20`,
-    { headers },
-  );
-  if (!res.ok) return [];
-  const rows = await res.json();
+  const rows = await read("bible_highlights?select=user_id,id,book,chapter,verse_start,verse_end,selected_text,created_at&order=created_at.desc&limit=20");
   const results: MemoryEvidence[] = [];
   for (const hl of rows) {
-    const ref = formatRef(hl.book, hl.chapter, hl.verse_start, hl.verse_end);
+    const ref = formatRef(hl.book, Number(hl.chapter), Number(hl.verse_start), Number(hl.verse_end) || undefined);
     const hlText = (hl.selected_text || "").toLowerCase();
     const refLower = ref.toLowerCase();
     const matches = recall.isRecall
@@ -463,7 +463,7 @@ async function queryHighlights(
         source_id: hl.id,
         created_at: hl.created_at,
         scripture_reference: ref,
-        factual_summary: `Highlighted ${ref}: ${(hl.selected_text || "").slice(0, 120)}`,
+        factual_summary: `Highlighted ${ref}`,
         relevance_reason: `Highlighted text matches question`,
       });
     }
@@ -472,19 +472,13 @@ async function queryHighlights(
 }
 
 async function queryWalks(
-  supabaseUrl: string,
-  headers: Record<string, string>,
+  read: ReadRecords,
   q: string,
   keywords: string[],
   recall: RecallIntent,
 ): Promise<MemoryEvidence[]> {
   if (recall.recallType && recall.recallType !== "walk" && recall.recallType !== "cross_memory" && recall.recallType !== "general") return [];
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/walks?select=id,passage_reference,reading_objective,status,created_at&order=created_at.desc&limit=15`,
-    { headers },
-  );
-  if (!res.ok) return [];
-  const rows = await res.json();
+  const rows = await read("walks?select=user_id,id,passage_reference,reading_objective,status,created_at&order=created_at.desc&limit=15");
   const results: MemoryEvidence[] = [];
   for (const w of rows) {
     const refText = `${w.passage_reference || ""} ${w.reading_objective || ""}`.toLowerCase();
@@ -507,25 +501,17 @@ async function queryWalks(
 }
 
 async function queryPrayers(
-  supabaseUrl: string,
-  headers: Record<string, string>,
+  read: ReadRecords,
   q: string,
   keywords: string[],
   recall: RecallIntent,
 ): Promise<MemoryEvidence[]> {
   if (recall.recallType && recall.recallType !== "prayer" && recall.recallType !== "cross_memory" && recall.recallType !== "general") return [];
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/prayers?select=id,title,description,related_scripture,status,created_at&order=created_at.desc&limit=20`,
-    { headers },
-  );
-  if (!res.ok) return [];
-  const rows = await res.json();
+  const rows = await read("prayers?select=user_id,id,title,description,related_scripture,status,created_at&order=created_at.desc&limit=20");
   const results: MemoryEvidence[] = [];
   for (const p of rows) {
     const prayerText = `${p.title || ""} ${p.description || ""} ${p.related_scripture || ""}`.toLowerCase();
-    const matches = recall.isRecall
-      ? matchesSemantic(prayerText, q, keywords)
-      : matchesSemantic(prayerText, q, keywords) || q.includes("pray");
+    const matches = matchesPrayerTopic(q, prayerText);
     if (matches) {
       results.push({
         source_type: "prayer",
@@ -542,19 +528,13 @@ async function queryPrayers(
 }
 
 async function queryAskConversations(
-  supabaseUrl: string,
-  headers: Record<string, string>,
+  read: ReadRecords,
   q: string,
   keywords: string[],
   recall: RecallIntent,
 ): Promise<MemoryEvidence[]> {
   if (recall.recallType && recall.recallType !== "conversation" && recall.recallType !== "cross_memory" && recall.recallType !== "general") return [];
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/ask_conversations?select=id,title,intent,created_at&order=created_at.desc&limit=15`,
-    { headers },
-  );
-  if (!res.ok) return [];
-  const rows = await res.json();
+  const rows = await read("ask_conversations?select=user_id,id,title,intent,created_at&order=created_at.desc&limit=15");
   const results: MemoryEvidence[] = [];
   for (const c of rows) {
     const convText = `${c.title || ""} ${c.intent || ""}`.toLowerCase();

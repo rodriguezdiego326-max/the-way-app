@@ -182,7 +182,7 @@ for(const phase of ['wrong-profile','before-memory','during-memory','during-answ
      async limit(){
       assert.equal(table,'memories');assert.deepEqual(filters,[['user_id',uid],['active',true]]);
       if(phase==='before-memory')owner=other;
-      return {data:[{category:'prayer',content:'private prayer'}]};
+      return {data:[{category:'prayer',content:'private prayer for patience'}]};
      }};
    }};
   const app=actorClient(client,async(url,init)=>{
@@ -194,11 +194,11 @@ for(const phase of ['wrong-profile','before-memory','during-memory','during-answ
     return Response.json({evidence:[]});
    }
    assert.equal(init.headers.Authorization,'Bearer '+token);
-   assert.equal(JSON.parse(init.body).relevant_memories[0].content,'private prayer');
+   assert.equal(JSON.parse(init.body).relevant_memories[0].content,'private prayer for patience');
    if(phase==='during-answer')owner=other;
    return Response.json({validation_passed:true,answer_summary:'Synthetic answer'});
   });
-  const sent=app.fetchIntelligenceResponse('prayer',{id:uid},'simple',[],undefined,'Spanish');
+  const sent=app.fetchIntelligenceResponse('prayer for patience',{id:uid},'simple',[],undefined,'Spanish');
   if(phase==='refresh')assert.equal((await sent).answer_summary,'Synthetic answer');
   else await assert.rejects(sent,/sesión cambió/);
   assert.deepEqual(routes,['refresh','during-answer'].includes(phase)?['memory-retrieval','the-way-intelligence']:
@@ -225,7 +225,7 @@ for(const memory_enabled of [true,false,null,'true']){
   const history=[{role:'user',body:'never-send'},{role:'assistant',body:'never-send'.repeat(201)},
    {role:'user',body:'most recent',extra:'never-send'}];
   const prior={topic:'never-send',scripture_references:[{canonical_book:'John',chapter:1,verse_start:5,verse_end:5,role:'primary',detail:'never-send'}]};
-  const answer=await app.fetchIntelligenceResponse('Which verse did you mention?',{id:uid},'simple',history,undefined,'English',[],prior);
+  const answer=await app.fetchIntelligenceResponse('Which verse did you mention?',{id:uid},'simple',history,undefined,'English',prior);
   assert.equal(answer.answer_summary,'Synthetic answer');
  });
 }

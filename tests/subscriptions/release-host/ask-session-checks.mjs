@@ -41,7 +41,8 @@ export function checkAskSessions({test,db,id,rpc}){
   execFileSync(process.execPath,[createRequire(import.meta.url).resolve('typescript/bin/tsc'),
    '--noEmit','--target','es2022','--module','esnext','--moduleResolution','bundler',
    '--allowImportingTsExtensions','--strict','--skipLibCheck','--lib','es2022,dom',
-   'tests/subscriptions/release-host/ask-runtime.d.ts','supabase/functions/the-way-intelligence/index.ts'
+   'tests/subscriptions/release-host/ask-runtime.d.ts','supabase/functions/the-way-intelligence/index.ts',
+   'supabase/functions/memory-retrieval/index.ts'
   ],{stdio:'inherit'});
  });
  const user=id(801),sid=id(802),other=id(803),otherSid=id(804),church=id(805);

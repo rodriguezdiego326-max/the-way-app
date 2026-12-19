@@ -1,9 +1,9 @@
+import { matchesPrayerTopic } from '../../supabase/functions/memory-retrieval/prayerTopic';
 import { recentTurns, versePointer } from '../../supabase/functions/the-way-intelligence/askContext';
 import { supabase } from './supabase';
 import type {
   IntelligenceRequest,
   StructuredTheologicalResponse,
-  StudyMemoryEvidence,
   MemoryEvidence,
 } from './intelligenceTypes';
 
@@ -22,7 +22,6 @@ export async function fetchIntelligenceResponse(
   conversationHistory: Array<{ role: 'user' | 'assistant'; body: string }>,
   sessionId?: string,
   responseLanguage?: string,
-  studyMemoryEvidence?: StudyMemoryEvidence[],
   lastAssistantContext?: IntelligenceRequest['last_assistant_context'],
 ): Promise<StructuredTheologicalResponse> {
   const es = responseLanguage === 'Spanish' || responseLanguage === 'es';
@@ -58,7 +57,6 @@ export async function fetchIntelligenceResponse(
         }
       : undefined,
     relevant_memories: relevantMemories,
-    study_memory_evidence: memoryOn ? studyMemoryEvidence : undefined,
     memory_evidence: memoryEvidence.length > 0 ? memoryEvidence : undefined,
     conversation_history: recentTurns(conversationHistory, memoryOn),
     last_assistant_context: versePointer(lastAssistantContext),
@@ -168,6 +166,11 @@ async function retrieveRelevantMemories(
     const content = m.content.toLowerCase();
     const category = m.category.toLowerCase();
 
+    // A generic request for prayer does not identify a saved prayer.
+    if (category.includes('prayer') || category.includes('oración')) {
+      if (matchesPrayerTopic(q, content)) filtered.push({ category: m.category, content: m.content });
+      continue;
+    }
     // Category-based relevance
     if (
       (q.includes('wife') || q.includes('marriage') || q.includes('husband')) &&
@@ -179,13 +182,6 @@ async function retrieveRelevantMemories(
     if (
       (q.includes('work') || q.includes('job') || q.includes('business')) &&
       (category.includes('work') || content.includes('work') || content.includes('job'))
-    ) {
-      filtered.push({ category: m.category, content: m.content });
-      continue;
-    }
-    if (
-      (q.includes('pray') || q.includes('prayer')) &&
-      (category.includes('prayer') || content.includes('pray'))
     ) {
       filtered.push({ category: m.category, content: m.content });
       continue;
@@ -261,46 +257,6 @@ export async function saveMemoryProposal(
 // "Remember when..." language. Only returns real evidence.
 // ============================================================
 
-export async function retrieveStudyMemoryEvidence(
-  question: string,
-  profile: Profile | null,
-): Promise<StudyMemoryEvidence[]> {
-  if (!profile || !(await isMemoryEnabled(profile.id))) return [];
-
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData?.session?.access_token || sessionData.session.user?.id !== profile.id) return [];
-
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-    const res = await fetch(`${supabaseUrl}/functions/v1/memory-retrieval`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${sessionData.session.access_token}`,
-        'apikey': supabaseAnonKey,
-      },
-      body: JSON.stringify({ question }),
-    });
-
-    if (!res.ok) return [];
-
-    const data = await res.json() as { evidence?: MemoryEvidence[] };
-    if (!data.evidence || (await supabase.auth.getSession()).data.session?.user?.id !== profile.id) return [];
-
-    return data.evidence.map((e) => ({
-      source_type: e.source_type as StudyMemoryEvidence['source_type'],
-      id: e.source_id,
-      reference: e.scripture_reference || null,
-      summary: e.factual_summary,
-      created_at: e.created_at,
-    }));
-  } catch {
-    return [];
-  }
-}
-
 async function retrieveMemoryEvidence(
   question: string,
   ownerId: string,
@@ -314,6 +270,8 @@ async function retrieveMemoryEvidence(
 
     const res = await fetch(`${supabaseUrl}/functions/v1/memory-retrieval`, {
       method: 'POST',
+      redirect: 'error',
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${sessionData.session.access_token}`,
@@ -325,7 +283,11 @@ async function retrieveMemoryEvidence(
     if (!res.ok) return [];
     const data = await res.json() as { evidence?: MemoryEvidence[] };
     if ((await supabase.auth.getSession()).data.session?.user?.id !== ownerId) return [];
-    return data.evidence || [];
+    if (!Array.isArray(data.evidence) || data.evidence.length > 8 || data.evidence.some(e =>
+      !e || typeof e.source_id !== 'string' || !e.source_id || typeof e.source_type !== 'string' ||
+      typeof e.factual_summary !== 'string' || typeof e.created_at !== 'string' ||
+      !Number.isFinite(Date.parse(e.created_at)))) return [];
+    return data.evidence;
   } catch {
     return [];
   }

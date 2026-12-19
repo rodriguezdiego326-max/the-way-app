@@ -7,11 +7,11 @@ import AuthorityLabel, { type AuthorityLevel } from '@/components/AuthorityLabel
 import SourceViewer from '@/components/SourceViewer';
 import BiblicalBasis from '@/components/BiblicalBasis';
 import MemoryProposalCard from '@/components/MemoryProposalCard';
-import { fetchIntelligenceResponse, isMemoryEnabled, retrieveStudyMemoryEvidence } from '@/lib/intelligenceService';
+import { fetchIntelligenceResponse, isMemoryEnabled } from '@/lib/intelligenceService';
 import { useAiConsentGate } from '@/hooks/useAiConsentGate';
 import { isAskHandoffContext, buildHandoffPrompt, isChildAskedHandoff, buildChildAskedPrompt, isSermonAskHandoff, buildSermonAskPrompt, type AskHandoffContext, type ChildAskedHandoff, type SermonAskHandoff } from '@/lib/askHandoff';
 import type { AskIntent, Profile } from '@/lib/types';
-import type { StructuredTheologicalResponse, VerificationState, StudyMemoryEvidence, PersonalContextItem, PersonalClaim } from '@/lib/intelligenceTypes';
+import type { StructuredTheologicalResponse, VerificationState, PersonalContextItem, PersonalClaim } from '@/lib/intelligenceTypes';
 import ScriptureBlock from '@/components/ScriptureBlock';
 import { parsePassageReference } from '@/lib/passageParser';
 import { getBookDisplayName, type BibleTranslation } from '@/lib/bibleTypes';
@@ -545,13 +545,6 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
     });
 
     try {
-      let memoryEvidence: StudyMemoryEvidence[] = [];
-      try {
-        memoryEvidence = await retrieveStudyMemoryEvidence(promptText, profile);
-      } catch (memErr) {
-        console.warn('[AskScreen] study memory retrieval failed, continuing without:', memErr);
-      }
-
       const aiResponse = await fetchIntelligenceResponse(
         promptText,
         profile,
@@ -559,7 +552,6 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
         [],
         undefined,
         askLang === 'es' ? 'Spanish' : 'English',
-        memoryEvidence,
         undefined,
       );
 
@@ -633,13 +625,6 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
           : { role: 'assistant' as const, body: item.response.answer_summary }
       );
 
-      let memoryEvidence: StudyMemoryEvidence[] = [];
-      try {
-        memoryEvidence = await retrieveStudyMemoryEvidence(text, profile);
-      } catch (memErr) {
-        console.warn('[AskScreen] study memory retrieval failed, continuing without:', memErr);
-      }
-
       // Build last assistant context for follow-up reference resolution
       const lastAssistantItem = [...thread].reverse().find(item => item.kind === 'assistant');
       const lastAssistantCtx = lastAssistantItem && lastAssistantItem.kind === 'assistant' && lastAssistantItem.response.last_assistant_context
@@ -664,7 +649,6 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
         conversationHistory,
         undefined,
         askLang === 'es' ? 'Spanish' : 'English',
-        memoryEvidence,
         lastAssistantCtx,
       );
 

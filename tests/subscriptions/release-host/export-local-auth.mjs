@@ -1,3 +1,4 @@
+import {exerciseRetrieval} from './memory-local-auth.mjs';
 import {localPurpose,memoryControls} from './memory-controls-fixture.mjs';
 // Disposable CLI stack only. No hosted client, upload, file delivery or external e-mail.
 import {extendedFixture} from './export-extended-fixture.mjs';
@@ -202,6 +203,7 @@ await assert.rejects(erase('B','B'),/delete_failed/);
 assert.deepEqual(LABELS.map(memoryCount),[0,1,1]);
 console.log('PASS rollback restores read-only access without deleting either remaining record');
 console.log('PASS real Auth rejects wrong owner, read-only and silent zero-row deletion, verifies removal and preserves two accounts and prayers');
+await exerciseRetrieval({sql,origin,actorIds,sessions,fixture});
 for(const session of Object.values(sessions))ok(await session.auth.signOut({scope:'local'}),'sign out');
 assert.equal(sql('select count(*) from auth.sessions'),'0');
 console.log('PASS removal during export discards the file, retires the seat, preserves personal and owner rows and ends sessions');
