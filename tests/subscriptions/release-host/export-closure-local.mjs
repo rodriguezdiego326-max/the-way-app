@@ -173,6 +173,7 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
   assert.equal(ok(await withdraw('B'),'repeated withdrawal'),false);
   console.log('PASS recorded approval, expired access, private review fields and subject-only withdrawal through signed-in RPC');
  }
+ const verifyShared=customer?await (await import('./customer-closure/survivor-export.mjs')).seedSharedExport({sql,extended,A,B,C}):null;
  const previous=await extended('B');
  const owner=await extended('A');
  if(customer){
@@ -245,6 +246,7 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
   create trigger test_stop before insert on public.account_deletion_audit for each row execute function private.fail_combined_audit();`);
  await invoke('A',500,'data');
  assert.equal(counts(),'1005|1|1|1|1|0');
+ if(verifyShared)await verifyShared(false);
  assert.deepEqual((await extended('A')).memories,owner.memories);
  assert.deepEqual((await extended('C')).billing_family_seats,householdBefore.billing_family_seats);
  sql('drop trigger test_stop on public.account_deletion_audit;');
@@ -298,6 +300,7 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  await invoke('A',401);
  await assert.rejects(extended('A'));
  await assert.rejects(readSimple('A'));
+ if(verifyShared)await verifyShared(true);
  const next=await extended('C'),peer=await extended('B');
  if(customer){
   for(const key of reviewFields){
