@@ -502,6 +502,24 @@ console.log('PASS Family lapse removes paid access for both accounts and preserv
 // two adult sessions and both languages. No tester or live StoreKit data.
 const extra=await signIn(member);
 await checkBalance(extra,member,'free',7,4);
+// The paid period and accepted seat are still current. Each adult review
+// is an independent requirement. Use only the two synthetic memberships.
+for(const membership of [m1,m2]){
+ const previous=sql(`select verified_at::text||'|'||expires_at::text from billing_candidate.family_adult_eligibility where membership_id='${membership}'`);
+ assert.match(previous,/^[0-9. :+-]+\|[0-9. :+-]+$/);
+ const [start,end]=previous.split('|');
+ sql(`update billing_candidate.family_adult_eligibility set verified_at=now()-interval '2 days',expires_at=now()-interval '1 day' where membership_id='${membership}'`);
+ await checkBalance(o,owner,'family',11,11);
+ for(const login of [b,extra])await checkBalance(login,member,'free',2,0);
+ await ask(extra,403,'estudio profundo',true,'Spanish');
+ assert.equal(used(member.id),3);
+ await privateChat();
+ sql(`update billing_candidate.family_adult_eligibility set verified_at='${start}',expires_at='${end}' where membership_id='${membership}'`);
+ for(const login of [b,extra])await checkBalance(login,member,'free',7,4);
+ assert.equal((await own()).seats[0].invitation_id,seat);
+ assert.equal((await own()).seats[0].state,'accepted');
+}
+console.log('PASS expiry of either adult review suspended paid sharing on both logins, preserving purchaser access, chat, seat and usage');
 const familySku='com.rfgforge.solapath.family.monthly';
 const reversalTime=sql("select (statement_timestamp() at time zone 'UTC')::text||'+00'");
 assert.match(reversalTime,/^[0-9. :+-]+$/);

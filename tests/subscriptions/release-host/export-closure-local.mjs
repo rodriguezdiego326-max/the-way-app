@@ -149,18 +149,22 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  // Change household ownership after the adult's request reads shared
  // prayers. A stale download must fail even though the adult still belongs.
  const closeDuring=async(reader,owner,download)=>{
-  let completed=0;
+  let completed=0, failure;
   duringDownload.set(reader,async()=>{
+   try{
    if(customer&&owner==='A'){
     const outcomes=await Promise.all([invoke('A','race'),invoke('A','race',undefined,second)]);
+    console.log('Concurrent closure HTTP',outcomes.join('/'),'audit count',sql('select count(*) from public.account_deletion_audit'));
     assert.ok(outcomes.includes(200)&&outcomes.every(x=>[200,401,409].includes(x)), 'concurrent closure HTTP '+outcomes.join('/'));
     assert.equal(sql('select count(*) from public.account_deletion_audit'),'1');
     console.log('PASS overlapping closure requests from two logins, single audit',outcomes.join('/'));
    }else await invoke(owner,200);
    if(drill)await drill.closed(owner);
    completed++;
+   }catch(e){failure=e; throw e;}
   });
   await assert.rejects(download,/data_export_unavailable/);
+  if(failure)throw failure;
   assert.equal(completed,1);
   assert.equal(duringDownload.size,0);
  };
