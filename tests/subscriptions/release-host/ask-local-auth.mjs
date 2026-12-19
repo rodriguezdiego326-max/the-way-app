@@ -677,7 +677,10 @@ for(const table of ['ai_usage_log','audit_trail']){
  assert.ok(error,'direct signed-in access to logs');
 }
 assert.equal(sql('select count(*) from public.ai_usage_log where user_id is not null or session_id is not null'),'0');
-await exerciseCheckout({sql,createAccount,signIn});
+await exerciseCheckout({sql,createAccount,signIn,ask,used,checkBalance});
+for(const table of ['ai_usage_log','audit_trail']){
+ assert.equal(Number(sql('select count(*) from public.'+table)),accepted);
+}
 sql('update billing_candidate.purchase_binding_config set enabled=false');
 await ask(o,503,'verify your access');
 await privateChat();

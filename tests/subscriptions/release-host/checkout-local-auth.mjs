@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {build} from 'esbuild';
 
-export async function exerciseCheckout({sql,createAccount,signIn}){
+export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkBalance}){
  assert.equal(process.env.API_URL,'http://127.0.0.1:54321');
  assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
  const buyer=await createAccount(),other=await createAccount();
@@ -62,11 +62,14 @@ export async function exerciseCheckout({sql,createAccount,signIn}){
   return runInNewContext(source+'\ncheckoutApp',{currentClient,nativeBridge,storage,crypto,TextEncoder,setTimeout,clearTimeout});
  };
  let app=open(login);
+ let spent=0;
  const verify=async(plan,limit)=>{
   const status=await app.loadCustomerBillingStatus();
   assert.equal(status.plan,plan);
   assert.equal(status.checkoutEnabled,!paused);
-  assert.equal(status.askAllowance?.remaining,limit);
+  assert.equal(status.askAllowance?.remaining,Math.max(0,limit-spent));
+  assert.equal(used(buyer.id),spent);
+  assert.equal(used(other.id),0);
   assert.equal(status.review,undefined);
  };
  async function buy(sku,status,tx){
@@ -88,6 +91,9 @@ export async function exerciseCheckout({sql,createAccount,signIn}){
  };
  const plus='plus.monthly';
  await verify('free',2);
+ await ask(login,200,'',false,'Spanish');
+ spent++;
+ await verify('free',2);
  assert.equal(await buy(plus,'cancelled'),'cancelled');
  assert.equal(reminders.size,0);
  await assert.rejects(buy(plus,'interrupted'),/checkout_interrupted/);
@@ -107,7 +113,8 @@ export async function exerciseCheckout({sql,createAccount,signIn}){
  assert.equal(finished.length,0);
  assert.equal(pending.length,1);
  paused=true;
- app=open(await signIn(buyer));
+ const recovered=await signIn(buyer);
+ app=open(recovered);
  await restore(app,false,1);
  await verify('personal_plus',7);
  assert.equal(reminders.size,0);
@@ -123,6 +130,23 @@ export async function exerciseCheckout({sql,createAccount,signIn}){
   seed(tx,sku);
   assert.equal(await buy(sku,'purchased',tx),'verified');
   await verify(plan,limit);
+  // Spend across two actual logins. Continue across an interval change
+  // and consume more than the lower tier allows before a downgrade.
+  const spend=tx==='8102'?2:tx==='8103'?3:tx==='8104'?2:0;
+  for(let i=0;i<spend;i++){
+   await ask(i%2?login:recovered,200,'',true,i%2?'Spanish':'English');
+   spent++;
+  }
+  await verify(plan,limit);
+  await checkBalance(login,buyer,plan,limit,Math.max(0,limit-spent));
+  if(tx==='8105'){
+   assert.equal(spent,8);
+   await ask(login,429,'daily limit',true);
+   await ask(recovered,429,'límite diario',true,'Spanish');
+   await verify(plan,limit);
+   await checkBalance(stranger,other,'free',2,2);
+   console.log('PASS checkout across four products retained eight Ask uses, clamped the downgrade to zero, preserved the peer and denied both logins');
+  }
   assert.equal(finished.at(-1),tx);
   assert.equal(ownerRows(),1);
   assert.equal(sql("select product_id from billing_candidate.observations where original_transaction_id='8100' order by observed_at desc limit 1"),prefix+sku);
@@ -136,6 +160,7 @@ export async function exerciseCheckout({sql,createAccount,signIn}){
  assert.equal(finished.length,count);
  assert.equal((await second.loadCustomerBillingStatus()).plan,'free');
  await restore(app,true,1);
+ await verify('personal_plus',7);
  assert.equal(finished.length,count+1);
  assert.equal(ownerRows(),1);
  assert.equal(sql("select count(*) from billing_candidate.transaction_owners where original_transaction_id='8100'"),'5');

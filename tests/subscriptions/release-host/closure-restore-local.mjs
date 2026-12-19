@@ -3,7 +3,7 @@
 // This tests the recovery operator, not a persistent retention policy.
 import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
-import {mkdtempSync,appendFileSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,appendFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -70,8 +70,14 @@ export async function capture({sql,actorIds,sessions,admin,ok,origin}){
  };
  async function restore(){
   assert.deepEqual(live(),[C]);
-  const markers=readFileSync(journal,'utf8').trim().split('\n').map(s=>JSON.parse(s));
-  assert.deepEqual(markers,[A,B].map(id=>({owner:digest(id),event:'confirmed'})));
+  const original=readFileSync(journal,'utf8');
+  // Reconcile against this disposable run's independent expected closures.
+  // Never reuse an in-memory plan across interrupted attempts.
+  const confirmed=()=>{
+   const markers=readFileSync(journal,'utf8').trim().split('\n').map(s=>JSON.parse(s));
+   assert.deepEqual(markers,[A,B].map(id=>({owner:digest(id),event:'confirmed'})));
+   return new Set(markers.map(e=>e.owner));
+  };
   const plan=(snapshot,deleted,liveIds)=>{
    assert.ok(deleted instanceof Set&&liveIds instanceof Set,'missing recovery inputs');
    const selected=[];
@@ -84,7 +90,7 @@ export async function capture({sql,actorIds,sessions,admin,ok,origin}){
    }
    return selected;
   };
-  const deleted=new Set(markers.map(e=>e.owner));
+  const deleted=confirmed();
   assert.throws(()=>plan(backup,null,new Set(ids)),/missing recovery/);
   assert.throws(()=>plan(backup,new Set([digest(A)]),new Set(live())),/unreconciled/);
   assert.throws(()=>plan([{...backup[2],file:backup[0].file}],deleted,new Set(ids)),/owner mismatch/);
@@ -95,7 +101,7 @@ export async function capture({sql,actorIds,sessions,admin,ok,origin}){
   // application schema, or the entitlement ledger during restoration.
   sql('create schema drill_restore; revoke all on schema drill_restore from public,anon,authenticated,service_role; create table drill_restore.records(owner uuid primary key,data jsonb not null)');
   const replay=async interrupt=>{
-   for(const record of plan(backup,deleted,new Set(live()))){
+   for(const record of plan(backup,confirmed(),new Set(live()))){
     const {id,file,data,bytesHash}=record;
     assert.ok(rows(id)===data,'active record drift');
     const bytes=await get(input,file);
@@ -110,6 +116,16 @@ export async function capture({sql,actorIds,sessions,admin,ok,origin}){
   };
   await assert.rejects(replay(true),/restore interrupted/);
   assert.equal(count(target),0);
+  const incomplete=original.split('\n')[0]+'\n';
+  for(const corrupted of [null,incomplete,original+incomplete,original+'{',original.replace('confirmed','pending')]){
+   if(corrupted===null)rmSync(journal);
+   else writeFileSync(journal,corrupted,{mode:0o600,flush:true});
+   await assert.rejects(replay(false),e=>['ENOENT','ERR_ASSERTION'].includes(e.code)||e instanceof SyntaxError);
+   assert.equal(count(target),0);
+   assert.equal(sql('select owner from drill_restore.records'),C);
+  }
+  writeFileSync(journal,original,{mode:0o600,flush:true});
+  console.log('PASS missing, truncated, duplicate, malformed and unconfirmed deletion history blocked resumed file recovery');
   await replay(false);await replay(false);
   assert.equal(count(target),1);
   assert.ok(sql('select owner from drill_restore.records')===C);
