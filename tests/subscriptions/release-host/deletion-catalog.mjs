@@ -58,4 +58,10 @@ from inventory group by direct order by direct desc;
 rollback;
 `;
 
+// Customer-only variant. After the paired cutover, even the service must
+// call the session-aware route. Keep the original grant check for Staging.
+const oldGrant="or not has_function_privilege('service_role',routine,'EXECUTE')";
+assert.equal(query.split(oldGrant).length,2);
+export const sessionCatalog=query.replace(oldGrant,"or has_function_privilege('service_role',routine,'EXECUTE')");
+
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)process.stdout.write(query);

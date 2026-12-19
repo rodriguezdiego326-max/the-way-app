@@ -1,4 +1,4 @@
-import {query as deletionCatalog} from './deletion-catalog.mjs';
+import {query as legacyCatalog,sessionCatalog} from './deletion-catalog.mjs';
 // Real Auth and HTTP, disposable local accounts only. No live service settings.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -36,6 +36,8 @@ assert.equal(sql('select public.billing_release_enabled()'),'f');
 // Check the same catalog query as Staging, before creating any login.
 // Vary only the expected result inputs. Neither probe changes a permission.
 const catalogRows=query=>sql(query).split('\n').map(row=>row.split('|').slice(1));
+const deletionCatalog=customer?sessionCatalog:legacyCatalog;
+if(customer)assert.ok(catalogRows(legacyCatalog).every(row=>row.at(-1)==='review_permissions'));
 const baseline=catalogRows(deletionCatalog);
 for(const [index,[direct,total,ready,absent,review,rpc]] of baseline.entries()){
  assert.equal(direct,index===0?'t':'f');
@@ -139,6 +141,14 @@ else {
  const session=actor=>JSON.parse(Buffer.from(actor.token.split('.')[1],'base64url')).session_id;
  for(const actor of [peer,account,other])assert.match(session(actor),/^[a-f0-9-]{36}$/);
  const guard='public.delete_account_for_session_v1(uuid,uuid,text)';
+ assert.equal(sql(`select prosecdef from pg_proc where oid='${guard}'::regprocedure`),'f');
+ assert.equal(sql("select has_schema_privilege('authenticated','account_closure','usage'),has_schema_privilege('anon','account_closure','usage')"),'f|f');
+ const transient=await login(account.credentials);
+ const {signoutFirst}=await import('./customer-closure/session-race.mjs');
+ await signoutFirst({sql,admin,account:account.id,session:session(transient)});
+ assert.equal(state(account.id),intact);
+ assert.equal(audits(),0);
+ verifyPrivate(false);
  for(const role of ['anon','authenticated','service_role']){
   assert.equal(sql(`select has_function_privilege('${role}','${guard}','EXECUTE'),
     has_function_privilege('${role}','public.delete_account_data(uuid,text)','EXECUTE')`),role==='service_role'?'t|f':'f|f');

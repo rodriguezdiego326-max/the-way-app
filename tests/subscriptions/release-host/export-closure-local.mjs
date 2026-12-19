@@ -7,7 +7,7 @@ import {sqlStatements} from '../../../scripts/assemble-subscription-staging-boot
 import {rateDDL} from './staging-ask-rate.mjs';
 import {prepareLogs} from './ask-log-fixture.mjs';
 import {query as linkQuery} from './deletion-links.mjs';
-import {query} from './deletion-catalog.mjs';
+import {query as legacyCatalog,sessionCatalog} from './deletion-catalog.mjs';
 import {reviewedFamilyTrigger} from './current-family-fixtures.mjs';
 
 const missing=['account_deletion_audit','accountability_relationships','ai_usage_log','church_admin_claims',
@@ -51,7 +51,8 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  for(const id of [A,B,C,family])assert.match(id,/^[a-f0-9-]{36}$/);
  assert.equal(sql(`select (select count(*) from auth.users),(select count(*) from auth.users where email like '%@example.invalid'),
   (select count(*) from public.profiles),public.billing_release_enabled(),${reviewedFamilyTrigger}`),'3|3|3|f|t');
- const inventory=()=>sql(query).split('\n').map(row=>row.split('|').slice(1));
+ const customer=process.env.SOLAPATH_CUSTOMER_CLOSURE==='1';
+ const inventory=()=>sql(customer?sessionCatalog:legacyCatalog).split('\n').map(row=>row.split('|').slice(1));
  sql('begin;'+rateDDL+'commit;');
  const fields=statement=>sql(statement).split('\n').map(line=>line.split('|').slice(0,3).join('|'));
  const before=['field|matched|52','field|table_absent|20','link|matched|16'];
@@ -59,8 +60,7 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  const initial=inventory();
  assert.deepEqual(initial,[['t','59','44','{'+missing.join(',')+'}','','absent'],['f','3','1','{'+related.join(',')+'}','','absent']]);
  console.log('PASS populated export fixture reproduces 15 direct and 2 related missing tables and absent deletion routine');
- const customer=process.env.SOLAPATH_CUSTOMER_CLOSURE==='1';
-const sessionGuard=customer?readFileSync(new URL('./customer-closure/session.sql',import.meta.url),'utf8'):'';
+ const sessionGuard=customer?readFileSync(new URL('./customer-closure/session.sql',import.meta.url),'utf8'):'';
  const ddl=assemble()+'\n'+sessionGuard;
  const prefix="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='3s';";
  sql(prefix+ddl+'\nrollback;');
