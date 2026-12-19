@@ -20,6 +20,7 @@ assert.equal(declaration.length,2);
 const parts=declaration[1].split('$function$');
 assert.equal(parts.length,3);
 const body=parts[1];
+export {body as deletionBody,direct as deletionTables};
 const hash=createHash('sha256').update(body).digest('hex');
 const refs=[...new Set([...body.matchAll(/public\.(\w+)/g)].map(m=>m[1]))].sort();
 assert.equal(refs.length,59);

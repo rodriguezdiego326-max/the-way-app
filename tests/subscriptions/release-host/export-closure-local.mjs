@@ -6,6 +6,7 @@ import {buildDeletionExtension} from '../../../scripts/assemble-deletion-extensi
 import {sqlStatements} from '../../../scripts/assemble-subscription-staging-bootstrap.mjs';
 import {rateDDL} from './staging-ask-rate.mjs';
 import {prepareLogs} from './ask-log-fixture.mjs';
+import {query as linkQuery} from './deletion-links.mjs';
 import {query} from './deletion-catalog.mjs';
 import {reviewedFamilyTrigger} from './current-family-fixtures.mjs';
 
@@ -52,6 +53,9 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
   (select count(*) from public.profiles),public.billing_release_enabled(),${reviewedFamilyTrigger}`),'3|3|3|f|t');
  const inventory=()=>sql(query).split('\n').map(row=>row.split('|').slice(1));
  sql('begin;'+rateDDL+'commit;');
+ const fields=statement=>sql(statement).split('\n').map(line=>line.split('|').slice(0,3).join('|'));
+ const before=['field|matched|52','field|table_absent|20','link|matched|16'];
+ assert.deepEqual(fields(linkQuery),before);
  const initial=inventory();
  assert.deepEqual(initial,[['t','59','44','{'+missing.join(',')+'}','','absent'],['f','3','1','{'+related.join(',')+'}','','absent']]);
  console.log('PASS populated export fixture reproduces 15 direct and 2 related missing tables and absent deletion routine');
@@ -59,11 +63,21 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  const prefix="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='3s';";
  sql(prefix+ddl+'\nrollback;');
  assert.deepEqual(inventory(),initial);
+ assert.deepEqual(fields(linkQuery),before);
  assert.equal(sql("select to_regclass('public.audit_trail') is null"),'t');
  assert.deepEqual((await extended('C')).billing_family_seats,householdBefore.billing_family_seats);
  console.log('PASS rollback restores initial catalog and preserves accepted shared access');
  sql(prefix+ddl+"\nnotify pgrst,'reload schema';commit;");
  assert.deepEqual(inventory(),[['t','59','59','','','definition_match_only'],['f','3','3','','','definition_match_only']]);
+ assert.deepEqual(fields(linkQuery),['field|matched|72','link|matched|16']);
+ // Alter expectations only. A missed column or changed delete behavior
+ // must fail even when the tables and function still exist.
+ const drift=linkQuery.replace("('ask_messages','user_id','uuid')","('ask_messages','unknown_field','uuid')")
+  .replace("('memories','user_id','uuid')","('memories','user_id','text')")
+  .replace("('public.ask_messages','conversation_id,user_id','public.ask_conversations','c')","('public.ask_messages','conversation_id,user_id','public.ask_conversations','r')")
+  .replace("('public.family_profiles','profile_id','public.profiles','r')","('public.family_profiles','profile_id','public.profiles','c')");
+ assert.deepEqual(fields(drift),['field|column_absent|1','field|matched|70','field|review_type|1','link|matched|14','link|review_link|2']);
+ console.log('PASS all 72 required columns and 16 deletion links, detected missing field, changed type and both changed delete rules');
  const report=sql(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'));
  const components=report.split('\n').filter(s=>/^(usage|audit|request guard)\|/.test(s));
  assert.equal(components.length,3);

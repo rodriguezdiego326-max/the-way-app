@@ -23,6 +23,19 @@ The [deletion test](release-host/deletion-local-auth.mjs) distinguished four out
 
 The [Staging catalog comparison](release-host/deletion-catalog.mjs) identified missing deletion dependencies. These results cannot support a claim of hosted deletion, backup erasure or anonymous diagnostics. The [retention register](staging-export/retention-proposals-v5.json) remains provisional.
 
+## Closing a Family household
+
+Before publishing, confirm these outcomes on the intended service using two separate test households. Keep the Apple grace tester out of both. The [combined rehearsal](release-host/export-closure-local.mjs) checks these cases with synthetic records.
+
+| Situation | What to verify before telling a customer |
+| --- | --- |
+| The data transaction fails | The owner can still download their private records. The other adult retains the accepted seat. A failed attempt must never be presented as a completed deletion. |
+| Another adult has joined | Confirm a single successor, continuity of shared prayers, members and walks, and removal of the purchaser’s seat. Compare the adult’s own messages, saved memories and daily count. A change of household role during collection should require a fresh download. |
+| No adult successor | Confirm removal of that household and its shared prayers. A download still in progress must stop. Check that another household can still download its own records. |
+| Records outside the household | Review the owner’s daily count and request limit separately from usage and audit events without an account key. The latter can persist. Review timestamps, provider records, backups and saved copies separately. Apple renewal is a separate customer action. |
+
+The [column and relationship check](release-host/deletion-links.mjs) compares the expected field types and selected database deletion rules. The household owner reference restricts profile deletion. Confirm that ownership changes or the household is removed first. Verify access after a failed attempt and after a completed retry with the actual signed-in service.
+
 ## Proposed App Store Connect entries
 
 Use [Apple’s privacy definitions](https://developer.apple.com/app-store/app-privacy-details/) and [App Review Guidelines 5.1.1 and 5.1.2](https://developer.apple.com/app-store/review/guidelines/#privacy). Include partner processing. Check whether off-device data remains accessible beyond the individual request. Reconcile this table against the signed app, SDK privacy reports, deployed endpoint settings and provider retention. Treat missing evidence as unresolved.
