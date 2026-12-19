@@ -1,17 +1,13 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-household-continuity-363]
+    branches: [codex/regular-household-checks-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
-  local-auth:
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: [export]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'd1fa0f9ac07d18f579039e2891022563d7ccaeb2'
+  regular:
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '8e04cb332db4831fdc1d49b8e19abfff0f0ada88'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -21,17 +17,68 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 'd1fa0f9ac07d18f579039e2891022563d7ccaeb2'
+          ref: '8e04cb332db4831fdc1d49b8e19abfff0f0ada88'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = 'd1fa0f9ac07d18f579039e2891022563d7ccaeb2'
+          test "$(git rev-parse HEAD)" = '8e04cb332db4831fdc1d49b8e19abfff0f0ada88'
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck all regular app sources
+        run: |
+          git grep -l -E 'getAiUsageStats|ProductionStatusScreen|SystemHealthScreen|the-way-intelligence/health' -- src
+          npm run typecheck
+      - name: Verify English and Spanish language contract
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs scripts/test-language-contract.mjs
+      - name: Verify regular builds and resource separation
+        run: bash scripts/check-ios-build-modes.sh
+      - name: Reproduce the complete offline subscription checks
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        run: |
+          set -eo pipefail
+          bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh 2>&1 | cut -c1-380
+      - name: Verify Ask over private PostgreSQL and PostgREST sockets
+        run: bash tests/subscriptions/release-host/ask-http-ci.sh
+
+      - name: Check data export, deletion and ledger recovery
+        run: bash tests/subscriptions/release-host/check-data-lifecycle.sh
+
+  local-auth:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [export, ask, combined]
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '8e04cb332db4831fdc1d49b8e19abfff0f0ada88'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VITE_SUPABASE_URL: https://offline.invalid
+      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: '8e04cb332db4831fdc1d49b8e19abfff0f0ada88'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install locked dependencies
+        id: deps
+        run: |
+          test "$(git rev-parse HEAD)" = '8e04cb332db4831fdc1d49b8e19abfff0f0ada88'
           npm ci --ignore-scripts --no-audit --no-fund
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
           version: '2.84.2'
       - name: Exercise real local Auth and Edge Runtime
-        run: SOLAPATH_COMBINED_TEST=1 bash tests/subscriptions/release-host/ask-local-auth.sh ${{ matrix.scenario }}
+        env:
+          CASE_NAME: ${{ matrix.scenario }}
+        run: |
+          if [[ "$CASE_NAME" == combined ]]; then
+            SOLAPATH_COMBINED_TEST=1 bash tests/subscriptions/release-host/ask-local-auth.sh export
+          else
+            bash tests/subscriptions/release-host/ask-local-auth.sh "$CASE_NAME"
+          fi
