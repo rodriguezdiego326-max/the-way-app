@@ -45,6 +45,11 @@ p.write_text(s+'\n[functions.'+sys.argv[2]+']\nverify_jwt = true\n')
 PY
 mkdir -p "supabase/functions/$slug"
 (cd "$root" && node tests/subscriptions/release-host/"$mode"-local-edge.mjs) >"supabase/functions/$slug/index.ts"
+if [[ "$mode" == export && "${SOLAPATH_COMBINED_TEST:-}" == 1 ]]; then
+  printf '\n[functions.delete-account]\nverify_jwt = true\n' >>supabase/config.toml
+  mkdir -p supabase/functions/delete-account
+  (cd "$root" && node tests/subscriptions/release-host/deletion-local-edge.mjs) >supabase/functions/delete-account/index.ts
+fi
 if [[ "$mode" == ask ]]; then
   printf '\n[functions.memory-retrieval]\nverify_jwt = true\n' >>supabase/config.toml
   mkdir -p supabase/functions/memory-retrieval

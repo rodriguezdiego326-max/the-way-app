@@ -144,6 +144,10 @@ sql(`insert into billing_candidate.family_seats(family_id,purchaser_id,recipient
 assert.equal(sql("select count(*) from billing_candidate.family_seats where state='accepted'"),'1');
 const householdBefore=await extended('C');
 assert.equal(householdBefore.billing_family_seats[0].state,'accepted');
+if(process.env.SOLAPATH_COMBINED_TEST==='1'){
+ const {exerciseClosure}=await import('./export-closure-local.mjs');
+ await exerciseClosure({sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family});
+}else{
 leave=true;
 await assert.rejects(extended('C'),/data_export_unavailable/);
 assert.equal(leave,false);
@@ -218,3 +222,4 @@ await exerciseHistory({sql,actorIds,sessions,exporter,fixture,loss,extended});
 for(const session of Object.values(sessions))ok(await session.auth.signOut({scope:'local'}),'sign out');
 assert.equal(sql('select count(*) from auth.sessions'),'0');
 console.log('PASS removal during export discards the file, retires the seat, preserves personal and owner rows and ends sessions');
+}

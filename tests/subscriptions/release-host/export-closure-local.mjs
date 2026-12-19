@@ -1,0 +1,140 @@
+// Import only inside the temporary export job. Never emit an installation
+// packet or accept a hosted database connection.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {buildDeletionExtension} from '../../../scripts/assemble-deletion-extension.mjs';
+import {sqlStatements} from '../../../scripts/assemble-subscription-staging-bootstrap.mjs';
+import {rateDDL} from './staging-ask-rate.mjs';
+import {prepareLogs} from './ask-log-fixture.mjs';
+import {query} from './deletion-catalog.mjs';
+import {reviewedFamilyTrigger} from './current-family-fixtures.mjs';
+
+const missing=['account_deletion_audit','accountability_relationships','ai_usage_log','church_admin_claims',
+ 'church_memberships','circle_check_ins','circle_invitations','circle_members','encouragements',
+ 'group_discussions','prayer_acknowledgements','shared_prayers','shared_reflections',
+ 'shared_scripture_studies','theological_concern_reports'];
+const related=['church_groups','church_live_translation_settings'];
+function assemble(){
+ const module=buildDeletionExtension({withTranslation:true});
+ assert.equal(module.sha256,'cc07501a4f241100ad4b5a1afe8634faf4177f496ff63b2c63a29b87f02db12e');
+ // Usage logging is shared with Ask. Use one definition and its restricted
+ // column grants. Keep the current rate bucket instead of the historical one.
+ const required=[...missing,...related].filter(t=>t!=='ai_usage_log');
+ const lines=[],created=[],func=[];
+ for(const {text} of sqlStatements(module.sql)){
+  if(/^CREATE OR REPLACE FUNCTION public\.delete_account_data\(/i.test(text)){
+   func.push(text.replace(/^CREATE OR REPLACE FUNCTION/i,'CREATE FUNCTION'));
+   continue;
+  }
+  const match=/^(?:CREATE TABLE (?:IF NOT EXISTS )?|ALTER TABLE |CREATE UNIQUE INDEX IF NOT EXISTS \w+ ON )(?:public\.)?(\w+)/i.exec(text.replace(/\s+/g,' '));
+  if(!match||!required.includes(match[1]))continue;
+  if(/^CREATE TABLE/i.test(text))created.push(match[1]);
+  lines.push(text.replace(/^CREATE TABLE IF NOT EXISTS /i,'CREATE TABLE ').replace(/^CREATE UNIQUE INDEX IF NOT EXISTS /i,'CREATE UNIQUE INDEX '));
+ }
+ assert.deepEqual(created.sort(),required.sort());
+ assert.equal(func.length,1);
+ lines.push('revoke all on table '+required.map(t=>'public.'+t).join(',')+' from public,anon,authenticated,service_role;',
+ 'revoke all on sequence public.account_deletion_audit_id_seq from public,anon,authenticated,service_role;');
+ prepareLogs(s=>lines.push(s));
+ lines.push(func[0],
+ 'revoke all on function public.delete_account_data(uuid,text) from public,anon,authenticated,service_role;',
+ 'grant execute on function public.delete_account_data(uuid,text) to service_role;');
+ return lines.join('\n');
+}
+
+export async function exerciseClosure({sql,origin,actorIds,sessions,extended,exporter,householdBefore,admin,ok,family}){
+ assert.equal(origin,'http://127.0.0.1:54321');
+ assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
+ assert.equal(process.env.SOLAPATH_COMBINED_TEST,'1');
+ const {A,B,C}=actorIds;
+ for(const id of [A,B,C,family])assert.match(id,/^[a-f0-9-]{36}$/);
+ assert.equal(sql(`select (select count(*) from auth.users),(select count(*) from auth.users where email like '%@example.invalid'),
+  (select count(*) from public.profiles),public.billing_release_enabled(),${reviewedFamilyTrigger}`),'3|3|3|f|t');
+ const inventory=()=>sql(query).split('\n').map(row=>row.split('|').slice(1));
+ sql('begin;'+rateDDL+'commit;');
+ const initial=inventory();
+ assert.deepEqual(initial,[['t','59','44','{'+missing.join(',')+'}','','absent'],['f','3','1','{'+related.join(',')+'}','','absent']]);
+ console.log('PASS populated export fixture reproduces 15 direct and 2 related missing tables and absent deletion routine');
+ const ddl=assemble();
+ const prefix="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='3s';";
+ sql(prefix+ddl+'\nrollback;');
+ assert.deepEqual(inventory(),initial);
+ assert.equal(sql("select to_regclass('public.audit_trail') is null"),'t');
+ assert.deepEqual((await extended('C')).billing_family_seats,householdBefore.billing_family_seats);
+ console.log('PASS rollback restores initial catalog and preserves accepted shared access');
+ sql(prefix+ddl+"\nnotify pgrst,'reload schema';commit;");
+ assert.deepEqual(inventory(),[['t','59','59','','','definition_match_only'],['f','3','3','','','definition_match_only']]);
+ const report=sql(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'));
+ const components=report.split('\n').filter(s=>/^(usage|audit|request guard)\|/.test(s));
+ assert.equal(components.length,3);
+ assert.ok(components.every(s=>s.endsWith('|catalog_match')));
+ sql(`begin;set local role service_role;
+  insert into public.ai_usage_log(provider,model,success) values('isolated','synthetic',true);
+  insert into public.audit_trail(query_id,provider) values('local-event','isolated');
+  insert into public.rate_limit_buckets(identifier,endpoint,tokens,last_refill_at)
+    values('${A}','intelligence',1,now()),('${C}','intelligence',2,now());
+  commit;`);
+ for(const table of ['ai_usage_log','audit_trail']){
+  for(const client of [sessions.A,sessions.C,admin])assert.ok((await client.from(table).select('provider')).error);
+ }
+ const counts=()=>sql(`select
+  (select count(*) from public.memories where user_id='${A}'),
+  (select count(*) from public.ask_conversations where user_id='${A}'),
+  (select count(*) from public.ask_messages where user_id='${A}'),
+  (select count(*) from public.rate_limit_buckets where profile_id='${A}'),
+  (select count(*) from billing_candidate.daily_usage where account_id='${A}'),
+  (select count(*) from public.account_deletion_audit)`);
+ assert.equal(counts(),'1005|1|1|1|1|0');
+ const previous=await extended('B');
+ const owner=await extended('A');
+ assert.equal(owner.memories.length,1005);
+ assert.equal(owner.ask_messages.length,1);
+ assert.equal(owner.billing_family_seats[0].state,'accepted');
+ const readSimple=label=>exporter(sessions[label]).exportUserData(actorIds[label],AbortSignal.timeout(30000));
+ const standard=await readSimple('A');
+ assert.equal(standard.memories.length,1005);
+ console.log('PASS same database supports both owner exports, service-only log appends and current Ask rate counters');
+ // Only the disposable owner is marked for this one guarded Edge function.
+ ok(await admin.auth.admin.updateUserById(A,{app_metadata:{solapath_fixture:'deletion-v1'}}),'mark');
+ const invoke=async(label,status,step)=>{
+  const token=ok(await sessions[label].auth.getSession(),'session').session.access_token;
+  const response=await fetch(origin+'/functions/v1/delete-account',{method:'POST',redirect:'error',
+   headers:{apikey:process.env.ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({appVersion:'combined-local',userId:B}),signal:AbortSignal.timeout(20000)});
+  const result=await response.json();
+  if(response.status!==status)throw Error('closure HTTP '+response.status+' expected '+status+' step '+(result?.step??'none'));
+  if(step)assert.equal(result.step,step);
+  if(status===200)assert.deepEqual(result,{ok:true});
+ };
+ await invoke('C',401);
+ sql(`create function private.fail_combined_audit() returns trigger language plpgsql as $$begin raise exception 'test';end$$;
+  create trigger test_stop before insert on public.account_deletion_audit for each row execute function private.fail_combined_audit();`);
+ await invoke('A',500,'data');
+ assert.equal(counts(),'1005|1|1|1|1|0');
+ assert.deepEqual((await extended('A')).memories,owner.memories);
+ assert.deepEqual((await extended('C')).billing_family_seats,householdBefore.billing_family_seats);
+ sql('drop trigger test_stop on public.account_deletion_audit;');
+ console.log('PASS unmarked adult refused and failed deletion kept owner data and seat available for download');
+ await invoke('A',200);
+ assert.equal(counts(),'0|0|0|0|0|1');
+ assert.equal(sql(`select (select count(*) from auth.users where id='${A}'),
+  (select count(*) from auth.sessions where user_id='${A}'),
+  (select count(*) from public.family_profiles where id='${family}' and profile_id='${C}'),
+  (select count(*) from billing_candidate.family_seats where state='accepted'),
+  (select count(*) from public.rate_limit_buckets where profile_id='${C}'),
+  (select count(*) from public.ai_usage_log),(select count(*) from public.audit_trail),public.billing_release_enabled()`),'0|0|1|0|1|1|1|f');
+ await invoke('A',401);
+ await assert.rejects(extended('A'));
+ await assert.rejects(readSimple('A'));
+ const next=await extended('C'),peer=await extended('B');
+ for(const name of ['ask_conversations','ask_messages','memories','billing_daily_usage']){
+  assert.deepEqual(next[name],householdBefore[name]);
+  assert.deepEqual(peer[name],previous[name]);
+ }
+ for(const name of ['family_walks','family_members','family_prayers'])assert.deepEqual(next[name],householdBefore[name]);
+ assert.equal(next.billing_family_seats.length,0);
+ assert.deepEqual((await readSimple('C')).ask_messages,next.ask_messages);
+ for(const label of ['B','C'])ok(await sessions[label].auth.signOut({scope:'local'}),'sign out');
+ assert.equal(sql('select count(*) from auth.sessions'),'0');
+ console.log('PASS owner closure removed 1005 memories, private chat, daily count and rate bucket, retired the seat, transferred the household once, preserved both peers and refused stale downloads');
+}
