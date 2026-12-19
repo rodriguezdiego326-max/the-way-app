@@ -33,6 +33,31 @@ sql(['begin;',bootstrap,candidate,deletion.sql,sessionGuard,
  'alter table public.rate_limit_buckets rename to historical_buckets;',rateDDL,
  "notify pgrst,'reload schema';commit;"].join('\n'));
 assert.equal(sql('select public.billing_release_enabled()'),'f');
+// The baseline retains the original single-trigger check. Only the paired
+// customer fixture also requires this exact profile trigger and its body.
+const reviewedClosureTriggers=reviewedFamilyTrigger.replace('count(*)=1 and count(*) filter(where',`
+ count(*)=2 and count(*) filter(where
+  t.tgrelid='public.profiles'::regclass and t.tgname='prevent_closed_profile_return'
+  and t.tgenabled='O' and t.tgtype=21 and t.tgnargs=0 and t.tgqual is null and t.tgconstraint=0
+  and t.tgoldtable is null and t.tgnewtable is null and cardinality(t.tgattr)=1
+  and exists(select from pg_attribute a where a.attrelid=t.tgrelid and a.attnum=any(t.tgattr)
+    and not a.attisdropped and a.attname='id')
+  and p.oid=to_regprocedure('account_closure.check_new_profile()')
+  and p.prorettype='trigger'::regtype and p.prosecdef and p.provolatile='v'
+  and p.proowner='postgres'::regrole and p.proconfig=array['search_path=""','lock_timeout=3s']
+  and p.prolang=(select oid from pg_language where lanname='plpgsql')
+  and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')='e873d768b592f0349ccd3a4bf0fb26f0388e95cb97f96e348ba4fc8d283a5ab4'
+  and not exists(select from unnest(array['anon','authenticated','service_role']) r
+    where has_function_privilege(r,p.oid,'execute'))
+ )=1 and count(*) filter(where`);
+assert.notEqual(reviewedClosureTriggers,reviewedFamilyTrigger);
+const expectedTriggers=customer?reviewedClosureTriggers:reviewedFamilyTrigger;
+if(customer){
+ assert.equal(sql('select '+reviewedFamilyTrigger),'f');
+ assert.equal(sql('select '+reviewedClosureTriggers.replace('e873d768b592f0349ccd3a4bf0fb26f0388e95cb97f96e348ba4fc8d283a5ab4','changed')),'f');
+ assert.equal(sql('begin; alter table public.profiles disable trigger prevent_closed_profile_return; select '+reviewedClosureTriggers+'; rollback;'),'f');
+}
+
 // Check the same catalog query as Staging, before creating any login.
 // Vary only the expected result inputs. Neither probe changes a permission.
 const catalogRows=query=>sql(query).split('\n').map(row=>row.split('|').slice(1));
@@ -226,7 +251,7 @@ if(customer)for(const actor of [account,second])assert.equal(await billingAllowe
 assert.equal(state(account.id),intact);
 // Create the household with signed-in client calls. Only the paid seat and
 // voluntary review state are synthetic. The deletion endpoint remains unchanged.
-assert.equal(sql('select '+reviewedFamilyTrigger),'t');
+assert.equal(sql('select '+expectedTriggers),'t');
 const one=result=>Array.isArray(result)?result[0]:result;
 const family=one(ok(await account.c.rpc('create_family_profile',{p_family_name:'Fixture'}),'create household'));
 assert.match(family.id,/^[a-f0-9-]{36}$/);
@@ -342,7 +367,7 @@ assert.equal(audits(),2);
 ok(await peer.c.auth.getUser(),'unrelated account still signed in');
 assert.equal(sql('select public.billing_release_enabled()'),'f');
 await verifyHousehold(true);
-assert.equal(sql('select '+reviewedFamilyTrigger),'t');
+assert.equal(sql('select '+expectedTriggers),'t');
 console.log('PASS interrupted owner deletion preserved shared data, removed seat and transferred once through retry');
 console.log('PASS retry on second session, daily quota erased, both sessions ended, unrelated account preserved');
 
