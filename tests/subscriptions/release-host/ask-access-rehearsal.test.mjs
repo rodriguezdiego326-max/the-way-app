@@ -167,3 +167,60 @@ test('six regular Ask tables preserve data and policies with restricted service 
    assert.deepEqual(await inspect(),expected('catalog_match'));
  }
 });
+
+import {build} from 'esbuild';
+import {runInNewContext} from 'node:vm';
+const code=(await build({entryPoints:['src/lib/libraryEngine.ts'],bundle:true,write:false,
+ platform:'neutral',format:'iife',globalName:'preview',plugins:[{name:'catalog',setup(b){
+ b.onResolve({filter:/^\.\/supabase$/},()=>({path:'catalog',namespace:'local'}));
+ b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=catalog'}));
+}}]})).outputFiles[0].text;
+const scripture={id:'a',title:'Unrelated title',source_type:'scripture',authority_level:1,verified:true,content_status:'verified'};
+const historic={...scripture,id:'b',title:'Pastoral notes',source_type:'historic_theologian',authority_level:4,author_id:'y'};
+const passage={id:'c',verified:true,source_id:'b'};
+function preview({chunks=[],sources=[scripture,historic],fail='',parent=historic}={}){
+ const calls=[];
+ const catalog={from(table){
+  calls.push(table);
+  const respond=data=>table===fail?{error:{message:'private backend detail'}}:{data};
+  const chain={select:()=>chain,eq:()=>chain,order:()=>chain,overlaps:()=>chain,textSearch:()=>chain,
+   limit:async()=>respond(table==='library_sources'?sources:chunks),
+   maybeSingle:async()=>respond(table==='library_authors'?{name:'John Calvin'}:parent)};
+  return chain;
+ }};
+ const {searchLibraryPreview:search}=runInNewContext(code+'\npreview',{catalog});
+ return {calls,search};
+}
+test('owner preview uses one lookup, never writes the query, and excludes unrelated verified records',async()=>{
+ const {search,calls}=preview({chunks:[passage, {...passage,verified:false,id:'d',source_id:'a'}]});
+ const {answer,retrieval}=await search('providence','all');
+ assert.equal(answer.citations.length,1);
+ assert.equal(answer.citations[0].source_id,'b');
+ assert.equal(answer.confidence,'partially_supported');
+ assert.equal(answer.scripture_first,null);
+ assert.equal(retrieval.retrieved_sources.length,1);
+ assert.equal(calls.filter(x=>x==='library_sources').length,1);
+ assert.ok(calls.every(x=>['library_sources','source_chunks','library_authors'].includes(x)));
+ assert.ok(!code.includes('retrieval_log'));
+});
+test('owner preview filters before generating confidence, sections and citations',async()=>{
+ const {search}=preview({chunks:[passage]});
+ const {answer,retrieval}=await search('providence','scripture');
+ assert.equal(answer.citations.length,0);
+ assert.equal(answer.historic_voices,null);
+ assert.equal(retrieval.citations.length,0);
+ assert.equal(answer.confidence,'source_unavailable');
+});
+test('no match stays empty while an exact verified title remains discoverable',async()=>{
+ const {search}=preview();
+ assert.equal((await search('inconexo','all')).answer.citations.length,0);
+ assert.equal((await search('Pastoral notes','all')).answer.citations[0].source_id,'b');
+ const hidden=preview({sources:[scripture],chunks:[passage],parent:{...historic,verified:false}});
+ assert.equal((await hidden.search('providence','all')).answer.citations.length,0);
+});
+for(const fail of ['library_sources','source_chunks','library_authors']){
+ test('blocked '+fail+' reports unavailable without exposing the query or provider details',async()=>{
+  const {search}=preview({chunks:[passage],fail});
+  await assert.rejects(search('providence','all'),e=>e.message==='library_unavailable');
+ });
+}

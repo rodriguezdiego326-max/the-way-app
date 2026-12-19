@@ -279,7 +279,7 @@ export function classifyIntent(query: string): { intent: string; doctrines: Doct
     for (const d of cat.doctrines) {
       const keywords = d.label.toLowerCase().split(' ');
       const idKeywords = d.id.split('_').slice(1).join(' ');
-      if (lower.includes(d.label.toLowerCase()) || lower.includes(idKeywords)) {
+      if (lower.includes(d.label.toLowerCase()) || (idKeywords && lower.includes(idKeywords))) {
         if (!matches.find((m) => m.doctrine_id === d.id)) {
           matches.push({ doctrine_id: d.id, label: d.label, category: cat.category });
         }
@@ -320,7 +320,7 @@ export function detectAuthorInQuery(query: string): string | null {
 }
 
 // Retrieve sources from the library database — error-safe
-export async function retrieveSources(query: string): Promise<RetrievalResult> {
+export async function retrieveSources(query: string, sourceType: SourceType | 'all' = 'all'): Promise<RetrievalResult> {
   const { intent, doctrines } = classifyIntent(query);
   const doctrineIds = doctrines.map((d) => d.doctrine_id);
   const detectedAuthor = detectAuthorInQuery(query);
@@ -338,9 +338,7 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
       .order('authority_level', { ascending: true })
       .limit(50);
 
-    if (srcErr) {
-      console.error('[RAG] Error fetching sources:', srcErr.message);
-    }
+    if (srcErr || !Array.isArray(sourceData)) throw Error('library_unavailable');
     sources = (sourceData as LibrarySource[]) || [];
 
     // Search source_chunks by doctrine tags
@@ -352,15 +350,13 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
         .overlaps('doctrine_tags', doctrineIds)
         .limit(30);
 
-      if (chunkErr) {
-        console.error('[RAG] Error fetching chunks:', chunkErr.message);
-      }
+      if (chunkErr || !Array.isArray(chunkData)) throw Error('library_unavailable');
       chunks = (chunkData as SourceChunk[]) || [];
     }
 
     // Also do keyword search on chunk text
     if (query.trim().length > 3) {
-      const searchTerm = query.trim().split(' ').filter(w => w.length > 3).join(' | ');
+      const searchTerm = (query.match(/[\p{L}\p{N}]+/gu) ?? []).filter(w => w.length > 3).slice(0, 24).join(' | ');
       if (searchTerm) {
         const { data: kwChunks, error: kwErr } = await supabase
           .from('source_chunks')
@@ -369,7 +365,8 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
           .textSearch('text', searchTerm)
           .limit(20);
 
-        if (!kwErr && kwChunks) {
+        if (kwErr || !Array.isArray(kwChunks)) throw Error('library_unavailable');
+        if (kwChunks.length) {
           // Merge with doctrine-matched chunks, dedup by id
           const existingIds = new Set(chunks.map(c => c.id));
           for (const c of kwChunks as SourceChunk[]) {
@@ -380,17 +377,9 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
         }
       }
     }
-  } catch (err) {
-    console.error('[RAG] Retrieval failed:', err);
-    return {
-      citations: [],
-      confidence: 'source_unavailable',
-      context_summary: 'Retrieval error: database unavailable.',
-      detected_intent: intent,
-      detected_doctrine: doctrineIds,
-      retrieved_sources: [],
-      rejected_sources: [],
-    };
+  } catch {
+    // A blocked read cannot establish that the catalog is empty.
+    throw Error('library_unavailable');
   }
 
   const retrievedSources: RetrievalResult['retrieved_sources'] = [];
@@ -398,6 +387,7 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
   const citations: Citation[] = [];
   const sourceMap = new Map<string, LibrarySource>();
 
+  chunks = chunks.filter(row => row.verified === true);
   for (const s of sources) {
     sourceMap.set(s.id, s);
   }
@@ -407,11 +397,12 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
   for (const csid of chunkSourceIds) {
     if (!sourceMap.has(csid)) {
       try {
-        const { data: src } = await supabase
+        const { data: src, error: parentError } = await supabase
           .from('library_sources')
           .select('*')
           .eq('id', csid)
           .maybeSingle();
+        if (parentError) throw Error('library_unavailable');
         if (src) {
           const s = src as LibrarySource;
           // Check if this source is verified — if not, reject
@@ -422,7 +413,7 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
           sourceMap.set(s.id, s);
         }
       } catch {
-        // skip
+        throw Error('library_unavailable');
       }
     }
   }
@@ -445,14 +436,18 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
       rejectedSources.push({ source_id: sourceId, reason: `Source "${source.title}" is ${source.content_status}, not verified` });
       continue;
     }
+    if (sourceType !== 'all' && source.source_type !== sourceType) continue;
     const relevance = sourceChunks.length / 10 + (6 - source.authority_level) * 0.1;
     retrievedSources.push({ source, chunks: sourceChunks, relevance });
   }
 
-  // Also add verified sources without chunks (for Scripture references)
+  // The initial verified catalog is a lookup for matching chunks. A
+  // catalog entry alone is not evidence for an unrelated search.
+  const titleQuery = query.trim().toLowerCase();
   for (const source of sources) {
-    if (!chunksBySource.has(source.id) && source.verified) {
-      // Only include if doctrine matches or no doctrine was detected (broad query)
+    if (titleQuery && source.title?.trim().toLowerCase() === titleQuery &&
+        !chunksBySource.has(source.id) && source.verified === true && source.content_status === 'verified' &&
+        (sourceType === 'all' || source.source_type === sourceType)) {
       retrievedSources.push({ source, chunks: [], relevance: (6 - source.authority_level) * 0.05 });
     }
   }
@@ -471,14 +466,15 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
     let authorName = sourceTypeLabels[source.source_type] || 'Unknown';
     if (source.author_id) {
       try {
-        const { data: author } = await supabase
+        const { data: author, error: authorError } = await supabase
           .from('library_authors')
           .select('name')
           .eq('id', source.author_id)
           .maybeSingle();
-        if (author?.name) authorName = author.name;
+        if (authorError || !author?.name) throw Error('library_unavailable');
+        authorName = author.name;
       } catch {
-        // use fallback
+        throw Error('library_unavailable');
       }
     }
 
@@ -517,22 +513,7 @@ export async function retrieveSources(query: string): Promise<RetrievalResult> {
     ? `Retrieved ${citations.length} verified source(s) across ${retrievedSources.length} source group(s). Authority range: L${Math.min(...citations.map(c => c.authority_level))}-L${Math.max(...citations.map(c => c.authority_level))}.`
     : 'No verified sources found for this query.';
 
-  // Log retrieval (fire and forget — don't block on this)
-  try {
-    await supabase.from('retrieval_log').insert({
-      query,
-      detected_intent: intent,
-      detected_doctrine: doctrineIds,
-      retrieved_source_ids: retrievedSources.map((r) => r.source.id),
-      rejected_source_ids: rejectedSources.map((r) => r.source_id),
-      final_context_summary: contextSummary,
-      citations_generated: { citations, detected_author: detectedAuthor },
-      theological_validation: confidence,
-    });
-  } catch (err) {
-    console.error('[RAG] Failed to log retrieval:', err);
-  }
-
+  // Keep preview searches transient. No query, source list or answer log.
   return {
     citations,
     confidence,
@@ -618,7 +599,15 @@ export function labelParaphrase(isDirectQuote: boolean, quoteValid: boolean): Pa
 // ============================================================
 
 export async function generateRAGAnswer(query: string): Promise<RAGAnswer> {
-  const retrieval = await retrieveSources(query);
+  return previewAnswer(query, await retrieveSources(query));
+}
+
+export async function searchLibraryPreview(query: string, filter: SourceType | 'all') {
+  const retrieval = await retrieveSources(query, filter);
+  return { retrieval, answer: previewAnswer(query, retrieval) };
+}
+
+function previewAnswer(query: string, retrieval: RetrievalResult): RAGAnswer {
   const detectedAuthor = detectAuthorInQuery(query);
 
   // Check for quote request without verified source

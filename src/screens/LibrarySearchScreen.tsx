@@ -4,7 +4,7 @@ import { X, Search, BookOpen, Landmark, Scroll, Users, Sparkles, Info, Filter } 
 import { vibrate } from '@/lib/utils';
 import ViewSources from '@/components/ViewSources';
 import { LoadingState, ErrorState, EmptyState } from '@/components/States';
-import { generateRAGAnswer, retrieveSources, emptyStateMessages } from '@/lib/libraryEngine';
+import { searchLibraryPreview } from '@/lib/libraryEngine';
 import type { RAGAnswer, RetrievalResult, SourceType } from '@/lib/libraryTypes';
 
 interface Props { onBack: () => void; }
@@ -28,10 +28,14 @@ export default function LibrarySearchScreen({ onBack }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [filter, setFilter] = useState<SourceType | 'all'>('all');
-  const [verifiedOnly, setVerifiedOnly] = useState(true);
+  function clearResults() {
+    setResult(null);
+    setRetrieval(null);
+    setError(null);
+  }
 
   async function handleSearch() {
-    if (!query.trim()) return;
+    if (searching || !query.trim()) return;
     vibrate(10);
     setSearching(true);
     setError(null);
@@ -39,19 +43,10 @@ export default function LibrarySearchScreen({ onBack }: Props) {
     setRetrieval(null);
 
     try {
-      const retrievalResult = await retrieveSources(query.trim());
-      setRetrieval(retrievalResult);
-
-      const answer = await generateRAGAnswer(query.trim());
-
-      // Apply filter to answer citations too
-      if (filter !== 'all') {
-        answer.citations = answer.citations.filter(c => c.source_type === filter);
-      }
-
+      const { retrieval: matches, answer } = await searchLibraryPreview(query.trim(), filter);
+      setRetrieval(matches);
       setResult(answer);
-    } catch (err) {
-      console.error('[LibrarySearch]', err);
+    } catch {
       setError(tr('We could not complete the search. Please try again.','No pudimos completar la búsqueda. Inténtalo de nuevo.'));
     } finally {
       setSearching(false);
@@ -79,11 +74,11 @@ export default function LibrarySearchScreen({ onBack }: Props) {
 
           <div className="flex items-start gap-2 mb-4 px-3 py-2 rounded-xl bg-ink-800/40 border border-ink-700/30">
             <Info size={13} className="text-gold-400/60 shrink-0 mt-0.5" />
-            <p className="text-ivory-500 text-xs leading-relaxed">Results show each matching source and how it was found.</p>
+            <p className="text-ivory-500 text-xs leading-relaxed">{tr('Matches use verified passages or an exact title. A match does not establish permission for publication.', 'Los resultados se basan en pasajes verificados o un título exacto. Una coincidencia no otorga permiso de publicación.')}</p>
           </div>
 
           <div className="flex gap-2 mb-3">
-            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)}
+            <input type="text" value={query} disabled={searching} onChange={(e) => { clearResults(); setQuery(e.target.value); }}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
               aria-label={tr('Search theological sources','Buscar fuentes teológicas')} placeholder={tr('Search: justification, providence, covenant…','Buscar: justificación, providencia, pacto…')} className="input-field flex-1 text-sm" />
             <button onClick={() => { vibrate(5); setShowFilters(!showFilters); }} className="btn-secondary px-3" aria-label={tr('Filters','Filtros')} aria-expanded={showFilters}>
@@ -96,10 +91,10 @@ export default function LibrarySearchScreen({ onBack }: Props) {
 
           {showFilters && (
             <div className="premium-card p-3 mb-4 animate-fade-in">
-              <p className="ui-label mb-2">Filter by Source Type</p>
+              <p className="ui-label mb-2">{tr('Filter by source type', 'Filtrar por tipo de fuente')}</p>
               <div className="flex flex-wrap gap-1.5 mb-3">
                 {filterOptions.map((f) => (
-                  <button key={f.value} onClick={() => { vibrate(4); setFilter(f.value); }}
+                  <button key={f.value} disabled={searching} aria-pressed={filter === f.value} onClick={() => { vibrate(4); clearResults(); setFilter(f.value); }}
                     className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-all no-tap-highlight ${
                       filter === f.value ? 'bg-gold-500/10 border-gold-500/40 text-ivory-50' : 'bg-ink-800/40 border-ink-700/40 text-ivory-400'
                     }`}>
@@ -107,23 +102,17 @@ export default function LibrarySearchScreen({ onBack }: Props) {
                     </button>
                 ))}
               </div>
-              <button onClick={() => { vibrate(4); setVerifiedOnly(!verifiedOnly); }}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all no-tap-highlight ${
-                  verifiedOnly ? 'bg-sage-500/10 border-sage-500/30 text-sage-400' : 'bg-ink-800/40 border-ink-700/40 text-ivory-400'
-                }`}>
-                <div className={`w-3 h-3 rounded border-2 ${verifiedOnly ? 'bg-sage-400 border-sage-400' : 'border-ink-600'}`} />
-                Verified sources only
-              </button>
+              <p className="text-ivory-400 text-xs">{tr('Only verified sources are included.', 'Solo se incluyen fuentes verificadas.')}</p>
             </div>
           )}
 
-          {searching && <LoadingState message="Searching verified library..." />}
+          {searching && <LoadingState message={tr('Searching verified sources…', 'Buscando fuentes verificadas…')} />}
           {error && <ErrorState message={error} onRetry={handleSearch} />}
 
           {result && !searching && !error && (
             <div className="animate-fade-in-up space-y-3">
               {result.is_development_mode && result.confidence === 'source_unavailable' && (
-                <EmptyState message={result.short_answer || emptyStateMessages.no_sources} />
+                <EmptyState message={tr('No verified match for this search and filter.', 'No hay coincidencias verificadas para esta búsqueda y este filtro.')} />
               )}
 
               {result.scripture_first && (
@@ -157,9 +146,9 @@ export default function LibrarySearchScreen({ onBack }: Props) {
               {/* Rejected sources (for transparency) */}
               {retrieval && retrieval.rejected_sources.length > 0 && (
                 <div className="premium-card p-3 border-clay-500/20">
-                  <p className="ui-label mb-1 text-clay-400">Rejected / Unverified Sources</p>
+                  <p className="ui-label mb-1 text-clay-400">{tr('Excluded sources', 'Fuentes excluidas')}</p>
                   {retrieval.rejected_sources.map((r, i) => (
-                    <p key={i} className="text-ivory-600 text-xs leading-relaxed">{r.reason}</p>
+                    <p key={i} className="text-ivory-600 text-xs leading-relaxed">{tr('Unavailable or unverified source', 'Fuente no disponible o sin verificar')}</p>
                   ))}
                 </div>
               )}
@@ -167,7 +156,7 @@ export default function LibrarySearchScreen({ onBack }: Props) {
               {/* Sources */}
               {result.citations.length > 0 && (
                 <div>
-                  <div className="flex items-center gap-2 mb-2"><Sparkles size={14} className="text-gold-400" /><p className="ui-label">Sources</p></div>
+                  <div className="flex items-center gap-2 mb-2"><Sparkles size={14} className="text-gold-400" /><p className="ui-label">{tr('Sources', 'Fuentes')}</p></div>
                   <ViewSources citations={result.citations} confidence={result.confidence} />
                 </div>
               )}
