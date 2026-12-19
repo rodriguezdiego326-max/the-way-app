@@ -199,7 +199,11 @@ sql('update billing_candidate.purchase_binding_config set enabled=true');
 if(migrated){
  // Exercise a paused UPDATE and INSERT over the real local REST boundary.
  // The short-term token bucket is independent of the daily allowance.
- sql(`insert into public.rate_limit_buckets(identifier,tokens) values('${member.id}',19.123456);
+ // The closed-release request above consumes a short-term token before
+ // the billing denial. Its daily allowance remains intact. Reuse that row.
+ assert.equal(sql(`select count(*) from public.rate_limit_buckets where identifier='${member.id}'`),'1');
+ assert.equal(sql(`select count(*) from public.rate_limit_buckets where identifier='${owner.id}'`),'0');
+ sql(`update public.rate_limit_buckets set tokens=19.123456,last_refill_at=clock_timestamp() where identifier='${member.id}';
  revoke insert(identifier,endpoint,tokens,last_refill_at),update(tokens,last_refill_at)
  on public.rate_limit_buckets from service_role;`);
  const counters=()=>sql('select id,identifier,tokens::text,last_refill_at from public.rate_limit_buckets order by id');
