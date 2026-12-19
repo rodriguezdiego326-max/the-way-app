@@ -134,3 +134,22 @@ test('a follow-up uses the existing chat and a denied save does not reserve anot
  assert.deepEqual(f.calls.map(args=>args[7]),['A1','A1']);
  assert.deepEqual(f.turns.at(-1),['A','A1','assistant']);
 });
+
+for(const [lang,send,warning] of [
+ ['WEB','Send','This request may count toward your daily limit. Check Membership.'],
+ ['RV1909','Enviar','La consulta podría contar para tu límite diario. Revisa Membresía.']
+]){
+ test('a missing reply keeps the question visible without a second send / '+lang,async t=>{
+  const f=await setup(t,lang);
+  f.answer=async(...args)=>{f.calls.push(args);throw Error(warning)};
+  await type('saved question');await click(send);
+  assert.equal(f.calls.length,1);
+  assert.ok(document.body.textContent.includes('saved question'));
+  assert.ok($('[role=alert]').textContent.includes(warning));
+  assert.deepEqual(f.turns,[['A','A1','user']]);
+  assert.equal($('textarea').value,'');
+  assert.equal($('textarea').disabled,false);
+  await act(async()=>enter());
+  assert.equal(f.calls.length,1);
+ });
+}

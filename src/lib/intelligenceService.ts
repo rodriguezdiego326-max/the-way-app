@@ -72,24 +72,38 @@ export async function fetchIntelligenceResponse(
   };
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  const retryMessage = es ? 'No se pudo obtener una respuesta. Inténtalo de nuevo.' : 'Something went wrong. Please try again.';
-  const response = await fetch(
-    `${supabaseUrl}/functions/v1/the-way-intelligence`,
-    {
+  const interrupted = es
+    ? 'No se pudo confirmar la respuesta. La consulta podría contar para tu límite diario. Revisa las consultas disponibles en Membresía antes de volver a enviarla.'
+    : 'We couldn’t confirm the answer. This request may count toward your daily limit. Check your remaining requests in Membership before sending it again.';
+  // A response can be lost after the server reserves a use. Bound both
+  // headers and the body, even if a transport ignores cancellation.
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(interrupted));
+      controller.abort();
+    }, 120_000);
+  });
+  const readAnswer = async () => {
+    const response = await fetch(`${supabaseUrl}/functions/v1/the-way-intelligence`, {
       method: 'POST',
-      headers: {
-        ...headers,
-        'apikey': supabaseAnonKey,
-      },
+      redirect: 'error',
+      headers: { ...headers, 'apikey': supabaseAnonKey },
       body: JSON.stringify(request),
-    },
-  ).catch(() => { throw new Error(retryMessage); });
+      signal: controller.signal,
+    });
+    return { response, data: await response.json().catch(() => null) };
+  };
+  const { response, data } = await Promise.race([readAnswer(), deadline])
+    .catch(() => { throw new Error(interrupted); })
+    .finally(() => clearTimeout(timer));
 
   if (!response.ok) {
     const status = response.status;
-    const detail = await response.json().catch(() => null);
+    const detail = data;
     const code = detail?.error;
-    let errorMessage = retryMessage;
+    let errorMessage = interrupted;
     // A daily reservation and a short rate limit both use 429. Only the
     // explicit daily code can establish when the limit resets.
     if (status === 429 && code === 'limit_reached') {
@@ -129,9 +143,8 @@ export async function fetchIntelligenceResponse(
     throw new Error(errorMessage);
   }
 
-  const data = await response.json().catch(() => null);
   if (data?.validation_passed !== true || typeof data.answer_summary !== 'string' || !data.answer_summary.trim()) {
-    throw new Error(retryMessage);
+    throw new Error(interrupted);
   }
   if ((await sessionForQuestion()).user?.id !== original.user?.id) throw new Error(changed);
   // Discard legacy diagnostics before the UI saves the structured payload.

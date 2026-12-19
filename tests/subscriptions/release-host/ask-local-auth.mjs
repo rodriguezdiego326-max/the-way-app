@@ -1,3 +1,4 @@
+import {questionAcrossPlans} from './question-across-plans.mjs';
 import {profileSessionFixture} from './profile-session-fixture.mjs';
 // Real password sessions on the one-use Supabase stack created by ask-local-auth.sh.
 import {chatFixture} from './history-local-schema.mjs';
@@ -33,6 +34,12 @@ await installAskFixture(s=>statements.push(s));
 statements.push(readFileSync(new URL('./ask-allowance.sql',import.meta.url),'utf8'));
 prepareLogs(s=>statements.push(s));
 sql(['begin;',...statements,rateDDL,chatFixture,citationFixture,`
+ create table public.memories(id uuid primary key,user_id uuid not null references public.profiles,
+  active boolean,category text,content text,created_at timestamptz);
+ alter table public.memories enable row level security;
+ revoke all on public.memories from public,anon,authenticated,service_role;
+ grant select on public.memories to authenticated;
+ create policy local_memory_read on public.memories for select to authenticated using(user_id=(select private.staging_export_actor()));
  create table public.checkout_cases(
   tx text primary key,original text not null,owner uuid not null,sku text not null,issued bigint not null,
   expires bigint not null,env text not null,state int not null,latest boolean not null);
@@ -113,7 +120,7 @@ async function ask(device,status,expected='',deep=false,language='English',quest
   response=await fetch(url,{...init,body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(15000)});
   return response;
  };
- const app=runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,fetch:transport});
+ const app=runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,fetch:transport,AbortController,setTimeout,clearTimeout});
  let result,message;
  try{result=await app.fetchIntelligenceResponse(question,null,deep?'deep_study':'simple',[],undefined,language)}
  catch(e){message=e.message}
@@ -392,7 +399,8 @@ assert.equal((await shared()).plan,'personal_plus');
 endPersonal('9610');
 await checkBalance(b,member,'free',7,4);
 assert.equal((await own()).seats[0].state,'accepted');
-await ask(b,200,'',true,'Spanish');
+const finishInterrupted=await questionAcrossPlans({origin,bundle,key:ANON_KEY,member,owner,b,o,signIn,used,checkBalance,sql});
+requests++;accepted++;
 await checkBalance(b,member,'free',7,3);
 activatePersonal('9611');
 await checkBalance(b,member,'personal_plus',7,3);
@@ -402,7 +410,8 @@ await checkBalance(b,member,'personal_plus',7,3);
 await createContent(b,false);
 await visibleContent(b,2);
 await privateChat();
-await ask(b,200,'',true);
+await finishInterrupted();
+requests++;accepted++;
 await checkBalance(b,member,'personal_plus',7,2);
 await checkBalance(o,owner,'family',11,11);
 endPersonal('9611');

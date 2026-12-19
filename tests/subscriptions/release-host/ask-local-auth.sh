@@ -46,6 +46,9 @@ PY
 mkdir -p "supabase/functions/$slug"
 (cd "$root" && node tests/subscriptions/release-host/"$mode"-local-edge.mjs) >"supabase/functions/$slug/index.ts"
 if [[ "$mode" == ask ]]; then
+  printf '\n[functions.memory-retrieval]\nverify_jwt = true\n' >>supabase/config.toml
+  mkdir -p supabase/functions/memory-retrieval
+  (cd "$root" && node tests/subscriptions/release-host/export-local-edge.mjs) >supabase/functions/memory-retrieval/index.ts
   printf '\n[functions.apple-subscription-production]\nverify_jwt = true\n' >>supabase/config.toml
   mkdir -p supabase/functions/apple-subscription-production
   (cd "$root" && node scripts/assemble-subscription-release-host.mjs "$work/handler" &&

@@ -7,5 +7,5 @@ const source=(await build({entryPoints:['supabase/functions/memory-retrieval/ind
  }}]})).outputFiles[0].text;
 assert.doesNotMatch(source,/SERVICE_ROLE|https:\/\//);
 process.stdout.write(`
-if(!/^http:\\/\\/(?:kong|supabase_kong_exportlocal[0-9]+):8000$/.test(Deno.env.get("SUPABASE_URL")||""))throw Error("local stack required");
+if(!/^http:\\/\\/(?:kong|supabase_kong_(?:export|ask)local[0-9]+):8000$/.test(Deno.env.get("SUPABASE_URL")||""))throw Error("local stack required");
 `+source);

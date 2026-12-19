@@ -93,7 +93,7 @@ for(const lang of ['English','Spanish']){
    ['ask_session_unavailable',503,es?/confirmar tu sesión/:/confirm your session/],
    ['ask_settings_changed',403,es?/consultas disponibles/:/remaining requests/],
    ['ask_settings_unavailable',503,es?/consultas disponibles/:/remaining requests/],
-   ['limit_reached',503,es?/inténtalo de nuevo/i:/try again/i]
+   ['limit_reached',503,es?/Membresía/:/Membership/]
   ]){
    globalThis.__askTransport=async()=>Response.json({error},{status});
    await assert.rejects(send(),message);
@@ -115,7 +115,7 @@ for(const lang of ['English','Spanish']){
    ()=>Response.json({answer_summary:' ',validation_passed:true}),
   ]){
    globalThis.__askTransport=async()=>reply();
-   await assert.rejects(send(),es?/^Error: No se pudo obtener una respuesta/:/^Error: Something went wrong/);
+   await assert.rejects(send(),es?/^Error: No se pudo confirmar.*límite diario.*Membresía/:/^Error: We couldn’t confirm.*daily limit.*Membership/);
   }
  });
 }
@@ -313,5 +313,40 @@ for(const [language,question] of [['English','What did we discuss about patience
   assert.deepEqual(sent.memory_evidence.map(e=>e.source_id),['prior']);
   assert.ok(!JSON.stringify(sent).includes(current));
   assert.doesNotMatch(JSON.stringify(sent),/archive-private|open-private/);
+ });
+}
+
+for(const language of ['English','Spanish'])for(const phase of ['headers','body','complete']){
+ test('one Ask request with a bounded response / '+language+' / '+phase,async()=>{
+  const received=Promise.withResolvers(),pending=Promise.withResolvers();
+  let calls=0,alarm,clears=0,signal;
+  const good={validation_passed:true,answer_summary:'fixture answer'};
+  const client={auth:{getSession:async()=>({data:{session:{access_token:'local',user:{id:uid}}}})}};
+  const app=runInNewContext(actorBundle.outputFiles[0].text+'\naskApp',{
+   client,AbortController,
+   setTimeout(fn,ms){assert.equal(ms,120000);alarm=fn;return 18},
+   clearTimeout(id){assert.equal(id,18);clears++},
+   fetch:async(url,init)=>{
+    calls++;
+    signal=init.signal;
+    assert.equal(init.redirect,'error');
+    if(phase==='headers'){received.resolve();return pending.promise}
+    return {ok:true,json:async()=>{received.resolve();return phase==='body'?pending.promise:good}};
+   }
+  });
+  const reply=app.fetchIntelligenceResponse('Question',null,'simple',[],undefined,language);
+  await Promise.race([received.promise,reply]);
+  if(phase==='complete'){
+   assert.equal((await reply).answer_summary,good.answer_summary);
+   assert.equal(signal.aborted,false);
+  }else{
+   alarm();
+   await assert.rejects(reply,language==='Spanish'?/podría contar.*Membresía/:/may count.*Membership/);
+   assert.ok(signal.aborted);
+   pending.resolve(phase==='headers'?Response.json(good):good);
+   await new Promise(resolve=>setImmediate(resolve));
+  }
+  assert.equal(clears,1);
+  assert.equal(calls,1);
  });
 }

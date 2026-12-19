@@ -28,6 +28,17 @@ const localRuntime={
 async function localRequest(url,opts={}){
  if(url==='https://api.openai.com/v1/chat/completions'){
   if(opts.body.includes('excluded-marker'))throw Error('unexpected private metadata');
+  // In these two cases a real local retrieval result must reach this stub
+  // once, then disappear after the owner archives the matching conversation.
+  const prompt=JSON.parse(opts.body).messages[1].content;
+  if(prompt.includes('faro azul') || prompt.includes('green lighthouse')){
+   const matches=prompt.includes('prior-private-marker');
+   if(matches!==prompt.includes('faro azul') || prompt.includes('other-private-marker') ||
+      prompt.includes('Previous conversation: ¿De qué hablamos sobre el faro azul?') ||
+      prompt.includes('Previous conversation: What did we discuss about the green lighthouse?') ||
+      /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i.test(prompt))
+    throw Error('unexpected private context');
+  }
   return Response.json({choices:[{message:{content:JSON.stringify({answer_summary:'A local fixture response.'})}}]});
  }
  const target=new URL(url);
