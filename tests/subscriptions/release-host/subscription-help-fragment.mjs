@@ -20,6 +20,9 @@ export function subscriptionHelp(mailbox){
   </ul>
   <h3>Apple shows an active plan but SOLAPATH shows Free</h3>
   <p>If you can sign in to your original SOLAPATH account, open Membership. Try <strong>Check receipts</strong>, then <strong>Restore purchases</strong> if available. Avoid buying the plan again.</p>
+  <h3>My shared Family access paused</h3>
+  <p>Check whether both adults still have approval. If an approval expired, renew it first. If either adult withdrew approval, the purchaser must send a new invitation after both approvals are current. The other adult must accept it. Taking over a household does not transfer its Apple purchase.</p>
+  <h3>I still need help signing in or getting access</h3>
   <p>If you deleted your original account, creating a new one with the same email won’t transfer the purchase. If you’re locked out or still missing access, <a href="${contact}">email SOLAPATH about access</a> at ${mailbox}. Describe the issue briefly. Leave out passwords, verification codes, receipts, payment information and private chats.</p>
 </section>
 <section lang="es" aria-labelledby="ayuda-suscripcion">
@@ -31,6 +34,9 @@ export function subscriptionHelp(mailbox){
   </ul>
   <h3>Apple indica que mi plan está activo, pero SOLAPATH muestra Gratis</h3>
   <p>Si puedes entrar a tu cuenta original de SOLAPATH, abre Membresía. Usa <strong>Verificar recibos</strong> y luego <strong>Restaurar compras</strong> si está disponible. Evita volver a comprar el plan.</p>
+  <h3>Se pausó mi acceso compartido al plan Familia</h3>
+  <p>Comprueba si ambos adultos tienen la aprobación vigente. Si una aprobación venció, renuévala primero. Si uno de los adultos retiró su aprobación, quien compró el plan debe enviar una nueva invitación cuando ambas aprobaciones estén vigentes. El otro adulto debe aceptarla. Administrar el hogar no transfiere la compra de Apple.</p>
+  <h3>Aún necesito ayuda para iniciar sesión o recuperar el acceso</h3>
   <p>Si eliminaste tu cuenta original, crear otra con el mismo correo no transfiere la compra. Si no puedes entrar o sigues sin acceso al plan, <a href="${contact}">escribe al equipo de SOLAPATH</a> a ${mailbox}. Describe brevemente el problema. Omite contraseñas, códigos de verificación, recibos, datos de pago y conversaciones privadas.</p>
 </section>\n`;
 }

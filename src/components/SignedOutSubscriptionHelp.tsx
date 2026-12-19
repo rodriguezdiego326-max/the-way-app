@@ -9,6 +9,50 @@ const pages = {
   support: 'https://solapath.app/support',
 } as const;
 
+// Mount a fresh fallback for each failed link. A delayed clipboard result
+// from a previous request cannot change a later link's status.
+function HelpAddress({ url, es }: { url: string; es: boolean }) {
+  const [status, setStatus] = useState<'ready' | 'copying' | 'copied' | 'manual'>('ready');
+  const active = useRef(false);
+
+  async function copyAddress() {
+    if (active.current) return;
+    active.current = true;
+    setStatus('copying');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        window.navigator.clipboard.writeText(url),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('clipboard_timeout')), 4000);
+        }),
+      ]);
+      setStatus('copied');
+    } catch {
+      setStatus('manual');
+    } finally {
+      clearTimeout(timer);
+      active.current = false;
+    }
+  }
+
+  return (
+    <div className="mt-2 text-sm text-ivory-200">
+      <p role="alert" className="break-words">
+        {es ? 'Si el enlace no se abrió, copia esta dirección en Safari.' : 'If the link didn’t open, copy this address into Safari.'}
+        {' '}<span className="select-text">{url}</span>
+      </p>
+      <button type="button" className="min-h-11 text-gold-200 underline" onClick={copyAddress} disabled={status === 'copying'}>
+        {es ? 'Copiar dirección' : 'Copy address'}
+      </button>
+      <p role="status" aria-live="polite">
+        {status === 'copied' && (es ? 'Dirección copiada.' : 'Address copied.')}
+        {status === 'manual' && (es ? 'Mantén presionada la dirección para copiarla.' : 'Touch and hold the address to copy it.')}
+      </p>
+    </div>
+  );
+}
+
 export default function SignedOutSubscriptionHelp({ es }: { es: boolean }) {
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState<keyof typeof pages | null>(null);
@@ -65,10 +109,7 @@ export default function SignedOutSubscriptionHelp({ es }: { es: boolean }) {
           ? 'Si se pausó el acceso familiar, comprueba la elegibilidad de ambos adultos. Después de retirar una aprobación, hay que aceptar una nueva invitación. Nunca compartas contraseñas ni códigos de verificación.'
           : 'If Family access paused, check both adults’ eligibility. After either adult withdraws approval, sharing requires a new invitation and acceptance. Never share passwords or verification codes.'}</p>
         {link('support', 'SOLAPATH support', 'Soporte de SOLAPATH')}
-        {failed && <p role="alert" className="break-words text-xs text-ivory-300">
-          {es ? 'Si el enlace no se abrió, copia esta dirección en Safari.' : 'If the link didn’t open, copy this address into Safari.'}
-          {' '}<span className="select-text">{pages[failed]}</span>
-        </p>}
+        {failed && <HelpAddress key={failed} url={pages[failed]} es={es} />}
       </div>
     </details>
   );

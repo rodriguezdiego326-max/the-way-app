@@ -49,7 +49,7 @@ export interface Circle {
   name: string;
   circle_type: CircleType | string;
   description: string | null;
-  owner_profile_id: string;
+  owner_profile_id: string | null;
   privacy: string;
   created_at: string;
   updated_at: string;
@@ -174,7 +174,7 @@ export interface CircleCheckIn {
 export interface Encouragement {
   id: string;
   from_profile_id: string;
-  to_profile_id: string;
+  to_profile_id: string | null;
   circle_id: string | null;
   action_type: EncouragementAction | string;
   message: string | null;

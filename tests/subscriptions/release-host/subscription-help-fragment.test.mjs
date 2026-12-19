@@ -22,6 +22,7 @@ for(const [lang,labels] of [
   assert.ok(section.includes('<h2 id="'+heading+'">'));
   for(const label of labels)assert.ok(section.includes(label));
   for(const label of labels.slice(0,2))assert.ok(component.includes(label));
+  assert.match(section,lang==='es'?/venció.*nueva invitación.*aceptarla.*no transfiere la compra de Apple/:/expired.*new invitation.*must accept.*does not transfer its Apple purchase/);
   const urls=[...section.matchAll(/href="([^"]+)"/g)].map(m=>new URL(m[1]));
   assert.equal(urls.length,3);
   for(const url of urls.slice(0,2)){
