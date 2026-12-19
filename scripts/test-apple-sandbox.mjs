@@ -450,3 +450,24 @@ test('review links bind both languages to the recorded Apple product, tier and n
   assert.throws(()=>verifyProductMap(swift,draft,wrong));
  }
 });
+
+test('both deletion drafts use the help and renewal destinations available before account closure',()=>{
+ const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const screen=read('src/screens/AccountDeletionScreen.tsx');
+ const privacy=read('tests/subscriptions/APP-PRIVACY-REVIEW.md');
+ const submission=read('tests/subscriptions/APP-STORE-SUBMISSION-DRAFT.md');
+ const links=['https://solapath.app/support','https://apps.apple.com/account/subscriptions'];
+ for(const url of links) assert.ok(screen.includes("Browser.open({ url: '"+url+"' })"));
+ const copies=privacy.split('## Copy for the privacy and deletion pages')[1].split('## Support review')[0]
+  .split('\n').filter(line=>/^\*\*(English|Español)\*\*/.test(line));
+ assert.equal(copies.length,2);
+ for(const copy of copies)for(const url of links)assert.ok(copy.includes(']('+url+')'));
+ for(const title of ['English account help','Ayuda en español']){
+  const section=submission.split('### '+title)[1].split('### ')[0];
+  assert.ok(section.includes(']('+links[0]+')'));
+ }
+ for(const [,href] of privacy.matchAll(/\]\(([^)]+)\)/g)){
+  if(href.startsWith('https://'))continue;
+  assert.ok(fs.statSync(new URL('../tests/subscriptions/'+href,import.meta.url)).isFile(),href);
+ }
+});

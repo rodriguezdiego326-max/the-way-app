@@ -1,0 +1,42 @@
+# SOLAPATH iOS app privacy review
+
+December 18, 2026 · Proposed answers for the subscription candidate · Internal review only
+
+**Hold submission.** The public [privacy policy](https://solapath.app/privacy) and [deletion instructions](https://solapath.app/delete-data) describe a minimal deletion audit. In the local deletion run, removing the Auth account left the original account identifier attached to the purchase. A new account using the same email and the adult who inherited the household both failed to claim it. The retained purchase needs a stated purpose, duration, access restrictions and a tested support route. The owner still needs to decide those terms. No production purchase or personal data was used.
+
+## Proposed App Store Connect entries
+
+Use [Apple’s privacy definitions](https://developer.apple.com/app-store/app-privacy-details/) and [App Review Guidelines 5.1.1 and 5.1.2](https://developer.apple.com/app-store/review/guidelines/#privacy). Include partner processing. Check whether off-device data remains accessible beyond the individual request. Reconcile this table against the signed app, SDK privacy reports, deployed endpoint settings and provider retention. Treat missing evidence as unresolved.
+
+| Data | Proposed linkage and purpose | Evidence and remaining check |
+| --- | --- | --- |
+| Name, Email Address, User ID | Linked · App Functionality. Add Product Personalization to the fields used for tailoring. | [Profile](../../src/lib/types.ts) and account sign-in. The [Ask client](../../src/lib/intelligenceService.ts) omits the actual display name from its profile context. The name may still occur in free text. Confirm any email marketing separately. |
+| Purchase History, User ID | Linked · App Functionality | [Purchase ledger](entitlement-storage.sql) associates Apple references and plan history with the original account. [Deletion test](release-host/deletion-local-auth.mjs) checks that ownership survives closure. Do not infer that SOLAPATH receives card details from an Apple purchase. |
+| Other User Content | Linked · App Functionality and Product Personalization where used | [Chat history](../../src/lib/ownedAskHistory.ts), notes, prayers, saved study context and household contributions. Private Ask history stays with its author. Check shared and former-household visibility separately. Review messaging fields for Emails or Text Messages if enabled. |
+| Sensitive Info | Assume linked for review · App Functionality and Product Personalization | Inspect structured onboarding answers, theological preferences and church associations for explicitly collected religious beliefs. Distinguish those fields from unexpected content a user might type in a general note. Verify each stored field and its purpose. |
+| Product Interaction, Other Usage Data | Linked for daily limits · App Functionality | [Daily attempts](release-host/usage-family-api.sql) are per account and UTC day. Verify the separate purposes of engagement measurement and reminders before selecting Analytics or marketing. |
+| Device ID | Review as linked · App Functionality | [Push registration](../../src/lib/pushNotifications.ts) uses an installation identifier and token. Check registration, release on sign-out and provider retention. Do not include actual tokens in review evidence. |
+| Audio Data and transcript content | Review cloud processing separately · App Functionality | [Audio recovery test](release-host/storage-local-auth.mjs) uses disposable files. Check cloud processing, temporary copies after interruption, expiration and provider handling. An on-device recording alone does not establish off-device collection. |
+| Performance Data, Other Diagnostic Data | App Functionality. Linkage unresolved. | [Ask logs](release-host/ask-log-fixture.mjs) omit question text and direct account identifiers in the candidate. Check identifiers, request correlation and infrastructure logs across the whole deployed service before marking data unlinked. |
+| Customer Support | Verify channel, purpose and linkage | Review web and email support, dispute handling and any in-app report. Minimize identifiers. Never request passwords, codes or signed transactions. |
+
+**Tracking and third parties.** No tracking determination follows from these tests. Review advertising, analytics, SDK and partner uses across the signed app. Record any cross-service linking or broker sharing separately. The [AI consent dialog](../../src/components/AIProcessingConsentDialog.tsx) names OpenAI in both languages and lists the context that can accompany a question. Verify the same disclosure in the signed build before the user agrees. Test decline, withdrawal and a settings change during a request. A permission change cannot recall a request already sent.
+
+## Copy for the privacy and deletion pages
+
+Hold both drafts until retention and the purchase recovery procedure are approved. Add the actual retention period or disposal criteria before publication. Keep the existing deletion, audit and backup explanations consistent across the app and both web pages.
+
+**English** — Deleting your SOLAPATH account does not cancel an Apple subscription. To stop renewal, [manage subscriptions with Apple](https://apps.apple.com/account/subscriptions). You can continue deleting your account without waiting for your plan to end. If you purchased a subscription, we retain its transaction references, plan history and original SOLAPATH account identifier to prevent another account from claiming the purchase. A new account with the same email does not automatically regain access. For help with an active plan, [contact support](https://solapath.app/support) before deleting. Avoid buying the same plan again.
+
+**Español** — Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple. Para detener la renovación, [administra tus suscripciones con Apple](https://apps.apple.com/account/subscriptions). Puedes eliminar tu cuenta sin esperar a que venza el plan. Si compraste una suscripción, conservamos las referencias de las transacciones, el historial del plan y el identificador de la cuenta original de SOLAPATH para evitar que otra cuenta reclame la compra. Una cuenta nueva con el mismo correo no recupera el acceso automáticamente. Si necesitas ayuda con un plan activo, [contacta a soporte](https://solapath.app/support) antes de eliminar tu cuenta. Evita volver a comprar el mismo plan.
+
+## Support review for a closed account
+
+**Open release issue.** The current public support page directs general feedback through the app. The signed-out deletion email is for deletion requests. The app’s new help button can open the support page, but a former subscriber still needs a working signed-out billing channel. Verify receipt and resolution of a synthetic request before pointing customers there.
+
+1. Distinguish a lost login from a completed account deletion. For a lost login, use normal recovery and the original SOLAPATH account. For a completed deletion, explain that creating a new profile or taking over a household does not transfer the purchase.
+2. Direct the customer to Apple’s subscription management page to check renewals. Ask only for the minimum approved support details through an authenticated channel. Do not recommend buying again.
+3. Escalate unresolved ownership to the approved reviewer. Never reassign the purchase based only on a matching email or household role. Keep the case open until the support policy specifies how to handle a legitimate returning subscriber.
+4. Before submission, run the same case using disposable hosted accounts. Confirm that the original profile is gone, the receiving adult keeps eligible shared records, premium access cannot move without verification and the support team can resolve or explain the outcome. Attach only a sanitized result.
+
+The [15 retention proposals](A17-RETENTION-PROPOSALS-V5.md) remain unapproved. Record the reviewer, decision date, disposal tests and exceptions for each applicable category.

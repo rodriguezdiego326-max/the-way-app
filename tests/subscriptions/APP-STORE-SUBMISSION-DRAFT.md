@@ -83,11 +83,17 @@ Spanish: Las membresías opcionales reúnen herramientas de discipulado personal
 
 ## Privacy and account help for review
 
+Review the [App Store privacy worksheet and proposed deletion copy](APP-PRIVACY-REVIEW.md) against the signed release. Resolve the retention and return-to-service questions before posting either language.
+
 These paragraphs are proposed website and reviewer copy. Confirm the signed app’s labels, enabled features and [retention decisions](A17-RETENTION-PROPOSALS-V5.md) before use. Add the approved retention periods, processing exceptions and contact method before publishing a policy. No public page was changed.
 
 ### English account help
 
 **What does SOLAPATH keep about my membership?** We use Apple transaction references and plan changes to check your access and restore purchases. We count daily requests to show how much of your shared Ask and reflection allowance remains. If you use Family sharing, we record invitations, eligibility decisions and changes to shared access.
+
+**Can I get my purchase back with a new account?** A new account with the same email won’t automatically restore the old purchase. Taking over a household doesn’t transfer the subscription either. For an active plan, contact [support](https://solapath.app/support) before deleting your account. Avoid buying again.
+
+**Why did Ask stop after I changed a setting?** Ask checks AI permission and Memory before sending your question to the provider. If the check fails or a setting changes, check your remaining requests in Membership before resending. An attempt may already have counted. A request sent before you changed the setting cannot be recalled.
 
 **How do I control AI processing?** Open **You → Privacy & Data → AI & My Data**. You can decline or withdraw permission and keep using features such as Bible reading. With your permission, SOLAPATH sends your question to OpenAI. If Memory is enabled, relevant details from your profile, memories, study, prayers or recent conversations may be included. Withdrawing permission leaves saved conversations and memories in place.
 
@@ -108,6 +114,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 ### Ayuda en español
 
 **¿Qué información guarda SOLAPATH sobre mi membresía?** Usamos las referencias de transacciones de Apple y los cambios de plan para verificar tu acceso y restaurar compras. Contamos las consultas diarias para mostrarte cuántas te quedan del límite que comparten Preguntar y las reflexiones. Si compartes el plan Familia, registramos las invitaciones, las decisiones de elegibilidad y los cambios de acceso.
+
+**¿Recuperaré mi compra con una cuenta nueva?** Crear una cuenta con el mismo correo no restaura automáticamente la compra anterior. Asumir la administración del hogar tampoco transfiere la suscripción. Si tienes un plan activo, contacta a [soporte](https://solapath.app/support) antes de eliminar tu cuenta. Evita volver a comprar el plan.
+
+**¿Por qué se detuvo mi consulta al cambiar un ajuste?** SOLAPATH verifica el permiso para usar IA y la opción Memoria antes de enviar tu pregunta al proveedor. Si falla la verificación o cambias un ajuste, revisa las consultas disponibles en Membresía antes de volver a enviarla. Es posible que el intento ya se haya contado. El cambio no puede anular el envío de una consulta que el proveedor ya recibió.
 
 **¿Cómo controlo el uso de la IA?** Abre **Tú → Privacidad y datos → La IA y mis datos**. Puedes rechazar o retirar el permiso y seguir usando funciones como la lectura de la Biblia. Con tu permiso, SOLAPATH envía tu pregunta a OpenAI. Si activaste Memoria, se pueden incluir datos pertinentes de tu perfil, recuerdos, estudios, oraciones o conversaciones recientes. Al retirar el permiso se conservan las conversaciones y los recuerdos guardados.
 
@@ -142,7 +152,11 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 | Archive and delete two different synthetic chats | Check that archiving hides the chat while retaining its messages. A rejected deletion must preserve the conversation. A successful deletion should remove its messages and leave the other account intact. |
 | Review customer Membership and the owner panel | Require regular pricing and support links. Confirm there are no Sandbox purchase, test expiration or internal checkout controls. Use a separate diagnostic build for the owner test panel. |
 | Browse with 51 disposable records | Verify 50 entries on page one and one on page two. Remove the last item, return to page one and switch accounts during a reload. Confirm no old entries appear. |
+| End just one of two sessions | Confirm the closed session cannot change AI consent or Memory, read private history or start a new chat. Keep the other session open and verify the saved settings remain unchanged. |
+| Check a Family lapse and renewal | Confirm paid tools stop for both adults during a lapse, shared records survive and the purchaser cannot see the other adult’s chat. Renew once with an accepted adult, then again after removal. Only the accepted adult should regain access. |
 | Check the two deletion paths | Cancel memory deletion and verify the records remain. With disposable data, confirm it affects only the selected account’s memories. Use a separate disposable account for full deletion and verify the Apple renewal reminder. |
+| Open purchase help before deletion in both languages | Check the warning about retained Apple references, original account ID and same-email recovery. Verify support and Apple subscription management separately. A failed link must leave cancellation and deletion available. |
+| Resolve a purchase after account closure | Use a disposable purchase outside the grace test. Verify the signed-out support route, and confirm that matching an email or becoming the household owner cannot transfer access. Document the approved resolution for the original subscriber before sign-off. |
 
 ## Public page follow-up
 
