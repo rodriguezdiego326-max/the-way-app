@@ -53,7 +53,11 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
   (select count(*) from public.profiles),public.billing_release_enabled(),${reviewedFamilyTrigger}`),'3|3|3|f|t');
  const customer=process.env.SOLAPATH_CUSTOMER_CLOSURE==='1';
  const inventory=()=>sql(customer?sessionCatalog:legacyCatalog).split('\n').map(row=>row.split('|').slice(1));
- sql('begin;'+rateDDL+'commit;');
+ let verifyCounters;
+ if(customer){
+  const {prepareCounters}=await import('./ask-rate-legacy.mjs');
+  verifyCounters=prepareCounters(sql);
+ }else sql('begin;'+rateDDL+'commit;');
  const fields=statement=>sql(statement).split('\n').map(line=>line.split('|').slice(0,3).join('|'));
  const before=['field|matched|52','field|table_absent|20','link|matched|16'];
  assert.deepEqual(fields(linkQuery),before);
@@ -87,8 +91,9 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  sql(`begin;set local role service_role;
   insert into public.ai_usage_log(provider,model,success) values('isolated','synthetic',true);
   insert into public.audit_trail(query_id,provider) values('local-event','isolated');
-  insert into public.rate_limit_buckets(identifier,endpoint,tokens,last_refill_at)
-    values('${A}','intelligence',1,now()),('${C}','intelligence',2,now());
+  ${customer?`update public.rate_limit_buckets set tokens=case identifier when '${A}' then 1 else 2 end
+    where identifier in ('${A}','${C}');`:`insert into public.rate_limit_buckets(identifier,endpoint,tokens,last_refill_at)
+    values('${A}','intelligence',1,now()),('${C}','intelligence',2,now());`}
   commit;`);
  for(const table of ['ai_usage_log','audit_trail']){
   for(const client of [sessions.A,sessions.C,admin])assert.ok((await client.from(table).select('provider')).error);
@@ -184,6 +189,7 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  for(const name of ['family_profiles','family_members','family_walks','family_prayers','memories','ask_messages','billing_daily_usage'])
   assert.deepEqual(last[name],next[name]);
  if(drill)await drill.restore();
+ if(verifyCounters)verifyCounters(C);
  ok(await sessions.C.auth.signOut({scope:'local'}),'sign out');
  console.log('PASS lone owner closure blocked the in-progress download, removed that household and preserved the other household');
  assert.equal(sql('select count(*) from auth.sessions'),'0');
