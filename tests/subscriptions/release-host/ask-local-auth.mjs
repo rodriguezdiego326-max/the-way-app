@@ -1,4 +1,5 @@
 // Real password sessions on the one-use Supabase stack created by ask-local-auth.sh.
+import {exerciseCheckout} from './checkout-local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {randomBytes,createHmac} from 'node:crypto';
@@ -29,6 +30,13 @@ await installAskFixture(s=>statements.push(s));
 statements.push(readFileSync(new URL('./ask-allowance.sql',import.meta.url),'utf8'));
 prepareLogs(s=>statements.push(s));
 sql(['begin;',...statements,rateDDL,`
+ create table public.checkout_cases(
+  tx text primary key,original text not null,owner uuid not null,sku text not null,issued bigint not null,
+  expires bigint not null,env text not null,state int not null,latest boolean not null);
+ create unique index one_current on public.checkout_cases(original) where latest;
+ alter table public.checkout_cases enable row level security;
+ revoke all on public.checkout_cases from public,anon,authenticated,service_role;
+ grant select on public.checkout_cases to service_role;
  alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text;
  alter table public.profiles enable row level security;
  revoke all on public.profiles from anon,authenticated,public,service_role;
@@ -306,6 +314,7 @@ for(const table of ['ai_usage_log','audit_trail']){
  assert.ok(error,'direct signed-in access to logs');
 }
 assert.equal(sql('select count(*) from public.ai_usage_log where user_id is not null or session_id is not null'),'0');
+await exerciseCheckout({sql,createAccount,signIn});
 sql('update billing_candidate.purchase_binding_config set enabled=false');
 await ask(o,503,'verify your access');
 assert.equal(used(owner.id),1);

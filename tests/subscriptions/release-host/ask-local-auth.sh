@@ -47,6 +47,9 @@ if [[ "$mode" == ask ]]; then
   mkdir -p supabase/functions/apple-subscription-production
   (cd "$root" && node scripts/assemble-subscription-release-host.mjs "$work/handler" &&
     node tests/subscriptions/release-host/family-local-edge.mjs "$work/handler") >supabase/functions/apple-subscription-production/index.ts
+  printf '\n[functions.checkout-local]\nverify_jwt = true\n' >>supabase/config.toml
+  mkdir -p supabase/functions/checkout-local
+  (cd "$root" && node tests/subscriptions/release-host/family-local-edge.mjs "$work/handler" checkout) >supabase/functions/checkout-local/index.ts
 fi
 fi
 trap cleanup EXIT
