@@ -23,6 +23,14 @@ The [deletion test](release-host/deletion-local-auth.mjs) distinguished four out
 
 The [Staging catalog comparison](release-host/deletion-catalog.mjs) identified missing deletion dependencies. These results cannot support a claim of hosted deletion, backup erasure or anonymous diagnostics. The [retention register](staging-export/retention-proposals-v5.json) remains provisional.
 
+## December 18 hosted comparison
+
+The [two-service report](release-host/regular-service-comparison.mjs) found an empty temporary transcription bucket in each project. The regular backend contained four nonempty public help objects. Staging held no files. This was an inventory of Storage metadata. No file contents were opened and device recordings, provider copies, backups and downloads remain separate.
+
+The [isolated restore](release-host/storage-local-auth.mjs) captured four synthetic files before deletion. Two accounts shared a job identifier. A terminal entry suppressed the two deleted parts for its owner even when an outdated active list included them. Missing disposition data and damaged bytes stopped recovery. Retrying after the first file and replaying again restored just two allowed files, with identical lengths and digests. Before a real recovery, establish a trusted record of deletions outside the backup, reconcile the current account state and confirm backup expiry. The trial used an in-memory manifest and a separate private destination.
+
+The regular service had the expected deletion fields and a known indentation-only variant of the reviewed routine. Its subscription schema still differs. Confirm the regular release's actual handling of ownership, rate limits and usage after integration. The separate Staging service now requires an active session for profile access. Its app-facing chat and memory tables retain the restricted export permissions. No hosted account was erased.
+
 ## Closing a Family household
 
 Before publishing, confirm these outcomes on the intended service using two separate test households. Keep the Apple grace tester out of both. The [combined rehearsal](release-host/export-closure-local.mjs) checks these cases with synthetic records.

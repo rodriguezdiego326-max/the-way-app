@@ -26,6 +26,12 @@ The second adult allocation must be verified end to end before advertising it. D
 - Capture four review screenshots from a functioning customer candidate. Select Monthly for the two monthly IDs and Yearly for the two annual IDs. Show the matching plan, price, renewal interval, and only an eligible offer. Exclude diagnostics, real account details, and paused checkout screens. Compare both languages against the Apple sheet before release.
 - [Privacy](https://solapath.app/privacy), [Terms](https://solapath.app/terms), [Support](https://solapath.app/support) and [data deletion](https://solapath.app/delete-data) opened in a desktop browser. The visible pages lacked subscription-specific guidance. Review transaction data use and retention, renewal and cancellation, restore steps and the distinction between deleting an account and canceling Apple billing before launch. Verify in-app links on the signed build. No website edits or submission.
 
+### December 18 product reconciliation
+
+The [cross-check](release-host/store-review-checks.test.mjs) matches the historical group, four product IDs, durations, levels and both sets of review instructions. The browser requested a new login on December 18. Only Personal Plus Monthly had a recorded U.S. price in the December 15 evidence. The recorded $5.99 and one-week offer are historical observations. Eligibility was unverified. Keep those figures out of listing copy until the final storefront check.
+
+The December 15 evidence listed Apple Business, Apple School Manager and multiseat purchasing for all four products. SOLAPATH currently tests a purchaser inviting one eligible adult. Verify the purchase channels separately using [Apple’s subscription settings](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/auto-renewable-subscription-information/). For a household-only launch, the working recommendation is App Store sales only, subject to owner approval. No product setting was changed.
+
 ## Product review on the signed candidate
 
 The [December 15 App Store Connect readback](evidence/APPLE-LAUNCH-READBACK-2026-12-15.json) identifies the following four products. These links lead to the regular app. Confirm that the current group and storefront still match before using them. On December 18, [automated Membership checks](../../scripts/test-membership-ui.mjs) exercised both languages for every row with a simulated catalog, a cancelled sheet and intercepted browser links. No live price or screenshot was collected.
@@ -76,8 +82,17 @@ Spanish: Las membresías opcionales reúnen herramientas de discipulado personal
 2. Select Monthly or Yearly. Compare Personal Plus and Family. The price and renewal interval come from Apple. The daily allowance applies to Ask and AI responses to reflections together.
 3. Complete a Sandbox purchase and return to Membership. Verify the paid plan. In Ask, try Deep study, then reopen Membership to see the remaining allowance. Declining the AI permission should still allow Bible reading and personal prayer.
 4. On the same SOLAPATH and Apple accounts, use Check receipts and Restore purchases to recover the existing purchase. Do not buy it again. Manage Apple subscriptions opens Apple’s subscription controls.
-5. For the Family review, use the separate prequalified adult account supplied privately. The purchaser invites the adult and the adult accepts. Verify shared access, then revoke it. A shared adult’s own paid plan can still read Free. Use only synthetic household data.
+5. For the Family review, use the separate prequalified adult account supplied privately. The purchaser invites the adult and the adult accepts. Verify shared access, then revoke it. Check the shared access line separately from the adult’s personal subscription. An adult without a separate purchase may see Free as their personal plan during sharing. Use only synthetic household data.
 6. Find account controls under You → Privacy & Data. Use the separate disposable review account for deletion. Deletion does not cancel Apple renewal.
+
+### Instrucciones en español para la revisión
+
+1. Inicia sesión con la cuenta principal de revisión. En **Hoy**, toca tu inicial arriba a la derecha y abre **Membresía**.
+2. Elige **Mensual** o **Anual** y compara **Personal Plus** con **Familia**. Comprueba el precio y el período que muestra Apple. Las consultas y las respuestas de IA a las reflexiones comparten un límite diario.
+3. Completa una compra de prueba en el entorno Sandbox de Apple. Vuelve a **Membresía** y confirma el plan. Haz una consulta de estudio avanzado y revisa cuántas consultas quedan. Si rechazas el permiso para usar la IA, aún podrás leer la Biblia y orar.
+4. Con las mismas cuentas de SOLAPATH y Apple, toca **Verificar recibos** y, si hace falta, **Restaurar compras**. No vuelvas a comprar el plan. **Administrar suscripciones de Apple** abre los controles de Apple.
+5. Para probar Familia, usa las dos cuentas de revisión autorizadas. La persona que compró el plan invita al otro adulto, quien debe aceptar la invitación. Comprueba el acceso compartido y luego retíralo. El plan personal del adulto puede seguir siendo gratuito mientras disfruta del acceso compartido. Usa solo datos ficticios.
+6. En **Tú → Privacidad y datos**, usa la cuenta desechable de revisión para probar la eliminación. Eliminar la cuenta no cancela la renovación de Apple.
 
 **Before pasting the notes** verify all paths on the submitted build, supply the separate accounts through App Store Connect, and remove any unavailable step. Never commit sign-in details or transaction proofs.
 
