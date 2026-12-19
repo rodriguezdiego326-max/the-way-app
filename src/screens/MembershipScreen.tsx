@@ -247,7 +247,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       const owner = await recheckMembershipQuote(product);
       const current = () => pendingQuote.current === stamp && document.visibilityState !== 'hidden';
       if (!current()) throw new Error('quote_unavailable');
-      const result = await purchaseCustomerMembership(shown.id, dailyAsk, owner, current, shown);
+      const result = await purchaseCustomerMembership(shown.id, dailyAsk, owner, current, shown, { plan: billing.plan, shared: sharedAsk });
       if (result === 'cancelled') setPurchaseNotice(text('Purchase cancelled.', 'Compra cancelada.'));
       else if (result === 'verified') setAcknowledged(true);
     } catch (error) {
@@ -261,6 +261,9 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
       } else if (error instanceof Error && error.message === 'quote_unavailable') {
         setPurchaseNotice(text('Could not confirm the Apple price. Checkout did not open. Refresh plan details.',
           'No pudimos confirmar el precio de Apple. La compra no se inició. Actualiza los detalles del plan.'));
+      } else if (error instanceof Error && error.message === 'checkout_access_changed') {
+        setPurchaseNotice(text('Your plan or shared access changed. Review your access before trying again.',
+          'Tu plan o acceso compartido cambió. Revisa tu acceso antes de volver a intentarlo.'));
       } else if (error instanceof Error && error.message === 'checkout_terms_changed') {
         setPurchaseNotice(text('Plan limits changed. Review the updated limits before continuing.', 'Los límites cambiaron. Revisa los nuevos límites antes de continuar.'));
       } else if (error instanceof Error && error.message === 'checkout_not_started') {

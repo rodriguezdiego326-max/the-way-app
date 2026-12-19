@@ -126,6 +126,28 @@ export async function capture({sql,actorIds,sessions,admin,ok,origin}){
   }
   writeFileSync(journal,original,{mode:0o600,flush:true});
   console.log('PASS missing, truncated, duplicate, malformed and unconfirmed deletion history blocked resumed file recovery');
+  // Change only the disposable backup copy and the isolated restore target.
+  // A mismatched byte or an existing inconsistent row must not be overwritten.
+  const file=backup[2].file,good=await get(input,file);
+  const altered=Buffer.from(good);altered[0]^=1;
+  ok(await input.remove([file]),'replace fixture');
+  await put(input,file,altered);
+  await assert.rejects(replay(false),/file drift/);
+  assert.equal(count(target),0);
+  ok(await input.remove([file]),'remove damaged backup');
+  await put(input,file,good);
+  sql("update drill_restore.records set data='{}'::jsonb");
+  await assert.rejects(replay(false),e=>e.code==='ERR_ASSERTION');
+  assert.equal(sql('select data from drill_restore.records'),'{}');
+  assert.equal(count(target),0);
+  sql('delete from drill_restore.records');
+  await replay(false);
+  ok(await output.remove([file]),'simulate target drift');
+  await put(output,file,altered);
+  await assert.rejects(replay(false),e=>e.code==='ERR_ASSERTION');
+  assert.equal(digest(await get(output,file)),digest(altered));
+  ok(await output.remove([file]),'clear damaged output');
+  console.log('PASS altered backup bytes, inconsistent partial data and damaged restored bytes each stopped recovery without silent overwrite');
   await replay(false);await replay(false);
   assert.equal(count(target),1);
   assert.ok(sql('select owner from drill_restore.records')===C);

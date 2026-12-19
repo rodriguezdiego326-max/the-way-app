@@ -1063,3 +1063,34 @@ test('retiring a preflight attempt cannot clear a reminder on the next account',
  assert.equal(f.storage.size,1);
  assert.equal((await m.loadCustomerBillingStatus()).review.id,saved);
 });
+
+for(const reason of ['personal upgrade','lost sharing','accepted sharing','usage alone']){
+ test('membership snapshot after queue lookup / '+reason,async()=>{
+  const gate=deferred();
+  const {module:m,f}=await harness({...live,readWait:gate.wait,purchase:{status:'cancelled'}});
+  const day=new Date().toISOString().slice(0,10);
+  const current=(plan,shared,remaining)=>({data:{status:'available',checkoutEnabled:true,plan,dailyAsk:limits,
+   askAllowance:{day,limit:shared?17:limits[plan],remaining,...(shared?{viaFamily:true}:{})}}});
+  const shared=reason==='lost sharing';
+  f.statusOverride=current('free',shared,2);
+  const work=m.purchaseCustomerMembership(family,limits,account,()=>true,undefined,{plan:'free',shared});
+  await until(()=>count(f,'unfinished')===1);
+  f.statusOverride=current(reason==='personal upgrade'?'personal_plus':'free',reason==='accepted sharing',1);
+  gate.resume();
+  if(reason==='usage alone'){
+   assert.equal(await work,'cancelled');
+   assert.equal(count(f,'purchase'),1);
+  }else{
+   await assert.rejects(work,/checkout_access_changed/);
+   assert.equal(count(f,'purchase'),0);
+  }
+  assert.equal(f.storage.size,0);
+  assert.equal(count(f,'restore')+count(f,'claim')+count(f,'finish'),0);
+ });
+}
+test('a new tier before the first check stops checkout before queue inspection',async()=>{
+ const {module:m,f}=await harness({...live,plan:'family'});
+ await assert.rejects(m.purchaseCustomerMembership(product,limits,account,()=>true,undefined,
+  {plan:'personal_plus',shared:false}),/checkout_access_changed/);
+ assert.equal(count(f,'unfinished')+count(f,'purchase')+f.storage.size,0);
+});

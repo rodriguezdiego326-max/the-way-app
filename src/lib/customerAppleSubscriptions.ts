@@ -216,19 +216,24 @@ async function acknowledge(account: string, row: PurchaseProof, current?: () => 
   if (result.status === 'not_pending') return;
   for (const remember of finished) remember(account, row.transactionId);
 }
-function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true }>, displayed: DailyAskLimits) {
+type DisplayedAccess = Readonly<{ plan: CustomerPlan; shared: boolean }>;
+function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true }>, displayed: DailyAskLimits, access?: DisplayedAccess) {
   if (!status.checkoutEnabled) throw new Error('checkout_paused');
   if (status.reviewUnavailable) throw Error('review_unavailable');
   if (status.review) throw Error('checkout_review');
+  if (access && (status.plan !== access.plan || (status.askAllowance?.viaFamily === true) !== access.shared)) {
+    throw Error('checkout_access_changed');
+  }
   const caps = status.dailyAsk;
   if (!caps || !validLimits(displayed) || caps.free !== displayed.free ||
       caps.personal_plus !== displayed.personal_plus || caps.family !== displayed.family) {
     throw Error('checkout_terms_changed');
   }
 }
-export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits, quoteOwner?: string, quoteCurrent: () => boolean = () => true, shown?: AppleProduct): Promise<'verified'|'cancelled'|'pending'> {
+export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits, quoteOwner?: string, quoteCurrent: () => boolean = () => true, shown?: AppleProduct, displayedAccess?: DisplayedAccess): Promise<'verified'|'cancelled'|'pending'> {
   if (!product.test(productId) || busy) throw new Error('purchase_unavailable');
   // Snapshot only the fields used by the native comparison before any await.
+  const access = displayedAccess && { ...displayedAccess };
   const displayedQuote = shown && JSON.stringify({
     id: shown.id, price: shown.price, eligibleForIntro: shown.eligibleForIntro,
     introOfferPresent: shown.introOfferPresent, introOfferIsFreeTrial: shown.introOfferIsFreeTrial,
@@ -242,7 +247,7 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
     if (quoteOwner !== undefined && account !== quoteOwner) throw new Error('account_changed');
     if (!quoteCurrent()) throw Error('quote_unavailable');
     // Recheck even if the app rendered an enabled button before a pause.
-    requireCheckout(await requireEnabled(account), displayed);
+    requireCheckout(await requireEnabled(account), displayed, access);
     // Another device or an earlier install may have no local reminder.
     // Do not start a second sheet or silently submit a receipt on this tap.
     const revision = transactionRevision;
@@ -251,7 +256,7 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
     if (!rows || rows.length || revision !== transactionRevision) throw Error('receipt_check_required');
     // The queue read can outlive the user's session or a checkout pause.
     const status = await requireEnabled(account);
-    requireCheckout(status, displayed);
+    requireCheckout(status, displayed, access);
     if (!quoteCurrent()) throw Error('quote_unavailable');
     const target = productId.includes('.family.') ? 'family' : 'personal_plus';
     const review: CheckoutReview = { id: crypto.randomUUID(), target, changingTier: status.plan !== target, outcome: 'unconfirmed' };
