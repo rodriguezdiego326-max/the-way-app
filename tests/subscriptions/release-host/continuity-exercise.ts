@@ -3,7 +3,7 @@
 type Conn=any;
 const expect=(ok:unknown)=>{if(!ok)throw Error('unexpected result')};
 const data=(result:Conn)=>{if(result.error)throw Error('operation');return result.data};
-export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn,hosted=false,inspectMemory?: (c:Conn,id:string,on:boolean,q:string)=>Promise<void>, populated?: (args:Conn)=>Promise<void>){
+export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn,hosted=false,inspectMemory?: (c:Conn,id:string,on:boolean,q:string)=>Promise<void>, populated?: (args:Conn)=>Promise<void>,closure?: (args:Conn)=>Promise<void>){
  const owned=new Map<string,string>();
  let cleanupFamily:(()=>Promise<void>)|null=null;
  const checks:string[]=[];
@@ -231,6 +231,7 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   await Promise.all([verify(a,b),verify(b,a)]);
   checks.push('two_private_app_exports');
   stage='signout';
+  const previousToken=hosted&&closure?data(await a.c.auth.getSession()).session.access_token:undefined;
   data(await a.c.auth.signOut({scope:'local'}));
   if(hosted){
    stage='ended_session';
@@ -241,7 +242,9 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   expect((await profile(second,a.id)).memory_enabled===false);
   checks.push('signout_stops_export_and_preserves_second_login');
   stage='remove_fixture';
-  await dispose(a.id);
+  if(hosted&&populated&&closure){
+   await closure({a,b,previousToken,second,secondId,admin,marker,read,dispose,checks,progress:(v:string)=>{stage=v}});
+  }else await dispose(a.id);
   await rejectExport(second,a.id);
   await verify(b,a);
   if(hosted&&populated){
