@@ -1,3 +1,4 @@
+import {assembleStorage} from './staging-ask-change.mjs';
 import {disposableStorageTrial,preflight} from './staging-ask-storage.mjs';
 import {citationFixture} from './ask-citation-fixture.mjs';
 import {prepareLogs} from './ask-log-fixture.mjs';
@@ -236,6 +237,27 @@ export function checkStagingAsk({test,db,id,rpc}){
   assert.equal((await rows('select count(*)::int n from public.ai_usage_log where user_id is null and session_id is null'))[0].n,1);
   await db.exec('rollback to empty_storage;release savepoint empty_storage');
   assert.deepEqual(await evaluate(),baseline);
+  // Test the separately guarded Staging migration on this isolated database.
+  // Only this test substitutes its temporary database identity.
+  const forward=assembleStorage('forward'),rollback=assembleStorage('rollback');
+  await reject(forward,/unexpected staging fingerprint/);
+  await reject(rollback,/unexpected staging fingerprint/);
+  const apply=forward.replaceAll(original,fixture),undo=rollback.replaceAll(original,fixture);
+  await reject("insert into billing_candidate.customer_sandbox_window values(true);"+apply,/controls or queues not idle/);
+  await reject('create table public.ai_usage_log(id uuid);'+apply,/unexpected staging storage state/);
+  await db.exec(apply);
+  assert.deepEqual(await evaluate(),{...baseline,missing:0,matched:5});
+  await reject(apply,/unexpected staging storage state/);
+  await reject("comment on table public.source_chunks is 'other';"+undo,/ownership or shape/);
+  await reject('alter table public.audit_trail add column extra text;'+undo,/ownership or shape/);
+  await reject('grant select on public.ai_usage_log to authenticated;'+undo,/unexpected staging storage state/);
+  await reject(log+';'+undo,/isolated and empty/);
+  await reject(audit+';'+undo,/isolated and empty/);
+  await reject("insert into public.library_authors values ('x','demo');"+undo,/isolated and empty/);
+  assert.deepEqual(await rpc(metadata),[]);
+  await db.exec(undo);
+  assert.deepEqual(await evaluate(),baseline);
+  await reject(undo,/unexpected staging storage state/);
  });
  rateTrial('limits citation reads to required metadata and detects unexpected access',async()=>{
   const report=sqlStatements(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'))[2].text;
