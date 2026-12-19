@@ -157,6 +157,26 @@ else {
   assert.equal(sql(`select has_function_privilege('${role}','public.release_closure_attempt_v1(uuid,uuid)','EXECUTE'),
     has_table_privilege('${role}','account_closure.in_flight','SELECT,INSERT,UPDATE,DELETE')`),role==='service_role'?'t|f':'f|f');
  }
+ for(const role of ['anon','authenticated','service_role']){
+  assert.equal(sql(`select has_function_privilege('${role}','account_closure.clean_expired()','EXECUTE')`),'f');
+ }
+ // Run each operator batch in the same temporary transaction. Keep a
+ // live lease on the original test identity and compare all Auth rows.
+ const sweep=sql(`begin;
+  create temp table retired as select gen_random_uuid() id from generate_series(1,103);
+  insert into auth.users(id) select id from retired;
+  insert into account_closure.in_flight select id,gen_random_uuid(),now()-interval '1 minute' from retired;
+  insert into account_closure.in_flight values('${account.id}',gen_random_uuid(),now()+interval '1 hour');
+  select account_closure.clean_expired();
+  select account_closure.clean_expired();
+  select account_closure.clean_expired();
+  select count(*),bool_and(account_id='${account.id}') from account_closure.in_flight;
+  select count(*) from auth.users join retired using(id);
+  rollback;`);
+ assert.equal(sweep,'100\\n3\\n0\\n1|t\\n103');
+ assert.equal(state(account.id),intact);
+ assert.equal(audits(),0);
+ console.log('PASS private cleanup drained expired attempts in batches of 100 and 3, retained the active attempt and every Auth user');
  const check=(id,sid)=>sql(`begin; set local role service_role;
   select public.delete_account_for_session_v1('${id}','${sid}','unknown',gen_random_uuid()); rollback;`);
  assert.equal(check(account.id,session(peer)),'f');

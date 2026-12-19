@@ -20,7 +20,8 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   }}]})).outputFiles[0].text;
  const prefix='com.rfgforge.solapath.',caps={free:2,personal_plus:7,family:11};
  const reminders=new Map(),finished=[],presented=[];
- const storage={read:async k=>reminders.get(k)??null,write:async(k,v)=>reminders.set(k,v),remove:async k=>reminders.delete(k)};
+ let pauseOnSave=false;
+ const storage={read:async k=>reminders.get(k)??null,write:async(k,v)=>{reminders.set(k,v);if(pauseOnSave)paused=true;},remove:async k=>reminders.delete(k)};
  const proof=tx=>({transactionId:tx,signedTransaction:'sample.'+tx+'.local'});
  let pending=[],restorable=[],offer,loseReply=false,paused=false;
  const ownerRows=()=>Number(sql(`select count(*) from billing_candidate.lineages where account_id='${buyer.id}'`));
@@ -62,7 +63,7 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   return runInNewContext(source+'\ncheckoutApp',{currentClient,nativeBridge,storage,crypto,TextEncoder,setTimeout,clearTimeout});
  };
  let app=open(login);
- let spent=0;
+ let spent=0,displayed;
  const verify=async(plan,limit)=>{
   const status=await app.loadCustomerBillingStatus();
   assert.equal(status.plan,plan);
@@ -71,10 +72,12 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   assert.equal(used(buyer.id),spent);
   assert.equal(used(other.id),0);
   assert.equal(status.review,undefined);
+  displayed={plan:status.plan,shared:status.askAllowance?.viaFamily===true};
  };
  async function buy(sku,status,tx){
   offer={sku,status,tx};
-  return app.purchaseCustomerMembership(prefix+sku,caps);
+  assert.ok(displayed);
+  return app.purchaseCustomerMembership(prefix+sku,caps,buyer.id,()=>true,undefined,displayed);
  }
  // Each state change is made by this runner, independent of the signed-in caller.
  const seed=(id,sku,original='8100',state=1,environment='Production')=>{
@@ -91,6 +94,16 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
  };
  const plus='plus.monthly';
  await verify('free',2);
+ // Change only the local status route after the client saves its reminder.
+ // Both routes use the disposable Auth session. No StoreKit sheet should open.
+ pauseOnSave=true;
+ await assert.rejects(buy(plus,'cancelled'),/checkout_paused/);
+ assert.equal(paused,true);
+ assert.equal(reminders.size+presented.length+finished.length+pending.length+ownerRows(),0);
+ await verify('free',2);
+ pauseOnSave=paused=false;
+ await verify('free',2);
+ console.log('PASS checkout pause after local reminder write reached the real handler and stopped before native handoff');
  await ask(login,200,'',false,'Spanish');
  spent++;
  await verify('free',2);

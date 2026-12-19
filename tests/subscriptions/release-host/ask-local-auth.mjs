@@ -554,7 +554,24 @@ const endPersonal=tx=>assert.equal(rpc(`billing_candidate.record_observation('95
 activatePersonal('9610');
 await checkBalance(b,member,'personal_plus',7,4);
 assert.equal((await shared()).plan,'personal_plus');
+// A member with an independent purchase never borrows access from an
+// expired approval. Expire both paths before restoring only the approval.
+const personalLogin=await signIn(member);
+const approvalTimes=sql(`select verified_at::text||'|'||expires_at::text from billing_candidate.family_adult_eligibility where membership_id='${m2}'`);
+assert.match(approvalTimes,/^[0-9. :+-]+\|[0-9. :+-]+$/);
+const [verifiedAt,expiresAt]=approvalTimes.split('|');
+sql(`update billing_candidate.family_adult_eligibility set verified_at=now()-interval '2 days',expires_at=now()-interval '1 day' where membership_id='${m2}'`);
+for(const login of [b,personalLogin])await checkBalance(login,member,'personal_plus',7,4);
+await checkBalance(o,owner,'family',11,11);
 endPersonal('9610');
+for(const login of [b,personalLogin])await checkBalance(login,member,'free',2,0);
+await privateChat();
+assert.equal(used(member.id),3);
+sql(`update billing_candidate.family_adult_eligibility set verified_at='${verifiedAt}',expires_at='${expiresAt}' where membership_id='${m2}'`);
+for(const login of [b,personalLogin])await checkBalance(login,member,'free',7,4);
+assert.equal((await own()).seats[0].invitation_id,seat);
+ok(await personalLogin.c.auth.signOut({scope:'local'}),'close separate buyer login');
+console.log('PASS independent Personal Plus survived review expiry, double expiry denied sharing and reapproval restored only prior remaining uses on both logins');
 await checkBalance(b,member,'free',7,4);
 assert.equal((await own()).seats[0].state,'accepted');
 const finishInterrupted=await questionAcrossPlans({origin,bundle,key:ANON_KEY,member,owner,b,o,signIn,used,checkBalance,sql});

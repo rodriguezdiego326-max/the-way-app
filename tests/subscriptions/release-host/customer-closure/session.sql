@@ -82,3 +82,22 @@ returns void language sql security invoker set search_path='' as $body$
 $body$;
 revoke all on function public.release_closure_attempt_v1(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.release_closure_attempt_v1(uuid,uuid) to service_role;
+
+-- Operator only. No customer, service or public RPC. Run one batch at a
+-- time. Expiration does not confirm closure or authorize deleting a user.
+create index in_flight_expiry on account_closure.in_flight(expires_at,account_id);
+create function account_closure.clean_expired()
+returns integer language sql security invoker set search_path='' as $cleanup$
+ with due as materialized (
+   select account_id,attempt from account_closure.in_flight
+   where expires_at<=statement_timestamp()
+   order by expires_at,account_id limit 100 for update skip locked
+ ), removed as (
+   delete from account_closure.in_flight i using due
+   where i.account_id=due.account_id and i.attempt=due.attempt
+     and i.expires_at<=statement_timestamp()
+   returning 1
+ )
+ select count(*)::integer from removed
+$cleanup$;
+revoke all on function account_closure.clean_expired() from public,anon,authenticated,service_role;

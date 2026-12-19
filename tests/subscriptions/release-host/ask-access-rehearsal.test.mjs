@@ -293,3 +293,71 @@ test('pilot distinguishes unavailable metrics from empty data and excludes per-r
  assert.equal(await app.getUsageDetails(signal),null);
  assert.equal(calls.length,0);
 });
+
+test('a regular-shaped database can add session verification and owner preview together with all six restrictions',async t=>{
+ const db=new PGlite();t.after(()=>db.close());
+ const actor='10000000-0000-4000-8000-000000000001',sid='20000000-0000-4000-8000-000000000001';
+ await db.exec(setup+legacy+other.map(table=>`
+  alter table public.${table} enable row level security;
+  grant all on public.${table} to authenticated,service_role;`).join('\n')+`
+  create schema auth; create schema private;
+  create table auth.users(id uuid primary key,banned_until timestamptz,deleted_at timestamptz);
+  create table auth.sessions(id uuid primary key,user_id uuid,aal text,not_after timestamptz);
+  create table private.app_admins(profile_id uuid primary key,role text,active boolean);
+  create function auth.jwt() returns jsonb language sql stable as $$select current_setting('request.jwt.claims')::jsonb$$;
+  create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;
+  insert into auth.users(id) values('${actor}');
+  insert into auth.sessions values('${sid}','${actor}','aal2',null);
+  insert into private.app_admins values('${actor}','APP_OWNER',true);
+  insert into public.library_authors(name) values('Fixture author');
+  insert into public.library_sources(title,source_type,authority_level,author_id,verified,content_status)
+    select 'Fixture title','scripture',1,id,true,'verified' from public.library_authors;
+  insert into public.source_chunks(source_id,chunk_index,text,verified,doctrine_tags)
+    select id,1,'restricted passage',true,array['faith'] from public.library_sources;
+  insert into public.ai_usage_log(provider,model,success,created_at,user_id) values('openai','fixture',true,now(),'${actor}');
+  set request.jwt.claims='{"sub":"${actor}","session_id":"${sid}","aal":"aal2","role":"authenticated"}';
+ `);
+ const migration=`
+  create schema billing_candidate;
+  revoke all on schema billing_candidate from public,anon,authenticated,service_role;
+  grant usage on schema billing_candidate to service_role;
+ `+read('session.sql')+'\n'+read('owner-read-candidate.sql')+'\n'+change+'\n'+grants;
+ const one=async q=>(await db.query(q)).rows[0];
+ const baseline=await db.query(snapshot);
+ const absent=async()=>assert.deepEqual(await one(`select to_regnamespace('billing_candidate') is null as empty,
+   to_regprocedure('public.solapath_owner_snapshot(text)') is null as absent,
+   has_table_privilege('authenticated','public.source_chunks','select') as original`),{empty:true,absent:true,original:true});
+ await absent();
+ await db.exec('begin;'+migration+'rollback;');
+ await absent();
+ assert.deepEqual((await db.query(snapshot)).rows,baseline.rows);
+ await db.exec('begin;'+migration+'commit;');
+ assert.deepEqual((await db.query(snapshot)).rows,baseline.rows);
+ await db.exec('set role service_role');
+ const active=async()=> (await one(`select public.billing_check_active_session('${actor}','${sid}') as ok`)).ok;
+ assert.equal(await active(),true);
+ await assert.rejects(db.query("select public.solapath_owner_snapshot('usage')"),/permission denied/);
+ await db.exec('reset role;set role authenticated');
+ for(const name of tables)await assert.rejects(db.query('select * from public.'+name),/permission denied/);
+ await assert.rejects(active(),/permission denied/);
+ const snapshotView=async view=>(await one("select public.solapath_owner_snapshot('"+view+"') as value")).value;
+ const result=await snapshotView('catalog');
+ assert.equal(result.length,1);
+ assert.deepEqual(result[0],{id:result[0].id,title:'Fixture title',author:'Fixture author',kind:'scripture',section:null,level:1,tags:['faith']});
+ assert.match(result[0].id,/^[0-9a-f-]{36}$/);
+ assert.equal(await snapshotView('sources'),1);
+ for(const view of ['openai','usage']){
+  const counts=await snapshotView(view);
+  assert.equal(counts.n,1);
+  assert.equal(JSON.stringify(counts).includes(actor),false);
+ }
+ for(const [field,value] of [['banned_until',"now()+interval '1 hour'"],['deleted_at','now()']]){
+  await db.exec('reset role;update auth.users set '+field+'='+value+'; set role service_role');
+  assert.equal(await active(),false);
+  await db.exec('reset role;set role authenticated');
+  await assert.rejects(snapshotView('catalog'),/owner access unavailable/);
+  await db.exec('reset role;update auth.users set '+field+'=null');
+ }
+ await db.exec('delete from auth.sessions;set role authenticated');
+ await assert.rejects(snapshotView('usage'),/owner access unavailable/);
+});
