@@ -3,7 +3,7 @@
 type Conn=any;
 const expect=(ok:unknown)=>{if(!ok)throw Error('unexpected result')};
 const data=(result:Conn)=>{if(result.error)throw Error('operation');return result.data};
-export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn){
+export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn,hosted=false){
  const owned=new Map<string,string>();
  let cleanupFamily:(()=>Promise<void>)|null=null;
  const checks:string[]=[];
@@ -134,6 +134,32 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   await cleanupFamily();
   expect(data(await a.c.rpc('get_my_family_adult_review'))===null);
   checks.push('adult_request_retry_withdrawal_and_removal');
+  const active=async(account:string,session:string)=>data(await admin.rpc('billing_check_active_session',
+   {p_account:account,p_session:session}));
+  const checkAsk=async(c:Conn,id:string,peerId:string)=>{
+   stage='session_check';
+   const claims=data(await c.auth.getClaims()).claims;
+   expect(claims.sub===id&&claims.aal==='aal1'&&typeof claims.session_id==='string');
+   const sid=claims.session_id;
+   expect(await active(id,sid)===true&&await active(peerId,sid)===false);
+   stage='preview';
+   const preview=data(await c.rpc('get_my_membership_preview_status'));
+   expect(preview.owner===false&&preview.subscription===false&&preview.translation===false);
+   stage='allowance';
+   const args={p_account:id,p_session:sid,p_aal2:false};
+   expect(data(await admin.rpc('billing_session_ask_allowance',args))===null);
+   expect((await c.rpc('billing_session_ask_allowance',args)).error);
+   return sid;
+  };
+  let firstId='',secondId='',peerId='';
+  if(hosted){
+   await requireClosed();
+   firstId=await checkAsk(a.c,a.id,b.id);
+   secondId=await checkAsk(second,a.id,b.id);
+   peerId=await checkAsk(b.c,b.id,a.id);
+   expect(new Set([firstId,secondId,peerId]).size===3);
+   checks.push('three_session_bindings_and_closed_ask_balance');
+  }
   stage='download';
   const verify=async(self:Conn,peer:Conn)=>{
    const result=await read(self.c,self.id);
@@ -146,6 +172,11 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   checks.push('two_private_app_exports');
   stage='signout';
   data(await a.c.auth.signOut({scope:'local'}));
+  if(hosted){
+   stage='ended_session';
+   expect(await active(a.id,firstId)===false&&await active(a.id,secondId)===true&&await active(b.id,peerId)===true);
+   checks.push('only_the_ended_session_lost_service_access');
+  }
   await rejectExport(a.c,a.id);
   expect((await profile(second,a.id)).memory_enabled===false);
   checks.push('signout_stops_export_and_preserves_second_login');

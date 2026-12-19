@@ -48,6 +48,16 @@ The [December 15 App Store Connect readback](evidence/APPLE-LAUNCH-READBACK-2026
 3. Save one appropriate review image per product from the enabled build with synthetic data only. Keep screenshots out of the repository. Match the image to the product ID above before attaching it in the authorized submission workflow. Check the Spanish product localization separately.
 4. Record each discrepancy against its exact build and storefront. A disabled preview, a simulated purchase or the Build 363 Family Monthly grace test does not complete this table.
 
+## Check private review captures
+
+Use the signed regular app and the approved storefront. Open the relevant interval and show the actual offer, with its name, renewal period, localized price, renewal terms and purchase control readable. Stop before confirming payment. Exclude the owner test panel, account information, personal records, private notifications and credentials. Keep the original screenshots outside the repository.
+
+Apple distinguishes [the review image for each purchase](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information/) from the public listing. Check [current device dimensions](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) before upload. The internal check covers the medium and large Face ID and Dynamic Island iPhone sizes reviewed on December 19. Other supported formats or devices require a separate check.
+
+For the proposed four-product set, name each PNG with its numeric Apple ID in the table above, such as `6840272143.png`. In a Python environment with Pillow, run `python tests/subscriptions/release-host/review_screens.py PRIVATE_FOLDER`. This reads files locally and prints only product IDs and review findings. Run `python tests/subscriptions/release-host/test_review_screens.py` for the seven synthetic checks. No capture is included in the test files.
+
+A zero exit means the files are ready for visual inspection. Confirm the signed build, product, language, terms and live price for each image against the selected App Store Connect product. Inspect all content for personal data. Record the visual review and Apple attachment status separately. A duplicate warning calls for visual comparison even when a single screen shows several offers. No file is uploaded by the checker.
+
 ## Proposed support copy for the enabled app
 
 Hold for review until the signed customer build and the public support path are verified. The labels below correspond to the regular Membership screen. Keep test accounts, staging instructions and individual receipts out of public examples.

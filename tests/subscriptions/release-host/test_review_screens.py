@@ -1,0 +1,55 @@
+"""Offline tests, with disposable pattern fixtures only."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from PIL import Image
+
+from review_screens import catalog, inspect_folder, inspect_capture
+
+
+class Captures(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.paths = [self.dir / (k + '.png') for k in catalog()]
+
+    def pattern(self, index=0, size=(1206, 2622), alpha=255):
+        im = Image.new('RGBA', size, (20, 50, 70, 255))
+        im.putpixel((index, 2), (200, 60, 10, alpha))
+        im.save(self.paths[index])
+
+    def test_catalog_and_missing(self):
+        self.assertEqual(set(catalog()), {'6840272143','6840272973','6840273137','6840273488'})
+        self.assertEqual(list(inspect_folder(self.dir).values()), ['missing or linked file'] * 4)
+
+    def test_four_unique_still_require_visual_review(self):
+        for i in range(4):
+            self.pattern(i, (2622, 1206) if i % 2 else (1206, 2622))
+        self.assertEqual(list(inspect_folder(self.dir).values()), ['visual review needed'] * 4)
+
+    def test_reused_image_flags_both(self):
+        self.pattern()
+        self.paths[1].write_bytes(self.paths[0].read_bytes())
+        self.assertEqual(sum(v.startswith('repeated') for v in inspect_folder(self.dir).values()), 2)
+
+    def test_wrong_size(self):
+        self.pattern(size=(30, 42))
+        self.assertIn('size', inspect_capture(self.paths[0]))
+
+    def test_non_opaque(self):
+        self.pattern(alpha=0)
+        self.assertIn('transparent', inspect_capture(self.paths[0]))
+
+    def test_single_color(self):
+        Image.new('RGB', (1206, 2622)).save(self.paths[0])
+        self.assertEqual(inspect_capture(self.paths[0]), 'blank image')
+
+    def test_corrupt(self):
+        self.paths[0].write_bytes(b'not a picture')
+        self.assertEqual(inspect_capture(self.paths[0]), 'unreadable PNG')
+
+
+if __name__ == '__main__':
+    unittest.main()

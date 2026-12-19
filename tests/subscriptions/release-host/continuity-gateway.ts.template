@@ -41,7 +41,7 @@ Deno.serve(async(req:Request)=>{
   const make=(key:string)=>createClient(origin,key,{global:{fetch:fetchHere},
    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
   const result=await exercise(make(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!),
-    ()=>make(Deno.env.get('SUPABASE_ANON_KEY')!),app);
+    ()=>make(Deno.env.get('SUPABASE_ANON_KEY')!),app,true);
   return response(result,result.ok?200:409);
  }catch{return response({ok:false,failed:'runtime',checks:[],clean:false},503)}
 });
