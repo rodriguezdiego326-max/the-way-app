@@ -24,7 +24,12 @@ function json(body: Record<string, unknown>, status: number) {
 async function readAppVersion(req: Request): Promise<string> {
   try {
     const body = await req.json();
-    return typeof body?.appVersion === "string" ? body.appVersion.slice(0, 32) : "unknown";
+    // The native client sends "version (build)". Keep diagnostic metadata
+    // optional and never copy a free-form prefix into the retained audit.
+    const value = body?.appVersion;
+    return typeof value === "string" && value.length <= 32 &&
+        /^[0-9]{1,4}(?:\.[0-9]{1,4}){1,2} \([0-9]{1,8}(?:\.[0-9]{1,3}){0,2}\)$/.test(value)
+      ? value : "unknown";
   } catch {
     return "unknown";
   }

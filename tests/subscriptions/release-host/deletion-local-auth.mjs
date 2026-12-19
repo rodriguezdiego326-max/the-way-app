@@ -108,7 +108,7 @@ function verifyPrivate(erased){
  assert.equal(sql("select count(*) from public.ai_usage_log where user_id is null and session_id is null and model='unlinked-attempt'"),'1');
  assert.equal(sql(`select count(*) from public.account_deletion_audit a where
    (to_jsonb(a)-array['id','event','app_version','occurred_at']) <> '{}'::jsonb
-   or event is distinct from 'account_deletion' or app_version is distinct from 'local-fixture'`),'0');
+   or event is distinct from 'account_deletion' or app_version is distinct from 'unknown'`),'0');
 }
 verifyPrivate(false);
 const state=id=>sql(`select (select count(*) from auth.users where id='${id}'),
@@ -124,7 +124,7 @@ assert.equal(state(account.id),intact);
 async function invoke(token,status,step){
  const r=await fetch(origin+'/functions/v1/delete-account',{method:'POST',redirect:'error',
   headers:{apikey:ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
-  body:JSON.stringify({appVersion:'local-fixture',userId:peer.id}),signal:AbortSignal.timeout(20000)});
+  body:JSON.stringify({appVersion:'private-marker@example.invalid',userId:peer.id}),signal:AbortSignal.timeout(20000)});
  assert.equal(r.status,status,'delete HTTP '+r.status+', expected '+status);
  const result=await r.json();
  assert.ok(!JSON.stringify(result).includes(peer.id)&&!JSON.stringify(result).includes(account.id));

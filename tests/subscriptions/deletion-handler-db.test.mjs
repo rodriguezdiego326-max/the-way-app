@@ -116,7 +116,7 @@ async function request(db, token, fault) {
   }, {contextCodeGeneration: {strings: false, wasm: false}});
   const response = await handler(new Request(env.SUPABASE_URL + '/delete-account', {
     method: 'POST', headers: {Authorization: 'Bearer ' + token},
-    body: JSON.stringify({userId: other, p_user_id: other, appVersion: 'offline'}),
+    body: JSON.stringify({userId: other, p_user_id: other, appVersion: '0.3.0 (363)'}),
   }));
   return [response.status, await response.json(), calls, logs];
 }
@@ -133,7 +133,7 @@ async function snapshot(db) {
 const verified = ['verify', 'data'];
 const both = [...verified, 'auth'];
 const denied = [401, {ok: false, error: 'unauthorized'}, ['verify'], []];
-const audit = {event: 'account_deletion', app_version: 'offline'};
+const audit = {event: 'account_deletion', app_version: '0.3.0 (363)'};
 
 for (const [scenario, fault, step, calls, log] of [
   ['A-19 rolls back an audit trigger failure', 'data', 'data', verified, ['delete_account_data failed', 'P0001']],

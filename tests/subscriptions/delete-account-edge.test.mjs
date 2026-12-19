@@ -17,7 +17,7 @@ const caller = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
 const env = {SUPABASE_URL: 'https://offline.invalid', SUPABASE_SERVICE_ROLE_KEY: 'fake-admin-key'};
 const verify = ['getUser', 'fake-bearer'];
-const removeData = (version = 'offline') =>
+const removeData = (version = 'unknown') =>
   ['rpc', 'delete_account_data', {p_user_id: caller, p_app_version: version}];
 const removeAuth = ['deleteUser', caller];
 
@@ -126,7 +126,9 @@ test('the handler waits for each separate operation before reporting success', a
 });
 
 test('the RPC receives bounded version metadata, with a fallback for unreadable input', async () => {
-  for (const [body, version] of [[JSON.stringify({appVersion: 'v'.repeat(80)}), 'v'.repeat(32)],
+  for (const [body, version] of [[JSON.stringify({appVersion: 'v'.repeat(80)}), 'unknown'],
+    ...['0.3.0 (363)', '1.0 (1)', '1.0.2 (2.3.4)'].map(v=>[JSON.stringify({appVersion:v}),v]),
+    ...[undefined, null, '0.3.0 (363) private', 'person@example.invalid', '1.2 (3)\n', '1.2 (003) extra', '5551234567', 'stage-deadbeef-1234-1234', '1.2 (123456789)', {}, ['1.2 (3)']].map(v=>[JSON.stringify({appVersion:v}),'unknown']),
     ['{', 'unknown'], ['{"appVersion":123}', 'unknown']]) {
     const f = fixture();
     assert.deepEqual(await f.invoke({body}), success);

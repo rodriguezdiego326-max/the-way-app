@@ -9,7 +9,7 @@ export const digest = content=>createHash('sha256').update(content).digest('hex'
 
 export function assemble() {
   const original=read('../../../supabase/functions/delete-account/index.ts');
-  assert.equal(digest(original),'ae22ff351c6db2c3f183528c99bd098a7a297efc4efc0b088553e2f0d894e6c7');
+  assert.equal(digest(original),'45a771f7215fda713e97593ff7f249ffffb69c0a9a4cb50e53197c414c7fe79a');
   const handler=original.replace('import "jsr:@supabase/functions-js/edge-runtime.d.ts";','import {verifyActive} from "./verify-active.ts";')
     .replace('npm:@supabase/supabase-js@2"', 'npm:@supabase/supabase-js@2.57.4"')
     .replace('Deno.serve(async (req: Request) => {','export async function handle(req: Request) {')
@@ -19,13 +19,16 @@ export function assemble() {
   }
 
   const token =`)
-    .replace('    const appVersion =',`    // Only admin-created deletion fixtures in this one project. Client-editable
+    .replace('    const appVersion = await readAppVersion(req);',`    // Only admin-created deletion fixtures in this one project. Client-editable
     // user_metadata, request IDs and client-supplied roles grant no access.
     if (userData.user?.app_metadata?.solapath_fixture !== 'deletion-v1' ||
         !userData.user.email?.endsWith('@example.invalid') ||
         !await verifyActive(admin,token,userId)) return json({ok:false,error:'unauthorized'},401);
 
-    const appVersion =`)
+    // Only an admin-provisioned rehearsal may tag its own synthetic audit rows.
+    const run = userData.user.app_metadata.solapath_run;
+    const appVersion = typeof run === "string" && /^stage-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}$/.test(run)
+      ? run : await readAppVersion(req);`)
     .replace(/\}\);\s*$/,'}\nDeno.serve(handle);\n');
   for(const part of ['export async function handle','Deno.serve(handle)','!await verifyActive','axlfbhiedcrefyffmfvs','app_metadata?.solapath_fixture']) assert.ok(handler.includes(part));
   return {
