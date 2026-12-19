@@ -391,3 +391,13 @@ verifyPrivate(true);
 assert.deepEqual(privateDigest(recreated.user.id).map(row=>row[0]),[0,0,0]);
 console.log('PASS retry and return by email keep private records erased, preserve the successor records and retain one unlinked usage event and two limited audit entries');
 console.log('PASS prior purchase remains linked after deletion, neither the successor nor a new identity with the old email can claim it');
+
+if(customer){
+ const {setupDuringRemoval}=await import('./customer-closure/session-race.mjs');
+ const raceLogin=await login(account.credentials);
+ const session=JSON.parse(Buffer.from(raceLogin.token.split('.')[1],'base64url')).session_id;
+ await setupDuringRemoval({sql,account:recreated.user.id,session});
+ peerIntact();
+ assert.equal(await billingAllowed(peer,peer.id),true);
+ bindingIntact();
+}

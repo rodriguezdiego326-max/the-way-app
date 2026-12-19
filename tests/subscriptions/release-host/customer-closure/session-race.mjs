@@ -80,3 +80,56 @@ export async function cleanupDuringRetry({sql,account}){
   await exit;
  }
 }
+
+// An in-progress profile insert can wait on a unique key held by the
+// erasure. Verify the insert rechecks pending Auth after that wait.
+export async function setupDuringRemoval({sql,account,session}){
+ const {RUNNER_ENVIRONMENT,GITHUB_RUN_ID,API_URL}=process.env;
+ assert.equal(RUNNER_ENVIRONMENT,'github-hosted');
+ assert.match(GITHUB_RUN_ID,/^\d+$/);
+ assert.equal(API_URL,'http://127.0.0.1:54321');
+ for(const id of [account,session])assert.match(id,/^[a-f0-9-]{36}$/);
+ function connection(){
+  const proc=spawn('docker',['exec','-i','supabase_db_deletionlocal'+GITHUB_RUN_ID,
+   'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],
+   {timeout:16000,stdio:['pipe','pipe','ignore']});
+  const exit=once(proc,'close');
+  let out='';
+  proc.stdout.on('data',s=>{out+=s});
+  return {proc,exit,value:()=>out.trim()};
+ }
+ const closer=connection(),setup=connection();
+ try{
+  closer.proc.stdin.write(`begin; set local idle_in_transaction_session_timeout='10s';
+    select pg_backend_pid() where public.delete_account_for_session_v1(
+     '${account}','${session}','unknown',gen_random_uuid());\n`);
+  for(let i=0;i<100&&!closer.value();i++)await delay(35);
+  assert.match(closer.value(),/^\d+$/);
+  setup.proc.stdin.end(`set statement_timeout='8s';
+   do $try$ begin
+    insert into public.profiles(id,display_name) values('${account}','Concurrent setup');
+    raise exception 'unexpected profile';
+   exception when sqlstate 'PT409' then
+    if sqlerrm<>'account closure pending' then raise; end if;
+   end $try$;
+   select 'stopped';\n`);
+  let waiting=false;
+  for(let i=0;i<20&&!waiting;i++){
+   await delay(45);
+   waiting=sql(`select exists(select from pg_stat_activity where ${closer.value()}=any(pg_blocking_pids(pid))
+     and query like '%Concurrent setup%')`)==='t';
+  }
+  assert.ok(waiting,'observe the waiting profile insert before committing');
+  closer.proc.stdin.end('commit;\n');
+  assert.equal((await closer.exit)[0],0);
+  assert.equal((await setup.exit)[0],0);
+  assert.equal(setup.value(),'stopped');
+  assert.equal(sql(`select exists(select from public.profiles where id='${account}'),
+   exists(select from account_closure.pending_auth where account_id='${account}'),
+   public.billing_check_active_session('${account}','${session}')`),'f|t|f');
+  console.log('PASS observed setup waiting for profile erasure, then rejected it without reopening billing');
+ }finally{
+  for(const c of [closer,setup])if(!c.proc.stdin.writableEnded)c.proc.stdin.end('rollback;\n');
+  await Promise.all([closer.exit,setup.exit]);
+ }
+}
