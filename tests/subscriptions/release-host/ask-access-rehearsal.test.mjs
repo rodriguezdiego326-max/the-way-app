@@ -224,3 +224,72 @@ for(const fail of ['library_sources','source_chunks','library_authors']){
   await assert.rejects(search('providence','all'),e=>e.message==='library_unavailable');
  });
 }
+
+// Use the opt-in path without exposing any table adapter to the client.
+const compiled=(await build({stdin:{contents:`
+ export {searchLibraryPreview} from './src/lib/libraryEngine';
+ export {getAiUsageStats,getUsageDetails} from './src/lib/serviceDiagnostics';
+ `,resolveDir:process.cwd()},bundle:true,write:false,format:'iife',globalName:'pilot',platform:'neutral',
+ define:{'import.meta.env':'{"VITE_SOLAPATH_OWNER_READS":"metadata-v1"}'},
+ plugins:[{name:'read-only',setup(b){
+ b.onResolve({filter:/^(?:\.|@\/lib)\/supabase$/},()=>({path:'api',namespace:'fixture'}));
+ b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const supabase=api'}));
+ }}]})).outputFiles[0].text;
+const sample={n:2,known:2,failed:1,input:22,output:10,samples:1,latency:120,models:[{model:'test',n:2}]};
+const entry={id:'1',title:'Verified fixture',kind:'scripture',level:1,author:null,section:null,tags:['soteriology_faith']};
+function withIndex(payload,change=''){
+ const calls=[];
+ let account='first',token='initial';
+ const api={
+  auth:{getSession:async()=>({data:{session:{user:{id:account},access_token:token}}})},
+  from(){calls.push('table');throw Error('no table access')},
+  rpc(name,params){
+   calls.push([name,JSON.stringify(params)]);
+   return {abortSignal:async()=>{
+    if(change==='switch')account='second';
+    if(change==='refresh')token='new';
+    return {data:payload,error:change==='denied'?{message:'private'}:null};
+   }};
+  }
+ };
+ return {app:runInNewContext(compiled+'\npilot',{api,AbortSignal}),calls};
+}
+test('pilot matches topic tags without sending the query, filter or account',async()=>{
+ const {app,calls}=withIndex([entry]);
+ const {answer}=await app.searchLibraryPreview('What is faith?','scripture');
+ assert.equal(answer.citations.length,1);
+ assert.equal(answer.citations[0].display_title,entry.title);
+ assert.equal(answer.citations[0].source_link,null);
+ assert.deepEqual(calls,[['solapath_owner_snapshot','{"p_view":"catalog"}']]);
+});
+test('pilot refuses oversized, repeated or unexpected metadata and never falls back to table access',async()=>{
+ for(const payload of [[{...entry,text:'private'}],[entry,entry],[{...entry,level:0}],[{...entry,kind:'unknown'}],
+  [{...entry,tags:['private note']}],Array.from({length:101},(_,i)=>({...entry,id:String(i)})),null]){
+  const {app,calls}=withIndex(payload);
+  await assert.rejects(app.searchLibraryPreview('faith','all'),/library_unavailable/);
+  assert.equal(calls.length,1);assert.ok(!calls.includes('table'));
+ }
+});
+for(const change of ['switch','refresh','denied']){
+ test('pilot drops late catalog and usage results on '+change,async()=>{
+  const {app,calls}=withIndex([entry],change);
+  await assert.rejects(app.searchLibraryPreview('faith','all'),/owner_unavailable/);
+  assert.equal(await withIndex(sample,change).app.getAiUsageStats(),null);
+  assert.ok(!calls.includes('table'));
+ });
+}
+test('pilot distinguishes unavailable metrics from empty data and excludes per-request activity',async()=>{
+ for(const wrong of [null,{...sample,known:1},{...sample,n:501},{...sample,failed:3},{...sample,latency:-1},
+  {...sample,input:-1},{...sample,user_id:'private'},{...sample,models:[{model:'test',n:1}]}]){
+  assert.equal(await withIndex(wrong).app.getAiUsageStats(),null);
+ }
+ const empty=await withIndex({n:0,known:0,failed:0,input:null,output:null,latency:null,samples:0,models:[]}).app.getAiUsageStats();
+ assert.equal(empty.totalRequests,0);assert.equal(empty.failureRate,null);
+ const details=await withIndex(sample).app.getUsageDetails(AbortSignal.timeout(5000));
+ assert.equal(details.failureRate,0.5);assert.equal(details.avgLatency,120);
+ assert.equal(details.totalCost,null);assert.equal(details.recent.length,0);
+ const signal=AbortSignal.abort();
+ const {app,calls}=withIndex(sample);
+ assert.equal(await app.getUsageDetails(signal),null);
+ assert.equal(calls.length,0);
+});

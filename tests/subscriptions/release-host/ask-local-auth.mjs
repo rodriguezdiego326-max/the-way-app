@@ -351,6 +351,10 @@ for(const who of [client(),o.c,reviewerDevice.c])for(const view of ['catalog','u
 await assert.rejects(ownerApp.searchLibraryPreview('Catalog fixture','all'));
 assert.equal(await ownerApp.getAiUsageStats(),null);
 await verifyFactor(reviewerDevice);
+// Separate verified metadata from private fields just for the owner read.
+sql(`update public.library_sources set title='Second verified reference' where id='local-unreviewed';
+ insert into public.library_sources(id,title,verified,content_status) values
+ ('owner-draft','excluded-marker draft',true,'draft'),('owner-unverified','excluded-marker unverified',false,'verified');`);
 const allowed=async view=>ok(await readOwner(reviewerDevice.c,view),'owner '+view);
 assert.equal(await allowed('sources'),2);
 const privateMatch=await ownerApp.searchLibraryPreview('Catalog fixture','all');
@@ -366,7 +370,14 @@ assert.equal((await ownerApp.getAiUsageStats())?.totalRequests,Number(sql("selec
 assert.ok(seenViews.includes('openai')&&seenViews.includes('usage')&&seenViews.includes('catalog'));
 console.log('PASS app owner search stays local, verified title filtering and aggregate diagnostics without a table client');
 const catalog=await allowed('catalog');
-assert.equal(catalog.length,2);
+assert.deepEqual(catalog,[
+ {id:'local-reviewed',title:'Catalog fixture',author:'Synthetic author',kind:'scripture',level:1,section:'1',tags:['soteriology_faith']},
+ {id:'local-unreviewed',title:'Second verified reference',author:'Synthetic author',kind:'scripture',level:1,section:'2',tags:['soteriology_faith']}
+]);
+assert.equal((await ownerApp.searchLibraryPreview('What is faith?','all')).answer.citations.length,2);
+assert.equal((await ownerApp.searchLibraryPreview('excluded-marker draft','all')).answer.citations.length,0);
+sql(`delete from public.library_sources where id in ('owner-draft','owner-unverified');
+ update public.library_sources set title='excluded-marker' where id='local-unreviewed';`);
 assert.equal(JSON.stringify(catalog).includes('excluded-marker'),false);
 assert.deepEqual(catalog.find(row=>row.id==='local-reviewed').tags,['soteriology_faith']);
 assert.deepEqual(Object.keys(catalog[0]).sort(),['author','id','kind','level','section','tags','title']);
