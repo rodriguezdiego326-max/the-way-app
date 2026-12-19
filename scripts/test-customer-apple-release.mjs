@@ -1017,3 +1017,19 @@ test('Family source needs a current explicit flag and cannot change checkout or 
   assert.deepEqual(result.askAllowance,plan==='free'&&viaFamily===true?{...balance,viaFamily:true}:balance);
  }
 });
+
+test('last native quote check uses only displayed fields and clears an unsent attempt',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'quote_changed',...row}});
+ const shown={id:family,name:'Not sent',price:'$9.99',eligibleForIntro:true,introOfferPresent:true,
+  introOfferIsFreeTrial:true,trialUnit:'week',trialPeriodCount:1,trialValue:1,privateNote:'not a quote'};
+ const work=m.purchaseCustomerMembership(family,limits,account,()=>true,shown);
+ shown.price='$8.99';
+ await assert.rejects(work,/quote_changed/);
+ const handoffs=f.calls.filter(c=>c[0]==='purchase');
+ assert.equal(handoffs.length,1);
+ assert.deepEqual(JSON.parse(handoffs[0][1].displayedQuote),{
+  id:family,price:'$9.99',eligibleForIntro:true,introOfferPresent:true,introOfferIsFreeTrial:true,
+  trialUnit:'week',trialPeriodCount:1,trialValue:1});
+ assert.equal(f.storage.size,0);
+ assert.equal(f.calls.some(c=>['claim','finish','restore'].includes(c[0])),false);
+});

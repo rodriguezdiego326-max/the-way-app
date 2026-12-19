@@ -462,6 +462,35 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
               app.bundleID == "com.rfgforge.solapath" else { throw Failure("production_environment_required") }
     }
 
+    // Decode only the offer fields displayed in Membership. A missing or
+    // stale quote must stop before StoreKit can present its sheet.
+    private struct MembershipQuote: Decodable {
+        let id: String
+        let price: String
+        let eligibleForIntro: Bool
+        let introOfferPresent: Bool
+        let introOfferIsFreeTrial: Bool
+        let trialValue: Int?
+        let trialUnit: String?
+        let trialPeriodCount: Int?
+    }
+
+    private func quoteMatches(_ encoded: String?, product: Product, eligible: Bool) -> Bool {
+        guard let encoded, encoded.utf8.count <= 2048,
+              let quote = try? JSONDecoder().decode(MembershipQuote.self, from: Data(encoded.utf8)),
+              let info = product.subscription,
+              quote.id == product.id, !quote.price.isEmpty, quote.price == product.displayPrice,
+              quote.eligibleForIntro == eligible else { return false }
+        let offer = info.introductoryOffer
+        let free = offer?.paymentMode == .freeTrial
+        guard quote.introOfferPresent == (offer != nil), quote.introOfferIsFreeTrial == free else { return false }
+        if let offer, free {
+            return quote.trialUnit == periodUnit(offer.period.unit)
+                && quote.trialValue == offer.period.value && quote.trialPeriodCount == offer.periodCount
+        }
+        return quote.trialValue == nil && quote.trialUnit == nil && quote.trialPeriodCount == nil
+    }
+
     @objc func productionPurchase(_ call: CAPPluginCall) {
         guard let id = call.getString("productId"), productIDs.contains(id),
               let raw = call.getString("accountToken"), let token = UUID(uuidString: raw) else {
@@ -475,8 +504,13 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 let revision = productionRevision
                 try await productionAppVerified()
                 guard let product = try await Product.products(for: [id]).first,
-                      matchesMembership(product, requestedID: id) else {
+                      matchesMembership(product, requestedID: id), let info = product.subscription else {
                     throw Failure("product_unavailable")
+                }
+                let eligible = await info.isEligibleForIntroOffer
+                guard quoteMatches(call.getString("displayedQuote"), product: product, eligible: eligible) else {
+                    call.resolve(["status": "quote_changed"])
+                    return
                 }
                 // Recheck after the asynchronous product lookup. Only this
                 // pre-sheet path may report that no purchase was attempted.

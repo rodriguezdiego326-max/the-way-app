@@ -1,6 +1,7 @@
 // Release candidate. Native production build marker is false; the server
 // and database also default to disabled. No checkout is currently exposed.
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import type { AppleProduct } from './appleSubscriptions';
 import { checkoutStorage } from '@/lib/secureStorage';
 import { supabase } from '@/lib/supabase';
 
@@ -29,10 +30,10 @@ function currentAllowance(value: unknown, plan: CustomerPlan): AskAllowance | un
 }
 export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; dailyAsk?: DailyAskLimits; askAllowance?: AskAllowance; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
-type Result = { status: 'purchased' | 'cancelled' | 'pending' | 'interrupted'; transactionId?: string; signedTransaction?: string };
+type Result = { status: 'purchased' | 'cancelled' | 'pending' | 'interrupted' | 'quote_changed'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
   productionCheckoutStatus(): Promise<{ enabled: boolean }>;
-  productionPurchase(input: { productId: string; accountToken: string }): Promise<Result>;
+  productionPurchase(input: { productId: string; accountToken: string; displayedQuote?: string }): Promise<Result>;
   addListener(event: 'transactionsChanged', notify: () => void): Promise<{ remove: () => Promise<void> }>;
   productionUnfinished(input: { accountToken: string }): Promise<{ transactions: PurchaseProof[] }>;
   productionTransactions(input: { accountToken: string }): Promise<{ transactions: PurchaseProof[] }>;
@@ -225,8 +226,14 @@ function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true 
     throw Error('checkout_terms_changed');
   }
 }
-export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits, quoteOwner?: string, quoteCurrent: () => boolean = () => true): Promise<'verified'|'cancelled'|'pending'> {
+export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits, quoteOwner?: string, quoteCurrent: () => boolean = () => true, shown?: AppleProduct): Promise<'verified'|'cancelled'|'pending'> {
   if (!product.test(productId) || busy) throw new Error('purchase_unavailable');
+  // Snapshot only the fields used by the native comparison before any await.
+  const displayedQuote = shown && JSON.stringify({
+    id: shown.id, price: shown.price, eligibleForIntro: shown.eligibleForIntro,
+    introOfferPresent: shown.introOfferPresent, introOfferIsFreeTrial: shown.introOfferIsFreeTrial,
+    trialValue: shown.trialValue, trialUnit: shown.trialUnit, trialPeriodCount: shown.trialPeriodCount,
+  });
   busy = true;
   try {
     const account = (await session()).user.id;
@@ -267,12 +274,12 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
       await withReview(() => clearReview(key, review.id)).catch(() => {});
       throw error;
     }
-    const result = await native.productionPurchase({ productId, accountToken: account });
-    if (result.status === 'interrupted') {
+    const result = await native.productionPurchase({ productId, accountToken: account, ...(displayedQuote ? { displayedQuote } : {}) });
+    if (result.status === 'interrupted' || result.status === 'quote_changed') {
       // Native preflight stopped before presenting the Apple sheet.
       await withReview(() => clearReview(key, review.id)).catch(() => { throw Error('review_update_failed'); });
       await sameAccount(account);
-      throw Error('checkout_interrupted');
+      throw Error(result.status === 'quote_changed' ? 'quote_changed' : 'checkout_interrupted');
     }
     // Update only the initiating account, including on a switch in the sheet.
     if (result.status === 'cancelled' || result.status === 'pending') {
