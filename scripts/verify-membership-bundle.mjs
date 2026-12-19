@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {reconcile} from '../tests/subscriptions/release-host/us-launch-catalog.mjs';
 const read=path=>readFileSync(path,'utf8');
 export function verifyProductMap(swift,draft,record){
  const id=record.app.id;
@@ -11,6 +12,9 @@ export function verifyProductMap(swift,draft,record){
  assert.equal(record.app.bundleId,'com.rfgforge.solapath');
  assert.equal(record.products.length,4);
  assert.equal(new Set(record.products.map(p=>p.appleId)).size,4);
+ assert.equal(record.app.groupId,'22633810');
+ assert.ok(swift.includes('info.subscriptionGroupID == "'+record.app.groupId+'"'),'native group mismatch');
+ reconcile([],record.products);
  const native=swift.match(/private var productIDs: Set<String> \{[^}]*\}\s*return \[([^\]]+)\]/)?.[1];
  assert.ok(native,'missing regular product set');
  const ids=native.split(',').map(v=>JSON.parse(v.trim()));
@@ -20,6 +24,7 @@ export function verifyProductMap(swift,draft,record){
  assert.equal(rows.length,4);
  for(const product of record.products){
   const {appleId,productId,duration,level}=product;
+  assert.equal(product.appleFamilySharingEnabled,false,'unexpected Apple family sharing');
   const match=productId.match(/^com\.rfgforge\.solapath\.(plus|family)\.(monthly|annual)$/);
   assert.ok(match,'unexpected SKU');
   const monthly=match[2]==='monthly',family=match[1]==='family';
