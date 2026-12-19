@@ -161,6 +161,12 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed appâ
 
 ## Public page follow-up
 
+The [signed-out help](../../src/components/SignedOutSubscriptionHelp.tsx) opens Apple's subscription and billing pages as well as SOLAPATH Support. The December 18 desktop walkthrough still found only in-app feedback and a separate public deletion email. Do not direct billing inquiries to the deletion action.
+
+The [bilingual support fragment](release-host/subscription-help-fragment.mjs) is an unpublished draft. It has no default recipient. From the repository root, run `node --test tests/subscriptions/release-host/subscription-help-fragment.test.mjs` and preview with `node tests/subscriptions/release-host/subscription-help-fragment.mjs access@example.invalid`. The preview address cannot receive mail. Three local checks covered both languages, the Apple links, fixed subject, missing contact and invalid address handling. These checks are separate from the app workflow.
+
+Before using the fragment, confirm a monitored support address with the owner. Render with that address and have a second person verify the recipient. Keep the separate deletion process intact. Test from a signed-out phone in each language, including the visible address when a mail app is unavailable. With authorization, verify delivery and response using only a synthetic case. Never request raw receipts or credentials by email. Record the outcome without the message contents. Keep account recovery open until an approved ownership check and resolution process have been demonstrated.
+
 On December 18 the desktop support page linked to the signed-out deletion instructions. The email action had the expected subject. Terms, Privacy and the return link to Support opened correctly. No email was sent. The visible pages still did not explain billing or purchase restoration. No web copy was changed.
 
 | Page | Change to review before release |
