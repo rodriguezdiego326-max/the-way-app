@@ -59,7 +59,9 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  const initial=inventory();
  assert.deepEqual(initial,[['t','59','44','{'+missing.join(',')+'}','','absent'],['f','3','1','{'+related.join(',')+'}','','absent']]);
  console.log('PASS populated export fixture reproduces 15 direct and 2 related missing tables and absent deletion routine');
- const ddl=assemble();
+ const customer=process.env.SOLAPATH_CUSTOMER_CLOSURE==='1';
+const sessionGuard=customer?readFileSync(new URL('./customer-closure/session.sql',import.meta.url),'utf8'):'';
+ const ddl=assemble()+'\n'+sessionGuard;
  const prefix="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='3s';";
  sql(prefix+ddl+'\nrollback;');
  assert.deepEqual(inventory(),initial);
@@ -111,7 +113,7 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  const drill=process.env.SOLAPATH_RECOVERY_TEST==='1'?
   await (await import('./closure-restore-local.mjs')).capture({sql,actorIds,sessions,admin,ok,origin}):null;
  // Only the disposable owner is marked for this one guarded Edge function.
- ok(await admin.auth.admin.updateUserById(A,{app_metadata:{solapath_fixture:'deletion-v1'}}),'mark');
+ if(!customer)ok(await admin.auth.admin.updateUserById(A,{app_metadata:{solapath_fixture:'deletion-v1'}}),'mark');
  const invoke=async(label,status,step)=>{
   const token=ok(await sessions[label].auth.getSession(),'session').session.access_token;
   const response=await fetch(origin+'/functions/v1/delete-account',{method:'POST',redirect:'error',
@@ -122,7 +124,11 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
   if(step)assert.equal(result.step,step);
   if(status===200)assert.deepEqual(result,{ok:true});
  };
- await invoke('C',401);
+ if(!customer)await invoke('C',401);
+ else {
+  assert.equal(sql("select count(*) from auth.users where raw_app_meta_data ? 'solapath_fixture'"),'0');
+  console.log('PASS customer handler with three unmarked users and both exports');
+ }
  sql(`create function private.fail_combined_audit() returns trigger language plpgsql as $$begin raise exception 'test';end$$;
   create trigger test_stop before insert on public.account_deletion_audit for each row execute function private.fail_combined_audit();`);
  await invoke('A',500,'data');
@@ -130,7 +136,7 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  assert.deepEqual((await extended('A')).memories,owner.memories);
  assert.deepEqual((await extended('C')).billing_family_seats,householdBefore.billing_family_seats);
  sql('drop trigger test_stop on public.account_deletion_audit;');
- console.log('PASS unmarked adult refused and failed deletion kept owner data and seat available for download');
+ console.log('PASS failed deletion kept owner data and seat available for download');
  // Change household ownership after the adult's request reads shared
  // prayers. A stale download must fail even though the adult still belongs.
  const closeDuring=async(reader,owner,download)=>{
@@ -168,7 +174,7 @@ export async function exerciseClosure({duringDownload,sql,origin,actorIds,sessio
  const alone=()=>sql('select '+['family_profiles','family_account_memberships','family_members','family_walks','family_prayers']
   .map((name,i)=>"(select count(*) from public."+name+" where "+(i?'family_profile_id':'id')+"='"+lone+"')").join(','));
  assert.equal(alone(),'1|1|1|1|1');
- ok(await admin.auth.admin.updateUserById(B,{app_metadata:{solapath_fixture:'deletion-v1'}}),'mark second');
+ if(!customer)ok(await admin.auth.admin.updateUserById(B,{app_metadata:{solapath_fixture:'deletion-v1'}}),'mark second');
  await closeDuring('B','B',()=>readSimple('B'));
  assert.equal(alone(),'0|0|0|0|0');
  await assert.rejects(extended('B'),/data_export_unavailable/);

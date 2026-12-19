@@ -27,7 +27,9 @@ const sha=s=>createHash('sha256').update(s).digest('hex');
 assert.equal(sha(candidate),'5dc3cbdd12d59c895a13a100a8a39be26f290e1319412f192241aa1998d111ce');
 assert.equal(sha(bootstrap),'7204e87872adddbcc9e8b1db508f9e5dc2689ba04ff456703f215b3fffc50f3a');
 assert.equal(deletion.sha256,'cc07501a4f241100ad4b5a1afe8634faf4177f496ff63b2c63a29b87f02db12e');
-sql(['begin;',bootstrap,candidate,deletion.sql,
+const customer=process.env.SOLAPATH_CUSTOMER_CLOSURE==='1';
+const sessionGuard=customer?readFileSync(new URL('./customer-closure/session.sql',import.meta.url),'utf8'):'';
+sql(['begin;',bootstrap,candidate,deletion.sql,sessionGuard,
  'alter table public.rate_limit_buckets rename to historical_buckets;',rateDDL,
  "notify pgrst,'reload schema';commit;"].join('\n'));
 assert.equal(sql('select public.billing_release_enabled()'),'f');
@@ -71,7 +73,7 @@ async function create(mark){
  insert into public.ai_usage_log(user_id,provider,model) values('${id}','test','fixture');`);
  return {id,credentials,...await login(credentials)};
 }
-const account=await create(true),peer=await create(false),other=await login(account.credentials);
+const account=await create(!customer),peer=await create(false),other=await login(account.credentials);
 // Model a question with a lost reply, a separate archived chat and two
 // Memory choices for each account. Never emit content or account keys.
 function seedPrivate(id,tag){
@@ -132,12 +134,36 @@ async function invoke(token,status,step){
  else if(step)assert.deepEqual(result,{ok:false,error:'deletion_failed',step});
  peerIntact();
 }
-await invoke(peer.token,401);
+if(!customer)await invoke(peer.token,401);
+else {
+ const session=actor=>JSON.parse(Buffer.from(actor.token.split('.')[1],'base64url')).session_id;
+ for(const actor of [peer,account,other])assert.match(session(actor),/^[a-f0-9-]{36}$/);
+ const guard='public.delete_account_for_session_v1(uuid,uuid,text)';
+ for(const role of ['anon','authenticated','service_role']){
+  assert.equal(sql(`select has_function_privilege('${role}','${guard}','EXECUTE'),
+    has_function_privilege('${role}','public.delete_account_data(uuid,text)','EXECUTE')`),role==='service_role'?'t|f':'f|f');
+ }
+ const check=(id,sid)=>sql(`begin; set local role service_role;
+  select public.delete_account_for_session_v1('${id}','${sid}','unknown'); rollback;`);
+ assert.equal(check(account.id,session(peer)),'f');
+ assert.equal(check(peer.id,session(account)),'f');
+ assert.equal(check(account.id,crypto.randomUUID()),'f');
+ sql(`update auth.sessions set not_after=now()-interval '1 second' where id='${session(other)}'`);
+ assert.equal(check(account.id,session(other)),'f');
+ sql(`update auth.sessions set not_after=null where id='${session(other)}'`);
+ sql(`update auth.users set banned_until=now()+interval '1 hour' where id='${account.id}'`);
+ assert.equal(check(account.id,session(other)),'f');
+ sql(`update auth.users set banned_until=null where id='${account.id}'`);
+ assert.equal(check(account.id,session(other)),'t');
+ assert.equal(state(account.id),intact);
+ verifyPrivate(false);
+ console.log('PASS customer-only session RPC, no legacy service grant, cross-account, missing, expired and suspended checks');
+}
 ok(await other.c.auth.signOut({scope:'local'}),'sign out');
 await invoke(other.token,401);
 assert.equal(state(account.id),'1|1|1|1|2|1');
 assert.equal(audits(),0);
-console.log('PASS unmarked caller and ended session rejected without deletion');
+console.log(customer?'PASS ended customer session rejected while the other login remained valid':'PASS unmarked caller and ended session rejected without deletion');
 const second=await login(account.credentials);
 assert.equal(state(account.id),intact);
 // Create the household with signed-in client calls. Only the paid seat and
