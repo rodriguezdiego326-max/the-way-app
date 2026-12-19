@@ -1,7 +1,7 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-session-guard-drill-363]
+    branches: [codex/regular-chat-ownership-check-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
@@ -10,8 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [ask]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '6db9b2adda28abc660443cafbf302cb46b979129'
+        scenario: [export]
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '2cb30a2626ddf38c5398b1129d78abcdaff6aa79'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -21,14 +21,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: '6db9b2adda28abc660443cafbf302cb46b979129'
+          ref: '2cb30a2626ddf38c5398b1129d78abcdaff6aa79'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = '6db9b2adda28abc660443cafbf302cb46b979129'
+          test "$(git rev-parse HEAD)" = '2cb30a2626ddf38c5398b1129d78abcdaff6aa79'
           npm ci --ignore-scripts --no-audit --no-fund
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
