@@ -685,7 +685,7 @@ async function signOutApp(f){
     return {loader:'jsx',contents:`
      const f=globalThis.__signOutUI, noop=()=>{};
      export default ${names[path]??'()=>null'};
-     export const supabase=f.client,LanguageProvider=({children})=>children,useLanguage=()=>({language:f.language,setLanguage:noop}),
+     export const regularAccountExport={},supabase=f.client,LanguageProvider=({children})=>children,useLanguage=()=>({language:f.language,setLanguage:noop}),
       useSermonRecording=()=>({recorder:{setOwner:noop}}),OPEN_SERMON_RECORDER_EVENT='record',
       useActivityUnread=()=>({counts:{},refresh:noop}),useOnboardingReminders=noop,useOwnerLibraryAccess=noop,
       startInviteLinkListener=noop,loadInviteRoute=()=>null,clearPendingInvite=noop,

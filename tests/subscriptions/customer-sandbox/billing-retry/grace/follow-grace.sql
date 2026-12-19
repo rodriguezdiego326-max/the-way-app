@@ -27,7 +27,7 @@ with failure as (
    and r.product_id='com.rfgforge.solapath.family.monthly'
  order by r.purchased_at desc,f.signed_at desc,f.notification_id desc limit 1
 ), matched as (
- select f.received_at as failure_seen,f.expires_at as prior_expiry,f.deadline as grace_end,
+ select f.received_at as failure_seen,f.purchased_at as prior_purchase,f.expires_at as prior_expiry,f.deadline as grace_end,
    f.isolated,f.failures,n.received_at as recovery_seen,n.signed_at as recovery_signed,
    n.signed_at<f.deadline and not exists(
      select from billing_candidate.notification_inbox x where x.environment='Sandbox'

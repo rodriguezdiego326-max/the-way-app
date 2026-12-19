@@ -61,3 +61,20 @@ Verify the regular app's [App Store Connect configuration](https://developer.app
 4. Turn renewals back on. Verify a signed successor and automatic Family on the same account. To test an unrecovered expiration separately, observe the signed deadline and Free before re-enabling renewals. Track each result separately. No manual Restore, Verify, refund or repurchase.
 
 Use follow-grace.sql to track recovery after the receipt changes. Check that prior_expiry equals the pinned paid end. This query never submits a proof. Track a pending signed payment, a receipt with matching signed times and the device response separately. A receipt from another path or a conflicting event needs investigation. Recheck verify.sql for isolation and checkout controls.
+
+### Compare the same Build 363 paid period
+
+After the waiting window, check the Apple settings and the iPhone separately. Use
+`node preflight-363.mjs` to generate the read-only query for Staging V2. Save
+only its single sanitized row in a temporary local JSON file when it returns
+`compare_with_device_and_apple_settings` and the device agrees. Never enter
+an account ID, transaction ID or signed payload. Keep that original row unchanged.
+
+From this directory run `node track-period-363.mjs < baseline.json` to generate
+the follow-up query. Run the SQL read-only against the same environment. It matches
+both original timestamps, checks receipt count and compares any successor with
+the signed deadline. A missing row, multiple rows, review or stop result leaves
+the test inconclusive. A notice alone cannot establish recovery. Record the
+automatic iPhone display and time independently before using any manual controls.
+A late recovery cannot satisfy the within-grace test. Discard the temporary row
+after recording the sanitized result.

@@ -1,3 +1,4 @@
+import {trackPeriod} from './track-period-363.mjs';
 import {earliest,preflight} from './preflight-363.mjs';
 import {registerScreen} from './screen-cases.mjs';
 import {registerHistory} from './history-cases.mjs';
@@ -378,6 +379,52 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await event('SUBSCRIBED','12');
     await grace();
     assert.equal(await snapshot(),'follow_existing_grace');
+  });
+  const subscribedBeforeExpiry=()=>query(
+    "select public.billing_record_sandbox_lifecycle($1,$2,$3,'SUBSCRIBED','reconcile','11','12')",
+    [uuid(3),'d'.repeat(64),iso(-1979000)]);
+  const baseline=()=>({next_check:'compare_with_device_and_apple_settings',pairing:'paired_history',
+    unexpired_receipts:1,receipts:1,observation:'before_paid_end',signed_deadline:null,
+    purchased_at:iso(-1980000),paid_end:iso(-180000),checked_at:iso(-190000)});
+  async function compare(patch={},window=-86400000){
+    const sql=trackPeriod({...baseline(),...patch}).replace(earliest,iso(window));
+    const rows=(await db.exec(sql)).find(x=>x.rows.length).rows;
+    assert.equal(rows.length,1);
+    return rows[0].device_comparison;
+  }
+  test('period tracking requires an eligible baseline and never emits an account or receipt ID',async()=>{
+    for(const patch of [{receipts:-1},{pairing:'missing_notice'},{next_check:'wait_for_window'},
+      {paid_end:'2026-12-10'},{purchased_at:'invalid'},{checked_at:iso(0)},{signed_deadline:iso(0)}])
+      assert.throws(()=>trackPeriod({...baseline(),...patch}));
+    assert.equal(trackPeriod({...baseline(),account_id:owner}),trackPeriod(baseline()));
+    await subscribedBeforeExpiry();
+    assert.equal(await compare(),'no_matching_grace');
+    await grace();
+    assert.equal(await compare({},-5000),'stop_controls_or_window');
+    assert.equal(await compare({paid_end:iso(-179000)}),'stop_invalid_period');
+    assert.equal(await compare({receipts:2}),'review_period_count');
+    assert.equal(await compare(),'compare_family_in_grace');
+    assert.equal(await receipts(),1);
+  });
+  test('period tracking waits for authenticated recovery and exactly one matching successor',async()=>{
+    await subscribedBeforeExpiry();await grace();await send();
+    assert.equal(await compare(),'review_history');
+    assert.equal(await receipts(),1);
+    await status();
+    assert.equal(await compare(),'compare_recovery_in_grace');
+    assert.equal(await receipts(),2);
+    await db.exec("update billing_candidate.customer_sandbox_receipts set invalidated=true where transaction_id='12'");
+    assert.equal(await compare(),'stop_invalid_period');
+  });
+  test('period tracking distinguishes an early expiry signal from elapsed grace and delayed recovery',async()=>{
+    await subscribedBeforeExpiry();await grace();
+    await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'GRACE_PERIOD_EXPIRED','reconcile','11','12')",
+      [uuid(5),'b'.repeat(64),iso(-50000)]);
+    assert.equal(await compare(),'review_period');
+    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    assert.equal(await compare(),'compare_free_at_deadline');
+    await send();await status();
+    assert.equal(await compare(),'compare_late_recovery');
   });
   registerScreen({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,send,grace,source});
   registerHistory({db,owner,session,status,inspect,query,receipts,iso,now,tx,uuid,event,source,history});
