@@ -63,3 +63,48 @@ test('Ask distinguishes rejected credentials from a temporary authentication out
  for(const status of [401,403])assert.deepEqual(await failAt(0,status),[401,'Unauthorized']);
  for(const status of [429,500])assert.deepEqual(await failAt(0,status),[503,'unavailable']);
 });
+
+async function changedDuringSend({fault,firstStatus,initialMemory=true}){
+ let handler,reads=0,sends=0,reserves=0;
+ const transport=async(target,opts={})=>{
+  if(target==='https://api.openai.com/v1/chat/completions'){
+   sends++;
+   if(firstStatus)return new Response(null,{status:firstStatus});
+   return Response.json({choices:[{message:{content:'{"answer_summary":"Synthetic answer."}'}}]});
+  }
+  const path=new URL(target).pathname;
+  if(path==='/auth/v1/user')return Response.json({id:account});
+  if(path==='/rest/v1/profiles'){
+   const granted={ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1',memory_enabled:initialMemory};
+   if(++reads<=(firstStatus?2:1))return Response.json([granted]);
+   if(fault==='offline')return new Response(null,{status:503});
+   if(fault==='empty')return Response.json([]);
+   if(fault==='duplicate')return Response.json([granted,granted]);
+   return Response.json([{...granted,...fault}]);
+  }
+  if(path==='/rest/v1/rate_limit_buckets')return Response.json(opts.method?[{tokens:19}]:[]);
+  if(path==='/rest/v1/rpc/billing_reserve_session_ask'){reserves++;return Response.json('allowed')}
+  return Response.json([]);
+ };
+ const settings={...env,AI_RETRY_COUNT:'1',SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED:'true'};
+ runInNewContext(source,{Deno:{env:{get:k=>settings[k]},serve:fn=>{handler=fn}},fetch:transport,
+  Request,Response,URL,TextEncoder,TextDecoder,crypto,atob,btoa,AbortController,setTimeout,clearTimeout});
+ const result=await handler(new Request(env.SUPABASE_URL,{method:'POST',headers:{authorization:'Bearer '+token},
+  body:JSON.stringify({question:'What is hope?',conversation_history:[{role:'user',body:'private fixture'}]})}));
+ const body=await result.json();
+ assert.equal(reserves,1);
+ assert.equal(reads,firstStatus?3:2);
+ if(!result.ok)assert.deepEqual(Object.keys(body),['error']);
+ return [result.status,body.error,sends];
+}
+for(const firstStatus of [0,500,429])test('permission check before '+({0:'initial send',500:'provider retry',429:'local fallback'})[firstStatus],async()=>{
+ for(const fault of ['empty',{ai_processing_consent:false},{ai_processing_consent_version:'superseded'},{memory_enabled:false}]){
+  assert.deepEqual(await changedDuringSend({fault,firstStatus}),[403,'ask_settings_changed',firstStatus?1:0]);
+ }
+ for(const fault of ['offline','duplicate']){
+  assert.deepEqual(await changedDuringSend({fault,firstStatus}),[503,'ask_settings_unavailable',firstStatus?1:0]);
+ }
+});
+test('enabling Memory mid-request leaves an already limited prompt usable',async()=>{
+ assert.deepEqual(await changedDuringSend({fault:{memory_enabled:true},initialMemory:false}),[200,undefined,1]);
+});

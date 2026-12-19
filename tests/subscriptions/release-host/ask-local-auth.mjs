@@ -46,9 +46,9 @@ sql(['begin;',...statements,rateDDL,chatFixture,citationFixture,`
  grant select(id,ai_processing_consent,ai_processing_consent_version,memory_enabled) on public.profiles to service_role;
  grant select on public.profiles to authenticated;
  grant update(ai_processing_consent,ai_processing_consent_at,ai_processing_consent_version,memory_enabled) on public.profiles to authenticated;
- create policy local_profile_read on public.profiles for select to authenticated using(id=(select auth.uid()));
+ create policy local_profile_read on public.profiles for select to authenticated using(id=(select private.staging_export_actor()));
  create policy local_profile_change on public.profiles for update to authenticated
-  using(id=(select auth.uid())) with check(id=(select auth.uid()));
+  using(id=(select private.staging_export_actor())) with check(id=(select private.staging_export_actor()));
  update billing_candidate.usage_limits set daily_ask=2 where plan='free';
  update billing_candidate.usage_limits set daily_ask=7 where plan='personal_plus';
  update billing_candidate.usage_limits set daily_ask=11 where plan='family';
@@ -117,6 +117,15 @@ async function ask(device,status,expected='',deep=false,language='English',quest
   return;
  }
  assert.equal(calls,1);
+ if(status==='last-use'){
+  if(response?.status!==200){
+   const daily=response?.status===429&&message?.includes(language==='Spanish'?'límite diario':'daily limit');
+   const busy=response?.status===503&&message?.includes(language==='Spanish'?'verificar tu acceso':'verify your access');
+   assert.ok(!result&&(daily||busy),'unexpected result while competing for one use');
+   return 'stopped';
+  }
+  status=200;
+ }
  assert.equal(response?.status,status,'Ask request '+requests+' HTTP '+response?.status+', expected '+status);
  if(status===200){
   assert.equal(result?.answer_summary,'A local fixture response.');
@@ -125,7 +134,8 @@ async function ask(device,status,expected='',deep=false,language='English',quest
   return result;
  }else assert.ok(!result&&message?.includes(expected),'unexpected localized denial at '+requests);
 }
-const used=id=>Number(sql(`select coalesce(sum(used),0) from billing_candidate.daily_usage where account_id='${id}'`));
+const utcDay="(now() at time zone 'UTC')::date";
+const used=id=>Number(sql(`select coalesce(sum(used),0) from billing_candidate.daily_usage where account_id='${id}' and day_utc=${utcDay}`));
 const owner=await createAccount(),member=await createAccount();
 const a=await signIn(member),b=await signIn(member),o=await signIn(owner);
 assert.ok(a.sid!==b.sid);
@@ -226,6 +236,24 @@ async function checkBalance(device,account,plan,limit,remaining){
  assert.equal(remaining,Math.max(0,limit-before));
  assert.equal(used(account.id),before);
 }
+// Seed yesterday without modifying a system clock or waiting through midnight.
+const competitor=await createAccount();
+const devices=await Promise.all([signIn(competitor),signIn(competitor)]);
+assert.notEqual(devices[0].sid,devices[1].sid);
+sql(`insert into billing_candidate.daily_usage values ('${competitor.id}',${utcDay}-1,'ask',2)`);
+for(const device of devices)await checkBalance(device,competitor,'free',2,2);
+await ask(devices[0],200);
+for(const device of devices)await checkBalance(device,competitor,'free',2,1);
+const starting=accepted;
+const both=await Promise.all(devices.map((device,i)=>ask(device,'last-use','',false,i?'Spanish':'English')));
+assert.equal(both.filter(r=>r==='stopped').length,1);
+assert.equal(accepted,starting+1);
+assert.equal(used(competitor.id),2);
+for(const device of devices)await checkBalance(device,competitor,'free',2,0);
+await ask(devices[1],429,'límite diario',false,'Spanish');
+assert.equal(sql(`select used from billing_candidate.daily_usage where account_id='${competitor.id}' and day_utc=${utcDay}-1`),'2');
+assert.equal(used(competitor.id),2);
+console.log('PASS two real sign-ins ignore prior UTC usage, spend the last use once and agree on zero remaining');
 await checkBalance(b,member,'free',2,0);
 await checkBalance(o,owner,'family',11,11);
 const purchaser=appFor(o),adult=appFor(b);
@@ -293,6 +321,28 @@ async function privateChat(){
  }
 }
 await privateChat();
+// A second real session can read the same owner's chat. After that session
+// ends, its still unexpired bearer must not read or change any private row.
+const companion=await signIn(member);
+assert.equal((await preferences(companion).readConversation(member.id,chatId)).length,2);
+ok(await companion.c.auth.signOut({scope:'local'}),'close second chat session');
+assert.equal(sql(`select count(*) from auth.sessions where id='${companion.sid}'`),'0');
+for(const [route,method,body] of [
+ ['ask_conversations?id=eq.'+chatId,'GET'],
+ ['ask_messages?conversation_id=eq.'+chatId,'GET'],
+ ['ask_conversations?id=eq.'+chatId,'DELETE'],
+ ['profiles?id=eq.'+member.id,'PATCH',{memory_enabled:true}],
+ ['rpc/start_ask_chat_v1','POST',{p_account:member.id,p_chat:crypto.randomUUID(),p_question:'Ended session',p_intent:'life',p_language:'en'}]
+]){
+ const response=await fetch(origin+'/rest/v1/'+route,{method,redirect:'error',signal:AbortSignal.timeout(6000),
+   headers:{apikey:ANON_KEY,Authorization:'Bearer '+companion.token,'Content-Type':'application/json'},
+   body:body?JSON.stringify(body):undefined});
+ assert.ok([401,403].includes(response.status),method+' ended session HTTP '+response.status);
+ await response.arrayBuffer();
+}
+assert.equal((await readMember()).memory_enabled,false);
+await privateChat();
+console.log('PASS ended second login denied chat reads, creation, deletion and Memory changes while first login remains active');
 await checkBalance(b,member,'free',7,4);
 assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_revoke',invitationId:seat},owner.id),true);
 await checkBalance(b,member,'free',2,0);
@@ -409,6 +459,15 @@ assert.equal(sql('select count(*) from public.ai_usage_log where user_id is not 
 await exerciseCheckout({sql,createAccount,signIn});
 sql('update billing_candidate.purchase_binding_config set enabled=false');
 await ask(o,503,'verify your access');
+await privateChat();
+await visibleContent(b,3);
+sql('update billing_candidate.purchase_binding_config set enabled=true');
+await checkBalance(o,owner,'family',11,10);
+await checkBalance(b,member,'free',2,0);
+await privateChat();
+await visibleContent(b,3);
+sql('update billing_candidate.purchase_binding_config set enabled=false');
+console.log('PASS temporary service shutdown and restart preserve paid balance, private chat and household rows with checkout paused');
 assert.equal(used(owner.id),1);
 console.log('PASS optional record privacy and shutdown with active sessions');
 console.log('Real client calls:',requests,'accepted:',accepted,'plus one revoked session check');

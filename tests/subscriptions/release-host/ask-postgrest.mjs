@@ -83,10 +83,10 @@ const used=()=>Number(sql(`select coalesce(sum(used),0) from billing_candidate.d
 const reset=()=>sql(`delete from billing_candidate.daily_usage where account_id='${user}';
  delete from public.rate_limit_buckets where identifier='${user}';
  update billing_candidate.purchase_binding_config set enabled=true;
- update public.profiles set ai_processing_consent=true where id='${user}';
+ update public.profiles set ai_processing_consent=true,memory_enabled=false where id='${user}';
  update auth.sessions set not_after=null where user_id='${user}';`);
 
-async function ask(sid,{barrier,drop=false,advanced=false}={}){
+async function ask(sid,{barrier,drop=false,advanced=false,afterReserve}={}){
  let handler,generated=0,attempts=0;
  const problems=[],requests=[];
  const bearer='mock.'+Buffer.from(JSON.stringify({sub:user,session_id:sid,aal:'aal1'})).toString('base64url')+'.fixture';
@@ -109,6 +109,7 @@ async function ask(sid,{barrier,drop=false,advanced=false}={}){
   }catch(e){problems.push(e.message);throw e}
   if(route==='/rpc/billing_reserve_session_ask'){
    attempts++;
+   afterReserve?.();
    if(drop)throw Error('lost reply');
   }
   return response;
@@ -143,6 +144,15 @@ test('HTTP Ask stops before paid generation on consent withdrawal, sign-out, res
  assert.deepEqual(await ask(second),[503,'unavailable',1,0]);
  assert.equal(used(),0);
 });
+for(const field of ['ai_processing_consent','memory_enabled']){
+ test('HTTP Ask honors a change to '+field+' after the daily reservation',async()=>{
+  reset();
+  sql(`update public.profiles set memory_enabled=true where id='${user}'`);
+  const afterReserve=()=>sql(`update public.profiles set ${field}=false where id='${user}'`);
+  assert.deepEqual(await ask(first,{afterReserve}),[403,'ask_settings_changed',1,0]);
+  assert.equal(used(),1);
+ });
+}
 test('HTTP Ask lost post-commit reply consumes one attempt and never regenerates',async()=>{
  reset();
  assert.deepEqual(await ask(first,{drop:true}),[503,'unavailable',1,0]);

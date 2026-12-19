@@ -115,6 +115,23 @@ async function verifyHousehold(transferred){
   (select count(*) from billing_candidate.adult_review_requests where account_id='${peer.id}')`);
  assert.equal(actual,transferred?'1|1|0|0|1|1':'1|2|1|1|2|1');
 }
+// Normalized synthetic observation in this disposable database only.
+const bind=holder=>sql(`begin;
+ update billing_candidate.purchase_binding_config set enabled=true;
+ set local role service_role;
+ select public.billing_bind_purchase('91001','${holder}','91002',now(),now()-interval '1 second',
+   'com.rfgforge.solapath.family.monthly',now()+interval '1 day');
+ reset role;
+ update billing_candidate.purchase_binding_config set enabled=false;
+ commit;`);
+assert.equal(bind(account.id),'stored');
+const bindingIntact=()=>assert.equal(sql(`select
+ (select count(*) from billing_candidate.lineages where account_id='${account.id}' and original_transaction_id='91001'),
+ (select count(*) from billing_candidate.transaction_owners where transaction_id='91002' and original_transaction_id='91001'),
+ (select count(*) from billing_candidate.observations where transaction_id='91002' and account_id='${account.id}'),
+ (select count(*) from billing_candidate.lineages where account_id='${peer.id}'),
+ public.billing_release_enabled()`),'1|1|1|0|f');
+bindingIntact();
 await verifyHousehold(false);
 sql(`create function private.stop_audit() returns trigger language plpgsql as $$begin raise exception 'fixture';end$$;
  create trigger stop_audit before insert on public.account_deletion_audit for each row execute function private.stop_audit();`);
@@ -122,6 +139,7 @@ await invoke(account.token,500,'data');
 assert.equal(state(account.id),intact);
 assert.equal(audits(),0);
 await verifyHousehold(false);
+bindingIntact();
 console.log('PASS late app-data error rolls back profiles, counters and legacy logs');
 sql(`drop trigger stop_audit on public.account_deletion_audit;
  create table private.local_hold(id uuid references auth.users(id) on delete restrict);
@@ -130,6 +148,7 @@ await invoke(account.token,500,'auth');
 assert.equal(state(account.id),'1|2|0|0|0|1');
 assert.equal(audits(),1);
 await verifyHousehold(true);
+bindingIntact();
 console.log('PASS Auth interruption leaves daily quota tied to the remaining Auth identity');
 sql('drop table private.local_hold');
 await invoke(second.token,200);
@@ -144,3 +163,14 @@ await verifyHousehold(true);
 assert.equal(sql('select '+reviewedFamilyTrigger),'t');
 console.log('PASS interrupted owner deletion preserved shared data, removed seat and transferred once through retry');
 console.log('PASS retry on second session, daily quota erased, both sessions ended, unrelated account preserved');
+
+// A new account with the former email has a different Auth identity.
+bindingIntact();
+const recreated=ok(await admin.auth.admin.createUser({...account.credentials,email_confirm:true}),'new identity');
+assert.notEqual(recreated.user.id,account.id);
+assert.equal(bind(peer.id),'ownership_conflict');
+assert.equal(bind(recreated.user.id),'ownership_conflict');
+assert.equal(sql(`select count(*) from billing_candidate.lineages where account_id='${recreated.user.id}'`),'0');
+bindingIntact();
+await verifyHousehold(true);
+console.log('PASS prior purchase remains linked after deletion, neither the successor nor a new identity with the old email can claim it');

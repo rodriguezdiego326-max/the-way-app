@@ -105,6 +105,11 @@ export async function fetchIntelligenceResponse(
       errorMessage = es
         ? 'No pudimos verificar tu acceso. Inténtalo de nuevo más tarde.'
         : 'We couldn’t verify your access. Please try again later.';
+    } else if ((status === 403 && code === 'ask_settings_changed') ||
+               (status === 503 && code === 'ask_settings_unavailable')) {
+      errorMessage = es
+        ? 'Se detuvo la consulta. Revisa tu permiso para usar IA, la opción Memoria y las consultas disponibles antes de volver a enviarla.'
+        : 'Your request stopped. Check your AI permission, Memory setting and remaining requests before sending again.';
     } else if (status === 403 && code === 'ai_consent_required') {
       errorMessage = es
         ? 'SOLAPATH necesita tu permiso para procesar la consulta con IA.'

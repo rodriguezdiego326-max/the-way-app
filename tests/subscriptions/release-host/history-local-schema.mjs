@@ -17,6 +17,11 @@ export const writePermissions=`
 
 // Ask runs in a separate ephemeral stack from the export fixture.
 export const chatFixture=`
+ create function private.staging_export_actor() returns uuid language sql stable security definer set search_path='' as $$
+   select private.billing_require_active_actor()
+ $$;
+ revoke all on function private.staging_export_actor() from public,anon,authenticated,service_role;
+ grant execute on function private.staging_export_actor() to authenticated;
  create table public.ask_conversations(
   id uuid primary key default gen_random_uuid(),user_id uuid not null references public.profiles(id) on delete cascade,
   title text not null,intent text not null,language text not null,created_at timestamptz default now(),
@@ -29,8 +34,8 @@ export const chatFixture=`
  alter table public.ask_messages enable row level security;
  revoke all on public.ask_conversations,public.ask_messages from public,anon,authenticated,service_role;
  grant select on public.ask_conversations,public.ask_messages to authenticated;
- create policy local_chat_read on public.ask_conversations for select to authenticated using(user_id=(select auth.uid()));
- create policy local_message_read on public.ask_messages for select to authenticated using(user_id=(select auth.uid()));
- ${writePermissions.replaceAll('private.staging_export_actor()', 'auth.uid()')}
+ create policy local_chat_read on public.ask_conversations for select to authenticated using(user_id=(select private.staging_export_actor()));
+ create policy local_message_read on public.ask_messages for select to authenticated using(user_id=(select private.staging_export_actor()));
+ ${writePermissions}
  ${openSql}
 `;

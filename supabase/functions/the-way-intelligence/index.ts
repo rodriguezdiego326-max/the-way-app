@@ -384,6 +384,12 @@ interface StructuredTheologicalResponse {
   } | null;
 }
 
+class AskPermissionStop extends Error {
+  constructor(readonly code: "ask_settings_changed" | "ask_settings_unavailable") {
+    super(code);
+  }
+}
+
 interface AIProvider {
   name: string;
   model: string;
@@ -393,6 +399,7 @@ interface AIProvider {
     userContext: string,
     request: IntelligenceRequest,
     ragRetrieval: RAGRetrievalResult | null,
+    beforeSend: () => Promise<void>,
   ): Promise<StructuredTheologicalResponse>;
 }
 
@@ -2392,6 +2399,7 @@ function createOpenAIProvider(config: ProviderConfig): AIProvider {
       userContext: string,
       request: IntelligenceRequest,
       ragRetrieval: RAGRetrievalResult | null,
+      beforeSend: () => Promise<void>,
     ): Promise<StructuredTheologicalResponse> {
       const queryId = crypto.randomUUID();
       const apiKey = Deno.env.get("OPENAI_API_KEY")!;
@@ -2425,6 +2433,9 @@ function createOpenAIProvider(config: ProviderConfig): AIProvider {
       const maxAttempts = config.retryCount + 1;
 
       while (attempt < maxAttempts) {
+        // Check again on every attempt, outside the retryable error handler.
+        // Another device may have withdrawn permission since the first send.
+        await beforeSend();
         attempt++;
         try {
           const controller = new AbortController();
@@ -2870,10 +2881,11 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: "Question is required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const consentRes = await askAccessJson(
+    const readPermission = () => askAccessJson(
       `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(verifiedUserId)}&select=ai_processing_consent,ai_processing_consent_version,memory_enabled&limit=1`,
       { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
     );
+    const consentRes = await readPermission();
     if (!Array.isArray(consentRes?.data) || consentRes.data.length > 1) {
       return new Response(JSON.stringify({ error: "Consent check unavailable", message: "SOLAPATH couldn't verify AI permission right now. Please try again." }), { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -2946,6 +2958,19 @@ Deno.serve(async (req: Request) => {
       console.error("[RAG] Retrieval failed");
     }
 
+    // Retrieval and quota reservation may take time. Never send a prepared
+    // prompt with recently disabled Memory or unverified AI permission.
+    // This read must not spend another request or repeat a reservation.
+    const beforeSend = async () => {
+      const rows = (await readPermission())?.data;
+      if (!Array.isArray(rows) || rows.length > 1) throw new AskPermissionStop("ask_settings_unavailable");
+      const profile = rows[0];
+      if (profile?.ai_processing_consent !== true ||
+          profile.ai_processing_consent_version !== AI_PROCESSING_CONSENT_VERSION ||
+          (memoryOn && profile.memory_enabled !== true)) {
+        throw new AskPermissionStop("ask_settings_changed");
+      }
+    };
     const userContext = buildUserContext(filteredRequest);
 
     // Validate every candidate, including the local response. Only an accepted
@@ -2956,11 +2981,17 @@ Deno.serve(async (req: Request) => {
       const usage = { provider: name, model: source.model, inputTokens: userContext.length / 4, retrievalOps };
       let answer: StructuredTheologicalResponse;
       try {
-        answer = await source.generateStructured(SYSTEM_RULES, userContext, filteredRequest, ragRetrieval);
+        if (fallback) await beforeSend();
+        answer = await source.generateStructured(SYSTEM_RULES, userContext, filteredRequest, ragRetrieval, beforeSend);
         if (answer.validation_passed !== true || !answer.answer_summary.trim() || !validateResponse(answer).passed) {
           throw new Error("PROVIDER_VALIDATION_FAILED");
         }
       } catch (failure) {
+        if (failure instanceof AskPermissionStop) {
+          return Response.json({ error: failure.code }, {
+            status: failure.code === "ask_settings_changed" ? 403 : 503, headers: corsHeaders,
+          });
+        }
         const errorCode = providerFailureCode(failure);
         console.error("[Provider] Generation failed", name, errorCode);
         await logUsage({ ...usage, outputTokens: 0, latencyMs: Date.now() - startTime, success: false, errorCode });
