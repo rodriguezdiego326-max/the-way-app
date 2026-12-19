@@ -39,13 +39,18 @@ export function verifyBundle(js,scope){
   'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/','https://solapath.app/privacy',
   'Restore purchases','Restaurar compras','Manage Apple subscriptions','Administrar suscripciones de Apple',
   'Memory pages','Páginas de recuerdos','Include context in your question','Incluye el contexto de tu pregunta',
-  'quote_unavailable','memory_page_unavailable','apple-subscription-production']){
+  'quote_unavailable','memory_page_unavailable','apple-subscription-production',
+  'Check History before sending again','Revisa el historial antes de volver',
+  'Copy it before leaving this chat','Cópiala antes de salir del chat',
+  'message_unconfirmed','change_unconfirmed','memory-retrieval','solapath_pending_exit_v1','closed_account_v1']){
   assert.ok(js.includes(marker),'missing bundle text or route: '+marker);
  }
  for(const marker of ['export_my_communication_email_history_v1','export_my_billing_records_v1']){
   assert.equal(js.includes(marker),scope==='v9','wrong export scope for '+marker);
  }
- for(const marker of ['apple-customer-sandbox','checkout_cases','checkout-local','excluded-marker','fixtureRights',
+ for(const marker of ['apple-subscription-sandbox','internal_diagnostic','Apple subscription testing','Pruebas de suscripción de Apple',
+  'apple-staging-family-checkout','com.rfgforge.solapath.staging.family.monthly','staging-membership-plan',
+  'Start 90-second expiry test','Sandbox plan:','Request Sandbox refund','apple-customer-sandbox','checkout_cases','checkout-local','excluded-marker','fixtureRights',
   'A local fixture response.','disposable-memory-v1','a17_select_memories']){
   assert.ok(!js.includes(marker),'test code or route: '+marker);
  }

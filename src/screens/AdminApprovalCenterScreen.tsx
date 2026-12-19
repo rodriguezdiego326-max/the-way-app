@@ -34,6 +34,10 @@ interface Props {
   onBack: () => void;
 }
 
+// The owner diagnostic belongs only in a deliberately separate build.
+// The role check and native StoreKit checks still apply in that build.
+const ownerStoreKitTools = import.meta.env.MODE === 'owner-apple-diagnostics';
+
 type Tab = 'pending' | 'access' | 'studies' | 'audit' | 'translation' | 'subscriptions' | 'communications' | 'overview';
 
 type PendingAction =
@@ -234,8 +238,8 @@ function AdminApprovalCenterContent({ currentProfileId, onBack }: Props) {
 
             {tab === 'overview' && adminRole === 'APP_OWNER' && <AdminOwnerOverviewPanel />}
             {tab === 'translation' && adminRole === 'APP_OWNER' && <TranslationUsageAdmin />}
-            {adminRole === 'APP_OWNER' && <button className="btn-secondary w-full mb-5" onClick={() => setTab('subscriptions')}>{language === 'es' ? 'Pruebas de suscripción de Apple' : 'Apple subscription testing'}</button>}
-            {tab === 'subscriptions' && adminRole === 'APP_OWNER' && <AppleSubscriptionTesting />}
+            {ownerStoreKitTools && adminRole === 'APP_OWNER' && <button className="btn-secondary w-full mb-5" onClick={() => setTab('subscriptions')}>{language === 'es' ? 'Pruebas de suscripción de Apple' : 'Apple subscription testing'}</button>}
+            {ownerStoreKitTools && tab === 'subscriptions' && adminRole === 'APP_OWNER' && <AppleSubscriptionTesting />}
             {adminRole === 'APP_OWNER' && <button type="button" className="btn-secondary w-full mb-5" onClick={() => setTab('communications')}>{language === 'es' ? 'Centro de comunicaciones administrativas' : 'Admin Communication Center'}</button>}
             {tab === 'communications' && adminRole === 'APP_OWNER' && <AdminCommunicationCenter />}
 

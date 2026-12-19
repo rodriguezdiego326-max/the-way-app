@@ -11,6 +11,9 @@ import { loadStagingSandboxPlan, stagingMembershipRecheckDelay, startStagingFami
 
 import { loadStagingFamilyProduct, manageStagingFamilySubscription, purchaseStagingFamily, refreshStagingFamilyPurchase, requestStagingFamilyRefund, stagingFamilyCheckoutEnabled } from '../lib/stagingFamilySandboxCheckout';
 
+const showExpiryTools = import.meta.env.MODE === 'staging-recovery' &&
+  import.meta.env.VITE_STAGING_FAMILY_EXPIRY_TEST === 'true';
+
 type Access = { owner: boolean; subscription: boolean; translation: boolean };
 export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   const { language } = useLanguage();
@@ -346,7 +349,7 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         <h2 className="font-medium text-ivory-100">{text('Your access', 'Tu acceso')}</h2>
         {!stagingPlan && <p className="text-sm text-ivory-300">{accessError ? text('We could not confirm your access. Please retry.', 'No pudimos confirmar tu acceso. Inténtalo de nuevo.') : !access ? text('Checking your access…', 'Consultando tu acceso…') : access.owner ? text('App owner · Full complimentary access', 'Propietario de la aplicación · Acceso completo gratuito') : access.subscription ? text('Complimentary personal subscription access', 'Acceso gratuito a la suscripción personal') : text('No personal subscription grant on file.', 'No hay una concesión de suscripción personal registrada.')}</p>}
         {access && !access.owner && access.translation && <p className="text-sm text-ivory-300">{text('Complimentary translation access', 'Acceso gratuito a la traducción')}</p>}
-        {stagingPlan ? <p className="text-sm text-ivory-300" data-testid="staging-membership-plan">
+        {showExpiryTools && stagingPlan ? <p className="text-sm text-ivory-300" data-testid="staging-membership-plan">
           {stagingRenewalPending
             ? text('Checking Sandbox subscription…', 'Comprobando la suscripción de prueba…')
             : <>{text('Sandbox plan:', 'Plan de prueba:')} {stagingPlan.familyAccess ? text('Family Monthly', 'Familiar mensual') : text('Free', 'Gratis')}</>}
@@ -379,11 +382,11 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           </button>}
           {purchaseNotice && <p role="status" className="text-sm text-ivory-300">{purchaseNotice}</p>}
         </div>}
-        {stagingPlan?.deviceTestAvailable && <button type="button" className="btn-secondary"
+        {showExpiryTools && stagingPlan?.deviceTestAvailable && <button type="button" className="btn-secondary"
           disabled={startingExpiry} onClick={() => void beginExpiryTest()}>
           {startingExpiry ? text('Starting test…', 'Iniciando prueba…') : text('Start 90-second expiry test', 'Iniciar prueba de 90 segundos')}
         </button>}
-        {expiryStartError && <p role="status">{text('The expiry test could not start. Refresh plan details to check its status.', 'No se pudo iniciar la prueba. Actualiza los detalles del plan para consultar su estado.')}</p>}
+        {showExpiryTools && expiryStartError && <p role="status">{text('The expiry test could not start. Refresh plan details to check its status.', 'No se pudo iniciar la prueba. Actualiza los detalles del plan para consultar su estado.')}</p>}
         {(access?.owner || access?.subscription || access?.translation) && <p className="text-sm text-ivory-300">{text('Complimentary access does not automatically become paid and does not cancel an existing Apple subscription.', 'El acceso gratuito no se convierte automáticamente en acceso de pago ni cancela una suscripción existente de Apple.')}</p>}
         <p className="text-xs text-ivory-500">{text('Church grants cover the church’s plan, not members’ personal subscriptions.', 'Las concesiones para iglesias cubren el plan de la iglesia, no las suscripciones personales de sus miembros.')}</p>
       </section>
