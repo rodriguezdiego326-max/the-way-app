@@ -57,6 +57,7 @@ export default function Onboarding({account,onSignOut,onComplete,saving,error,re
    {options.map(([v,sp])=><option key={v} value={v}>{es?sp:v}</option>)}
   </select></label>;
  }
+ const languagePicker=<div className="grid grid-cols-2 gap-3">{(['en','es'] as const).map(v=><button type="button" key={v} aria-pressed={data.app_language===v} disabled={saving} className={pickClass(data.app_language===v)} onClick={()=>{onLanguageChoice?.(v);update({app_language:v,preferred_translation:v===data.app_language?data.preferred_translation:v==='es'?'RV1909':'WEB'});}}>{v==='en'?'English':'Español'}</button>)}</div>;
  if(account && deletionFor===account.id) {
   return <AccountDeletionScreen key={account.id} userId={account.id} accountEmail={account.email}
     language={data.app_language} onBack={()=>setDeletionFor(null)} />;
@@ -65,6 +66,7 @@ export default function Onboarding({account,onSignOut,onComplete,saving,error,re
   return <main className="app-container bg-ink-950 bg-parchment h-[100dvh] overflow-y-auto px-6 py-12 safe-top safe-bottom">
    <section className="max-w-md mx-auto space-y-5 mt-8">
     <p className="ui-label">{tr('Account options','Opciones de cuenta')}</p>
+    {languagePicker}
     <h1 className="font-serif text-3xl text-ivory-50">{tr('Your profile was removed','Se eliminó tu perfil')}</h1>
     <p role="alert" className="text-ivory-300">{tr('Your sign-in still exists. Review the deletion request to finish removing it. Deleting your account does not cancel your Apple subscription.','Tu acceso sigue activo. Revisa la solicitud de eliminación para terminar de eliminarlo. Eliminar tu cuenta no cancela tu suscripción de Apple.')}</p>
     <button type="button" className="btn-primary w-full" disabled={saving} onClick={()=>setDeletionFor(account.id)}>{tr('Review account deletion','Revisar la eliminación de la cuenta')}</button>
@@ -82,7 +84,7 @@ export default function Onboarding({account,onSignOut,onComplete,saving,error,re
     <h1 className="font-serif text-4xl text-ivory-50">{tr('Welcome to SOLAPATH','Bienvenido a SOLAPATH')}</h1>
     <p className="text-ivory-400">{tr('Scripture for the road ahead. Begin with God’s Word, prayer and a daily walk at your own pace.','Escritura para el camino por delante. Comienza con la Palabra de Dios, la oración y una caminata diaria a tu propio ritmo.')}</p>
     <h2 className="font-serif text-xl text-ivory-100">{tr('Choose your language','Elige tu idioma')}</h2>
-    <div className="grid grid-cols-2 gap-3">{(['en','es'] as const).map(v=><button type="button" key={v} aria-pressed={data.app_language===v} disabled={saving} className={pickClass(data.app_language===v)} onClick={()=>{onLanguageChoice?.(v);update({app_language:v,preferred_translation:v===data.app_language?data.preferred_translation:v==='es'?'RV1909':'WEB'});}}>{v==='en'?'English':'Español'}</button>)}</div>
+    {languagePicker}
     <p className="text-ivory-500 text-sm">{tr('You can change language and Bible preferences later.','Puedes cambiar el idioma y las preferencias bíblicas después.')}</p>
     {account && <details className="border-t border-ink-700/60 text-sm text-ivory-300">
      <summary className="cursor-pointer py-4">{tr('Account options','Opciones de cuenta')}</summary>

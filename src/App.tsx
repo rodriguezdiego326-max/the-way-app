@@ -135,6 +135,28 @@ function pendingExit() {
   catch { return null; }
 }
 
+// Missing profiles include brand-new users and interrupted deletions.
+// This is a routing hint only. The database separately enforces deletion.
+async function pendingProfileRemoval(): Promise<boolean> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<false>(resolve => {
+      timer = setTimeout(() => { resolve(false); controller.abort(); }, 4000);
+    });
+    const result = await Promise.race([
+      supabase.rpc('my_account_removal_pending_v1').abortSignal(controller.signal),
+      deadline,
+    ]);
+    return result !== false && !result.error && result.data === true;
+  } catch {
+    // Older services and offline sessions retain the manual Account options path.
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function readEntryProfile(userId: string) {
   const query = supabase.from('profiles').select('*').eq('id', userId);
   if (!stagingRecovery) return query.maybeSingle();
@@ -366,6 +388,13 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         // Intro and full guide are available on Today and Explore, never a launch gate.
       }
     } else {
+      const pending = await pendingProfileRemoval();
+      if (gen !== authGenerationRef.current) return;
+      if (pending) {
+        const requested = requestedSignInLanguage(session.user.email);
+        if (requested) setLanguage(requested);
+        setOnboardingError('account_closure_pending');
+      }
       clearSignInLanguage();
       setProfile(null);
       setAppState('onboarding');

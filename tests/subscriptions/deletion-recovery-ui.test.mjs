@@ -76,6 +76,7 @@ beforeEach(async () => {
   // Keep one test's pending closure from blocking later independent scenarios.
   ({App, Setup, Privacy, RecordingProvider}=await import(bundleUrl+'#'+(++instance)));
   reloads = 0;
+  delete api.rpc;
   api.failDevice=false;
   localStorage.clear();
   state = {session:current, calls:[], signouts:[], saves:0, tableCalls:0, send:async()=>ok};
@@ -418,6 +419,55 @@ for(const [es,closing] of [[false,true],[true,true],[false,false]]){
    await act(async()=>authEvent('SIGNED_IN',other));
    await untilVisible(()=>!host.textContent.includes(account.email));
    assert.ok(!host.textContent.includes(review));
+  }finally{await act(async()=>root.unmount());}
+ });
+}
+
+for(const mode of ['active','ordinary','unavailable','invalid','switch']){
+ test('missing profile on relaunch / '+mode,async()=>{
+  const pending=Promise.withResolvers();
+  let authEvent,reads=0;
+  api.auth.getSession=()=>new Promise(()=>{});
+  api.auth.onAuthStateChange=fn=>{authEvent=fn;return {data:{subscription:{unsubscribe(){}}}};};
+  api.from=table=>{
+   assert.equal(table,'profiles');
+   return {select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})})};
+  };
+  api.rpc=(...args)=>{
+   assert.deepEqual(args,['my_account_removal_pending_v1']);
+   ++reads;
+   return {abortSignal:signal=>{
+    assert.equal(signal.aborted,false);
+    if(mode==='switch'&&reads===1)return pending.promise;
+    if(mode==='unavailable')return Promise.reject(new Error('offline'));
+    return Promise.resolve({error:null,data:mode==='invalid'?'true':mode==='active'});
+   }};
+  };
+  const root=createRoot(host);
+  try{
+   await act(async()=>root.render(createElement(RecordingProvider,null,createElement(App))));
+   await act(async()=>authEvent('SIGNED_IN',current));
+   await untilVisible(()=>reads>0);
+   if(mode==='switch'){
+    await act(async()=>authEvent('SIGNED_IN',other));
+    await untilVisible(()=>reads===2&&host.querySelector('summary'));
+    await act(async()=>pending.resolve({data:true,error:null}));
+   }
+   if(mode==='active'){
+    await untilVisible(()=>button('Review account deletion'));
+    assert.ok(!host.querySelector('summary'));
+    await click('Español');
+    await click('Revisar la eliminación de la cuenta');
+    assert.ok(host.textContent.includes(account.email));
+    assert.ok(button('Entiendo, continuar'));
+    assert.equal(host.querySelector('#account-deletion-confirmation'),null);
+   }else{
+    await untilVisible(()=>host.querySelector('summary'));
+    assert.ok(!host.textContent.includes('Review account deletion'));
+   }
+   assert.equal(state.calls.length,0);
+   assert.equal(state.signouts.length,0);
+   assert.equal(reads,mode==='switch'?2:1);
   }finally{await act(async()=>root.unmount());}
  });
 }
