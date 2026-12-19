@@ -161,6 +161,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **What if my question or answer doesn’t save?** If SOLAPATH can’t confirm that it saved your question, check Chat History before sending it again. If the answer is visible with a save warning, copy it before leaving the chat. Archive hides a chat from your recent list. New Memory searches skip its title. You can still download the chat. Archiving does not remove a separate saved memory or recall information already sent. Delete removes the chat and its messages. If a change can’t be confirmed, reopen Chat History to check it.
 
+**My profile was removed, but I can still sign in. What should I do?** Confirm deletion again with the same account to finish removing your sign-in. If the app opens on the first setup screen, select **Account options**. Leave the profile unset and avoid buying again. If you still can’t finish, contact [support](https://solapath.app/support).
+
+**The app says my account was deleted. Why is there another step?** Select **Retry device cleanup** to finish clearing this device and signing out. This step won’t send another deletion request. Check any other device you used separately.
+
 **What if deletion is already in progress?** Check the device where you started deleting the account. If the result is unclear, wait two minutes before trying again. The message alone does not confirm deletion. Deleting your SOLAPATH account does not cancel an Apple subscription.
 
 **What if my Family eligibility review expires?** Shared access pauses if either adult’s review expires. Your own active Personal Plus subscription can still provide access. If sharing resumes, requests already used today still count.
@@ -193,6 +197,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **¿Qué hago si no se guarda mi pregunta o la respuesta?** Si SOLAPATH no puede confirmar que guardó la pregunta, revisa el Historial antes de volver a enviarla. Si ves la respuesta con un aviso de guardado, cópiala antes de salir del chat. Archivar oculta el chat de la lista de recientes. Las búsquedas nuevas de Memoria omiten su título. Aún puedes descargar el chat. Archivarlo no borra un recuerdo guardado por separado ni retira información que ya se envió. Eliminar borra el chat y sus mensajes. Si no se puede confirmar un cambio, vuelve a abrir el Historial para comprobarlo.
 
+**Se eliminó mi perfil, pero todavía puedo iniciar sesión. ¿Qué hago?** Vuelve a confirmar la eliminación con la misma cuenta para terminar de eliminar tu acceso. Si la aplicación abre la primera pantalla de configuración, elige **Opciones de cuenta**. No vuelvas a configurar el perfil ni a comprar la suscripción. Si el problema continúa, [contacta con soporte](https://solapath.app/support).
+
+**La aplicación dice que se eliminó mi cuenta. ¿Por qué falta otro paso?** Elige **Reintentar la limpieza del dispositivo** para terminar la limpieza y cerrar la sesión en este dispositivo. Este paso no enviará otra solicitud de eliminación. Revisa por separado los demás dispositivos que hayas usado.
+
 **¿Qué hago si la eliminación ya está en curso?** Revisa el dispositivo donde empezaste a eliminar la cuenta. Si el resultado no está claro, espera dos minutos antes de volver a intentarlo. El aviso por sí solo no confirma la eliminación. Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple.
 
 **¿Qué ocurre si vence la revisión de elegibilidad de Familia?** Se pausa el acceso compartido si vence la revisión de cualquiera de los dos adultos. Tu propia suscripción activa a Personal Plus puede seguir dándote acceso. Si se reanuda el acceso compartido, las consultas que usaste hoy siguen contando.
@@ -224,6 +232,8 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 | Lose a reply after a shared adult’s request is accepted | In a disposable environment, record both adults’ balances. Drop one successful response. Confirm a single saved question, no saved answer, one use on the adult’s account and no change for the purchaser. Refresh from a second session. The counts must agree. Repeat with a new question after seat removal while Personal Plus is active. |
 | Check a Family lapse and renewal | Confirm paid tools stop for both adults during a lapse, shared records survive and the purchaser cannot see the other adult’s chat. Renew once with an accepted adult, then again after removal. Only the accepted adult should regain access. |
 | Change the allowance during checkout | On a test service, pause checkout or withhold a previously displayed daily limit while Membership is waiting. Confirm that no purchase sheet opens, Restore stays available and a fresh tap is required. Check both languages. |
+| Interrupt sign-in removal after erasing the profile | On an isolated build with a disposable login and an injected Auth failure, verify that both sessions lose new Ask and billing access. Reopen setup and use Account options to finish removal. Verify the survivor can still sign in. |
+| Interrupt device cleanup after confirmed deletion | Reopen the app. Use Retry device cleanup. Verify no second request reaches the deletion endpoint. Repeat in Spanish and verify the wording above. |
 | Observe two deletion attempts | Use two sessions of one disposable account. Check for a single successful closure, a clear pending or signed-out state in the second session, and no automatic retry. After relaunch, verify device cleanup on both devices. |
 | Check the two deletion paths | Cancel memory deletion and verify the records remain. With disposable data, confirm it affects only the selected account’s memories. Use a separate disposable account for full deletion and verify the Apple renewal reminder. |
 | Open purchase help before deletion in both languages | Check the warning about retained Apple references, original account ID and same-email recovery. Verify support and Apple subscription management separately. A failed link must leave cancellation and deletion available. |

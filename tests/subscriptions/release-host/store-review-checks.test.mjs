@@ -68,3 +68,22 @@ for(const [label,wait,copy] of [
   assert.ok(draft.includes(copy));
  });
 }
+
+for(const [heading,end,options,retry,pending,local] of [
+ ['### English account help','### Ayuda en español','Account options','Retry device cleanup',
+  'Confirm deletion again with the same account','won’t send another deletion request'],
+ ['### Ayuda en español','### Internal review on the signed build','Opciones de cuenta','Reintentar la limpieza del dispositivo',
+  'Vuelve a confirmar la eliminación con la misma cuenta','no enviará otra solicitud de eliminación']
+]){
+ test('account help separates sign-in removal from device-only cleanup / '+options,()=>{
+  const body=draft.split(heading)[1].split(end)[0];
+  const paragraphs=body.split(/\n\n/);
+  for(const [label,meaning,excluded] of [[options,pending,retry],[retry,local,options]]){
+   assert.ok(deletion.includes(label));
+   const matching=paragraphs.filter(p=>p.includes('**'+label+'**'));
+   assert.equal(matching.length,1);
+   assert.ok(matching[0].includes(meaning));
+   assert.ok(!matching[0].includes(excluded));
+  }
+ });
+}
