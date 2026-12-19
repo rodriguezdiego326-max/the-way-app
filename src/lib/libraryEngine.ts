@@ -1,3 +1,4 @@
+import { ownerCatalog, ownerSnapshotsEnabled } from './ownerAskSnapshot';
 import { supabase } from './supabase';
 import type {
   LibrarySource, SourceChunk, Citation, SourceConfidence,
@@ -324,6 +325,26 @@ export async function retrieveSources(query: string, sourceType: SourceType | 'a
   const { intent, doctrines } = classifyIntent(query);
   const doctrineIds = doctrines.map((d) => d.doctrine_id);
   const detectedAuthor = detectAuthorInQuery(query);
+
+  if (ownerSnapshotsEnabled) {
+    // The owner index contains no passage bodies. Match only on the device.
+    const title = query.trim().toLowerCase();
+    const citations: Citation[] = [];
+    for (const row of await ownerCatalog()) {
+      if (!Object.prototype.hasOwnProperty.call(sourceTypeLabels, row.kind)) throw Error('library_unavailable');
+      const kind = row.kind as SourceType;
+      if (sourceType !== 'all' && sourceType !== kind) continue;
+      if (row.title.trim().toLowerCase() !== title && !row.tags.some(tag => doctrineIds.includes(tag))) continue;
+      citations.push({ source_id: row.id, display_author: row.author ?? sourceTypeLabels[kind], display_title: row.title,
+        chapter_section: row.section, page: null, source_type: kind, authority_level: row.level, verified: true, source_link: null });
+    }
+    citations.sort((a,b) => a.authority_level - b.authority_level);
+    const attributed = !detectedAuthor || citations.some(c => c.display_author.toLowerCase().includes(detectedAuthor.toLowerCase()));
+    const confidence: SourceConfidence = !attributed || !citations.length ? 'source_unavailable'
+      : citations.some(c => c.authority_level <= 3) ? 'verified' : 'partially_supported';
+    return { citations, confidence, context_summary: 'Owner metadata preview', detected_intent: intent,
+      detected_doctrine: doctrineIds, retrieved_sources: [], rejected_sources: [] };
+  }
 
   let sources: LibrarySource[] = [];
   let chunks: SourceChunk[] = [];

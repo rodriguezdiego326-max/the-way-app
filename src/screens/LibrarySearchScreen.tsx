@@ -1,3 +1,4 @@
+import { ownerSnapshotsEnabled } from '@/lib/ownerAskSnapshot';
 import { useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
 import { X, Search, BookOpen, Landmark, Scroll, Users, Sparkles, Info, Filter } from 'lucide-react';
@@ -74,7 +75,7 @@ export default function LibrarySearchScreen({ onBack }: Props) {
 
           <div className="flex items-start gap-2 mb-4 px-3 py-2 rounded-xl bg-ink-800/40 border border-ink-700/30">
             <Info size={13} className="text-gold-400/60 shrink-0 mt-0.5" />
-            <p className="text-ivory-500 text-xs leading-relaxed">{tr('Matches use verified passages or an exact title. A match does not establish permission for publication.', 'Los resultados se basan en pasajes verificados o un título exacto. Una coincidencia no otorga permiso de publicación.')}</p>
+            <p className="text-ivory-500 text-xs leading-relaxed">{ownerSnapshotsEnabled ? tr('Search by exact title or topic tag. This preview shows verified references only. Publication rights require separate review.', 'Busca por título exacto o etiqueta temática. Solo se muestran referencias verificadas. Los permisos de publicación se revisan por separado.') : tr('Matches use verified passages or an exact title. A match does not establish permission for publication.', 'Los resultados se basan en pasajes verificados o un título exacto. Una coincidencia no otorga permiso de publicación.')}</p>
           </div>
 
           <div className="flex gap-2 mb-3">

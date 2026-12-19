@@ -322,14 +322,49 @@ assert.ok((await pending()).error);
 sql(`insert into private.app_admins(profile_id,role) values ('${reviewer.id}','APP_OWNER')`);
 assert.ok((await pending()).error);
 assert.ok((await approve(m1,true)).error);
+// Bundle the opt-in client with the real local session and no direct table adapter.
+const ownerCode=(await build({stdin:{contents:`
+ export {searchLibraryPreview} from './src/lib/libraryEngine';
+ export {getAiUsageStats,getUsageDetails} from './src/lib/serviceDiagnostics';
+ `,resolveDir:process.cwd()},bundle:true,write:false,format:'iife',globalName:'ownerApp',platform:'neutral',
+ define:{'import.meta.env':'{"VITE_SOLAPATH_OWNER_READS":"metadata-v1"}'},
+ plugins:[{name:'private-access',setup(b){
+  b.onResolve({filter:/^(?:\.|@\/lib)\/supabase$/},()=>({path:'client',namespace:'local'}));
+  b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=restricted'}));
+ }}]})).outputFiles[0].text;
+const seenViews=[];
+const ownerApp=runInNewContext(ownerCode+'\nownerApp',{AbortSignal,restricted:{
+ auth:reviewerDevice.c.auth,
+ rpc:(name,params)=>{
+  assert.equal(name,'solapath_owner_snapshot');
+  assert.deepEqual(Object.keys(params),['p_view']);
+  assert.ok(['openai','usage','sources','catalog'].includes(params.p_view));
+  seenViews.push(params.p_view);
+  return reviewerDevice.c.rpc(name,params);
+ }
+}});
 const readOwner=(c,p_view)=>c.rpc('solapath_owner_snapshot',{p_view});
 for(const who of [client(),o.c,reviewerDevice.c])for(const view of ['catalog','usage','openai','sources']){
  const result=await readOwner(who,view);
  assert.ok(result.error&&result.data===null,'private view denied');
 }
+await assert.rejects(ownerApp.searchLibraryPreview('Catalog fixture','all'));
+assert.equal(await ownerApp.getAiUsageStats(),null);
 await verifyFactor(reviewerDevice);
 const allowed=async view=>ok(await readOwner(reviewerDevice.c,view),'owner '+view);
 assert.equal(await allowed('sources'),2);
+const privateMatch=await ownerApp.searchLibraryPreview('Catalog fixture','all');
+assert.equal(privateMatch.answer.citations.length,1);
+assert.equal(privateMatch.answer.citations[0].display_title,'Catalog fixture');
+assert.ok(!JSON.stringify(privateMatch).includes('excluded-marker'));
+assert.equal((await ownerApp.searchLibraryPreview('Catalog fixture','creed')).answer.citations.length,0);
+assert.equal((await ownerApp.searchLibraryPreview('unrelated search','all')).answer.citations.length,0);
+const dashboard=await ownerApp.getUsageDetails(AbortSignal.timeout(12000));
+assert.equal(dashboard?.totalRequests,Number(sql('select count(*) from public.ai_usage_log')));
+assert.equal(dashboard?.recent.length,0);
+assert.equal((await ownerApp.getAiUsageStats())?.totalRequests,Number(sql("select count(*) from public.ai_usage_log where provider='openai'")));
+assert.ok(seenViews.includes('openai')&&seenViews.includes('usage')&&seenViews.includes('catalog'));
+console.log('PASS app owner search stays local, verified title filtering and aggregate diagnostics without a table client');
 const catalog=await allowed('catalog');
 assert.equal(catalog.length,2);
 assert.equal(JSON.stringify(catalog).includes('excluded-marker'),false);
@@ -366,6 +401,8 @@ assert.equal(sql('select count(*) from billing_candidate.adult_review_audit'),'2
 sql(`delete from private.app_admins where profile_id='${reviewer.id}'`);
 assert.ok((await pending()).error);
 for(const view of ['catalog','usage','openai','sources'])assert.ok((await readOwner(reviewerDevice.c,view)).error);
+await assert.rejects(ownerApp.searchLibraryPreview('Catalog fixture','all'));
+assert.equal(await ownerApp.getUsageDetails(AbortSignal.timeout(10000)),null);
 console.log('PASS role removal stopped every private read on the original session');
 console.log('PASS reviewer MFA, independent-check requirement, both approvals, audit and removed reviewer');
 assert.equal(await invite(),true);

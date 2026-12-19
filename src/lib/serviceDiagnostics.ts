@@ -1,3 +1,4 @@
+import { ownerSnapshotsEnabled, ownerUsage, ownerSourceCount } from './ownerAskSnapshot';
 import { supabase } from '@/lib/supabase';
 
 export type UsageSample = {
@@ -16,6 +17,12 @@ const finite = (n: unknown): n is number =>
 // This is a sample of visible provider attempts. A successful empty read may
 // reflect row visibility. It never establishes service availability or spend.
 export async function getAiUsageStats(signal?: AbortSignal): Promise<UsageSample | null> {
+  if (ownerSnapshotsEnabled) {
+    const summary = await ownerUsage('openai', signal);
+    if (!summary) return null;
+    const { totalRequests, failureRate, avgLatency, latencySamples } = summary;
+    return { totalRequests, failureRate, avgLatency, latencySamples };
+  }
   try {
     const sample = async (column: 'request_latency_ms' | 'latency_ms') => {
       const request = supabase.from('ai_usage_log').select('success,' + column)
@@ -73,6 +80,7 @@ async function versions(signal: AbortSignal) {
 }
 
 async function audit(signal: AbortSignal) {
+  if (ownerSnapshotsEnabled) return null;
   const { data, error } = await supabase.from('audit_trail').select('action,created_at')
     .order('created_at', { ascending: false }).limit(20).abortSignal(signal);
   if (error || !Array.isArray(data)) return null;
@@ -81,6 +89,7 @@ async function audit(signal: AbortSignal) {
 }
 
 async function visibleSources(signal: AbortSignal) {
+  if (ownerSnapshotsEnabled) return ownerSourceCount(signal);
   const { count, error } = await supabase.from('library_sources').select('id', { count: 'exact', head: true })
     .eq('content_status', 'verified').eq('verified', true).abortSignal(signal);
   return !error && finite(count) && Number.isInteger(count) ? count : null;
@@ -111,6 +120,7 @@ const total = (rows: Metric[], column: string) => {
 // The usage dashboard includes all visible providers, unlike the narrower
 // connectivity view. Totals with missing inputs must never be presented as zero.
 export async function getUsageDetails(signal: AbortSignal) {
+  if (ownerSnapshotsEnabled) return ownerUsage('usage', signal);
   const read = async (latency: string, cost: boolean) => {
     const fields = 'model,created_at,success,input_tokens,output_tokens,' + latency + (cost ? ',estimated_cost' : '');
     const { data, error } = await supabase.from('ai_usage_log').select(fields)
