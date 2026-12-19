@@ -28,6 +28,7 @@ const check=monitor.replace(/--[^\n]*/g,'').trim().split(';').map(v=>v.trim());
 assert.deepEqual([check.length,check[0],check[2],check[3]],[4,'begin read only','rollback','']);
 assert.match(check[1],/^with clock as/i);
 assert.doesNotMatch(check[1],/\b(insert|update|delete|alter|drop|execute|perform|create)\b/i);
+export const monitorSelect=check[1];
 export const trial=`begin isolation level repeatable read;
 set local search_path=pg_catalog;
 set local statement_timeout='10s';
