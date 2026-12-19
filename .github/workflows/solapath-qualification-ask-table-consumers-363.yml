@@ -1,0 +1,35 @@
+name: SOLAPATH disposable subscription checks
+on:
+  push:
+    branches: ['codex/solapath-qualification-ask-table-consumers-363']
+permissions:
+  contents: read
+env:
+  VITE_SUPABASE_URL: https://offline.invalid
+  VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+  SUPABASE_TELEMETRY_DISABLED: "true"
+jobs:
+  verify:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: cf1e7b882162218e82fb44b49053cdedacb01887
+          persist-credentials: false
+      - name: Identify candidate modules that refer to the six Ask tables
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,re,subprocess
+          targets=('rate_limit_buckets','ai_usage_log','audit_trail','library_authors','library_sources','source_chunks')
+          for name in subprocess.check_output(['git','ls-files','-z','--','src','supabase/functions','plugins'],text=True).split('\0'):
+              if not re.fullmatch(r'[\w./-]+\.(?:tsx?|jsx?|mjs|swift|sql)',name): continue
+              path=pathlib.Path(name)
+              if not path.is_file() or path.is_symlink(): continue
+              code=path.read_text()
+              for t in targets:
+                  lines=[str(i) for i,line in enumerate(code.splitlines(),1) if re.search(r'\b'+t+r'\b',line)]
+                  if lines: print('CONSUMER',t,name,','.join(lines[:20]))
+          PY
