@@ -1,7 +1,7 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-ask-private-erasure-363]
+    branches: [codex/regular-deletion-catalog-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         scenario: [deletion]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'e8fbd18bf3063588ad82594b85252d8ad3ff75e5'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'e8dec0b475e7ebbb8fcf14f7c7e31bdd4f9c65b6'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -21,14 +21,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 'e8fbd18bf3063588ad82594b85252d8ad3ff75e5'
+          ref: 'e8dec0b475e7ebbb8fcf14f7c7e31bdd4f9c65b6'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = 'e8fbd18bf3063588ad82594b85252d8ad3ff75e5'
+          test "$(git rev-parse HEAD)" = 'e8dec0b475e7ebbb8fcf14f7c7e31bdd4f9c65b6'
           npm ci --ignore-scripts --no-audit --no-fund
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
