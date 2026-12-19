@@ -1,3 +1,4 @@
+import {exerciseHistory} from './history-local-auth.mjs';
 import {exerciseRetrieval} from './memory-local-auth.mjs';
 import {localPurpose,memoryControls} from './memory-controls-fixture.mjs';
 // Disposable CLI stack only. No hosted client, upload, file delivery or external e-mail.
@@ -65,7 +66,7 @@ sql(`insert into billing_candidate.daily_usage(account_id,day_utc,feature,used)
  notify pgrst,'reload schema';`);
 const fixture=buildFixture(input);
 const family=fixture.perActor.A.family_profiles[0].id;
-const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts'; export * from './src/lib/ownedMemories.ts'; export * from './src/lib/deleteOwnedMemories.ts'; export * from './src/lib/memoryPreference.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,
+const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts'; export * from './src/lib/ownedMemories.ts'; export * from './src/lib/ownedAskHistory.ts'; export * from './src/lib/deleteOwnedMemories.ts'; export * from './src/lib/memoryPreference.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,
  format:'iife',globalName:'app',platform:'neutral',plugins:[{name:'local-auth',setup(b){
   b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'client',namespace:'local'}));
   b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=activeClient'}));
@@ -204,6 +205,7 @@ assert.deepEqual(LABELS.map(memoryCount),[0,1,1]);
 console.log('PASS rollback restores read-only access without deleting either remaining record');
 console.log('PASS real Auth rejects wrong owner, read-only and silent zero-row deletion, verifies removal and preserves two accounts and prayers');
 await exerciseRetrieval({sql,origin,actorIds,sessions,fixture});
+await exerciseHistory({sql,actorIds,sessions,exporter,fixture});
 for(const session of Object.values(sessions))ok(await session.auth.signOut({scope:'local'}),'sign out');
 assert.equal(sql('select count(*) from auth.sessions'),'0');
 console.log('PASS removal during export discards the file, retires the seat, preserves personal and owner rows and ends sessions');

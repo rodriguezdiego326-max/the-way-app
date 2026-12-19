@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, BookOpen, Scroll, Lightbulb, FileText, ShieldCheck, Check, AlertCircle, Heart, Hand, ShieldX, HelpCircle, UserCheck, Flag, X, Plus, Copy, ArrowUpRight, Share, ChevronLeft, Type, Settings, ThumbsUp, ThumbsDown, Sparkles, ChevronDown, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { recentConversations, readConversation, openConversation, saveTurn, changeConversation } from '@/lib/ownedAskHistory';
 import { supabase } from '@/lib/supabase';
 import { vibrate } from '@/lib/utils';
 import AuthorityLabel, { type AuthorityLevel } from '@/components/AuthorityLabel';
@@ -11,7 +12,7 @@ import { fetchIntelligenceResponse, isMemoryEnabled } from '@/lib/intelligenceSe
 import { useAiConsentGate } from '@/hooks/useAiConsentGate';
 import { isAskHandoffContext, buildHandoffPrompt, isChildAskedHandoff, buildChildAskedPrompt, isSermonAskHandoff, buildSermonAskPrompt, type AskHandoffContext, type ChildAskedHandoff, type SermonAskHandoff } from '@/lib/askHandoff';
 import type { AskIntent, Profile } from '@/lib/types';
-import type { StructuredTheologicalResponse, VerificationState, PersonalContextItem, PersonalClaim } from '@/lib/intelligenceTypes';
+import type { StructuredTheologicalResponse, VerificationState } from '@/lib/intelligenceTypes';
 import ScriptureBlock from '@/components/ScriptureBlock';
 import { parsePassageReference } from '@/lib/passageParser';
 import { getBookDisplayName, type BibleTranslation } from '@/lib/bibleTypes';
@@ -49,7 +50,12 @@ const ASK_STRINGS = {
     archive: 'Archive',
     delete: 'Delete',
     confirmDelete: 'Delete this conversation? This cannot be undone.',
-    confirmArchive: 'Archive this conversation? You can restore it later.',
+    confirmArchive: 'Hide this conversation from recent chats?',
+    historyFailed: 'Couldn’t load this chat history. Reopen History to try again.',
+    changeFailed: 'Couldn’t confirm the change. Reopen History to check before trying again.',
+    questionFailed: 'Couldn’t confirm that your question was saved. Check History before sending again.',
+    answerFailed: 'Your answer is here, but we couldn’t confirm it was saved. Copy it before leaving this chat.',
+    responseFailed: 'Couldn’t get a response. Please try again.',
     noConversations: 'No conversations yet.',
     letsBegin: "Let's Begin with Scripture",
     openingMyBible: "I'm Opening My Bible",
@@ -85,7 +91,12 @@ const ASK_STRINGS = {
     archive: 'Archivar',
     delete: 'Eliminar',
     confirmDelete: '¿Eliminar esta conversación? Esto no se puede deshacer.',
-    confirmArchive: '¿Archivar esta conversación? Puedes restaurarla más tarde.',
+    confirmArchive: '¿Ocultar esta conversación de los chats recientes?',
+    historyFailed: 'No se pudo cargar el historial. Vuelve a abrir Historial para intentarlo de nuevo.',
+    changeFailed: 'No se pudo confirmar el cambio. Vuelve a abrir Historial para comprobarlo antes de reintentar.',
+    questionFailed: 'No se pudo confirmar que se guardó tu pregunta. Revisa el historial antes de volver a enviarla.',
+    answerFailed: 'Aquí tienes la respuesta, pero no se pudo confirmar que se guardó. Cópiala antes de salir del chat.',
+    responseFailed: 'No se pudo obtener una respuesta. Inténtalo de nuevo.',
     noConversations: 'Aún no hay conversaciones.',
     letsBegin: 'Comencemos con la Escritura',
     openingMyBible: 'Estoy abriendo mi Biblia',
@@ -144,7 +155,11 @@ interface AskScreenProps {
   onBackToSermon?: () => void;
 }
 
-export default function AskScreen({ theologicalDepth, profile, onOpenBibleReference, initialContext, onContextConsumed, onKeyboardVisibilityChange, activeConversationId, onConversationChange, translation, onTranslationChange, onProfileUpdate, onBackToFamily, onBackToSermon }: AskScreenProps) {
+export default function AskScreen(props: AskScreenProps) {
+  return <AccountAskScreen key={props.profile?.id ?? 'signed-out'} {...props} />;
+}
+
+function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, initialContext, onContextConsumed, onKeyboardVisibilityChange, activeConversationId, onConversationChange, translation, onTranslationChange, onProfileUpdate, onBackToFamily, onBackToSermon }: AskScreenProps) {
   const { ensureAiConsent, consentDialog } = useAiConsentGate(profile, onProfileUpdate);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [emptyComposerFocused, setEmptyComposerFocused] = useState(false);
@@ -181,7 +196,15 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
 
   // Active conversation persistence
   const activeRequestIdRef = useRef<string | null>(null);
-  const activeRequestConvIdRef = useRef<string | null>(null);
+  const owner = profile?.id ?? '';
+  const historyVersion = useRef(0);
+  const listVersion = useRef(0);
+  const [listError, setListError] = useState<string | null>(null);
+  useEffect(() => () => {
+    activeRequestIdRef.current = null;
+    historyVersion.current++;
+    listVersion.current++;
+  }, []);
 
   const inConversation = conversationStarted || thread.length > 0;
   const scale = TEXT_SCALE_MAP[textScale];
@@ -243,7 +266,7 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
         ? localStorage.getItem('solapath_ask_return_conv')
         : null;
       const convId = returnConvId || activeConversationId || storedId;
-      if (convId && !conversationStarted && thread.length === 0) {
+      if (owner && convId && !initialContext && !conversationStarted && thread.length === 0) {
         loadConversation(convId);
       }
       // Clean up return marker after use
@@ -277,27 +300,22 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
   }, [conversationId]);
 
   async function loadConversation(convId: string) {
-    setSermonHandoffActive(false);
-    setLoadingHistory(true);
+    const version = ++historyVersion.current;
+    setError(null);
     try {
-      const { data: messages, error } = await supabase
-        .from('ask_messages')
-        .select('*')
-        .eq('conversation_id', convId)
-        .order('created_at', { ascending: true });
-
-      if (error || !messages) {
-        setLoadingHistory(false);
-        return;
-      }
-
+      const messages = await readConversation(owner, convId);
+      if (version !== historyVersion.current) return;
       const restoredThread: ThreadItem[] = messages.map((msg) => {
         if (msg.role === 'user') {
           return { kind: 'user', id: msg.id, body: msg.body } as ThreadItem;
         }
         // Assistant message — try to restore structured payload, else build minimal response
         const payload = msg.structured_payload as StructuredTheologicalResponse | null;
-        if (payload) {
+        if (payload && typeof payload.answer_summary === 'string' &&
+            [payload.recommended_scripture, payload.biblical_basis].every(items =>
+              Array.isArray(items) && items.every(item => typeof item?.reference === 'string')) &&
+            Array.isArray(payload.validation_warnings) &&
+            (!payload.memory_proposals || Array.isArray(payload.memory_proposals))) {
           return { kind: 'assistant', id: msg.id, response: payload } as ThreadItem;
         }
         // Fallback: reconstruct minimal response from body text
@@ -334,44 +352,52 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
           teacher_attribution_blocked: null,
           human_support_recommended: false,
           human_support_note: null,
-          personal_context_items: (msg.structured_payload as Record<string, unknown>)?.personal_context_items as PersonalContextItem[] | undefined,
-          personal_claims: (msg.structured_payload as Record<string, unknown>)?.personal_claims as PersonalClaim[] | undefined,
+
         } as unknown as StructuredTheologicalResponse;
         return { kind: 'assistant', id: msg.id, response: minimal } as ThreadItem;
       });
 
+      activeRequestIdRef.current = null;
+      setThinking(false);
+      setSermonHandoffActive(false);
+      setFamilyHandoffActive(false);
+      setActiveResponseForModal(null);
+      setShowSourceViewer(false);
+      setShowBiblicalBasis(false);
+      setDismissedProposals(new Set());
+      setInput('');
       setThread(restoredThread);
       setConversationId(convId);
       setConversationStarted(true);
-    } catch (e) {
-      console.warn('[AskScreen] loadConversation failed', e);
+    } catch {
+      if (version === historyVersion.current) setError(t.historyFailed);
     }
-    setLoadingHistory(false);
   }
 
   async function loadConversationList() {
+    const version = ++listVersion.current;
     setLoadingHistory(true);
+    setListError(null);
+    setConversationList([]);
     try {
-      const { data, error } = await supabase
-        .from('ask_conversations')
-        .select('id, title, updated_at, language')
-        .is('archived_at', null)
-        .order('updated_at', { ascending: false })
-        .limit(30);
-
-      if (!error && data) {
-        setConversationList(data);
-      }
-    } catch (e) {
-      console.warn('[AskScreen] loadConversationList failed', e);
+      const rows = await recentConversations(owner);
+      if (version === listVersion.current) setConversationList(rows);
+    } catch {
+      if (version === listVersion.current) setListError(t.historyFailed);
+    } finally {
+      if (version === listVersion.current) setLoadingHistory(false);
     }
-    setLoadingHistory(false);
   }
 
-  async function startNewChat() {
+  function startNewChat() {
     vibrate(8);
+    historyVersion.current++;
+    listVersion.current++;
     activeRequestIdRef.current = null;
-    activeRequestConvIdRef.current = null;
+    setThinking(false);
+    setInput('');
+    setFamilyHandoffActive(false);
+    setSermonHandoffActive(false);
     setThread([]);
     setConversationId(null);
     setConversationStarted(false);
@@ -388,32 +414,24 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
     }
   }
 
-  async function deleteConversation(convId: string) {
+  async function updateHistory(convId: string, action: 'archive' | 'delete') {
     vibrate(10);
+    const version = ++listVersion.current;
+    historyVersion.current++;
+    setLoadingHistory(true);
+    setListError(null);
     try {
-      await supabase.from('ask_messages').delete().eq('conversation_id', convId);
-      await supabase.from('ask_conversations').delete().eq('id', convId);
-      if (convId === conversationId) {
-        await startNewChat();
-      }
-      loadConversationList();
-    } catch (e) {
-      console.warn('[AskScreen] deleteConversation failed', e);
+      await changeConversation(owner, convId, action);
+      if (version !== listVersion.current) return;
+      if (convId === conversationId) startNewChat();
+      else await loadConversationList();
+    } catch {
+      if (version === listVersion.current) setListError(t.changeFailed);
+    } finally {
+      if (version === listVersion.current) setLoadingHistory(false);
     }
   }
 
-  async function archiveConversation(convId: string) {
-    vibrate(10);
-    try {
-      await supabase.from('ask_conversations').update({ archived_at: new Date().toISOString() }).eq('id', convId);
-      if (convId === conversationId) {
-        await startNewChat();
-      }
-      loadConversationList();
-    } catch (e) {
-      console.warn('[AskScreen] archiveConversation failed', e);
-    }
-  }
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -503,130 +521,51 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
     }
   }, [initialContext]);
 
-  async function startConversation(intent: AskIntent, promptText: string) {
-    if (!(await ensureAiConsent())) return;
-    vibrate(10);
-    setError(null);
-    setDismissedProposals(new Set());
-    setShowSourceViewer(false);
-    setShowBiblicalBasis(false);
-    isNearBottomRef.current = true;
-
-    setConversationStarted(true);
-    const userItemId = 'user-' + Date.now();
-    setThread([{ kind: 'user', id: userItemId, body: promptText }]);
-    setInput('');
-    setThinking(true);
-
-    const requestId = crypto.randomUUID();
-    activeRequestIdRef.current = requestId;
-
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-    const { data: conv } = await supabase
-      .from('ask_conversations')
-      .insert({ title: promptText, intent, language: askLang === 'es' ? 'es' : 'en' })
-      .select('*')
-      .single();
-
-    if (!conv) {
-      setThinking(false);
-      setError('Could not start conversation. Please try again.');
-      return;
-    }
-
-    activeRequestConvIdRef.current = conv.id;
-    setConversationId(conv.id);
-
-    await supabase.from('ask_messages').insert({
-      conversation_id: conv.id,
-      role: 'user',
-      body: promptText,
-    });
-
-    try {
-      const aiResponse = await fetchIntelligenceResponse(
-        promptText,
-        profile,
-        theologicalDepth,
-        [],
-        undefined,
-        askLang === 'es' ? 'Spanish' : 'English',
-        undefined,
-      );
-
-      // Guard: ignore if a newer request has started or conversation changed
-      if (activeRequestIdRef.current !== requestId || activeRequestConvIdRef.current !== conv.id) {
-        // Still save the message to the correct conversation
-        await supabase.from('ask_messages').insert({
-          conversation_id: conv.id,
-          role: 'assistant',
-          body: aiResponse.answer_summary,
-          structured_payload: aiResponse as unknown as Record<string, unknown>,
-          response_language: askLang === 'es' ? 'es' : 'en',
-        });
-        return;
-      }
-
-      const assistantItemId = 'assistant-' + Date.now();
-      setThread((prev) => [...prev, { kind: 'assistant', id: assistantItemId, response: aiResponse }]);
-
-      await supabase.from('ask_messages').insert({
-        conversation_id: conv.id,
-        role: 'assistant',
-        body: aiResponse.answer_summary,
-        structured_payload: aiResponse as unknown as Record<string, unknown>,
-        response_language: askLang === 'es' ? 'es' : 'en',
-      });
-    } catch (err) {
-      if (activeRequestIdRef.current === requestId) {
-        setError(err instanceof Error ? err.message : 'Could not get a response. Please try again.');
-      }
-    }
-
-    setThinking(false);
+  function startConversation(intent: AskIntent, promptText: string) {
+    return submitQuestion(promptText, null, intent);
   }
 
-  async function sendMessage(overrideText?: string) {
-    const text = overrideText ?? input.trim();
-    if (!text || !conversationId) return;
-    if (!(await ensureAiConsent())) return;
+  function sendMessage(overrideText?: string) {
+    if (conversationId) return submitQuestion(overrideText ?? input.trim(), conversationId, 'passage');
+  }
 
-    isNearBottomRef.current = true;
-    const userItemId = 'user-' + Date.now();
-    setThread((prev) => [...prev, { kind: 'user', id: userItemId, body: text }]);
-    setInput('');
-    if (followUpRef.current) {
-      followUpRef.current.style.height = 'auto';
-    }
-    setThinking(true);
-    setError(null);
-    setShowSourceViewer(false);
-    setShowBiblicalBasis(false);
-    setActiveResponseForModal(null);
-
+  async function submitQuestion(text: string, existing: string | null, intent: AskIntent) {
+    // Lock synchronously before consent. Enter, suggestions and taps all use this path.
+    if (!text || !owner || activeRequestIdRef.current) return;
     const requestId = crypto.randomUUID();
     activeRequestIdRef.current = requestId;
-    const currentConvId = conversationId;
-    activeRequestConvIdRef.current = currentConvId;
-
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-    await supabase.from('ask_messages').insert({
-      conversation_id: currentConvId,
-      role: 'user',
-      body: text,
-    });
-
+    const current = () => activeRequestIdRef.current === requestId;
+    historyVersion.current++;
+    const prior = existing ? thread : [];
+    let stage: 'question' | 'generation' | 'answer' = 'question';
     try {
-      const conversationHistory = thread.map((item) =>
+      if (!(await ensureAiConsent()) || !current()) return;
+      vibrate(10);
+      isNearBottomRef.current = true;
+      setThinking(true);
+      setError(null);
+      setShowSourceViewer(false);
+      setShowBiblicalBasis(false);
+      setActiveResponseForModal(null);
+      if (!existing) setDismissedProposals(new Set());
+      setConversationStarted(true);
+      setInput('');
+      if (followUpRef.current) followUpRef.current.style.height = 'auto';
+      setThread([...prior, { kind: 'user', id: requestId, body: text }]);
+      const id = existing ?? await openConversation(owner, text, intent, askLang);
+      if (!current()) return;
+      await saveTurn(owner, id, { role: 'user', body: text });
+      if (!current()) return;
+      setConversationId(id);
+      stage = 'generation';
+      const conversationHistory = prior.map((item) =>
         item.kind === 'user'
           ? { role: 'user' as const, body: item.body }
           : { role: 'assistant' as const, body: item.response.answer_summary }
       );
 
       // Build last assistant context for follow-up reference resolution
-      const lastAssistantItem = [...thread].reverse().find(item => item.kind === 'assistant');
+      const lastAssistantItem = [...prior].reverse().find(item => item.kind === 'assistant');
       const lastAssistantCtx = lastAssistantItem && lastAssistantItem.kind === 'assistant' && lastAssistantItem.response.last_assistant_context
         ? lastAssistantItem.response.last_assistant_context
         : lastAssistantItem && lastAssistantItem.kind === 'assistant' && lastAssistantItem.response.inline_references && lastAssistantItem.response.inline_references.length > 0
@@ -643,44 +582,39 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
           : null;
 
       const aiResponse = await fetchIntelligenceResponse(
-        text,
-        profile,
-        theologicalDepth,
-        conversationHistory,
-        undefined,
-        askLang === 'es' ? 'Spanish' : 'English',
-        lastAssistantCtx,
+        text, profile, theologicalDepth, conversationHistory, undefined,
+        askLang === 'es' ? 'Spanish' : 'English', lastAssistantCtx,
       );
 
-      // Guard: ignore if a newer request has started or conversation changed
-      if (activeRequestIdRef.current !== requestId || activeRequestConvIdRef.current !== currentConvId) {
-        await supabase.from('ask_messages').insert({
-          conversation_id: currentConvId,
-          role: 'assistant',
-          body: aiResponse.answer_summary,
-          structured_payload: aiResponse as unknown as Record<string, unknown>,
-          response_language: askLang === 'es' ? 'es' : 'en',
-        });
-        return;
+      // A late answer may be saved only to its original account and chat.
+      stage = 'answer';
+      if (current()) {
+        const item: ThreadItem = { kind: 'assistant', id: crypto.randomUUID(), response: aiResponse };
+        setThread(prev => [...prev, item]);
       }
-
-      const assistantItemId = 'assistant-' + Date.now();
-      setThread((prev) => [...prev, { kind: 'assistant', id: assistantItemId, response: aiResponse }]);
-
-      await supabase.from('ask_messages').insert({
-        conversation_id: currentConvId,
-        role: 'assistant',
-        body: aiResponse.answer_summary,
-        structured_payload: aiResponse as unknown as Record<string, unknown>,
+      await saveTurn(owner, id, {
+        role: 'assistant', body: aiResponse.answer_summary,
+        structured_payload: aiResponse,
         response_language: askLang === 'es' ? 'es' : 'en',
       });
     } catch (err) {
-      if (activeRequestIdRef.current === requestId) {
-        setError(err instanceof Error ? err.message : 'Could not get a response. Please try again.');
+      if (!current()) return;
+      if (stage === 'question') {
+        setThread(prior);
+        setConversationStarted(!!existing);
+        setInput(value => value || text);
+        setError(t.questionFailed);
+      } else if (stage === 'answer') {
+        setError(t.answerFailed);
+      } else {
+        setError(err instanceof Error ? err.message : t.responseFailed);
+      }
+    } finally {
+      if (current()) {
+        activeRequestIdRef.current = null;
+        setThinking(false);
       }
     }
-
-    setThinking(false);
   }
 
   function handleSuggestionTap(suggestion: string) {
@@ -758,6 +692,7 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
             </div>
           </header>
 
+          {error && <p role="alert" className="px-6 pt-3 text-error text-sm">{error}</p>}
           <div className="shrink-0 px-6 pt-4">
             <div className="w-full max-w-lg mx-auto animate-fade-in-up">
               {!keyboardOpen && (
@@ -1016,7 +951,7 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
 
             {error && (
               <div className="mb-4 px-4 py-3 rounded-xl bg-error/10 border border-error/30">
-                <p className="text-error text-sm">{error}</p>
+                <p role="alert" className="text-error text-sm">{error}</p>
               </div>
             )}
           </div>
@@ -1090,9 +1025,10 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
                 <Plus size={16} /> {t.newChat}
               </button>
 
+              {listError && <p role="alert" className="mb-3 text-error text-sm">{listError}</p>}
               {loadingHistory ? (
                 <p className="text-ivory-600 text-sm text-center py-8">{t.lookingThrough}</p>
-              ) : conversationList.length === 0 ? (
+              ) : listError && !conversationList.length ? null : conversationList.length === 0 ? (
                 <p className="text-ivory-600 text-sm text-center py-8">{t.noConversations}</p>
               ) : (
                 <>
@@ -1123,14 +1059,14 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
                         </button>
                         <div className="flex items-center gap-1 shrink-0">
                           <button
-                            onClick={() => { if (confirm(t.confirmArchive)) archiveConversation(conv.id); }}
+                            onClick={() => { if (confirm(t.confirmArchive)) updateHistory(conv.id, 'archive'); }}
                             className="w-8 h-8 rounded-lg flex items-center justify-center text-ivory-600 hover:text-gold-400 transition-colors no-tap-highlight"
                             aria-label={t.archive}
                           >
                             <Archive size={14} />
                           </button>
                           <button
-                            onClick={() => { if (confirm(t.confirmDelete)) deleteConversation(conv.id); }}
+                            onClick={() => { if (confirm(t.confirmDelete)) updateHistory(conv.id, 'delete'); }}
                             className="w-8 h-8 rounded-lg flex items-center justify-center text-ivory-600 hover:text-clay-400 transition-colors no-tap-highlight"
                             aria-label={t.delete}
                           >
