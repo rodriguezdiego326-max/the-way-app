@@ -3,7 +3,7 @@
 type Conn=any;
 const expect=(ok:unknown)=>{if(!ok)throw Error('unexpected result')};
 const data=(result:Conn)=>{if(result.error)throw Error('operation');return result.data};
-export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn,hosted=false,inspectMemory?: (c:Conn,id:string,on:boolean,q:string)=>Promise<void>){
+export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn,hosted=false,inspectMemory?: (c:Conn,id:string,on:boolean,q:string)=>Promise<void>, populated?: (args:Conn)=>Promise<void>){
  const owned=new Map<string,string>();
  let cleanupFamily:(()=>Promise<void>)|null=null;
  const checks:string[]=[];
@@ -154,6 +154,8 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   expect(await request(b.c)===true);
   expect(await request(b.c)===true);
   await state(b.c,adultId,'pending');
+  if(hosted&&populated)await populated({a,b,second,marker,familyId,ownerId,adultId,change,read,checks,
+   progress:(value:string)=>{stage=value}});
   stage='review';
   for(const c of [a.c,b.c]){
    const attempt=await c.rpc('review_family_adult_eligibility',
@@ -179,6 +181,16 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   expect((await accept(invite.invite_code)).error);
   expect(data(await b.c.rpc('get_my_family_adult_review'))===null);
   await state(second,ownerId,'not_requested');
+  if(hosted&&populated){
+   stage='after_separation';
+   for(const [person,other] of [[a,b],[b,a]]){
+    const result=await read(person.c,person.id);
+    const text=JSON.stringify(result);
+    expect(result.ask_messages.length===1&&result.memories.length===1&&
+      text.includes('history-'+person.name)&&text.includes('memory-'+person.name)&&!text.includes(other.name));
+   }
+   checks.push('both_private_downloads_after_adult_removal');
+  }
   await cleanupFamily();
   expect(data(await a.c.rpc('get_my_family_adult_review'))===null);
   checks.push('adult_request_retry_withdrawal_and_removal');
@@ -214,7 +226,7 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
    expect(result.profile.length===1&&result.profile[0].display_name===self.name);
    const json=JSON.stringify(result);
    expect(!json.includes(peer.name)&&!json.includes(self.id)&&!json.includes(peer.id));
-   expect(result.export_manifest.schema_version===1&&result.ask_messages.length===0);
+   expect(result.export_manifest.schema_version===1&&result.ask_messages.length===(hosted&&populated?1:0));
   };
   await Promise.all([verify(a,b),verify(b,a)]);
   checks.push('two_private_app_exports');
@@ -232,6 +244,11 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   await dispose(a.id);
   await rejectExport(second,a.id);
   await verify(b,a);
+  if(hosted&&populated){
+   const survivor=await read(b.c,b.id);
+   expect(survivor.memories.length===1&&survivor.ask_messages[0].body==='history-'+b.name);
+   checks.push('surviving_chat_and_memory_after_peer_cleanup');
+  }
   checks.push('fixture_removal_blocks_download_and_preserves_peer');
   stage='end';
   data(await b.c.auth.signOut({scope:'local'}));

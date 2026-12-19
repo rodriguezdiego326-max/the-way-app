@@ -3,11 +3,12 @@
 import { retrieve } from './retrieve.ts';
 const tables=['bible_notes','bible_reading_history','bible_bookmarks','bible_highlights',
  'walks','prayers','ask_conversations'];
-export async function checkMemory(client:any,id:string,on:boolean,question:string){
+export async function checkMemory(client:any,id:string,on:boolean,question:string,scenario?:{current?:string,expected?:string,withdraw?:()=>Promise<void>}){
  const {data:{session}}=await client.auth.getSession();
  if(!session||session.user.id!==id)throw Error('identity');
  const origin=Deno.env.get('SUPABASE_URL');
  const token=session.access_token;
+ let permissionReads=0;
  const seen=new Set<string>();
  let failed=false,attempts=0;
  const observe=async(location:string,init:RequestInit)=>{
@@ -21,6 +22,7 @@ export async function checkMemory(client:any,id:string,on:boolean,question:strin
       new Headers(init.headers).get('Authorization')!=='Bearer '+token||
       (personal&&(!on||u.searchParams.get('user_id')!=='eq.'+id))||
       (path==='profiles'&&u.searchParams.get('id')!=='eq.'+id))throw Error('scope');
+   if(path==='profiles'&&++permissionReads===2&&scenario?.withdraw)await scenario.withdraw();
    const response=await fetch(location,init);
    if(!response.ok)throw Error('read');
    seen.add(path);
@@ -28,8 +30,11 @@ export async function checkMemory(client:any,id:string,on:boolean,question:strin
   }catch{failed=true;throw Error('read refused')}
  };
  const r=await retrieve(new Request('https://fixture.invalid/',{method:'POST',
-  headers:{authorization:'Bearer '+token},body:JSON.stringify({question})}),observe);
+  headers:{authorization:'Bearer '+token},body:JSON.stringify({question,conversation_id:scenario?.current})}),observe);
  const answer=await r.json();
- if(failed||attempts!==(on?9:2)||seen.size!==attempts||r.status!==200||answer.error||
-    !Array.isArray(answer.evidence)||answer.evidence.length!==0)throw Error('memory outcome');
+ const count=scenario?.expected||scenario?.withdraw?2:1;
+ if(failed||permissionReads!==count||attempts!==(on?8+count:2)||seen.size!==(on?9:2)||r.status!==200||answer.error||
+    !Array.isArray(answer.evidence)||answer.evidence.length!==(scenario?.expected?1:0))throw Error('memory outcome');
+ if(scenario?.expected&&(answer.evidence[0].source_type!=='ask_conversation'||
+    answer.evidence[0].source_id!==scenario.expected))throw Error('wrong evidence');
 }

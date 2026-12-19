@@ -22,6 +22,7 @@ export function packet({sha,branch,run,expires}){
  return [
   {name:'retrieve.ts',content:retrieve},
   {name:'prayerTopic.ts',content:memory('prayerTopic.ts')},
+  {name:'continuity-populated.ts',content:read('continuity-populated.ts')},
   {name:'continuity-memory.ts',content:read('continuity-memory.ts')},
   {name:'index.ts',content:read('continuity-gateway.ts.template')},
   {name:'binding.ts',content:'export const binding='+JSON.stringify({sha,branch,run,expires})+';'},

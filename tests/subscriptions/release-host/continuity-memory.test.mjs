@@ -30,3 +30,21 @@ for(const mode of ['active','withdrawn','optout','badread']){
   else await check;
  });
 }
+
+for(const question of ['Patience','Paciencia'])test('populated history, exclusion and mid-request withdrawal / '+question,async t=>{
+ let on=true;
+ const chat=crypto.randomUUID();
+ t.mock.method(globalThis,'fetch',async location=>{
+  const u=new URL(location),p=u.pathname;
+  if(p==='/auth/v1/user')return Response.json({id});
+  if(p==='/rest/v1/profiles')return Response.json([{id,memory_enabled:on,ai_processing_consent:on,ai_processing_consent_version:'2026-11-05-v1'}]);
+  if(p.endsWith('ask_conversations'))return Response.json([{id:chat,user_id:id,title:'Patience Paciencia Demo en',
+   intent:'life',archived_at:null,created_at:new Date().toISOString()}]);
+  return Response.json([]);
+ });
+ await checkMemory(client,id,true,question,{expected:chat});
+ await checkMemory(client,id,true,question,{current:chat});
+ await checkMemory(client,id,true,question,{withdraw:async()=>{on=false}});
+ assert.equal(on,false);
+ await checkMemory(client,id,false,question);
+});
