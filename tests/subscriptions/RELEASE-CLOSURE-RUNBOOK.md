@@ -32,6 +32,31 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### December 18 evening verification
+
+**Scope.** The new code is on the unsigned candidate branch. Regular Build 363 remains the installed Sandbox build. Customer billing, paid enforcement and the Ask endpoint remain off. The steps under the earlier balance checkpoint describe initial installation and rollback. Do not repeat the installation against a matching database.
+
+#### Staging V2
+
+At 18:02 Central, migration `20261219000253` installed the [two service-only balance readers](release-host/staging-ask-allowance.mjs) in Staging V2. Both denied direct anonymous and signed-in access. Missing and synthetic session probes returned no balance. The [before and after comparison](release-host/staging-reader-continuity.sql) covered 2,212 rows in 38 relations. The count and fingerprint stayed identical, including on the 18:19 recheck. The 43 informational and 13 warning findings from the security advisor were unchanged. Those findings remain open for individual review.
+
+| Read-only check | Result | Follow-up |
+| --- | --- | --- |
+| [Ask baseline](release-host/ask-readiness.sql) and [readers](release-host/ask-allowance-readiness.sql) | 11 and 2 matched | Verify through the hosted service after the limits, permitted content and service configuration are approved. |
+| [Service dependencies](release-host/ask-service-readiness.sql) | Consent and request guard matched. Usage and audit logs and three citation relations absent. Noncommercial cache also absent. | Qualify write-only logging and licensed citation sources in the target environment. Keep the noncommercial cache out of paid requests. |
+| [Family](release-host/family-readiness.sql) and [ledger](release-host/ledger-readiness.sql) | 22 and 16 matched. Membership trigger, insert policies and owners verified. | Confirm adult review ownership, signed Apple notifications and hosted transactions. |
+| [Export routines](release-host/extended-export-readiness.sql) | The six zero-argument functions matched the [tested catalog](release-host/extended-export-catalog.json), including implementation fingerprints, return types, settings and caller permissions. | Exercise actual hosted sessions with synthetic data before enabling the expanded build. Catalog agreement alone cannot prove account isolation. |
+| [Monitor](release-host/staging-subscription-alert.sql) | Free, matched, no new issues, no ready jobs or expired leases. Three existing refresh reviews and six notification quarantines remain. | Preserve the baseline. Verify an actual job failure, operator delivery and resolution under controlled conditions. |
+
+The pinned [alert regression](release-host/check-staging-alerts.mjs) returned 16 checks with no failures. The [read-only simulation](release-host/staging-delivery-drill.sql) returned QUIET for its control and REFRESH_JOBS_READY for the simulated job. All 23 local response tests passed. No job, alert message or scheduled task was created.
+
+#### Candidate and disposable databases
+
+- [Checkout rehearsal](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50415318802) used a simulated store and local Supabase Auth, gateway, Edge and Postgres. Cancellation, interruption and pending state produced no paid rows. After a lost reply, a fresh login recovered the durable purchase while checkout was paused. Four products, interval changes, upgrade, effective downgrade, duplicate Restore and account binding passed. Expired, revoked and Sandbox proofs could not replace the existing plan. This does not establish StoreKit behavior on a customer device.
+- [Privacy and recovery verification](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50417166866) uses [ae3912d](https://github.com/rodriguezdiego326-max/the-way-app/commit/ae3912d9025497e0db5fc7ea793cba7e5565bfb7). The default download remains version 3. Setting `VITE_SOLAPATH_ACCOUNT_EXPORT=v9` during the build selects the 72-category download. Missing projections stop file creation. Three disposable users exercised the expanded collector through local Auth and PostgREST, with 108 negative cross-account reads in the base path. Removing a shared adult during collection suppressed the file and excluded the household on retry.
+- [Bilingual checks](data-export-ui.test.mjs) exercise permission refusal, privacy explanations, recording scope and owner-specific deletion. A changed account closes the memory confirmation. An interrupted identity check cannot continue into a delete. A second account cannot inherit a prior export. The [logging rehearsal](release-host/staging-ask-qualification.mjs) verifies write-only columns, rejects identity fields and detects incorrect permissions. The rehearsal rolls back both log tables.
+- For Build 363, use the [read-only period comparison](customer-sandbox/billing-retry/grace/README.md#compare-the-same-build-363-paid-period) after a qualifying paid period exists. A simulated recovery, a notice by itself and a late renewal cannot establish an iPhone pass within grace.
+
 ### Membership and Ask balance on December 18, 2026
 
 **Candidate only.** The regular client now shows the remaining daily allowance for Ask and AI reflection responses in English and Spanish when the service returns a current balance. Status reads use the bearer-verified account, session and assurance level. They neither consume attempts nor set the plan. The service returns only the UTC day, remaining count and limit for this display. An accepted Family invitation can raise the allowance while the adult’s personal plan stays Free. A downgrade preserves usage and clamps the remaining count at zero.

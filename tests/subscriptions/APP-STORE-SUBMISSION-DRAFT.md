@@ -65,6 +65,35 @@ Spanish: Las membresías opcionales reúnen herramientas de discipulado personal
 
 **Before pasting the notes** verify all paths on the submitted build, supply the separate accounts through App Store Connect, and remove any unavailable step. Never commit sign-in details or transaction proofs.
 
+## Privacy and account help for review
+
+These paragraphs are proposed website and reviewer copy. Confirm the signed app’s labels, enabled features and [retention decisions](A17-RETENTION-PROPOSALS-V5.md) before use. Add the approved retention periods, processing exceptions and contact method before publishing a policy. No public page was changed.
+
+### English account help
+
+**What does SOLAPATH keep about my membership?** We use Apple transaction references and plan changes to check your access and restore purchases. We count daily requests to show how much of your shared Ask and reflection allowance remains. If you use Family sharing, we record invitations, eligibility decisions and changes to shared access.
+
+**How do I control AI processing?** Open **You → Privacy & Data → AI & My Data**. You can decline or withdraw permission and keep using features such as Bible reading. With your permission, SOLAPATH sends your question to OpenAI. If Memory is enabled, relevant details from your profile, memories, study, prayers or recent conversations may be included. Withdrawing permission leaves saved conversations and memories in place.
+
+**Can I save a copy before I delete my account?** Open **Download My Data** in Privacy & Data and check the list of records included. Save your file somewhere private. Device recordings are separate. Any copies you save or share remain at their destination. **Delete All Memories** removes the saved memories for this account. **Delete My Account** is a separate action. If you want to stop renewal, cancel the subscription through Apple as well.
+
+### Ayuda en español
+
+**¿Qué información guarda SOLAPATH sobre mi membresía?** Usamos las referencias de transacciones de Apple y los cambios de plan para verificar tu acceso y restaurar compras. Contamos las consultas diarias para mostrarte cuántas te quedan del límite que comparten Preguntar y las reflexiones. Si compartes el plan Familia, registramos las invitaciones, las decisiones de elegibilidad y los cambios de acceso.
+
+**¿Cómo controlo el uso de la IA?** Abre **Tú → Privacidad y datos → La IA y mis datos**. Puedes rechazar o retirar el permiso y seguir usando funciones como la lectura de la Biblia. Con tu permiso, SOLAPATH envía tu pregunta a OpenAI. Si activaste Memoria, se pueden incluir datos pertinentes de tu perfil, recuerdos, estudios, oraciones o conversaciones recientes. Al retirar el permiso se conservan las conversaciones y los recuerdos guardados.
+
+**¿Puedo guardar una copia antes de eliminar mi cuenta?** En Privacidad y datos, abre **Descargar mis datos** y revisa qué registros se incluyen. Guarda el archivo en un lugar privado. Las grabaciones del dispositivo se manejan por separado. Las copias que guardes o compartas permanecerán en su destino. **Eliminar todos los recuerdos** borra los recuerdos guardados de esta cuenta. **Eliminar mi cuenta** es una acción distinta. Para detener la renovación, también debes cancelar la suscripción con Apple.
+
+### Internal review on the signed build
+
+| Check | Evidence to keep |
+| --- | --- |
+| Decline AI, then grant and withdraw on a synthetic account | English and Spanish status after relaunch. Check that declining preserves Bible access and that withdrawal prevents a further AI request. |
+| Compare the actual download with its disclosure | Record the build, displayed scope and manifest version. The standard build uses version 3. Only the explicitly enabled version 9 includes the additional membership, notification, community and communication categories. |
+| Interrupt a download and change accounts | No file or prior account data appears for the next user. Retry with the original account. Retain only pass or fail and the version, never a personal export. |
+| Check the two deletion paths | Cancel memory deletion and verify the records remain. With disposable data, confirm it affects only the selected account’s memories. Use a separate disposable account for full deletion and verify the Apple renewal reminder. |
+
 ## Public page follow-up
 
 On December 18 the desktop support page linked to the signed-out deletion instructions. The email action had the expected subject. Terms, Privacy and the return link to Support opened correctly. No email was sent. The visible pages still did not explain billing or purchase restoration. No web copy was changed.
