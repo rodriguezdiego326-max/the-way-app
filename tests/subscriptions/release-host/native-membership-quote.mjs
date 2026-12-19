@@ -161,8 +161,10 @@ struct Product {
   case "wrong":return .success(.verified(Transaction(appAccountToken:nil)))
   case "unverified":return .success(.unverified)
   case "approved":
-   let Option.appAccountToken(token)=options[0]
+   switch options[0] {
+   case .appAccountToken(let token):
    return .success(.verified(Transaction(appAccountToken:token)))
+   }
   default:throw Failure("lost")
   }
  }
