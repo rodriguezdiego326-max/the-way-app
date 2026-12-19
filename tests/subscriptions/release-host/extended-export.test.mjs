@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {openFormerHouseholdFixture,startSyntheticSession,INPUT} from '../staging-export/former-household/sql-fixture.mjs';
@@ -13,6 +14,9 @@ test('all 72 categories preserve the correct usage, household and email scope on
   await db.transaction(tx=>tx.exec(`set local solapath.staging_project='${INPUT.projectRef}';
    set local solapath.staging_purpose='${purpose}';`+body));
  }
+ const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+ const report=await db.exec(read('extended-export-readiness.sql'));
+ assert.deepEqual(report[1].rows,JSON.parse(read('extended-export-catalog.json')));
  const names=new Set(['export_my_communication_email_history_v1','export_my_communication_preferences_v1',
   'export_my_former_household_invitations_v1','export_my_community_records_v1','export_my_billing_records_v1']);
  const actors=['A','B','C'];

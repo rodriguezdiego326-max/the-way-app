@@ -31,8 +31,6 @@ beforeEach(async()=>{
   '@/lib/aiConsent':'export function grantAiConsent(){} export function withdrawAiConsent(){} export function hasCurrentAiConsent(){return false}',
   '@/lib/sermonRecordingStore':'export async function readOwnedSermonSnapshot(owner){const state=globalThis.__exportFixture;return state.onRecordingSnapshot?state.onRecordingSnapshot(owner):{recordings:[],captures:[]}}',
   '@/lib/dataExportFile':`export class ExportFileError extends Error{constructor(message,code){super(message);this.code=code;}}; export async function deliverDataExport(data,phase,signal){const s=globalThis.__exportFixture;if(s.cleanupFailure)throw new ExportFileError('We could not remove a temporary export file. Please reopen the app and try again.','export_cache_cleanup_failed');if(s.onDeliver)return s.onDeliver(data,phase,signal);if(signal.aborted)throw Error('cancelled');s.deliveries.push(data);}`,
-  '@/components/AIProcessingConsentDialog':'export default ()=>null',
-  '@/components/DeleteAllMemoriesDialog':'export default ()=>null',
   '@/screens/AccountDeletionScreen':'export default ()=>null',
  };
  const bundle=await build({stdin:{contents:"export {regularAccountExport} from './src/lib/regularAccountExport.ts'; export {default} from './src/screens/PrivacyCenterScreen.tsx'; export {exportAccountDataWithPush} from './src/lib/dataExport.ts'; export {exportAccountDataWithBilling} from './src/lib/dataExportBilling.ts'; export {exportAccountDataWithCommunity} from './src/lib/dataExportCommunity.ts'; export {exportAccountDataWithFormerHousehold} from './src/lib/dataExportFormerHousehold.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',define:{'import.meta.env.VITE_SOLAPATH_ACCOUNT_EXPORT':'"v9"'},bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'offline-privacy',setup(b){
@@ -286,3 +284,64 @@ for(const es of [false,true])test((es?'Spanish':'English')+' regular privacy pat
   assert.ok(!button(es?'Descargar archivo JSON':'Download JSON File'));
  },regularAccountExport);
 });
+
+for(const es of [false,true]){
+ const ai=es?'La IA y mis datos':'AI & My Data';
+ const remove=es?'Eliminar todos los recuerdos':'Delete All Memories';
+ const section=async label=>{
+  const link=[...host.querySelectorAll('button')].find(b=>b.textContent.startsWith(label));
+  assert.ok(link);await act(async()=>link.click());
+ };
+ const confirm=async()=>{
+  const action=host.querySelector('[role=alertdialog] button');
+  assert.equal(action.textContent.trim(),remove);
+  await act(async()=>action.click());
+ };
+ test(ai+' renders consent, opt-out and recording disclosures directly',async()=>{
+  state.language=es?'es':'en';
+  await mount(async()=>{
+   assert.equal(host.querySelector('header p').textContent,es?'Privacidad y datos':'Privacy & Data');
+   await section(es?'Grabación y transcripción':'Recording & Transcription');
+   assert.match(host.textContent,es?/Copia temporal del audio/:/Temporary Audio/);
+   assert.match(host.textContent,es?/perfil privado de Familia/:/private Family Profile/);
+   await act(async()=>host.querySelector('header button').click());
+   await section(ai);
+   await click(es?'Permitir el procesamiento con IA':'Allow AI Processing');
+   const modal=host.querySelector('[role=dialog]');
+   assert.match(modal.textContent,es?/Tú → Privacidad y datos/:/You → Privacy & Data/);
+   assert.match(modal.textContent,es?/funciones de SOLAPATH que no requieren IA/:/non-AI features/);
+   await click(es?'Ahora no':'Not Now');
+   assert.equal(host.querySelector('[role=dialog]'),null);
+   assert.match(host.textContent,es?/No permitido/:/Not Allowed/);
+  });
+ });
+ test(ai+' cancels a stale confirmation and scopes retries to the authenticated owner',async()=>{
+  state.language=es?'es':'en';
+  const writes=[];
+  globalThis.__exportApi.from=table=>({delete:()=>({eq:(key,value)=>({abortSignal:async signal=>{
+   writes.push([table,key,value]);assert.equal(signal.aborted,false);
+   if(writes.length===1)throw Error(PRIVATE);
+   return {error:null};
+  }})})});
+  await mount(async()=>{
+   await section(ai);await click(remove);
+   await click(es?'Cancelar':'Cancel');
+   assert.equal(writes.length,0);
+   await click(remove);
+   state.actor=B;await confirm();
+   assert.ok(host.querySelector('[role=alert]'));assert.equal(writes.length,0);
+   state.actor=A;await confirm();
+   assert.ok(host.querySelector('[role=alert]'));assert.ok(!host.textContent.includes(PRIVATE));
+   await confirm();
+   assert.deepEqual(writes,Array(2).fill(['memories','user_id',A]));
+   assert.equal(host.querySelector('[role=alertdialog]'),null);
+   let finish;
+   state.onUser=()=>new Promise(resolve=>{finish=resolve});
+   await click(remove);await confirm();
+   await act(async()=>state.emitAuth(B));
+   assert.equal(host.querySelector('[role=alertdialog]'),null);
+   await act(async()=>finish({data:{user:{id:A}},error:null}));
+   assert.equal(writes.length,2);
+  });
+ });
+}

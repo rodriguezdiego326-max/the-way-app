@@ -54,6 +54,8 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user.id !== profile.id) {
         exportTask.current?.abort();
+        setAiConsentDialogOpen(false);
+        setMemoryDialogOpen(false);
         setExportData(null);
         setExportError(null);
         setDownloadError(null);
@@ -152,8 +154,8 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     try {
       await withdrawAiConsent(profile.id);
       onProfileUpdate?.();
-    } catch (err) {
-      setAiConsentError(err instanceof Error ? err.message : 'Could not withdraw your AI permission. Please try again.');
+    } catch {
+      setAiConsentError(text('Could not withdraw your AI permission. Please try again.', 'No pudimos retirar tu permiso para usar la IA. Vuelve a intentarlo.'));
     } finally {
       setAiConsentBusy(false);
     }
@@ -178,62 +180,62 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
         <div className="flex-1 overflow-y-auto px-6 mt-4">
           <div className="animate-fade-in-up space-y-6">
             <section className="space-y-3">
-              <p className="ui-label">Recording</p>
+              <p className="ui-label">{text("Recording", "Grabación")}</p>
               <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Why Recordings Exist</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">You can record a sermon with SOLAPATH to listen back later. Recording happens on your device.</p>
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Why Recordings Exist", "Para qué sirve la grabación")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("You can record a sermon with SOLAPATH to listen back later. Recording happens on your device.", "Puedes grabar un sermón en tu dispositivo con SOLAPATH para volver a escucharlo.")}</p>
               </div>
               <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Where Recordings Live</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">Your original recordings stay on this device, excluded from device backups. They are never sent anywhere unless you choose to transcribe them.</p>
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Where Recordings Live", "Dónde se guardan las grabaciones")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("Your original recordings stay on this device, excluded from device backups. They are never sent anywhere unless you choose to transcribe them.", "Las grabaciones originales se guardan en este dispositivo y se excluyen de las copias de seguridad. Solo se envían si decides transcribirlas.")}</p>
               </div>
               <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">How to Delete</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">Open a recording and choose Delete. This removes its audio, its transcript, and any Sermon Insights from this device. A discussion you already shared with a Circle stays there until you delete it in that Circle, and a Family discussion stays in your Family until you delete it there.</p>
-              </div>
-            </section>
-
-            <section className="space-y-3">
-              <p className="ui-label">Transcription</p>
-              <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Why Audio Is Sent</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">Only when you tap Transcribe Sermon on a saved recording, SOLAPATH temporarily sends that one recording to create a written transcript. Live audio is never sent.</p>
-              </div>
-              <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Who Processes It</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">A third-party AI transcription service converts the sermon audio into text.</p>
-              </div>
-              <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">What It Is Used For</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">The audio is used only to create the transcript. It is not added to your SOLAPATH Memory and is not used for other features.</p>
-              </div>
-              <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Temporary Audio</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">The audio copy uploaded for transcription is removed once processing finishes, is cancelled, or fails. Your original recording on this device is never changed.</p>
-              </div>
-              <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Where the Transcript Lives</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">Transcripts are saved on this device with the sermon. Deleting a transcript keeps the recording and removes its Sermon Insights; deleting a recording removes all three.</p>
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("How to Delete", "Cómo eliminar una grabación")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("Open a recording and choose Delete. This removes its audio, its transcript, and any Sermon Insights from this device. A discussion you already shared with a Circle stays there until you delete it in that Circle, and a Family discussion stays in your Family until you delete it there.", "Abre la grabación y selecciona Eliminar. Se borrarán del dispositivo el audio, la transcripción y las reflexiones del sermón. Si ya compartiste una conversación en un Círculo o en Familia, seguirá allí hasta que la elimines en ese espacio.")}</p>
               </div>
             </section>
 
             <section className="space-y-3">
-              <p className="ui-label">Sermon Insights</p>
+              <p className="ui-label">{text("Transcription", "Transcripción")}</p>
               <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Created Only When You Ask</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">Insights such as a summary, main points, scriptures mentioned, and reflection questions are created only when you tap Generate Sermon Insights. Nothing is created automatically.</p>
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Why Audio Is Sent", "Por qué se envía el audio")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("Only when you tap Transcribe Sermon on a saved recording, SOLAPATH temporarily sends that one recording to create a written transcript. Live audio is never sent.", "Solo cuando eliges transcribir un sermón guardado, SOLAPATH envía temporalmente esa grabación para convertirla en texto. Nunca se envía el audio en vivo.")}</p>
               </div>
               <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">What Is Sent</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">Only the text of that sermon's transcript is sent to a third-party AI service to create the insights. Audio is not sent again.</p>
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Who Processes It", "Quién procesa el audio")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("A third-party AI transcription service converts the sermon audio into text.", "Un servicio externo de transcripción con IA convierte el audio del sermón en texto.")}</p>
               </div>
               <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Where Insights Live</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">Insights are saved on this device and are not used for Memory or Ask. They leave your device only if you choose to share a discussion with a Circle, and then only the parts you select. A Family discussion you save is kept in your private Family Profile and does not include your recording, transcript, or full Sermon Insights.</p>
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("What It Is Used For", "Cómo se usa el audio")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("The audio is used only to create the transcript. It is not added to your SOLAPATH Memory and is not used for other features.", "El audio se usa exclusivamente para generar la transcripción. No se incorpora a la memoria de SOLAPATH ni se usa para otras funciones.")}</p>
               </div>
               <div className="premium-card p-4">
-                <p className="text-ivory-100 font-medium text-sm mb-2">Not a Doctrinal Check</p>
-                <p className="text-ivory-500 text-xs leading-relaxed">Insights are a study aid based on the transcript. They do not grade the teaching or check it for accuracy. Transcripts can contain errors, so compare them with the sermon when it matters.</p>
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Temporary Audio", "Copia temporal del audio")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("The audio copy uploaded for transcription is removed once processing finishes, is cancelled, or fails. Your original recording on this device is never changed.", "La copia que se envía para transcribir se elimina al terminar el proceso, incluso si se cancela o falla. La grabación original del dispositivo permanece intacta.")}</p>
+              </div>
+              <div className="premium-card p-4">
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Where the Transcript Lives", "Dónde se guarda la transcripción")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("Transcripts are saved on this device with the sermon. Deleting a transcript keeps the recording and removes its Sermon Insights; deleting a recording removes all three.", "La transcripción se guarda con el sermón en este dispositivo. Si eliminas la transcripción, conservas la grabación y se borran las reflexiones del sermón. Si eliminas la grabación, se borran las tres.")}</p>
+              </div>
+            </section>
+
+            <section className="space-y-3">
+              <p className="ui-label">{text("Sermon Insights", "Reflexiones del sermón")}</p>
+              <div className="premium-card p-4">
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Created Only When You Ask", "Solo se generan cuando las solicitas")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("Insights such as a summary, main points, scriptures mentioned, and reflection questions are created only when you tap Generate Sermon Insights. Nothing is created automatically.", "El resumen, los puntos principales, los pasajes bíblicos mencionados y las preguntas de reflexión se generan únicamente cuando lo solicitas.")}</p>
+              </div>
+              <div className="premium-card p-4">
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("What Is Sent", "Qué se envía")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("Only the text of that sermon's transcript is sent to a third-party AI service to create the insights. Audio is not sent again.", "Para generar las reflexiones se envía a un servicio externo de IA solo el texto de la transcripción de ese sermón. El audio no se vuelve a enviar.")}</p>
+              </div>
+              <div className="premium-card p-4">
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Where Insights Live", "Dónde se guardan las reflexiones")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("Insights are saved on this device and are not used for Memory or Ask. They leave your device only if you choose to share a discussion with a Circle, and then only the parts you select. A Family discussion you save is kept in your private Family Profile and does not include your recording, transcript, or full Sermon Insights.", "Las reflexiones se guardan en este dispositivo y no se usan en Memoria ni en Preguntar. Si compartes una conversación en un Círculo, solo se comparten las partes que elijas. Las conversaciones que guardas en tu perfil privado de Familia no incluyen la grabación, la transcripción ni las reflexiones completas.")}</p>
+              </div>
+              <div className="premium-card p-4">
+                <p className="text-ivory-100 font-medium text-sm mb-2">{text("Not a Doctrinal Check", "Alcance de las reflexiones")}</p>
+                <p className="text-ivory-500 text-xs leading-relaxed">{text("Insights are a study aid based on the transcript. They do not grade the teaching or check it for accuracy. Transcripts can contain errors, so compare them with the sermon when it matters.", "Las reflexiones ayudan a estudiar la transcripción. No evalúan la doctrina ni verifican la exactitud de la enseñanza. La transcripción puede contener errores. Compárala con el sermón cuando necesites precisión.")}</p>
               </div>
             </section>
           </div>
@@ -281,21 +283,21 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
           <div className="animate-fade-in-up space-y-3">
             <div className="premium-card p-4 space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-ivory-100 font-medium text-sm">Third-Party AI Processing</p>
+                <p className="text-ivory-100 font-medium text-sm">{text("Third-Party AI Processing", "Procesamiento por un servicio externo de IA")}</p>
                 <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${hasCurrentAiConsent(profile) ? 'text-success border-success/40' : 'text-ivory-300 border-ivory-500/30'}`}>
-                  {hasCurrentAiConsent(profile) ? 'Allowed' : 'Not Allowed'}
+                  {hasCurrentAiConsent(profile) ? text('Allowed', 'Permitido') : text('Not Allowed', 'No permitido')}
                 </span>
               </div>
-              <p className="text-ivory-500 text-xs leading-relaxed">SOLAPATH uses OpenAI to generate AI-assisted answers. When permission is enabled, your question and only the relevant personal context needed for the response may be sent to OpenAI.</p>
-              <p className="text-ivory-500 text-xs leading-relaxed">Withdrawing permission does not automatically delete existing conversations or memories. You can delete those separately, or delete your account.</p>
+              <p className="text-ivory-500 text-xs leading-relaxed">{text("SOLAPATH uses OpenAI to generate AI-assisted answers. When permission is enabled, your question and only the relevant personal context needed for the response may be sent to OpenAI.", "SOLAPATH usa OpenAI para generar respuestas con IA. Si das permiso, se pueden enviar a OpenAI tu pregunta y solo los datos personales pertinentes para responderla.")}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed">{text("Withdrawing permission does not automatically delete existing conversations or memories. You can delete those separately, or delete your account.", "Retirar el permiso no elimina las conversaciones ni los recuerdos existentes. Puedes borrarlos por separado o eliminar tu cuenta.")}</p>
               {aiConsentError && <p role="alert" className="text-error text-xs">{aiConsentError}</p>}
               {hasCurrentAiConsent(profile) ? (
                 <button onClick={handleWithdrawAi} disabled={aiConsentBusy} className="btn-secondary w-full text-sm disabled:opacity-40">
-                  {aiConsentBusy ? 'Withdrawing...' : 'Withdraw AI Permission'}
+                  {aiConsentBusy ? text('Withdrawing...', 'Retirando permiso...') : text('Withdraw AI Permission', 'Retirar permiso para usar la IA')}
                 </button>
               ) : (
                 <button onClick={() => setAiConsentDialogOpen(true)} className="btn-primary w-full text-sm">
-                  Allow AI Processing
+                  {text('Allow AI Processing', 'Permitir el procesamiento con IA')}
                 </button>
               )}
             </div>
@@ -305,24 +307,24 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
               onNotNow={() => setAiConsentDialogOpen(false)}
             />
             <div className="premium-card p-4">
-              <p className="text-ivory-100 font-medium text-sm mb-2">When Personal Context Is Used</p>
-              <p className="text-ivory-500 text-xs leading-relaxed">When you ask a question, SOLAPATH sends it to OpenAI, a third-party AI provider, to generate a response. If Memory is on, SOLAPATH may also include only the memories (life stage, season, goals) relevant to that response. Never your entire history.</p>
+              <p className="text-ivory-100 font-medium text-sm mb-2">{text("When Personal Context Is Used", "Cuándo se usan tus datos personales")}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed">{text("With your permission, SOLAPATH sends your question to OpenAI to generate an answer. If Memory is on, SOLAPATH may include relevant memories about your life stage, circumstances and goals. It does not send your entire history.", "Si das permiso y haces una pregunta, SOLAPATH la envía a OpenAI, un proveedor externo de IA, para generar una respuesta. Si activaste Memoria, también puede incluir recuerdos relevantes sobre tu etapa de vida, tus circunstancias y tus metas. No se envía todo tu historial.")}</p>
             </div>
             <div className="premium-card p-4">
-              <p className="text-ivory-100 font-medium text-sm mb-2">When Theological RAG Is Used</p>
-              <p className="text-ivory-500 text-xs leading-relaxed">For theological questions, SOLAPATH retrieves from a verified theological Library (creeds, confessions, catechisms, historic theologians). This is separate from your personal context. Retrieved theology is clearly labeled and cited.</p>
+              <p className="text-ivory-100 font-medium text-sm mb-2">{text("When the Theological Library Is Used", "Cuándo se consulta la biblioteca teológica")}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed">{text("For theological questions, SOLAPATH retrieves from a verified theological Library (creeds, confessions, catechisms, historic theologians). This is separate from your personal context. Retrieved theology is clearly labeled and cited.", "Para preguntas teológicas, SOLAPATH consulta una biblioteca de credos, confesiones, catecismos y obras de teólogos históricos. Las fuentes teológicas se consultan por separado de tus datos personales y se identifican con citas.")}</p>
             </div>
             <div className="premium-card p-4">
-              <p className="text-ivory-100 font-medium text-sm mb-2">How Memory Works</p>
-              <p className="text-ivory-500 text-xs leading-relaxed">Memory is transparent and user-controlled. You can view every memory, disable memory entirely, delete individual memories, or delete all memories at once.</p>
+              <p className="text-ivory-100 font-medium text-sm mb-2">{text("How Memory Works", "Cómo funciona la memoria")}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed">{text("Memory is transparent and user-controlled. You can view every memory, disable memory entirely, delete individual memories, or delete all memories at once.", "Tú controlas la memoria. Puedes ver cada recuerdo, desactivar la memoria, borrar recuerdos específicos o eliminarlos todos a la vez.")}</p>
             </div>
             <div className="premium-card p-4">
-              <p className="text-ivory-100 font-medium text-sm mb-2">AI Is Not Divine Authority</p>
-              <p className="text-ivory-500 text-xs leading-relaxed">AI assists with personalization, explanations, study support, organization, and reflection prompts. AI is not Scripture, divine revelation, a pastor, therapist, doctor, lawyer, or emergency service.</p>
+              <p className="text-ivory-100 font-medium text-sm mb-2">{text("AI Is Not Divine Authority", "La IA no tiene autoridad divina")}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed">{text("AI assists with personalization, explanations, study support, organization, and reflection prompts. AI is not Scripture, divine revelation, a pastor, therapist, doctor, lawyer, or emergency service.", "La IA ayuda a personalizar, explicar, organizar, estudiar y reflexionar. No es la Escritura ni una revelación divina. Tampoco sustituye a un pastor, terapeuta, médico, abogado o servicio de emergencias.")}</p>
             </div>
             <div className="premium-card p-4">
-              <p className="text-ivory-100 font-medium text-sm mb-2">Legacy Retrieval Is Separate</p>
-              <p className="text-ivory-500 text-xs leading-relaxed">Your personal Legacy records are never mixed into the global theological Library. They remain distinct retrieval layers.</p>
+              <p className="text-ivory-100 font-medium text-sm mb-2">{text("Legacy Retrieval Is Separate", "Los registros de Legado se consultan por separado")}</p>
+              <p className="text-ivory-500 text-xs leading-relaxed">{text("Your personal Legacy records are never mixed into the global theological Library. They remain distinct retrieval layers.", "Tus registros personales de Legado se mantienen separados de la biblioteca teológica general.")}</p>
             </div>
             <button
               onClick={async () => {
@@ -332,7 +334,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
               }}
               className="btn-secondary w-full text-sm"
             >
-              {profile.memory_enabled ? 'Disable Memory' : 'Enable Memory'}
+              {profile.memory_enabled ? text('Disable Memory', 'Desactivar memoria') : text('Enable Memory', 'Activar memoria')}
             </button>
             <button
               onClick={() => {
@@ -341,9 +343,10 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
               }}
               className="btn-secondary w-full text-sm text-error border-error/30"
             >
-              <Trash2 size={14} /> Delete All Memories
+              <Trash2 size={14} /> {text('Delete All Memories', 'Eliminar todos los recuerdos')}
             </button>
             <DeleteAllMemoriesDialog
+              ownerId={profile.id}
               open={memoryDialogOpen}
               onClose={() => setMemoryDialogOpen(false)}
               onDeleted={() => vibrate(10)}
@@ -423,8 +426,8 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
   return (
     <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
       <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
-        <button onClick={onBack} className="btn-ghost"><X size={20} /></button>
-        <p className="ui-label">Privacy & Data</p><span className="w-10" />
+        <button onClick={onBack} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
+        <p className="ui-label">{text("Privacy & Data", "Privacidad y datos")}</p><span className="w-10" />
       </header>
       <div className="flex-1 overflow-y-auto px-6 mt-4">
         <div className="animate-fade-in-up">

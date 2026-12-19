@@ -1,3 +1,4 @@
+import {prepareLogs} from './ask-log-fixture.mjs';
 import {assembleAllowance} from './staging-ask-allowance.mjs';
 import {assembleRate} from "./staging-ask-rate.mjs";
 import assert from 'node:assert/strict';
@@ -174,6 +175,45 @@ export function checkStagingAsk({test,db,id,rpc}){
   assert.equal(await reportRate(),'catalog_match');
   await run({install,undo});
   assert.deepEqual(await inventory(),originalRows);
+ });
+ rateTrial('rehearses write-only service logs alongside the disabled billing controls and undoes both tables',async()=>{
+  const report=sqlStatements(readFileSync(new URL('ask-service-readiness.sql',import.meta.url),'utf8'))[2].text;
+  const logging=async()=> (await rows(report)).filter(r=>['usage','audit'].includes(r.component)).map(r=>r.result);
+  const before=await rows(report);
+  assert.deepEqual(await logging(),['missing','missing']);
+  await db.exec('savepoint log_rehearsal');
+  const statements=[];
+  prepareLogs(s=>statements.push(s));
+  for(const s of statements)await db.exec(s);
+  assert.deepEqual(await logging(),['catalog_match','catalog_match']);
+  for(const [table,insert] of [
+   ['ai_usage_log',"insert into public.ai_usage_log(provider,model) values('fixture','local')"],
+   ['audit_trail',"insert into public.audit_trail(query_id) values('synthetic')"]
+  ]){
+   for(const role of ['anon','authenticated']){
+    await reject('set local role '+role+';'+insert,/permission denied/);
+    await reject('set local role '+role+'; select * from public.'+table,/permission denied/);
+   }
+   await rpc(insert);
+   await reject('set local role service_role;'+insert+' returning id',/permission denied/);
+   for(const op of ['select * from ','delete from '])
+    await reject('set local role service_role;'+op+'public.'+table,/permission denied/);
+   assert.equal((await rows('select count(*)::int n from public.'+table))[0].n,1);
+  }
+  for(const key of ['user_id','session_id'])
+   await reject("set local role service_role; insert into public.ai_usage_log(provider,model,"+key+") values('fixture','local',null)",/permission denied/);
+  for(const [mutation,expected] of [
+   ['grant select on public.audit_trail to authenticated','review_client_access'],
+   ['grant insert(session_id) on public.ai_usage_log to service_role','review_service'],
+   ['revoke insert(provider) on public.ai_usage_log from service_role','review_service'],
+   ['alter table public.audit_trail disable row level security','review_table_security']
+  ]){
+   await db.exec('savepoint changed_log;'+mutation);
+   assert.ok((await logging()).includes(expected));
+   await db.exec('rollback to changed_log; release savepoint changed_log');
+  }
+  await db.exec('rollback to log_rehearsal; release savepoint log_rehearsal');
+  assert.deepEqual(await rows(report),before);
  });
  rateTrial('restricts access and permits exact balance writes only for the service',async()=>{
   await db.query('insert into public.profiles(id) values($1)',[id(771)]);

@@ -52,7 +52,7 @@ const mocks = {
 };
 const bundle = await build({
   stdin: {contents: "export {default as App} from './src/App.tsx'; export {default as RecordingProvider} from './src/components/SermonRecordingProvider.tsx'; export {default as Setup} from './src/components/Onboarding.tsx'; export {default as Privacy} from './src/screens/PrivacyCenterScreen.tsx';", resolveDir: process.cwd()},
-  define: {'import.meta.env.DEV':'false','import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"synthetic"'},
+  define: {'import.meta.env.VITE_SOLAPATH_ACCOUNT_EXPORT':'undefined','import.meta.env.DEV':'false','import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"synthetic"'},
   tsconfig: 'tsconfig.app.json', bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic',
   plugins: [{name: 'isolated-deletion', setup(b) {
     b.onResolve({filter: /^(react(?:\/|$)|lucide-react$)/}, a => ({path: pathToFileURL(require.resolve(a.path)).href, external: true}));

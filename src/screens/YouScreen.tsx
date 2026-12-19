@@ -104,18 +104,32 @@ function memorySensitivityLabel(sensitivity: string, t: (english: string) => str
   return t('Medium sensitivity');
 }
 
-export default function YouScreen({ ownerLibraryAllowed, profile, onProfileUpdate, onOpenFamily, onOpenReach, onOpenLibrarySearch, onOpenAdminSources, onOpenRetrievalDebug, onOpenRAGTests, onOpenPhase6Tests, onOpenQADashboard, onOpenSourceBatches, onOpenReleaseGate, onOpenProductionStatus, onOpenTogether, onOpenActivity, onOpenNotifications, onOpenAnnouncements, activityCounts, onOpenMyChurch, onOpenAppGuide, onOpenAdminApprovalCenter, onOpenPhase8Tests, onOpenLegacy, onOpenPhase9Tests, onOpenPrivacyCenter, onOpenProductionReadiness, onOpenPhase10Tests, onOpenBetaFeedback, session, onSignOut }: YouScreenProps) {
+export default function YouScreen(props: YouScreenProps) {
+  const identity = [props.session?.user?.id, props.profile?.id].join('/');
+  return <YouScreenContent key={identity} {...props} />;
+}
+
+function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpenFamily, onOpenReach, onOpenLibrarySearch, onOpenAdminSources, onOpenRetrievalDebug, onOpenRAGTests, onOpenPhase6Tests, onOpenQADashboard, onOpenSourceBatches, onOpenReleaseGate, onOpenProductionStatus, onOpenTogether, onOpenActivity, onOpenNotifications, onOpenAnnouncements, activityCounts, onOpenMyChurch, onOpenAppGuide, onOpenAdminApprovalCenter, onOpenPhase8Tests, onOpenLegacy, onOpenPhase9Tests, onOpenPrivacyCenter, onOpenProductionReadiness, onOpenPhase10Tests, onOpenBetaFeedback, session, onSignOut }: YouScreenProps) {
   const { language, setLanguage, t } = useLanguage();
   const [subView, setSubView] = useState<SubView>('main');
   const [appAdminRole, setAppAdminRole] = useState<AppAdminRole | null>(null);
   const [memories, setMemories] = useState<Memory[]>([]);
-  const [confirmDeleteAllOpen, setConfirmDeleteAllOpen] = useState(false);
+  const [confirmedOwner, setConfirmedOwner] = useState<string | null>(null);
+  const memoryOwner = profile?.id === session?.user?.id ? profile?.id : undefined;
   const [authors, setAuthors] = useState<TheologicalAuthor[]>([]);
   const [confessions, setConfessions] = useState<ConfessionalDocument[]>([]);
 
   useEffect(() => {
-    if (subView === 'memories') loadMemories();
-  }, [subView]);
+    setConfirmedOwner(null);
+    setMemories([]);
+    if (subView !== 'memories' || !memoryOwner) return;
+    let current = true;
+    void supabase.from('memories').select('*').eq('user_id', memoryOwner)
+      .order('created_at', { ascending: false }).then(({ data }) => {
+        if (current) setMemories((data as Memory[]) || []);
+      });
+    return () => { current = false; };
+  }, [subView, memoryOwner]);
 
   useEffect(() => {
     if (subView !== 'library' || !ownerLibraryAllowed) {
@@ -150,23 +164,22 @@ export default function YouScreen({ ownerLibraryAllowed, profile, onProfileUpdat
     };
   }, [session?.user?.id]);
 
-  async function loadMemories() {
-    const { data } = await supabase.from('memories').select('*').order('created_at', { ascending: false });
-    setMemories((data as Memory[]) || []);
-  }
-
   async function toggleMemoryActive(memory: Memory) {
+    if (!memoryOwner) return;
     vibrate(8);
     const newActive = !memory.active;
-    await supabase.from('memories').update({ active: newActive }).eq('id', memory.id);
+    const { error } = await supabase.from('memories').update({ active: newActive }).eq('user_id', memoryOwner).eq('id', memory.id);
+    if (error) return;
     setMemories((prev) =>
       prev.map((m) => (m.id === memory.id ? { ...m, active: newActive } : m)),
     );
   }
 
   async function forgetMemory(memory: Memory) {
+    if (!memoryOwner) return;
     vibrate(15);
-    await supabase.from('memories').delete().eq('id', memory.id);
+    const { error } = await supabase.from('memories').delete().eq('user_id', memoryOwner).eq('id', memory.id);
+    if (error) return;
     setMemories((prev) => prev.filter((m) => m.id !== memory.id));
   }
 
@@ -267,7 +280,7 @@ export default function YouScreen({ ownerLibraryAllowed, profile, onProfileUpdat
                 </div>
 
                 <button
-                  onClick={() => { vibrate(8); setConfirmDeleteAllOpen(true); }}
+                  onClick={() => { vibrate(8); setConfirmedOwner(memoryOwner ?? null); }}
                   className="btn-secondary w-full text-error border-error/30 hover:bg-error/10"
                 >
                   <Trash2 size={16} />
@@ -279,8 +292,9 @@ export default function YouScreen({ ownerLibraryAllowed, profile, onProfileUpdat
         </div>
 
         <DeleteAllMemoriesDialog
-          open={confirmDeleteAllOpen}
-          onClose={() => setConfirmDeleteAllOpen(false)}
+          ownerId={memoryOwner ?? ''}
+          open={!!memoryOwner && confirmedOwner === memoryOwner}
+          onClose={() => setConfirmedOwner(null)}
           onDeleted={() => setMemories([])}
         />
       </div>
@@ -801,8 +815,8 @@ export default function YouScreen({ ownerLibraryAllowed, profile, onProfileUpdat
               <Shield size={17} className="text-ivory-400 group-hover:text-gold-300 transition-colors" />
             </div>
             <div className="flex-1">
-              <p className="text-ivory-100 font-medium text-sm">Privacy & Data</p>
-              <p className="text-ivory-600 text-xs">What SOLAPATH stores · Download · Delete</p>
+              <p className="text-ivory-100 font-medium text-sm">{t('Privacy & Data')}</p>
+              <p className="text-ivory-600 text-xs">{t('What SOLAPATH stores · Download · Delete')}</p>
             </div>
             <ChevronRight size={16} className="text-ivory-600 shrink-0" />
           </button>
