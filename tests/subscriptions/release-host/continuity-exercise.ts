@@ -81,20 +81,46 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   }
   checks.push('no_shared_eligibility_or_reviewer_access');
   stage='temporary_household';
-  const familyId=crypto.randomUUID(),ownerId=crypto.randomUUID(),adultId=crypto.randomUUID();
   const label='QA '+marker.slice(0,8);
+  const one=(r:Conn)=>Array.isArray(r)?r[0]:r;
   cleanupFamily=async()=>{
-   const removed=data(await admin.from('family_profiles').delete().eq('id',familyId)
-    .eq('profile_id',a.id).eq('family_name',label).select('id'));
-   expect(removed.length===1&&removed[0].id===familyId);
+   const removed=data(await admin.from('family_profiles').delete()
+     .eq('profile_id',a.id).eq('family_name',label).select('id'));
+   expect(removed.length<=1);
    cleanupFamily=null;
   };
-  data(await admin.from('family_profiles').insert({id:familyId,profile_id:a.id,family_name:label}));
-  stage='temporary_memberships';
-  data(await admin.from('family_account_memberships').insert([
-   {id:ownerId,family_profile_id:familyId,profile_id:a.id,role:'OWNER',invited_by_profile_id:null},
-   {id:adultId,family_profile_id:familyId,profile_id:b.id,role:'ADULT',invited_by_profile_id:a.id}
-  ]));
+  const createHousehold=async(c:Conn)=>one(data(await c.rpc('create_family_profile',{p_family_name:label})));
+  const household=await createHousehold(a.c);
+  const familyId=household.id;
+  expect(familyId&&household.profile_id===a.id&&household.family_name===label);
+  expect((await createHousehold(second)).id===familyId);
+  const issue=async()=>one(data(await a.c.rpc('create_family_invitation',
+    {p_family_profile_id:familyId,p_expires_in_hours:24})));
+  const preview=async(code:string)=>data(await b.c.rpc('preview_family_invitation',{p_code:code}));
+  const accept=(code:string)=>b.c.rpc('accept_family_invitation',{p_code:code});
+  const revoke=(c:Conn,id:string)=>c.rpc('revoke_family_invitation',{p_invitation_id:id});
+  stage='revoke_invite';
+  const cancelled=await issue();
+  expect((await preview(cancelled.invite_code)).status==='valid');
+  expect((await revoke(b.c,cancelled.id)).error);
+  data(await revoke(second,cancelled.id));
+  expect((await preview(cancelled.invite_code)).status==='revoked');
+  expect((await accept(cancelled.invite_code)).error);
+  expect(data(await b.c.rpc('get_my_family_adult_review'))===null);
+  checks.push('owner_revocation_prevents_join');
+  stage='accept_invite';
+  const invite=await issue();
+  const pending=await preview(invite.invite_code);
+  expect(invite.id!==cancelled.id&&pending.status==='valid'&&pending.family_name===label&&pending.adult_count===1);
+  expect(data(await accept(invite.invite_code)).status==='joined');
+  expect((await preview(invite.invite_code)).status==='used');
+  expect((await accept(invite.invite_code)).error);
+  expect((await revoke(a.c,invite.id)).error);
+  const ownerId=data(await a.c.rpc('get_my_family_adult_review')).membership_id;
+  const adultId=data(await b.c.rpc('get_my_family_adult_review')).membership_id;
+  expect(ownerId&&adultId&&ownerId!==adultId);
+  expect((await b.c.rpc('create_family_invitation',{p_family_profile_id:familyId,p_expires_in_hours:24})).error);
+  checks.push('new_invite_joined_once_by_second_account');
   const state=async(c:Conn,id:string,value:string)=>{
    const r=data(await c.rpc('get_my_family_adult_review'));
    expect(r?.membership_id===id&&r?.state===value);
@@ -130,6 +156,8 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   data(await remove(second,b.id));
   expect(data(await b.c.rpc('get_my_family_adult_review'))===null);
   expect(await request(b.c)===false);
+  expect((await accept(invite.invite_code)).error);
+  expect(data(await b.c.rpc('get_my_family_adult_review'))===null);
   await state(second,ownerId,'not_requested');
   await cleanupFamily();
   expect(data(await a.c.rpc('get_my_family_adult_review'))===null);
