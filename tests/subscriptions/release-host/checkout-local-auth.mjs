@@ -126,6 +126,35 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   assert.equal(result.verified,expected);
   assert.equal(result.unresolved,unresolved);
  };
+ // Both new requests must stop if another session confirms deletion
+ // while this device is saving a purchase reminder. Keep the profile
+ // present here to test the marker even against stale profile state.
+ const closing=await createAccount();
+ const first=await signIn(closing),alternate=await signIn(closing);
+ const closingApp=open(first),alternateApp=open(alternate);
+ const initial=await closingApp.loadCustomerBillingStatus();
+ assert.equal(initial.checkoutEnabled,true);
+ assert.equal(initial.askAllowance.remaining,2);
+ const target=closing.id;
+ assert.match(target,/^[a-f0-9-]{36}$/);
+ afterReminder=async()=>sql(`insert into account_closure.pending_auth(account_id) values('${target}')`);
+ offer={sku:'plus.monthly',status:'cancelled'};
+ await assert.rejects(closingApp.purchaseCustomerMembership(prefix+offer.sku,caps,target,()=>true,undefined,
+  {plan:'free',shared:false,balanceDay:initial.askAllowance.day,balanceLimit:initial.askAllowance.limit}),
+  /plan_unavailable|billing_disabled/);
+ afterReminder=undefined;
+ assert.equal(sql(`select count(*) from account_closure.pending_auth where account_id='${target}'`),'1');
+ assert.equal(presented.length+pending.length+finished.length+reminders.size,0);
+ for(const client of [closingApp,alternateApp]){
+  const status=await client.loadCustomerBillingStatus();
+  assert.equal(status.enabled,false);
+  assert.equal(status.askAllowance,undefined);
+ }
+ await ask(first,'closing');
+ await ask(alternate,'closing','',false,'Spanish');
+ assert.equal(used(target),0);
+ assert.equal(sql(`select count(*) from billing_candidate.lineages where account_id='${target}'`),'0');
+ console.log('PASS pending removal at checkout denied both sessions, EN and ES Ask, no handoff, reminder, charge record or usage');
  const plus='plus.monthly';
  await verify('free',2);
  // Change only the local status route after the client saves its reminder.

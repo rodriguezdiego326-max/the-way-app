@@ -161,6 +161,10 @@ async function ask(device,status,expected='',deep=false,language='English',quest
   accepted++; // Server-side completion, despite the lost client response.
   return;
  }
+ if(status==='closing'){
+  assert.ok(!result&&[401,503].includes(response?.status),'closure must deny Ask HTTP '+response?.status);
+  return;
+ }
  if(status==='last-use'){
   if(response?.status!==200){
    const daily=response?.status===429&&message?.includes(language==='Spanish'?'límite diario':'daily limit');
@@ -815,6 +819,31 @@ for(const table of ['ai_usage_log','audit_trail']){
  assert.ok(error,'direct signed-in access to logs');
 }
 assert.equal(sql('select count(*) from public.ai_usage_log where user_id is not null or session_id is not null'),'0');
+// Install just the two closure tables, profile trigger and reviewed billing
+// predicate in this disposable Ask fixture. No deletion RPC is exposed here.
+const closure=readFileSync(new URL('customer-closure/session.sql',import.meta.url),'utf8');
+const endTables=closure.indexOf('create function account_closure.erase_data(');
+const billingGuard=closure.indexOf('do $check
+for(const table of ['ai_usage_log','audit_trail']){
+ assert.equal(Number(sql('select count(*) from public.'+table)),accepted);
+}
+sql('update billing_candidate.purchase_binding_config set enabled=false');
+await ask(o,503,'verify your access');
+await privateChat();
+await visibleContent(b,3);
+sql('update billing_candidate.purchase_binding_config set enabled=true');
+await checkBalance(o,owner,'family',11,10);
+await checkBalance(b,member,'free',2,0);
+await privateChat();
+await visibleContent(b,3);
+sql('update billing_candidate.purchase_binding_config set enabled=false');
+console.log('PASS temporary service shutdown and restart preserve paid balance, private chat and household rows with checkout paused');
+assert.equal(used(owner.id),1);
+console.log('PASS optional record privacy and shutdown with active sessions');
+console.log('Real client calls:',requests,'accepted:',accepted,'plus one revoked session check');
+);
+assert.ok(endTables>0 && billingGuard>endTables);
+sql(['begin;',closure.slice(0,endTables),closure.slice(billingGuard),'commit;'].join('\n'));
 await exerciseCheckout({sql,createAccount,signIn,ask,used,checkBalance});
 for(const table of ['ai_usage_log','audit_trail']){
  assert.equal(Number(sql('select count(*) from public.'+table)),accepted);
