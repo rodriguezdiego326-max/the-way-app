@@ -174,6 +174,7 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
   console.log('PASS recorded approval, expired access, private review fields and subject-only withdrawal through signed-in RPC');
  }
  const verifyShared=customer?await (await import('./customer-closure/survivor-export.mjs')).seedSharedExport({sql,extended,A,B,C}):null;
+ if(customer)(await import('./customer-closure/export-guard-local.mjs')).testExportGuard(sql,A,C);
  const previous=await extended('B');
  const owner=await extended('A');
  if(customer){
