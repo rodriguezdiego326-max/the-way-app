@@ -1,3 +1,4 @@
+import {query as deletionCatalog} from './deletion-catalog.mjs';
 // Real Auth and HTTP, disposable local accounts only. No live service settings.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -30,6 +31,24 @@ sql(['begin;',bootstrap,candidate,deletion.sql,
  'alter table public.rate_limit_buckets rename to historical_buckets;',rateDDL,
  "notify pgrst,'reload schema';commit;"].join('\n'));
 assert.equal(sql('select public.billing_release_enabled()'),'f');
+// Check the same catalog query as Staging, before creating any login.
+// Vary only the expected result inputs. Neither probe changes a permission.
+const catalogRows=query=>sql(query).split('\n').map(row=>row.split('|').slice(1));
+const baseline=catalogRows(deletionCatalog);
+for(const [index,[direct,total,ready,absent,review,rpc]] of baseline.entries()){
+ assert.equal(direct,index===0?'t':'f');
+ assert.equal(Number(total),index===0?59:3);
+ assert.equal(absent,'');
+ assert.equal(Number(ready)+(review?review.slice(1,-1).split(',').length:0),Number(total));
+ assert.equal(rpc,'definition_match_only');
+}
+assert.equal(baseline.length,2);
+const wrongBody=deletionCatalog.replace(/'[0-9a-f]{64}'/,"'changed'");
+assert.ok(catalogRows(wrongBody).every(row=>row.at(-1)==='review_definition'));
+const missing=catalogRows(deletionCatalog.replace("('ask_messages',true)","('absent_in_fixture',true)"));
+assert.equal(missing[0][3],'{absent_in_fixture}');
+assert.ok(catalogRows(deletionCatalog.replace('public.delete_account_data(uuid,text)','public.absent_in_fixture(uuid,text)')).every(row=>row.at(-1)==='absent'));
+console.log('PASS catalog matched 59 direct and 3 related relations and the deletion function, then detected missing inputs and changed expected body');
 console.log('PASS verified bootstrap, current ledger, deletion RPC and current Ask counter installed');
 await delay(2000);
 const client=(key=ANON_KEY)=>createClient(origin,key,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}});
