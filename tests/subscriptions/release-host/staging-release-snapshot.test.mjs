@@ -6,10 +6,10 @@ import {preflight as apple,earliest} from '../customer-sandbox/billing-retry/gra
 import {preflight as ask} from './staging-ask-storage.mjs';
 import {projection,snapshot} from './staging-release-snapshot.mjs';
 
-test('the operator report keeps all eight checks inside one read-only statement',()=>{
+test('the operator report keeps all nine checks inside one read-only statement',()=>{
  const body=projection(snapshot);
  assert.equal(sqlStatements(snapshot).length,4);
- for(const sql of [apple,ask,...['staging-subscription-alert','privacy-write-readiness','extended-export-readiness',
+ for(const sql of [apple,ask,...['ask-history-readiness','staging-subscription-alert','privacy-write-readiness','extended-export-readiness',
   'family-readiness','ledger-readiness','memory-readiness'].map(name=>readFileSync(new URL(name+'.sql',import.meta.url),'utf8'))]){
   assert.equal(body.split(projection(sql)).length,2);
  }

@@ -19,7 +19,7 @@ const mocks={
  '@capacitor/core':'export const Capacitor={isNativePlatform:()=>false}',
  '@/hooks/useAiConsentGate':'export const useAiConsentGate=()=>({ensureAiConsent:async()=>true,consentDialog:null})',
  '@/lib/intelligenceService':'export const isMemoryEnabled=async()=>false, fetchIntelligenceResponse=(...x)=>globalThis.f.answer(...x)',
- '@/lib/ownedAskHistory':['saveTurn','openConversation','changeConversation','recentConversations','readConversation']
+ '@/lib/ownedAskHistory':['saveTurn','startAskChat','changeConversation','recentConversations','readConversation']
   .map(name=>'export const '+name+'=(...x)=>globalThis.f.'+name+'(...x)').join(';'),
 };
 const result=await build({entryPoints:['src/screens/AskScreen.tsx'],bundle:true,write:false,format:'esm',
@@ -45,7 +45,13 @@ async function setup(t,translation='WEB'){
  const f=globalThis.f={
   calls:[],turns:[],opens:0,
   render:id=>act(async()=>root.render(createElement(Screen,{translation,profile:{id},theologicalDepth:'simple'}))),
-  async openConversation(owner){return owner+(++this.opens)},
+  async startAskChat(owner,text,intent,language){
+   const id=owner+(++this.opens);
+   this.turns.push([owner,id,'user']);
+   this.openArgs={text,intent,language};
+   if(this.fail==='user')throw Error('do not display');
+   return id;
+  },
   async saveTurn(owner,id,turn){this.turns.push([owner,id,turn.role]);if(turn.role===this.fail)throw Error('do not display')},
   async answer(...args){this.calls.push(args);await this.pending;return answer},
   async recentConversations(){return [{id:'original',title:'Private example',updated_at:'2026-12-18T00:00:00Z'}]},
@@ -67,6 +73,7 @@ for(const [lang,send,failed,copy] of [['WEB','Send','Check History','Copy it'],[
   const f=await setup(t,lang);f.fail='assistant';
   await type('question');await act(async()=>{enter();enter()});
   assert.equal(f.calls.length,1);assert.equal(f.opens,1);
+  assert.deepEqual(f.openArgs,{text:'question',intent:'passage',language:lang==='WEB'?'en':'es'});
   assert.ok(document.body.textContent.includes(answer.answer_summary));
   assert.ok($('[role=alert]').textContent.includes(copy));
   assert.deepEqual(f.turns,[['A','A1','user'],['A','A1','assistant']]);
@@ -109,4 +116,19 @@ test('partial legacy answer metadata falls back to the saved text without a new 
  assert.match(document.body.textContent,/Original text/);
  assert.doesNotMatch(document.body.textContent,/Partial metadata/);
  assert.equal(f.calls.length,0);
+});
+
+test('a follow-up uses the existing chat and a denied save does not reserve another use',async t=>{
+ const f=await setup(t);
+ await type('first');await click('Send');
+ f.fail='user';
+ await type('unsaved follow-up');await act(async()=>enter());
+ assert.equal(f.calls.length,1);assert.equal(f.opens,1);
+ assert.equal($('textarea').value,'unsaved follow-up');
+ assert.ok(document.body.textContent.includes(answer.answer_summary));
+ f.fail=null;
+ await act(async()=>enter());
+ assert.equal(f.calls.length,2);assert.equal(f.opens,1);
+ assert.equal(f.calls[1][3].length,2);
+ assert.deepEqual(f.turns.at(-1),['A','A1','assistant']);
 });

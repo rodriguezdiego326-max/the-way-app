@@ -1,4 +1,5 @@
 // Real password sessions on the one-use Supabase stack created by ask-local-auth.sh.
+import {chatFixture} from './history-local-schema.mjs';
 import {citationFixture,testRight} from './ask-citation-fixture.mjs';
 import {exerciseCheckout} from './checkout-local-auth.mjs';
 import {readFileSync} from 'node:fs';
@@ -30,7 +31,7 @@ await installReleaseFixture(s=>statements.push(s),{localSupabase:true});
 await installAskFixture(s=>statements.push(s));
 statements.push(readFileSync(new URL('./ask-allowance.sql',import.meta.url),'utf8'));
 prepareLogs(s=>statements.push(s));
-sql(['begin;',...statements,rateDDL,citationFixture,`
+sql(['begin;',...statements,rateDDL,chatFixture,citationFixture,`
  create table public.checkout_cases(
   tx text primary key,original text not null,owner uuid not null,sku text not null,issued bigint not null,
   expires bigint not null,env text not null,state int not null,latest boolean not null);
@@ -77,6 +78,7 @@ async function signIn(account){
 }
 const bundle=(await build({stdin:{contents:`
  export * from './src/lib/intelligenceService';
+ export * from './src/lib/ownedAskHistory';
  export * from './src/lib/aiConsent';
  export * from './src/lib/memoryPreference';
  `,resolveDir:process.cwd()},bundle:true,format:'iife',
@@ -141,7 +143,7 @@ await ask(a,429,'límite diario',false,'Spanish');
 assert.equal(used(member.id),2);
 assert.equal(used(owner.id),0);
 console.log('PASS closed release, token refresh, shared daily quota and Spanish daily limit');
-const preferences=device=>runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY});
+const preferences=device=>runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,crypto,AbortSignal});
 const prefs=preferences(a);
 await assert.rejects(prefs.withdrawAiConsent(owner.id),/Could not withdraw/);
 await assert.rejects(prefs.saveMemoryPreference(owner.id,true),/account_changed/);
@@ -273,11 +275,30 @@ await createContent(b,true);
 await visibleContent(o,2);
 await createContent(reviewerDevice,false);
 await visibleContent(reviewerDevice,0);
-await ask(b,200,'',true);
+const memberChat=preferences(b),ownerChat=preferences(o);
+const chatId=await memberChat.startAskChat(member.id,'What is hope?','theology','en');
+const sharedAnswer=await ask(b,200,'',true);
+await memberChat.saveTurn(member.id,chatId,{role:'assistant',body:sharedAnswer.answer_summary,
+ response_language:'en',structured_payload:sharedAnswer});
+async function privateChat(){
+ const rows=await memberChat.readConversation(member.id,chatId);
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].body,'What is hope?');
+ assert.equal(rows[1].structured_payload.answer_summary,sharedAnswer.answer_summary);
+ await assert.rejects(ownerChat.readConversation(owner.id,chatId),/history_unavailable/);
+ for(const [table,key] of [['ask_conversations','id'],['ask_messages','conversation_id']]){
+  const {data,error}=await o.c.from(table).select('id').eq(key,chatId);
+  assert.equal(error,null);
+  assert.equal(data.length,0);
+ }
+}
+await privateChat();
 await checkBalance(b,member,'free',7,4);
 assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_revoke',invitationId:seat},owner.id),true);
 await checkBalance(b,member,'free',2,0);
 await ask(b,403,'estudio profundo',true,'Spanish');
+await privateChat();
+console.log('PASS private Ask history retained across Family removal, hidden from purchaser before and after');
 assert.equal(await invite(),true);
 const nextSeat=(await shared()).seats[0].invitation_id;
 assert.notEqual(nextSeat,seat);

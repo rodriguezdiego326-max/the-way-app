@@ -66,14 +66,35 @@ export async function readConversation(owner: string, id: string) {
   return rows;
 }
 
-export async function openConversation(owner: string, title: string, intent: AskIntent, language: Language) {
+// One server transaction owns both inserts. Never fall back to two independent
+// writes or replay a mutation after an ambiguous transport failure.
+export async function startAskChat(owner: string, question: string, intent: AskIntent, language: Language) {
   await session(owner);
-  const { data, error } = await supabase.from('ask_conversations')
-    .insert({ user_id: owner, title, intent, language })
-    .select('id,user_id').abortSignal(timeout()).single();
+  const id = crypto.randomUUID();
+  let uncertain = false;
+  let confirmed = false;
+  try {
+    const { data, error, status } = await supabase.rpc('start_ask_chat_v1', {
+      p_account: owner, p_chat: id, p_question: question, p_intent: intent, p_language: language,
+    }).abortSignal(timeout());
+    confirmed = !error && data?.chat === id && data.account === owner && typeof data.message === 'string' && !!data.message;
+    uncertain = status === 0 || status === 408 || status >= 500;
+  } catch {
+    uncertain = true;
+  }
   await session(owner);
-  if (error || !data?.id || data.user_id !== owner) throw Error('conversation_unconfirmed');
-  return data.id as string;
+  if (confirmed) return id;
+  if (uncertain) {
+    // Check only the exact fresh ID on this account. A recovered question
+    // has not been sent to the AI yet. A second turn makes this ambiguous.
+    try {
+      const rows = await readConversation(owner, id);
+      if (rows.length === 1 && rows[0].role === 'user' && rows[0].body === question) return id;
+    } catch {
+      await session(owner);
+    }
+  }
+  throw Error('conversation_unconfirmed');
 }
 
 export async function saveTurn(owner: string, id: string, turn: Turn) {

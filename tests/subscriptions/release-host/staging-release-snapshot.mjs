@@ -22,7 +22,7 @@ assert.equal(catalog.length,6);
 assert.equal(new Set(catalog.map(r=>r.name)).size,6);
 const expected=JSON.stringify(catalog).replaceAll("'","''");
 const inputs={
- regular:apple,ask,monitor:read('staging-subscription-alert.sql'),
+ regular:apple,ask,history_start:read('ask-history-readiness.sql'),monitor:read('staging-subscription-alert.sql'),
  memory:read('memory-readiness.sql'),family:read('family-readiness.sql'),ledger:read('ledger-readiness.sql'),
  exports:read('extended-export-readiness.sql'),privacy:read('privacy-write-readiness.sql')
 };
@@ -39,6 +39,7 @@ select jsonb_build_object(
  'ledger',(select jsonb_build_object('total',count(*),'matched',count(*) filter(where result='matched')) from ledger),
  'six_export_routines_match',(select coalesce(jsonb_agg(to_jsonb(e) order by e.name collate "C")='${expected}'::jsonb,false) from exports e),
  'memory_sources',(select jsonb_build_object('total',count(*),'ready_for_test',count(*) filter(where result='test_signed_in')) from memory),
+ 'history_start',(select result from history_start),
  'permissions',(select jsonb_agg(to_jsonb(p) order by p.relation,p.operation,p.fields) from privacy p)
 ) as staging_release_snapshot;
 rollback;

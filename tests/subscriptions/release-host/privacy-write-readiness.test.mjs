@@ -50,3 +50,44 @@ test('memory controls require both permissions and an active owner policy',async
  await db.exec('grant delete on public.memories to anon');
  assert.equal((await checks())[0],'review_anonymous_grants');
 });
+
+import {openSql,writePermissions} from './history-local-schema.mjs';
+test('chat transaction requires the reviewed invoker, active owner and both inserts',async t=>{
+ const db=await openFormerHouseholdFixture({currentLedger:true});
+ t.after(()=>db.close());
+ const report=readFileSync(new URL('ask-history-readiness.sql',import.meta.url),'utf8');
+ const check=async()=> (await db.exec(report))[2].rows[0].result;
+ assert.equal(await check(),'missing');
+ await db.exec(writePermissions+openSql);
+ assert.equal(await check(),'test_signed_in');
+ const rpc='public.start_ask_chat_v1(uuid,uuid,text,text,text)';
+ await db.exec('grant execute on function '+rpc+' to anon');
+ assert.equal(await check(),'review_permissions');
+ await db.exec('revoke execute on function '+rpc+' from anon;alter function '+rpc+' security definer');
+ assert.equal(await check(),'review_permissions');
+ await db.exec('alter function '+rpc+' security invoker');
+ const sub=INPUT.actorIds.A;
+ await startSyntheticSession(db,'A');
+ const start=(id,owner=sub,text='Pregunta')=>db.transaction(async tx=>{
+  const claims={sub,role:'authenticated',session_id:sessionId('A'),exp:Math.floor(Date.now()/1000)+900};
+  await tx.exec('set local role authenticated');
+  await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",[sub,JSON.stringify(claims)]);
+  return (await tx.query("select public.start_ask_chat_v1($1,$2,$3,'life','es') as result",[owner,id,text])).rows[0].result;
+ });
+ const id=crypto.randomUUID();
+ const counts=async()=> (await db.query('select (select count(*)::int from public.ask_conversations where id=$1) as chats,(select count(*)::int from public.ask_messages where conversation_id=$1) as messages',[id])).rows[0];
+ await assert.rejects(start(id,INPUT.actorIds.B),/chat_start_unavailable/);
+ await assert.rejects(start(id,sub,'   '),/chat_start_unavailable/);
+ await db.exec("create policy reject_test on public.ask_messages as restrictive for insert to authenticated with check(false)");
+ await assert.rejects(start(id),/row-level security/);
+ assert.deepEqual(await counts(),{chats:0,messages:0});
+ await db.exec("drop policy reject_test on public.ask_messages");
+ const saved=await start(id);
+ assert.equal(saved.chat,id);
+ assert.equal(saved.account,sub);
+ assert.ok(saved.message);
+ await assert.rejects(start(id),/duplicate key/);
+ assert.deepEqual(await counts(),{chats:1,messages:1});
+ await db.query('delete from auth.sessions where id=$1',[sessionId('A')]);
+ await assert.rejects(start(crypto.randomUUID()),/active_session_required/);
+});

@@ -42,7 +42,7 @@ export function verifyBundle(js,scope){
   'quote_unavailable','memory_page_unavailable','apple-subscription-production',
   'Check History before sending again','Revisa el historial antes de volver',
   'Copy it before leaving this chat','Cópiala antes de salir del chat',
-  'message_unconfirmed','change_unconfirmed','memory-retrieval','solapath_pending_exit_v1','closed_account_v1']){
+  'start_ask_chat_v1','message_unconfirmed','change_unconfirmed','memory-retrieval','solapath_pending_exit_v1','closed_account_v1']){
   assert.ok(js.includes(marker),'missing bundle text or route: '+marker);
  }
  for(const marker of ['export_my_communication_email_history_v1','export_my_billing_records_v1']){

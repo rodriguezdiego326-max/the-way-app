@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, BookOpen, Scroll, Lightbulb, FileText, ShieldCheck, Check, AlertCircle, Heart, Hand, ShieldX, HelpCircle, UserCheck, Flag, X, Plus, Copy, ArrowUpRight, Share, ChevronLeft, Type, Settings, ThumbsUp, ThumbsDown, Sparkles, ChevronDown, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
-import { recentConversations, readConversation, openConversation, saveTurn, changeConversation } from '@/lib/ownedAskHistory';
+import { recentConversations, readConversation, startAskChat, saveTurn, changeConversation } from '@/lib/ownedAskHistory';
 import { supabase } from '@/lib/supabase';
 import { vibrate } from '@/lib/utils';
 import AuthorityLabel, { type AuthorityLevel } from '@/components/AuthorityLabel';
@@ -552,9 +552,8 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
       setInput('');
       if (followUpRef.current) followUpRef.current.style.height = 'auto';
       setThread([...prior, { kind: 'user', id: requestId, body: text }]);
-      const id = existing ?? await openConversation(owner, text, intent, askLang);
-      if (!current()) return;
-      await saveTurn(owner, id, { role: 'user', body: text });
+      const id = existing ?? await startAskChat(owner, text, intent, askLang);
+      if (existing) await saveTurn(owner, id, { role: 'user', body: text });
       if (!current()) return;
       setConversationId(id);
       stage = 'generation';

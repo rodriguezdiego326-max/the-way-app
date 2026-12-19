@@ -9,7 +9,7 @@ with required(relation,operation,fields) as (values
  ('memories','UPDATE','active'),
  ('memories','DELETE',''),
  ('ask_conversations','SELECT','id user_id archived_at updated_at title language'),
- ('ask_conversations','INSERT','user_id title intent language'),
+ ('ask_conversations','INSERT','id user_id title intent language'),
  ('ask_conversations','UPDATE','archived_at'),
  ('ask_conversations','DELETE',''),
  ('ask_messages','SELECT','id conversation_id user_id created_at role body structured_payload response_language'),

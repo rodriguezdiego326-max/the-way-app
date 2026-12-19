@@ -72,6 +72,7 @@ const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts
   b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=activeClient'}));
  }}]});
 const exporter=new Function('activeClient',built.outputFiles[0].text+'\nreturn app;');
+const loss={drop:false,calls:0};
 let leave=false,pages=0;
 await delay(2000);
 for(const label of LABELS){
@@ -79,6 +80,14 @@ for(const label of LABELS){
   const reply=await fetch(url,init);
   const path=new URL(url).pathname;
   if(label==='A'&&path==='/rest/v1/memories')pages++;
+  if(label==='A'&&path==='/rest/v1/rpc/start_ask_chat_v1'&&reply.ok){
+   loss.calls++;
+   if(loss.drop){
+    loss.drop=false;
+    await reply.arrayBuffer();
+    throw new TypeError('Simulated lost acknowledgement');
+   }
+  }
   // Remove C from a second, independently signed-in client after shared
   // data was read but before the exporter's final membership check.
   if(label==='C'&&leave&&path==='/rest/v1/family_prayers'){
@@ -205,7 +214,7 @@ assert.deepEqual(LABELS.map(memoryCount),[0,1,1]);
 console.log('PASS rollback restores read-only access without deleting either remaining record');
 console.log('PASS real Auth rejects wrong owner, read-only and silent zero-row deletion, verifies removal and preserves two accounts and prayers');
 await exerciseRetrieval({sql,origin,actorIds,sessions,fixture});
-await exerciseHistory({sql,actorIds,sessions,exporter,fixture});
+await exerciseHistory({sql,actorIds,sessions,exporter,fixture,loss});
 for(const session of Object.values(sessions))ok(await session.auth.signOut({scope:'local'}),'sign out');
 assert.equal(sql('select count(*) from auth.sessions'),'0');
 console.log('PASS removal during export discards the file, retires the seat, preserves personal and owner rows and ends sessions');
