@@ -8,7 +8,21 @@ export function packet({sha,branch,run,expires}){
     typeof run!=='string'||!/^\d+$/.test(run)||!Number.isSafeInteger(expires))throw Error('Invalid run binding');
  const app=wrap(read('../../../src/lib/dataExport.ts'));
  if(app.includes('@/')||!app.includes('export function app('))throw Error('Check export adapter');
+ const memory=name=>read('../../../supabase/functions/memory-retrieval/'+name);
+ const retrieve=memory('index.ts')
+  .replace('import "jsr:@supabase/functions-js/edge-runtime.d.ts";','')
+  .replace('Deno.serve(async (req: Request) => {','export async function retrieve(req: Request, observe: any) {')
+  .replace('async function isMemoryEnabledForUser(', 'async function isMemoryEnabledForUser(observe:any,')
+  .replaceAll('await isMemoryEnabledForUser(', 'await isMemoryEnabledForUser(observe,')
+  .replaceAll('await fetch(','await observe(')
+  .replace(/^\}\);$/m,'}');
+ if(!retrieve.includes('export async function retrieve(')||retrieve.includes('Deno.serve')||
+   retrieve.includes('fetch(')||retrieve.includes('SERVICE_ROLE')||retrieve.split('await observe(').length!==4)
+   throw Error('Recheck retrieval adapter');
  return [
+  {name:'retrieve.ts',content:retrieve},
+  {name:'prayerTopic.ts',content:memory('prayerTopic.ts')},
+  {name:'continuity-memory.ts',content:read('continuity-memory.ts')},
   {name:'index.ts',content:read('continuity-gateway.ts.template')},
   {name:'binding.ts',content:'export const binding='+JSON.stringify({sha,branch,run,expires})+';'},
   {name:'continuity-exercise.ts',content:read('continuity-exercise.ts')},

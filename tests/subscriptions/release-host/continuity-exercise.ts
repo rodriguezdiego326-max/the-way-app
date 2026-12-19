@@ -3,7 +3,7 @@
 type Conn=any;
 const expect=(ok:unknown)=>{if(!ok)throw Error('unexpected result')};
 const data=(result:Conn)=>{if(result.error)throw Error('operation');return result.data};
-export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn,hosted=false){
+export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn,hosted=false,inspectMemory?: (c:Conn,id:string,on:boolean,q:string)=>Promise<void>){
  const owned=new Map<string,string>();
  let cleanupFamily:(()=>Promise<void>)|null=null;
  const checks:string[]=[];
@@ -71,7 +71,27 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
    const peer=await profile(b.c,b.id);
    expect(peer.app_language==='es'&&peer.memory_enabled===false);
   };
-  await change(true);await change(false);
+  await change(true);
+  if(inspectMemory){
+   stage='memory_allowed';
+   await inspectMemory(second,a.id,true,'Patience');
+   await inspectMemory(second,a.id,true,'Paciencia');
+   stage='memory_peer';
+   await inspectMemory(b.c,b.id,false,'Paciencia');
+   checks.push('seven_private_readers_both_languages_only_when_allowed');
+   stage='memory_withdraw_consent';
+   data(await a.c.from('profiles').update({ai_processing_consent:false,
+    ai_processing_consent_at:null,ai_processing_consent_version:null}).eq('id',a.id).select('id').single());
+   expect((await profile(second,a.id)).memory_enabled===true);
+   await inspectMemory(second,a.id,false,'Patience');
+   stage='memory_opt_out';
+   await change(true);
+   data(await a.c.from('profiles').update({memory_enabled:false}).eq('id',a.id).select('id').single());
+   expect((await profile(second,a.id)).ai_processing_consent===true);
+   await inspectMemory(second,a.id,false,'Paciencia');
+   checks.push('consent_withdrawal_and_memory_opt_out_each_stop_reads');
+  }
+  await change(false);
   checks.push('consent_and_memory_shared_across_logins_only');
   stage='family';
   for(const c of [a.c,b.c]){
