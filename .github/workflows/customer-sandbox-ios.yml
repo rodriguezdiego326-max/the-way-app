@@ -1,13 +1,13 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-ask-family-continuity-363]
+    branches: [codex/regular-privacy-review-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
   regular:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'ac3ceb2a0bb48378a328f0a3c1899f3e897455e6'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '2daa7a1bbcaab9cf5fdebf43b85cf1a5b1015677'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -17,14 +17,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 'ac3ceb2a0bb48378a328f0a3c1899f3e897455e6'
+          ref: '2daa7a1bbcaab9cf5fdebf43b85cf1a5b1015677'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = 'ac3ceb2a0bb48378a328f0a3c1899f3e897455e6'
+          test "$(git rev-parse HEAD)" = '2daa7a1bbcaab9cf5fdebf43b85cf1a5b1015677'
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck all regular app sources
         run: |
@@ -51,7 +51,7 @@ jobs:
       fail-fast: false
       matrix:
         scenario: [ask, export, deletion, storage]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'ac3ceb2a0bb48378a328f0a3c1899f3e897455e6'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '2daa7a1bbcaab9cf5fdebf43b85cf1a5b1015677'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -61,14 +61,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 'ac3ceb2a0bb48378a328f0a3c1899f3e897455e6'
+          ref: '2daa7a1bbcaab9cf5fdebf43b85cf1a5b1015677'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = 'ac3ceb2a0bb48378a328f0a3c1899f3e897455e6'
+          test "$(git rev-parse HEAD)" = '2daa7a1bbcaab9cf5fdebf43b85cf1a5b1015677'
           npm ci --ignore-scripts --no-audit --no-fund
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
