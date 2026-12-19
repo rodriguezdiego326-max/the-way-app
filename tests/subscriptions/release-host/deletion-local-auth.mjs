@@ -64,7 +64,7 @@ if(customer){
  assert.ok(input.trimEnd().endsWith('rollback;'));
  assert.doesNotMatch(input,/\bcommit\s*;|delete from auth\./i);
  const proof=JSON.parse(sql(input.replace('begin;',()=>['begin;',...ask,read('ask-allowance.sql')].join('\n'))));
- assert.equal(Object.keys(proof).length,18);
+ assert.equal(Object.keys(proof).length,21);
  assert.ok(Object.values(proof).every(v=>v===true));
  assert.equal(sql(`select (select count(*) from auth.users),(select count(*) from account_closure.in_flight),
   (select count(*) from public.account_deletion_audit),(select count(*) from billing_candidate.lineages),
@@ -218,6 +218,11 @@ assert.equal(state(account.id),'1|1|1|1|2|1');
 assert.equal(audits(),0);
 console.log(customer?'PASS ended customer session rejected while the other login remained valid':'PASS unmarked caller and ended session rejected without deletion');
 const second=await login(account.credentials);
+const billingAllowed=async(actor,id)=>{
+ const session=JSON.parse(Buffer.from(actor.token.split('.')[1],'base64url')).session_id;
+ return ok(await admin.rpc('billing_check_active_session',{p_session:session,p_account:id}),'billing session');
+};
+if(customer)for(const actor of [account,second])assert.equal(await billingAllowed(actor,account.id),true);
 assert.equal(state(account.id),intact);
 // Create the household with signed-in client calls. Only the paid seat and
 // voluntary review state are synthetic. The deletion endpoint remains unchanged.
@@ -296,6 +301,14 @@ if(customer){
  console.log('PASS conflicting attempt refused without data loss and incorrect release token ignored');
 }
 await invoke(account.token,500,'auth');
+if(customer){
+ for(const actor of [account,second]){
+  ok(await actor.c.auth.getUser(),'Auth still present');
+  assert.equal(await billingAllowed(actor,account.id),false);
+ }
+ assert.equal(await billingAllowed(peer,peer.id),true);
+ console.log('PASS billing denied both real logins after Auth failure while the survivor remained eligible');
+}
 if(customer)assert.equal(sql('select count(*) from account_closure.in_flight'),'0');
 assert.equal(state(account.id),'1|2|0|0|0|1');
 assert.equal(audits(),1);

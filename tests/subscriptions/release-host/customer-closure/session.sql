@@ -101,3 +101,29 @@ returns integer language sql security invoker set search_path='' as $cleanup$
  select count(*)::integer from removed
 $cleanup$;
 revoke all on function account_closure.clean_expired() from public,anon,authenticated,service_role;
+
+-- Billing and Ask must stop admitting new requests after the data step,
+-- even if Auth is slow or returns a definite failure. The deletion retry
+-- uses its own Auth checks above and still works without a profile.
+-- Require the reviewed session bridge. Do not replace a changed predicate.
+do $check$
+begin
+ if (select prosrc from pg_proc where oid='billing_candidate.check_active_session(uuid,uuid)'::regprocedure)
+    is distinct from $expected$
+ select exists(select 1 from auth.sessions s join auth.users u on u.id=s.user_id
+ where s.id=p_session and s.user_id=p_account and (s.not_after is null or s.not_after>statement_timestamp())
+ and (u.banned_until is null or u.banned_until<=statement_timestamp()) and u.deleted_at is null)
+$expected$
+ then raise exception 'review billing session predicate'; end if;
+end;
+$check$;
+create or replace function billing_candidate.check_active_session(p_account uuid,p_session uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select 1 from auth.sessions s join auth.users u on u.id=s.user_id
+ where s.id=p_session and s.user_id=p_account and (s.not_after is null or s.not_after>statement_timestamp())
+ and (u.banned_until is null or u.banned_until<=statement_timestamp()) and u.deleted_at is null
+ and exists(select from public.profiles p where p.id=p_account)
+ and not exists(select from account_closure.in_flight f where f.account_id=p_account and f.expires_at>statement_timestamp()))
+$$;
+revoke all on function billing_candidate.check_active_session(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function billing_candidate.check_active_session(uuid,uuid) to service_role;

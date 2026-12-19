@@ -168,6 +168,30 @@ begin
    then raise exception 'data isolation'; end if;
   end loop;
   report:=report||'{"retry_once":true,"duplicate_conflict":true,"audit_once_auth_pending":true,"survivor_isolation":true}';
+  -- Auth and the deleted profile are distinct. A still-valid token must
+  -- not authorize a new lookup, reservation or checkout after data erasure.
+  set local role service_role;
+  if public.billing_check_active_session(holder,hs) is distinct from false
+   or public.billing_session_ask_allowance(holder,hs,false) is not null
+   or public.billing_reserve_session_ask(holder,hs,false,true) is distinct from 'unavailable'
+   or public.billing_check_active_session(guest,gs) is distinct from true
+  then raise exception 'pending Auth admitted work or blocked survivor'; end if;
+  perform public.release_closure_attempt_v1(holder,gen_random_uuid());
+  reset role;
+  if not exists(select from account_closure.in_flight where account_id=holder and attempt=attempt_id)
+  then raise exception 'unrelated release'; end if;
+  -- Mimic a definite Auth failure, when the service releases its own
+  -- attempt so that the person can immediately retry the deletion.
+  set local role service_role;
+  perform public.release_closure_attempt_v1(holder,attempt_id);
+  reset role;
+  if exists(select from account_closure.in_flight where account_id=holder)
+   or public.billing_check_active_session(holder,hs) is distinct from false
+   or public.billing_session_ask_allowance(holder,hs,false) is not null
+   or public.billing_reserve_session_ask(holder,hs,false,false) is distinct from 'unavailable'
+   or exists(select from billing_candidate.daily_usage where account_id=holder)
+  then raise exception 'profile-free access after lease release'; end if;
+  report:=report||'{"pending_auth_closed":true,"unrelated_release_denied":true,"auth_failure_no_spend":true}';
   if (select profile_id from public.family_profiles where id=house) is distinct from guest
    or (select role from public.family_account_memberships where id=gm) is distinct from 'OWNER'
    or exists(select from public.family_account_memberships where id=hm)
