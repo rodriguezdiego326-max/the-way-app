@@ -20,7 +20,7 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   }}]})).outputFiles[0].text;
  const prefix='com.rfgforge.solapath.',caps={free:2,personal_plus:7,family:11};
  const reminders=new Map(),finished=[],presented=[];
- let pauseOnSave=false,afterReminder;
+ let pauseOnSave=false,afterReminder,onRestore,restoreCalls=0;
  const storage={read:async k=>reminders.get(k)??null,write:async(k,v)=>{reminders.set(k,v);if(pauseOnSave)paused=true;if(afterReminder)await afterReminder();},remove:async k=>reminders.delete(k)};
  const proof=tx=>({transactionId:tx,signedTransaction:'sample.'+tx+'.local'});
  let pending=[],restorable=[],offer,loseReply=false,paused=false;
@@ -29,7 +29,11 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   productionCheckoutStatus:async()=>({enabled:true}),
   productionUnfinished:async()=>({transactions:pending}),
   productionTransactions:async()=>({transactions:pending}),
-  productionRestore:async()=>({transactions:restorable}),
+  productionRestore:async()=>{
+   restoreCalls++;
+   if(onRestore)await onRestore();
+   return {transactions:restorable};
+  },
   productionPurchase:async({productId,accountToken})=>{
    assert.equal(accountToken,buyer.id);
    assert.equal(productId,prefix+offer.sku);
@@ -265,4 +269,31 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
  assert.equal(ownerRows(),1);
  await verify('personal_plus',7);
  console.log('PASS expired, revoked and Sandbox proofs left unresolved with the existing paid plan preserved');
+ // A second device begins removal while the native Restore UI is open.
+ // The returned proof is otherwise eligible, on a known paid account.
+ seed('8106','family.annual');
+ restorable=[proof('8106')];
+ const restoresBefore=restoreCalls,finishesBefore=finished.length;
+ const owned=()=>sql("select count(*) from billing_candidate.transaction_owners where original_transaction_id='8100'");
+ assert.equal(owned(),'5');
+ onRestore=async()=>sql(`insert into account_closure.pending_auth(account_id) values('${buyer.id}')`);
+ await restore(app,true,0,1);
+ onRestore=undefined;
+ assert.equal(restoreCalls,restoresBefore+1);
+ assert.equal(finished.length,finishesBefore);
+ assert.equal(owned(),'5');
+ assert.equal(sql("select count(*) from billing_candidate.observations where transaction_id='8106'"),'0');
+ assert.equal(ownerRows(),1);
+ assert.equal(used(buyer.id),8);
+ for(const device of [login,recovered]){
+  const stale=open(device);
+  assert.equal((await stale.loadCustomerBillingStatus()).enabled,false);
+  await assert.rejects(stale.restoreCustomerMembership(true),/plan_unavailable|billing_disabled/);
+  await assert.rejects(stale.restoreCustomerMembership(false),/plan_unavailable|billing_disabled/);
+ }
+ assert.equal(restoreCalls,restoresBefore+1);
+ assert.equal(finished.length,finishesBefore);
+ assert.equal(used(buyer.id),8);
+ await checkBalance(stranger,other,'free',2,2);
+ console.log('PASS pending removal during Restore kept new Family receipt unfinished and unbound, preserved five prior bindings and eight uses, denied both logins on retry');
 }
