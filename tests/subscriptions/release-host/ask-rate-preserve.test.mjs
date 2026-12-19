@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
 import {legacy,change,snapshot} from './ask-rate-legacy.mjs';
 
 test('five counters and a legacy sentinel survive transition and rollback, writes stay owner-bound',async t=>{
@@ -10,6 +11,9 @@ test('five counters and a legacy sentinel survive transition and rollback, write
  create table public.profiles(id uuid primary key);
  insert into public.profiles select gen_random_uuid() from generate_series(1,5);`+legacy);
  const rows=async()=>JSON.stringify((await db.query(snapshot)).rows);
+ const inspect=readFileSync(new URL('ask-rate-preserve-readiness.sql',import.meta.url),'utf8');
+ const summary=async()=> (await db.exec(inspect)).flatMap(x=>x.rows);
+ assert.deepEqual(await summary(),[{total:6,linked:5,preserve_unlinked:1,review_required:0,compatible_data_only:true}]);
  const initial=await rows();
  assert.equal(JSON.parse(initial).length,6);
  for(const edit of [
@@ -21,6 +25,9 @@ test('five counters and a legacy sentinel survive transition and rollback, write
   "update public.rate_limit_buckets set tokens=21"
  ]){
   await db.exec('begin;'+edit);
+  const report=await db.query(inspect.slice(inspect.indexOf('with rows'),inspect.indexOf('rollback;')));
+  assert.equal(report.rows[0].compatible_data_only,false);
+  assert.ok(report.rows[0].review_required>0);
   await assert.rejects(db.exec(change),/review rate records/);
   await db.exec('rollback');
   assert.equal(await rows(),initial);
