@@ -43,7 +43,9 @@ On December 18 all 29 queued Sandbox events matched a receipt and none had been 
 
 ## Physical check
 
-The Build 363 waiting period ended December 19, 2026 at 04:53 Central. The [recorded Sandbox change](grace-rehearsal-363.json) establishes the start of the waiting period. It does not establish the duration or renewal eligibility. The refunded December 18 receipt cannot be reused.
+The [original Sandbox opt-in](grace-rehearsal-363.json) was followed by a separate eligibility change. On December 19, the owner’s saved overview showed **Only Paid-to-Paid Renewals** and **Only Sandbox Environment**. The editor showed 3 days but the saved overview left the duration blank. Use the tester rate for Sandbox timing and the signed deadline for actual access. The refunded December 18 receipt cannot be reused.
+
+For the next Build 363 check use **December 20, 2026 at 07:46 Central (13:46 UTC)**. This allows 24 hours from observing the saved eligibility setting on December 19, rounded up to the next minute. The exact save time is unknown. A later change requires a new check. Keep renewals on and checkout paused. The time alone never proves grace or authorizes checkout.
 
 To compare the regular paid status with the preflight at one database timestamp, run the first command below. Execute its SQL only on Staging V2. Pipe the single returned JSON object to the second command. The query checks the designated fixture and one active login, supplies no recovery proof and returns no user, transaction or session identifiers.
 

@@ -353,7 +353,7 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     return result.rows[0].next_check;
   };
   test('Build 363 waits for the full window despite an otherwise current paired receipt',async()=>{
-    assert.equal(earliest,'2026-12-19T10:53:00.000Z');
+    assert.equal(earliest,'2026-12-20T13:46:00.000Z');
     await db.exec("update billing_candidate.customer_sandbox_receipts set expires_at=statement_timestamp()+interval '10 minutes'");
     await event('SUBSCRIBED','12');
     assert.equal(await snapshot(600000),'wait_for_window');

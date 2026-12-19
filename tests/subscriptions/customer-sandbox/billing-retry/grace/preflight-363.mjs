@@ -5,8 +5,14 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const {next}=JSON.parse(read('grace-rehearsal-363.json'));
-const cutoff=Date.parse(next.suggestedAfterUTC);
-assert.equal(cutoff-Date.parse(next.verifiedSandboxOptInUTC),86400000);
+const day=86400000;
+const original=Date.parse(next.suggestedAfterUTC);
+assert.equal(original-Date.parse(next.verifiedSandboxOptInUTC),day);
+// Owner's saved settings overview showed Only Paid-to-Paid Renewals and
+// Sandbox only. Receipt of the screenshot bounds the save from above.
+// This is a conservative scheduling check, never evidence of live grace.
+const paidRenewalsObserved=Date.parse('2026-12-19T13:45:44Z');
+const cutoff=Math.max(original,paidRenewalsObserved+day);
 export const earliest=new Date(Math.ceil(cutoff/60000)*60000).toISOString();
 function projection(name){
  const parts=read(name+'.sql').replace(/--[^\n]*/g,'').trim().split(';').map(p=>p.trim());

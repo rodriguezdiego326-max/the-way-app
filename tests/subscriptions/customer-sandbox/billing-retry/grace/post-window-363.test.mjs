@@ -68,3 +68,12 @@ test('comparison CLI returns only the decision and rejects malformed input',()=>
  assert.equal(invalid.status,1);
  assert.doesNotMatch(invalid.stderr+invalid.stdout,/private/);
 });
+
+test('the saved renewal change supersedes the original opt-in in every projection',()=>{
+ assert.equal(earliest,'2026-12-20T13:46:00.000Z');
+ assert.ok(report.includes(earliest));
+ assert.equal(compare(change(old,{checked_at:'2026-12-20T13:45:59.999999Z'})),'wait');
+ assert.equal(compare(change(old,{checked_at:earliest})),'old_period_excluded_compare_free_on_phone');
+ assert.equal(compare(change(old,{earliest:'2026-12-19T10:53:00Z'})),'review_time');
+ assert.equal(compare(change(fresh,{purchased_at:at(-1)})),'review_current_period');
+});
