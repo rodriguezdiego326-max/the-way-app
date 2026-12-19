@@ -68,6 +68,39 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  const sessionGuard=customer?readFileSync(new URL('./customer-closure/session.sql',import.meta.url),'utf8'):'';
  const ddl=assemble()+'\n'+sessionGuard;
  const prefix="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='3s';";
+ // Test only the relation block on this local database. The outer
+ // hosted project check must always reject a disposable cluster.
+ if(customer){
+  const storage=readFileSync(new URL('staging-closure-storage.sql',import.meta.url),'utf8');
+  const split=storage.indexOf(' -- New relations only');
+  const gate=storage.indexOf(' -- Staging V2 identity');
+  assert.ok(split>gate && gate>0);
+  const relations=storage.slice(split);
+  assert.equal((relations.match(/create table public\./gi)||[]).length,16);
+  assert.doesNotMatch(relations,/\b(?:grant|drop|truncate\s+|insert into|create function|create policy|delete from)\b/i);
+  const trial=storage.slice(0,gate)+relations;
+  const setup=[];
+  prepareLogs(s=>setup.push(s));
+  const provision=prefix+setup.join('\n')+'\n'+trial;
+  const check=sql(provision+`
+   select count(*) from pg_class c where relnamespace='public'::regnamespace and relrowsecurity
+    and obj_description(c.oid,'pg_class')='SOLAPATH Staging V2 closure storage v1';
+   select count(*) from public.account_deletion_audit;
+   rollback;`);
+  assert.equal(check,'16\n0');
+  assert.deepEqual(inventory(),initial);
+  assert.deepEqual(fields(linkQuery),before);
+  const challenge=sql(prefix+`do $reject$ begin
+    begin
+     ${storage}
+     raise exception 'unrecognized host allowed';
+    exception when others then
+     if sqlerrm<>'unexpected staging fingerprint' then raise; end if;
+    end;
+   end $reject$; select 'blocked'; rollback;`);
+  assert.equal(challenge,'blocked');
+  console.log('PASS all 16 restricted staging tables created and rolled back, wrong host refused');
+ }
  sql(prefix+ddl+'\nrollback;');
  assert.deepEqual(inventory(),initial);
  assert.deepEqual(fields(linkQuery),before);
