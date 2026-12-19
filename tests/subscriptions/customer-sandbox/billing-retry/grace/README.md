@@ -78,3 +78,9 @@ the test inconclusive. A notice alone cannot establish recovery. Record the
 automatic iPhone display and time independently before using any manual controls.
 A late recovery cannot satisfy the within-grace test. Discard the temporary row
 after recording the sanitized result.
+
+If the tracker returns `review_expiry_timing`, the signed end event conflicts
+with the deadline or the observation time. Keep the result open even if the
+phone already shows Free. Compare the signed event time, deadline and first
+automatic transition. A signed deadline can elapse without an expiry push.
+Record that case separately from notification delivery.

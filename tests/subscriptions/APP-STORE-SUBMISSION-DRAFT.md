@@ -26,6 +26,22 @@ The second adult allocation must be verified end to end before advertising it. D
 - Capture four review screenshots from a functioning customer candidate. Select Monthly for the two monthly IDs and Yearly for the two annual IDs. Show the matching plan, price, renewal interval, and only an eligible offer. Exclude diagnostics, real account details, and paused checkout screens. Compare both languages against the Apple sheet before release.
 - [Privacy](https://solapath.app/privacy), [Terms](https://solapath.app/terms), [Support](https://solapath.app/support) and [data deletion](https://solapath.app/delete-data) opened in a desktop browser. The visible pages lacked subscription-specific guidance. Review transaction data use and retention, renewal and cancellation, restore steps and the distinction between deleting an account and canceling Apple billing before launch. Verify in-app links on the signed build. No website edits or submission.
 
+## Product review on the signed candidate
+
+The [December 15 App Store Connect readback](evidence/APPLE-LAUNCH-READBACK-2026-12-15.json) identifies the following four products. These links lead to the regular app. Confirm that the current group and storefront still match before using them. On December 18, [automated Membership checks](../../scripts/test-membership-ui.mjs) exercised both languages for every row with a simulated catalog, a cancelled sheet and intercepted browser links. No live price or screenshot was collected.
+
+| App Store Connect | Select in English | Select in Spanish | Signed sheet and screenshot |
+| --- | --- | --- | --- |
+| [6840272143](https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840272143) | Monthly → Personal Plus | Mensual → Personal Plus | Pending |
+| [6840272973](https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840272973) | Yearly → Personal Plus | Anual → Personal Plus | Pending |
+| [6840273137](https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840273137) | Monthly → Family | Mensual → Familia | Pending |
+| [6840273488](https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840273488) | Yearly → Family | Anual → Familia | Pending |
+
+1. Record the signed build, storefront, locale, product and observed time. Confirm that the displayed allowance and benefits are approved for that tier. Verify the price, currency, interval, renewal wording, trial eligibility and duration against the Apple sheet. A quote change must prompt a fresh review. Never use the fixture prices in the listing.
+2. Cancel without buying and verify that Restore remains available. Confirm that the management, refund, license and privacy links open from the actual device. Verify that returning to Membership does not start checkout.
+3. Save one appropriate review image per product from the enabled build with synthetic data only. Keep screenshots out of the repository. Match the image to the product ID above before attaching it in the authorized submission workflow. Check the Spanish product localization separately.
+4. Record each discrepancy against its exact build and storefront. A disabled preview, a simulated purchase or the Build 363 Family Monthly grace test does not complete this table.
+
 ## Proposed support copy for the enabled app
 
 Hold for review until the signed customer build and the public support path are verified. The labels below correspond to the regular Membership screen. Keep test accounts, staging instructions and individual receipts out of public examples.

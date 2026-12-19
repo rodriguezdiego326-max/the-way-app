@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { JSDOM } from 'jsdom';
@@ -12,6 +13,7 @@ const {createRoot}=await import('react-dom/client');
 const require=createRequire(import.meta.url);
 const fixture=globalThis.__membership={language:'en',error:false,access:{owner:false,subscription:true,translation:false},links:[],billing:{enabled:false},purchases:[],restores:0};
 const fixtures={
+ '@/lib/privacyConfig':(await transform(readFileSync('src/lib/privacyConfig.ts','utf8'),{loader:'ts'})).code,
  '@/lib/i18n':`export const useLanguage=()=>({language:globalThis.__membership.language});`,
  '@/lib/supabase':`export const supabase={rpc:()=>({abortSignal:()=>Promise.resolve(globalThis.__membership.error?{error:true}:{data:globalThis.__membership.access})})};`,
  '@/lib/appleSubscriptions':`export async function recheckMembershipQuote(p){
@@ -54,7 +56,7 @@ const fixtures={
    else throw Error('unexpected recovery action');
    return f.recoveryResult??{verified:1,unresolved:0};
  }`,
- '@/lib/privacyConfig':`export const openPrivacyPolicy=()=>{};`,
+
  '@capacitor/core':`export const Capacitor={getPlatform:()=> 'ios'};export const registerPlugin=()=>({});`,
  '@capacitor/browser':`export const Browser={open:async({url})=>globalThis.__membership.links.push(url)};`,
 };
@@ -330,6 +332,33 @@ for(const es of [false,true]){
   assert.ok(!host.textContent.includes(unit));assert.ok(!host.textContent.includes('00:00 UTC'));
   await locked();
  }));
+ for(const item of require('../tests/subscriptions/evidence/APPLE-LAUNCH-READBACK-2026-12-15.json').products){
+  test(language+' reviewer path matches the recorded Apple identifier, interval, disclosures and links / '+item.productId,()=>screen(async()=>{
+   const annual=item.duration==='1 year',family=item.productId.includes('.family.');
+   assert.equal(item.duration,annual?'1 year':'1 month');
+   assert.equal(item.productId,'com.rfgforge.solapath.'+(family?'family.':'plus.')+(annual?'annual':'monthly'));
+   assert.equal(item.url,'https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/'+item.appleId);
+   const interval=annual?(es?'Anual':'Yearly'):(es?'Mensual':'Monthly');
+   fixture.outcome='cancelled';fixture.links=[];
+   await click(button(interval));
+   assert.equal(button(interval).getAttribute('aria-pressed'),'true');
+   const buy=buyButtons()[family?1:0],card=buy.closest('section');
+   assert.equal(card.querySelector('h3').textContent,family?(es?'Familia':'Family'):'Personal Plus');
+   assert.ok(card.textContent.includes(annual?(es?'$49.99 al año':'$49.99 per year'):(es?'$5.99 al mes':'$5.99 per month')));
+   assert.ok(card.textContent.includes(family?'29 ':'17 '));
+   assert.match(host.textContent,es?/renovación automática/:/auto-renewable/);
+   assert.match(host.textContent,es?/no cancela una suscripción de Apple/:/does not cancel an Apple subscription/);
+   assert.ok(!button(restore).disabled);
+   await click(buy);
+   assert.deepEqual(fixture.purchases,[item.productId]);
+   assert.equal(fixture.savedReview,undefined);
+   assert.match(host.textContent,es?/Compra cancelada/:/Purchase cancelled/);
+   for(const label of es?['Administrar suscripciones de Apple','Solicitar un reembolso a Apple','Términos estándar de Apple','Política de privacidad']:
+    ['Manage Apple subscriptions','Request an Apple refund','Apple standard terms','Privacy policy'])await click(button(label));
+   assert.deepEqual(fixture.links,['https://apps.apple.com/account/subscriptions','https://support.apple.com/118223',
+    'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/','https://solapath.app/privacy']);
+  }));
+ }
  test(language+' stale and missing Apple offers block the sheet and require a new explicit tap',()=>screen(async()=>{
   for(const [kind,message] of [['quote_changed',es?'Apple actualizó':'Apple updated'],
    ['quote_unavailable',es?'No pudimos confirmar el precio':'Could not confirm the Apple price']]){
