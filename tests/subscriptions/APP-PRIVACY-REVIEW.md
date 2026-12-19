@@ -23,6 +23,12 @@ The [deletion test](release-host/deletion-local-auth.mjs) distinguished four out
 
 The [Staging catalog comparison](release-host/deletion-catalog.mjs) identified missing deletion dependencies. These results cannot support a claim of hosted deletion, backup erasure or anonymous diagnostics. The [retention register](staging-export/retention-proposals-v5.json) remains provisional.
 
+## December 19 withdrawal and retry evidence
+
+The [hosted exercise](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50455665631) invoked the candidate Memory reader inside a temporary Staging function. Two empty profiles with three logins were used. With permission and Memory on, all seven personal source reads succeeded using the account filter in English and Spanish. Withdrawing consent alone and switching Memory off alone each prevented all seven reads. No content was supplied to an external AI service. The test checks the retrieval decision with empty accounts. It does not establish retention by a provider.
+
+The [database rehearsal](release-host/staging-household-trial.sql) ran the 45 available tables from the deletion procedure in a transaction that was rolled back. Failure before completion restored the disposable holder's data. A retry and a repeated cleanup preserved the second profile, household ownership, chat, Memory, usage records and Personal Plus plan. Fourteen direct dependencies including the audit table, two related tables, the deployed deletion procedure and its customer endpoint remain outside this Staging result. The hosted test excluded removal of the Auth account by the customer endpoint and device erasure.
+
 ## December 19 signed-in Staging checks
 
 Two disposable profiles and three logins passed [hosted checks](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50452457751). Consent and Memory settings followed the account across logins. The other profile stayed separate. Both users could export their own version 1 data and neither could request the other's download. A signed-out client lost access while the second login kept it. Administrative removal ended that remaining download access and left the other user's export working. No question went to an AI service.

@@ -32,6 +32,27 @@ The [cross-check](release-host/store-review-checks.test.mjs) matches the histori
 
 The December 15 evidence listed Apple Business, Apple School Manager and multiseat purchasing for all four products. SOLAPATH currently tests a purchaser inviting one eligible adult. Verify the purchase channels separately using [Apple’s subscription settings](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/auto-renewable-subscription-information/). For a household-only launch, the working recommendation is App Store sales only, subject to owner approval. No product setting was changed.
 
+## December 19 U.S. price and benefits review
+
+The [approved U.S. catalog](../../docs/subscription-launch.md) fixes the intended base prices. The [historical Apple readback](evidence/APPLE-LAUNCH-READBACK-2026-12-15.json) contains one matching price. Run `node tests/subscriptions/release-host/us-launch-catalog.mjs` from the repository root to compare the records. This offline check is separate from StoreKit. Keep the approved figures out of the app's checkout code.
+
+| Product | Approved U.S. amount | December 15 Apple evidence | Final check |
+| --- | ---: | --- | --- |
+| Personal Plus monthly | $5.99 | $5.99, first week offered | Refresh price and individual eligibility |
+| Personal Plus annual | $49.99 | Price missing | Confirm total annual charge |
+| Family monthly | $9.99 | Price missing | Confirm monthly charge |
+| Family annual | $89.99 | Price missing | Confirm total annual charge |
+
+The seven-day duration in the launch specification is a proposed default. Verify the offer configuration, eligibility, renewal amount and first charge date on the signed sheet for each eligible product. Never infer a trial from a price. Recheck storefront changes, Spanish product metadata, the subscription group, agreements, payment details and distribution channels before submission.
+
+The candidate describes Deep Study without presenting existing REACH tools as exclusive to a paid plan. Shared access needs a separate invitation after household membership and eligibility review. An adult with verified current sharing sees that a second purchase is unnecessary for these benefits. No entitlement, limit or price was changed by the copy update. Keep the reviewed description aligned with signed behavior.
+
+### Scripture and study materials
+
+The [reader comparison](SCRIPTURE-PROVENANCE.md) covers the historical WEB and Reina-Valera 1909 texts only. Preserve the edition labels, spelling and punctuation in Scripture quotes. See the publisher’s [WEB name and text notice](https://ebible.org/eng-web/copyright.htm) and [Reina-Valera 1909 notice](https://ebible.org/spaRV1909/copyright.htm). Keep generated commentary separate from quotations. No additional edition was added to either listing.
+
+[Crossway’s current permissions](https://www.crossway.org/permissions/) restrict ESV AI use and distinguish noncommercial API access. Keep ESV outside this AI flow. [Lockman’s AI terms](https://www.lockman.org/permission-to-quote-copyright-trademark-information/) describe limited attributed answers to individual questions. Offline distribution, independent datasets and model development need separate assessment. No new NASB or NBLA integration is cleared here. Confirm access to an authorized source and the permitted uses before any change. Keep the existing commercial allowlist unchanged.
+
 ## Product review on the signed candidate
 
 The [December 15 App Store Connect readback](evidence/APPLE-LAUNCH-READBACK-2026-12-15.json) identifies the following four products. These links lead to the regular app. Confirm that the current group and storefront still match before using them. On December 18, [automated Membership checks](../../scripts/test-membership-ui.mjs) exercised both languages for every row with a simulated catalog, a cancelled sheet and intercepted browser links. No live price or screenshot was collected.
@@ -92,7 +113,7 @@ Spanish: Las membresías opcionales reúnen herramientas de discipulado personal
 2. Select Monthly or Yearly. Compare Personal Plus and Family. The price and renewal interval come from Apple. The daily allowance applies to Ask and AI responses to reflections together.
 3. Complete a Sandbox purchase and return to Membership. Verify the paid plan. In Ask, try Deep study, then reopen Membership to see the remaining allowance. Declining the AI permission should still allow Bible reading and personal prayer.
 4. On the same SOLAPATH and Apple accounts, use Check receipts and Restore purchases to recover the existing purchase. Do not buy it again. Manage Apple subscriptions opens Apple’s subscription controls.
-5. For the Family review, use the separate prequalified adult account supplied privately. The purchaser invites the adult and the adult accepts. Verify shared access, then revoke it. Check the shared access line separately from the adult’s personal subscription. An adult without a separate purchase may see Free as their personal plan during sharing. Use only synthetic household data.
+5. For the Family review, use the separate prequalified adult account supplied privately. If the accounts are not yet in the same household, join it first. Confirm both adults are eligible. The purchaser sends the separate plan invitation and the other adult accepts it. Verify shared access, then revoke it. Check the shared access line separately from the adult’s personal subscription. An adult without a separate purchase may see Free as their personal plan during sharing. Use only synthetic household data.
 6. Find account controls under You → Privacy & Data. Use the separate disposable review account for deletion. Deletion does not cancel Apple renewal.
 
 ### Instrucciones en español para la revisión
@@ -101,7 +122,7 @@ Spanish: Las membresías opcionales reúnen herramientas de discipulado personal
 2. Elige **Mensual** o **Anual** y compara **Personal Plus** con **Familia**. Comprueba el precio y el período que muestra Apple. Las consultas y las respuestas de IA a las reflexiones comparten un límite diario.
 3. Completa una compra de prueba en el entorno Sandbox de Apple. Vuelve a **Membresía** y confirma el plan. Haz una consulta de estudio avanzado y revisa cuántas consultas quedan. Si rechazas el permiso para usar la IA, aún podrás leer la Biblia y orar.
 4. Con las mismas cuentas de SOLAPATH y Apple, toca **Verificar recibos** y, si hace falta, **Restaurar compras**. No vuelvas a comprar el plan. **Administrar suscripciones de Apple** abre los controles de Apple.
-5. Para probar Familia, usa las dos cuentas de revisión autorizadas. La persona que compró el plan invita al otro adulto, quien debe aceptar la invitación. Comprueba el acceso compartido y luego retíralo. El plan personal del adulto puede seguir siendo gratuito mientras disfruta del acceso compartido. Usa solo datos ficticios.
+5. Para probar Familia, usa las dos cuentas de revisión autorizadas. Si las cuentas aún no pertenecen al mismo hogar, únelas primero. Confirma la elegibilidad de ambos adultos. La persona que compró el plan envía otra invitación para compartirlo y el otro adulto la acepta. Comprueba el acceso compartido y luego retíralo. El plan personal del adulto puede seguir siendo gratuito mientras disfruta del acceso compartido. Usa solo datos ficticios.
 6. En **Tú → Privacidad y datos**, usa la cuenta desechable de revisión para probar la eliminación. Eliminar la cuenta no cancela la renovación de Apple.
 
 **Before pasting the notes** verify all paths on the submitted build, supply the separate accounts through App Store Connect, and remove any unavailable step. Never commit sign-in details or transaction proofs.
