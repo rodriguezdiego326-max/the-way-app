@@ -23,6 +23,7 @@ export async function fetchIntelligenceResponse(
   sessionId?: string,
   responseLanguage?: string,
   lastAssistantContext?: IntelligenceRequest['last_assistant_context'],
+  currentChatId?: string,
 ): Promise<StructuredTheologicalResponse> {
   const es = responseLanguage === 'Spanish' || responseLanguage === 'es';
   const changed = es
@@ -39,7 +40,7 @@ export async function fetchIntelligenceResponse(
   const memoryOn = profile ? await isMemoryEnabled(profile.id) : false;
 
   const relevantMemories = memoryOn && profile ? await retrieveRelevantMemories(question, profile.id) : [];
-  const memoryEvidence = memoryOn && profile ? await retrieveMemoryEvidence(question, profile.id) : [];
+  const memoryEvidence = memoryOn && profile ? await retrieveMemoryEvidence(question, profile.id, currentChatId) : [];
 
   const request: IntelligenceRequest = {
     question,
@@ -269,6 +270,7 @@ export async function saveMemoryProposal(
 async function retrieveMemoryEvidence(
   question: string,
   ownerId: string,
+  currentChatId?: string,
 ): Promise<MemoryEvidence[]> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -286,7 +288,7 @@ async function retrieveMemoryEvidence(
         'Authorization': `Bearer ${sessionData.session.access_token}`,
         'apikey': supabaseAnonKey,
       },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, conversation_id: currentChatId }),
     });
 
     if (!res.ok) return [];
@@ -296,7 +298,7 @@ async function retrieveMemoryEvidence(
       !e || typeof e.source_id !== 'string' || !e.source_id || typeof e.source_type !== 'string' ||
       typeof e.factual_summary !== 'string' || typeof e.created_at !== 'string' ||
       !Number.isFinite(Date.parse(e.created_at)))) return [];
-    return data.evidence;
+    return data.evidence.filter(e => e.source_type !== 'ask_conversation' || e.source_id !== currentChatId);
   } catch {
     return [];
   }

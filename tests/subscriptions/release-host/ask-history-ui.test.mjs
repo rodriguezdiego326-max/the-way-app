@@ -73,6 +73,7 @@ for(const [lang,send,failed,copy] of [['WEB','Send','Check History','Copy it'],[
   const f=await setup(t,lang);f.fail='assistant';
   await type('question');await act(async()=>{enter();enter()});
   assert.equal(f.calls.length,1);assert.equal(f.opens,1);
+  assert.equal(f.calls[0][7],'A1');
   assert.deepEqual(f.openArgs,{text:'question',intent:'passage',language:lang==='WEB'?'en':'es'});
   assert.ok(document.body.textContent.includes(answer.answer_summary));
   assert.ok($('[role=alert]').textContent.includes(copy));
@@ -130,5 +131,6 @@ test('a follow-up uses the existing chat and a denied save does not reserve anot
  await act(async()=>enter());
  assert.equal(f.calls.length,2);assert.equal(f.opens,1);
  assert.equal(f.calls[1][3].length,2);
+ assert.deepEqual(f.calls.map(args=>args[7]),['A1','A1']);
  assert.deepEqual(f.turns.at(-1),['A','A1','assistant']);
 });

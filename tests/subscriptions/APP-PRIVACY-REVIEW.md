@@ -4,6 +4,10 @@ December 18, 2026 · Proposed answers for the subscription candidate · Internal
 
 **Hold submission.** The public [privacy policy](https://solapath.app/privacy) and [deletion instructions](https://solapath.app/delete-data) describe a minimal deletion audit. In the local deletion run, removing the Auth account left the original account identifier attached to the purchase. A new account using the same email and the adult who inherited the household both failed to claim it. The retained purchase needs a stated purpose, duration, access restrictions and a tested support route. The owner still needs to decide those terms. No production purchase or personal data was used.
 
+## Chat history and Memory
+
+The candidate saves a question before asking for an answer. With permission and Memory on, the app supplies the open chat ID to the [retrieval service](../../supabase/functions/memory-retrieval/index.ts) so the title does not count as prior evidence. Other active titles can match. New searches skip archived titles. The open thread’s recent messages and separately saved memories have their own controls. Archiving does not recall an earlier request, clear an existing download or delete messages. Verify the deployed service and signed app together, including after a Family member leaves. Use synthetic topics only.
+
 ## Proposed App Store Connect entries
 
 Use [Apple’s privacy definitions](https://developer.apple.com/app-store/app-privacy-details/) and [App Review Guidelines 5.1.1 and 5.1.2](https://developer.apple.com/app-store/review/guidelines/#privacy). Include partner processing. Check whether off-device data remains accessible beyond the individual request. Reconcile this table against the signed app, SDK privacy reports, deployed endpoint settings and provider retention. Treat missing evidence as unresolved.

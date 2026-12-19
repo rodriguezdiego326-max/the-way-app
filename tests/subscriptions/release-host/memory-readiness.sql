@@ -10,7 +10,7 @@ with expected(relation,cols) as (values
  ('bible_highlights','user_id id book chapter verse_start verse_end selected_text created_at'),
  ('walks','user_id id passage_reference reading_objective status created_at'),
  ('prayers','user_id id title description related_scripture status created_at'),
- ('ask_conversations','user_id id title intent created_at')
+ ('ask_conversations','user_id id title intent created_at archived_at')
 ), access as (
  select relation,c.oid,c.relrowsecurity,c.relkind,
  array(select field from unnest(string_to_array(cols,' ')) field

@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { question } = (await req.json()) as MemoryRequest;
+    const { question, conversation_id } = (await req.json()) as MemoryRequest;
     if (typeof question !== "string" || !question.trim()) {
       return new Response(JSON.stringify({ evidence: [] }), {
         status: 200,
@@ -158,7 +158,7 @@ Deno.serve(async (req: Request) => {
       queryHighlights(read, q, keywords, recallInfo),
       queryWalks(read, q, keywords, recallInfo),
       queryPrayers(read, q, keywords, recallInfo),
-      queryAskConversations(read, q, keywords, recallInfo),
+      queryAskConversations(read, q, keywords, recallInfo, conversation_id),
     ];
 
     const results = await Promise.allSettled(queries);
@@ -532,11 +532,20 @@ async function queryAskConversations(
   q: string,
   keywords: string[],
   recall: RecallIntent,
+  currentChat?: string,
 ): Promise<MemoryEvidence[]> {
   if (recall.recallType && recall.recallType !== "conversation" && recall.recallType !== "cross_memory" && recall.recallType !== "general") return [];
-  const rows = await read("ask_conversations?select=user_id,id,title,intent,created_at&order=created_at.desc&limit=15");
+  // A question is saved before generation. Its title is not prior evidence.
+  // Apply both filters before limiting the results, then check returned rows.
+  if (currentChat !== undefined && (typeof currentChat !== "string" ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(currentChat))) return [];
+  const current = currentChat?.toLowerCase();
+  const exclude = current ? "&id=neq." + current : "";
+  const rows = await read("ask_conversations?select=user_id,id,title,intent,created_at,archived_at&archived_at=is.null" +
+    exclude + "&order=created_at.desc,id.desc&limit=15");
   const results: MemoryEvidence[] = [];
   for (const c of rows) {
+    if (c.archived_at !== null || c.id.toLowerCase() === current) continue;
     const convText = `${c.title || ""} ${c.intent || ""}`.toLowerCase();
     const matches = recall.isRecall
       ? matchesSemantic(convText, q, keywords)

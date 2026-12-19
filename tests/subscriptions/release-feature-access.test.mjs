@@ -277,3 +277,41 @@ for(const [language,question,specific] of [
   assert.deepEqual(body.relevant_memories.map(m=>m.content),specific?['Patience paciencia']:[]);
  });
 }
+
+for(const [language,question] of [['English','What did we discuss about patience?'],['Spanish','¿De qué hablamos sobre paciencia?']]){
+ test('only an earlier active chat reaches Ask / '+language,async()=>{
+  const current='bc6da1b8-a6de-4880-a021-d96d5986dfc1';
+  const profile={id:uid,memory_enabled:true,ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'};
+  const prior={user_id:uid,id:'prior',title:'Patience paciencia',archived_at:null,created_at:'2026-11-01T00:00:00Z'};
+  let handler,path,lookup,sent;
+  runInNewContext(retrievalSource,{URL,Request,Response,AbortSignal,
+   Deno:{serve:fn=>{handler=fn},env:{get:key=>key==='SUPABASE_URL'?'http://kong:8000':'fixture'}},
+   fetch:async url=>{
+    const table=new URL(url).pathname.split('/').pop();
+    if(table==='user')return Response.json({id:uid});
+    if(table==='profiles')return Response.json([profile]);
+    if(table!=='ask_conversations')return Response.json([]);
+    path=new URL(url);
+    return Response.json([prior,{...prior,id:current,title:'Patience paciencia open-private'},
+     {...prior,id:'hidden',title:'Patience paciencia archive-private',archived_at:prior.created_at}]);
+   }});
+  const app=actorClient({
+   auth:{getSession:async()=>({data:{session:{access_token:'test',user:{id:uid}}}})},
+   from(){return {select(){return this},eq(){return this},order(){return this},maybeSingle:async()=>({data:profile}),limit:async()=>({data:[]})}}
+  },async(url,init)=>{
+   if(url.endsWith('memory-retrieval')){
+    lookup=JSON.parse(init.body);
+    return handler(new Request(url,init));
+   }
+   sent=JSON.parse(init.body);
+   return Response.json({validation_passed:true,answer_summary:'Synthetic answer'});
+  });
+  await app.fetchIntelligenceResponse(question,{id:uid},'simple',[],undefined,language,undefined,current);
+  assert.deepEqual(lookup,{question,conversation_id:current});
+  assert.equal(path.searchParams.get('id'),'neq.'+current);
+  assert.equal(path.searchParams.get('archived_at'),'is.null');
+  assert.deepEqual(sent.memory_evidence.map(e=>e.source_id),['prior']);
+  assert.ok(!JSON.stringify(sent).includes(current));
+  assert.doesNotMatch(JSON.stringify(sent),/archive-private|open-private/);
+ });
+}

@@ -582,7 +582,7 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
 
       const aiResponse = await fetchIntelligenceResponse(
         text, profile, theologicalDepth, conversationHistory, undefined,
-        askLang === 'es' ? 'Spanish' : 'English', lastAssistantCtx,
+        askLang === 'es' ? 'Spanish' : 'English', lastAssistantCtx, id,
       );
 
       // A late answer may be saved only to its original account and chat.

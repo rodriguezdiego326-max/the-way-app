@@ -4,7 +4,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {openSql,writePermissions} from './history-local-schema.mjs';
-export async function exerciseHistory({sql,actorIds,sessions,exporter,fixture,loss}){
+export async function exerciseHistory({sql,actorIds,sessions,exporter,fixture,loss,extended}){
  const {A,B}=actorIds;
  const first=exporter(sessions.A),second=exporter(sessions.B);
  const existing=fixture.perActor.A.ask_conversations[0].id;
@@ -85,6 +85,49 @@ export async function exerciseHistory({sql,actorIds,sessions,exporter,fixture,lo
  await assert.rejects(second.changeConversation(B,archive,'archive'),/change_unconfirmed/);
  await assert.rejects(second.saveTurn(B,archive,question),/message_unconfirmed/);
  assert.equal(sql("select count(*) from public.ask_messages where conversation_id='"+archive+"'"),'105');
+ // C was removed from A's Family while exporting. A new personal chat must
+ // stay private before and after archive, regardless of the former seat.
+ const C=actorIds.C,former=exporter(sessions.C);
+ assert.equal(sql("select count(*) from billing_candidate.family_seats where state='revoked'"),'1');
+ const topic='Lighthouse faro privado';
+ const hidden=await former.startAskChat(C,topic,'life','en');
+ const removed=await former.startAskChat(C,'Lighthouse faro temporal','life','es');
+ const current=await former.startAskChat(C,'Lighthouse faro actual','life','es');
+ const recall=async(label,question)=>{
+  const {data,error}=await sessions[label].functions.invoke('memory-retrieval',{
+   body:{question,conversation_id:current}
+  });
+  assert.equal(error,null);
+  assert.ok(Array.isArray(data.evidence));
+  return data.evidence.filter(e=>e.source_type==='ask_conversation').map(e=>e.source_id);
+ };
+ const questions=['What did we discuss about lighthouse?','¿De qué hablamos sobre faro?'];
+ sql(`update public.profiles set memory_enabled=true,ai_processing_consent=true,
+  ai_processing_consent_at=now(),ai_processing_consent_version='2026-11-05-v1' where id in ('${C}','${A}')`);
+ for(const question of questions){
+  assert.deepEqual(new Set(await recall('C',question)),new Set([hidden,removed]));
+  assert.deepEqual(await recall('A',question),[]);
+ }
+ await former.changeConversation(C,hidden,'archive');
+ await former.changeConversation(C,removed,'delete');
+ for(const question of questions){
+  assert.deepEqual(await recall('C',question),[]);
+  assert.deepEqual(await recall('A',question),[]);
+ }
+ assert.equal((await former.readConversation(C,current)).length,1);
+ for(const label of ['C','A']){
+  const app=exporter(sessions[label]);
+  for(const data of [await app.exportUserData(actorIds[label],AbortSignal.timeout(30000)),await extended(label)]){
+   assert.equal(data.ask_conversations.filter(c=>c.id===hidden&&c.archived_at).length,label==='C'?1:0);
+   assert.equal(data.ask_messages.filter(m=>m.conversation_id===hidden&&m.body===topic).length,label==='C'?1:0);
+   const contents=JSON.stringify(data);
+   assert.ok(!contents.includes(removed)&&!contents.includes('Lighthouse faro temporal'));
+   if(label==='A')assert.ok(!contents.includes(hidden)&&!contents.includes(current)&&!contents.includes('Lighthouse faro'));
+  }
+ }
+ sql(`update public.profiles set ai_processing_consent=false,ai_processing_consent_at=null,
+  ai_processing_consent_version=null where id in ('${C}','${A}')`);
+ console.log('PASS former Family adult retains archived chat in both private exports, excludes archived, deleted and open titles from English and Spanish recall');
  sql(`begin;
   revoke insert(id,user_id,title,intent,language),update(archived_at),delete on public.ask_conversations from authenticated;
   revoke insert(user_id,conversation_id,role,body,structured_payload,response_language) on public.ask_messages from authenticated;
