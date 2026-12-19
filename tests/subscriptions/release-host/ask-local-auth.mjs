@@ -376,7 +376,35 @@ assert.equal((await own()).seats[0].invitation_id,seat);
 assert.equal((await own()).seats[0].state,'accepted');
 await privateChat();
 console.log('PASS Family lapse removes paid access for both accounts and preserves prior content, then renewal restores only the accepted seat');
+// A seat and an independent Personal Plus purchase may overlap. Neither
+// switching the source of access nor losing the seat resets today's usage.
+const personalSku='com.rfgforge.solapath.plus.annual';
+const activatePersonal=tx=>assert.equal(rpc(`public.billing_bind_purchase('9510','${member.id}','${tx}',now(),now(),
+ '${personalSku}',now()+interval '1 day')`),'stored');
+const endPersonal=tx=>assert.equal(rpc(`billing_candidate.record_observation('9510','${member.id}','${tx}',now(),now(),
+ '${personalSku}',2,now(),false,'Production')`),'stored');
+activatePersonal('9610');
+await checkBalance(b,member,'personal_plus',7,4);
+assert.equal((await shared()).plan,'personal_plus');
+endPersonal('9610');
+await checkBalance(b,member,'free',7,4);
+assert.equal((await own()).seats[0].state,'accepted');
+await ask(b,200,'',true,'Spanish');
+await checkBalance(b,member,'free',7,3);
+activatePersonal('9611');
+await checkBalance(b,member,'personal_plus',7,3);
 assert.equal(await purchaser.manageCustomerFamilySeat({action:'family_revoke',invitationId:seat},owner.id),true);
+assert.equal((await shared()).seats.length,0);
+await checkBalance(b,member,'personal_plus',7,3);
+await createContent(b,false);
+await visibleContent(b,2);
+await privateChat();
+await ask(b,200,'',true);
+await checkBalance(b,member,'personal_plus',7,2);
+await checkBalance(o,owner,'family',11,11);
+endPersonal('9611');
+await privateChat();
+console.log('PASS Personal Plus expiry keeps the accepted seat, removal keeps the separate purchase, neither resets usage');
 await checkBalance(b,member,'free',2,0);
 await ask(b,403,'estudio profundo',true,'Spanish');
 renewFamily('9603');
@@ -400,7 +428,7 @@ assert.equal(await invite(),false);
 await checkBalance(b,member,'free',2,0);
 await ask(b,403,'estudio profundo',true,'Spanish');
 console.log('PASS actual seat client and Edge, consent withdrawal, cooldown and immediate loss of shared Deep study');
-assert.equal(used(member.id),3);
+assert.equal(used(member.id),5);
 assert.equal(used(owner.id),0);
 await ask(o,200,'',true);
 assert.equal(used(owner.id),1);
@@ -438,7 +466,7 @@ ok(await device.c.auth.mfa.challengeAndVerify({factorId:factor.id,code:totp(fact
 await ask(b,200,'',true);
 sql(`update private.app_admins set active=false where profile_id='${member.id}'`);
 await ask(b,403,'Deep study',true);
-assert.equal(used(member.id),4);
+assert.equal(used(member.id),6);
 await createContent(b,false);
 await visibleContent(b,3);
 console.log('PASS new profiles and walks require payment, sharing or current owner MFA, with existing household records preserved');

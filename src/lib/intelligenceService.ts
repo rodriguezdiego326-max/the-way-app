@@ -105,6 +105,10 @@ export async function fetchIntelligenceResponse(
       errorMessage = es
         ? 'No pudimos verificar tu acceso. Inténtalo de nuevo más tarde.'
         : 'We couldn’t verify your access. Please try again later.';
+    } else if (status === 503 && code === 'ask_session_unavailable') {
+      errorMessage = es
+        ? 'No pudimos confirmar tu sesión. Revisa tu cuenta y las consultas disponibles antes de volver a enviar la pregunta.'
+        : 'We couldn’t confirm your session. Check your account and remaining requests before sending the question again.';
     } else if ((status === 403 && code === 'ask_settings_changed') ||
                (status === 503 && code === 'ask_settings_unavailable')) {
       errorMessage = es

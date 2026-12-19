@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { commercialSourceAllowed, eligibleCommercialSourceIds } from "./commercialSourceGate.ts";
 import { CANONICAL_BOOK_NAMES, recentTurns, validPriorReference, versePointer } from "./askContext.ts";
-import { authorizeAskRequest } from "./subscriptionGate.ts";
+import { authorizeAskRequest, requireActiveBillingSession } from "./subscriptionGate.ts";
 
 // ============================================================
 // THE WAY Intelligence — Phase 7 Production Edge Function
@@ -385,7 +385,7 @@ interface StructuredTheologicalResponse {
 }
 
 class AskPermissionStop extends Error {
-  constructor(readonly code: "ask_settings_changed" | "ask_settings_unavailable") {
+  constructor(readonly code: "ask_settings_changed" | "ask_settings_unavailable" | "ask_session_unavailable") {
     super(code);
   }
 }
@@ -2974,6 +2974,23 @@ Deno.serve(async (req: Request) => {
           profile.ai_processing_consent_version !== AI_PROCESSING_CONSENT_VERSION ||
           (memoryOn && profile.memory_enabled !== true)) {
         throw new AskPermissionStop("ask_settings_changed");
+      }
+      // Sign-out can occur after a successful reservation or during a retry
+      // delay. Recheck the same verified session without spending a second use.
+      // Keep the existing safety and non-billing paths independent of this RPC.
+      if (enabled && !safetySupport) {
+        try {
+          await requireActiveBillingSession(callerToken, verifiedUserId, async args => {
+            const result = await askAccessJson(`${supabaseUrl}/rest/v1/rpc/billing_check_active_session`, {
+              method: "POST",
+              headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" },
+              body: JSON.stringify(args),
+            });
+            return result?.data;
+          });
+        } catch {
+          throw new AskPermissionStop("ask_session_unavailable");
+        }
       }
     };
     const userContext = buildUserContext(filteredRequest);

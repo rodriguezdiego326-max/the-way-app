@@ -103,6 +103,7 @@ async function round({initial,count,drop=false,elapsed=0}){
    if(p==='/rest/v1/rate_limit_buckets'){
     try{return await bucket(url,options)}catch(error){if(error.message!=='lost_reply')unexpected.push(error.message);throw error}
    }
+   if(p==='/rest/v1/rpc/billing_check_active_session')return Response.json(true);
    if(p==='/rest/v1/rpc/billing_reserve_session_ask'){allowed++;return Response.json('allowed')}
    if(/^\/rest\/v1\/(retrieval_cache|library_sources|source_chunks|ai_usage_log|audit_trail)$/.test(p))return Response.json([]);
   }

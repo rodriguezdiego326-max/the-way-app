@@ -33,7 +33,7 @@ const source=(await bundleHandler()).outputFiles[0].text;
 let server;
 
 async function http(path,opts={}){
- assert.match(path,/^\/(?:profiles|rate_limit_buckets|ai_usage_log|audit_trail|rpc\/billing_reserve_session_ask)(?:\?|$)/);
+ assert.match(path,/^\/(?:profiles|rate_limit_buckets|ai_usage_log|audit_trail|rpc\/billing_(?:reserve_session_ask|check_active_session))(?:\?|$)/);
  const args=['--disable','--silent','--show-error','--max-time','4','--unix-socket',socket,
   '--globoff','--request',opts.method??'GET','--write-out','\n%{response_code}'];
  for(const [k,v] of Object.entries(opts.headers??{}))args.push('--header',k+': '+v);
@@ -153,6 +153,14 @@ for(const field of ['ai_processing_consent','memory_enabled']){
   assert.equal(used(),1);
  });
 }
+test('HTTP Ask stops when the reserving session expires and keeps the other login active',async()=>{
+ reset();
+ const afterReserve=()=>sql(`update auth.sessions set not_after=now()-interval '1 second' where id='${first}'`);
+ assert.deepEqual(await ask(first,{afterReserve}),[503,'ask_session_unavailable',1,0]);
+ assert.equal(used(),1);
+ assert.deepEqual(await ask(second),ok);
+ assert.equal(used(),2);
+});
 test('HTTP Ask lost post-commit reply consumes one attempt and never regenerates',async()=>{
  reset();
  assert.deepEqual(await ask(first,{drop:true}),[503,'unavailable',1,0]);
@@ -181,6 +189,7 @@ test('HTTP clients cannot inspect or write counters or reserve directly',async()
   const headers={Authorization:'Bearer '+await jwt(role),'Content-Type':'application/json'};
   for(const [path,body] of [['/rate_limit_buckets?select=tokens'],['/rate_limit_buckets',
    {identifier:user,endpoint:'intelligence',tokens:19,last_refill_at:new Date().toISOString()}],
+   ['/rpc/billing_check_active_session',{p_account:user,p_session:first}],
    ['/rpc/billing_reserve_session_ask',{p_account:user,p_session:first,p_advanced:false,p_aal2:false}]]){
    const r=await http(path,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})});
    assert.ok([401,403,404].includes(r.status),role+' '+path+' '+r.status);

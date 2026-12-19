@@ -46,6 +46,10 @@ export function checkDailyAllowance({query,source,env,user,session,psql,options}
     if(pathname==='/auth/v1/user')return Response.json({id:user});
     if(pathname==='/rest/v1/profiles')return Response.json([{ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'}]);
     if(pathname==='/rest/v1/rate_limit_buckets')return Response.json(opts.method?[{tokens:19}]:[]);
+    if(pathname==='/rest/v1/rpc/billing_check_active_session'){
+     assert.deepEqual(JSON.parse(opts.body),{p_account:user,p_session:sid});
+     return Response.json(true);
+    }
     if(pathname==='/rest/v1/rpc/billing_reserve_session_ask'){
      reservations++;
      let result;

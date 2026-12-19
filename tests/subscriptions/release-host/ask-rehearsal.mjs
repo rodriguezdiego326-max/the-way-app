@@ -59,6 +59,11 @@ async function exercise(probe) {
    rateWrites++;
    return Response.json([{tokens:body.tokens}]);
   }
+  if(path==='/rest/v1/rpc/billing_check_active_session'){
+   const args=JSON.parse(opts.body);
+   if(args.p_account!==account||args.p_session!==session)return reject();
+   return Response.json(true);
+  }
   if(path==='/rest/v1/rpc/billing_reserve_session_ask'){
    const args=JSON.parse(opts.body);
    if(args.p_account!==account||args.p_session!==session||args.p_aal2!==false||args.p_advanced!==(mode==='upgrade_required'))return reject();

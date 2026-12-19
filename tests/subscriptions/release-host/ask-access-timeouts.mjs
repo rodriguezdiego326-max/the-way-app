@@ -65,7 +65,7 @@ test('Ask distinguishes rejected credentials from a temporary authentication out
 });
 
 async function changedDuringSend({fault,firstStatus,initialMemory=true}){
- let handler,reads=0,sends=0,reserves=0;
+ let handler,reads=0,sends=0,reserves=0,checks=0;
  const transport=async(target,opts={})=>{
   if(target==='https://api.openai.com/v1/chat/completions'){
    sends++;
@@ -83,6 +83,16 @@ async function changedDuringSend({fault,firstStatus,initialMemory=true}){
    return Response.json([{...granted,...fault}]);
   }
   if(path==='/rest/v1/rate_limit_buckets')return Response.json(opts.method?[{tokens:19}]:[]);
+  if(path==='/rest/v1/rpc/billing_check_active_session'){
+   assert.equal(opts.headers.Authorization,'Bearer service-fixture');
+   const expected=JSON.parse(Buffer.from(token.split('.')[1],'base64url'));
+   assert.deepEqual(JSON.parse(opts.body),{p_account:account,p_session:expected.session_id});
+   if(++checks<=(firstStatus?1:0))return Response.json(true);
+   if(fault==='ended')return Response.json(false);
+   if(fault==='bad-session')return Response.json('true');
+   if(fault==='check-down')return new Response(null,{status:503});
+   return Response.json(true);
+  }
   if(path==='/rest/v1/rpc/billing_reserve_session_ask'){reserves++;return Response.json('allowed')}
   return Response.json([]);
  };
@@ -100,6 +110,9 @@ async function changedDuringSend({fault,firstStatus,initialMemory=true}){
 for(const firstStatus of [0,500,429])test('permission check before '+({0:'initial send',500:'provider retry',429:'local fallback'})[firstStatus],async()=>{
  for(const fault of ['empty',{ai_processing_consent:false},{ai_processing_consent_version:'superseded'},{memory_enabled:false}]){
   assert.deepEqual(await changedDuringSend({fault,firstStatus}),[403,'ask_settings_changed',firstStatus?1:0]);
+ }
+ for(const fault of ['ended','bad-session','check-down']){
+  assert.deepEqual(await changedDuringSend({fault,firstStatus}),[503,'ask_session_unavailable',firstStatus?1:0]);
  }
  for(const fault of ['offline','duplicate']){
   assert.deepEqual(await changedDuringSend({fault,firstStatus}),[503,'ask_settings_unavailable',firstStatus?1:0]);

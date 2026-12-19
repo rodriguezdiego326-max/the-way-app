@@ -90,6 +90,7 @@ for(const lang of ['English','Spanish']){
    ['Unauthorized',401,es?/Inicia sesión/:/sign in/],
    ['Rate limit exceeded',429,es?/un momento/:/a moment/],
    ['ai_consent_required',403,es?/permiso/:/permission/],
+   ['ask_session_unavailable',503,es?/confirmar tu sesión/:/confirm your session/],
    ['ask_settings_changed',403,es?/consultas disponibles/:/remaining requests/],
    ['ask_settings_unavailable',503,es?/consultas disponibles/:/remaining requests/],
    ['limit_reached',503,es?/inténtalo de nuevo/i:/try again/i]

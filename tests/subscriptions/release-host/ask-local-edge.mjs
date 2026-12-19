@@ -32,7 +32,7 @@ async function localRequest(url,opts={}){
  }
  const target=new URL(url);
  if(target.origin!==root||!['/auth/v1/user','/rest/v1/profiles','/rest/v1/rate_limit_buckets',
-  '/rest/v1/rpc/billing_reserve_session_ask','/rest/v1/ai_usage_log','/rest/v1/audit_trail',
+  '/rest/v1/rpc/billing_check_active_session','/rest/v1/rpc/billing_reserve_session_ask','/rest/v1/ai_usage_log','/rest/v1/audit_trail',
   '/rest/v1/library_authors','/rest/v1/library_sources','/rest/v1/source_chunks'].includes(target.pathname))
   throw Error('unexpected local route');
  return fetch(target,{...opts,redirect:'error'});
