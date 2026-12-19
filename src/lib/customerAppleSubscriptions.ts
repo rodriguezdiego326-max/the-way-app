@@ -253,7 +253,9 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
   });
   busy = true;
   try {
-    const account = (await session()).user.id;
+    const origin = await session();
+    const account = origin.user.id;
+    const startToken = origin.access_token;
     if (quoteOwner !== undefined && account !== quoteOwner) throw new Error('account_changed');
     if (!quoteCurrent()) throw Error('quote_unavailable');
     // Recheck even if the app rendered an enabled button before a pause.
@@ -292,6 +294,14 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
         if (latest.review.id !== review.id || latest.review.outcome !== 'unconfirmed' ||
             latest.review.target !== target) throw Error('checkout_review');
         requireCheckout({ ...latest, review: undefined }, displayed, access);
+        if (revision !== transactionRevision) throw Error('receipt_check_required');
+      }
+      // The same account can sign back in during a suspended checkout.
+      // A changed credential requires a fresh tap, even after token refresh.
+      // Keep this check before handoff only so receipt recovery can continue.
+      if (access) {
+        const now = await sameAccount(account);
+        if (!startToken || now.access_token !== startToken) throw Error('account_changed');
         if (revision !== transactionRevision) throw Error('receipt_check_required');
       }
       // Last synchronous check before handoff. Once Apple owns the sheet,

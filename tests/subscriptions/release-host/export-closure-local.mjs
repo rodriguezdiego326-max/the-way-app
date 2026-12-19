@@ -1,3 +1,4 @@
+import {collectorFor} from '../email-history/collector.mjs';
 // Import only inside the temporary export job. Never emit an installation
 // packet or accept a hosted database connection.
 import assert from 'node:assert/strict';
@@ -115,6 +116,31 @@ export async function exerciseClosure({client,credentials,duringDownload,sql,ori
  const standard=await readSimple('A');
  assert.equal(standard.memories.length,1005);
  console.log('PASS same database supports both owner exports, service-only log appends and current Ask rate counters');
+ // End only the extra login at the server after household rows arrive.
+ // No local sign-out event is delivered to the exporting client.
+ for(const version of ['standard','extended']){
+  let ended=false,token;
+  const extra=client(process.env.ANON_KEY,async(url,init)=>{
+   const reply=await fetch(url,init);
+   if(!ended&&reply.ok&&new URL(url).pathname==='/rest/v1/family_prayers'){
+    const result=await admin.auth.admin.signOut(token,'local');
+    if(result.error)throw Error('fixture sign-out failed');
+    ended=true;
+   }
+   return reply;
+  });
+  const active=ok(await extra.auth.signInWithPassword(credentials.C),'temporary export login').session;
+  assert.equal(active.user.id,C);
+  token=active.access_token;
+  const download=version==='standard'?exporter(extra).exportUserData:collectorFor(extra);
+  await assert.rejects(download(C,AbortSignal.timeout(30000)),/data_export_unavailable/);
+  assert.equal(ended,true);
+  assert.equal(sql(`select count(*) from auth.sessions where user_id='${C}'`),'1');
+  const survivor=version==='standard'?await readSimple('C'):await extended('C');
+  assert.deepEqual(survivor.family_prayers,householdBefore.family_prayers);
+  assert.equal(counts(),'1005|1|1|1|1|0');
+  console.log('PASS server sign-out mid-export suppressed '+version+' while original login retained its household');
+ }
  const drill=process.env.SOLAPATH_RECOVERY_TEST==='1'?
   await (await import('./closure-restore-local.mjs')).capture({sql,actorIds,sessions,admin,ok,origin}):null;
  // Only the disposable owner is marked for this one guarded Edge function.

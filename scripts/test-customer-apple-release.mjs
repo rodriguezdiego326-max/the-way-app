@@ -18,7 +18,7 @@ async function harness(patch={}){
  '@capacitor/core':`const f=globalThis.__customerRelease;export const Capacitor={getPlatform:()=>f.platform};export const registerPlugin=()=>({productionCheckoutStatus:async()=>({enabled:f.nativeEnabled}),
   addListener:async(name,cb)=>{if(name!=='transactionsChanged')throw Error('unexpected listener');f.notify=cb;if(f.listenWait)await f.listenWait;return {remove:async()=>{f.removed=true}}},
   productionUnfinished:async x=>{f.calls.push(['unfinished',x]);if(f.readWait)await f.readWait;if(f.readErrorNative)throw Error('unavailable');return {transactions:f.followRestored?f.restored:f.unfinished}},productionPurchase:async x=>{f.calls.push(['purchase',x]);if(f.onSheet)await f.onSheet();if(f.pauseOnSheet)f.checkoutEnabled=false;if(f.switchOnSheet)f.account=f.switchOnSheet;return f.purchase},productionRestore:async x=>{f.calls.push(['restore',x]);if(f.syncError)throw f.syncError;if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionTransactions:async x=>{f.calls.push(['transactions',x]);if(f.switchOnRead)f.account=f.switchOnRead;return {transactions:f.restored}},productionFinish:async x=>{f.calls.push(['finish',x]);if(f.switchOnFinish)f.account=f.switchOnFinish;return 'finishResult' in f?f.finishResult:{status:'finished',transactionId:x.transactionId}}});`,
- '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status'&&f.statusOverride)return f.statusOverride;if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,dailyAsk:f.dailyAsk,plan:f.plan}:{status:'disabled',checkoutEnabled:false}};if(f.claimWait)await f.claimWait;if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
+ '@/lib/supabase':`const f=globalThis.__customerRelease;export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:f.account},access_token:f.token??'fixture-token'}}})},functions:{invoke:async(name,{body})=>{f.calls.push([body.action,name]);if(body.action==='status'&&f.statusOverride)return f.statusOverride;if(body.action==='status')return {data:f.serverEnabled?{status:'available',checkoutEnabled:f.checkoutEnabled,dailyAsk:f.dailyAsk,plan:f.plan}:{status:'disabled',checkoutEnabled:false}};if(f.claimWait)await f.claimWait;if(f.switchOnClaim)f.account=f.switchOnClaim;return {data:f.claim,error:f.claimError}}}};`
  };
  const b=await build({entryPoints:['src/lib/customerAppleSubscriptions.ts'],bundle:true,write:false,format:'esm',platform:'node',
   banner:{js:"const setTimeout=(cb,ms,...args)=>globalThis.setTimeout(cb,ms===15000&&globalThis.__customerRelease.fastClock?40:ms,...args);"},
@@ -1140,3 +1140,16 @@ for(const mode of ['missing','yesterday','different cap','invalid count','anothe
   assert.equal(count(f,'restore')+count(f,'claim')+count(f,'finish'),0);
  });
 }
+
+test('same account with a replaced session after saving needs a new checkout tap',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'cancelled'}});
+ const buy=()=>m.purchaseCustomerMembership(product,limits,account,()=>true,undefined,{plan:'personal_plus',shared:false});
+ f.onSave=()=>{f.token='replacement-session'};
+ await assert.rejects(buy(),/account_changed/);
+ assert.equal(f.storage.size,0);
+ assert.equal(count(f,'purchase')+count(f,'finish')+count(f,'claim'),0);
+ delete f.onSave;
+ assert.equal(await buy(),'cancelled');
+ assert.equal(count(f,'purchase'),1);
+ assert.equal(f.storage.size,0);
+});

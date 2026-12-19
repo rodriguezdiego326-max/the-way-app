@@ -20,8 +20,8 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   }}]})).outputFiles[0].text;
  const prefix='com.rfgforge.solapath.',caps={free:2,personal_plus:7,family:11};
  const reminders=new Map(),finished=[],presented=[];
- let pauseOnSave=false;
- const storage={read:async k=>reminders.get(k)??null,write:async(k,v)=>{reminders.set(k,v);if(pauseOnSave)paused=true;},remove:async k=>reminders.delete(k)};
+ let pauseOnSave=false,replaceLogin;
+ const storage={read:async k=>reminders.get(k)??null,write:async(k,v)=>{reminders.set(k,v);if(pauseOnSave)paused=true;if(replaceLogin)await replaceLogin();},remove:async k=>reminders.delete(k)};
  const proof=tx=>({transactionId:tx,signedTransaction:'sample.'+tx+'.local'});
  let pending=[],restorable=[],offer,loseReply=false,paused=false;
  const ownerRows=()=>Number(sql(`select count(*) from billing_candidate.lineages where account_id='${buyer.id}'`));
@@ -50,7 +50,7 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   }
  };
  const open=device=>{
-  const currentClient={auth:device.c.auth,functions:{invoke:async(name,opts)=>{
+  const currentClient={auth:{getSession:()=>device.c.auth.getSession()},functions:{invoke:async(name,opts)=>{
    assert.equal(name,'apple-subscription-production');
    const route=paused&&opts.body.action==='status'?name:'checkout-local';
    const response=await device.c.functions.invoke(route,opts);
@@ -105,6 +105,20 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
  pauseOnSave=paused=false;
  await verify('free',2);
  console.log('PASS checkout pause after local reminder write reached the real handler and stopped before native handoff');
+ // Replace the active client with a separate real login to the same
+ // account at the storage boundary, before the native purchase call.
+ const holder={c:login.c};
+ app=open(holder);
+ replaceLogin=async()=>{holder.c=(await signIn(buyer)).c};
+ await assert.rejects(buy(plus,'cancelled'),/account_changed/);
+ replaceLogin=undefined;
+ assert.notEqual(holder.c,login.c);
+ await verify('free',2);
+ assert.equal(reminders.size+presented.length+finished.length+pending.length+ownerRows(),0);
+ assert.equal((await holder.c.auth.signOut({scope:'local'})).error,null);
+ app=open(login);
+ await verify('free',2);
+ console.log('PASS replacement login with the same account blocked the saved checkout before native handoff');
  await ask(login,200,'',false,'Spanish');
  spent++;
  await verify('free',2);

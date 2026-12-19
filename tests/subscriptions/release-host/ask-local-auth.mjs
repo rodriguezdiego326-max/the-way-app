@@ -611,6 +611,23 @@ const respond=id=>remoteApp.manageCustomerFamilySeat({action:'family_accept',inv
 const retire=id=>purchaser.manageCustomerFamilySeat({action:'family_revoke',invitationId:id},owner.id);
 assert.equal(await respond(seat),false);
 assert.equal((await own()).seats[0].state,'pending');
+// An outstanding invitation is not proof of current adult eligibility.
+// Delay acceptance until after each approval has independently expired.
+for(const membership of [m1,m2]){
+ const prior=sql(`select verified_at::text||'|'||expires_at::text from billing_candidate.family_adult_eligibility where membership_id='${membership}'`);
+ assert.match(prior,/^[0-9. :+-]+\|[0-9. :+-]+$/);
+ const [start,end]=prior.split('|');
+ sql(`update billing_candidate.family_adult_eligibility set verified_at=now()-interval '2 days',expires_at=now()-interval '1 day' where membership_id='${membership}'`);
+ assert.equal(await respond(pendingSeat),false,'expired approval must stop a pending invitation');
+ for(const login of [b,remote])await checkBalance(login,member,'free',2,0);
+ await checkBalance(o,owner,'family',11,11);
+ assert.equal(used(member.id),5);
+ await privateChat();
+ sql(`update billing_candidate.family_adult_eligibility set verified_at='${start}',expires_at='${end}' where membership_id='${membership}'`);
+ assert.equal((await own()).seats[0].state,'pending');
+ assert.equal((await own()).seats[0].invitation_id,pendingSeat);
+}
+console.log('PASS pending invitation denied after either approval expired, no shared quota or automatic acceptance after reapproval');
 const [acceptedFirst,retired]=await Promise.all([respond(pendingSeat),retire(pendingSeat)]);
 assert.equal(typeof acceptedFirst,'boolean');
 assert.equal(retired,true);

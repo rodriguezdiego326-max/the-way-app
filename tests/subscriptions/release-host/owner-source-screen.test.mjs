@@ -66,6 +66,29 @@ for(const language of ['en','es'])test('catalog only with immediate session clea
  });
  assert.equal(unsubscribed,true);
 });
+for(const event of ['SIGNED_OUT','TOKEN_REFRESHED','hidden'])test('discard late catalog after '+event,async()=>{
+ let notify,requested=0,raw=0;
+ const delayed=Promise.withResolvers();
+ const api={language:'en',auth:{
+  getSession:async()=>({data:{session:{user:{id:'one'},access_token:'local'}}}),
+  onAuthStateChange(fn){notify=fn;return {data:{subscription:{unsubscribe(){}}}}}
+ },from(){raw++;throw Error('unexpected table read')},rpc(){
+   requested++;return {abortSignal:()=>delayed.promise};
+ }};
+ await mounted(pilot,api,async()=>{
+  assert.equal(requested,1);
+  await act(async()=>{
+   if(event==='hidden'){
+    Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+    try{document.dispatchEvent(new window.Event('visibilitychange'))}finally{delete document.visibilityState}
+   }else notify(event);
+  });
+  await act(async()=>delayed.resolve({data:[entry]}));
+  assert.doesNotMatch(host.textContent,/Example/);
+  assert.match(host.textContent,/Could not confirm access/);
+  assert.equal(raw,0);
+ });
+});
 for(const outcome of ['denied','zero','different','ok'])test('source edit confirmation / '+outcome,async()=>{
  let reads=0,writes=0;
  const api={from(name){
