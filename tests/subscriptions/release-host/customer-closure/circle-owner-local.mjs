@@ -8,7 +8,7 @@ const inputs=[
  ['preview_circle_invitation','20261109220041_build144_preview_reports_full_circles.sql','9b5bf9d33cce984ffac284e3d112528a4fa3ff37c9f00dfe012fb211f4314e7e'],
  ['accept_circle_invitation','20261109215925_build144_circle_connections.sql','00902b1d1a9947c0e213bf4ea71f58b01ebf1ebd9a803ae744244e40d9a24a5d']
 ];
-const routines=inputs.map(([name,file,digest])=>{
+export const routines=inputs.map(([name,file,digest])=>{
  const source=readFileSync(new URL('../../../../supabase/migrations/'+file,import.meta.url),'utf8');
  assert.equal(createHash('sha256').update(source).digest('hex'),digest);
  const start=source.indexOf('CREATE OR REPLACE FUNCTION public.'+name+'(');
@@ -30,7 +30,23 @@ const routines=inputs.map(([name,file,digest])=>{
     RETURN jsonb_build_object('status','invalid');
   END IF;
 `;
- return original.replace(marker,()=>check+marker)+`
+ const readInvite='  SELECT * INTO v_inv FROM public.circle_invitations';
+ assert.equal(original.split(readInvite).length,2);
+ // Follow closure's order. Lock accounts before invitation and Circle
+ // rows and re-read the invitation after a competing closure finishes.
+ const lock=name.startsWith('accept')?`  PERFORM 1 FROM auth.users u
+    WHERE u.id=v_uid OR u.id IN (
+      SELECT i.invited_by_profile_id FROM public.circle_invitations i WHERE i.invite_code=v_code
+    ) ORDER BY u.id FOR SHARE;
+`:'';
+ const active=`  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles p JOIN auth.users u ON u.id=p.id
+    WHERE p.id=v_uid AND u.deleted_at IS NULL
+      AND (u.banned_until IS NULL OR u.banned_until<=clock_timestamp())
+      ${name.startsWith('accept')?'FOR KEY SHARE OF p':''}
+  ) THEN RETURN jsonb_build_object('status','invalid'); END IF;
+`;
+ return original.replace(readInvite,()=>lock+active+readInvite).replace(marker,()=>check+marker)+`
  revoke all on function public.${name}(text) from public,anon,authenticated,service_role;
  grant execute on function public.${name}(text) to authenticated;`;
 }).join('\n');

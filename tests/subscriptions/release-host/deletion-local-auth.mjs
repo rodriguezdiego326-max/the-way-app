@@ -439,3 +439,5 @@ if(customer){
  assert.equal(await billingAllowed(peer,peer.id),true);
  bindingIntact();
 }
+
+if(customer)await (await import('./customer-closure/concurrent-access.mjs')).concurrentAccess(sql);
