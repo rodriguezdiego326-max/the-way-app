@@ -214,6 +214,20 @@ if(migrated){
  sql(`grant insert(identifier,endpoint,tokens,last_refill_at),update(tokens,last_refill_at)
  on public.rate_limit_buckets to service_role;`);
  assert.equal(counters(),before);
+ const probe=async()=>{
+  const key='rate_limit_buckets';
+  const read=await admin.from(key).select('tokens,last_refill_at').eq('identifier',member.id).eq('endpoint','intelligence');
+  const row=read.data?.[0];
+  const update=row?await admin.from(key).update({tokens:row.tokens,last_refill_at:row.last_refill_at}).eq('identifier',member.id).eq('endpoint','intelligence').eq('tokens',row.tokens).eq('last_refill_at',row.last_refill_at).select('tokens'):null;
+  console.log('DIAGNOSTIC read, update', read.status,read.error?.code,update?.status,update?.error?.code,update?.data?.length);
+  return update?.data?.length===1;
+ };
+ if(!await probe()){
+   sql('grant select(id) on public.rate_limit_buckets to service_role');
+   assert.ok(await probe(),'testing primary key projection');
+   console.log('PASS explicit select(id) resolved returned row');
+ }else console.log('PASS no id access required');
+ assert.equal(counters(),before);
  console.log('PASS paused insert and update through PostgREST denied in both languages, precise counters and daily allowance unchanged');
 }
 await ask(a,200);
