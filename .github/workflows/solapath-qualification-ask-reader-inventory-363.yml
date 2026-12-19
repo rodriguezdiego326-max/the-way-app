@@ -1,0 +1,31 @@
+name: SOLAPATH disposable subscription checks
+on:
+  push:
+    branches: ['codex/solapath-qualification-ask-reader-inventory-363']
+permissions:
+  contents: read
+env:
+  VITE_SUPABASE_URL: https://offline.invalid
+  VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+  SUPABASE_TELEMETRY_DISABLED: "true"
+jobs:
+  verify:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: bb3903ce4a818f43b25e7bd89ddb4c4afb207bbd
+          persist-credentials: false
+      - name: Count static Ask and diagnostic references on the candidate
+        run: |
+          set -euo pipefail
+          for term in ai_usage_log audit_trail rate_limit_buckets library_sources library_authors source_chunks getAuditTrail getRateLimitBuckets; do
+            paths=$(git grep -l -F "$term" -- src supabase/functions | grep -E '\.(ts|tsx|mjs|js)$' || true)
+            if [ -n "$paths" ]; then
+              while read -r path; do printf 'REF %s %s\n' "$term" "$path"; done <<< "$paths"
+            fi
+          done
+          git grep -q -F 'ai_usage_log' -- src/lib/serviceDiagnostics.ts
+          git grep -q -F 'rate_limit_buckets' -- src/lib/productionEngine.ts
