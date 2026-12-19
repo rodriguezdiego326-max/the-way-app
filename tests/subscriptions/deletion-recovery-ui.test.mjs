@@ -339,3 +339,29 @@ test('device recording erasure failure explains local retry and never sends acco
   await click('Delete My Account');
   assert.equal(state.calls.length,1);
 }));
+
+for(const es of [false,true])test((es?'Spanish':'English')+' overlapping deletion explains the wait and never confirms closure',()=>mount(async()=>{
+  state.send=async()=>({error:{context:Response.json({ok:false,error:'deletion_in_progress'},{status:409})}});
+  await openSetup(es);
+  await click(es?'Entiendo, continuar':'I Understand, Continue');
+  await enter(es?'ELIMINAR':'DELETE');
+  const submit=es?'Eliminar mi cuenta':'Delete My Account';
+  await click(submit);
+  assert.match(host.querySelector('[role=alert]').textContent,es?/en curso.*dos minutos/:/already in progress.*two minutes/);
+  assert.equal(button(submit).disabled,true);
+  assert.equal(host.querySelector('#account-deletion-confirmation').value,'');
+  assert.equal(state.calls.length,1);
+  assert.equal(state.signouts.length,0);
+  assert.equal(reloads,0);
+}));
+
+for(const [status,body] of [[409,{ok:false,error:'other'}],[500,{ok:false,error:'deletion_in_progress'}],
+  [409,{ok:true,error:'deletion_in_progress'}],[409,{ok:false,error:'deletion_in_progress',step:'auth'}]]){
+  test('unconfirmed closure stays unknown / '+status+' '+JSON.stringify(body),()=>mount(async()=>{
+    state.send=async()=>({error:{context:Response.json(body,{status})}});
+    await confirm();
+    assert.match(host.querySelector('[role=alert]').textContent,/could not confirm/);
+    assert.equal(state.signouts.length,0);
+    assert.equal(reloads,0);
+  }));
+}

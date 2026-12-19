@@ -154,7 +154,7 @@ export { exportUserData } from '@/lib/dataExport';
 // ACCOUNT DELETION
 // ============================================================
 
-export type DeleteAccountFailureStep = 'session' | 'device' | 'data' | 'auth' | 'unknown';
+export type DeleteAccountFailureStep = 'session' | 'device' | 'data' | 'auth' | 'in_progress' | 'unknown';
 
 export type DeleteAccountResult =
   | { ok: true }
@@ -172,6 +172,10 @@ async function readDeleteFailureStep(error: unknown): Promise<DeleteAccountFailu
   if (!response || typeof response.json !== 'function') return 'unknown';
   try {
     const body = await response.json();
+    if (response.status === 409) {
+      return body?.ok === false && body.error === 'deletion_in_progress' && body.step === undefined
+        ? 'in_progress' : 'unknown';
+    }
     if (body?.step === 'data' || body?.step === 'auth') return body.step;
   } catch {
     return 'unknown';

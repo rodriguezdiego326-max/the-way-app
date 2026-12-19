@@ -45,6 +45,8 @@ export default function AccountDeletionScreen({ userId, accountEmail, language, 
       'No pudimos terminar de eliminar tus datos. Inténtalo de nuevo.'),
     auth: text('Your profile was removed. Confirm again to finish deleting your sign-in. If you reopen the app, choose Account options on the first setup screen.',
       'Se eliminó tu perfil. Vuelve a confirmar para terminar de eliminar tu acceso. Si vuelves a abrir la aplicación, elige Opciones de cuenta en la primera pantalla de configuración.'),
+    in_progress: text('Another deletion request is already in progress. Check the device where you started it. If you cannot confirm the result, wait two minutes before trying again.',
+      'Ya hay una solicitud de eliminación en curso. Revisa el dispositivo donde la iniciaste. Si no puedes confirmar el resultado, espera dos minutos antes de volver a intentarlo.'),
     unknown: text('We could not confirm that deletion finished. Check your connection before trying again. If the problem continues, contact support.',
       'No pudimos confirmar si se eliminó tu cuenta. Revisa tu conexión antes de volver a intentarlo. Si el problema continúa, contacta con soporte.'),
   };
