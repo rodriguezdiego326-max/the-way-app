@@ -72,7 +72,8 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
   assert.equal(used(buyer.id),spent);
   assert.equal(used(other.id),0);
   assert.equal(status.review,undefined);
-  displayed={plan:status.plan,shared:status.askAllowance?.viaFamily===true};
+  displayed={plan:status.plan,shared:status.askAllowance?.viaFamily===true,
+   balanceDay:status.askAllowance.day,balanceLimit:status.askAllowance.limit};
  };
  async function buy(sku,status,tx){
   offer={sku,status,tx};

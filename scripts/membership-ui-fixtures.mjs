@@ -35,7 +35,7 @@ export const fixtures={
    if(f.accessChange){
     f.seenAccess=access;
     f.billing=f.accessChange;delete f.accessChange;
-    throw Error('checkout_access_changed');
+    throw Error(f.missingBalance?'checkout_balance_unconfirmed':'checkout_access_changed');
    }
    f.purchases.push(id);f.shown=limits;
    if(f.outcome==='changed'){f.billing.dailyAsk={...limits,family:31};throw Error('checkout_terms_changed')}

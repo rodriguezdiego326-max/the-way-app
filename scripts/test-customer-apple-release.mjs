@@ -1114,3 +1114,29 @@ for(const [change,reason] of [['pause','checkout_paused'],['tier','checkout_acce
   assert.equal(count(f,'finish')+count(f,'restore')+count(f,'claim'),0);
  });
 }
+
+for(const mode of ['missing','yesterday','different cap','invalid count','another use','same']){
+ test('balance seen on screen is checked again before handoff / '+mode,async()=>{
+  const {module:m,f}=await harness({...live,purchase:{status:'cancelled'}});
+  const day=new Date().toISOString().slice(0,10);
+  const balance={day,limit:limits.free,remaining:2};
+  const status=askAllowance=>({data:{status:'available',checkoutEnabled:true,dailyAsk:limits,plan:'free',askAllowance}});
+  f.statusOverride=status(balance);
+  f.onSave=()=>{
+   const next={...balance};
+   if(mode==='yesterday')next.day='2000-01-01';
+   if(mode==='different cap')next.limit=limits.personal_plus;
+   if(mode==='invalid count')next.remaining=4;
+   if(mode==='another use')next.remaining--;
+   f.statusOverride=status(mode==='missing'?undefined:next);
+  };
+  const work=m.purchaseCustomerMembership(product,limits,account,()=>true,undefined,
+   {plan:'free',shared:false,balanceDay:day,balanceLimit:limits.free});
+  const proceed=['another use','same'].includes(mode);
+  if(proceed)assert.equal(await work,'cancelled');
+  else await assert.rejects(work,/checkout_balance_unconfirmed/);
+  assert.equal(count(f,'purchase'),proceed?1:0);
+  assert.equal(f.storage.size,0);
+  assert.equal(count(f,'restore')+count(f,'claim')+count(f,'finish'),0);
+ });
+}

@@ -173,7 +173,7 @@ else {
   select count(*),bool_and(account_id='${account.id}') from account_closure.in_flight;
   select count(*) from auth.users join retired using(id);
   rollback;`);
- assert.equal(sweep,'100\\n3\\n0\\n1|t\\n103');
+ assert.deepEqual(sweep.split('\n'),['100','3','0','1|t','103']);
  assert.equal(state(account.id),intact);
  assert.equal(audits(),0);
  console.log('PASS private cleanup drained expired attempts in batches of 100 and 3, retained the active attempt and every Auth user');

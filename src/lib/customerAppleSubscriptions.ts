@@ -216,7 +216,7 @@ async function acknowledge(account: string, row: PurchaseProof, current?: () => 
   if (result.status === 'not_pending') return;
   for (const remember of finished) remember(account, row.transactionId);
 }
-type DisplayedAccess = Readonly<{ plan: CustomerPlan; shared: boolean }>;
+type DisplayedAccess = Readonly<{ plan: CustomerPlan; shared: boolean; balanceDay?: string; balanceLimit?: number }>;
 function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true }>, displayed: DailyAskLimits, access?: DisplayedAccess) {
   if (!status.checkoutEnabled) throw new Error('checkout_paused');
   if (status.reviewUnavailable) throw Error('review_unavailable');
@@ -228,6 +228,16 @@ function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true 
   if (!caps || !validLimits(displayed) || caps.free !== displayed.free ||
       caps.personal_plus !== displayed.personal_plus || caps.family !== displayed.family) {
     throw Error('checkout_terms_changed');
+  }
+  // The balance is optional. Once shown, its date and cap must still
+  // match the offer. Spending a request in a second login remains valid.
+  if (access && (access.balanceDay !== undefined || access.balanceLimit !== undefined)) {
+    const balance = status.askAllowance;
+    if (!balance || balance.day !== access.balanceDay || balance.limit !== access.balanceLimit ||
+        balance.day !== new Date().toISOString().slice(0, 10) ||
+        balance.limit !== caps[access.shared ? 'personal_plus' : access.plan]) {
+      throw Error('checkout_balance_unconfirmed');
+    }
   }
 }
 export async function purchaseCustomerMembership(productId: string, displayed: DailyAskLimits, quoteOwner?: string, quoteCurrent: () => boolean = () => true, shown?: AppleProduct, displayedAccess?: DisplayedAccess): Promise<'verified'|'cancelled'|'pending'> {
