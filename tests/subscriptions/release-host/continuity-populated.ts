@@ -1,6 +1,7 @@
 // Staging V2 only. This module runs after a real invitation between two
 // freshly created, run-marked Auth fixtures. Never accept an HTTP payload.
 import postgres from 'npm:postgres@3.4.7';
+import {exerciseAsk} from './continuity-ask.ts';
 import {checkMemory} from './continuity-memory.ts';
 const expect=(ok:unknown)=>{if(!ok)throw Error('unexpected rehearsal result')};
 const root='https://axlfbhiedcrefyffmfvs.supabase.co';
@@ -83,13 +84,13 @@ export async function populated({a,b,second,marker,familyId,ownerId,adultId,chan
      !JSON.stringify(v).includes(otherPerson.name));
   }
   checks.push('private_chat_and_memory_exports_while_joined');
-  await paidSnapshot(sql,{a,b,first,other,peer,ownerId,adultId,familyId,progress,checks});
+  await paidSnapshot(sql,{a,b,first,other,peer,ownerId,adultId,familyId,progress,checks,second,change});
  }finally{await sql.end({timeout:2}).catch(()=>{})}
 }
 
 // The release flag, model purchase, simulated eligibility and reservations
 // can be seen only inside this transaction. There is no commit success path.
-async function paidSnapshot(sql:any,{a,b,first,other,peer,ownerId,adultId,familyId,progress,checks}:any){
+async function paidSnapshot(sql:any,{a,b,first,other,peer,ownerId,adultId,familyId,progress,checks,second,change}:any){
  const discard=new Error('discard test values');
  const ref=String(BigInt('0x'+crypto.randomUUID().replaceAll('-','').slice(0,16))+10n**19n);
  const plus=(BigInt(ref)+1n).toString();
@@ -118,6 +119,12 @@ async function paidSnapshot(sql:any,{a,b,first,other,peer,ownerId,adultId,family
      'com.rfgforge.solapath.family.monthly',now()+interval '1 day') as result`;
    expect(bound.result==='stored');
    expect(await spend(a.id,first)==='allowed'&&(await balance(a.id,other)).remaining===49);
+   progress('ask_prepare');
+   await change(true);
+   await tx.unsafe('savepoint before_answers');
+   await exerciseAsk({tx,a,b,first,other,second,change,balance,progress,checks});
+   await tx.unsafe('rollback to savepoint before_answers');
+   expect((await balance(a.id,other)).remaining===49);
    const invite=async()=>(await tx`select billing_candidate.invite_family_seat(${a.id},${familyId},${b.id}) as seat`)[0].seat;
    expect(await invite()===null);
    progress('separate_invitation');

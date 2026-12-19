@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {compile} from './continuity-deletion.mjs';
 import assert from 'node:assert/strict';
 import {assemble} from '../staging-deletion/build.mjs';
@@ -26,6 +27,7 @@ export function packet({sha,branch,run,expires}){
   {name:'retrieve.ts',content:retrieve},
   {name:'prayerTopic.ts',content:memory('prayerTopic.ts')},
   ...closureFiles(),
+  ...askFiles(),
   {name:'continuity-populated.ts',content:read('continuity-populated.ts')},
   {name:'continuity-memory.ts',content:read('continuity-memory.ts')},
   {name:'index.ts',content:read('continuity-gateway.ts.template')},
@@ -49,4 +51,40 @@ function closureFiles(){
  return [{name:'continuity-close.ts',content:read('continuity-close.ts')},
   {name:'close-handler.ts',content:code},{name:'verify-active.ts',content:files['verify-active.ts']},
   {name:'closure-block.ts',content:'export const block='+JSON.stringify(compile())+';'}];
+}
+
+// Scope the candidate to the transaction adapter, with no network fallback.
+function askFiles(){
+ const readAsk=(name,hash)=>{
+  const code=read('../../../supabase/functions/the-way-intelligence/'+name);
+  assert.equal(createHash('sha256').update(code).digest('hex'),hash,'review '+name);
+  assert.doesNotMatch(code,/globalThis|XMLHttpRequest|WebSocket|import\(/);
+  return code;
+ };
+ const source=readAsk('index.ts','437f38c2cf78d77145b287ad2f766556a5b079d3a563d853371e81910f1f9ebc');
+ const lines=source.split('\n');
+ const imports=lines.slice(1,4).join('\n');
+ const body=lines.slice(4).join('\n').trimEnd()
+  .replace('Deno.serve(async (req: Request) => {','return async (req: Request) => {')
+  .replace(/\}\);$/,'}');
+ assert.ok(!body.includes('Deno.serve')&&body.includes('return async (req: Request) => {'));
+ const wrapper=`
+export function askFixture(fetch:any){
+ const env:Record<string,string>={
+  SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+  SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED:'true',SOLAPATH_COMMERCIAL_CONTENT_ENFORCEMENT_ENABLED:'true',
+  AI_PROVIDER:'openai',AI_RETRY_COUNT:'0',OPENAI_API_KEY:'local-test-only'
+ };
+ const Deno={env:{get:(name:string)=>env[name]}};
+ const console={warn:()=>{},error:()=>{},log:()=>{}};
+`;
+ return [
+  {name:'ask-handler.ts',content:imports+wrapper+body+'\n}\n'},
+  {name:'continuity-ask.ts',content:read('continuity-ask.ts')},
+  ...Object.entries({
+   'commercialSourceGate.ts':'fc69da57da04cca0ebddf4e0e49641e6168c13300710dc1e775c1aec89d61fd3',
+   'askContext.ts':'ca49766329ce610c3fa5769b307e3d478bba2a6a93a8cdd786bb1332a48593d6',
+   'subscriptionGate.ts':'d055f9fa4d01d687e8cfdd9dad7af3fc2a110a91f268f55025e9641e1a8b4c0d'
+  }).map(([name,digest])=>({name,content:readAsk(name,digest)}))
+ ];
 }
