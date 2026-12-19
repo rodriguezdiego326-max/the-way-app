@@ -5,6 +5,7 @@ const expect=(ok:unknown)=>{if(!ok)throw Error('unexpected result')};
 const data=(result:Conn)=>{if(result.error)throw Error('operation');return result.data};
 export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn){
  const owned=new Map<string,string>();
+ let cleanupFamily:(()=>Promise<void>)|null=null;
  const checks:string[]=[];
  const marker=crypto.randomUUID();
  let stage='initial',failed='',clean=true;
@@ -79,6 +80,60 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
    expect(pending.error&&pending.data===null);
   }
   checks.push('no_shared_eligibility_or_reviewer_access');
+  stage='temporary_household';
+  const familyId=crypto.randomUUID(),ownerId=crypto.randomUUID(),adultId=crypto.randomUUID();
+  const label='QA '+marker.slice(0,8);
+  cleanupFamily=async()=>{
+   const removed=data(await admin.from('family_profiles').delete().eq('id',familyId)
+    .eq('profile_id',a.id).eq('family_name',label).select('id'));
+   expect(removed.length===1&&removed[0].id===familyId);
+   cleanupFamily=null;
+  };
+  data(await admin.from('family_profiles').insert({id:familyId,profile_id:a.id,family_name:label}));
+  stage='temporary_memberships';
+  data(await admin.from('family_account_memberships').insert([
+   {id:ownerId,family_profile_id:familyId,profile_id:a.id,role:'OWNER',invited_by_profile_id:null},
+   {id:adultId,family_profile_id:familyId,profile_id:b.id,role:'ADULT',invited_by_profile_id:a.id}
+  ]));
+  const state=async(c:Conn,id:string,value:string)=>{
+   const r=data(await c.rpc('get_my_family_adult_review'));
+   expect(r?.membership_id===id&&r?.state===value);
+  };
+  const request=async(c:Conn)=>data(await c.rpc('request_family_adult_review',{p_membership:adultId}));
+  const withdraw=async(c:Conn)=>data(await c.rpc('withdraw_family_adult_review',{p_membership:adultId}));
+  stage='request';
+  await state(second,ownerId,'not_requested');
+  await state(b.c,adultId,'not_requested');
+  expect(await request(a.c)===false);
+  expect(await request(b.c)===true);
+  expect(await request(b.c)===true);
+  await state(b.c,adultId,'pending');
+  stage='review';
+  for(const c of [a.c,b.c]){
+   const attempt=await c.rpc('review_family_adult_eligibility',
+    {p_membership:adultId,p_decision:'approved',p_independent_check:false});
+   expect(attempt.error&&attempt.data===null);
+  }
+  expect(await withdraw(second)===false);
+  await state(b.c,adultId,'pending');
+  await state(a.c,ownerId,'not_requested');
+  stage='withdraw';
+  expect(await withdraw(b.c)===true);
+  await state(b.c,adultId,'withdrawn');
+  expect(await request(b.c)===false);
+  await state(b.c,adultId,'withdrawn');
+  stage='remove_adult';
+  const remove=(client:Conn,target:string)=>client.rpc('remove_family_adult',
+   {p_family_profile_id:familyId,p_target_profile_id:target});
+  expect((await remove(b.c,a.id)).error);
+  await state(second,ownerId,'not_requested');
+  data(await remove(second,b.id));
+  expect(data(await b.c.rpc('get_my_family_adult_review'))===null);
+  expect(await request(b.c)===false);
+  await state(second,ownerId,'not_requested');
+  await cleanupFamily();
+  expect(data(await a.c.rpc('get_my_family_adult_review'))===null);
+  checks.push('adult_request_retry_withdrawal_and_removal');
   stage='download';
   const verify=async(self:Conn,peer:Conn)=>{
    const result=await read(self.c,self.id);
@@ -104,6 +159,7 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   await requireClosed();
  }catch{failed=stage}
  finally{
+  if(cleanupFamily)try{await cleanupFamily()}catch{clean=false}
   for(const id of Array.from(owned.keys()))try{await dispose(id)}catch{clean=false}
  }
  return {ok:!failed&&clean&&owned.size===0,failed,checks,clean:clean&&owned.size===0};

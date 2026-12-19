@@ -273,6 +273,7 @@ if(process.env.SOLAPATH_CONTINUITY_TEST==='1'){
  const {profileSessionFixture}=await import('./profile-session-fixture.mjs');
  // Reproduce the current Staging profile grants in this throwaway stack.
  sql(`grant select,insert,update on public.profiles to service_role;
+  grant insert,select,delete on public.family_profiles,public.family_account_memberships to service_role;
   grant select,update on public.profiles to authenticated;
   grant execute on function public.billing_release_enabled() to service_role;
   ${profileSessionFixture}
