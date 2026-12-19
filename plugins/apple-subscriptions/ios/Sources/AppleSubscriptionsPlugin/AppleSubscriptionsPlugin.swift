@@ -148,6 +148,20 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
         @unknown default: return "unknown"
         }
     }
+    // Membership renders the interval from the SKU. Validate StoreKit's
+    // renewal period separately from any introductory offer at both reads.
+    private func matchesMembership(_ product: Product, requestedID: String) -> Bool {
+        guard product.id == requestedID, productIDs.contains(requestedID),
+              product.type == .autoRenewable, let info = product.subscription else { return false }
+        let period = info.subscriptionPeriod
+        guard period.value == 1 else { return false }
+        if stagingFamilyCheckoutEnabled {
+            return requestedID == stagingFamilyProduct && period.unit == .month
+        }
+        guard info.subscriptionGroupID == "22633810" else { return false }
+        if requestedID.hasSuffix(".monthly") { return period.unit == .month }
+        return requestedID.hasSuffix(".annual") && period.unit == .year
+    }
     @objc func products(_ call: CAPPluginCall) {
         Task { @MainActor in
             do {
@@ -155,7 +169,8 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 let products = try await Product.products(for: productIDs)
                 var rows: [[String: Any]] = []
                 for product in products where product.type == .autoRenewable {
-                    guard let subscription = product.subscription else { continue }
+                    guard matchesMembership(product, requestedID: product.id),
+                          let subscription = product.subscription else { continue }
                     let eligible = await subscription.isEligibleForIntroOffer
                     var row: [String: Any] = ["id": product.id, "name": product.displayName,
                         "price": product.displayPrice, "eligibleForIntro": eligible]
@@ -202,9 +217,9 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 // StoreKit uses Sandbox for TestFlight. Verify its signed purchase below.
                 stage = "purchase_product_lookup"
                 guard let product = try await Product.products(for: [id]).first else { throw Failure("product_unavailable") }
-                guard product.type == .autoRenewable, let subscription = product.subscription else { throw Failure("product_unavailable") }
+                guard matchesMembership(product, requestedID: id), let subscription = product.subscription else { throw Failure("product_unavailable") }
                 if mode == "trial" {
-                    guard let offer = subscription.introductoryOffer, offer.paymentMode == .freeTrial,
+                    guard let offer = subscription.introductoryOffer, offer.paymentMode == .freeTrial, offer.periodCount == 1,
                           (offer.period.unit == .week && offer.period.value == 1) ||
                           (offer.period.unit == .day && offer.period.value == 7) else { throw Failure("trial_unavailable") }
                     let eligible = await subscription.isEligibleForIntroOffer
@@ -459,7 +474,8 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 defer { productionAttemptInFlight = false }
                 let revision = productionRevision
                 try await productionAppVerified()
-                guard let product = try await Product.products(for: [id]).first, product.type == .autoRenewable else {
+                guard let product = try await Product.products(for: [id]).first,
+                      matchesMembership(product, requestedID: id) else {
                     throw Failure("product_unavailable")
                 }
                 // Recheck after the asynchronous product lookup. Only this
