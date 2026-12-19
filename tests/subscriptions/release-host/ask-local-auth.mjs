@@ -33,7 +33,8 @@ await installReleaseFixture(s=>statements.push(s),{localSupabase:true});
 await installAskFixture(s=>statements.push(s));
 statements.push(readFileSync(new URL('./ask-allowance.sql',import.meta.url),'utf8'));
 prepareLogs(s=>statements.push(s));
-sql(['begin;',...statements,rateDDL,chatFixture,citationFixture,`
+sql(['begin;',...statements,rateDDL,chatFixture,citationFixture,
+ readFileSync(new URL('owner-read-candidate.sql',import.meta.url),'utf8'),`
  create table public.memories(id uuid primary key,user_id uuid not null references public.profiles,
   active boolean,category text,content text,created_at timestamptz);
  alter table public.memories enable row level security;
@@ -321,7 +322,38 @@ assert.ok((await pending()).error);
 sql(`insert into private.app_admins(profile_id,role) values ('${reviewer.id}','APP_OWNER')`);
 assert.ok((await pending()).error);
 assert.ok((await approve(m1,true)).error);
+const readOwner=(c,p_view)=>c.rpc('solapath_owner_snapshot',{p_view});
+for(const who of [client(),o.c,reviewerDevice.c])for(const view of ['catalog','usage','openai','sources']){
+ const result=await readOwner(who,view);
+ assert.ok(result.error&&result.data===null,'private view denied');
+}
 await verifyFactor(reviewerDevice);
+const allowed=async view=>ok(await readOwner(reviewerDevice.c,view),'owner '+view);
+assert.equal(await allowed('sources'),2);
+const catalog=await allowed('catalog');
+assert.equal(catalog.length,2);
+assert.equal(JSON.stringify(catalog).includes('excluded-marker'),false);
+assert.deepEqual(catalog.find(row=>row.id==='local-reviewed').tags,['soteriology_faith']);
+assert.deepEqual(Object.keys(catalog[0]).sort(),['author','id','kind','level','section','tags','title']);
+assert.ok((await readOwner(reviewerDevice.c,'raw')).error);
+for(const view of ['usage','openai']){
+ const data=await allowed(view);
+ assert.equal(data.n,Number(sql("select count(*) from public.ai_usage_log"+(view==='openai'?" where provider='openai'":''))));
+ assert.ok(data.n>0);
+ assert.equal(data.models.reduce((n,m)=>n+m.n,0),data.n);
+ assert.deepEqual(Object.keys(data).sort(),['failed','input','known','latency','models','n','output','samples']);
+}
+for(const table of ['library_sources','library_authors','source_chunks','ai_usage_log','audit_trail','rate_limit_buckets']){
+ assert.ok((await reviewerDevice.c.from(table).select('*')).error,'no direct table grant');
+}
+const ownerJWT=ok(await reviewerDevice.c.auth.getSession(),'owner session').session.access_token;
+const ownerSession=JSON.parse(Buffer.from(ownerJWT.split('.')[1],'base64url')).session_id;
+assert.match(ownerSession,uuid);
+sql("update auth.sessions set not_after=now()-interval '1 minute' where id='"+ownerSession+"'");
+assert.ok((await readOwner(reviewerDevice.c,'catalog')).error);
+sql("update auth.sessions set not_after=null where id='"+ownerSession+"'");
+assert.equal(await allowed('sources'),2);
+console.log('PASS real owner MFA, six blocked direct reads, verified metadata and bounded usage, expired session denied');
 assert.equal(ok(await pending(),'pending').length,2);
 assert.equal(ok(await approve(m1,false),'missing check'),false);
 // Synthetic reviewer and check only. No real eligibility decision is made.
@@ -333,6 +365,8 @@ assert.equal((await shared()).review.state,'approved');
 assert.equal(sql('select count(*) from billing_candidate.adult_review_audit'),'2');
 sql(`delete from private.app_admins where profile_id='${reviewer.id}'`);
 assert.ok((await pending()).error);
+for(const view of ['catalog','usage','openai','sources'])assert.ok((await readOwner(reviewerDevice.c,view)).error);
+console.log('PASS role removal stopped every private read on the original session');
 console.log('PASS reviewer MFA, independent-check requirement, both approvals, audit and removed reviewer');
 assert.equal(await invite(),true);
 const seat=(await shared()).seats[0].invitation_id;
