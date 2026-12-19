@@ -28,6 +28,14 @@ with failure as (
  order by r.purchased_at desc,f.signed_at desc,f.notification_id desc limit 1
 ), matched as (
  select f.received_at as failure_seen,f.purchased_at as prior_purchase,f.expires_at as prior_expiry,f.deadline as grace_end,
+   -- An early or future-dated end cannot confirm an automatic deadline
+   -- transition, even if we first inspect the phone after that deadline.
+   exists(select from billing_candidate.notification_inbox x
+     where x.environment='Sandbox' and x.kind='reconcile'
+       and x.original_transaction_id=f.original_id and x.transaction_id=f.transaction_id
+       and x.notification_type in ('EXPIRED','GRACE_PERIOD_EXPIRED')
+       and (x.signed_at is null or x.signed_at<f.deadline or x.signed_at>statement_timestamp())
+   ) as conflicting_end,
    f.isolated,f.failures,n.received_at as recovery_seen,n.signed_at as recovery_signed,
    n.signed_at<f.deadline and not exists(
      select from billing_candidate.notification_inbox x where x.environment='Sandbox'

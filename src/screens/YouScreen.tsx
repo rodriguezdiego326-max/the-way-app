@@ -1,3 +1,5 @@
+import { changeOwnedMemory } from '@/lib/memoryPreference';
+import { useMemoryPreference } from '@/hooks/useMemoryPreference';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Brain, Heart, Users, Church, Settings, ChevronRight, Trash2, Eye, EyeOff, X, ShieldCheck, Sparkles, Landmark, FlaskConical, Search, Shield, BarChart3, Package, Cpu, BookHeart, MessageSquare, Bell, Languages, BookOpenCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -114,6 +116,9 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
   const [subView, setSubView] = useState<SubView>('main');
   const [appAdminRole, setAppAdminRole] = useState<AppAdminRole | null>(null);
   const [memories, setMemories] = useState<Memory[]>([]);
+  const [memoryState, setMemoryState] = useState<'loading' | 'ready' | 'saving' | 'loadError' | 'saveError'>('loading');
+  const [memoryAttempt, setMemoryAttempt] = useState(0);
+  const memorySetting = useMemoryPreference(profile, onProfileUpdate);
   const [confirmedOwner, setConfirmedOwner] = useState<string | null>(null);
   const memoryOwner = profile?.id === session?.user?.id ? profile?.id : undefined;
   const [authors, setAuthors] = useState<TheologicalAuthor[]>([]);
@@ -122,14 +127,19 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
   useEffect(() => {
     setConfirmedOwner(null);
     setMemories([]);
-    if (subView !== 'memories' || !memoryOwner) return;
+    setMemoryState('loading');
+    if (subView !== 'memories') return;
+    if (!memoryOwner) { setMemoryState('loadError'); return; }
     let current = true;
     void supabase.from('memories').select('*').eq('user_id', memoryOwner)
-      .order('created_at', { ascending: false }).then(({ data }) => {
-        if (current) setMemories((data as Memory[]) || []);
-      });
+      .order('created_at', { ascending: false }).then(({ data, error }) => {
+        if (!current) return;
+        if (error || !data) { setMemoryState('loadError'); return; }
+        setMemories(data as Memory[]);
+        setMemoryState('ready');
+      }, () => { if (current) setMemoryState('loadError'); });
     return () => { current = false; };
-  }, [subView, memoryOwner]);
+  }, [subView, memoryOwner, memoryAttempt]);
 
   useEffect(() => {
     if (subView !== 'library' || !ownerLibraryAllowed) {
@@ -164,31 +174,18 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
     };
   }, [session?.user?.id]);
 
-  async function toggleMemoryActive(memory: Memory) {
-    if (!memoryOwner) return;
-    vibrate(8);
-    const newActive = !memory.active;
-    const { error } = await supabase.from('memories').update({ active: newActive }).eq('user_id', memoryOwner).eq('id', memory.id);
-    if (error) return;
-    setMemories((prev) =>
-      prev.map((m) => (m.id === memory.id ? { ...m, active: newActive } : m)),
-    );
-  }
-
-  async function forgetMemory(memory: Memory) {
-    if (!memoryOwner) return;
-    vibrate(15);
-    const { error } = await supabase.from('memories').delete().eq('user_id', memoryOwner).eq('id', memory.id);
-    if (error) return;
-    setMemories((prev) => prev.filter((m) => m.id !== memory.id));
-  }
-
-  async function toggleMemoryEnabled() {
-    if (!profile) return;
-    vibrate(10);
-    const newVal = !profile.memory_enabled;
-    await supabase.from('profiles').update({ memory_enabled: newVal }).eq('id', profile.id);
-    onProfileUpdate();
+  async function changeMemory(memory: Memory, action: boolean | 'delete') {
+    if (!memoryOwner || memoryState !== 'ready') return;
+    vibrate(action === 'delete' ? 15 : 8);
+    setMemoryState('saving');
+    try {
+      await changeOwnedMemory(memoryOwner, memory.id, action);
+      setMemories(prev => action === 'delete' ? prev.filter(m => m.id !== memory.id) :
+        prev.map(m => m.id === memory.id ? { ...m, active: action } : m));
+      setMemoryState('ready');
+    } catch {
+      setMemoryState('saveError');
+    }
   }
 
   async function setDepth(depth: TheologicalDepth) {
@@ -224,7 +221,20 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
               </div>
             </div>
 
-            {memories.length === 0 ? (
+            {memoryState === 'loading' ? (
+              <p role="status">{language === 'es' ? 'Cargando recuerdos…' : 'Loading memories…'}</p>
+            ) : memoryState === 'loadError' || memoryState === 'saveError' ? (
+              <div className="premium-card p-4">
+                <p role="alert" className="text-error text-sm mb-3">
+                  {memoryState === 'loadError'
+                    ? (language === 'es' ? 'No pudimos cargar tus recuerdos.' : 'Could not load your memories.')
+                    : (language === 'es' ? 'No pudimos confirmar el cambio. Vuelve a cargar tus recuerdos.' : 'Could not confirm the change. Reload your memories.')}
+                </p>
+                <button className="btn-secondary" onClick={() => setMemoryAttempt(n => n + 1)}>
+                  {language === 'es' ? 'Volver a cargar' : 'Reload memories'}
+                </button>
+              </div>
+            ) : memories.length === 0 ? (
               <div className="premium-card p-6 text-center">
                 <p className="text-ivory-400 text-sm">SOLAPATH doesn't remember anything yet.</p>
                 <p className="text-ivory-600 text-xs mt-2">
@@ -262,13 +272,18 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
                         </div>
                         <div className="flex gap-1.5 shrink-0">
                           <button
-                            onClick={() => toggleMemoryActive(m)}
+                            disabled={memoryState === 'saving'}
+                            aria-pressed={m.active}
+                            aria-label={language === 'es' ? 'Usar este recuerdo' : 'Use this memory'}
+                            onClick={() => changeMemory(m, !m.active)}
                             className="w-8 h-8 rounded-lg bg-ink-700/50 flex items-center justify-center text-ivory-400 hover:text-ivory-200 transition-colors"
                           >
                             {m.active ? <Eye size={14} /> : <EyeOff size={14} />}
                           </button>
                           <button
-                            onClick={() => forgetMemory(m)}
+                            disabled={memoryState === 'saving'}
+                            aria-label={language === 'es' ? 'Eliminar este recuerdo' : 'Delete this memory'}
+                            onClick={() => changeMemory(m, 'delete')}
                             className="w-8 h-8 rounded-lg bg-ink-700/50 flex items-center justify-center text-ivory-400 hover:text-error transition-colors"
                           >
                             <Trash2 size={14} />
@@ -280,6 +295,7 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
                 </div>
 
                 <button
+                  disabled={memoryState === 'saving'}
                   onClick={() => { vibrate(8); setConfirmedOwner(memoryOwner ?? null); }}
                   className="btn-secondary w-full text-error border-error/30 hover:bg-error/10"
                 >
@@ -390,18 +406,25 @@ function YouScreenContent({ ownerLibraryAllowed, profile, onProfileUpdate, onOpe
                 </p>
               </div>
               <button
-                onClick={toggleMemoryEnabled}
+                role="switch" aria-checked={memorySetting.value}
+                aria-label={language === 'es' ? 'Recordar mi contexto' : 'Remember my context'}
+                disabled={memorySetting.busy || !memoryOwner}
+                onClick={() => { vibrate(10); void memorySetting.toggle(); }}
                 className={`relative w-12 h-7 rounded-full transition-all duration-300 shrink-0 ${
-                  profile?.memory_enabled ? 'bg-gold-500/40' : 'bg-ink-700'
+                  memorySetting.value ? 'bg-gold-500/40' : 'bg-ink-700'
                 }`}
               >
                 <span
                   className={`absolute top-1 w-5 h-5 rounded-full bg-ivory-100 transition-all duration-300 ${
-                    profile?.memory_enabled ? 'left-6' : 'left-1'
+                    memorySetting.value ? 'left-6' : 'left-1'
                   }`}
                 />
               </button>
             </div>
+            {memorySetting.failed && <p role="alert" className="text-error text-xs mt-2">
+              {language === 'es' ? 'No pudimos confirmar el ajuste de memoria. Comprueba tu cuenta e inténtalo de nuevo.'
+                : 'Could not confirm the memory setting. Check your account and try again.'}
+            </p>}
           </div>
 
           <div className="mb-6">

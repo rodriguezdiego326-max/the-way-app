@@ -38,10 +38,16 @@ sql(['begin;',...statements,rateDDL,citationFixture,`
  alter table public.checkout_cases enable row level security;
  revoke all on public.checkout_cases from public,anon,authenticated,service_role;
  grant select on public.checkout_cases to service_role;
- alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text;
+ alter table public.profiles add column ai_processing_consent boolean,add column ai_processing_consent_version text,
+   add column ai_processing_consent_at timestamptz,add column memory_enabled boolean default false;
  alter table public.profiles enable row level security;
  revoke all on public.profiles from anon,authenticated,public,service_role;
  grant select(id,ai_processing_consent,ai_processing_consent_version) on public.profiles to service_role;
+ grant select on public.profiles to authenticated;
+ grant update(ai_processing_consent,ai_processing_consent_at,ai_processing_consent_version,memory_enabled) on public.profiles to authenticated;
+ create policy local_profile_read on public.profiles for select to authenticated using(id=(select auth.uid()));
+ create policy local_profile_change on public.profiles for update to authenticated
+  using(id=(select auth.uid())) with check(id=(select auth.uid()));
  update billing_candidate.usage_limits set daily_ask=2 where plan='free';
  update billing_candidate.usage_limits set daily_ask=7 where plan='personal_plus';
  update billing_candidate.usage_limits set daily_ask=11 where plan='family';
@@ -69,12 +75,18 @@ async function signIn(account){
  assert.equal(sql(`select count(*) from auth.sessions where id='${claims.session_id}' and user_id='${account.id}'`),'1');
  return {c,sid:claims.session_id,token:session.access_token};
 }
-const bundle=(await build({entryPoints:['src/lib/intelligenceService.ts'],bundle:true,format:'iife',
+const bundle=(await build({stdin:{contents:`
+ export * from './src/lib/intelligenceService';
+ export * from './src/lib/aiConsent';
+ export * from './src/lib/memoryPreference';
+ `,resolveDir:process.cwd()},bundle:true,format:'iife',
  globalName:'askClient',write:false,platform:'neutral',define:{
  'import.meta.env.VITE_SUPABASE_URL':'origin','import.meta.env.VITE_SUPABASE_ANON_KEY':'key'},
  plugins:[{name:'live-local-session',setup(ctx){
-  ctx.onResolve({filter:/^\.\/supabase$/},()=>({path:'local',namespace:'test'}));
-  ctx.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export const supabase=activeClient'}));
+  ctx.onResolve({filter:/^@capacitor\/browser$/},()=>({path:'browser',namespace:'test'}));
+  ctx.onResolve({filter:/^(?:\.|@\/lib)\/supabase$/},()=>({path:'local',namespace:'test'}));
+  ctx.onLoad({filter:/.*/,namespace:'test'},args=>({contents:args.path==='browser'?
+   'export const Browser={open(){throw Error("no browser")}}':'export const supabase=activeClient'}));
  }}]})).outputFiles[0].text;
 let accepted=0,requests=0;
 async function ask(device,status,expected='',deep=false,language='English',question='What is hope?'){
@@ -121,9 +133,27 @@ await ask(a,429,'límite diario',false,'Spanish');
 assert.equal(used(member.id),2);
 assert.equal(used(owner.id),0);
 console.log('PASS closed release, token refresh, shared daily quota and Spanish daily limit');
-sql(`update public.profiles set ai_processing_consent=false where id='${member.id}'`);
+const preferences=device=>runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY});
+const prefs=preferences(a);
+await assert.rejects(prefs.withdrawAiConsent(owner.id),/Could not withdraw/);
+await assert.rejects(prefs.saveMemoryPreference(owner.id,true),/account_changed/);
+assert.equal(sql(`select ai_processing_consent and not memory_enabled from public.profiles where id='${owner.id}'`),'t');
+assert.equal(await prefs.saveMemoryPreference(member.id,true),true);
+const readMember=async()=>ok(await b.c.from('profiles').select('*').eq('id',member.id).single(),'independent profile');
+assert.equal((await readMember()).memory_enabled,true);
+const removed=await prefs.withdrawAiConsent(member.id);
+assert.equal(removed.ai_processing_consent,false);
+assert.equal((await readMember()).ai_processing_consent_version,null);
+const logged=sql("select count(*) from public.ai_usage_log");
 await ask(b,403,'permiso',false,'Spanish');
-sql(`update public.profiles set ai_processing_consent=true where id='${member.id}'`);
+assert.equal(sql("select count(*) from public.ai_usage_log"),logged);
+assert.equal(used(member.id),2);
+const restored=await prefs.grantAiConsent(member.id);
+assert.equal(restored.ai_processing_consent_version,'2026-11-05-v1');
+assert.ok(prefs.hasCurrentAiConsent(await readMember()));
+assert.equal(await prefs.saveMemoryPreference(member.id,false),false);
+assert.equal((await readMember()).memory_enabled,false);
+console.log('PASS two signed-in sessions agree on consent withdrawal, renewed consent and memory controls, no cross-account change');
 ok(await a.c.auth.signOut({scope:'local'}),'local sign out');
 assert.equal(sql(`select count(*) from auth.sessions where id='${a.sid}'`),'0');
 await ask(a,'signed-out');

@@ -64,6 +64,7 @@ select s.checked_at,b.end_at as original_paid_end,s.receipts,s.pairing,
    then 'retry_without_grace'
  when g.prior_expiry is null or g.grace_end<=b.end_at or g.isolated is not true
    then 'no_matching_grace'
+ when g.conflicting_end then 'review_expiry_timing'
  when s.receipts=b.initial_count and g.observation='awaiting_recovery' and s.signed_deadline=g.grace_end
    and s.next_check='follow_existing_grace' and s.checked_at>=b.end_at and s.checked_at<g.grace_end
    then 'compare_family_in_grace'

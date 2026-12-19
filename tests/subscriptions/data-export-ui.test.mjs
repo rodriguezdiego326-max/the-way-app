@@ -352,3 +352,32 @@ for(const es of [false,true]){
   });
  });
 }
+
+for(const es of [false,true])test((es?'Spanish':'English')+' memory changes require owner confirmation and survive an interrupted retry',async()=>{
+ state.language=es?'es':'en';
+ const enable=es?'Activar memoria':'Enable Memory',disable=es?'Desactivar memoria':'Disable Memory';
+ const warning=es?'No pudimos confirmar':'Could not confirm';
+ let writes=0,refreshes=0;
+ const api=globalThis.__exportApi;
+ api.auth.getSession=async()=>({data:{session:{user:{id:state.actor}}}});
+ api.from=table=>({update:row=>({eq:(key,id)=>({select:fields=>({maybeSingle:async()=>{
+  assert.deepEqual([table,key,id,fields],['profiles','id',A,'id,memory_enabled']);
+  writes++;
+  if(writes===1)throw Error(PRIVATE);
+  if(writes===2)return {data:{id:B,...row}};
+  if(writes===3)return {data:{id:A,memory_enabled:false}};
+  return {data:{id:A,...row}};
+ }})})})});
+ await mount(async()=>{
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent.startsWith(es?'La IA y mis datos':'AI & My Data')).click());
+  for(let i=0;i<3;i++){
+   await click(enable);
+   assert.ok(host.textContent.includes(warning));assert.ok(!host.textContent.includes(PRIVATE));
+   assert.equal(refreshes,0);assert.ok(button(enable));
+  }
+  await click(enable);assert.equal(refreshes,1);assert.ok(button(disable));
+  assert.ok(!host.textContent.includes(warning));
+  state.actor=B;await click(disable);assert.equal(writes,4);assert.equal(refreshes,1);
+  state.actor=A;await click(disable);assert.equal(refreshes,2);assert.ok(button(enable));
+ },{onProfileUpdate:()=>{refreshes++}});
+});

@@ -18,7 +18,7 @@ export async function grantAiConsent(profileId: string): Promise<Profile> {
     .eq('id', profileId)
     .select('*')
     .maybeSingle();
-  if (error || !data) throw new Error('Could not save your AI permission. Please try again.');
+  if (error || data?.id !== profileId || !hasCurrentAiConsent(data) || !data.ai_processing_consent_at) throw new Error('Could not save your AI permission. Please try again.');
   return data as Profile;
 }
 
@@ -33,6 +33,7 @@ export async function withdrawAiConsent(profileId: string): Promise<Profile> {
     .eq('id', profileId)
     .select('*')
     .maybeSingle();
-  if (error || !data) throw new Error('Could not withdraw your AI permission. Please try again.');
+  if (error || data?.id !== profileId || data.ai_processing_consent !== false || data.ai_processing_consent_at !== null
+    || data.ai_processing_consent_version !== null) throw new Error('Could not withdraw your AI permission. Please try again.');
   return data as Profile;
 }

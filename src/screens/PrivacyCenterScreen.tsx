@@ -1,3 +1,4 @@
+import { useMemoryPreference } from '@/hooks/useMemoryPreference';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { X, Shield, Download, Trash2, Brain, Heart, BookOpen, Users, Church, BookHeart, Lock, FileText, Mic } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
@@ -45,6 +46,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
   const [deviceExporting, setDeviceExporting] = useState(false);
   const [deviceExportError, setDeviceExportError] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const memory = useMemoryPreference(profile, onProfileUpdate);
   const [memoryDialogOpen, setMemoryDialogOpen] = useState(false);
   const exportTask = useRef<AbortController | null>(null);
   const mounted = useRef(false);
@@ -327,15 +329,16 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
               <p className="text-ivory-500 text-xs leading-relaxed">{text("Your personal Legacy records are never mixed into the global theological Library. They remain distinct retrieval layers.", "Tus registros personales de Legado se mantienen separados de la biblioteca teológica general.")}</p>
             </div>
             <button
-              onClick={async () => {
-                vibrate(10);
-                await supabase.from('profiles').update({ memory_enabled: !profile.memory_enabled }).eq('id', profile.id);
-                window.location.reload();
-              }}
-              className="btn-secondary w-full text-sm"
+              onClick={() => { vibrate(10); void memory.toggle(); }}
+              disabled={memory.busy}
+              className="btn-secondary w-full text-sm disabled:opacity-40"
             >
-              {profile.memory_enabled ? text('Disable Memory', 'Desactivar memoria') : text('Enable Memory', 'Activar memoria')}
+              {memory.busy ? text('Saving…', 'Guardando…') : memory.value ? text('Disable Memory', 'Desactivar memoria') : text('Enable Memory', 'Activar memoria')}
             </button>
+            {memory.failed && <p role="alert" className="text-error text-xs">{text(
+              'Could not confirm the memory setting. Check your account and try again.',
+              'No pudimos confirmar el ajuste de memoria. Comprueba tu cuenta e inténtalo de nuevo.'
+            )}</p>}
             <button
               onClick={() => {
                 vibrate(15);

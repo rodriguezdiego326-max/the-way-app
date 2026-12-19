@@ -416,11 +416,25 @@ export function register({db,owner,session,status,inspect,query,receipts,iso,now
     await db.exec("update billing_candidate.customer_sandbox_receipts set invalidated=true where transaction_id='12'");
     assert.equal(await compare(),'stop_invalid_period');
   });
+  for(const type of ['EXPIRED','GRACE_PERIOD_EXPIRED'])test('period tracking refuses '+type+' before the signed deadline even on a late check',async()=>{
+    await subscribedBeforeExpiry();await grace();
+    await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,$4,'reconcile','11','12')",
+      [uuid(5),'b'.repeat(64),iso(-90000),type]);
+    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    assert.equal(await compare(),'review_expiry_timing');
+    assert.equal(await receipts(),1);
+  });
+  test('a signed deadline without an expiry push remains comparable after the original period',async()=>{
+    await subscribedBeforeExpiry();await grace();
+    await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
+    assert.equal(await compare(),'compare_free_at_deadline');
+    assert.equal(await receipts(),1);
+  });
   test('period tracking distinguishes an early expiry signal from elapsed grace and delayed recovery',async()=>{
     await subscribedBeforeExpiry();await grace();
     await query("select public.billing_record_sandbox_lifecycle($1,$2,$3,'GRACE_PERIOD_EXPIRED','reconcile','11','12')",
       [uuid(5),'b'.repeat(64),iso(-50000)]);
-    assert.equal(await compare(),'review_period');
+    assert.equal(await compare(),'review_expiry_timing');
     await db.exec("update billing_candidate.sandbox_family_grace set deadline=statement_timestamp()-interval '1 minute'");
     assert.equal(await compare(),'compare_free_at_deadline');
     await send();await status();

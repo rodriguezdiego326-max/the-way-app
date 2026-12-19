@@ -63,7 +63,7 @@ sql(`insert into billing_candidate.daily_usage(account_id,day_utc,feature,used)
  notify pgrst,'reload schema';`);
 const fixture=buildFixture(input);
 const family=fixture.perActor.A.family_profiles[0].id;
-const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts'; export * from './src/lib/deleteOwnedMemories.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,
+const built=await build({stdin:{contents:"export * from './src/lib/dataExport.ts'; export * from './src/lib/deleteOwnedMemories.ts'; export * from './src/lib/memoryPreference.ts';",resolveDir:process.cwd()},tsconfig:'tsconfig.app.json',bundle:true,write:false,
  format:'iife',globalName:'app',platform:'neutral',plugins:[{name:'local-auth',setup(b){
   b.onResolve({filter:/^@\/lib\/supabase$/},()=>({path:'client',namespace:'local'}));
   b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase=activeClient'}));
@@ -161,6 +161,20 @@ sql("grant delete on public.memories to authenticated;");
 await assert.rejects(erase('A','A'),/delete_unconfirmed/);
 assert.deepEqual(LABELS.map(memoryCount),original);
 sql("create policy local_delete_only on public.memories for delete to authenticated using (user_id=(select private.staging_export_actor()))");
+sql(`grant update(active) on public.memories to authenticated;
+ create policy local_active_only on public.memories for update to authenticated
+ using (user_id=(select private.staging_export_actor())) with check (user_id=(select private.staging_export_actor()));`);
+const change=exporter(sessions.A).changeOwnedMemory;
+const one=fixture.perActor.A.memories[0], otherRecord=fixture.perActor.B.memories[0];
+await assert.rejects(change(actorIds.A,otherRecord.id,'delete'),/memory_unconfirmed/);
+await assert.rejects(change(actorIds.A,otherRecord.id,false),/memory_unconfirmed/);
+await change(actorIds.A,one.id,!one.active);
+assert.equal(sql("select active from public.memories where id='"+one.id+"'"),one.active?'f':'t');
+await change(actorIds.A,one.id,'delete');
+assert.deepEqual(LABELS.map(memoryCount),[1004,1,1]);
+await assert.rejects(change(actorIds.A,one.id,'delete'),/memory_unconfirmed/);
+sql('drop policy local_active_only on public.memories; revoke update(active) on public.memories from authenticated');
+console.log('PASS single-record toggle and delete confirmed, filtered and stale changes refused');
 await erase('A','A');
 assert.deepEqual(LABELS.map(memoryCount),[0,1,1]);
 await erase('A','A');
