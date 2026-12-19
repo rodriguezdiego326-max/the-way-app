@@ -64,7 +64,7 @@ if(customer){
  assert.ok(input.trimEnd().endsWith('rollback;'));
  assert.doesNotMatch(input,/\bcommit\s*;|delete from auth\./i);
  const proof=JSON.parse(sql(input.replace('begin;',()=>['begin;',...ask,read('ask-allowance.sql')].join('\n'))));
- assert.equal(Object.keys(proof).length,21);
+ assert.equal(Object.keys(proof).length,24);
  assert.ok(Object.values(proof).every(v=>v===true));
  assert.equal(sql(`select (select count(*) from auth.users),(select count(*) from account_closure.in_flight),
   (select count(*) from public.account_deletion_audit),(select count(*) from billing_candidate.lineages),
@@ -290,6 +290,11 @@ sql(`drop trigger stop_audit on public.account_deletion_audit;
  insert into private.local_hold values('${account.id}');`);
 if(customer){
  const active=()=>sql('select count(*) from account_closure.in_flight');
+ assert.equal(sql('select count(*) from account_closure.pending_auth'),'0');
+ for(const role of ['anon','authenticated','service_role']){
+  assert.equal(sql(`select has_table_privilege('${role}','account_closure.pending_auth','SELECT,INSERT,UPDATE,DELETE'),
+   has_function_privilege('${role}','account_closure.check_new_profile()','EXECUTE')`),'f|f');
+ }
  assert.equal(active(),'0');
  sql(`insert into account_closure.in_flight values('${account.id}',gen_random_uuid(),now()+interval '90 seconds');
       set role service_role; select public.release_closure_attempt_v1('${account.id}',gen_random_uuid());`);
@@ -307,6 +312,15 @@ if(customer){
   assert.equal(await billingAllowed(actor,account.id),false);
  }
  assert.equal(await billingAllowed(peer,peer.id),true);
+ assert.equal(sql(`select count(*),bool_and(account_id='${account.id}') from account_closure.pending_auth`),'1|t');
+ for(const actor of [account,second]){
+  const result=await actor.c.from('profiles').insert({id:account.id,display_name:'Retry'});
+  assert.ok(result.error);
+  assert.ok(['PT409','42501'].includes(result.error.code),result.error.code);
+  assert.equal(await billingAllowed(actor,account.id),false);
+ }
+ assert.equal(sql(`select count(*) from public.profiles where id='${account.id}'`),'0');
+ console.log('PASS both signed-in sessions failed to recreate the deleted profile after lease release');
  console.log('PASS billing denied both real logins after Auth failure while the survivor remained eligible');
 }
 if(customer)assert.equal(sql('select count(*) from account_closure.in_flight'),'0');
@@ -319,6 +333,7 @@ console.log('PASS interrupted Auth cleanup already removed pending question, arc
 console.log('PASS Auth interruption leaves daily quota tied to the remaining Auth identity');
 sql('drop table private.local_hold');
 await invoke(second.token,200);
+if(customer)assert.equal(sql('select count(*) from account_closure.pending_auth'),'0');
 assert.equal(state(account.id),'0|0|0|0|0|0');
 assert.equal(audits(),2);
 await invoke(account.token,401);
@@ -335,6 +350,13 @@ console.log('PASS retry on second session, daily quota erased, both sessions end
 bindingIntact();
 const recreated=ok(await admin.auth.admin.createUser({...account.credentials,email_confirm:true}),'new identity');
 assert.notEqual(recreated.user.id,account.id);
+if(customer){
+ const fresh=await login(account.credentials);
+ assert.equal(await billingAllowed(fresh,recreated.user.id),false);
+ sql(`insert into public.profiles(id,display_name) values('${recreated.user.id}','New identity')`);
+ assert.equal(await billingAllowed(fresh,recreated.user.id),true);
+ console.log('PASS Auth cleanup cleared the pending id, same email with a new id permitted profile setup');
+}
 assert.equal(bind(peer.id),'ownership_conflict');
 assert.equal(bind(recreated.user.id),'ownership_conflict');
 assert.equal(sql(`select count(*) from billing_candidate.lineages where account_id='${recreated.user.id}'`),'0');

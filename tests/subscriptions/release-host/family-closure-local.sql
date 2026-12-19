@@ -134,6 +134,7 @@ begin
    if reason is distinct from 'trial_stop' then raise; end if;
   end;
   if exists(select from account_closure.in_flight)
+   or exists(select from account_closure.pending_auth)
    or exists(select from public.account_deletion_audit)
    or (select profile_id from public.family_profiles where id=house) is distinct from holder
    or billing_candidate.resolve_shared_family(guest) is null
@@ -191,6 +192,23 @@ begin
    or public.billing_reserve_session_ask(holder,hs,false,false) is distinct from 'unavailable'
    or exists(select from billing_candidate.daily_usage where account_id=holder)
   then raise exception 'profile-free access after lease release'; end if;
+  if not exists(select from account_closure.pending_auth where account_id=holder)
+   or exists(select from account_closure.pending_auth where account_id=guest)
+   or account_closure.clean_expired()<>0
+  then raise exception 'unexpected outstanding deletion'; end if;
+  begin
+   insert into public.profiles(id,display_name) values(holder,'Retry');
+   raise exception 'recreated profile';
+  exception when sqlstate 'PT409' then
+   if sqlerrm<>'account closure pending' then raise; end if;
+  end;
+  if exists(select from public.profiles where id=holder)
+   or public.billing_check_active_session(holder,hs) is distinct from false
+   or public.billing_session_ask_allowance(holder,hs,false) is not null
+   or public.billing_reserve_session_ask(holder,hs,false,true) is distinct from 'unavailable'
+   or exists(select from billing_candidate.daily_usage where account_id=holder)
+  then raise exception 'profile return reopened service'; end if;
+  report:=report||'{"released_lease_still_closed":true,"profile_return_rejected":true,"ask_remains_closed":true}';
   report:=report||'{"pending_auth_closed":true,"unrelated_release_denied":true,"auth_failure_no_spend":true}';
   if (select profile_id from public.family_profiles where id=house) is distinct from guest
    or (select role from public.family_account_memberships where id=gm) is distinct from 'OWNER'

@@ -14,6 +14,32 @@ create table account_closure.in_flight (
 alter table account_closure.in_flight enable row level security;
 revoke all on account_closure.in_flight from public, anon, authenticated, service_role;
 
+-- A confirmed data deletion can outlive the retry lease if Auth fails.
+-- Keep only the unresolved Auth id. Its removal cascades with the login.
+create table account_closure.pending_auth (
+  account_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table account_closure.pending_auth enable row level security;
+revoke all on account_closure.pending_auth from public,anon,authenticated,service_role;
+
+-- Check after the write passes caller permissions. A profile creation
+-- racing an erasure must serialize on the same identity. A later login
+-- with a new UUID remains independent of this one.
+create function account_closure.check_new_profile()
+returns trigger language plpgsql security definer set search_path='' set lock_timeout='3s' as $guard$
+begin
+  if tg_op='UPDATE' and old.id=new.id then return null; end if;
+  perform 1 from auth.users u where u.id=new.id for key share;
+  if exists(select from account_closure.pending_auth p where p.account_id=new.id) then
+    raise exception 'account closure pending' using errcode='PT409';
+  end if;
+  return null;
+end;
+$guard$;
+revoke all on function account_closure.check_new_profile() from public,anon,authenticated,service_role;
+create trigger prevent_closed_profile_return after insert or update of id on public.profiles
+ for each row execute function account_closure.check_new_profile();
+
 create function account_closure.erase_data(
   p_user_id uuid, p_session uuid, p_app_version text, p_attempt uuid
 ) returns boolean
@@ -26,7 +52,7 @@ begin
   -- prevent the data commit, even if getUser has already returned.
   perform 1 from auth.users u where u.id = p_user_id
     and u.deleted_at is null and (u.banned_until is null or u.banned_until <= clock_timestamp())
-    for share;
+    for update;
   if not found then return false; end if;
   select s.not_after into deadline from auth.sessions s
     where s.id = p_session and s.user_id = p_user_id for share;
@@ -45,6 +71,8 @@ begin
   if deadline is not null and deadline <= clock_timestamp() then
     raise exception 'session ended' using errcode='PT401';
   end if;
+  insert into account_closure.pending_auth(account_id) values(p_user_id)
+    on conflict(account_id) do nothing;
   perform public.delete_account_data(p_user_id, p_app_version);
   update account_closure.in_flight set expires_at=clock_timestamp()+interval '90 seconds'
     where account_id=p_user_id and attempt=p_attempt;
@@ -123,6 +151,7 @@ returns boolean language sql stable security definer set search_path='' as $$
  where s.id=p_session and s.user_id=p_account and (s.not_after is null or s.not_after>statement_timestamp())
  and (u.banned_until is null or u.banned_until<=statement_timestamp()) and u.deleted_at is null
  and exists(select from public.profiles p where p.id=p_account)
+ and not exists(select from account_closure.pending_auth p where p.account_id=p_account)
  and not exists(select from account_closure.in_flight f where f.account_id=p_account and f.expires_at>statement_timestamp()))
 $$;
 revoke all on function billing_candidate.check_active_session(uuid,uuid) from public,anon,authenticated,service_role;
