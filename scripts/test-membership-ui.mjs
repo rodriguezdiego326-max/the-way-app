@@ -314,6 +314,18 @@ for(const es of [false,true]){
   finally{await act(async()=>root.unmount());for(const key of Object.keys(fixture))delete fixture[key];Object.assign(fixture,saved)}
  };
  const click=async b=>act(async()=>{b.click()});
+ test(language+' distinguishes joining a household from accepting a paid seat',()=>screen(async()=>{
+  for(const annual of [false,true]){
+   if(annual)await click(button(es?'Anual':'Yearly'));
+   const [plus,family]=buyButtons().map(b=>b.closest('section').textContent);
+   assert.match(plus,es?/Estudio profundo para preguntas bíblicas/:/Deep Study for Bible questions/);
+   assert.doesNotMatch(plus,/REACH|ALCANCE|eligibility review|revisión de elegibilidad/i);
+   assert.match(family,es?/Unirte al hogar no activa el acceso de pago/:/Joining a household does not start paid access/);
+   assert.match(family,es?/Ambos adultos deben pasar una revisión/:/Both adults need an eligibility review/);
+   assert.match(family,es?/aceptar otra invitación/:/accept a separate invitation/);
+  }
+  assert.deepEqual(fixture.purchases,[]);
+ }));
  test(language+' displays daily limits for each plan, rechecks changes and hides paused offers',()=>screen(async()=>{
   const unit=es?'consultas diarias':'Ask SOLAPATH requests';
   const checkLimits=()=>{
@@ -1001,11 +1013,13 @@ for(const es of [false,true])test('shared Ask is explained only while confirmed,
  fixture.language=es?'es':'en';fixture.access={owner:false,subscription:false,translation:false};fixture.error=false;
  fixture.billing={enabled:true,checkoutEnabled:false,plan:'free',askAllowance:{...balance,viaFamily:true}};
  const root=createRoot(host),buys=fixture.purchases.length;
+ const redundant=es?/no necesitas otra compra/:/don’t need a separate purchase/;
  const shared=es?/Un plan Familia compartido/:/A shared Family plan/;
  const reload=()=>act(async()=>button(es?'Actualizar detalles de los planes':'Refresh plan details').click());
  try{
   await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));
   assert.match(host.textContent,shared);
+  assert.match(host.textContent,redundant);
   assert.match(host.textContent,es?/Quedan 0 de 17/:/0 of 17 requests left/);
   assert.equal(button(es?'Compras nuevas en pausa':'New purchases paused').disabled,true);
   assert.equal(button(es?'Restaurar compras':'Restore purchases').disabled,false);
@@ -1013,6 +1027,7 @@ for(const es of [false,true])test('shared Ask is explained only while confirmed,
    fixture.billing={enabled:true,checkoutEnabled:false,plan:'free',askAllowance};
    await reload();
    assert.doesNotMatch(host.textContent,shared);
+   assert.doesNotMatch(host.textContent,redundant);
   }
   assert.equal(fixture.purchases.length,buys);
  }finally{await act(async()=>root.unmount())}
