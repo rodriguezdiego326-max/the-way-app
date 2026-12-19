@@ -526,10 +526,14 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("invalid_purchase_request"); return
         }
         Task { @MainActor in
+            // Only a failure known to precede StoreKit handoff can retire
+            // the unsent review. Any ambiguous completion still needs recovery.
+            var beforeHandoff = false
             do {
                 guard productionCheckoutEnabled, !productionAttemptInFlight else { throw Failure("production_checkout_disabled") }
                 productionAttemptInFlight = true
                 defer { productionAttemptInFlight = false }
+                beforeHandoff = true
                 let revision = productionRevision
                 try await productionAppVerified()
                 guard let product = try await Product.products(for: [id]).first,
@@ -554,6 +558,7 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                       window.isKeyWindow, !window.isHidden,
                       let scene = window.windowScene, scene.activationState == .foregroundActive,
                       UIApplication.shared.applicationState == .active else { throw Failure("purchase_scene_unavailable") }
+                beforeHandoff = false
                 switch try await product.purchase(confirmIn: scene, options: [.appAccountToken(token)]) {
                 case .success(let result):
                     guard case .verified(let tx) = result, tx.environment == .production,
@@ -565,7 +570,13 @@ public class AppleSubscriptionsPlugin: CAPPlugin, CAPBridgedPlugin {
                 case .pending: call.resolve(["status": "pending"])
                 @unknown default: throw Failure("unknown_purchase_result")
                 }
-            } catch { reject(call, error, stage: "production_purchase") }
+            } catch {
+                if beforeHandoff {
+                    call.resolve(["status": "checkout_not_started"])
+                } else {
+                    reject(call, error, stage: "production_purchase")
+                }
+            }
         }
     }
 

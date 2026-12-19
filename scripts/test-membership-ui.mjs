@@ -347,6 +347,19 @@ for(const es of [false,true]){
   assert.equal(fixture.checks,0);
   await locked();
  }));
+ test(language+' preflight failure leaves Restore available and waits for a new tap',()=>screen(async()=>{
+  fixture.outcome='preflight';
+  await click(buyButtons()[1]);
+  assert.ok(host.textContent.includes(es?'No se abrió la compra de Apple':'Apple checkout did not open'));
+  assert.equal(button(restore).disabled,false);
+  assert.equal(fixture.savedReview,undefined);
+  await click(button(refresh));
+  assert.equal(fixture.purchases.length,1);
+  fixture.outcome='cancelled';
+  await click(buyButtons()[0]);
+  assert.equal(fixture.purchases.length,2);
+  assert.equal(fixture.restores,0);
+ }));
  test(language+' stale and missing Apple offers block the sheet and require a new explicit tap',()=>screen(async()=>{
   for(const [kind,message] of [['quote_changed',es?'Apple actualizó':'Apple updated'],
    ['quote_unavailable',es?'No pudimos confirmar el precio':'Could not confirm the Apple price']]){

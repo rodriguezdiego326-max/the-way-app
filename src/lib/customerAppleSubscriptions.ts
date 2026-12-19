@@ -30,7 +30,7 @@ function currentAllowance(value: unknown, plan: CustomerPlan): AskAllowance | un
 }
 export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; dailyAsk?: DailyAskLimits; askAllowance?: AskAllowance; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
-type Result = { status: 'purchased' | 'cancelled' | 'pending' | 'interrupted' | 'quote_changed'; transactionId?: string; signedTransaction?: string };
+type Result = { status: 'purchased' | 'cancelled' | 'pending' | 'interrupted' | 'checkout_not_started' | 'quote_changed'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
   productionCheckoutStatus(): Promise<{ enabled: boolean }>;
   productionPurchase(input: { productId: string; accountToken: string; displayedQuote?: string }): Promise<Result>;
@@ -277,10 +277,11 @@ export async function purchaseCustomerMembership(productId: string, displayed: D
       throw error;
     }
     const result = await native.productionPurchase({ productId, accountToken: account, ...(displayedQuote ? { displayedQuote } : {}) });
-    if (result.status === 'interrupted' || result.status === 'quote_changed') {
+    if (result.status === 'interrupted' || result.status === 'quote_changed' || result.status === 'checkout_not_started') {
       // Native preflight stopped before presenting the Apple sheet.
       await withReview(() => clearReview(key, review.id)).catch(() => { throw Error('review_update_failed'); });
       await sameAccount(account);
+      if (result.status === 'checkout_not_started') throw Error('checkout_not_started');
       throw Error(result.status === 'quote_changed' ? 'quote_changed' : 'checkout_interrupted');
     }
     // Update only the initiating account, including on a switch in the sheet.

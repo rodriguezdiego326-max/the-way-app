@@ -263,6 +263,9 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
           'No pudimos confirmar el precio de Apple. La compra no se inició. Actualiza los detalles del plan.'));
       } else if (error instanceof Error && error.message === 'checkout_terms_changed') {
         setPurchaseNotice(text('Plan limits changed. Review the updated limits before continuing.', 'Los límites cambiaron. Revisa los nuevos límites antes de continuar.'));
+      } else if (error instanceof Error && error.message === 'checkout_not_started') {
+        setPurchaseNotice(text('Apple checkout did not open. Review the plan details before trying again.',
+          'No se abrió la compra de Apple. Revisa los detalles del plan antes de volver a intentarlo.'));
       } else if (error instanceof Error && error.message === 'checkout_interrupted') {
         setPurchaseNotice(text('Apple sent a purchase update. Checkout did not open.', 'Apple envió una actualización de compra. No se inició la compra.'));
       } else if (error instanceof Error && ['checkout_paused','checkout_review','receipt_check_required'].includes(error.message)) {

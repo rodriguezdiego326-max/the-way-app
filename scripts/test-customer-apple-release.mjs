@@ -1042,3 +1042,24 @@ test('paid offer fields reach native checkout intact without unrelated data',asy
  assert.deepEqual(JSON.parse(f.calls.find(c=>c[0]==='purchase')[1].displayedQuote),offer);
  assert.equal(f.storage.size,0);
 });
+
+test('only a definite native preflight failure retires the unsent reminder',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'checkout_not_started',...row}});
+ await assert.rejects(m.purchaseCustomerMembership(family,limits),/checkout_not_started/);
+ assert.equal(f.storage.size,0);
+ assert.equal(count(f,'claim')+count(f,'finish')+count(f,'restore'),0);
+ f.onSheet=()=>{throw Error('lost result')};
+ await assert.rejects(m.purchaseCustomerMembership(family,limits),/lost result/);
+ assert.equal((await m.loadCustomerBillingStatus()).review.outcome,'unconfirmed');
+ await assert.rejects(m.purchaseCustomerMembership(family,limits),/checkout_review/);
+ assert.equal(count(f,'purchase'),2);
+});
+test('retiring a preflight attempt cannot clear a reminder on the next account',async()=>{
+ const {module:m,f}=await harness({...live,purchase:{status:'pending'}});
+ f.account=other;await m.purchaseCustomerMembership(family,limits);
+ const saved=(await m.loadCustomerBillingStatus()).review.id;
+ f.account=account;f.switchOnSheet=other;f.purchase={status:'checkout_not_started'};
+ await assert.rejects(m.purchaseCustomerMembership(product,limits),/account_changed/);
+ assert.equal(f.storage.size,1);
+ assert.equal((await m.loadCustomerBillingStatus()).review.id,saved);
+});

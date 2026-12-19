@@ -36,6 +36,7 @@ export const fixtures={
    if(f.outcome==='changed'){f.billing.dailyAsk={...limits,family:31};throw Error('checkout_terms_changed')}
    const target=id.includes('.family.')?'family':'personal_plus';
    const outcome=f.outcome??'verified';
+   if(outcome==='preflight')throw Error('checkout_not_started');
    if(outcome==='interrupted')throw Error('checkout_interrupted');
    if(outcome==='paused'){f.billing.checkoutEnabled=false;throw Error('checkout_paused')}
    if(outcome!=='cancelled')f.savedReview={id:'attempt',target,changingTier:f.billing.plan!==target,outcome:outcome==='error'?'unconfirmed':outcome};

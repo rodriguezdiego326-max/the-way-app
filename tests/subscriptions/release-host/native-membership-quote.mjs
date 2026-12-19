@@ -108,3 +108,102 @@ try{
  execFileSync('swiftc',[join(dir,'main.swift'),'-o',join(dir,'compare')],{stdio:'inherit'});
  execFileSync(join(dir,'compare'),[],{stdio:'inherit'});
 }finally{rmSync(dir,{recursive:true,force:true})}
+
+// Drive the actual decision body with a synchronous test entry point for
+// the Task wrapper. Only the OS, plugin and StoreKit dependencies are fakes.
+const body=checkout.replace('@objc func productionPurchase(_ call: CAPPluginCall) {','func productionPurchase(_ call: CAPPluginCall) async {')
+ .replace('Task { @MainActor in','do {');
+const exercise=`import Foundation
+var scenario=""
+var sheets=0
+struct Failure:Error { init(_ name:String){} }
+final class CAPPluginCall {
+ var outcome:String?
+ func getString(_ name:String)->String? { name == "accountToken" ? UUID().uuidString : "plan" }
+ func reject(_ error:String){precondition(outcome==nil);outcome="reject"}
+ func resolve(_ row:[String:String]){precondition(outcome==nil);outcome=row["status"]}
+}
+class Window {
+ var viewController:Window? { self }
+ var viewIfLoaded:Window? { self }
+ var window:Window? { self }
+ var windowScene:Window? { self }
+ var isKeyWindow:Bool {scenario != "scene"}
+ let isHidden=false
+ enum State { case foregroundActive, active }
+ let activationState=State.foregroundActive
+}
+struct UIApplication {static let shared=UIApplication();let applicationState=Window.State.active}
+struct Transaction {
+ enum Environment {case production}
+ let environment=Environment.production
+ let appAccountToken:UUID?
+ let productID="plan",id=11
+}
+enum Verification {
+ case verified(Transaction),unverified
+ var jwsRepresentation:String {"test"}
+}
+struct Product {
+ enum Option {case appAccountToken(UUID)}
+ enum Outcome {case success(Verification),userCancelled,pending}
+ var subscription:Product? { self }
+ var isEligibleForIntroOffer:Bool { get async {false} }
+ static func products(for ids:[String]) async throws ->[Product]{
+  if scenario=="catalog" {throw Failure("lookup")}
+  return scenario=="missing" ? [] : [Product()]
+ }
+ func purchase(confirmIn scene:Window, options:[Option]) async throws ->Outcome {
+  sheets+=1
+  switch scenario {
+  case "cancel":return .userCancelled
+  case "pending":return .pending
+  case "wrong":return .success(.verified(Transaction(appAccountToken:nil)))
+  case "unverified":return .success(.unverified)
+  case "approved":
+   let Option.appAccountToken(token)=options[0]
+   return .success(.verified(Transaction(appAccountToken:token)))
+  default:throw Failure("lost")
+  }
+ }
+}
+final class Plugin {
+ var productionAttemptInFlight=false
+ var productionCheckoutEnabled:Bool {scenario != "disabled"}
+ let productionRevision=0,productIDs=["plan"]
+ let bridge:Window?=Window()
+ func productionAppVerified() async throws {if scenario=="app"{throw Failure("app")}}
+ func matchesMembership(_ p:Product,requestedID:String)->Bool {true}
+ func quoteMatches(_ s:String?,product:Product,eligible:Bool)->Bool {scenario != "quote"}
+ func productionSamples(_ token:UUID,unfinishedOnly:Bool) async throws -> [String] {
+  if scenario=="queue"{throw Failure("queue")}
+  return scenario=="outstanding" ? ["11"] : []
+ }
+ func reject(_ call:CAPPluginCall,_ error:Error,stage:String){call.reject(stage)}
+ func notifyListeners(_ event:String,data:[String:String]){}
+ NATIVE_BODY
+}
+@main struct Exercise {
+ static func main() async {
+  let plugin=Plugin()
+  let cases:[(String,String,Int)]=[
+   ("disabled","reject",0),("app","checkout_not_started",0),("catalog","checkout_not_started",0),
+   ("missing","checkout_not_started",0),("quote","quote_changed",0),("queue","checkout_not_started",0),
+   ("outstanding","interrupted",0),("scene","checkout_not_started",0),("cancel","cancelled",1),
+   ("pending","pending",1),("wrong","reject",1),("unverified","reject",1),("lost","reject",1),("approved","purchased",1)]
+  for (test,expected,count) in cases {
+   scenario=test;sheets=0
+   let call=CAPPluginCall()
+   await plugin.productionPurchase(call)
+   precondition(call.outcome==expected && sheets==count && !plugin.productionAttemptInFlight,test)
+  }
+  print("PASS",cases.count,"Swift handoff paths with simulated StoreKit and UIKit")
+ }
+}`.replace('NATIVE_BODY',body);
+const scratch=mkdtempSync(join(tmpdir(),'handoff-'));
+try {
+ const path=join(scratch,'exercise.swift'),binary=join(scratch,'exercise');
+ writeFileSync(path,exercise);
+ execFileSync('swiftc',['-parse-as-library',path,'-o',binary],{stdio:'inherit'});
+ execFileSync(binary,[],{stdio:'inherit'});
+} finally {rmSync(scratch,{recursive:true,force:true})}
