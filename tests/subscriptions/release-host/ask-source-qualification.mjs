@@ -74,7 +74,8 @@ test('Commercial Ask with the actual empty clearance list skips source and cache
 });
 test('Expired, ambiguous, invalid and incomplete commercial clearances cannot initiate library requests',async()=>{
  for(const change of [{worldwide:false},{commercialAI:false},{rightsReference:' '},{sourceId:'bad,scope'},
-  {expiresAt:'2001-01-01T00:00:00Z'},{expiresAt:'invalid'},null]){
+  {expiresAt:'2001-01-01T00:00:00Z'},{expiresAt:'invalid'},{expiresAt:'2099-02-29T12:00:00Z'},
+  {expiresAt:'2099-01-01'},{expiresAt:'2099-01-01T00:00:00'},null]){
   const rights=change?[{...approved,...change}]:[approved,approved];
   const r=await ask({rights});assert.equal(r.requests.length,0);absent(r);
  }
