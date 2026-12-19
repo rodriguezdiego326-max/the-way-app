@@ -1,13 +1,13 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-archive-recall-363]
+    branches: [codex/regular-ask-storage-continuity-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
   regular:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '6a7a34eeaff675968abfb0077d8230b30edafec1'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'ce6e73660161cbcc6a84adfcfaee2bc936bb518b'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -17,14 +17,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: '6a7a34eeaff675968abfb0077d8230b30edafec1'
+          ref: 'ce6e73660161cbcc6a84adfcfaee2bc936bb518b'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = '6a7a34eeaff675968abfb0077d8230b30edafec1'
+          test "$(git rev-parse HEAD)" = 'ce6e73660161cbcc6a84adfcfaee2bc936bb518b'
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck all regular app sources
         run: |
@@ -50,8 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [export, ask]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '6a7a34eeaff675968abfb0077d8230b30edafec1'
+        scenario: [export, ask, combined, storage]
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'ce6e73660161cbcc6a84adfcfaee2bc936bb518b'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -61,17 +61,24 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: '6a7a34eeaff675968abfb0077d8230b30edafec1'
+          ref: 'ce6e73660161cbcc6a84adfcfaee2bc936bb518b'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = '6a7a34eeaff675968abfb0077d8230b30edafec1'
+          test "$(git rev-parse HEAD)" = 'ce6e73660161cbcc6a84adfcfaee2bc936bb518b'
           npm ci --ignore-scripts --no-audit --no-fund
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
           version: '2.84.2'
       - name: Exercise real local Auth and Edge Runtime
-        run: bash tests/subscriptions/release-host/ask-local-auth.sh ${{ matrix.scenario }}
+        env:
+          CASE_NAME: ${{ matrix.scenario }}
+        run: |
+          if [[ "$CASE_NAME" == combined ]]; then
+            SOLAPATH_COMBINED_TEST=1 bash tests/subscriptions/release-host/ask-local-auth.sh export
+          else
+            bash tests/subscriptions/release-host/ask-local-auth.sh "$CASE_NAME"
+          fi
