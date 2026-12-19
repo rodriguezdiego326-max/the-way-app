@@ -243,6 +243,22 @@ assert.equal(state(account.id),'1|1|1|1|2|1');
 assert.equal(audits(),0);
 console.log(customer?'PASS ended customer session rejected while the other login remained valid':'PASS unmarked caller and ended session rejected without deletion');
 const second=await login(account.credentials);
+const pending=async actor=>ok(await actor.c.rpc('my_account_removal_pending_v1'),'my pending removal');
+const summary=(state,pending,active_attempt,expired_attempt,no_attempt)=>{
+ const query=readFileSync(new URL('customer-closure/pending-summary.sql',import.meta.url),'utf8');
+ assert.match(query,/begin read only;/);
+ const output=JSON.parse(sql(query));
+ assert.deepEqual(output,{state,pending,active_attempt,expired_attempt,no_attempt,inconsistent:0});
+};
+if(customer){
+ summary('QUIET',0,0,0,0);
+ assert.equal(await pending(account),false);
+ assert.equal(await pending(peer),false);
+ assert.ok((await client().rpc('my_account_removal_pending_v1')).error);
+ assert.ok((await admin.rpc('my_account_removal_pending_v1')).error);
+ assert.ok((await peer.c.rpc('my_account_removal_pending_v1',{account:account.id})).error);
+ assert.equal(sql("select prosecdef from pg_proc where oid='public.my_account_removal_pending_v1()'::regprocedure"),'f');
+}
 const billingAllowed=async(actor,id)=>{
  const session=JSON.parse(Buffer.from(actor.token.split('.')[1],'base64url')).session_id;
  return ok(await admin.rpc('billing_check_active_session',{p_session:session,p_account:id}),'billing session');
@@ -332,6 +348,15 @@ if(customer){
 }
 await invoke(account.token,500,'auth');
 if(customer){
+ summary('REVIEW',1,0,0,1);
+ assert.equal(await pending(peer),false);
+ const sid=JSON.parse(Buffer.from(second.token.split('.')[1],'base64url')).session_id;
+ assert.match(sid,/^[a-f0-9-]{36}$/);
+ sql(`update auth.sessions set not_after=now()-interval '1 minute' where id='${sid}'`);
+ assert.ok((await second.c.rpc('my_account_removal_pending_v1')).error);
+ sql(`update auth.sessions set not_after=null where id='${sid}'`);
+ for(const actor of [account,second])assert.equal(await pending(actor),true);
+ console.log('PASS self-only removal state, two sessions true, peer false, expired login, anonymous, service and foreign lookup denied');
  for(const actor of [account,second]){
   ok(await actor.c.auth.getUser(),'Auth still present');
   assert.equal(await billingAllowed(actor,account.id),false);
@@ -358,6 +383,11 @@ console.log('PASS interrupted Auth cleanup already removed pending question, arc
 console.log('PASS Auth interruption leaves daily quota tied to the remaining Auth identity');
 sql('drop table private.local_hold');
 await invoke(second.token,200);
+if(customer){
+ summary('QUIET',0,0,0,0);
+ assert.equal(await pending(peer),false);
+ assert.ok((await second.c.rpc('my_account_removal_pending_v1')).error);
+}
 if(customer)assert.equal(sql('select count(*) from account_closure.pending_auth'),'0');
 assert.equal(state(account.id),'0|0|0|0|0|0');
 assert.equal(audits(),2);
@@ -397,6 +427,14 @@ if(customer){
  const raceLogin=await login(account.credentials);
  const session=JSON.parse(Buffer.from(raceLogin.token.split('.')[1],'base64url')).session_id;
  await setupDuringRemoval({sql,account:recreated.user.id,session});
+ summary('IN_PROGRESS',1,1,0,0);
+ sql(`update account_closure.in_flight set expires_at=now()-interval '1 minute' where account_id='${recreated.user.id}'`);
+ summary('REVIEW',1,0,1,0);
+ assert.equal(sql('select account_closure.clean_expired()'),'1');
+ summary('REVIEW',1,0,0,1);
+ assert.equal(await pending(raceLogin),true);
+ assert.equal(await pending(peer),false);
+ console.log('PASS aggregate monitor quiet, active, expired, missing lease, retry and cleanup, pending status survived lease expiry');
  peerIntact();
  assert.equal(await billingAllowed(peer,peer.id),true);
  bindingIntact();

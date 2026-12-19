@@ -130,6 +130,31 @@ returns integer language sql security invoker set search_path='' as $cleanup$
 $cleanup$;
 revoke all on function account_closure.clean_expired() from public,anon,authenticated,service_role;
 
+-- The setup screen may check the caller's own outstanding deletion.
+-- No caller-supplied identifier and no access to the marker table.
+create function private.solapath_removal_pending_v1()
+returns boolean language plpgsql stable security definer set search_path='' as $status$
+declare
+ actor uuid:=auth.uid();
+ sid uuid:=nullif(auth.jwt()->>'session_id','')::uuid;
+begin
+ if actor is null or sid is null or not exists(
+  select from auth.sessions s join auth.users u on u.id=s.user_id
+  where s.id=sid and s.user_id=actor and (s.not_after is null or s.not_after>statement_timestamp())
+  and u.deleted_at is null and (u.banned_until is null or u.banned_until<=statement_timestamp()))
+ then raise exception 'session unavailable' using errcode='42501'; end if;
+ return exists(select from account_closure.pending_auth p where p.account_id=actor);
+end;
+$status$;
+revoke all on function private.solapath_removal_pending_v1() from public,anon,authenticated,service_role;
+grant execute on function private.solapath_removal_pending_v1() to authenticated;
+create function public.my_account_removal_pending_v1()
+returns boolean language sql stable security invoker set search_path='' as $status$
+ select private.solapath_removal_pending_v1()
+$status$;
+revoke all on function public.my_account_removal_pending_v1() from public,anon,authenticated,service_role;
+grant execute on function public.my_account_removal_pending_v1() to authenticated;
+
 -- Billing and Ask must stop admitting new requests after the data step,
 -- even if Auth is slow or returns a definite failure. The deletion retry
 -- uses its own Auth checks above and still works without a profile.
