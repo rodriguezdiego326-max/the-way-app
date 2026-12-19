@@ -46,6 +46,21 @@ select relation, operation, fields,case
  when not exists (select from pg_policy p where p.polrelid=t.oid and p.polpermissive
    and p.polcmd::text in ('*',t.cmd) and (0=any(p.polroles) or 'authenticated'::regrole::oid=any(p.polroles)))
    then 'missing_policy'
+ -- Owner checks alone do not establish that a login is still active.
+ -- Require the reviewed restrictive policy across all profile actions.
+ -- Read with the family and Ask catalogs covering the underlying session checks.
+ when relation='profiles' and not exists (
+   select from pg_policy p join pg_proc guard on guard.oid=to_regprocedure('private.staging_export_actor()')
+   where p.polrelid=t.oid and not p.polpermissive and p.polcmd='*'
+    and p.polroles=array['authenticated'::regrole::oid]
+    and pg_get_expr(p.polqual,t.oid)='(id = ( SELECT private.staging_export_actor() AS staging_export_actor))'
+    and pg_get_expr(p.polwithcheck,t.oid)='(id = ( SELECT private.staging_export_actor() AS staging_export_actor))'
+    and guard.proowner='postgres'::regrole and guard.prosecdef and guard.provolatile='s'
+    and guard.proconfig=array['search_path=""'] and guard.prorettype='uuid'::regtype
+    and encode(sha256(convert_to(guard.prosrc,'UTF8')),'hex')='f9651e35283d46b7896c3190065d1435d698608c2b161ace2db4f1efe7220ed9'
+    and has_function_privilege('authenticated',guard.oid,'EXECUTE')
+    and not has_function_privilege('anon',guard.oid,'EXECUTE')
+ ) then 'review_profile_session'
  else 'test_signed_in' end as next_check
 from targets t order by relation,operation,fields;
 rollback;

@@ -16,12 +16,11 @@ export const writePermissions=`
 `;
 
 // Ask runs in a separate ephemeral stack from the export fixture.
+// Use the same reviewed helper as the export database, down to its source hash.
+const helper=readFileSync(new URL('../staging-export/schema-access.sql',import.meta.url),'utf8')
+ .match(/^CREATE FUNCTION private\.staging_export_actor\(\) RETURNS uuid[\s\S]*?^GRANT EXECUTE ON FUNCTION private\.staging_export_actor\(\) TO authenticated;/m)[0];
 export const chatFixture=`
- create function private.staging_export_actor() returns uuid language sql stable security definer set search_path='' as $$
-   select private.billing_require_active_actor()
- $$;
- revoke all on function private.staging_export_actor() from public,anon,authenticated,service_role;
- grant execute on function private.staging_export_actor() to authenticated;
+ ${helper}
  create table public.ask_conversations(
   id uuid primary key default gen_random_uuid(),user_id uuid not null references public.profiles(id) on delete cascade,
   title text not null,intent text not null,language text not null,created_at timestamptz default now(),

@@ -1,3 +1,4 @@
+import {profileSessionFixture} from './profile-session-fixture.mjs';
 import {localPurpose,memoryControls} from './memory-controls-fixture.mjs';
 // Disposable in-memory database only. These policies never ship with the app.
 import {readFileSync} from 'node:fs';
@@ -96,4 +97,36 @@ test('chat transaction requires the reviewed invoker, active owner and both inse
  // The remaining single-column cascade alone cannot guarantee matching owners.
  await db.exec('alter table public.ask_messages drop constraint a17_ask_messages_parent_owner');
  assert.equal(await removal(),'review_cascade');
+});
+
+test('profile consent and Memory updates require a current login and the same account',async t=>{
+ const db=await openFormerHouseholdFixture({currentLedger:true});
+ t.after(()=>db.close());
+ const audit=readFileSync(new URL('privacy-write-readiness.sql',import.meta.url),'utf8');
+ const checks=async()=> (await db.exec(audit))[2].rows.filter(r=>r.relation==='profiles').map(r=>r.next_check);
+ const expect=async result=>assert.deepEqual(await checks(),[result,result]);
+ // Model a separate rehearsal only. No hosted project or connection.
+ await db.exec(`grant update(memory_enabled,ai_processing_consent,ai_processing_consent_at,ai_processing_consent_version)
+  on public.profiles to authenticated;`);
+ await expect('review_profile_session');
+ await db.exec(profileSessionFixture);
+ await expect('test_signed_in');
+ const sub=INPUT.actorIds.A;
+ for(const who of ['A','B'])await startSyntheticSession(db,who);
+ const update=(sid,target,account=sub)=>db.transaction(async tx=>{
+  const claims={sub:account,session_id:sid,role:'authenticated',exp:Math.floor(Date.now()/1000)+900};
+  await tx.exec('set local role authenticated');
+  await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",[account,JSON.stringify(claims)]);
+  return (await tx.query('update public.profiles set memory_enabled=false,ai_processing_consent=false where id=$1 returning id',[target])).rows.length;
+ });
+ assert.equal(await update(sessionId('A'),sub),1);
+ assert.equal(await update(sessionId('A'),INPUT.actorIds.B),0);
+ await assert.rejects(update(sessionId('B'),sub),/active_session_required/);
+ await db.query('delete from auth.sessions where id=$1',[sessionId('A')]);
+ await assert.rejects(update(sessionId('A'),sub),/active_session_required/);
+ assert.equal(await update(sessionId('B'),INPUT.actorIds.B,INPUT.actorIds.B),1);
+ await db.exec('alter policy local_profile_active on public.profiles with check(true)');
+ await expect('review_profile_session');
+ await db.exec('drop policy local_profile_active on public.profiles');
+ await expect('review_profile_session');
 });

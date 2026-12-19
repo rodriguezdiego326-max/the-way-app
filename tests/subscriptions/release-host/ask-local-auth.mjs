@@ -1,3 +1,4 @@
+import {profileSessionFixture} from './profile-session-fixture.mjs';
 // Real password sessions on the one-use Supabase stack created by ask-local-auth.sh.
 import {chatFixture} from './history-local-schema.mjs';
 import {citationFixture,testRight} from './ask-citation-fixture.mjs';
@@ -46,13 +47,18 @@ sql(['begin;',...statements,rateDDL,chatFixture,citationFixture,`
  grant select(id,ai_processing_consent,ai_processing_consent_version,memory_enabled) on public.profiles to service_role;
  grant select on public.profiles to authenticated;
  grant update(ai_processing_consent,ai_processing_consent_at,ai_processing_consent_version,memory_enabled) on public.profiles to authenticated;
- create policy local_profile_read on public.profiles for select to authenticated using(id=(select private.staging_export_actor()));
+ create policy local_profile_read on public.profiles for select to authenticated using(id=(select auth.uid()));
  create policy local_profile_change on public.profiles for update to authenticated
-  using(id=(select private.staging_export_actor())) with check(id=(select private.staging_export_actor()));
+  using(id=(select auth.uid())) with check(id=(select auth.uid()));
+ ${profileSessionFixture}
  update billing_candidate.usage_limits set daily_ask=2 where plan='free';
  update billing_candidate.usage_limits set daily_ask=7 where plan='personal_plus';
  update billing_candidate.usage_limits set daily_ask=11 where plan='family';
  notify pgrst,'reload schema';commit;`].join('\n'));
+const profileChecks=sql(readFileSync(new URL('privacy-write-readiness.sql',import.meta.url),'utf8'))
+ .split('\n').filter(row=>row.startsWith('profiles|UPDATE|')).map(row=>row.split('|').at(-1));
+assert.deepEqual(profileChecks,['test_signed_in','test_signed_in']);
+console.log('PASS catalog confirmed restrictive profile checks on both consent and Memory');
 console.log('PASS local schema installed with real auth.users and auth.sessions');
 await delay(2200);
 const client=(key=ANON_KEY)=>createClient(origin,key,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}});
@@ -331,7 +337,9 @@ for(const [route,method,body] of [
  ['ask_conversations?id=eq.'+chatId,'GET'],
  ['ask_messages?conversation_id=eq.'+chatId,'GET'],
  ['ask_conversations?id=eq.'+chatId,'DELETE'],
+ ['profiles?id=eq.'+member.id,'GET'],
  ['profiles?id=eq.'+member.id,'PATCH',{memory_enabled:true}],
+ ['profiles?id=eq.'+member.id,'PATCH',{ai_processing_consent:false,ai_processing_consent_version:null,ai_processing_consent_at:null}],
  ['rpc/start_ask_chat_v1','POST',{p_account:member.id,p_chat:crypto.randomUUID(),p_question:'Ended session',p_intent:'life',p_language:'en'}]
 ]){
  const response=await fetch(origin+'/rest/v1/'+route,{method,redirect:'error',signal:AbortSignal.timeout(6000),
@@ -341,7 +349,9 @@ for(const [route,method,body] of [
  await response.arrayBuffer();
 }
 assert.equal((await readMember()).memory_enabled,false);
+assert.ok(prefs.hasCurrentAiConsent(await readMember()));
 await privateChat();
+console.log('PASS same account retains consent and Memory after the second login ends');
 console.log('PASS ended second login denied chat reads, creation, deletion and Memory changes while first login remains active');
 await checkBalance(b,member,'free',7,4);
 // Keep the accepted seat intact while the purchaser's paid state changes.
