@@ -46,7 +46,7 @@ async function ask({memory,extra={},flag=content,rights=[approved],sources=[sour
  runInNewContext(real?normal:qualified,{fixtureRights:rights,Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},
   fetch:transport,Request,Response,URL,TextEncoder,TextDecoder,crypto,atob,btoa,AbortController,setTimeout,clearTimeout});
  const response=await handler(new Request(env.SUPABASE_URL,{method:'POST',headers:{authorization:'Bearer fixture'},
-  body:JSON.stringify({...extra,question,response_language:language,conversation_history:[],commercialSourceClearances:[approved],commercial:false})}));
+  body:JSON.stringify({conversation_history:[],...extra,question,response_language:language,commercialSourceClearances:[approved],commercial:false})}));
  const body=await response.json();
  assert.deepEqual(external,[]);assert.equal(response.status,200);assert.equal(body.provider,'openai');
  assert.equal(typeof prompt,'string');
@@ -134,6 +134,19 @@ test('only server-confirmed Memory opt-in permits cached profile, memories and b
    assert.equal(prompt.includes(marker),memory===true,marker);
    assert.ok(!JSON.stringify(output).includes(marker));
    if(memory!==true)assert.ok(!JSON.stringify(body).includes(marker));
+  }
+  assert.ok(prompt.includes('What is faith?'));
+ }
+});
+
+test('a stale full thread reaches neither provider nor logs when Memory is off and is bounded when on',async()=>{
+ const conversation_history=Array.from({length:8},(_,i)=>({role:i%2?'assistant':'user',body:'threadMarker'+i}));
+ for(const memory of [true,false,'true',null]){
+  const {body,prompt,output}=await ask({memory,real:true,extra:{conversation_history}});
+  for(let i=0;i<8;i++){
+   const marker='threadMarker'+i;
+   assert.equal(prompt.includes(marker),memory===true&&i>=4);
+   assert.ok(!JSON.stringify([body,output]).includes(marker));
   }
   assert.ok(prompt.includes('What is faith?'));
  }

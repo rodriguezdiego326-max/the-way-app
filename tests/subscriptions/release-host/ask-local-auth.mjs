@@ -97,6 +97,8 @@ async function ask(device,status,expected='',deep=false,language='English',quest
   // Simulate another device holding a request prepared while Memory was on.
   const payload=JSON.parse(init.body);
   payload.profile={display_name:'excluded-marker'};
+  payload.conversation_history=[{role:'user',body:'excluded-marker'}];
+  payload.last_assistant_context={topic:'excluded-marker',scripture_references:[]};
   payload.relevant_memories=[{category:'study',content:'hope excluded-marker'}];
   payload.memory_evidence=[{source_id:'x',source_type:'study',created_at:'2026-01-01',factual_summary:'excluded-marker'}];
   payload.study_memory_evidence=[{id:'y',source_type:'study',created_at:'2026-01-01',summary:'excluded-marker'}];

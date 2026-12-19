@@ -431,3 +431,22 @@ test('all four regular quotes require the same account, price, offer and duratio
   assert.equal(counts.purchase,0);assert.equal(counts.finish,0);
  }
 });
+
+test('review links bind both languages to the recorded Apple product, tier and native duration',async()=>{
+ const {verifyProductMap}=await import('./verify-membership-bundle.mjs');
+ const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const swift=read('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift');
+ const draft=read('tests/subscriptions/APP-STORE-SUBMISSION-DRAFT.md');
+ const record=JSON.parse(read('tests/subscriptions/evidence/APPLE-LAUNCH-READBACK-2026-12-15.json'));
+ assert.equal(verifyProductMap(swift,draft,record).length,4);
+ for(const [from,to] of [['Anual → Familia','Mensual → Familia'],['Monthly → Personal Plus','Monthly → Family'],
+  ['subscriptions/6840272143','subscriptions/6840272973']]){
+  assert.throws(()=>verifyProductMap(swift,draft.replaceAll(from,to),record));
+ }
+ assert.throws(()=>verifyProductMap(swift.replaceAll('.plus.annual','.plus.monthly'),draft,record));
+ for(const change of [{duration:'1 year'},{level:1},{appleId:'6840272973'}]){
+  const wrong=structuredClone(record);
+  Object.assign(wrong.products.find(p=>p.productId.endsWith('.plus.monthly')),change);
+  assert.throws(()=>verifyProductMap(swift,draft,wrong));
+ }
+});

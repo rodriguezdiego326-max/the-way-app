@@ -253,6 +253,8 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
   assert.match(last.answer_summary,es?/mencioné fue Juan 1:5/:/John 1:5/);
   assert.match(last.answer_summary,es?/1 Pedro 1:3-4/:/1 Peter 1:3-4/);
   assert.equal(last.inline_references[0].canonical_book,'John');
+  assert.equal(last.last_assistant_context.topic,'');
+  assert.deepEqual(last.last_assistant_context.scripture_references,prior.scripture_references);
   assert.equal(last.verification_state,'NO_EXTERNAL_SOURCES_REQUIRED');
   assert.equal(last.has_development_content,true);
   assert.deepEqual(await send({},undefined,{response_language,question,last_assistant_context:{scripture_references:[null]}}),[200,undefined]);

@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { commercialSourceAllowed, eligibleCommercialSourceIds } from "./commercialSourceGate.ts";
+import { CANONICAL_BOOK_NAMES, recentTurns, validPriorReference, versePointer } from "./askContext.ts";
 import { authorizeAskRequest } from "./subscriptionGate.ts";
 
 // ============================================================
@@ -1275,18 +1276,6 @@ function generateWalkRecommendation(mood: string | undefined, contextText: strin
 // SCRIPTURE REFERENCE PARSING HELPERS
 // ============================================================
 
-const CANONICAL_BOOK_NAMES = [
-  "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
-  "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra",
-  "Nehemiah", "Esther", "Job", "Psalm", "Psalms", "Proverbs", "Ecclesiastes", "Song of Solomon",
-  "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
-  "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi",
-  "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians",
-  "Galatians", "Ephesians", "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians",
-  "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James", "1 Peter", "2 Peter",
-  "1 John", "2 John", "3 John", "Jude", "Revelation",
-];
-
 const SPANISH_BOOK_MAP: Record<string, string> = {
   "génesis": "Genesis", "genesis": "Genesis", "exodo": "Exodus", "exodus": "Exodus",
   "levitico": "Leviticus", "levítico": "Leviticus", "leviticus": "Leviticus",
@@ -1350,12 +1339,6 @@ const SPANISH_BOOK_TITLES: Record<string,string> = {
 };
 
 type PriorReference = NonNullable<IntelligenceRequest['last_assistant_context']>['scripture_references'][number];
-function validPriorReference(ref: PriorReference): boolean {
-  return !!ref && CANONICAL_BOOK_NAMES.includes(ref.canonical_book)
-    && [ref.chapter,ref.verse_start,ref.verse_end].every(n=>Number.isSafeInteger(n) && n>0)
-    && ref.verse_end>=ref.verse_start && (ref.role==='primary'||ref.role==='supporting');
-}
-
 function displayPriorReference(ref: PriorReference, spanish: boolean): string {
   const name = ref.canonical_book;
   const prefix = name.match(/^[123] /)?.[0] ?? '';
@@ -2904,7 +2887,10 @@ Deno.serve(async (req: Request) => {
     // A second device can turn Memory off after the first prepared its
     // request. Apply the current profile setting before prompts, evidence
     // resolution and claim validation, including the development fallback.
-    if (consentRow?.memory_enabled !== true) {
+    const memoryOn = consentRow?.memory_enabled === true;
+    request.conversation_history = recentTurns(request.conversation_history, memoryOn);
+    request.last_assistant_context = versePointer(request.last_assistant_context);
+    if (!memoryOn) {
       delete request.profile;
       delete request.relevant_memories;
       delete request.memory_evidence;

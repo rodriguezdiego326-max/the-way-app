@@ -205,3 +205,27 @@ for(const phase of ['wrong-profile','before-memory','during-memory','during-answ
     phase==='during-memory'?['memory-retrieval']:[]);
  });
 }
+
+for(const memory_enabled of [true,false,null,'true']){
+ test('Ask minimizes follow-up data before transmission / '+JSON.stringify(memory_enabled),async()=>{
+  const app=actorClient({
+   auth:{getSession:async()=>({data:{session:{access_token:'test',user:{id:uid}}}})},
+   from(){return {select(){return this},eq(){return this},order(){return this},
+    maybeSingle:async()=>({data:{memory_enabled}}),limit:async()=>({data:[]})}}
+  },async(url,init)=>{
+   if(url.endsWith('memory-retrieval'))return Response.json({evidence:[]});
+   const sent=JSON.parse(init.body);
+   assert.equal(sent.question,'Which verse did you mention?');
+   assert.equal(sent.last_assistant_context.topic,'');
+   assert.equal(sent.last_assistant_context.scripture_references[0].canonical_book,'John');
+   assert.ok(!init.body.includes('never-send'));
+   assert.deepEqual(sent.conversation_history,memory_enabled===true?[{role:'user',body:'most recent'}]:[]);
+   return Response.json({validation_passed:true,answer_summary:'Synthetic answer'});
+  });
+  const history=[{role:'user',body:'never-send'},{role:'assistant',body:'never-send'.repeat(201)},
+   {role:'user',body:'most recent',extra:'never-send'}];
+  const prior={topic:'never-send',scripture_references:[{canonical_book:'John',chapter:1,verse_start:5,verse_end:5,role:'primary',detail:'never-send'}]};
+  const answer=await app.fetchIntelligenceResponse('Which verse did you mention?',{id:uid},'simple',history,undefined,'English',[],prior);
+  assert.equal(answer.answer_summary,'Synthetic answer');
+ });
+}

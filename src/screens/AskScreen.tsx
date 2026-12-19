@@ -200,7 +200,7 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
     return () => {
       cancelled = true;
     };
-  }, [profile?.id]);
+  }, [profile?.id, profile?.memory_enabled]);
 
   const checkNearBottom = useCallback(() => {
     const el = scrollRef.current;
@@ -1060,7 +1060,8 @@ export default function AskScreen({ theologicalDepth, profile, onOpenBibleRefere
                       if (conversationId && input.trim()) sendMessage();
                     }
                   }}
-                  placeholder={t.followUpPlaceholder}
+                  placeholder={memoryEnabled ? t.followUpPlaceholder : askLang === 'es'
+                    ? 'Incluye el contexto de tu pregunta…' : 'Include context in your question…'}
                   aria-label={t.followUpPlaceholder}
                   rows={1}
                   className="flex-1 bg-transparent px-3 py-2.5 text-ivory-100 placeholder:text-ivory-600 focus:outline-none text-base leading-[1.55] resize-none max-h-[120px] overflow-y-auto"

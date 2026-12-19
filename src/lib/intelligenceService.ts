@@ -1,3 +1,4 @@
+import { recentTurns, versePointer } from '../../supabase/functions/the-way-intelligence/askContext';
 import { supabase } from './supabase';
 import type {
   IntelligenceRequest,
@@ -59,8 +60,8 @@ export async function fetchIntelligenceResponse(
     relevant_memories: relevantMemories,
     study_memory_evidence: memoryOn ? studyMemoryEvidence : undefined,
     memory_evidence: memoryEvidence.length > 0 ? memoryEvidence : undefined,
-    conversation_history: conversationHistory,
-    last_assistant_context: lastAssistantContext,
+    conversation_history: recentTurns(conversationHistory, memoryOn),
+    last_assistant_context: versePointer(lastAssistantContext),
     session_id: sessionId,
   };
 
