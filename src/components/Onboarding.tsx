@@ -61,6 +61,17 @@ export default function Onboarding({account,onSignOut,onComplete,saving,error,re
   return <AccountDeletionScreen key={account.id} userId={account.id} accountEmail={account.email}
     language={data.app_language} onBack={()=>setDeletionFor(null)} />;
  }
+ if(account && error==='account_closure_pending') {
+  return <main className="app-container bg-ink-950 bg-parchment h-[100dvh] overflow-y-auto px-6 py-12 safe-top safe-bottom">
+   <section className="max-w-md mx-auto space-y-5 mt-8">
+    <p className="ui-label">{tr('Account options','Opciones de cuenta')}</p>
+    <h1 className="font-serif text-3xl text-ivory-50">{tr('Your profile was removed','Se eliminó tu perfil')}</h1>
+    <p role="alert" className="text-ivory-300">{tr('Your sign-in still exists. Review the deletion request to finish removing it. Deleting your account does not cancel your Apple subscription.','Tu acceso sigue activo. Revisa la solicitud de eliminación para terminar de eliminarlo. Eliminar tu cuenta no cancela tu suscripción de Apple.')}</p>
+    <button type="button" className="btn-primary w-full" disabled={saving} onClick={()=>setDeletionFor(account.id)}>{tr('Review account deletion','Revisar la eliminación de la cuenta')}</button>
+    {onSignOut && <button type="button" className="btn-secondary w-full" disabled={saving} onClick={onSignOut}>{tr('Sign out','Cerrar sesión')}</button>}
+   </section>
+  </main>;
+ }
  return <div className="app-container bg-ink-950 bg-parchment h-[100dvh] flex flex-col overflow-hidden">
   <header className="px-6 pt-12 pb-3 safe-top shrink-0 space-y-2">
    <p className="ui-label">{tr('Your setup','Tu configuración')} · {step+1}/3</p>

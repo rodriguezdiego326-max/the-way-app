@@ -9,7 +9,7 @@ import type { Profile, Walk } from '@/lib/types';
 import type { OnboardingData } from '@/components/Onboarding';
 import SplashScreen from '@/components/SplashScreen';
 import Onboarding from '@/components/Onboarding';
-import { finishSetup } from '@/lib/onboardingSetup';
+import { finishSetup, PendingProfileRemoval } from '@/lib/onboardingSetup';
 import { useOwnerLibraryAccess } from '@/hooks/useOwnerLibraryAccess';
 import BottomNav, { type Tab } from '@/components/BottomNav';
 import OverlayHomeButton from '@/components/OverlayHomeButton';
@@ -633,8 +633,11 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
       setGlobalTranslation(savedTranslation);
       setLanguage(savedLanguage);
       try { localStorage.setItem('solapath_translation', savedTranslation); } catch { /* preference already saved on profile */ }
-    } catch {
-      if (current()) fail();
+    } catch (error) {
+      if (current()) {
+        if (error instanceof PendingProfileRemoval) setOnboardingError('account_closure_pending');
+        else fail();
+      }
     } finally {
       onboardingLock.current = false;
       setOnboardingSaving(false);

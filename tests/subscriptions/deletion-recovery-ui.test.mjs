@@ -365,3 +365,59 @@ for(const [status,body] of [[409,{ok:false,error:'other'}],[500,{ok:false,error:
     assert.equal(reloads,0);
   }));
 }
+
+for(const [es,closing] of [[false,true],[true,true],[false,false]]){
+ test('profile write conflict in setup / '+(es?'es':'en')+' / '+(closing?'pending removal':'unrelated conflict'),async()=>{
+  let authEvent,writes=0;
+  api.auth.getSession=()=>new Promise(()=>{});
+  api.auth.onAuthStateChange=fn=>{authEvent=fn;return {data:{subscription:{unsubscribe(){}}}};};
+  api.from=table=>{
+   assert.equal(table,'profiles');
+   return {
+    select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})}),
+    insert:payload=>{
+     writes++;
+     assert.equal(payload.id,account.id);
+     return {select:()=>({maybeSingle:async()=>({data:null,error:{
+      code:'PT409',message:closing?'account closure pending':'unrelated conflict'
+     }})})};
+    }
+   };
+  };
+  const root=createRoot(host);
+  try {
+   await act(async()=>root.render(createElement(RecordingProvider,null,createElement(App))));
+   await act(async()=>authEvent('SIGNED_IN',current));
+   await untilVisible(()=>host.querySelector('summary'));
+   if(es)await click('Español');
+   await click(es?'Continuar':'Continue');
+   const field=host.querySelector('input[type=text]');
+   await act(async()=>{
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(field,'Sample');
+    field.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+   });
+   await click(es?'Continuar':'Continue');
+   const save=es?'Comienza tu camino':'Begin your journey';
+   await click(save);
+   await untilVisible(()=>host.querySelector('[role=alert]'));
+   const review=es?'Revisar la eliminación de la cuenta':'Review account deletion';
+   assert.equal(writes,1);
+   assert.equal(state.calls.length,0);
+   if(!closing){
+    assert.ok(host.textContent.includes('Could not confirm your profile'));
+    assert.ok(!host.textContent.includes(review));
+    return;
+   }
+   assert.ok(!host.textContent.includes(save));
+   assert.ok(host.textContent.includes(es?'no cancela tu suscripción':'does not cancel your Apple subscription'));
+   await click(review);
+   assert.ok(host.textContent.includes(account.email));
+   assert.equal(host.querySelector('#account-deletion-confirmation'),null);
+   assert.equal(state.calls.length,0);
+   assert.equal(writes,1);
+   await act(async()=>authEvent('SIGNED_IN',other));
+   await untilVisible(()=>!host.textContent.includes(account.email));
+   assert.ok(!host.textContent.includes(review));
+  }finally{await act(async()=>root.unmount());}
+ });
+}

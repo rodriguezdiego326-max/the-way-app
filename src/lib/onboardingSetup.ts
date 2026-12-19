@@ -18,6 +18,13 @@ export function setupPayload(data:OnboardingData){
   memory_enabled:data.memory_enabled,app_language:data.app_language,onboarding_completed:true,
  };
 }
+export class PendingProfileRemoval extends Error {
+ constructor(){super('account_closure_pending');}
+}
+function pendingRemoval(e:unknown):boolean {
+ return !!e && typeof e==='object' && 'code' in e && e.code==='PT409'
+  && 'message' in e && e.message==='account closure pending';
+}
 type Result = {data:Profile|null;error:unknown};
 type Adapter = {
  read:()=>PromiseLike<Result>;
@@ -42,8 +49,12 @@ export async function finishSetup(adapter:Adapter,userId:string,data:OnboardingD
  try {
   const r=await (current?adapter.updateIncomplete(payload):adapter.insert(payload));
   guard();
+  if(pendingRemoval(r.error))throw new PendingProfileRemoval();
   if(!r.error)saved=verified(r,userId);
- }catch{guard();}
+ }catch(error){
+  guard();
+  if(error instanceof PendingProfileRemoval||pendingRemoval(error))throw new PendingProfileRemoval();
+ }
  if(saved?.onboarding_completed)return saved;
  const readback=verified(await adapter.read(),userId);guard();
  if(readback?.onboarding_completed)return readback;
