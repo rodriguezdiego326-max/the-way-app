@@ -53,6 +53,45 @@ async function create(mark){
  return {id,credentials,...await login(credentials)};
 }
 const account=await create(true),peer=await create(false),other=await login(account.credentials);
+// Model a question with a lost reply, a separate archived chat and two
+// Memory choices for each account. Never emit content or account keys.
+function seedPrivate(id,tag){
+ sql(`insert into public.ask_conversations(user_id,title,archived_at)
+       values ('${id}','${tag}-pending',null),('${id}','${tag}-archived',now());
+      insert into public.ask_messages(conversation_id,user_id,role,body)
+       select id,user_id,'user',title from public.ask_conversations where user_id='${id}';
+      insert into public.ask_messages(conversation_id,user_id,role,body,structured_payload)
+       select id,user_id,'assistant','${tag}-answer',jsonb_build_object('answer_summary','${tag}-answer')
+       from public.ask_conversations where user_id='${id}' and archived_at is not null;
+      insert into public.memories(user_id,category,content,active)
+       values('${id}','reflection','${tag}-enabled',true),('${id}','reflection','${tag}-disabled',false);`);
+}
+seedPrivate(account.id,'first-private');
+seedPrivate(peer.id,'second-private');
+// This models current usage telemetry without an account or session link.
+// It is distinct from the two historical linked records per account.
+sql("insert into public.ai_usage_log(provider,model,input_tokens,success) values('offline','unlinked-attempt',21,true)");
+const privateDigest=id=>['ask_conversations','ask_messages','memories'].map(table=>{
+ const result=sql(`select count(*),coalesce(jsonb_agg(to_jsonb(t) order by id)::text,'[]')
+  from public.${table} t where user_id='${id}'`);
+ return [Number(result.split('|')[0]),sha(result)];
+});
+const original=privateDigest(account.id),preserved=privateDigest(peer.id);
+for(const digest of [original,preserved])assert.deepEqual(digest.map(row=>row[0]),[2,3,2]);
+function verifyPrivate(erased){
+ const actual=privateDigest(account.id);
+ if(erased)assert.deepEqual(actual.map(row=>row[0]),[0,0,0]);
+ else assert.deepEqual(actual,original);
+ assert.deepEqual(privateDigest(peer.id),preserved);
+ for(const table of ['ask_conversations','ask_messages','memories']){
+  assert.equal(sql('select count(*) from public.'+table),String((erased?1:2)*(table==='ask_messages'?3:2)));
+ }
+ assert.equal(sql("select count(*) from public.ai_usage_log where user_id is null and session_id is null and model='unlinked-attempt'"),'1');
+ assert.equal(sql(`select count(*) from public.account_deletion_audit a where
+   (to_jsonb(a)-array['id','event','app_version','occurred_at']) <> '{}'::jsonb
+   or event is distinct from 'account_deletion' or app_version is distinct from 'local-fixture'`),'0');
+}
+verifyPrivate(false);
 const state=id=>sql(`select (select count(*) from auth.users where id='${id}'),
  (select count(*) from auth.sessions where user_id='${id}'),
  (select count(*) from public.profiles where id='${id}'),
@@ -140,6 +179,8 @@ assert.equal(state(account.id),intact);
 assert.equal(audits(),0);
 await verifyHousehold(false);
 bindingIntact();
+verifyPrivate(false);
+console.log('PASS failed deletion leaves both accounts’ active and archived chats and Memory rows intact');
 console.log('PASS late app-data error rolls back profiles, counters and legacy logs');
 sql(`drop trigger stop_audit on public.account_deletion_audit;
  create table private.local_hold(id uuid references auth.users(id) on delete restrict);
@@ -149,6 +190,8 @@ assert.equal(state(account.id),'1|2|0|0|0|1');
 assert.equal(audits(),1);
 await verifyHousehold(true);
 bindingIntact();
+verifyPrivate(true);
+console.log('PASS interrupted Auth cleanup already removed pending question, archived answer and enabled and disabled memories from the closed profile');
 console.log('PASS Auth interruption leaves daily quota tied to the remaining Auth identity');
 sql('drop table private.local_hold');
 await invoke(second.token,200);
@@ -173,4 +216,7 @@ assert.equal(bind(recreated.user.id),'ownership_conflict');
 assert.equal(sql(`select count(*) from billing_candidate.lineages where account_id='${recreated.user.id}'`),'0');
 bindingIntact();
 await verifyHousehold(true);
+verifyPrivate(true);
+assert.deepEqual(privateDigest(recreated.user.id).map(row=>row[0]),[0,0,0]);
+console.log('PASS retry and return by email keep private records erased, preserve the successor records and retain one unlinked usage event and two limited audit entries');
 console.log('PASS prior purchase remains linked after deletion, neither the successor nor a new identity with the old email can claim it');
