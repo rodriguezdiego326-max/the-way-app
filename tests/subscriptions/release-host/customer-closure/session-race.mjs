@@ -44,3 +44,39 @@ export async function signoutFirst({sql,admin,account,session}) {
   await exit;
  }
 }
+
+// Enforce the skip-locked boundary in a second database connection.
+// The caller passes only a disposable identity, never a hosted connection.
+export async function cleanupDuringRetry({sql,account}){
+ const {RUNNER_ENVIRONMENT,GITHUB_RUN_ID,API_URL}=process.env;
+ assert.equal(RUNNER_ENVIRONMENT,'github-hosted');
+ assert.equal(API_URL,'http://127.0.0.1:54321');
+ assert.match(GITHUB_RUN_ID,/^\d+$/);
+ assert.match(account,/^[a-f0-9-]{36}$/);
+ sql(`insert into account_closure.in_flight values('${account}',gen_random_uuid(),now()-interval '1 hour')`);
+ const holder=spawn('docker',['exec','-i','supabase_db_deletionlocal'+GITHUB_RUN_ID,
+  'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],
+  {timeout:12000,stdio:['pipe','pipe','ignore']});
+ const exit=once(holder,'close');
+ let ready='';
+ holder.stdout.on('data',s=>{ready+=s});
+ try{
+  holder.stdin.write(`begin;set local idle_in_transaction_session_timeout='8s';
+   update account_closure.in_flight set attempt=gen_random_uuid(),expires_at=now()+interval '1 hour'
+   where account_id='${account}' returning 1;\n`);
+  for(let i=0;i<100&&!ready.includes('\n');i++)await delay(30);
+  assert.equal(ready.trim(),'1');
+  const sweep=()=>sql("set lock_timeout='1s'; select account_closure.clean_expired()");
+  assert.equal(sweep(),'0');
+  holder.stdin.end('commit;\n');
+  assert.equal((await exit)[0],0);
+  assert.equal(sweep(),'0');
+  assert.equal(sql(`select count(*) from account_closure.in_flight where account_id='${account}' and expires_at>now()`),'1');
+  sql(`update account_closure.in_flight set expires_at=now()-interval '1 second' where account_id='${account}'`);
+  assert.equal(sweep(),'1');
+  console.log('PASS operator skipped locked attempt, preserved renewed lease and removed it after expiry');
+ }finally{
+  if(!holder.stdin.writableEnded)holder.stdin.end('rollback;\n');
+  await exit;
+ }
+}

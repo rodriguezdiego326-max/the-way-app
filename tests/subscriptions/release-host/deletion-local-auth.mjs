@@ -144,7 +144,7 @@ else {
  assert.equal(sql(`select prosecdef from pg_proc where oid='${guard}'::regprocedure`),'f');
  assert.equal(sql("select has_schema_privilege('authenticated','account_closure','usage'),has_schema_privilege('anon','account_closure','usage')"),'f|f');
  const transient=await login(account.credentials);
- const {signoutFirst}=await import('./customer-closure/session-race.mjs');
+ const {signoutFirst,cleanupDuringRetry}=await import('./customer-closure/session-race.mjs');
  await signoutFirst({sql,admin,account:account.id,session:session(transient)});
  assert.equal(state(account.id),intact);
  assert.equal(audits(),0);
@@ -162,6 +162,7 @@ else {
  }
  // Run each operator batch in the same temporary transaction. Keep a
  // live lease on the original test identity and compare all Auth rows.
+ await cleanupDuringRetry({sql,account:account.id});
  const sweep=sql(`begin;
   create temp table retired as select gen_random_uuid() id from generate_series(1,103);
   insert into auth.users(id) select id from retired;

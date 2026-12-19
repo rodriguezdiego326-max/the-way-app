@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const source=readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift','utf8');
 const bridge=readFileSync('src/screens/MembershipScreen.tsx','utf8');
-assert.match(bridge,/const shown = \{ \.\.\.product \};[\s\S]*?await recheckMembershipQuote\(product\)[\s\S]*?purchaseCustomerMembership\(shown.id, dailyAsk, owner, current, shown, \{ plan: billing.plan, shared: sharedAsk \}\)/);
+assert.match(bridge,/const shown = \{ \.\.\.product \};[\s\S]*?await recheckMembershipQuote\(product\)[\s\S]*?purchaseCustomerMembership\(shown.id, dailyAsk, owner, current, shown, \{\s*plan: billing\.plan, shared: sharedAsk, balanceDay: balance\?\.day, balanceLimit: balance\?\.limit,\s*\}\)/);
 const checkout=source.slice(source.indexOf('@objc func productionPurchase'),source.indexOf('private func productionSamples'));
 let pos=-1;
 for(const part of ['Product.products(for:', 'matchesMembership(product','await info.isEligibleForIntroOffer',

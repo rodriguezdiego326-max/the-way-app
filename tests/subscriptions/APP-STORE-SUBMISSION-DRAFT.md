@@ -87,6 +87,8 @@ Hold for review until the signed customer build and the public support path are 
 
 **Apple shows an active subscription, but my plan says Free.** Sign in to the SOLAPATH account you used when you subscribed. Check that your iPhone is using the same Apple Account for purchases. Open Membership and tap **Check receipts**. If the plan is still missing, tap **Restore purchases**. Apple may ask you to sign in. If a payment is pending or your plan still looks wrong, check **Manage Apple subscriptions** and contact [SOLAPATH Support](https://solapath.app/support). Avoid buying again. Never send your password or verification code.
 
+**Why did checkout stop when my daily limit changed?** Tap **Refresh plan details** in Membership and review your limit again. If SOLAPATH cannot confirm the limit you saw, it stops before the Apple purchase screen opens. Using one of your remaining requests on another device does not by itself change your daily limit.
+
 **How do I stop renewal?** In Membership, tap **Manage Apple subscriptions**, select SOLAPATH and check the renewal date. To stop renewal, cancel through Apple. You can also use [Apple’s cancellation instructions](https://support.apple.com/en-us/118428). Deleting your SOLAPATH account leaves Apple billing in place. You can delete your account without waiting for a subscription to expire.
 
 **Can I request a refund?** Tap **Request an Apple refund** in Membership and follow [Apple’s refund instructions](https://support.apple.com/118223). Apple reviews the request. To stop future renewals, check your subscription separately.
@@ -94,6 +96,8 @@ Hold for review until the signed customer build and the public support path are 
 ### Español
 
 **Apple muestra una suscripción activa, pero mi plan aparece como Gratis.** Inicia sesión en la cuenta de SOLAPATH que usaste al suscribirte. Comprueba que las compras del iPhone estén vinculadas a la misma cuenta de Apple. Abre Membresía y toca **Verificar recibos**. Si aún no aparece tu plan, toca **Restaurar compras**. Es posible que Apple te pida iniciar sesión. Si tienes un pago pendiente o tu plan sigue sin aparecer, revisa **Administrar suscripciones de Apple** y contacta al [equipo de soporte de SOLAPATH](https://solapath.app/support). Evita volver a comprar. Nunca envíes tu contraseña ni tu código de verificación.
+
+**¿Por qué se detuvo la compra al cambiar mi límite diario?** En Membresía, toca **Actualizar detalles de los planes** y revisa el límite. Si SOLAPATH no puede confirmar el límite que viste, detiene la compra antes de abrir la pantalla de Apple. Usar una consulta en otro dispositivo no cambia por sí solo el límite diario.
 
 **¿Cómo detengo la renovación?** En Membresía, toca **Administrar suscripciones de Apple**, selecciona SOLAPATH y revisa la fecha de renovación. Para detener la renovación, cancela la suscripción con Apple. También puedes seguir las [instrucciones de Apple](https://support.apple.com/118428). Eliminar tu cuenta de SOLAPATH no cancela la suscripción de Apple. Puedes eliminar tu cuenta sin esperar a que venza la suscripción.
 
@@ -157,6 +161,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **What if my question or answer doesn’t save?** If SOLAPATH can’t confirm that it saved your question, check Chat History before sending it again. If the answer is visible with a save warning, copy it before leaving the chat. Archive hides a chat from your recent list. New Memory searches skip its title. You can still download the chat. Archiving does not remove a separate saved memory or recall information already sent. Delete removes the chat and its messages. If a change can’t be confirmed, reopen Chat History to check it.
 
+**What if deletion is already in progress?** Check the device where you started deleting the account. If the result is unclear, wait two minutes before trying again. The message alone does not confirm deletion. Deleting your SOLAPATH account does not cancel an Apple subscription.
+
+**What if my Family eligibility review expires?** Shared access pauses if either adult’s review expires. Your own active Personal Plus subscription can still provide access. If sharing resumes, requests already used today still count.
+
 **What happens to our Family household if I delete my account as the owner?** If another adult is already a member, that adult can take over the household and keep shared records, including family prayers. If no other adult has joined, deleting your account removes the household and its shared prayers. Another adult won’t inherit your private Ask chats. Shared paid access from your purchase ends. The Apple subscription stays with you. To stop renewal, cancel it through Apple.
 
 **Can the person paying for Family see my Ask chats?** Your personal Ask history stays with your account. If the purchaser removes your Family access, you can still read your saved chats. Your available features and daily limit may change. Your download includes archived chats. Deleting a chat removes it from future downloads. It won’t erase copies you already saved.
@@ -185,6 +193,10 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 
 **¿Qué hago si no se guarda mi pregunta o la respuesta?** Si SOLAPATH no puede confirmar que guardó la pregunta, revisa el Historial antes de volver a enviarla. Si ves la respuesta con un aviso de guardado, cópiala antes de salir del chat. Archivar oculta el chat de la lista de recientes. Las búsquedas nuevas de Memoria omiten su título. Aún puedes descargar el chat. Archivarlo no borra un recuerdo guardado por separado ni retira información que ya se envió. Eliminar borra el chat y sus mensajes. Si no se puede confirmar un cambio, vuelve a abrir el Historial para comprobarlo.
 
+**¿Qué hago si la eliminación ya está en curso?** Revisa el dispositivo donde empezaste a eliminar la cuenta. Si el resultado no está claro, espera dos minutos antes de volver a intentarlo. El aviso por sí solo no confirma la eliminación. Eliminar tu cuenta de SOLAPATH no cancela una suscripción de Apple.
+
+**¿Qué ocurre si vence la revisión de elegibilidad de Familia?** Se pausa el acceso compartido si vence la revisión de cualquiera de los dos adultos. Tu propia suscripción activa a Personal Plus puede seguir dándote acceso. Si se reanuda el acceso compartido, las consultas que usaste hoy siguen contando.
+
 **¿Qué pasa con nuestro hogar si elimino mi cuenta como titular?** Si otro adulto ya forma parte del hogar, puede hacerse cargo de él y conservar los datos compartidos, incluidas las oraciones familiares. Si no se ha unido otro adulto, al eliminar tu cuenta también se eliminan el hogar y sus oraciones compartidas. Ningún otro adulto heredará tus chats privados de Ask. El acceso de pago que compartías con ese adulto termina. La suscripción de Apple sigue a tu nombre. Para detener la renovación, cancélala con Apple.
 
 **¿Puede ver mis chats la persona que paga el plan Familia?** Tu historial personal sigue siendo privado. Si te quitan el acceso al plan Familia, puedes seguir leyendo tus conversaciones guardadas. Las funciones disponibles y el límite diario pueden cambiar. La descarga de tus datos incluye los chats archivados. Si eliminas un chat, ya no aparecerá en las descargas nuevas. Las copias que ya guardaste se conservan.
@@ -211,6 +223,8 @@ These paragraphs are proposed website and reviewer copy. Confirm the signed app�
 | End just one of two sessions | Confirm the closed session cannot change AI consent or Memory, read private history or start a new chat. Keep the other session open and verify the saved settings remain unchanged. |
 | Lose a reply after a shared adult’s request is accepted | In a disposable environment, record both adults’ balances. Drop one successful response. Confirm a single saved question, no saved answer, one use on the adult’s account and no change for the purchaser. Refresh from a second session. The counts must agree. Repeat with a new question after seat removal while Personal Plus is active. |
 | Check a Family lapse and renewal | Confirm paid tools stop for both adults during a lapse, shared records survive and the purchaser cannot see the other adult’s chat. Renew once with an accepted adult, then again after removal. Only the accepted adult should regain access. |
+| Change the allowance during checkout | On a test service, pause checkout or withhold a previously displayed daily limit while Membership is waiting. Confirm that no purchase sheet opens, Restore stays available and a fresh tap is required. Check both languages. |
+| Observe two deletion attempts | Use two sessions of one disposable account. Check for a single successful closure, a clear pending or signed-out state in the second session, and no automatic retry. After relaunch, verify device cleanup on both devices. |
 | Check the two deletion paths | Cancel memory deletion and verify the records remain. With disposable data, confirm it affects only the selected account’s memories. Use a separate disposable account for full deletion and verify the Apple renewal reminder. |
 | Open purchase help before deletion in both languages | Check the warning about retained Apple references, original account ID and same-email recovery. Verify support and Apple subscription management separately. A failed link must leave cancellation and deletion available. |
 | Resolve a purchase after account closure | Use a disposable purchase outside the grace test. Verify the signed-out support route, and confirm that matching an email or becoming the household owner cannot transfer access. Document the approved resolution for the original subscriber before sign-off. |

@@ -56,3 +56,15 @@ for(const labels of [
   }
  });
 }
+
+const deletion=readFileSync(new URL('../../../src/screens/AccountDeletionScreen.tsx',import.meta.url),'utf8');
+for(const [label,wait,copy] of [
+ ['Refresh plan details','two minutes','either adult’s review expires'],
+ ['Actualizar detalles de los planes','dos minutos','cualquiera de los dos adultos']
+]){
+ test('support steps match membership, deletion delay and adult access / '+label,()=>{
+  assert.ok(screen.includes("'"+label+"'")&&draft.includes('**'+label+'**'));
+  assert.ok(deletion.includes(wait)&&draft.includes(wait));
+  assert.ok(draft.includes(copy));
+ });
+}
