@@ -1,13 +1,13 @@
 name: Regular SOLAPATH candidate checks
 on:
   push:
-    branches: [codex/regular-privacy-session-paging-363]
+    branches: [codex/regular-privacy-session-verified-363]
     paths: ['.github/workflows/customer-sandbox-ios.yml']
 permissions:
   contents: read
 jobs:
   regular:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '83613e031f4618248c6ce59b80af664096a612bf'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '26a94d09a758d2cc8506ae3b3987dce398d49ffb'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -17,14 +17,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: '83613e031f4618248c6ce59b80af664096a612bf'
+          ref: '26a94d09a758d2cc8506ae3b3987dce398d49ffb'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = '83613e031f4618248c6ce59b80af664096a612bf'
+          test "$(git rev-parse HEAD)" = '26a94d09a758d2cc8506ae3b3987dce398d49ffb'
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck all regular app sources
         run: |
@@ -79,6 +79,7 @@ jobs:
           grep -q 'export_my_communication_email_history_v1' dist-extended/assets/*.js
           grep -q 'export_my_billing_records_v1' dist-extended/assets/*.js
           if grep -qE 'checkout_cases|apple-customer-sandbox|checkout-local' dist-extended/assets/*.js; then exit 1; fi
+          node scripts/verify-membership-bundle.mjs dist dist-extended
       - name: Reproduce the complete offline subscription checks
         if: "!cancelled() && steps.deps.outcome == 'success'"
         run: |
@@ -95,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         scenario: [ask, export, deletion]
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '83613e031f4618248c6ce59b80af664096a612bf'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '26a94d09a758d2cc8506ae3b3987dce398d49ffb'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -105,14 +106,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: '83613e031f4618248c6ce59b80af664096a612bf'
+          ref: '26a94d09a758d2cc8506ae3b3987dce398d49ffb'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies
         id: deps
         run: |
-          test "$(git rev-parse HEAD)" = '83613e031f4618248c6ce59b80af664096a612bf'
+          test "$(git rev-parse HEAD)" = '26a94d09a758d2cc8506ae3b3987dce398d49ffb'
           npm ci --ignore-scripts --no-audit --no-fund
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
