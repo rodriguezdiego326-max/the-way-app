@@ -8,6 +8,21 @@ December 18, 2026 · Proposed answers for the subscription candidate · Internal
 
 The candidate saves a question before asking for an answer. With permission and Memory on, the app supplies the open chat ID to the [retrieval service](../../supabase/functions/memory-retrieval/index.ts) so the title does not count as prior evidence. Other active titles can match. New searches skip archived titles. The open thread’s recent messages and separately saved memories have their own controls. Archiving does not recall an earlier request, clear an existing download or delete messages. Verify the deployed service and signed app together, including after a Family member leaves. Use synthetic topics only.
 
+## Interrupted requests and erasure
+
+In the [lost reply test](release-host/question-across-plans.mjs), the signed-in adult saw one fewer request in Membership after an answer failed to reach the client. The question remained in the adult’s private history. The server had generated an answer, while the chat had no saved reply. The two application logs omitted the synthetic personal markers. Confirm provider and infrastructure logging independently.
+
+The [deletion test](release-host/deletion-local-auth.mjs) distinguished four outcomes in a disposable environment.
+
+| Record | Observation | Required follow-up |
+| --- | --- | --- |
+| Pending question, archived exchange and saved memories | App-data cleanup removed all three, including the disabled memory. The other adult’s copies of their own records stayed intact. | Confirm behavior on the intended service and on the device, including offline copies. |
+| Account-linked daily usage | Still present after interrupted login removal. Gone when the retry completed. | Define the response to stalled closures and verify completion before reporting account deletion. |
+| Usage events and deletion audits | A synthetic usage event without an account or session key persisted. Two committed cleanup attempts produced two audit entries limited to ID, event, time and app version. | Review correlation through time and provider logs and approve the retention period. Count completed closures separately from cleanup attempts. |
+| Purchase history | The original purchase binding persisted, and a replacement account with the same email did not inherit it. | Approve the minimum proof, retention limits and recovery process before publishing support instructions. |
+
+The [Staging catalog comparison](release-host/deletion-catalog.mjs) identified missing deletion dependencies. These results cannot support a claim of hosted deletion, backup erasure or anonymous diagnostics. The [retention register](staging-export/retention-proposals-v5.json) remains provisional.
+
 ## Proposed App Store Connect entries
 
 Use [Apple’s privacy definitions](https://developer.apple.com/app-store/app-privacy-details/) and [App Review Guidelines 5.1.1 and 5.1.2](https://developer.apple.com/app-store/review/guidelines/#privacy). Include partner processing. Check whether off-device data remains accessible beyond the individual request. Reconcile this table against the signed app, SDK privacy reports, deployed endpoint settings and provider retention. Treat missing evidence as unresolved.

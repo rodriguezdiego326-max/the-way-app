@@ -32,6 +32,36 @@ Use a separately identified nonproduction environment when available. Assemble t
 
 Replay schema and verify real Auth sessions, gateway checks, account revocation/deletion, household and entitlement lifecycle, quota concurrency/UTC rollover, grants/RLS, bounded queues/workers, retries, and production/sandbox separation. Validate backup restoration and account-deletion partial failure/retry with synthetic accounts. The successful [disposable local run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/48310264308) supplies baseline evidence, but does not replace hosted lifecycle or recovery drills.
 
+### December 18 interrupted answers and account deletion
+
+[App revision](https://github.com/rodriguezdiego326-max/the-way-app/commit/f6b2a173f2f476f1724e1f17d4503340335782e4) · [Regular app, Ask and export results](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50446996052) · [Account deletion results](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50447158448)
+
+The unsigned job passed 1,246 app and service checks and 775 data checks, 2,021 total, with no failures or skips. Both download configurations matched their 218-file manifests. The additional sign-in tests used temporary Supabase stacks with simulated purchases and an offline AI response. They did not call Apple or a paid provider. The installed Build 363 did not change.
+
+#### If a reply disappears
+
+The [client](../../src/lib/intelligenceService.ts) waits up to two minutes for the generation request and its response body, after the earlier session and context reads. This is a client waiting limit. The server may still finish. Failure to confirm a reply now warns that an attempt may have counted. The client does not resend it. Known plan, session, permission and daily-limit errors still have separate messages. English and Spanish tests simulated a lost connection before headers, a stalled body, a normal reply and a late reply after the deadline.
+
+The [Family test](release-host/question-across-plans.mjs) used real local sign-ins, the client, chat storage, Memory retrieval, Ask and the billing API. The shared adult had four requests left. The test discarded a successful Spanish answer after the server recorded the use. A second login found one saved question, no answer and three requests left. The purchaser could not read the chat. Switching to Personal Plus and removing the seat left three available. A new English question used one and saved one answer. The provider stub checked that the earlier matching title appeared before archive and was absent after archive. The purchaser's title stayed out of the request. Neither synthetic title appeared in the two application logs.
+
+Keep the [bilingual support draft](APP-STORE-SUBMISSION-DRAFT.md#privacy-and-account-help-for-review) aligned with Membership. Run `node --test tests/subscriptions/release-host/{interrupted-ask-help,subscription-help-fragment}.test.mjs` in Bash. Five local checks passed separately. Recheck from the signed app with the approved limits and a synthetic account. A saved question alone cannot establish a server reservation.
+
+#### Interrupted deletion
+
+The [account test](release-host/deletion-local-auth.mjs) seeded each of two accounts with one question awaiting an answer, an archived chat with a structured reply, and an enabled and a disabled memory. A forced database error rolled back changes to both accounts. When app-data removal succeeded and login removal stalled, the first profile's chat and Memory rows were gone. Its daily count remained until the second session completed login removal. The household successor's records matched their original digests throughout. Reusing the email did not restore the private records or transfer the purchase.
+
+One usage event with neither a user nor session key, two limited deletion audit rows and the original purchase binding remained. Each committed data cleanup recorded its own audit. No conclusion about anonymity, storage backups or provider erasure follows from the database result. See [privacy review](APP-PRIVACY-REVIEW.md#interrupted-requests-and-erasure).
+
+#### Staging V2 comparison
+
+At 23:10 Central the [catalog check](release-host/deletion-catalog.mjs) found 44 of 59 directly referenced tables with row security and 15 absent, including deletion audit and AI usage. The deletion function was absent. Of three related tables only circles was present. Church groups and live translation settings were absent. These are differences from the isolated fixture. Determine which features are in scope before preparing a matching service. Never run the empty-database installer over Staging.
+
+The [isolated catalog run](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50447426856) matched the tested function and all 59 direct and three related tables. With only the expected inputs changed, it detected a missing table, an absent function and a changed expected function body. The same run repeated the signed-in interruption and cleanup successfully.
+
+Run `node tests/subscriptions/release-host/deletion-catalog.mjs` and execute the resulting read-only query on the intended test database. It checks source and manifest hashes, table presence, row security and selected function properties. Check columns, session enforcement, permissions, triggers, deployed function versions and account isolation separately. Even a definition match requires a signed-in rehearsal. Keep the Staging export fixture read-only.
+
+At 23:07 Central the Staging billing watch was quiet with checkout disabled. All 22 Family and 16 ledger routines matched. Nine Memory sources were ready for signed-in testing, six writes were unavailable and two profile changes still required session review. Ask, Memory retrieval and account deletion were absent from the deployed endpoint list. The separate regular Build 363 preflight still showed 21 paired receipts, none unexpired and no signed grace deadline. Its earliest planned check is December 19 at 04:53 Central. The invalidated period cannot serve as a new test.
+
 ### December 18 late evening private Ask history and Family access
 
 On the [candidate](https://github.com/rodriguezdiego326-max/the-way-app/commit/6a7a34eeaff675968abfb0077d8230b30edafec1), all [three jobs](https://github.com/rodriguezdiego326-max/the-way-app/actions/runs/50441366102) passed. The regular job passed 1,240 app and service checks and 773 data checks with zero failures or skips. The two other jobs used disposable Ask and export environments. Apple responses and AI output were simulated. No production or Staging writes occurred.
