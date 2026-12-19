@@ -30,3 +30,22 @@ test('both listing drafts explain separate consent to share and avoid price and 
  assert.match(listing['es-MX'].description,/ambos adultos.*revisión de elegibilidad.*invitación aparte/);
  assert.doesNotMatch(JSON.stringify(listing),/\$\d|REACH|ALCANCE/);
 });
+
+const catalog=()=>JSON.parse(readFileSync(new URL('../evidence/APPLE-LAUNCH-READBACK-2026-12-15.json',import.meta.url))).products;
+test('a reordered list is fine, crossed IDs with matching links are not',()=>{
+ const products=catalog().reverse();
+ assert.deepEqual(reconcile([sample],products),reconcile().reverse());
+ for(const key of ['appleId','url'])[products[0][key],products[1][key]]=[products[1][key],products[0][key]];
+ assert.throws(()=>reconcile([sample],products),/product mapping/);
+});
+test('reject a price attributed to another Apple ID',()=>{
+ const [monthly,annual]=catalog();
+ assert.equal(reconcile([{...sample,appleId:monthly.appleId}])[0].state,'price_match');
+ assert.throws(()=>reconcile([{...sample,appleId:annual.appleId}]),/ambiguous/);
+});
+test('a link to another product or app cannot support a price review',()=>{
+ const products=catalog();
+ for(const url of [products[1].url,products[0].url.replace('6803636196','6845691284'),null]){
+  assert.throws(()=>reconcile([sample],[{...products[0],url},...products.slice(1)]),/product mapping/);
+ }
+});

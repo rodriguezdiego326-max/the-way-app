@@ -34,3 +34,11 @@ test('no existing account or transaction selected as a test identity',()=>{
  assert.equal(trial.match(/p_user_id:=/g)?.length,1);
  assert.match(trial,/p_user_id:=holder;/);
 });
+
+test('revocation and expired session exercise stays inside an aborted branch',()=>{
+ const section=trial.slice(trial.indexOf('  -- Revoke a still-current'),trial.indexOf('  if public.billing_bind_purchase(personal_original'));
+ assert.match(trial,/insert into auth.sessions\(id,user_id,not_after\) values\(expired_login,guest,t-interval '1 minute'\)/);
+ assert.match(section,/expired_login[\s\S]*'unavailable'[\s\S]*'already_stored'[\s\S]*'stale'[\s\S]*'Sandbox'[\s\S]*'rejected'/);
+ assert.match(section,/remaining' is distinct from '0'[\s\S]*'limit_reached'[\s\S]*'upgrade_required'/);
+ assert.match(section,/count\(distinct user_id\) from public.ask_messages[\s\S]*from public.memories[\s\S]*errcode='P7143'[\s\S]*exception when sqlstate 'P7143'[\s\S]*is distinct from house/);
+});

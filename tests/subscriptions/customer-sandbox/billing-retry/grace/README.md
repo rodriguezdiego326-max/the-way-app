@@ -43,7 +43,19 @@ On December 18 all 29 queued Sandbox events matched a receipt and none had been 
 
 ## Physical check
 
-For Build 363, wait until December 19, 2026 at 04:53 Central or later. The [recorded Sandbox change](grace-rehearsal-363.json) establishes the start of the waiting period. It does not establish the duration or renewal eligibility. The refunded December 18 receipt cannot be reused.
+The Build 363 waiting period ended December 19, 2026 at 04:53 Central. The [recorded Sandbox change](grace-rehearsal-363.json) establishes the start of the waiting period. It does not establish the duration or renewal eligibility. The refunded December 18 receipt cannot be reused.
+
+To compare the regular paid status with the preflight at one database timestamp, run the first command below. Execute its SQL only on Staging V2. Pipe the single returned JSON object to the second command. The query checks the designated fixture and one active login, supplies no recovery proof and returns no user, transaction or session identifiers.
+
+```sh
+node tests/subscriptions/customer-sandbox/billing-retry/grace/post-window-363.mjs
+node tests/subscriptions/customer-sandbox/billing-retry/grace/post-window-363.mjs --compare < row.json
+```
+
+- `old_period_excluded_compare_free_on_phone` requires a matching invalidated refund, no newer period since the cutoff, no current receipt and paused Free. Compare with the automatic phone display. This closes only the old refund check.
+- `compare_phone_and_apple_configuration` requires a fresh Family period and matching paid end. Check the same account on the phone and read the actual grace settings before any supervised renewal test.
+- `follow_signed_grace_separately` requires a matching live deadline. Use the grace procedure below. The paid reader alone cannot establish effective access.
+- For all other results, leave checkout paused and resolve the wait, session or conflicting evidence. No result authorizes a purchase or a settings change.
 
 Generate the [one-statement preflight](preflight-363.mjs) from the repository root and run the printed read-only transaction on Staging V2. It combines [verify.sql](verify.sql), [observe.sql](observe.sql) and [history.sql](history.sql) at one database timestamp.
 

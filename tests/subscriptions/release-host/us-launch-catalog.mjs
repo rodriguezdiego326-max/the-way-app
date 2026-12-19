@@ -6,6 +6,14 @@ const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const specification=read('../../../docs/subscription-launch.md');
 const snapshot=JSON.parse(read('../evidence/APPLE-LAUNCH-READBACK-2026-12-15.json'));
 export const historical=[snapshot.verifiedPrice];
+// Pin the association independently of the product rows being reviewed.
+// An Apple ID can be unique and still refer to the wrong duration.
+const appleIds=new Map([
+ ['com.rfgforge.solapath.plus.monthly','6840272143'],
+ ['com.rfgforge.solapath.plus.annual','6840272973'],
+ ['com.rfgforge.solapath.family.monthly','6840273137'],
+ ['com.rfgforge.solapath.family.annual','6840273488']
+]);
 const amounts=new Map();
 for(const [title,plan] of [['Personal Plus','plus'],['Family','family']]){
  const rows=specification.split('\n').filter(row=>row.startsWith('| '+title+' |'));
@@ -20,13 +28,15 @@ export function reconcile(samples=historical,products=snapshot.products){
   throw Error('review catalog');
  const seen=new Set();
  for(const sample of samples){
-  if(!amounts.has(sample.productId)||seen.has(sample.productId))throw Error('ambiguous price evidence');
+  if(!amounts.has(sample.productId)||seen.has(sample.productId)||
+     ('appleId' in sample&&sample.appleId!==appleIds.get(sample.productId)))throw Error('ambiguous price evidence');
   seen.add(sample.productId);
  }
  return products.map(p=>{
   const target=amounts.get(p.productId);
   if(!target||p.duration!==(p.productId.endsWith('.annual')?'1 year':'1 month')||
-    p.level!==(p.productId.includes('.family.')?1:2)||!/^\d+$/.test(p.appleId))throw Error('review product mapping');
+    p.level!==(p.productId.includes('.family.')?1:2)||p.appleId!==appleIds.get(p.productId)||
+    ('url' in p&&p.url!=='https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/'+p.appleId))throw Error('review product mapping');
   const row=samples.find(s=>s.productId===p.productId);
   const state=!row?'missing':row.storefront!=='United States'||row.currency!=='USD'?'wrong_storefront':
    row.price!==target?'price_difference':'price_match';

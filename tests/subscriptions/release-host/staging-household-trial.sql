@@ -7,7 +7,7 @@ set local search_path=pg_catalog;
 do $trial$
 declare
  holder uuid:=gen_random_uuid(); guest uuid:=gen_random_uuid();
- hs uuid:=gen_random_uuid(); gs uuid:=gen_random_uuid(); gs2 uuid:=gen_random_uuid();
+ hs uuid:=gen_random_uuid(); gs uuid:=gen_random_uuid(); gs2 uuid:=gen_random_uuid(); expired_login uuid:=gen_random_uuid();
  house uuid:=gen_random_uuid(); hm uuid:=gen_random_uuid(); gm uuid:=gen_random_uuid();
  family_original text:=floor(10000000000000000000::numeric+random()::numeric*80000000000000000000)::text;
  personal_original text:=(family_original::numeric+1)::text;
@@ -34,6 +34,7 @@ begin
  begin
   insert into auth.users(id) values (holder),(guest);
   insert into auth.sessions(id,user_id) values(hs,holder),(gs,guest),(gs2,guest);
+  insert into auth.sessions(id,user_id,not_after) values(expired_login,guest,t-interval '1 minute');
   insert into public.profiles(id,display_name) values(holder,'Synthetic holder'),(guest,'Synthetic guest');
   insert into public.family_profiles(id,profile_id,family_name) values(house,holder,'QA');
   insert into public.family_account_memberships(id,family_profile_id,profile_id,role)
@@ -54,12 +55,12 @@ begin
   if public.billing_reserve_session_ask(guest,gs,false,false) is distinct from 'allowed' then raise exception 'last use'; end if;
   if public.billing_reserve_session_ask(guest,gs2,false,false) is distinct from 'limit_reached' then raise exception 'duplicate spend'; end if;
   report:=report||'{"free_last_use":true,"prior_day_and_other_session":true}';
-  if billing_candidate.record_observation(family_original,holder,family_original,t-interval '1 second',t-interval '1 second',sku,1,t+interval '1 day',true,'Sandbox') is distinct from 'rejected'
+  if billing_candidate.record_observation(family_original,holder,family_original,t-interval '10 seconds',t-interval '10 seconds',sku,1,t+interval '1 day',true,'Sandbox') is distinct from 'rejected'
   then raise exception 'sandbox accepted'; end if;
-  if public.billing_bind_purchase(family_original,holder,family_original,t-interval '1 second',t-interval '1 second',sku,t+interval '1 day') is distinct from 'stored'
+  if public.billing_bind_purchase(family_original,holder,family_original,t-interval '10 seconds',t-interval '10 seconds',sku,t+interval '1 day') is distinct from 'stored'
   then raise exception 'synthetic purchase'; end if;
-  if public.billing_bind_purchase(family_original,holder,family_original,t-interval '1 second',t-interval '1 second',sku,t+interval '1 day') is distinct from 'already_stored'
-   or public.billing_bind_purchase(family_original,guest,family_original,t-interval '1 second',t-interval '1 second',sku,t+interval '1 day') is distinct from 'ownership_conflict'
+  if public.billing_bind_purchase(family_original,holder,family_original,t-interval '10 seconds',t-interval '10 seconds',sku,t+interval '1 day') is distinct from 'already_stored'
+   or public.billing_bind_purchase(family_original,guest,family_original,t-interval '10 seconds',t-interval '10 seconds',sku,t+interval '1 day') is distinct from 'ownership_conflict'
   then raise exception 'duplicate or transfer'; end if;
   a:=public.billing_session_ask_allowance(holder,hs,false);
   if a->>'plan' is distinct from 'family' or a->>'remaining' is distinct from '50'
@@ -74,6 +75,48 @@ begin
   if a->>'plan' is distinct from 'free' or a->>'tier' is distinct from 'personal_plus' or a->>'remaining' is distinct from '45'
   then raise exception 'shared allowance'; end if;
   if public.billing_reserve_session_ask(guest,gs2,false,true) is distinct from 'allowed' then raise exception 'advanced'; end if;
+  -- Revoke a still-current simulated subscription, then roll this branch
+  -- back before exercising independent personal access and account erasure.
+  begin
+   if public.billing_session_ask_allowance(guest,expired_login,false) is not null
+    or public.billing_reserve_session_ask(guest,expired_login,false,true) is distinct from 'unavailable'
+    or (select used from billing_candidate.daily_usage where account_id=guest and day_utc=d and feature='ask') is distinct from 6
+   then raise exception 'expired session spent a use'; end if;
+   insert into public.memories(user_id,category,content) values (holder,'work','QA'),(guest,'work','QA');
+   insert into public.ask_conversations(user_id,title) values (holder,'QA'),(guest,'QA');
+   insert into public.ask_messages(user_id,conversation_id,role,body)
+    select user_id,id,'user','QA' from public.ask_conversations where user_id in (holder,guest);
+   if billing_candidate.record_observation(family_original,holder,family_original,t-interval '5 seconds',t-interval '5 seconds',sku,5,t+interval '1 day',false,'Production') is distinct from 'stored'
+   then raise exception 'revoke while paid end is in future'; end if;
+   if billing_candidate.record_observation(family_original,holder,family_original,t-interval '5 seconds',t-interval '5 seconds',sku,5,t+interval '1 day',false,'Production') is distinct from 'already_stored'
+    or billing_candidate.record_observation(family_original,holder,family_original,t-interval '4 seconds',t-interval '5 seconds',sku,1,t+interval '1 day',true,'Production') is distinct from 'stale'
+    or billing_candidate.record_observation(family_original,holder,family_original,t-interval '3 seconds',t-interval '3 seconds',sku,1,t+interval '1 day',true,'Sandbox') is distinct from 'rejected'
+   then raise exception 'duplicate revocation or replay'; end if;
+   a:=public.billing_session_ask_allowance(holder,hs,false);
+   if a->>'plan' is distinct from 'free' or a->>'remaining' is distinct from '5'
+    or public.billing_reserve_session_ask(holder,hs,false,true) is distinct from 'upgrade_required'
+    or billing_candidate.resolve_shared_family(guest) is not null
+   then raise exception 'revoked purchaser or sharing'; end if;
+   a:=public.billing_session_ask_allowance(guest,gs,false);
+   if a->>'tier' is distinct from 'free' or a->>'remaining' is distinct from '0'
+    or public.billing_session_ask_allowance(guest,gs2,false) is distinct from a
+    or public.billing_reserve_session_ask(guest,gs,false,false) is distinct from 'limit_reached'
+    or public.billing_reserve_session_ask(guest,gs2,false,true) is distinct from 'upgrade_required'
+    or (select used from billing_candidate.daily_usage where account_id=guest and day_utc=d and feature='ask') is distinct from 6
+   then raise exception 'spent quota reappeared'; end if;
+   if (select count(distinct user_id) from public.ask_messages where user_id in (holder,guest) and body='QA')<>2
+    or (select count(distinct user_id) from public.memories where user_id in (holder,guest) and content='QA')<>2
+    or (select count(*) from public.family_account_memberships where family_profile_id=house)<>2
+   then raise exception 'revocation lost saved content or membership'; end if;
+   raise exception using errcode='P7143',message='undo revocation branch';
+  exception when sqlstate 'P7143' then
+   if sqlerrm<>'undo revocation branch' then raise; end if;
+  end;
+  if billing_candidate.resolve_shared_family(guest) is distinct from house
+   or exists(select from public.ask_messages where user_id in (holder,guest))
+   or exists(select from public.memories where user_id in (holder,guest))
+  then raise exception 'revocation branch leaked'; end if;
+  report:=report||'{"expired_session_blocked":true,"revocation_replay_blocked":true,"shared_quota_clamped":true,"saved_data_preserved":true}';
   if public.billing_bind_purchase(personal_original,guest,personal_original,t,t,plus,t+interval '1 day') is distinct from 'stored'
   then raise exception 'own plan'; end if;
   if billing_candidate.revoke_family_seat(holder,seat) is not true then raise exception 'revocation'; end if;
@@ -204,7 +247,7 @@ DELETE FROM public.profiles WHERE id = p_user_id;
  end;
  if billing_candidate.release_enabled() is not false
   or exists(select from auth.users where id in (holder,guest))
-  or exists(select from auth.sessions where id in (gs,gs2,hs))
+  or exists(select from auth.sessions where id in (gs,gs2,hs,expired_login))
   or exists(select from billing_candidate.lineages where account_id in (holder,guest))
   or exists(select from public.family_profiles where id=house)
   or exists(select from billing_candidate.daily_usage where account_id in (holder,guest))
