@@ -43,7 +43,9 @@ export async function startSyntheticSession(db,label){await db.query('insert int
 export function usePersonalSqlAdapter(db,label,{pageCap=37}={}){
  const actor=INPUT.actorIds[label],queries=[];
  const ordinary={profiles:'id',memories:'user_id',prayers:'user_id',walk_reflections:'user_id',ask_conversations:'user_id',ask_messages:'user_id',family_profiles:'id',family_members:'family_profile_id',family_walks:'family_profile_id',family_prayers:'family_profile_id',reach_people:'user_id',reach_conversations:'user_id',sermon_notes:'profile_id',legacy_events:'profile_id',legacy_life_seasons:'profile_id',legacy_letters:'profile_id',legacy_milestones:'profile_id',legacy_testimony:'profile_id',legacy_scripture_refs:'profile_id',legacy_year_reviews:'profile_id',family_account_memberships:'profile_id'};
- const api={auth:{getUser:async()=>({data:{user:{id:actor}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){
+ const api={auth:{
+  getSession:async()=>({data:{session:{user:{id:actor},access_token:'offline-'+sessionId(label)}},error:null}),
+  getUser:async()=>({data:{user:{id:actor}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){
   const spec=specs[table],owner=spec?.owner??ordinary[table],key=spec?.key??'id';assert.ok(owner);const q={table};
   return {select(selection,options){const expected=table==='family_account_memberships'?'id,profile_id,family_profile_id,role':spec?[...new Set([key,owner,...Object.keys(spec.fields)])].join(','):'*';assert.equal(selection,expected);assert.deepEqual(options,{count:'exact'});q.selection=selection;return this;},
    eq(column,value){assert.equal(column,owner);q.value=value;return this;},order(column){assert.equal(column,key);return this;},range(from,to){assert.equal(to-from,249);q.offset=from;return this;},

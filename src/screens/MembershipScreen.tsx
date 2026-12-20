@@ -142,7 +142,20 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         if (active) setStagingPlan(plan);
         return;
       }
-      const { data, error } = await supabase.rpc('get_my_membership_preview_status').abortSignal(AbortSignal.timeout(15000));
+      // A transport may ignore abort. Release the screen even if the
+      // preview has not settled, without discarding verified daily usage.
+      const abort = new AbortController();
+      let previewTimer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_, reject) => {
+        previewTimer = setTimeout(() => {
+          reject(new Error('preview_unavailable'));
+          abort.abort();
+        }, 15000);
+      });
+      const { data, error } = await Promise.race([
+        supabase.rpc('get_my_membership_preview_status').abortSignal(abort.signal),
+        deadline,
+      ]).finally(() => clearTimeout(previewTimer));
       if (!active) return;
       if (error || !data || ['owner', 'subscription', 'translation'].some(key => typeof data[key] !== 'boolean')) setAccessError(true);
       else setAccess(data as Access);
@@ -167,7 +180,9 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
   // Expiry and server-side recovery can occur without a StoreKit event.
   // Only re-read billing while this screen is visible and idle.
   useEffect(() => {
-    if (!ios || stagingFamilyCheckoutEnabled || !billing.enabled || loading || purchaseBusy) return;
+    // Keep a transient failed read eligible for the next visible poll.
+    // A deliberate server disable still stops polling.
+    if (!ios || stagingFamilyCheckoutEnabled || (!billing.enabled && !billing.unavailable) || loading || purchaseBusy) return;
     let revision = 0;
     let timer: number | undefined;
     const cancel = () => {
@@ -443,6 +458,11 @@ export default function MembershipScreen({ onBack }: { onBack: () => void }) {
         <p className="text-xs text-ivory-500">{text('Church grants cover the church’s plan, not members’ personal subscriptions.', 'Las concesiones para iglesias cubren el plan de la iglesia, no las suscripciones personales de sus miembros.')}</p>
       </section>
       <h2 className="font-serif text-2xl text-ivory-100">{billing.enabled || unavailable ? text('Membership plans', 'Planes de membresía') : text('Upcoming plans', 'Próximos planes')}</h2>
+      {billing.enabled && billing.balanceConflict && !stagingFamilyCheckoutEnabled &&
+        <p role="status" className="text-sm text-ivory-100">{text(
+          'We couldn’t confirm your daily limit. Tap Refresh plan details before sending another question.',
+          'No pudimos confirmar tu límite diario. Toca Actualizar detalles de los planes antes de enviar otra consulta.'
+        )}</p>}
       {balance && balance.day === new Date().toISOString().slice(0, 10) &&
         <p className="text-sm text-ivory-100">{text(
           `Ask and reflections today · ${balance.remaining} of ${balance.limit} requests left`,

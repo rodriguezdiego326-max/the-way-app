@@ -9,6 +9,7 @@ import { openPrivacyPolicy } from '@/lib/privacyConfig';
 import AIProcessingConsentDialog from '@/components/AIProcessingConsentDialog';
 import { exportWithCleanupQueue } from '@/lib/dataExportCleanup';
 import { exportPersonalAccountData } from '@/lib/dataExport';
+import { trackLogin } from '@/lib/sameLogin';
 import { supabase } from '@/lib/supabase';
 import { deliverDataExport, ExportFileError } from '@/lib/dataExportFile';
 import { shareDeviceSermonExport } from '@/lib/deviceSermonExport';
@@ -50,11 +51,43 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
   const [memoryDialogOpen, setMemoryDialogOpen] = useState(false);
   const exportTask = useRef<AbortController | null>(null);
   const mounted = useRef(false);
+  // Keep only the login comparison in memory. The file does not contain it.
+  const exportLogin = useRef<ReturnType<typeof trackLogin> | null>(null);
+  const verifyExportLogin = useCallback(async (task: AbortController, checkUser = false) => {
+    const { signal } = task;
+    if (signal.aborted || !mounted.current) throw new Error('export_session_changed');
+    let onAbort: () => void;
+    const deadline = new Promise<never>((_, reject) => {
+      onAbort = () => reject(new Error('export_session_changed'));
+    });
+    signal.addEventListener('abort', onAbort!, { once: true });
+    // On resume a resolved bridge call can run before its overdue timer.
+    // The user and session checks share one verification window.
+    const until = Date.now() + 15000;
+    const timer = setTimeout(onAbort!, 15000);
+    try {
+      if (checkUser) {
+        const { data, error } = await Promise.race([supabase.auth.getUser(), deadline]);
+        if (Date.now() >= until || error || data?.user?.id !== profile.id || signal.aborted) throw new Error('export_session_changed');
+      }
+      const { data, error } = await Promise.race([supabase.auth.getSession(), deadline]);
+      const login = data.session;
+      if (Date.now() >= until || error || !login?.access_token || login.user.id !== profile.id ||
+          signal.aborted || !mounted.current || (exportLogin.current && !exportLogin.current(login))) {
+        throw new Error('export_session_changed');
+      }
+      return exportLogin.current ??= trackLogin(login);
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort!);
+    }
+  }, [profile.id]);
 
   useEffect(() => {
     mounted.current = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user.id !== profile.id) {
+      if (session?.user.id !== profile.id || (exportLogin.current && !exportLogin.current(session))) {
+        exportLogin.current = null;
         exportTask.current?.abort();
         setAiConsentDialogOpen(false);
         setMemoryDialogOpen(false);
@@ -66,6 +99,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     });
     return () => {
       mounted.current = false;
+      exportLogin.current = null;
       exportTask.current?.abort();
       subscription.unsubscribe();
     };
@@ -80,7 +114,10 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     setExportError(null);
     setDownloadError(null);
     try {
-      const data = await exportWithCleanupQueue(exportCollector, profile.id, task.signal);
+      exportLogin.current = null;
+      const original = await verifyExportLogin(task);
+      const data = await exportWithCleanupQueue(exportCollector, profile.id, task.signal, original);
+      await verifyExportLogin(task);
       if (extendedExport && (data.export_manifest as { schema_version?: number } | undefined)?.schema_version !== 9) {
         throw new Error('export_scope_changed');
       }
@@ -89,14 +126,16 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
         vibrate(10);
       }
     } catch {
+      exportLogin.current = null;
       if (mounted.current && !task.signal.aborted) {
         setExportError(es ? 'No pudimos preparar tu exportación. Inténtalo de nuevo.' : 'We could not prepare your export. Please try again.');
       }
     } finally {
       if (exportTask.current === task) exportTask.current = null;
+      if (task.signal.aborted) exportLogin.current = null;
       if (mounted.current) setExporting(false);
     }
-  }, [profile.id, es, exportCollector, extendedExport]);
+  }, [profile.id, es, exportCollector, extendedExport, verifyExportLogin]);
 
   const handleDownload = async () => {
     if (!exportData || downloadPhase !== 'idle' || exportTask.current) return;
@@ -106,14 +145,20 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     setDownloadPhase('file');
     vibrate(10);
     try {
-      const { data, error } = await supabase.auth.getUser();
-      if (error || data?.user?.id !== profile.id || task.signal.aborted || !mounted.current) {
-        if (mounted.current) setExportData(null);
-        throw new Error('export_session_changed');
-      }
+      const checkLogin = async (checkUser = false) => {
+        try {
+          if (!exportLogin.current) throw new Error('export_session_changed');
+          await verifyExportLogin(task, checkUser);
+        } catch {
+          exportLogin.current = null;
+          if (mounted.current) setExportData(null);
+          throw new Error('export_session_changed');
+        }
+      };
+      await checkLogin(true);
       await deliverDataExport(exportData, phase => {
         if (mounted.current && !task.signal.aborted) setDownloadPhase(phase);
-      }, task.signal);
+      }, task.signal, checkLogin);
     } catch (err) {
       if (mounted.current && !task.signal.aborted) {
         setDownloadError(es ? (err instanceof ExportFileError && err.code === 'export_cache_cleanup_failed'
@@ -364,7 +409,7 @@ function PrivacyCenterContent({ profile, onBack, onProfileUpdate, exportOnly, ex
     return (
       <div className="app-container bg-ink-950 bg-parchment min-h-screen pb-28 flex flex-col">
         <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
-          <button onClick={() => { exportTask.current?.abort(); if (exportOnly) onBack(); else setSection('main'); }} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
+          <button onClick={() => { exportTask.current?.abort(); exportLogin.current = null; setExportData(null); if (exportOnly) onBack(); else setSection('main'); }} className="btn-ghost" aria-label={text('Back', 'Volver')}><X size={20} /></button>
           <p className="ui-label">{text('Download My Data', 'Descargar mis datos')}</p><span className="w-10" />
         </header>
         <div className="flex-1 overflow-y-auto px-6 mt-4">

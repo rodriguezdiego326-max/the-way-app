@@ -27,7 +27,10 @@ export function fixture(){
  }
  state.rows.family_account_memberships=[A,B].map((actor,i)=>({id:id(300+i),profile_id:actor,
   family_profile_id:i?FB:FA,role:'OWNER',invited_by_profile_id:PRIVATE,invite_code:PRIVATE}));
+ state.rows.ask_messages.forEach((row,i)=>{row.conversation_id=state.rows.ask_conversations[i].id;});
+ const session=actor=>actor?{user:{id:actor},access_token:'offline-'+actor}:null;
  const api={auth:{
+  getSession:async()=>({data:{session:session(state.actor)},error:null}),
   getUser:async()=>{
    state.authReads++;
    return state.onUser?state.onUser():{data:{user:state.actor?{id:state.actor}:null},error:null};
@@ -56,7 +59,7 @@ export function fixture(){
   };
   return builder;
  }};
- state.emitAuth=actor=>{state.actor=actor;for(const fn of listeners)fn(actor?'SIGNED_IN':'SIGNED_OUT',actor?{user:{id:actor}}:null);};
+ state.emitAuth=actor=>{state.actor=actor;for(const fn of listeners)fn(actor?'SIGNED_IN':'SIGNED_OUT',session(actor));};
  state.listenerCount=()=>listeners.size;
  globalThis.__exportApi=api;
  globalThis.__exportFixture=state;

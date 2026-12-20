@@ -1,0 +1,94 @@
+{
+  "scope": "Only the changed app sources in the offline candidate for review. Historical evidence remains attached to its original files.",
+  "baseCommit": "a10a0d4a27b9153ca21aebc35e158e438a3deaa5",
+  "releaseApproved": false,
+  "qualification": "Pending independent review and signed validation",
+  "appSources": {
+    "src/components/family/FamilySubscriptionSeats.tsx": {
+      "baseSha256": "049dafe35fba18e23c068b58057c3a76674bcafc22f8c695d4a00ffee66dab9b",
+      "candidateSha256": "eeab8b4956b4299a2d5d0a55bf7deb69e9864f25ae1e21018ae757d5eef139e2",
+      "retainedReferences": {}
+    },
+    "src/lib/customerAppleSubscriptions.ts": {
+      "baseSha256": "dfceb03a1077fbc79cdcad73803df245575d578a19c9bcb6e1ebe0d63c618a9e",
+      "candidateSha256": "cbf166e65daa93f82d90313d6dd38e840c540e992b84d76318900a34c54e2898",
+      "retainedReferences": {}
+    },
+    "src/lib/dataExport.ts": {
+      "baseSha256": "b6d5167a0372b0c5852dcc0d6141d79c0b331c98ddf040270a361eacd604f1d4",
+      "candidateSha256": "2b3c23f8d0e612dda6bdf8b45271868d89ef6c11bb0a12d645c2d9a09e79c782",
+      "retainedReferences": {
+        "v4": "matchedBase",
+        "v5": "matchedBase"
+      }
+    },
+    "src/lib/dataExportBilling.ts": {
+      "baseSha256": "4668369806d9c92316cd16914b4037d2bc450f0a6d2ac797bb53789ad95f1d2f",
+      "candidateSha256": "63fe0409fd53a8eadafedbf8e435bca1a4977e96ac0ada0fc361047cf3771386",
+      "retainedReferences": {
+        "v5": "matchedBase"
+      }
+    },
+    "src/lib/dataExportCleanup.ts": {
+      "baseSha256": "adf8b5366dedae5a4207d42319973be9d7873a4af5d6d88b336015bd943de501",
+      "candidateSha256": "3ee4a22acd483420188426edcf38df1ee5bcb5c52a627187fb2db3511fee718d",
+      "retainedReferences": {}
+    },
+    "src/lib/dataExportFile.ts": {
+      "baseSha256": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f",
+      "candidateSha256": "e4416bfbee75f2c3a487dbf7cc270f46ada18f511d2fcd838b703d56a2758931",
+      "retainedReferences": {
+        "v4": "matchedBase",
+        "v5": "matchedBase",
+        "deviceStoreReview": "matchedBase"
+      }
+    },
+    "src/lib/dataExportSanitizer.ts": {
+      "baseSha256": "e54b526e1879e7ecbd4aaecce47a9ad9555ab5284a6b4f7ca661a15fc4a63b75",
+      "candidateSha256": "4a4d2fece3b7835d3e440fc50f73b0f69db29cc7322512b53a6d02282076322a",
+      "retainedReferences": {
+        "v4": "matchedBase",
+        "v5": "matchedBase"
+      }
+    },
+    "src/lib/deviceSermonExport.ts": {
+      "baseSha256": "a57bc6e5edddbc834ffe38fbcbfaa1d7586018f361cd4ac269f5732a04d137f4",
+      "candidateSha256": "885f49c51c0bd921ebe339e543e9e8952c59bee9900bddeae005fbea4afdcd32",
+      "retainedReferences": {}
+    },
+    "src/lib/intelligenceService.ts": {
+      "baseSha256": "d5cc1124acf516499f279678c555ba4300e24f58f0a191fc2c6df42f72eab433",
+      "candidateSha256": "504ba51ae8092749487f966cc1bda91f1d0de2cd7c2b5826c736254000dc37bf",
+      "retainedReferences": {}
+    },
+    "src/lib/ownedAskHistory.ts": {
+      "baseSha256": "2be2a798b3d24b62dfc8d387130d85a00efd92a3118ee41933ed86461149339e",
+      "candidateSha256": "c2c5e08e2b861d9e9fcff33402dc2010de1cbde09effc834055284c28138b8b4",
+      "retainedReferences": {}
+    },
+    "src/lib/sameLogin.ts": {
+      "baseSha256": null,
+      "candidateSha256": "9c4ac016b22276770745816b8d38efcf22930c3dbaab9875c3661008eaf70c4f",
+      "retainedReferences": {}
+    },
+    "src/screens/AskScreen.tsx": {
+      "baseSha256": "5c693ddb65c58bfddca4308efeb97c49638b2e1053fc634f5014b64bd8eb79d1",
+      "candidateSha256": "89652bf1cf0db10ef149419521696e5049276553f92e216454302d0632cb4683",
+      "retainedReferences": {}
+    },
+    "src/screens/MembershipScreen.tsx": {
+      "baseSha256": "dbc6e4b06579f1ec280dd9c41c1714cbc15e4841f6beb001cf560c64d60aa312",
+      "candidateSha256": "c99f9fd1c31e996d30fbcb176cd9a69a6afc785795bf61d74a68d33a80a94dd8",
+      "retainedReferences": {}
+    },
+    "src/screens/PrivacyCenterScreen.tsx": {
+      "baseSha256": "0bfc77bc7adc85724b6d9232572ce28959566502017a11332bd715cda700eaa2",
+      "candidateSha256": "6570d66bb65fb8a5a67bb5117acc1ed439851d43dcc79251f02318277a4ccad2",
+      "retainedReferences": {
+        "v4": "alreadyDifferent",
+        "v5": "alreadyDifferent",
+        "deviceStoreReview": "alreadyDifferent"
+      }
+    }
+  }
+}

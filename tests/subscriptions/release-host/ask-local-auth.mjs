@@ -259,7 +259,7 @@ await ask(a,429,'límite diario',false,'Spanish');
 assert.equal(used(member.id),2);
 assert.equal(used(owner.id),0);
 console.log('PASS closed release, token refresh, shared daily quota and Spanish daily limit');
-const preferences=device=>runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,crypto,AbortSignal});
+const preferences=device=>runInNewContext(bundle+'\naskClient',{activeClient:device.c,origin,key:ANON_KEY,crypto,AbortSignal,atob,setTimeout,clearTimeout});
 const prefs=preferences(a);
 await assert.rejects(prefs.withdrawAiConsent(owner.id),/Could not withdraw/);
 await assert.rejects(prefs.saveMemoryPreference(owner.id,true),/account_changed/);
@@ -330,7 +330,7 @@ const familySource=(await build({entryPoints:['src/lib/customerAppleSubscription
   ctx.onResolve({filter:/^@/},a=>({path:a.path,namespace:'local'}));
   ctx.onLoad({filter:/.*/,namespace:'local'},a=>({contents:mocks[a.path]}));
  }}]})).outputFiles[0].text;
-const appFor=device=>runInNewContext(familySource+'\nfamilyApp',{activeClient:device.c,setTimeout,clearTimeout});
+const appFor=device=>runInNewContext(familySource+'\nfamilyApp',{activeClient:device.c,atob,setTimeout,clearTimeout});
 // Compare the customer app response with the account's counter through a separate SQL connection.
 async function checkBalance(device,account,plan,limit,remaining){
  const before=used(account.id);

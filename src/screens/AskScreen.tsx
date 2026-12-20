@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, BookOpen, Scroll, Lightbulb, FileText, ShieldCheck, Check, AlertCircle, Heart, Hand, ShieldX, HelpCircle, UserCheck, Flag, X, Plus, Copy, ArrowUpRight, Share, ChevronLeft, Type, Settings, ThumbsUp, ThumbsDown, Sparkles, ChevronDown, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
-import { recentConversations, readConversation, startAskChat, saveTurn, changeConversation } from '@/lib/ownedAskHistory';
+import { confirmAskLogin, recentConversations, readConversation, startAskChat, saveTurn, changeConversation, isRestorableAskPayload } from '@/lib/ownedAskHistory';
 import { supabase } from '@/lib/supabase';
 import { vibrate } from '@/lib/utils';
 import AuthorityLabel, { type AuthorityLevel } from '@/components/AuthorityLabel';
@@ -52,8 +52,10 @@ const ASK_STRINGS = {
     confirmDelete: 'Delete this conversation? This cannot be undone.',
     confirmArchive: 'Hide this conversation from recent chats?',
     historyFailed: 'Couldn’t load this chat history. Reopen History to try again.',
+    historyInterrupted: 'Check the original chat and Membership before resending. An earlier request may have counted.',
     changeFailed: 'Couldn’t confirm the change. Reopen History to check before trying again.',
     questionFailed: 'Couldn’t confirm that your question was saved. Check History before sending again.',
+    answerInterrupted: 'We couldn’t confirm your session. This request may count. Check Membership before sending it again.',
     answerFailed: 'Your answer is here, but we couldn’t confirm it was saved. Copy it before leaving this chat.',
     responseFailed: 'Couldn’t get a response. Please try again.',
     noConversations: 'No conversations yet.',
@@ -93,8 +95,10 @@ const ASK_STRINGS = {
     confirmDelete: '¿Eliminar esta conversación? Esto no se puede deshacer.',
     confirmArchive: '¿Ocultar esta conversación de los chats recientes?',
     historyFailed: 'No se pudo cargar el historial. Vuelve a abrir Historial para intentarlo de nuevo.',
+    historyInterrupted: 'Revisa el chat original y Membresía antes de volver a enviar la pregunta. Es posible que se haya descontado una consulta anterior.',
     changeFailed: 'No se pudo confirmar el cambio. Vuelve a abrir Historial para comprobarlo antes de reintentar.',
     questionFailed: 'No se pudo confirmar que se guardó tu pregunta. Revisa el historial antes de volver a enviarla.',
+    answerInterrupted: 'No pudimos confirmar tu sesión. La consulta podría contar para tu límite. Revisa Membresía antes de volver a enviarla.',
     answerFailed: 'Aquí tienes la respuesta, pero no se pudo confirmar que se guardó. Cópiala antes de salir del chat.',
     responseFailed: 'No se pudo obtener una respuesta. Inténtalo de nuevo.',
     noConversations: 'Aún no hay conversaciones.',
@@ -301,6 +305,13 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
 
   async function loadConversation(convId: string) {
     const version = ++historyVersion.current;
+    // The user chose a saved chat. Retire the previous turn before its
+    // preparation can dispatch a request while the history read is pending.
+    const interrupted = activeRequestIdRef.current !== null;
+    if (interrupted) {
+      activeRequestIdRef.current = null;
+      setThinking(false);
+    }
     setError(null);
     try {
       const messages = await readConversation(owner, convId);
@@ -311,11 +322,7 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
         }
         // Assistant message — try to restore structured payload, else build minimal response
         const payload = msg.structured_payload as StructuredTheologicalResponse | null;
-        if (payload && typeof payload.answer_summary === 'string' &&
-            [payload.recommended_scripture, payload.biblical_basis].every(items =>
-              Array.isArray(items) && items.every(item => typeof item?.reference === 'string')) &&
-            Array.isArray(payload.validation_warnings) &&
-            (!payload.memory_proposals || Array.isArray(payload.memory_proposals))) {
+        if (payload && isRestorableAskPayload(payload)) {
           return { kind: 'assistant', id: msg.id, response: payload } as ThreadItem;
         }
         // Fallback: reconstruct minimal response from body text
@@ -336,8 +343,8 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
           has_development_content: false,
           provider: msg.response_language || 'unknown',
           verification_state: 'SOURCES_UNAVAILABLE',
-          source_confidence: 'none',
-          validation_passed: true,
+          source_confidence: 'unavailable',
+          validation_passed: false,
           validation_warnings: [],
           query_id: msg.id,
           memory_proposals: [],
@@ -370,7 +377,7 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
       setConversationId(convId);
       setConversationStarted(true);
     } catch {
-      if (version === historyVersion.current) setError(t.historyFailed);
+      if (version === historyVersion.current) setError(interrupted ? t.historyFailed + ' ' + t.historyInterrupted : t.historyFailed);
     }
   }
 
@@ -539,7 +546,10 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
     const prior = existing ? thread : [];
     let stage: 'question' | 'generation' | 'answer' = 'question';
     try {
-      if (!(await ensureAiConsent()) || !current()) return;
+      const turnLogin = await confirmAskLogin(owner);
+      if (!current() || !(await ensureAiConsent()) || !current()) return;
+      await confirmAskLogin(owner, turnLogin);
+      if (!current()) return;
       vibrate(10);
       isNearBottomRef.current = true;
       setThinking(true);
@@ -552,8 +562,8 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
       setInput('');
       if (followUpRef.current) followUpRef.current.style.height = 'auto';
       setThread([...prior, { kind: 'user', id: requestId, body: text }]);
-      const id = existing ?? await startAskChat(owner, text, intent, askLang);
-      if (existing) await saveTurn(owner, id, { role: 'user', body: text });
+      const id = existing ?? await startAskChat(owner, text, intent, askLang, turnLogin, current);
+      if (existing) await saveTurn(owner, id, { role: 'user', body: text }, turnLogin, current);
       if (!current()) return;
       setConversationId(id);
       stage = 'generation';
@@ -582,10 +592,16 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
 
       const aiResponse = await fetchIntelligenceResponse(
         text, profile, theologicalDepth, conversationHistory, undefined,
-        askLang === 'es' ? 'Spanish' : 'English', lastAssistantCtx, id,
+        askLang === 'es' ? 'Spanish' : 'English', lastAssistantCtx, id, turnLogin, current,
       );
 
-      // A late answer may be saved only to its original account and chat.
+      // A new sign-in to the same profile does not remount the screen.
+      // Withhold the reply if that change occurred after the network read.
+      try {
+        await confirmAskLogin(owner, turnLogin);
+      } catch {
+        throw new Error(t.answerInterrupted);
+      }
       stage = 'answer';
       if (current()) {
         const item: ThreadItem = { kind: 'assistant', id: crypto.randomUUID(), response: aiResponse };
@@ -595,7 +611,7 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
         role: 'assistant', body: aiResponse.answer_summary,
         structured_payload: aiResponse,
         response_language: askLang === 'es' ? 'es' : 'en',
-      });
+      }, turnLogin);
     } catch (err) {
       if (!current()) return;
       if (stage === 'question') {

@@ -4,6 +4,10 @@ December 18, 2026 · Proposed answers for the subscription candidate · Internal
 
 **Hold submission.** The public [privacy policy](https://solapath.app/privacy) and [deletion instructions](https://solapath.app/delete-data) describe a minimal deletion audit. In the local deletion run, removing the Auth account left the original account identifier attached to the purchase. A new account using the same email and the adult who inherited the household both failed to claim it. The retained purchase needs a stated purpose, duration, access restrictions and a tested support route. The owner still needs to decide those terms. No production purchase or personal data was used.
 
+## File verification before sharing
+
+On a signed device, use synthetic records for both the account and recording downloads. Check that the native write and file information return the same local file URL. Confirm that reading the temporary file as UTF-8 preserves the text, including accented characters and emoji. Measure peak memory and response time near 25 MiB. The comparison briefly needs another copy of the JSON. Check cancellation before sharing, cleanup on reopening, and the separate recovery instructions in English and Spanish. Keep all file contents, paths and account identifiers out of review screenshots and logs.
+
 ## Chat history and Memory
 
 The candidate saves a question before asking for an answer. With permission and Memory on, the app supplies the open chat ID to the [retrieval service](../../supabase/functions/memory-retrieval/index.ts) so the title does not count as prior evidence. Other active titles can match. New searches skip archived titles. The open thread’s recent messages and separately saved memories have their own controls. Archiving does not recall an earlier request, clear an existing download or delete messages. Verify the deployed service and signed app together, including after a Family member leaves. Use synthetic topics only.
@@ -42,6 +46,23 @@ The [two-service report](release-host/regular-service-comparison.mjs) found an e
 The [isolated restore](release-host/storage-local-auth.mjs) captured four synthetic files before deletion. Two accounts shared a job identifier. A terminal entry suppressed the two deleted parts for its owner even when an outdated active list included them. Missing disposition data and damaged bytes stopped recovery. Retrying after the first file and replaying again restored just two allowed files, with identical lengths and digests. Before a real recovery, establish a trusted record of deletions outside the backup, reconcile the current account state and confirm backup expiry. The trial used an in-memory manifest and a separate private destination.
 
 The regular service had the expected deletion fields and a known indentation-only variant of the reviewed routine. Its subscription schema still differs. Confirm the regular release's actual handling of ownership, rate limits and usage after integration. The separate Staging service now requires an active session for profile access. Its app-facing chat and memory tables retain the restricted export permissions. No hosted account was erased.
+
+## Review an interrupted Ask download
+
+[Offline checks](release-host/offline-account-download.test.mjs) use the candidate’s account and billing readers with synthetic records. The fixtures supply the balance, seat state and usage independently. They check what the client returns, without verifying how the server computes those values.
+
+For the signed candidate, use disposable review accounts and keep the following checks separate from the grace tester.
+
+| Review case | Expected result |
+| --- | --- |
+| An archived question has no saved answer | Keep the question in its own chat. Compare the same adult’s daily usage with Membership on the same UTC day. A missing reply alone cannot establish whether the request counted. |
+| The adult’s approval expires and later resumes | Compare usage before and after the change. The remaining count can reach zero if the free allowance is smaller. Restoring access must not reset usage. |
+| Sign out while identity verification or collection is stalled | Confirm the download stops without waiting for the stalled call. Start a fresh export after signing back in. Confirm that only this account’s device cleanup records are present and that the late reply cannot replace the fresh file. |
+| Another chat arrives during collection | Every downloaded message must have a matching conversation. A mismatch stops the candidate download. Retry after the chat finishes saving. |
+| The household changes hands during collection | Discard the interrupted download. Check the new owner’s personal history and shared prayers on retry. Household ownership alone does not transfer the purchase. |
+| Optional answer details contain an unexpected nested object | Retain valid message text, citations and plain warnings. Check that the object is absent from the file. |
+
+Record pass or fail and counts only. Do not attach downloaded files, private chat text, household records or account identifiers to review screenshots. These checks do not establish hosted deletion or a transactionally consistent snapshot.
 
 ## Family review decisions in a download
 

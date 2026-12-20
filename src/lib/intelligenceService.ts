@@ -1,3 +1,4 @@
+import { trackLogin } from './sameLogin';
 import { matchesPrayerTopic } from '../../supabase/functions/memory-retrieval/prayerTopic';
 import { recentTurns, versePointer } from '../../supabase/functions/the-way-intelligence/askContext';
 import { supabase } from './supabase';
@@ -24,6 +25,9 @@ export async function fetchIntelligenceResponse(
   responseLanguage?: string,
   lastAssistantContext?: IntelligenceRequest['last_assistant_context'],
   currentChatId?: string,
+  turnLogin?: ReturnType<typeof trackLogin>,
+  // Only guard dispatch. A sent answer can still be saved to its original chat.
+  stillPreparing: () => boolean = () => true,
 ): Promise<StructuredTheologicalResponse> {
   const es = responseLanguage === 'Spanish' || responseLanguage === 'es';
   const changed = es
@@ -35,58 +39,76 @@ export async function fetchIntelligenceResponse(
       (profile && (!profile.id || data.session.user?.id !== profile.id))) throw new Error(changed);
     return data.session;
   };
-  // Compare the login as well as the account. This is a local continuity
-  // check only. Authentication and authorization stay on the service.
-  const loginId = (token: string, user: string | undefined): string | null => {
+  // The answer deadline only begins after dispatch. Bound preparation
+  // separately so a stalled lookup cannot silently send a question later.
+  const notSent = es
+    ? 'No se envió la pregunta para generar una respuesta. Revisa tu conexión y vuelve a intentarlo.'
+    : 'Your question was not sent for an answer. Check your connection and try again.';
+  // A suspended WebView may resume promise callbacks before queued timers.
+  // Check elapsed time at each boundary as well as scheduling the timer.
+  const prepareBy = Date.now() + 15_000;
+  const prepare = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let active = true;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => { active = false; reject(new Error(notSent)); }, 15_000);
+    });
+    const wait = async <T>(work: Promise<T>): Promise<T> => {
+      const result = await Promise.race([work, deadline]);
+      if (!active || !stillPreparing() || Date.now() >= prepareBy) throw new Error(notSent);
+      return result;
+    };
     try {
-      const parts = token.split('.');
-      if (parts.length !== 3 || !user) return null;
-      const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-      const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
-      return claims?.sub === user && typeof claims.session_id === 'string' && claims.session_id.length > 0
-        ? claims.session_id : null;
-    } catch {
-      return null;
+      const original = await wait(sessionForQuestion());
+      if (turnLogin && !turnLogin(original)) throw new Error(changed);
+      const sameLogin = trackLogin(original);
+      const checkMemoryLogin = async () => {
+        if (!active) throw new Error(notSent);
+        const login = await wait(sessionForQuestion());
+        if (!active || !sameLogin(login)) throw new Error(changed);
+        return login.access_token;
+      };
+      const memoryOn = profile ? await wait(isMemoryEnabled(profile.id)) : false;
+
+      const relevantMemories = memoryOn && profile ? await wait(retrieveRelevantMemories(question, profile.id)) : [];
+      const memoryEvidence = memoryOn && profile ? await wait(
+        retrieveMemoryEvidence(question, currentChatId, checkMemoryLogin, () => active && stillPreparing() && Date.now() < prepareBy),
+      ) : [];
+
+      const request: IntelligenceRequest = {
+        question,
+        theological_depth: theologicalDepth,
+        response_language: responseLanguage,
+        profile: profile && memoryOn
+          ? {
+              display_name: null,
+              life_stage: profile.life_stage,
+              season: profile.season,
+              current_study: profile.current_study,
+              theological_familiarity: profile.reformed_familiarity,
+              bible_familiarity: profile.bible_familiarity,
+              available_time_minutes: profile.available_time_minutes,
+            }
+          : undefined,
+        relevant_memories: relevantMemories,
+        memory_evidence: memoryEvidence.length > 0 ? memoryEvidence : undefined,
+        conversation_history: recentTurns(conversationHistory, memoryOn),
+        last_assistant_context: versePointer(lastAssistantContext),
+        session_id: sessionId,
+      };
+
+      const current = await wait(sessionForQuestion());
+      if (!sameLogin(current)) throw new Error(changed);
+      return { current, request, sameLogin };
+    } catch (error) {
+      throw new Error(error instanceof Error && error.message === changed ? changed : notSent);
+    } finally {
+      active = false;
+      clearTimeout(timer);
     }
   };
-  const original = await sessionForQuestion();
-  const originalUser = original.user?.id;
-  const originalToken = original.access_token;
-  const sameLogin = (candidate: typeof original) => {
-    if (candidate.user?.id !== originalUser) return false;
-    if (candidate.access_token === originalToken) return true;
-    const id = loginId(originalToken, originalUser);
-    return id !== null && id === loginId(candidate.access_token, originalUser);
-  };
-  const memoryOn = profile ? await isMemoryEnabled(profile.id) : false;
-
-  const relevantMemories = memoryOn && profile ? await retrieveRelevantMemories(question, profile.id) : [];
-  const memoryEvidence = memoryOn && profile ? await retrieveMemoryEvidence(question, profile.id, currentChatId) : [];
-
-  const request: IntelligenceRequest = {
-    question,
-    theological_depth: theologicalDepth,
-    response_language: responseLanguage,
-    profile: profile && memoryOn
-      ? {
-          display_name: null,
-          life_stage: profile.life_stage,
-          season: profile.season,
-          current_study: profile.current_study,
-          theological_familiarity: profile.reformed_familiarity,
-          bible_familiarity: profile.bible_familiarity,
-          available_time_minutes: profile.available_time_minutes,
-        }
-      : undefined,
-    relevant_memories: relevantMemories,
-    memory_evidence: memoryEvidence.length > 0 ? memoryEvidence : undefined,
-    conversation_history: recentTurns(conversationHistory, memoryOn),
-    last_assistant_context: versePointer(lastAssistantContext),
-    session_id: sessionId,
-  };
-
-  const current = await sessionForQuestion();
-  if (!sameLogin(current)) throw new Error(changed);
+  const { current, request, sameLogin } = await prepare();
+  if (!stillPreparing() || Date.now() >= prepareBy) throw new Error(notSent);
   const headers = {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${current.access_token}`,
@@ -99,6 +121,14 @@ export async function fetchIntelligenceResponse(
   // A response can be lost after the server reserves a use. Bound both
   // headers and the body, even if a transport ignores cancellation.
   const controller = new AbortController();
+  const sentDay = new Date().toISOString().slice(0, 10);
+  const answerBy = Date.now() + 120_000;
+  const checkAnswerTime = () => {
+    if (controller.signal.aborted || Date.now() >= answerBy) {
+      controller.abort();
+      throw new Error(interrupted);
+    }
+  };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -114,7 +144,9 @@ export async function fetchIntelligenceResponse(
       body: JSON.stringify(request),
       signal: controller.signal,
     });
+    checkAnswerTime();
     const data = await response.json().catch(() => null);
+    checkAnswerTime();
     // Keep the final session read inside the same deadline. Never return a
     // late response (including plan details) to a replacement login.
     const finalSession = await sessionForQuestion().catch(() => null);
@@ -124,6 +156,7 @@ export async function fetchIntelligenceResponse(
     .catch(() => { throw new Error(interrupted); })
     .finally(() => clearTimeout(timer));
 
+  checkAnswerTime();
   if (!originalLogin) {
     throw new Error(es
       ? 'La sesión cambió. La consulta podría contar para tu límite diario. Revisa Membresía antes de volver a enviarla.'
@@ -136,7 +169,13 @@ export async function fetchIntelligenceResponse(
     let errorMessage = interrupted;
     // A daily reservation and a short rate limit both use 429. Only the
     // explicit daily code can establish when the limit resets.
-    if (status === 429 && code === 'limit_reached') {
+    if (status === 429 && code === 'limit_reached' && sentDay !== new Date().toISOString().slice(0, 10)) {
+      // The service reply carries no usage day. Never assign a delayed denial
+      // to the new day's allowance or automatically repeat the request.
+      errorMessage = es
+        ? 'El día cambió a las 00:00 UTC mientras esperabas. En Membresía, toca Actualizar detalles de los planes para ver cuántas consultas quedan hoy.'
+        : 'The day changed at 00:00 UTC while you waited. In Membership, tap Refresh plan details to check how many requests you have left today.';
+    } else if (status === 429 && code === 'limit_reached') {
       errorMessage = es
         ? 'Alcanzaste el límite diario de consultas. Se restablece a las 00:00 UTC.'
         : 'You’ve reached your daily limit for Ask SOLAPATH. It resets at 00:00 UTC.';
@@ -311,13 +350,14 @@ export async function saveMemoryProposal(
 
 async function retrieveMemoryEvidence(
   question: string,
-  ownerId: string,
-  currentChatId?: string,
+  currentChatId: string | undefined,
+  checkLogin: () => Promise<string>,
+  maySend: () => boolean,
 ): Promise<MemoryEvidence[]> {
+  const token = await checkLogin();
+  if (!maySend()) throw Error('turn_cancelled');
+  let data: { evidence?: MemoryEvidence[] };
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData?.session?.access_token || sessionData.session.user?.id !== ownerId) return [];
-
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
@@ -327,21 +367,36 @@ async function retrieveMemoryEvidence(
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${sessionData.session.access_token}`,
+        'Authorization': `Bearer ${token}`,
         'apikey': supabaseAnonKey,
       },
       body: JSON.stringify({ question, conversation_id: currentChatId }),
     });
 
     if (!res.ok) return [];
-    const data = await res.json() as { evidence?: MemoryEvidence[] };
-    if ((await supabase.auth.getSession()).data.session?.user?.id !== ownerId) return [];
-    if (!Array.isArray(data.evidence) || data.evidence.length > 8 || data.evidence.some(e =>
-      !e || typeof e.source_id !== 'string' || !e.source_id || typeof e.source_type !== 'string' ||
-      typeof e.factual_summary !== 'string' || typeof e.created_at !== 'string' ||
-      !Number.isFinite(Date.parse(e.created_at)))) return [];
-    return data.evidence.filter(e => e.source_type !== 'ask_conversation' || e.source_id !== currentChatId);
+    data = await res.json() as { evidence?: MemoryEvidence[] };
   } catch {
     return [];
   }
+  // A replacement login must stop preparation even when memory is optional.
+  await checkLogin();
+  if (!Array.isArray(data?.evidence) || data.evidence.length > 8 || data.evidence.some(e =>
+    !e || typeof e.source_id !== 'string' || !e.source_id || typeof e.source_type !== 'string' ||
+    typeof e.factual_summary !== 'string' || typeof e.created_at !== 'string' ||
+    !Number.isFinite(Date.parse(e.created_at)))) return [];
+  // Only forward the fields produced by the seven reviewed Memory readers.
+  // Nested values and transport diagnostics do not belong in an Ask request.
+  const sources = ['bible_note', 'bible_reading', 'bookmark', 'highlight', 'today_walk', 'prayer', 'ask_conversation'];
+  const selected: MemoryEvidence[] = [];
+  for (const e of data.evidence) {
+    if (!sources.includes(e.source_type) || (e.source_type === 'ask_conversation' && e.source_id === currentChatId)) continue;
+    if (typeof e.relevance_reason !== 'string' ||
+        (e.topic !== undefined && typeof e.topic !== 'string') ||
+        (e.scripture_reference !== undefined && typeof e.scripture_reference !== 'string')) continue;
+    const { source_type, source_id, created_at, factual_summary, relevance_reason, topic, scripture_reference } = e;
+    selected.push({ source_type, source_id, created_at, factual_summary, relevance_reason,
+      ...(topic !== undefined ? { topic } : {}),
+      ...(scripture_reference !== undefined ? { scripture_reference } : {}) });
+  }
+  return selected;
 }

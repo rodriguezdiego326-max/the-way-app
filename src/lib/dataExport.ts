@@ -116,6 +116,18 @@ async function collectUserData(profileId: string, signal: AbortSignal | undefine
     if (profile.length !== 1) throw new DataExportError();
     raw.profile = profile;
     for (const table of USER_TABLES) raw[table] = await readTable(table, 'user_id', profileId);
+    if (version === 4) {
+      // A new chat can arrive between sequential reads, including on a
+      // later message page. Retry the whole download instead of dropping
+      // messages or returning a file that cannot reconstruct their chats.
+      // Archived conversations remain valid parents.
+      const chats = new Set((raw.ask_conversations as Row[]).map(row => row.id));
+      for (const row of raw.ask_messages as Row[]) {
+        if (typeof row.conversation_id !== 'string' || !chats.has(row.conversation_id)) {
+          throw new DataExportError();
+        }
+      }
+    }
     const readMemberships = async () => {
       // Read only this account's membership. Do not export the membership roster,
       // invitations, inviter identity or another adult's personal records.

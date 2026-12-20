@@ -55,7 +55,8 @@ def png_container(path):
                 return 'unreadable PNG'
             size, kind = int.from_bytes(header[:4], 'big'), header[4:]
             if kind == b'IEND':
-                if size or len(src.read(4)) != 4:
+                # IEND is always empty and has a fixed CRC.
+                if size or src.read(4) != bytes.fromhex('ae426082'):
                     return 'unreadable PNG'
                 return 'extra content after image' if src.read(1) else None
             if kind in (b'acTL', b'fcTL', b'fdAT'):
@@ -64,6 +65,12 @@ def png_container(path):
                 return 'embedded camera or device metadata requires review'
             if kind in (b'iTXt', b'tEXt', b'zTXt'):
                 return 'embedded text requires review'
+            if kind == b'tIME':
+                return 'embedded timestamp requires review'
+            # PNG reserves a lowercase second letter for private chunks.
+            # Do not log, interpret or strip vendor-specific payloads.
+            if 97 <= kind[1] <= 122:
+                return 'private PNG metadata requires review'
             src.seek(size + 4, 1)
 
 

@@ -64,7 +64,7 @@ export async function exerciseCheckout({sql,createAccount,signIn,ask,used,checkB
    }
    return response;
   }}};
-  return runInNewContext(source+'\ncheckoutApp',{currentClient,nativeBridge,storage,crypto,TextEncoder,setTimeout,clearTimeout});
+  return runInNewContext(source+'\ncheckoutApp',{currentClient,nativeBridge,storage,crypto,TextEncoder,atob,setTimeout,clearTimeout});
  };
  let app=open(login);
  if(sharedBuyer){

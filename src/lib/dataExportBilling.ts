@@ -1,3 +1,4 @@
+import { trackLogin } from './sameLogin';
 import { supabase } from '@/lib/supabase';
 import { DataExportError, exportAccountDataWithPush } from '@/lib/dataExport';
 
@@ -24,8 +25,10 @@ type Records = Record<keyof typeof BILLING_EXPORT_FIELDS, Row[]>;
 const object = (v: unknown): v is Row => v !== null && typeof v === 'object' && !Array.isArray(v);
 const exactKeys = (v: Row, keys: string[]) => Object.keys(v).sort().join(',') === [...keys].sort().join(',');
 const fail = (): never => { throw new DataExportError(); };
-const timestamp = (v: unknown) => typeof v === 'string' &&
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(v) && Number.isFinite(Date.parse(v));
+const calendarDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+  Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+const timestamp = (v: unknown) => typeof v === 'string' && calendarDay(v.slice(0, 10)) &&
+  /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(v) && Number.isFinite(Date.parse(v));
 const enums: Record<string, readonly string[]> = {
   review_state: ['pending', 'approved', 'declined', 'withdrawn'], review_action: ['approved', 'declined', 'revoked'],
   feature: ['ask'], participant_role: ['purchaser', 'recipient'], seat_state: ['pending', 'accepted', 'revoked'],
@@ -38,7 +41,7 @@ function valid(v: unknown, type: string): boolean {
   switch (type) {
     case 'timestamp': return timestamp(v);
     case 'nullable_timestamp': return v === null || timestamp(v);
-    case 'date': return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+    case 'date': return typeof v === 'string' && calendarDay(v);
     case 'boolean': return typeof v === 'boolean';
     case 'transaction_id': return typeof v === 'string' && /^[0-9]{1,30}$/.test(v);
     case 'notification_type': return typeof v === 'string' && /^[A-Z_]{1,64}$/.test(v);
@@ -60,6 +63,7 @@ export async function collectBillingExport(profileId: string, signal: AbortSigna
     if (bytes > maxBytes) fail();
     const result = Object.fromEntries<Row[]>(categories.map(k => [k, []])) as Records;
     let total = 0;
+    const usageDays = new Set<string>();
     for (const category of categories) {
       const rows = payload[category], fields = BILLING_EXPORT_FIELDS[category];
       if (!Array.isArray(rows) || !Number.isSafeInteger(counts[category]) || counts[category] !== rows.length) fail();
@@ -67,6 +71,14 @@ export async function collectBillingExport(profileId: string, signal: AbortSigna
       if (total > maxRows) fail();
       for (const row of rows as unknown[]) {
         if (!object(row) || !exactKeys(row, Object.keys(fields)) || !Object.entries(fields).every(([key, type]) => valid(row[key], type))) fail();
+        // The request is scoped to a single profile. Match the daily_usage
+        // primary key even if the transport duplicates a row and its count.
+        if (category === 'billing_daily_usage') {
+          const usage = row as Row;
+          const key = String(usage.day_utc) + '/' + String(usage.feature);
+          if (usageDays.has(key)) fail();
+          usageDays.add(key);
+        }
         result[category].push(Object.fromEntries(Object.keys(fields).map(key => [key, (row as Row)[key]])));
       }
     }
@@ -79,27 +91,60 @@ export async function exportAccountDataWithBilling(profileId: string, signal?: A
   let unsubscribe: (() => void) | undefined;
   const cancel = () => controller.abort();
   const check = () => { if (controller.signal.aborted) fail(); };
+  // Auth and some transports may remain pending after abort. Stop waiting
+  // locally, detach the session observer and ignore any late completion.
+  async function untilCancelled<T>(read: () => Promise<T>): Promise<T> {
+    check();
+    const local = controller.signal;
+    let onCancel: () => void;
+    const aborted = new Promise<never>((_, reject) => {
+      onCancel = () => reject(new DataExportError());
+      local.addEventListener('abort', onCancel, { once: true });
+    });
+    try {
+      return await Promise.race([aborted, read()]);
+    } finally {
+      local.removeEventListener('abort', onCancel!);
+    }
+  }
   try {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(profileId) || signal?.aborted) fail();
     signal?.addEventListener('abort', cancel, { once: true });
+    let sameLogin: ReturnType<typeof trackLogin> | undefined;
+    const verifyLogin = async () => {
+      const { data, error } = await untilCancelled(() => supabase.auth.getSession());
+      check();
+      const login = data.session;
+      if (error || !login?.access_token || login.user.id !== profileId || (sameLogin && !sameLogin(login))) {
+        throw new DataExportError();
+      }
+      sameLogin ??= trackLogin(login);
+    };
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user.id !== profileId) cancel();
+      if (!session || session.user.id !== profileId || (sameLogin && !sameLogin(session))) cancel();
+      else sameLogin ??= trackLogin(session);
     });
     unsubscribe = () => subscription.unsubscribe();
-    check();
-    const { data, error } = await supabase.auth.getUser();
+    await verifyLogin();
+    const { data, error } = await untilCancelled(() => supabase.auth.getUser());
     check();
     if (error || data?.user?.id !== profileId) fail();
+    await verifyLogin();
     // Billing contains only direct subject history, no shared content. Read it
     // before v4, whose unchanged final Auth and household checks protect the
     // subsequent personal/shared records. The outer listener spans both reads.
-    const billing = await collectBillingExport(profileId, controller.signal);
-    check();
-    const base = await exportAccountDataWithPush(profileId, controller.signal);
-    check();
+    const billing = await untilCancelled(() => collectBillingExport(profileId, controller.signal));
+    await verifyLogin();
+    const base = await untilCancelled(() => exportAccountDataWithPush(profileId, controller.signal));
+    await verifyLogin();
     if (!object(base.export_manifest) || base.export_manifest.schema_version !== 4 || !object(base.export_manifest.table_counts) || !Array.isArray(base.family_profiles)) fail();
     const manifest = base.export_manifest as Row, counts = manifest.table_counts as Row;
-    if (Object.values(counts).some(n => !Number.isSafeInteger(n) || (n as number) < 0)) fail();
+    // v4 declares every array it returns. Check the two sets before
+    // combining them so a truncated section or key collision is visible.
+    const arrays = Object.entries(base).filter(([, value]) => Array.isArray(value));
+    if (arrays.length !== Object.keys(counts).length ||
+        arrays.some(([key, rows]) => counts[key] !== (rows as unknown[]).length) ||
+        Object.keys(billing.records).some(key => Object.prototype.hasOwnProperty.call(base, key))) fail();
     // v4 also reads the requester's membership twice without exporting it.
     const total = Object.values(counts).reduce<number>((n, v) => n + (v as number), billing.rows) + 2 * (base.family_profiles as unknown[]).length;
     if (total > 50000) fail();

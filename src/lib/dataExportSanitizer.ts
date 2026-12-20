@@ -15,11 +15,24 @@ const pick = (row: Row, keys: readonly string[]): Row => {
   return out;
 };
 
+// A listed leaf in an optional response is plain data. Never copy an
+// arbitrary subdocument under an otherwise valid field name.
+const pickLeaves = (row: Row, keys: readonly string[]): Row => {
+  const out: Row = {};
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(row, key)) continue;
+    const value = row[key];
+    if (value === null || typeof value === 'string' || typeof value === 'boolean' ||
+        (typeof value === 'number' && Number.isFinite(value))) out[key] = value;
+  }
+  return out;
+};
+
 const pickEach = (value: unknown, keys: readonly string[]): Row[] => {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
     const row = asRow(item);
-    return row ? [pick(row, keys)] : [];
+    return row ? [pickLeaves(row, keys)] : [];
   });
 };
 
@@ -32,7 +45,7 @@ const PERSONAL_CONTEXT_FIELDS = ['scripture_reference', 'topic', 'factual_summar
 const PERSONAL_CLAIM_FIELDS = ['text'] as const;
 const ASK_PAYLOAD_FIELDS = [
   'answer_summary', 'scripture_context', 'reformed_understanding', 'application', 'prayer_guidance',
-  'divine_revelation_response', 'human_support_note', 'other_christian_views', 'warnings',
+  'divine_revelation_response', 'human_support_note', 'other_christian_views',
 ] as const;
 const REFLECTION_RESPONSE_FIELDS = ['answer_summary', 'passage_reference', 'response_language', 'generated_at'] as const;
 const RECORDS_USED_FIELDS = ['type', 'title', 'date'] as const;
@@ -40,7 +53,13 @@ const RECORDS_USED_FIELDS = ['type', 'title', 'date'] as const;
 const sanitizeAskPayload: Transform = (value) => {
   const payload = asRow(value);
   if (!payload) return null;
-  const out: Row = pick(payload, ASK_PAYLOAD_FIELDS);
+  const out = pickLeaves(payload, ASK_PAYLOAD_FIELDS);
+  if (Array.isArray(payload.warnings)) {
+    out.warnings = payload.warnings.filter((item): item is string => typeof item === 'string');
+  } else if (payload.warnings === null || typeof payload.warnings === 'string') {
+    // Preserve plain legacy values, without accepting nested diagnostics.
+    out.warnings = payload.warnings;
+  }
   if ('biblical_basis' in payload) out.biblical_basis = pickEach(payload.biblical_basis, BIBLICAL_BASIS_FIELDS);
   if ('recommended_scripture' in payload) {
     out.recommended_scripture = pickEach(payload.recommended_scripture, RECOMMENDED_SCRIPTURE_FIELDS);
@@ -59,7 +78,7 @@ const sanitizeAskPayload: Transform = (value) => {
 
 const sanitizeReflectionResponse: Transform = (value) => {
   const response = asRow(value);
-  return response ? pick(response, REFLECTION_RESPONSE_FIELDS) : null;
+  return response ? pickLeaves(response, REFLECTION_RESPONSE_FIELDS) : null;
 };
 
 const sanitizeRecordsUsed: Transform = (value) => pickEach(value, RECORDS_USED_FIELDS);

@@ -1,3 +1,4 @@
+import { trackLogin } from './sameLogin';
 // Release candidate. Native production build marker is false; the server
 // and database also default to disabled. No checkout is currently exposed.
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -28,7 +29,7 @@ function currentAllowance(value: unknown, plan: CustomerPlan): AskAllowance | un
     return viaFamily ? { day, remaining, limit, viaFamily: true } : { day, remaining, limit };
   }
 }
-export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; dailyAsk?: DailyAskLimits; askAllowance?: AskAllowance; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
+export type CustomerBillingStatus = { enabled: false; unavailable?: true } | { enabled: true; checkoutEnabled: boolean; balanceConflict?: true; dailyAsk?: DailyAskLimits; askAllowance?: AskAllowance; plan: CustomerPlan; review?: CheckoutReview; reviewUnavailable?: true; receiptCheck?: 'unfinished' | 'unavailable' };
 type PurchaseProof = { transactionId: string; signedTransaction: string };
 type Result = { status: 'purchased' | 'cancelled' | 'pending' | 'interrupted' | 'checkout_not_started' | 'quote_changed'; transactionId?: string; signedTransaction?: string };
 const native = registerPlugin<{
@@ -58,13 +59,14 @@ export function onCustomerBillingRefresh(listener: () => void) {
   return () => { refresh.delete(listener); };
 }
 async function session() {
-  const { data, error } = await supabase.auth.getSession();
+  const { data, error } = await bounded(supabase.auth.getSession());
   if (error || !data.session || !uuid(data.session.user.id)) throw new Error('sign_in_required');
   return data.session;
 }
-async function sameAccount(account: string) {
+type LoginCheck = ReturnType<typeof trackLogin>;
+async function sameAccount(account: string, sameLogin?: LoginCheck) {
   const s = await session();
-  if (s.user.id !== account) throw new Error('account_changed');
+  if (s.user.id !== account || (sameLogin && !sameLogin(s))) throw new Error('account_changed');
   return s;
 }
 // A device-local precaution only. Neither the record nor its removal can
@@ -118,16 +120,16 @@ export async function forgetDeletedCheckoutReview(owner: string) {
     });
   } finally { releaseBilling(); }
 }
-async function reviewStatus(account: string, plan: CustomerPlan, current: () => boolean) {
+async function reviewStatus(account: string, plan: CustomerPlan, current: () => boolean, verify: () => Promise<void>) {
   return withReview(async () => {
     const key = await reviewKey(account);
-    const review = await readReview(key);
+    const review = await bounded(readReview(key));
     if (!review) return {};
     if (current() && review.target === plan &&
         (review.changingTier || review.outcome === 'verified')) {
       // The review lock already protects this read. Check freshness again
       // immediately before removal, including time spent awaiting auth.
-      await sameAccount(account);
+      await verify();
       if (!current()) return { review };
       await checkoutStorage.remove(key);
       if (await checkoutStorage.read(key) !== null) throw Error('review_unavailable');
@@ -145,11 +147,16 @@ type FamilySeatAction = {action:'family_list'} | {action:'family_invite';familyI
 // Bound passive reads and server acknowledgements only. A timeout does
 // not cancel a server write. Only a fresh confirmation can finish it.
 async function bounded<T>(work: Promise<T>): Promise<T> {
+  // On resume a resolved bridge call may run before an overdue timer. A
+  // delayed acknowledgement still needs confirmation in a fresh scan.
+  const deadline = Date.now() + 15000;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([work, new Promise<never>((_, reject) => {
+    const result = await Promise.race([work, new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(Error('billing_timeout')), 15000);
     })]);
+    if (Date.now() >= deadline) throw Error('billing_timeout');
+    return result;
   } finally { clearTimeout(timer); }
 }
 async function readUnfinished(account: string) {
@@ -157,55 +164,77 @@ async function readUnfinished(account: string) {
   if (!Array.isArray(result?.transactions)) throw Error('invalid_queue');
   return result.transactions;
 }
-async function request(account: string, body: { action: 'status', termsVersion: 1 } | { action: 'claim'; signedTransaction: string } | FamilySeatAction, current?: () => boolean) {
-  const s = await sameAccount(account);
-  if (current && !current()) throw Error('recovery_stopped');
+async function request(account: string, body: { action: 'status', termsVersion: 1 } | { action: 'claim'; signedTransaction: string } | FamilySeatAction, current?: () => boolean, sameLogin?: LoginCheck) {
+  const s = await sameAccount(account, sameLogin);
+  if (current && !current()) throw Error(body.action === 'family_accept' ? 'invitation_expired' : 'recovery_stopped');
   const invocation = supabase.functions.invoke('apple-subscription-production', { body, headers: { Authorization: 'Bearer ' + s.access_token } });
   const { data, error } = await bounded(invocation);
   if (error) throw new Error('billing_unavailable');
-  await sameAccount(account);
+  await sameAccount(account, sameLogin);
   return data;
 }
 export function loadCustomerBillingStatus(current?: () => boolean): Promise<CustomerBillingStatus> {
   return readBillingStatus(true, current);
 }
-async function readBillingStatus(inspectQueue: boolean, current?: () => boolean): Promise<CustomerBillingStatus> {
+async function readBillingStatus(inspectQueue: boolean, current?: () => boolean, expected?: { account: string; login?: LoginCheck }): Promise<CustomerBillingStatus> {
   if (Capacitor.getPlatform() !== 'ios') return { enabled: false };
   const read = ++latestPlanRead, started = generation;
   const canRetire = () => read === latestPlanRead && started === generation && !sheetOpen && (!current || current());
   try {
-    if ((await native.productionCheckoutStatus()).enabled !== true) return { enabled: false };
-    const s = await session();
-    const data = await request(s.user.id, { action: 'status', termsVersion: 1 });
+    // The native availability check can outlive the screen's original login.
+    // Bind the status request before yielding to the bridge, including on Restore.
+    if (current && !current()) return { enabled: false };
+    const s = expected ? await sameAccount(expected.account, expected.login) : await session();
+    const sameLogin = expected?.login ?? trackLogin(s);
+    if ((await bounded(native.productionCheckoutStatus())).enabled !== true || (current && !current())) return { enabled: false };
+    const verify = async () => {
+      if (!sameLogin(await sameAccount(s.user.id))) throw Error('account_changed');
+    };
+    const data = await request(s.user.id, { action: 'status', termsVersion: 1 }, current, sameLogin);
+    if (current && !current()) return { enabled: false };
     if (data?.status === 'disabled') return { enabled: false };
     if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' || !['free','personal_plus','family'].includes(data.plan)) return { enabled: false, unavailable: true };
-    const local = await reviewStatus(s.user.id, data.plan, canRetire).catch(() => ({ reviewUnavailable: true as const }));
-    await sameAccount(s.user.id);
-    const dailyAsk = data.checkoutEnabled && validLimits(data.dailyAsk) ? data.dailyAsk : undefined;
-    const status: CustomerBillingStatus = { enabled: true, checkoutEnabled: !!dailyAsk, plan: data.plan, ...local, ...(dailyAsk ? { dailyAsk } : {}) };
+    const local = await reviewStatus(s.user.id, data.plan, canRetire, verify).catch(() => ({ reviewUnavailable: true as const }));
+    await verify();
+    const offered: DailyAskLimits | undefined = data.checkoutEnabled && validLimits(data.dailyAsk) ? data.dailyAsk : undefined;
     const allowance = currentAllowance(data.askAllowance, data.plan);
-    if (allowance) status.askAllowance = allowance;
-    if (inspectQueue && status.checkoutEnabled && !status.review && !status.reviewUnavailable) {
+    // An absent marker (or false) means personal access. Do not normalize
+    // a malformed marker or a shared allowance on a paid personal plan.
+    const marker: unknown = data.askAllowance?.viaFamily;
+    const sharingConflict = marker !== undefined && marker !== false &&
+      (marker !== true || data.plan !== 'free');
+    const tier: CustomerPlan = allowance?.viaFamily ? 'personal_plus' : data.plan;
+    // Never present two different daily limits in a single purchase decision.
+    // A missing optional balance is fine. A conflicting cap needs a fresh read.
+    const conflict = sharingConflict || !!(offered && allowance && allowance.limit !== offered[tier]);
+    const dailyAsk = conflict ? undefined : offered;
+    const status: CustomerBillingStatus = { enabled: true, checkoutEnabled: !!dailyAsk, plan: data.plan, ...local, ...(dailyAsk ? { dailyAsk } : {}) };
+    if (conflict) status.balanceConflict = true;
+    if (allowance && !conflict) status.askAllowance = allowance;
+    if (inspectQueue && offered && !status.review && !status.reviewUnavailable) {
       try {
         if ((await readUnfinished(s.user.id)).length) status.receiptCheck = 'unfinished';
       } catch { status.receiptCheck = 'unavailable'; }
-      await sameAccount(s.user.id);
+      await verify();
     }
+    if (current && !current()) return { enabled: false };
+    // Queue inspection may cross the daily reset even on a visible screen.
+    if (status.askAllowance && status.askAllowance.day !== new Date().toISOString().slice(0, 10)) delete status.askAllowance;
     return status;
   } catch { return { enabled: false, unavailable: true }; }
 }
-async function requireEnabled(account: string, current?: () => boolean) {
+async function requireEnabled(account: string, current?: () => boolean, original?: LoginCheck) {
   // Recovery must still run when a receipt is outstanding.
-  const status = await readBillingStatus(false, current);
+  const status = await readBillingStatus(false, current, { account, login: original });
   if (!status.enabled) throw new Error(status.unavailable ? 'plan_unavailable' : 'billing_disabled');
-  await sameAccount(account);
+  await sameAccount(account, original);
   return status;
 }
-async function acknowledge(account: string, row: PurchaseProof, current?: () => boolean) {
+async function acknowledge(account: string, row: PurchaseProof, current?: () => boolean, sameLogin?: LoginCheck) {
   if (!proof(row)) throw new Error('invalid_purchase_proof');
-  const data = await request(account, { action: 'claim', signedTransaction: row.signedTransaction }, current);
+  const data = await request(account, { action: 'claim', signedTransaction: row.signedTransaction }, current, sameLogin);
   if (!['bound','already_bound'].includes(data?.status) || data.environment !== 'Production' || data.transactionId !== row.transactionId) throw new Error('verification_unconfirmed');
-  await sameAccount(account);
+  await sameAccount(account, sameLogin);
   if (current && !current()) throw Error('recovery_stopped');
   const result = await native.productionFinish({ accountToken: account, transactionId: row.transactionId });
   if (result?.transactionId !== row.transactionId || !['finished','not_pending'].includes(result.status)) {
@@ -218,6 +247,7 @@ async function acknowledge(account: string, row: PurchaseProof, current?: () => 
 }
 type DisplayedAccess = Readonly<{ plan: CustomerPlan; shared: boolean; balanceDay?: string; balanceLimit?: number }>;
 function requireCheckout(status: Extract<CustomerBillingStatus, { enabled: true }>, displayed: DailyAskLimits, access?: DisplayedAccess) {
+  if (status.balanceConflict) throw Error('checkout_balance_unconfirmed');
   if (!status.checkoutEnabled) throw new Error('checkout_paused');
   if (status.reviewUnavailable) throw Error('review_unavailable');
   if (status.review) throw Error('checkout_review');
@@ -360,14 +390,26 @@ export async function restoreCustomerMembership(explicitRestore: boolean): Promi
   if (busy) throw new Error('purchase_busy');
   busy = true;
   try {
-    const account = (await session()).user.id;
-    await requireEnabled(account);
-    const result = explicitRestore ? await native.productionRestore({ accountToken: account }) : await native.productionTransactions({ accountToken: account });
-    return await reconcileReceipts(account, result.transactions);
+    const origin = await session();
+    const account = origin.user.id;
+    const sameLogin = trackLogin(origin);
+    try {
+      await requireEnabled(account, undefined, sameLogin);
+    } catch (error) {
+      await sameAccount(account, sameLogin);
+      throw error;
+    }
+    await sameAccount(account, sameLogin);
+    // A user-requested Apple prompt can take longer than a passive local read.
+    const result = explicitRestore
+      ? await native.productionRestore({ accountToken: account })
+      : await bounded(native.productionTransactions({ accountToken: account }));
+    await sameAccount(account, sameLogin);
+    return await reconcileReceipts(account, result.transactions, sameLogin);
   } finally { releaseBilling(); }
 }
 
-async function reconcileReceipts(account: string, rows: PurchaseProof[], automatic?: {
+async function reconcileReceipts(account: string, rows: PurchaseProof[], sameLogin: LoginCheck, automatic?: {
   current: () => boolean; completed: Set<string>;
 }) {
   if (!Array.isArray(rows) || rows.length > 100) throw Error('invalid_restore_result');
@@ -387,17 +429,20 @@ async function reconcileReceipts(account: string, rows: PurchaseProof[], automat
   for (const [id, row] of unique) {
     if (!row || timedOut) { unresolved++; continue; }
     if (automatic && (!automatic.current() || automatic.completed.has(id))) continue;
-    await sameAccount(account);
+    // Do not finish an old scan under a replacement login or submit its
+    // remaining rows. A fresh foreground scan can confirm the queue again.
+    await sameAccount(account, sameLogin);
     try {
-      await acknowledge(account, row, automatic?.current);
+      await acknowledge(account, row, automatic?.current, sameLogin);
       verified++;
     } catch (error) {
       unresolved++;
+      if (error instanceof Error && error.message === 'account_changed') throw error;
       if (error instanceof Error && error.message === 'billing_timeout') timedOut = true;
     }
   }
   // Even empty results and a final acknowledgement must belong to this login.
-  await sameAccount(account);
+  await sameAccount(account, sameLogin);
   return { verified, unresolved };
 }
 
@@ -426,20 +471,25 @@ export function watchCustomerRecovery(account: string): () => void {
     if (!current()) return;
     if (busy) { idle.add(wake); return; }
     scanning = true;
+    let sameLogin: ReturnType<typeof trackLogin> | undefined;
     try {
-      await sameAccount(account);
+      sameLogin = trackLogin(await sameAccount(account));
       if (!current()) return;
-      await requireEnabled(account, current);
+      await requireEnabled(account, current, sameLogin);
       if (!current()) return;
+      if (!sameLogin(await sameAccount(account)) || !current()) return;
       if (busy) { idle.add(wake); return; }
+      // A native change while reading or verifying the queue supersedes
+      // this snapshot. Its event also queues a fresh scan.
+      const revision = transactionRevision;
+      const snapshotCurrent = () => current() && revision === transactionRevision;
       const rows = await readUnfinished(account);
-      await sameAccount(account);
-      if (!current()) return;
+      if (!sameLogin(await sameAccount(account)) || !current()) return;
       if (busy) { idle.add(wake); return; }
       // Manual operations take priority until actual verification starts.
-      if (rows.length) {
+      if (rows.length && snapshotCurrent()) {
         busy = true;
-        try { await reconcileReceipts(account, rows, { current, completed }); }
+        try { await reconcileReceipts(account, rows, sameLogin, { current: snapshotCurrent, completed }); }
         finally { releaseBilling(); }
       }
     } catch {
@@ -450,30 +500,71 @@ export function watchCustomerRecovery(account: string): () => void {
       if (queued) { queued = false; wake(); }
     }
     if (!current()) return;
-    try { await sameAccount(account); } catch { return; }
+    try {
+      if (!sameLogin || !sameLogin(await sameAccount(account))) return;
+    } catch { return; }
     if (current()) for (const listener of refresh) listener();
   }
-  void native.productionCheckoutStatus().then(async status => {
-    if (!active || status.enabled !== true) return;
-    finished.add(remember);
-    document.addEventListener('visibilitychange', wake);
-    window.addEventListener('online', wake);
-    wake();
-    const registration = await native.addListener('transactionsChanged', () => {
-      if (!active) return;
-      transactionRevision++;
-      wake();
-    });
-    if (!active) await registration.remove();
-    else handle = registration;
-  }).catch(() => {});
+  // If the native bridge is temporarily unavailable, retry only on an
+  // actual foreground or online event. Never retry an explicit disable.
+  let starting = false, enabled = false;
+  function resume() {
+    if (!current()) return;
+    if (enabled) wake();
+    if (!handle && !starting) void connect();
+  }
+  function detach() {
+    document.removeEventListener('visibilitychange', resume);
+    window.removeEventListener('online', resume);
+  }
+  async function connect() {
+    starting = true;
+    try {
+      if (!enabled) {
+        const status = await bounded(native.productionCheckoutStatus());
+        if (!active) return;
+        if (status.enabled !== true) { detach(); return; }
+        enabled = true;
+        finished.add(remember);
+        wake();
+      }
+      // A listener registration can hang independently of the native
+      // capability probe. Retire its callback on timeout; remove the handle
+      // if it eventually arrives. Retry only at the next lifecycle event.
+      let valid = true;
+      const pending = native.addListener('transactionsChanged', () => {
+        if (!active || !valid) return;
+        transactionRevision++;
+        wake();
+      });
+      let registration: Awaited<typeof pending>;
+      try {
+        registration = await bounded(pending);
+      } catch {
+        valid = false;
+        void pending.then(registration => registration.remove()).catch(() => {});
+        return;
+      }
+      if (!active) {
+        valid = false;
+        await registration.remove();
+      } else handle = registration;
+    } catch {
+      // Keep foreground recovery available. A failed registration does
+      // not invalidate an already confirmed native capability.
+    } finally {
+      starting = false;
+    }
+  }
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('online', resume);
+  void connect();
   return () => {
     active = false;
     if (timer !== undefined) clearTimeout(timer);
     idle.delete(wake);
     finished.delete(remember);
-    document.removeEventListener('visibilitychange', wake);
-    window.removeEventListener('online', wake);
+    detach();
     void handle?.remove().catch(() => {});
     handle = undefined;
   };
@@ -481,29 +572,50 @@ export function watchCustomerRecovery(account: string): () => void {
 
 export type CustomerFamilySeat = {invitation_id:string;family_id:string;purchaser_id:string;recipient_id:string;state:'pending'|'accepted';expires_at:string};
 export async function listCustomerFamilySeats(): Promise<CustomerFamilySeat[]> {
-  const account = (await session()).user.id;
-  await requireEnabled(account);
-  return readSeats(account);
+  const origin = await session();
+  const account = origin.user.id;
+  const sameLogin = trackLogin(origin);
+  if (!await familyStatus(account, sameLogin)) throw Error('billing_disabled');
+  return readSeats(account, sameLogin);
 }
-async function readSeats(account: string) {
-  const data=await request(account,{action:'family_list'});
+// Require a calendar date and an explicit UTC offset. Date.parse alone can
+// roll February 29 into March or interpret a zone-less value in local time.
+function invitationTime(value: unknown): boolean {
+  if (typeof value !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/.test(value)) return false;
+  const day = value.slice(0, 10);
+  return Number.isFinite(Date.parse(value)) && Number.isFinite(Date.parse(day)) &&
+    new Date(day).toISOString().slice(0, 10) === day;
+}
+async function readSeats(account: string, sameLogin: LoginCheck) {
+  const data=await request(account,{action:'family_list'},undefined,sameLogin);
   if(data?.status!=='ok'||!Array.isArray(data.result)||data.result.length>10)throw Error('family_seats_unavailable');
   const rows:unknown[]=data.result;
+  const seen = new Set<string>();
   return rows.map(row=>{
     if(!row||typeof row!=='object')throw Error('invalid_seat');
     const r=row as CustomerFamilySeat;
     if(![r.invitation_id,r.family_id,r.purchaser_id,r.recipient_id].every(uuid)||
       (r.purchaser_id!==account&&r.recipient_id!==account)||!['pending','accepted'].includes(r.state)||
-      typeof r.expires_at!=='string'||!Number.isFinite(Date.parse(r.expires_at)))throw Error('invalid_seat');
-    return r;
+      !invitationTime(r.expires_at))throw Error('invalid_seat');
+    const key = r.invitation_id.toLowerCase();
+    if (seen.has(key) || r.purchaser_id.toLowerCase() === r.recipient_id.toLowerCase()) throw Error('invalid_seat');
+    seen.add(key);
+    const { invitation_id, family_id, purchaser_id, recipient_id, state, expires_at } = r;
+    return { invitation_id, family_id, purchaser_id, recipient_id, state, expires_at };
   });
 }
-export async function manageCustomerFamilySeat(action:Exclude<FamilySeatAction,{action:'family_list'}>, account:string):Promise<boolean>{
-  if (!await familyStatus(account)) throw Error('billing_disabled');
+export async function manageCustomerFamilySeat(action:Exclude<FamilySeatAction,{action:'family_list'}>, account:string, expiresAt?:number):Promise<boolean>{
+  const status = await familyStatus(account);
+  if (!status) throw Error('billing_disabled');
   if(action.action==='family_invite'){
     if(!uuid(action.familyId)||!uuid(action.recipientId)||action.recipientId===account)throw Error('invalid_seat_request');
   }else if(!uuid(action.invitationId))throw Error('invalid_seat_request');
-  const data=await request(account,action);
+  // The status and session reads may outlast an invitation. Keep this UI
+  // deadline out of the payload. The service still decides eligibility.
+  const open = action.action === 'family_accept' && expiresAt !== undefined
+    ? () => Number.isFinite(expiresAt) && Date.now() < expiresAt : undefined;
+  const data=await request(account,action,open,status.sameLogin);
   if(data?.status!=='ok')throw Error('family_seats_unavailable');
   if (action.action==='family_invite') {
     if (data.result === null) return false;
@@ -519,36 +631,45 @@ export type FamilyReview = { membership_id: string; state: typeof reviewStates[n
 
 // Sharing is available while purchases are paused. Reading the Family panel must
 // never inspect the payment queue or clear a purchase under review.
-async function familyStatus(account: string): Promise<CustomerPlan | null> {
-  if (Capacitor.getPlatform() !== 'ios' || (await bounded(native.productionCheckoutStatus())).enabled !== true) return null;
-  const data = await request(account, { action: 'status', termsVersion: 1 });
+async function familyStatus(account: string, original?: LoginCheck) {
+  if (Capacitor.getPlatform() !== 'ios') return null;
+  // A replacement login can occur while the native availability check is
+  // outstanding. Match the original login before dispatch and on return.
+  const sameLogin = original ?? trackLogin(await sameAccount(account));
+  if ((await bounded(native.productionCheckoutStatus())).enabled !== true) return null;
+  const data = await request(account, { action: 'status', termsVersion: 1 }, undefined, sameLogin);
   if (data?.status === 'disabled') return null;
   if (data?.status !== 'available' || typeof data.checkoutEnabled !== 'boolean' ||
       !['free', 'personal_plus', 'family'].includes(data.plan)) throw Error('plan_unavailable');
-  return data.plan;
+  if (!sameLogin(await sameAccount(account))) throw Error('account_changed');
+  return { plan: data.plan as CustomerPlan, sameLogin };
 }
 
 export async function loadFamilySharing(account: string) {
-  const plan = await familyStatus(account);
-  if (!plan) return null;
-  const [seats, response] = await Promise.all([
-    readSeats(account),
-    bounded(Promise.resolve(supabase.rpc('get_my_family_adult_review')))
-  ]);
-  await sameAccount(account);
+  const status = await familyStatus(account);
+  if (!status) return null;
+  const { plan, sameLogin } = status;
+  // The seat request verifies the original login. Do not start the
+  // separate eligibility read under a replacement session while it waits.
+  const seats = await readSeats(account, sameLogin);
+  await sameAccount(account, sameLogin);
+  const response = await bounded(Promise.resolve(supabase.rpc('get_my_family_adult_review')));
+  if (!sameLogin(await sameAccount(account))) throw Error('account_changed');
   const review = response.data as FamilyReview;
   if (response.error || !uuid(review?.membership_id) || !reviewStates.includes(review.state))
     throw Error('review_unavailable');
-  return { plan, seats, review };
+  return { plan, seats, review: { membership_id: review.membership_id, state: review.state } };
 }
 
 export async function updateFamilyReview(account: string, membership: string, action: 'request' | 'withdraw') {
-  if (!uuid(membership) || !await familyStatus(account)) throw Error('review_unavailable');
-  await sameAccount(account);
+  if (!uuid(membership)) throw Error('review_unavailable');
+  const status = await familyStatus(account);
+  if (!status) throw Error('review_unavailable');
+  await sameAccount(account, status.sameLogin);
   // Send only the membership seen on screen. The server binds it to the active caller.
   const method = action === 'request' ? 'request_family_adult_review' : 'withdraw_family_adult_review';
   const { data, error } = await bounded(Promise.resolve(supabase.rpc(method, { p_membership: membership })));
-  await sameAccount(account);
+  await sameAccount(account, status.sameLogin);
   if (error || typeof data !== 'boolean') throw Error('review_unavailable');
   return data;
 }

@@ -1,3 +1,4 @@
+import { trackLogin } from './sameLogin';
 import { supabase } from '@/lib/supabase';
 import { readOwnedSermonSnapshot } from '@/lib/sermonRecordingStore';
 import { deliverDataExport, type ExportDeliveryPhase } from '@/lib/dataExportFile';
@@ -87,24 +88,54 @@ export async function shareDeviceSermonExport(owner: string, onPhase: (phase: Ex
   let unsubscribe: (() => void) | undefined;
   const cancel = () => controller.abort();
   const active = () => { if (controller.signal.aborted || signal?.aborted) fail(); };
+  let sameLogin: ReturnType<typeof trackLogin> | undefined;
+  async function read<T>(work: () => Promise<T>): Promise<T> {
+    active();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const until = Date.now() + 15000;
+    let interrupt: () => void;
+    const interrupted = new Promise<never>((_, reject) => {
+      interrupt = () => reject(new Error('device_recording_export_unavailable'));
+      controller.signal.addEventListener('abort', interrupt, { once: true });
+      timer = setTimeout(interrupt, 15000);
+    });
+    try {
+      const result = await Promise.race([interrupted, work()]);
+      if (Date.now() >= until) fail();
+      active();
+      return result;
+    } finally {
+      clearTimeout(timer);
+      controller.signal.removeEventListener('abort', interrupt!);
+    }
+  }
+  const checkLogin = async () => {
+    const { data, error } = await read(() => supabase.auth.getSession());
+    const login = data.session;
+    if (error || !login?.access_token || login.user.id !== owner || (sameLogin && !sameLogin(login))) return fail();
+    sameLogin ??= trackLogin(login);
+  };
   const identity = async () => {
-    active();
-    const { data, error } = await supabase.auth.getUser();
-    active();
+    const { data, error } = await read(() => supabase.auth.getUser());
     if (error || data?.user?.id !== owner) fail();
+    await checkLogin();
   };
   try {
     active();
     if (!UUID.test(owner)) return fail();
     signal?.addEventListener('abort', cancel, { once: true });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user.id !== owner) cancel();
+      if (!session || session.user.id !== owner || (sameLogin && !sameLogin(session))) cancel();
+      else sameLogin ??= trackLogin(session);
     });
     unsubscribe = () => subscription.unsubscribe();
+    await checkLogin();
     await identity();
-    const data = await collectDeviceSermonExport(owner);
+    const data = await read(() => collectDeviceSermonExport(owner));
     await identity();
-    return await deliverDataExport(data, onPhase, controller.signal);
+    // Let the native share settle before cleanup, even if the caller
+    // leaves. Only the checks before handoff have a deadline.
+    return await deliverDataExport(data, onPhase, controller.signal, checkLogin);
   } catch {
     return fail();
   } finally {

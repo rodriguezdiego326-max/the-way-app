@@ -41,7 +41,9 @@ export async function cleanupDataExportCache(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   return serializeCleanup(async () => {
     try {
-      const { files } = await Filesystem.readdir({ path: '', directory: Directory.Cache });
+      // A stalled passive listing must not hold the cleanup queue forever.
+      // A timed-out listing has no continuation that can unlink files.
+      const { files } = await inspectFile(() => Filesystem.readdir({ path: '', directory: Directory.Cache }));
       for (const file of files) {
         if (file.type === 'file' && EXPORT_FILE.test(file.name) && !activeFiles.has(file.name)) {
           await removeExportFile(file.name);
@@ -60,17 +62,62 @@ function buildExportFileName(): string {
   return `solapath-data-export-${new Date().toISOString().slice(0, 10)}-${nonce}.json`;
 }
 
+// Native bridges can spell the same absolute path as file:/ or file:///.
+// Only hand Share a local file URL for this export, never a link or a query.
+function localExportUri(value: unknown, name: string): string {
+  if (typeof value !== 'string' || !/^file:\/(?:\/\/)?[^/]/.test(value) ||
+      /[?#\\\u0000-\u001F]/.test(value) || !value.endsWith('/' + name)) throw new ExportFileError(PREPARE_ERROR);
+  const url = new URL(value);
+  if (url.host || url.protocol !== 'file:') throw new ExportFileError(PREPARE_ERROR);
+  return url.href;
+}
+
+// Time out only passive verification. Do not unlink a file while a native
+// write or share is pending. A late read has no continuation that can share.
+async function inspectFile<T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const deadline = Date.now() + 15_000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop: () => void = () => {};
+  try {
+    const interrupted = new Promise<never>((_, reject) => {
+      stop = () => reject(new ExportFileError(PREPARE_ERROR));
+      signal?.addEventListener('abort', stop, { once: true });
+      timer = setTimeout(stop, 15_000);
+    });
+    const result = await Promise.race([interrupted, Promise.resolve().then(() => {
+      if (signal?.aborted) throw new ExportFileError(PREPARE_ERROR);
+      return work();
+    })]);
+    if (signal?.aborted || Date.now() >= deadline) throw new ExportFileError(PREPARE_ERROR);
+    return result;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
+  }
+}
+
 export async function deliverDataExport(
   data: Record<string, unknown>,
   onPhase: (phase: ExportDeliveryPhase) => void,
   signal?: AbortSignal,
+  beforeShare?: () => Promise<void>,
 ): Promise<ExportDeliveryResult> {
   const checkActive = () => {
     if (signal?.aborted) throw new ExportFileError(PREPARE_ERROR);
   };
   checkActive();
   const fileName = buildExportFileName();
-  const json = JSON.stringify(data, null, 2);
+  // The collectors measure compact JSON. Keep readable indentation when it
+  // fits and preserve the complete data when indentation alone exceeds the cap.
+  const cap = 25 * 1024 * 1024;
+  const encoder = new TextEncoder();
+  let json = JSON.stringify(data, null, 2);
+  let bytes = encoder.encode(json).byteLength;
+  if (bytes > cap) {
+    json = JSON.stringify(data);
+    bytes = encoder.encode(json).byteLength;
+    if (bytes > cap) throw new ExportFileError(PREPARE_ERROR);
+  }
 
   if (!Capacitor.isNativePlatform()) {
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json;charset=utf-8' }));
@@ -78,6 +125,8 @@ export async function deliverDataExport(
       const link = document.createElement('a');
       link.href = url;
       link.download = fileName;
+      checkActive();
+      if (beforeShare) await beforeShare();
       checkActive();
       link.click();
     }
@@ -100,11 +149,19 @@ export async function deliverDataExport(
         path: fileName, data: json, directory: Directory.Cache, encoding: Encoding.UTF8,
       });
       checkActive();
-      fileUri = written.uri;
-      await Filesystem.stat({ path: fileName, directory: Directory.Cache });
+      fileUri = localExportUri(written?.uri, fileName);
+      const source = { path: fileName, directory: Directory.Cache };
+      const info = await inspectFile(() => Filesystem.stat(source), signal);
       checkActive();
+      if (info.type !== 'file' || info.size !== bytes || localExportUri(info.uri, fileName) !== fileUri) throw new ExportFileError(PREPARE_ERROR);
+      // Matching byte counts cannot detect a stale file of the same length.
+      const copy = await inspectFile(() => Filesystem.readFile({ ...source, encoding: Encoding.UTF8 }), signal);
+      checkActive();
+      if (copy.data !== json) throw new ExportFileError(PREPARE_ERROR);
     } catch { throw new ExportFileError(PREPARE_ERROR); }
 
+    if (beforeShare) await beforeShare();
+    checkActive();
     onPhase('share');
     checkActive();
     try {

@@ -14,8 +14,9 @@ beforeEach(async()=>{
   '@capacitor/core':'const s=globalThis.__exportDevice;export const Capacitor={isNativePlatform:()=>s.native,getPlatform:()=>"ios"};export const registerPlugin=()=>({cleanupAbandonedOriginalAudioExports:async()=>{s.audioSweeps=(s.audioSweeps||0)+1}});',
   '@capacitor/filesystem':`const s=globalThis.__exportDevice;export const Directory={Cache:'CACHE'};export const Encoding={UTF8:'utf8'};
   export const Filesystem={
-   writeFile:async o=>{s.calls.push(['write',o]);s.files.set(o.path,{name:o.path,type:'file'});return s.write?s.write(o):{uri:'file://cache/'+o.path};},
-   stat:async o=>{s.calls.push(['stat',o]);return s.stat?s.stat(o):{type:'file'};},
+   writeFile:async o=>{s.calls.push(['write',o]);s.files.set(o.path,{name:o.path,type:'file',uri:'file:///cache/'+o.path,data:o.data,size:new TextEncoder().encode(o.data).byteLength});return s.write?s.write(o):{uri:'file:///cache/'+o.path};},
+   readFile:async o=>{s.calls.push(['verify',o]);return {data:s.files.get(o.path).data};},
+   stat:async o=>{s.calls.push(['stat',o]);return s.stat?s.stat(o):s.files.get(o.path);},
    readdir:async o=>{s.calls.push(['read',o]);return s.read?s.read(o):{files:[...s.files.values()]};},
    deleteFile:async o=>{s.calls.push(['delete',o]);if(s.remove)await s.remove(o);s.files.delete(o.path);}
   };`,
@@ -40,19 +41,19 @@ const safe=e=>{assert.ok(!String(e).includes(PRIVATE));assert.equal(e.cause,unde
 
 test('native delivery verifies before sharing and removes its source before resolving',async()=>{
  const phases=[];assert.equal(await deliverDataExport({profile:[]},p=>phases.push(p)),'completed');
- assert.deepEqual(steps(),['read','write','stat','share','delete']);assert.deepEqual(phases,['file','share']);assert.deepEqual(files(),[]);
+ assert.deepEqual(steps(),['read','write','stat','verify','share','delete']);assert.deepEqual(phases,['file','share']);assert.deepEqual(files(),[]);
  for(const [name,o] of state.calls)if(name!=='share')assert.equal(o.directory,'CACHE');
 });
 test('pre-cancelled delivery performs no file or share operation',async()=>{
  const c=new AbortController();c.abort();await assert.rejects(()=>deliverDataExport({},()=>{},c.signal));assert.deepEqual(state.calls,[]);
 });
 for(const step of ['write','stat'])test('cancellation during '+step+' removes the source without sharing',async()=>{
- const c=new AbortController();state[step]=()=>{c.abort();return {uri:'file://cache/fixture.json'};};
+ const c=new AbortController();state[step]=()=>{c.abort();return {uri:'file:///cache/fixture.json'};};
  await assert.rejects(()=>deliverDataExport({},()=>{},c.signal),safe);assert.ok(!steps().includes('share'));assert.deepEqual(files(),[]);
 });
 test('cancellation at the share phase cleans the file without opening sharing',async()=>{
  const c=new AbortController();await assert.rejects(()=>deliverDataExport({},p=>{if(p==='share')c.abort();},c.signal));
- assert.deepEqual(steps(),['read','write','stat','delete']);assert.deepEqual(files(),[]);
+ assert.deepEqual(steps(),['read','write','stat','verify','delete']);assert.deepEqual(files(),[]);
 });
 for(const step of ['write','stat','share'])test(step+' failure is sanitized and still removes any partial cache file',async()=>{
  state[step]=()=>{throw Error(PRIVATE);};await assert.rejects(()=>deliverDataExport({},()=>{}),safe);
@@ -67,7 +68,7 @@ test('a generic message containing cancel is not misclassified as user cancellat
 });
 test('overlapping cancelled writes have separate files and never remove the newer active share',async()=>{
  const paths=[];let finish,shareFinish;
- state.write=o=>{paths.push(o.path);return paths.length===1?new Promise(resolve=>{finish=()=>resolve({uri:'file://cache/'+o.path});}):{uri:'file://cache/'+o.path};};
+ state.write=o=>{paths.push(o.path);return paths.length===1?new Promise(resolve=>{finish=()=>resolve({uri:'file:///cache/'+o.path});}):{uri:'file:///cache/'+o.path};};
  const c=new AbortController();const old=deliverDataExport({profile:['synthetic A']},()=>{},c.signal);
  const rejection=assert.rejects(()=>old);await settle();c.abort();
  state.share=()=>new Promise(resolve=>{shareFinish=resolve;});

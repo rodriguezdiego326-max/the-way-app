@@ -82,6 +82,8 @@ export function transport({fetchImpl=fetch,now=Date.now,monotonic=()=>performanc
 }
 export function clientAdapter(channel,ctx){
   return {auth:{
+    // Same read-only context as getUser. Never issue an extra transport request.
+    async getSession(){return {data:{session:{user:{id:ctx.id},access_token:ctx.token}},error:null};},
     async getUser(){const r=await channel.request('/auth/v1/user','GET',undefined,ctx);
       requireThat(r.status===200&&r.body?.id===ctx.id&&r.body.email===ctx.email&&typeof r.body.email_confirmed_at==='string','identity_mismatch');
       return {data:{user:{id:ctx.id}},error:null};},
