@@ -47,7 +47,7 @@ const askBundle=await build({
  define:{'import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"',fetch:'globalThis.__askTransport'},
  plugins:[{name:'ask-session',setup(ctx){
   ctx.onResolve({filter:/^\.\/supabase$/},()=>({path:'session',namespace:'local'}));
-  ctx.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase={auth:{getSession:async()=>({data:{session:{access_token:"fixture"}}})}}'}));
+  ctx.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase={auth:{getSession:async()=>({data:{session:{access_token:"fixture",user:{id:"bb60bd46-25f0-4baa-abe0-bbd09ffb2bf7"}}}})}}'}));
  }}],
 });
 const {fetchIntelligenceResponse:ask,authorizeAskRequest:gate,generateReflectionResponse:reflect}=await import('data:text/javascript;base64,'+Buffer.from(askBundle.outputFiles[0].text).toString('base64'));
@@ -173,7 +173,8 @@ const actorBundle=await build({entryPoints:['src/lib/intelligenceService.ts'],bu
 const actorClient=new Function('client','fetch',actorBundle.outputFiles[0].text+'\nreturn askApp');
 for(const phase of ['wrong-profile','before-memory','during-memory','during-answer','refresh']){
  test('Ask binds account data and in-flight answers to one profile / '+phase,async()=>{
-  let owner=phase==='wrong-profile'?other:uid,token='first';
+  const loginToken=label=>'fixture.'+Buffer.from(JSON.stringify({sub:uid,session_id:other})).toString('base64url')+'.'+label;
+  let owner=phase==='wrong-profile'?other:uid,token=loginToken('first');
   const routes=[];
   const client={
    auth:{getSession:async()=>({data:{session:{access_token:token,user:{id:owner}}}})},
@@ -193,9 +194,9 @@ for(const phase of ['wrong-profile','before-memory','during-memory','during-answ
   const app=actorClient(client,async(url,init)=>{
    routes.push(new URL(url).pathname.split('/').pop());
    if(routes.at(-1)==='memory-retrieval'){
-    assert.equal(init.headers.Authorization,'Bearer first');
+    assert.equal(init.headers.Authorization,'Bearer '+loginToken('first'));
     if(phase==='during-memory')owner=other;
-    if(phase==='refresh')token='renewed';
+    if(phase==='refresh')token=loginToken('renewed');
     return Response.json({evidence:[]});
    }
    assert.equal(init.headers.Authorization,'Bearer '+token);
@@ -319,13 +320,13 @@ for(const [language,question] of [['English','What did we discuss about patience
 for(const language of ['English','Spanish'])for(const phase of ['headers','body','complete']){
  test('one Ask request with a bounded response / '+language+' / '+phase,async()=>{
   const received=Promise.withResolvers(),pending=Promise.withResolvers();
-  let calls=0,alarm,clears=0,signal;
+  let calls=0,alarm,clears=[],signal;
   const good={validation_passed:true,answer_summary:'fixture answer'};
   const client={auth:{getSession:async()=>({data:{session:{access_token:'local',user:{id:uid}}}})}};
   const app=runInNewContext(actorBundle.outputFiles[0].text+'\naskApp',{
    client,AbortController,
-   setTimeout(fn,ms){assert.equal(ms,120000);alarm=fn;return 18},
-   clearTimeout(id){assert.equal(id,18);clears++},
+   setTimeout(fn,ms){assert.ok([15000,120000].includes(ms));if(ms===120000)alarm=fn;return ms},
+   clearTimeout(id){clears.push(id)},
    fetch:async(url,init)=>{
     calls++;
     signal=init.signal;
@@ -346,7 +347,7 @@ for(const language of ['English','Spanish'])for(const phase of ['headers','body'
    pending.resolve(phase==='headers'?Response.json(good):good);
    await new Promise(resolve=>setImmediate(resolve));
   }
-  assert.equal(clears,1);
+  assert.deepEqual(clears,[15000,120000]);
   assert.equal(calls,1);
  });
 }

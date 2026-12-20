@@ -8,7 +8,7 @@ function fixture({status=0,change=false,mode='exact'}={}){
  const trace={writes:0,reads:0};
  let id,current='a';
  const client={
-  auth:{getSession:async()=>({data:{session:{user:{id:current}}}})},
+  auth:{getSession:async()=>({data:{session:{user:{id:current},access_token:"fixture-"+current}}})},
   rpc(name,args){
    trace.writes++;
    assert.equal(name,'start_ask_chat_v1');
@@ -32,10 +32,10 @@ function fixture({status=0,change=false,mode='exact'}={}){
  new Function('require','module',js.outputFiles[0].text)(()=>({supabase:client}),mod);
  return {trace,run:()=>mod.exports.startAskChat('a','Question','life','en'),id:()=>id};
 }
-for(const status of [0,408,503,null])test('lost first reply '+status+' reads exact chat once without repeating the write',async()=>{
+for(const status of [0,408,503,null])test('lost first reply '+status+' reads exact chat with parent recheck without repeating the write',async()=>{
  const f=fixture({status});
  assert.equal(await f.run(),f.id());
- assert.deepEqual(f.trace,{writes:1,reads:2});
+ assert.deepEqual(f.trace,{writes:1,reads:3});
 });
 for(const mode of ['foreign','changed','two','archived'])test('Read-back with '+mode+' result cannot confirm a new chat',async()=>{
  const f=fixture({mode});

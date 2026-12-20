@@ -15,18 +15,19 @@ const {act,createElement}=await import('react');
 const {createRoot}=await import('react-dom/client');
 const mocks={
  '@/lib/utils':'export const vibrate=()=>{}',
- '@/lib/supabase':'export const supabase={}',
+ '@/lib/supabase':'export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:globalThis.f.owner},access_token:"synthetic-login-"+globalThis.f.owner}},error:null})}}',
  '@capacitor/core':'export const Capacitor={isNativePlatform:()=>false}',
  '@/hooks/useAiConsentGate':'export const useAiConsentGate=()=>({ensureAiConsent:async()=>true,consentDialog:null})',
  '@/lib/intelligenceService':'export const isMemoryEnabled=async()=>false, fetchIntelligenceResponse=(...x)=>globalThis.f.answer(...x)',
  '@/lib/ownedAskHistory':['saveTurn','startAskChat','changeConversation','recentConversations','readConversation']
-  .map(name=>'export const '+name+'=(...x)=>globalThis.f.'+name+'(...x)').join(';'),
+  .map(name=>'export const '+name+'=(...x)=>globalThis.f.'+name+'(...x)').join(';')+
+  ';export {confirmAskLogin,isRestorableAskPayload} from "./src/lib/ownedAskHistory.ts";',
 };
 const result=await build({entryPoints:['src/screens/AskScreen.tsx'],bundle:true,write:false,format:'esm',
  platform:'node',jsx:'automatic',tsconfig:'tsconfig.app.json',plugins:[{name:'offline',setup(b){
   b.onResolve({filter:/^(react(\/.*)?|lucide-react)$/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
   b.onResolve({filter:/.*/},a=>mocks[a.path]||a.path.startsWith('@/components/')?{path:a.path,namespace:'mock'}:undefined);
-  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path]??'export default function Empty(){return null}'}));
+  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path]??'export default function Empty(){return null}',resolveDir:process.cwd()}));
  }}]});
 const {default:Screen}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
 const $=s=>document.querySelector(s);
@@ -44,7 +45,7 @@ async function setup(t,translation='WEB'){
  t.after(async()=>{await act(async()=>root.unmount());localStorage.clear()});
  const f=globalThis.f={
   calls:[],turns:[],opens:0,
-  render:id=>act(async()=>root.render(createElement(Screen,{translation,profile:{id},theologicalDepth:'simple'}))),
+  render:id=>{globalThis.f.owner=id;return act(async()=>root.render(createElement(Screen,{translation,profile:{id},theologicalDepth:'simple'})))},
   async startAskChat(owner,text,intent,language){
    const id=owner+(++this.opens);
    this.turns.push([owner,id,'user']);

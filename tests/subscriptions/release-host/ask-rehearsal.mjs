@@ -19,7 +19,7 @@ async function exercise(probe) {
  let handler,lastStatus,mode='disabled',requests=0,generated=0,reserves=0,records=0,rateWrites=0,unexpected=0;
  const runtime={serve:fn=>{handler=fn},env:{get:key=>env[key]}};
  const localConsole={error(){},warn(){},log(){}};
- const localSession={auth:{getSession:async()=>({data:{session:{access_token:token}}})}};
+ const localSession={auth:{getSession:async()=>({data:{session:{access_token:token,user:{id:account}}}})}};
  const reject=()=>{unexpected++;throw Error('unexpected fixture request')};
  async function transport(target,opts={}){
   const url=new URL(target),path=url.pathname;
