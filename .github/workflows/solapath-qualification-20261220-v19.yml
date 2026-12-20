@@ -1,0 +1,63 @@
+name: SOLAPATH v19 lint repair qualification
+on:
+  push:
+    branches: [codex/solapath-qualification-20261220-v19-lint-repair]
+    paths: ['.github/workflows/solapath-qualification-20261220-v19.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-qualification-v19
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify exact candidate and workflow-only wrapper
+        run: |
+          test "$(git rev-parse HEAD^)" = "80b44c295de069acc70e08297f1e6b709870725e"
+          test "$(git rev-parse HEAD^^{tree})" = "8f8e4709a04e43cbb14d2bffceae64ee283d41cc"
+          test "$(git rev-parse HEAD^^)" = "a4ad23afd2ff0cd5424890931dc5974fb818549c"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-qualification-20261220-v19.yml"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify identical emitted JavaScript for each hosted helper
+        run: |
+          node --input-type=module <<'JS'
+          import {stripTypeScriptTypes} from 'node:module';
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          import assert from 'node:assert/strict';
+          for (const name of ['ask','close','exercise','memory','populated']) {
+            const path = 'tests/subscriptions/release-host/continuity-' + name + '.ts';
+            const old = execFileSync('git',['show','HEAD^^:'+path],{encoding:'utf8'});
+            const current = fs.readFileSync(path,'utf8');
+            const js = s=>stripTypeScriptTypes(s,{mode:'transform'});
+            assert.equal(js(old),js(current),path);
+            console.log(name+' identical emitted JavaScript');
+          }
+          const edge='supabase/functions/the-way-intelligence/index.ts';
+          const old=execFileSync('git',['show','HEAD^^:'+edge],{encoding:'utf8'});
+          assert.equal(old.match(/buildApplication/g)?.length,1);
+          const start=old.indexOf('function buildApplication('), end=old.indexOf('function buildBiblicalBasis(',start);
+          assert.ok(start>=0&&end>start);
+          assert.equal(fs.readFileSync(edge,'utf8'),old.slice(0,start)+old.slice(end));
+          console.log('only unused helper removed');
+          JS
+      - name: Install locked dependencies without package scripts
+        id: deps
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Unmodified whole-repository lint
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run lint
+      - name: App typecheck and language contract
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run typecheck && npm run test:language
+      - name: Full locked offline suite
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node scripts/test-release-closure-offline.mjs
