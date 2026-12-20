@@ -1,5 +1,6 @@
 import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6.1.0';
 import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import postgres from 'npm:postgres@3.4.7';
 import {handle} from './customer-handler.ts';
 import {binding} from './binding.ts';
 const origin='https://axlfbhiedcrefyffmfvs.supabase.co';
@@ -36,6 +37,7 @@ Deno.serve(async (req:Request)=>{
  const admin=make(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
  const ordinary=()=>make(Deno.env.get('SUPABASE_ANON_KEY')!);
  const marker='closure-live-'+binding.run;
+ const sql=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:1,connect_timeout:8,idle_timeout:4,onnotice:()=>{}});
  type Fixture={id:string,email:string,password:string,display:string};
  const fixtures:Fixture[]=[]; const checks:string[]=[]; let step='preflight',failed='',clean=true;
  async function owned(f:Fixture){
@@ -53,12 +55,18 @@ Deno.serve(async (req:Request)=>{
   const f={id:data.user!.id,email,password,display}; fixtures.push(f); demand(await owned(f));
   const profile=await admin.from('profiles').insert({id:f.id,display_name:display});
   demand(!profile.error);
-  const chat=await admin.from('ask_conversations').insert({user_id:f.id,title:display}).select('id').single();
-  demand(!chat.error&&chat.data?.id);
-  const message=await admin.from('ask_messages').insert({user_id:f.id,conversation_id:chat.data!.id,role:'user',body:display});
-  demand(!message.error);
-  const memory=await admin.from('memories').insert({user_id:f.id,category:'family',content:display});
-  demand(!memory.error);
+  step='seed_'+label;
+  await sql.begin(async tx=>{
+   await tx.unsafe("set local lock_timeout='1s'");
+   await tx.unsafe("set local statement_timeout='5s'");
+   const [guard]=await tx`select exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${marker} and created_at>now()-interval '5 minutes')
+    and billing_candidate.release_enabled() is false and not exists(select from billing_candidate.customer_sandbox_window)
+    and not exists(select from pg_trigger where not tgisinternal and tgrelid in ('public.ask_conversations'::regclass,'public.ask_messages'::regclass,'public.memories'::regclass)) as ok`;
+   demand(guard?.ok===true); const chat=crypto.randomUUID();
+   await tx`insert into public.ask_conversations(id,user_id,title) values(${chat},${f.id},${f.display})`;
+   await tx`insert into public.ask_messages(conversation_id,user_id,role,body) values(${chat},${f.id},'user',${f.display})`;
+   await tx`insert into public.memories(user_id,category,content) values(${f.id},'family',${f.display})`;
+  });
   return f;
  }
  async function login(f:Fixture){
@@ -77,13 +85,15 @@ Deno.serve(async (req:Request)=>{
   return {status:res.status,ok:b.ok===true,precheck:false};
  }
  async function verifyPrivate(f:Fixture,present:boolean){
-  const [p,h,m]=await Promise.all([
-   admin.from('profiles').select('display_name').eq('id',f.id),
-   admin.from('ask_messages').select('body').eq('user_id',f.id),
-   admin.from('memories').select('content').eq('user_id',f.id)]);
-  demand(!p.error&&!h.error&&!m.error);
-  if(present)demand(p.data?.length===1&&p.data[0].display_name===f.display&&h.data?.length===1&&h.data[0].body===f.display&&m.data?.length===1&&m.data[0].content===f.display);
-  else demand(p.data?.length===0&&h.data?.length===0&&m.data?.length===0);
+  demand(fixtures.some(x=>x.id===f.id&&x.email===f.email));
+  if(present)demand(await owned(f));
+  const [r]=await sql`select (select count(*) from public.profiles where id=${f.id})::int p,
+    (select count(*) from public.ask_messages where user_id=${f.id})::int h,
+    (select count(*) from public.memories where user_id=${f.id})::int m,
+    (select count(*) from public.profiles where id=${f.id} and display_name=${f.display})::int pm,
+    (select count(*) from public.ask_messages where user_id=${f.id} and body=${f.display})::int hm,
+    (select count(*) from public.memories where user_id=${f.id} and content=${f.display})::int mm`;
+  demand(present?r?.p===1&&r.h===1&&r.m===1&&r.pm===1&&r.hm===1&&r.mm===1:r?.p===0&&r.h===0&&r.m===0);
  }
  try{
   const gate=await admin.rpc('billing_release_enabled');demand(!gate.error&&gate.data===false);
@@ -106,6 +116,7 @@ Deno.serve(async (req:Request)=>{
    if(await owned(f)){const {error}=await admin.auth.admin.deleteUser(f.id);demand(!error);}
    demand(!(await owned(f)));await verifyPrivate(f,false);
   }catch{clean=false;}
+  await sql.end({timeout:2}).catch(()=>{clean=false;});
  }
  return reply({ok:!failed&&clean&&checks.length===7,clean,failed,checks},!failed&&clean&&checks.length===7?200:409);
 });

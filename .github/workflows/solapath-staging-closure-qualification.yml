@@ -7,7 +7,7 @@ permissions:
   id-token: write
 jobs:
   qualification:
-    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '80c7b23d164231676729cb0a37881a3c94a20e06'
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == '4c48e652466f2f77991db573536a97faa61dfa59'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
