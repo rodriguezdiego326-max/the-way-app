@@ -15,14 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify exact v18 source and qualification-only delta
         run: |
-          test "$(git rev-parse HEAD^)" = "a4ad23afd2ff0cd5424890931dc5974fb818549c"
-          test "$(git rev-parse HEAD^^{tree})" = "cb15941b6c88756751f47f3fcca35f0e421001ac"
+          test "$(git rev-parse HEAD^^)" = "a4ad23afd2ff0cd5424890931dc5974fb818549c"
+          test "$(git rev-parse HEAD^^^{tree})" = "cb15941b6c88756751f47f3fcca35f0e421001ac"
           expected="$(printf '%s\n' .github/workflows/solapath-lint-register-20261220.yml scripts/check-release-lint-baseline.mjs scripts/test-release-lint-baseline.mjs tests/subscriptions/release-host/offline-lint-baseline.json)"
-          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = "$expected"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^^ HEAD)" = "$expected"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'

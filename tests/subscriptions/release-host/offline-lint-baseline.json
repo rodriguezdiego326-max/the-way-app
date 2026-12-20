@@ -1,7 +1,7 @@
 {
   "source": "a4ad23afd2ff0cd5424890931dc5974fb818549c",
-  "evidenceRun": 50660777312,
-  "scope": "Proposed exact-tree offline lint debt register, not clean lint or release approval. No rules disabled.",
+  "evidenceRun": 50662048208,
+  "scope": "Proposed exact-tree offline lint debt register, not clean lint or release approval. Exact ESLint JSON messages, no rules disabled.",
   "files": {
     "src/App.tsx": {
       "blob": "1d1eaef485718623e8c206d4449205e9cd42a502",
@@ -10,7 +10,7 @@
           "severity": 1,
           "line": 585,
           "column": 6,
-          "message": "React Hook useEffect has missing dependencies: 'currentView' and 'handleOpenActivity'. Either include them or remove the dependency array",
+          "message": "React Hook useEffect has missing dependencies: 'currentView' and 'handleOpenActivity'. Either include them or remove the dependency array.",
           "ruleId": "react-hooks/exhaustive-deps"
         }
       ]
@@ -22,7 +22,7 @@
           "severity": 1,
           "line": 6,
           "column": 14,
-          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components",
+          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.",
           "ruleId": "react-refresh/only-export-components"
         }
       ]
@@ -34,7 +34,7 @@
           "severity": 1,
           "line": 77,
           "column": 18,
-          "message": "The ref value 'generation.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'generation.current' to a variable inside the effect, and use that variable in the cleanup function",
+          "message": "The ref value 'generation.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'generation.current' to a variable inside the effect, and use that variable in the cleanup function.",
           "ruleId": "react-hooks/exhaustive-deps"
         }
       ]
@@ -46,7 +46,7 @@
           "severity": 1,
           "line": 8,
           "column": 10,
-          "message": "Fast refresh only works when a file has exports. Move your component(s) to a separate file",
+          "message": "Fast refresh only works when a file has exports. Move your component(s) to a separate file.",
           "ruleId": "react-refresh/only-export-components"
         }
       ]
@@ -58,14 +58,14 @@
           "severity": 1,
           "line": 3321,
           "column": 17,
-          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components",
+          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.",
           "ruleId": "react-refresh/only-export-components"
         },
         {
           "severity": 1,
           "line": 3417,
           "column": 17,
-          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components",
+          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.",
           "ruleId": "react-refresh/only-export-components"
         }
       ]
@@ -77,7 +77,7 @@
           "severity": 1,
           "line": 165,
           "column": 37,
-          "message": "The ref value 'healthGeneration.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'healthGeneration.current' to a variable inside the effect, and use that variable in the cleanup function",
+          "message": "The ref value 'healthGeneration.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'healthGeneration.current' to a variable inside the effect, and use that variable in the cleanup function.",
           "ruleId": "react-hooks/exhaustive-deps"
         }
       ]
@@ -89,7 +89,7 @@
           "severity": 1,
           "line": 61,
           "column": 6,
-          "message": "React Hook useEffect has a missing dependency: 'loadFamilyData'. Either include it or remove the dependency array",
+          "message": "React Hook useEffect has a missing dependency: 'loadFamilyData'. Either include it or remove the dependency array.",
           "ruleId": "react-hooks/exhaustive-deps"
         }
       ]
@@ -101,14 +101,14 @@
           "severity": 1,
           "line": 62,
           "column": 21,
-          "message": "The ref value 'generationRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'generationRef.current' to a variable inside the effect, and use that variable in the cleanup function",
+          "message": "The ref value 'generationRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'generationRef.current' to a variable inside the effect, and use that variable in the cleanup function.",
           "ruleId": "react-hooks/exhaustive-deps"
         },
         {
           "severity": 1,
           "line": 74,
           "column": 6,
-          "message": "React Hook useEffect has a missing dependency: 'stopSession'. Either include it or remove the dependency array",
+          "message": "React Hook useEffect has a missing dependency: 'stopSession'. Either include it or remove the dependency array.",
           "ruleId": "react-hooks/exhaustive-deps"
         }
       ]
@@ -120,7 +120,7 @@
           "severity": 1,
           "line": 267,
           "column": 6,
-          "message": "React Hook useLayoutEffect has missing dependencies: 'savedReflection?.user_id' and 'savedReflection?.walk_id'. Either include them or remove the dependency array",
+          "message": "React Hook useLayoutEffect has missing dependencies: 'savedReflection?.user_id' and 'savedReflection?.walk_id'. Either include them or remove the dependency array.",
           "ruleId": "react-hooks/exhaustive-deps"
         }
       ]
@@ -132,7 +132,7 @@
           "severity": 1,
           "line": 145,
           "column": 32,
-          "message": "The ref value 'memoryEpoch.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'memoryEpoch.current' to a variable inside the effect, and use that variable in the cleanup function",
+          "message": "The ref value 'memoryEpoch.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'memoryEpoch.current' to a variable inside the effect, and use that variable in the cleanup function.",
           "ruleId": "react-hooks/exhaustive-deps"
         }
       ]
@@ -144,7 +144,7 @@
           "severity": 2,
           "line": 2715,
           "column": 10,
-          "message": "'buildApplication' is defined but never used",
+          "message": "'buildApplication' is defined but never used.",
           "ruleId": "@typescript-eslint/no-unused-vars"
         }
       ]
@@ -156,28 +156,28 @@
           "severity": 2,
           "line": 6,
           "column": 94,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 12,
           "column": 28,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 18,
           "column": 44,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 107,
           "column": 50,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         }
       ]
@@ -189,28 +189,28 @@
           "severity": 2,
           "line": 8,
           "column": 114,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 40,
           "column": 30,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 71,
           "column": 13,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 86,
           "column": 31,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         }
       ]
@@ -222,7 +222,7 @@
           "severity": 2,
           "line": 3,
           "column": 11,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         }
       ]
@@ -234,7 +234,7 @@
           "severity": 2,
           "line": 6,
           "column": 42,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         }
       ]
@@ -246,35 +246,35 @@
           "severity": 2,
           "line": 9,
           "column": 106,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 13,
           "column": 20,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 93,
           "column": 33,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 93,
           "column": 115,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         },
         {
           "severity": 2,
           "line": 99,
           "column": 28,
-          "message": "Unexpected any. Specify a different type",
+          "message": "Unexpected any. Specify a different type.",
           "ruleId": "@typescript-eslint/no-explicit-any"
         }
       ]
