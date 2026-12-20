@@ -1,0 +1,79 @@
+name: SOLAPATH v16 exact offline qualification
+on:
+  push:
+    branches: [codex/solapath-qualification-20261220-v16]
+    paths: ['.github/workflows/solapath-qualification-20261220-v16.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-qualification-v16
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact candidate and workflow-only wrapper
+        run: |
+          test "$(git rev-parse HEAD^)" = "c97037d6fdf411dcb1251e72ca18f29f90915170"
+          test "$(git rev-parse HEAD^^{tree})" = "7b2c2fa58150f8d18398107f64db6451cdd4020a"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-qualification-20261220-v16.yml"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install locked dependencies without package scripts
+        id: deps
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Dependency audit
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm audit --audit-level=low
+      - name: TypeScript typecheck
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Lint
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run lint
+      - name: Bilingual language contract
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs scripts/test-language-contract.mjs
+      - name: Scripture bytes integrity
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs scripts/verify-scripture-assets.mjs
+      - name: Full 104-file offline suite
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node scripts/test-release-closure-offline.mjs
+      - name: Pinned synthetic review dependency
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        id: pillow
+        run: |
+          python3 -m venv "$RUNNER_TEMP/solapath-review"
+          "$RUNNER_TEMP/solapath-review/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: --no-deps -r tests/subscriptions/release-host/review-requirements.txt
+          "$RUNNER_TEMP/solapath-review/bin/python" -c 'import PIL; assert PIL.__version__ == "13.0.0"'
+      - name: Synthetic review images
+        if: ${{ !cancelled() && steps.pillow.outcome == 'success' }}
+        working-directory: tests/subscriptions/release-host
+        run: '"$RUNNER_TEMP/solapath-review/bin/python" -B -m unittest test_review_screens test_review_metadata test_review_public_metadata'
+      - name: Isolated recorder browser rehearsal
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-screen-device/rehearsal.test.mjs
+      - name: Generated-audio fixture tools
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        id: audio
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          fi
+      - name: Both owner-bound synthetic long-audio fixtures
+        if: ${{ !cancelled() && steps.audio.outcome == 'success' }}
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/recorder-ios/cloud/assistant.test.mjs
+      - name: Synthetic native package verification
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: python3 -B -m unittest discover -s tests/sermon-app-native -p 'test_*.py'
+      - name: Local unsigned web build only
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run build:web
