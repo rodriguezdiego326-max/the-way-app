@@ -46,7 +46,7 @@ const askBundle=await build({
  bundle:true,write:false,format:'esm',platform:'node',
  define:{'import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"',fetch:'globalThis.__askTransport'},
  plugins:[{name:'ask-session',setup(ctx){
-  ctx.onResolve({filter:/^\.\/supabase$/},()=>({path:'session',namespace:'local'}));
+  ctx.onResolve({filter:/^(?:\.\/supabase|@\/lib\/supabase)$/},()=>({path:'session',namespace:'local'}));
   ctx.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase={auth:{getSession:async()=>({data:{session:{access_token:"fixture",user:{id:"bb60bd46-25f0-4baa-abe0-bbd09ffb2bf7"}}}})}}'}));
  }}],
 });
@@ -167,7 +167,7 @@ const actorBundle=await build({entryPoints:['src/lib/intelligenceService.ts'],bu
  platform:'neutral',format:'iife',globalName:'askApp',
  define:{'import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"fixture"'},
  plugins:[{name:'session-change',setup(ctx){
-  ctx.onResolve({filter:/^\.\/supabase$/},()=>({path:'session',namespace:'actor'}));
+  ctx.onResolve({filter:/^(?:\.\/supabase|@\/lib\/supabase)$/},()=>({path:'session',namespace:'actor'}));
   ctx.onLoad({filter:/.*/,namespace:'actor'},()=>({contents:'export const supabase=client;'}));
  }}]});
 const actorClient=new Function('client','fetch',actorBundle.outputFiles[0].text+'\nreturn askApp');

@@ -41,7 +41,7 @@
     },
     "src/lib/dataExportFile.ts": {
       "baseSha256": "2dc72436be7bed7a5d6a553e89f3e815678d35f7a72f2a4cdc7bd498da6f372f",
-      "candidateSha256": "e4416bfbee75f2c3a487dbf7cc270f46ada18f511d2fcd838b703d56a2758931",
+      "candidateSha256": "b694919a34fafa817a38e6f856db8ef6e458dc230c05155354e832f7a5b925ff",
       "retainedReferences": {
         "v4": "matchedBase",
         "v5": "matchedBase",

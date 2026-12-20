@@ -186,11 +186,14 @@ for(const es of [false,true]){
     api.language=lang;
     f.status={...f.status,checkoutEnabled:true,dailyAsk:{free:4,personal_plus:11,family:19}};
     await mount(t,Membership);
+    const paused=es?'Compras nuevas en pausa':'New purchases paused';
+    for(let n=0;n<100&&!button(paused);n++)await act(async()=>{await new Promise(r=>setTimeout(r,5))});
     assert.doesNotMatch(host.textContent,/2 of 3|2 de 3/);
     assert.match(host.textContent,es?/confirmar tu límite diario/:/confirm your daily limit/);
     assert.ok(button(es?'Compras nuevas en pausa':'New purchases paused')?.disabled);
     f.status={...f.status,checkoutEnabled:false,askAllowance:{day:today(),limit:3,remaining:1}};
     await click(refresh);
+    for(let n=0;n<100&&!/1 of 3|1 de 3/.test(host.textContent);n++)await act(async()=>{await new Promise(r=>setTimeout(r,5))});
     assert.match(host.textContent,es?/Quedan 1 de 3/:/1 of 3/);
     assert.doesNotMatch(host.textContent,/confirmar tu límite diario|confirm your daily limit/);
   });

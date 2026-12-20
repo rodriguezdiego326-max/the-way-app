@@ -8,12 +8,14 @@ const owner=id(1),peer=id(2),key=o=>`solapath.transcriptionCleanup.v1.${o}`;
 function fixture(){
  const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  let current=owner,listener,unsubscribed=0;
+ const session=()=>({user:{id:current},access_token:'fixture-'+current});
  class DataExportError extends Error{constructor(){super('data_export_unavailable');}}
- const api={auth:{getUser:async()=>({data:{user:{id:current}}}),onAuthStateChange:fn=>{listener=fn;return{data:{subscription:{unsubscribe:()=>unsubscribed++}}};}}};
+ const api={auth:{getSession:async()=>({data:{session:session()}}),getUser:async()=>({data:{user:{id:current}}}),onAuthStateChange:fn=>{listener=fn;return{data:{subscription:{unsubscribe:()=>unsubscribed++}}};}}};
  const modules={'@/lib/supabase':{supabase:api},'@/lib/dataExport':{DataExportError}};
- const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(modules[n],n);return modules[n];},localStorage:storage,AbortController,TextEncoder,Map,Set,Promise,JSON,console});return exports;};
+ const load=path=>{const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(modules[n],n);return modules[n];},localStorage:storage,AbortController,TextEncoder,Map,Set,Promise,JSON,console,setTimeout,clearTimeout,atob});return exports;};
+ modules['./sameLogin']=load('src/lib/sameLogin.ts');
  const queue=load('src/lib/transcriptionCleanupQueue.ts');modules['@/lib/transcriptionCleanupQueue']=queue;modules['@/lib/transcriptionRecoveryJournal']=load('src/lib/transcriptionRecoveryJournal.ts');
- return {queue,recovery:modules['@/lib/transcriptionRecoveryJournal'],storage,values,load,exporter:load('src/lib/dataExportCleanup.ts'),switchTo:who=>{current=who;listener?.('SIGNED_IN',{user:{id:who}});},get unsubscribed(){return unsubscribed;}};
+ return {queue,recovery:modules['@/lib/transcriptionRecoveryJournal'],storage,values,load,exporter:load('src/lib/dataExportCleanup.ts'),switchTo:who=>{current=who;listener?.('SIGNED_IN',session());},get unsubscribed(){return unsubscribed;}};
 }
 test('export contains only original-account local IDs and preserves hosted manifest',async()=>{
  const f=fixture();f.queue.rememberTerminalCleanup(f.storage,owner,id(3));f.queue.rememberTerminalCleanup(f.storage,peer,id(4));
@@ -38,20 +40,37 @@ test('confirmed closure clears only original queue, blocks late enqueue and stop
  assert.equal(removals,1);assert.equal(f.storage.getItem(key(owner)),null);assert.deepEqual(JSON.parse(f.storage.getItem(key(peer))),[id(5)]);
  assert.throws(()=>f.queue.rememberTerminalCleanup(f.storage,owner,id(6)),/closed/);
 });
+// Replay the durable record of an already confirmed server closure. No remote
+// deletion is invoked, and a missing record never authorizes local deletion.
+function resumedClosure(f,active){
+ const source=ts.transpileModule(readFileSync('src/lib/productionEngine.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ let record=owner,completed=0;
+ const modules={
+  '@capacitor/core':{Capacitor:{getPlatform:()=> 'ios'}},
+  '@/lib/secureStorage':{checkedSessionRead:fn=>fn(),closedAccountStorage:{read:async()=>record,complete:async id=>{assert.equal(id,owner);record=null;completed++;}}},
+  '@/lib/transcriptionCleanupQueue':f.queue,'@/lib/transcriptionRecoveryJournal':f.recovery,
+  '@/lib/sermonAccountErasure':{},'@/lib/dataExport':{},
+  '@/lib/supabase':{supabase:{auth:{getSession:async()=>({data:{session:active?{user:{id:active},access_token:'fixture'}:null}})}}},
+  './customerAppleSubscriptions':{forgetDeletedCheckoutReview:async id=>assert.equal(id,owner)}
+ };
+ const exports={};vm.runInNewContext(source,{exports,require:n=>{assert.ok(modules[n],n);return modules[n];},localStorage:f.storage,console});
+ return {api:exports,get completed(){return completed}};
+}
 test('actual finishDeletedSession clears corrupted original queue after account switch and preserves peer',async()=>{
  const f=fixture();f.storage.setItem(key(owner),'corrupt');f.queue.rememberTerminalCleanup(f.storage,peer,id(4));
- // Load actual engine with a separate session adapter; no remote deletion is invoked.
- const source=ts.transpileModule(readFileSync('src/lib/productionEngine.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@/lib/transcriptionCleanupQueue'?f.queue:n==='@/lib/transcriptionRecoveryJournal'?f.recovery:n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:peer}}}})}}}:{},localStorage:f.storage,console});
- assert.equal(await exports.finishDeletedSession(owner),'changed');assert.equal(f.storage.getItem(key(owner)),null);assert.deepEqual(JSON.parse(f.storage.getItem(key(peer))),[id(4)]);
+ const engine=resumedClosure(f,peer);
+ assert.equal(await engine.api.finishDeletedSession(owner),'retry');
+ assert.equal(f.storage.getItem(key(owner)),'corrupt');
+ assert.equal(await engine.api.resumeDeletedSession(),'ready');assert.equal(engine.completed,1);
+ assert.equal(f.storage.getItem(key(owner)),null);assert.deepEqual(JSON.parse(f.storage.getItem(key(peer))),[id(4)]);
 });
 test('confirmed closure reports local cleanup failure and retry succeeds without remote resubmission',async()=>{
  const f=fixture();f.queue.rememberTerminalCleanup(f.storage,owner,id(3));let fail=true;
  const original=f.storage.removeItem;f.storage.removeItem=k=>{if(fail)throw Error('storage unavailable');return original(k);};
- const source=ts.transpileModule(readFileSync('src/lib/productionEngine.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const exports={};vm.runInNewContext(source,{exports,require:n=>n==='@/lib/transcriptionCleanupQueue'?f.queue:n==='@/lib/transcriptionRecoveryJournal'?f.recovery:n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:null}})}}}:{},localStorage:f.storage,console});
- assert.equal(await exports.finishDeletedSession(owner),'retry');assert.notEqual(f.storage.getItem(key(owner)),null);
- fail=false;assert.equal(await exports.finishDeletedSession(owner),'exited');assert.equal(f.storage.getItem(key(owner)),null);
+ const engine=resumedClosure(f,null);
+ assert.equal(await engine.api.resumeDeletedSession(),'retry');assert.notEqual(f.storage.getItem(key(owner)),null);
+ assert.equal(engine.completed,0);fail=false;
+ assert.equal(await engine.api.resumeDeletedSession(),'ready');assert.equal(engine.completed,1);assert.equal(f.storage.getItem(key(owner)),null);
 });
 
 test('recovery export exposes only exact original-owner IDs and pending index; confirmed closure clears that owner',async()=>{

@@ -165,7 +165,7 @@ export type DeleteAccountResult =
 let confirmedClosure: string | null = null;
 let deletingAccount = false;
 let recovering: Promise<'ready' | 'retry'> | null = null;
-const useClosureRecord = () => Capacitor.getPlatform() === 'ios';
+const hasNativeClosureRecord = () => Capacitor.getPlatform() === 'ios';
 
 async function readDeleteFailureStep(error: unknown): Promise<DeleteAccountFailureStep> {
   const response = (error as { context?: Response } | null)?.context;
@@ -201,7 +201,7 @@ export async function deleteAccount(expectedUserId: string): Promise<DeleteAccou
   deletingAccount = true;
   try {
     // Never replace a different account's unfinished work.
-    if (useClosureRecord() && await closedAccountStorage.read() !== null) return sessionFailure;
+    if (hasNativeClosureRecord() && await closedAccountStorage.read() !== null) return sessionFailure;
     const appVersion = await currentAppVersion();
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error || !expectedUserId || !session?.access_token || session.user.id !== expectedUserId) return sessionFailure;
@@ -222,7 +222,7 @@ export async function deleteAccount(expectedUserId: string): Promise<DeleteAccou
         return { ok: false, step: reply.error ? await readDeleteFailureStep(reply.error) : 'unknown' };
       }
       confirmedClosure = expectedUserId;
-      if (useClosureRecord()) {
+      if (hasNativeClosureRecord()) {
         try { await closedAccountStorage.record(expectedUserId); }
         catch {
           // The server already succeeded. Do not report a failed deletion or
@@ -290,7 +290,7 @@ export async function finishDeletedSession(userId: string): Promise<'exited' | '
       if (latest.error || latest.data.session?.user.id === userId) return 'retry';
       remaining = latest.data.session;
     }
-    if (useClosureRecord()) await closedAccountStorage.complete(userId);
+    if (hasNativeClosureRecord()) await closedAccountStorage.complete(userId);
     confirmedClosure = null;
     return remaining ? 'changed' : 'exited';
   } catch {
@@ -302,7 +302,7 @@ export async function finishDeletedSession(userId: string): Promise<'exited' | '
 // session or an interrupted network request. Coalesce React remounts.
 export function resumeDeletedSession(): Promise<'ready' | 'retry'> {
   if (recovering) return recovering;
-  if (!useClosureRecord()) return Promise.resolve('ready');
+  if (!hasNativeClosureRecord()) return Promise.resolve('ready');
   recovering = (async (): Promise<'ready' | 'retry'> => {
     try {
       if (deletingAccount) return 'retry';

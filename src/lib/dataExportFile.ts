@@ -66,7 +66,7 @@ function buildExportFileName(): string {
 // Only hand Share a local file URL for this export, never a link or a query.
 function localExportUri(value: unknown, name: string): string {
   if (typeof value !== 'string' || !/^file:\/(?:\/\/)?[^/]/.test(value) ||
-      /[?#\\\u0000-\u001F]/.test(value) || !value.endsWith('/' + name)) throw new ExportFileError(PREPARE_ERROR);
+      /[?#\\]/.test(value) || Array.from(value).some(c => c.charCodeAt(0) < 32) || !value.endsWith('/' + name)) throw new ExportFileError(PREPARE_ERROR);
   const url = new URL(value);
   if (url.host || url.protocol !== 'file:') throw new ExportFileError(PREPARE_ERROR);
   return url.href;

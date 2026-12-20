@@ -178,7 +178,7 @@ async function removeLocalParts(job: TranscriptionJob) {
   try {
     await sermonRecorderNative.cleanupTranscriptionParts({ token: job.token });
     return true;
-  } catch (cause) {
+  } catch {
     console.warn('Temporary local transcript parts could not be removed');
     return false;
   }
@@ -364,17 +364,17 @@ async function cleanupCompletedTranscript(job: TranscriptionJob, userId: string)
     if (!closed) throw new Error('Transcript job closure failed');
     try {
       queueTerminalAudioCleanup(userId, job.jobId);
-    } catch (cause) {
+    } catch {
       // Even if intent storage is full, attempt immediate removal of this closed job.
       console.warn('Temporary audio cleanup intent could not be saved');
     }
     // A bounded queue drain can stop before this job; verify this job directly.
     await removeCloudAudio(userId, job.jobId);
     cloudComplete = true;
-    await retryTerminalAudioCleanup(userId).catch(cause => {
+    await retryTerminalAudioCleanup(userId).catch(() => {
       console.warn('Other queued temporary audio cleanup remains pending');
     });
-  } catch (cause) {
+  } catch {
     console.warn('Temporary cloud audio could not be removed');
   }
   const localComplete = await removeLocalParts(job);
@@ -438,7 +438,7 @@ async function failJob(job: TranscriptionJob, userId: string, failureCode: strin
   await assertJobOwner(job);
   try {
     await removeCloudAudio(userId, job.jobId);
-  } catch (cause) {
+  } catch {
     console.warn('Temporary cloud audio could not be removed after failure');
   }
 }
@@ -449,7 +449,7 @@ export async function cancelTranscriptionJob(job: TranscriptionJob): Promise<boo
   try {
     const result = await sermonRecorderNative.cancelTranscriptionUploads({ jobId: job.jobId });
     cancellationSettled = result?.settled === true;
-  } catch (cause) {
+  } catch {
     console.warn('Native transcription uploads could not be cancelled');
   }
   if (!cancellationSettled) return false;
@@ -471,7 +471,7 @@ export async function cancelTranscriptionJob(job: TranscriptionJob): Promise<boo
         }
       }
     }
-  } catch (cause) {
+  } catch {
     console.warn('Temporary cloud audio could not be removed after cancel');
   } finally {
     localComplete = await removeLocalParts(job);

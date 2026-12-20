@@ -8,11 +8,11 @@ const owner=id(1),peer=id(2),record=id(3),job=id(4),key=o=>'solapath.transcripti
 const compile=name=>ts.transpileModule(readFileSync('src/lib/'+name+'.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function fixture() {
  const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
- const journal={},calls=[];let complete=true,gate=null;
+ const journal={},calls=[];let complete=true,gate=null,current=owner;
  vm.runInNewContext(compile('transcriptionRecoveryJournal'),{exports:journal});
  const api={};
- vm.runInNewContext(compile('transcriptionRecovery'),{exports:api,localStorage:storage,require:n=>n==='@/lib/transcriptionRecoveryJournal'?journal:n==='@/lib/sermonRecordingStore'?{isSermonAccountErasureActive:()=>false}:{cancelTranscriptionJob:async j=>{calls.push(j);if(gate)await gate;return complete;}}});
- return{journal,api,storage,values,calls,complete:v=>complete=v,gate:v=>gate=v};
+ vm.runInNewContext(compile('transcriptionRecovery'),{exports:api,localStorage:storage,require:n=>n==='@/lib/supabase'?{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:current}}}})}}}:n==='@/lib/transcriptionRecoveryJournal'?journal:n==='@/lib/sermonRecordingStore'?{isSermonAccountErasureActive:()=>false}:{cancelTranscriptionJob:async j=>{calls.push(j);if(gate)await gate;return complete;}}});
+ return{journal,api,storage,values,calls,complete:v=>complete=v,gate:v=>gate=v,switchTo:v=>current=v};
 }
 test('restart intent survives new reader, excludes other owner, rejects duplicate recordings and stores no payload',()=>{
  const f=fixture();f.journal.rememberRecovery(f.storage,owner,record,job);
@@ -39,7 +39,8 @@ test('foreground skips live work, abandoned closure is exact and only confirmed 
  f.api.releaseDurableJob(work,false);f.complete(false);
  assert.equal(await f.api.recoverRecording(owner,record),false);assert.equal(f.journal.pendingDispatch(f.storage,owner,job),1);
  await f.api.recoverAbandonedJobs(peer);assert.equal(f.calls.length,1);
- f.complete(true);await f.api.recoverAbandonedJobs(owner);
+ f.switchTo(peer);await f.api.recoverAbandonedJobs(owner);assert.equal(f.calls.length,1);
+ f.switchTo(owner);f.complete(true);await f.api.recoverAbandonedJobs(owner);
  assert.equal(f.calls.length,2);assert.equal(f.calls[1].ownerId,owner);assert.equal(f.calls[1].recordingId,record);
  assert.equal(f.calls[1].token,job);assert.equal(f.calls[1].jobId,job);assert.equal(f.calls[1].cancelled,true);
  assert.equal(f.journal.listRecovery(f.storage,owner).length,0);
@@ -48,7 +49,7 @@ test('simultaneous foreground and screen recovery share one cleanup and prevent 
  const f=fixture();f.journal.rememberRecovery(f.storage,owner,record,job);
  let finish;f.gate(new Promise(r=>finish=r));
  const a=f.api.recoverRecording(owner,record),b=f.api.recoverAbandonedJobs(owner);
- assert.equal(f.calls.length,1);assert.throws(()=>f.api.beginDurableJob({recordingId:record,jobId:id(5)},owner));
+ await new Promise(r=>setImmediate(r));assert.equal(f.calls.length,1);assert.throws(()=>f.api.beginDurableJob({recordingId:record,jobId:id(5)},owner));
  finish();assert.equal(await a,true);await b;
  assert.equal(f.calls.length,1);assert.equal(f.journal.listRecovery(f.storage,owner).length,0);
 });

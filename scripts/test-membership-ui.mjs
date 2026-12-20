@@ -845,6 +845,7 @@ async function signOutApp(f){
   jsx:'automatic',define:{'import.meta.env':'{"DEV":false,"MODE":"production"}'},
   plugins:[{name:'sign-out',setup(b){
    b.onResolve({filter:/^react(?:\/|$)/},a=>({path:pathToFileURL(require.resolve(a.path)).href,external:true}));
+   b.onResolve({filter:/^@\/lib\/sameLogin$/},()=>({path:pathToFileURL(process.cwd()+'/src/lib/sameLogin.ts').pathname}));
    b.onResolve({filter:/^@\//},a=>({path:a.path,namespace:'screen'}));
    b.onLoad({filter:/.*/,namespace:'screen'},({path})=>{
     const names={
@@ -875,7 +876,7 @@ async function signOutApp(f){
 }
 for(const language of ['en','es'])for(const mode of ['network','storage','unchanged','switch']){
  test(language+' application sign-out protects the next account after '+mode,async()=>{
-  const f={language,session:{user:{id:'member-A'}},calls:0,push:0,mode};
+  const f={language,session:{user:{id:'member-A'},access_token:'fixture-a'},calls:0,push:0,mode};
   f.client={
    from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null})})})}),
    auth:{
@@ -903,7 +904,7 @@ for(const language of ['en','es'])for(const mode of ['network','storage','unchan
    assert.equal(f.watching,null);assert.doesNotMatch(host.textContent,/Welcome|member-A/);
    assert.match(host.textContent,language==='es'?/Cerrando sesión/:/Signing out/);
    if(mode==='switch'){
-    f.session={user:{id:'member-B'}};
+    f.session={user:{id:'member-B'},access_token:'fixture-b'};
     await act(async()=>f.change('SIGNED_IN',f.session));
     await act(async()=>resume());
     for(let i=0;i<50&&!button('member-B');i++)await act(async()=>new Promise(resolve=>setTimeout(resolve,5)));
@@ -963,12 +964,12 @@ for(const language of ['en','es'])for(const scenario of ['restart','restored-eve
    await act(async()=>root.unmount());root=null;
    assert.doesNotMatch(JSON.stringify(storage),/member-A|private-auth/);
    f.watching=null;f.seen.length=0;f.reads=0;
-   if(scenario==='switch')f.session={user:{id:'member-B'}};
+   if(scenario==='switch')f.session={user:{id:'member-B'},access_token:'fixture-b'};
    if(scenario==='restored-event')f.session=null;
    const calls=f.calls;
    await mount();
    if(scenario==='restored-event'){
-    f.session={user:{id:'member-A'}};
+    f.session={user:{id:'member-A'},access_token:'private-auth'};
     await act(async()=>{f.change('INITIAL_SESSION',f.session);await new Promise(done=>setTimeout(done,25))});
    }
    if(scenario==='completed'){
