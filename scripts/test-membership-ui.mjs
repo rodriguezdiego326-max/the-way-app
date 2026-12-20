@@ -692,15 +692,19 @@ for(const es of [false,true]){
   assert.equal(fixture.catalogs,catalogs);assert.equal(fixture.statusCalls,calls+2);
   assert.equal(fixture.purchases.length+fixture.checks+fixture.restores,0);
  }));
- test(language+' hidden, disabled and unavailable screens stop scheduled checks',()=>visibleScreen(async({tick,visible,jobs})=>{
+ test(language+' hidden and deliberately disabled screens stop polling; transient unavailability recovers',()=>visibleScreen(async({tick,visible,jobs})=>{
   const calls=fixture.statusCalls;
   await act(async()=>visible(false));assert.equal(jobs.size,0);assert.equal(fixture.statusCalls,calls);
   await act(async()=>visible(true));assert.equal(jobs.size,1);
   fixture.billing={enabled:false,unavailable:true};await tick();
-  assert.equal(jobs.size,0);assert.ok(buyButtons().every(b=>b.disabled));
+  assert.equal(jobs.size,1);assert.ok(buyButtons().every(b=>b.disabled));
   assert.doesNotMatch(host.textContent,/Verified paid plan:|Plan de pago verificado:/);
-  fixture.billing={enabled:true,checkoutEnabled:true,plan:'family'};await click(button(refresh));
-  assert.equal(jobs.size,1);
+  const failedCalls=fixture.statusCalls;
+  await act(async()=>visible(false));assert.equal(jobs.size,0);assert.equal(fixture.statusCalls,failedCalls);
+  await act(async()=>visible(true));assert.equal(jobs.size,1);
+  fixture.billing={enabled:true,checkoutEnabled:true,plan:'family'};await tick();
+  assert.match(host.textContent,es?/Plan de pago verificado: Familia/:/Verified paid plan: Family/);
+  assert.equal(jobs.size,1);assert.equal(fixture.purchases.length+fixture.checks+fixture.restores,0);
   fixture.billing={enabled:false};await tick();
   assert.equal(jobs.size,0);assert.ok(buyButtons().every(b=>b.disabled));
  }));

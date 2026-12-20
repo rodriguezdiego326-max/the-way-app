@@ -1014,7 +1014,9 @@ test('Family source needs a current explicit flag and cannot change checkout or 
   const result=await m.loadCustomerBillingStatus();
   assert.equal(result.plan,plan);
   assert.equal(result.checkoutEnabled,false);
-  assert.deepEqual(result.askAllowance,plan==='free'&&viaFamily===true?{...balance,viaFamily:true}:balance);
+  const conflict=viaFamily!==undefined&&viaFamily!==false&&(viaFamily!==true||plan!=='free');
+  assert.equal(result.balanceConflict,conflict?true:undefined);
+  assert.deepEqual(result.askAllowance,conflict?undefined:plan==='free'&&viaFamily===true?{...balance,viaFamily:true}:balance);
  }
 });
 
