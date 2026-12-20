@@ -85,7 +85,9 @@ set +a
 test "$API_URL" = http://127.0.0.1:54321
 test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY"
 cd "$root"
-if [[ "$mode" == storage ]]; then
+if [[ "$mode" == deletion && "${SOLAPATH_CIRCLE_SESSION_RACE_ONLY:-}" == 1 ]]; then
+  node tests/subscriptions/release-host/customer-closure/circle-session-race-local.mjs
+elif [[ "$mode" == storage ]]; then
   node tests/subscriptions/release-host/storage-local-auth.mjs
 elif [[ "$mode" != ask ]]; then
   node scripts/assemble-subscription-release-db.mjs "$work/ledger"

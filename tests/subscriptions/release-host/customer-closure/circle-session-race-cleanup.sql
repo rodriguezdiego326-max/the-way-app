@@ -1,0 +1,14 @@
+begin; set local lock_timeout='3s'; set local statement_timeout='10s';
+drop function solapath_qual_circle_session.accept_circle_invitation(text);
+drop function solapath_qual_circle_session.preview_circle_invitation(text);
+drop function solapath_qual_circle_session.test_uid();
+drop function solapath_qual_circle_session.test_jwt();
+drop function solapath_qual_circle_session.uid(integer);
+drop table solapath_qual_circle_session.circle_invitations;
+drop table solapath_qual_circle_session.circle_members;
+drop table solapath_qual_circle_session.circles;
+drop table solapath_qual_circle_session.profiles;
+drop table solapath_qual_circle_session.test_sessions;
+drop table solapath_qual_circle_session.test_users;
+drop schema solapath_qual_circle_session;
+commit;
