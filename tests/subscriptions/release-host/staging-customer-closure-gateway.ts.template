@@ -1,4 +1,4 @@
-import {createRemoteJWKSet,jwtVerify} from 'npm:jose@6.1.0';
+import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6.1.0';
 import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
 import {handle} from './customer-handler.ts';
 import {binding} from './binding.ts';
@@ -21,6 +21,10 @@ Deno.serve(async (req:Request)=>{
  const token=req.headers.get('authorization')??'';
  if(!token.startsWith('Bearer ')||token.length>12000)return reject();
  try{
+ // The external OIDC token is not a Supabase access JWT. Reject obviously wrong claims
+ // before fetching JWKs, then verify the signature and every bound identity claim.
+ const preliminary=decodeJwt(token.slice(7));
+ if(preliminary.iss!==issuer||preliminary.aud!=='solapath-customer-closure-'+binding.run||preliminary.repository!==repo||preliminary.run_id!==binding.run||preliminary.sha!==binding.sha||preliminary.ref!=='refs/heads/'+binding.branch)return reject();
  const {payload:p}=await jwtVerify(token.slice(7),keys,{issuer,audience:'solapath-customer-closure-'+binding.run,algorithms:['RS256'],maxTokenAge:90,requiredClaims:['exp','iat','sha','workflow_ref','workflow_sha','run_id']});
  if(p.repository!==repo||p.repository_id!=='1340974872'||p.repository_owner_id!=='319137936'||
  p.actor!=='rodriguezdiego326-max'||p.ref!=='refs/heads/'+binding.branch||p.event_name!=='push'||p.run_id!==binding.run||p.run_attempt!=='1'||p.runner_environment!=='github-hosted'||
