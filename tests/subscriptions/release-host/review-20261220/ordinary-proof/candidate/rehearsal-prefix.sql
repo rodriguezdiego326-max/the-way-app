@@ -1,0 +1,23 @@
+begin;
+create temp table studio_clock(purchase timestamptz,signed timestamptz);
+insert into studio_clock values(clock_timestamp()+interval '40 seconds',clock_timestamp());
+create temp table staging_sandbox_membership_fixture(singleton bool,account_id uuid);
+create temp table test_users(id uuid,raw_app_meta_data jsonb,deleted_at timestamptz,banned_until timestamptz);
+create temp table customer_sandbox_receipts(transaction_id text,original_id text,account_id uuid,product_id text,purchased_at timestamptz,expires_at timestamptz,invalidated bool);
+create temp table notification_inbox(environment text,notification_id uuid,payload_hash text,signed_at timestamptz,notification_type text,kind text,original_transaction_id text,transaction_id text,state text,unique(environment,notification_id));
+create temp table feature_enforcement_config(singleton bool,enabled bool);
+create temp table purchase_binding_config(singleton bool,enabled bool);
+create temp table grace_config(singleton bool,enabled bool);
+create temp table release_config(enabled bool);
+create temp table customer_sandbox_window(id int);
+create temp table checks(label text,passed bool);
+insert into staging_sandbox_membership_fixture values(true,'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+insert into test_users values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','{"solapath_fixture":"staging-family-expiry-v1"}',null,null);
+insert into feature_enforcement_config values(true,false);
+insert into purchase_binding_config values(true,false);
+insert into grace_config values(true,false);
+insert into release_config values(false);
+insert into customer_sandbox_receipts
+select '100','10','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','com.rfgforge.solapath.family.monthly',purchase-interval '30 min',purchase,false from studio_clock;
+create function pg_temp.release_enabled() returns boolean language sql stable as $$select enabled from pg_temp.release_config$$;
+create function pg_temp.uid(n int) returns uuid language sql immutable as $$select ('00000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid$$;
