@@ -16,6 +16,7 @@ const retained = {
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const paths = [
   "src/components/family/FamilySubscriptionSeats.tsx",
+  "src/hooks/useAiConsentGate.tsx",
   "src/lib/customerAppleSubscriptions.ts",
   "src/lib/dataExport.ts",
   "src/lib/dataExportBilling.ts",
@@ -25,10 +26,16 @@ const paths = [
   "src/lib/deviceSermonExport.ts",
   "src/lib/intelligenceService.ts",
   "src/lib/ownedAskHistory.ts",
+  "src/lib/reflectionEngine.ts",
   "src/lib/sameLogin.ts",
+  "src/lib/todayCopy.ts",
+  "src/lib/todayOwnership.ts",
+  "src/lib/todayStorage.ts",
+  "src/lib/types.ts",
   "src/screens/AskScreen.tsx",
   "src/screens/MembershipScreen.tsx",
-  "src/screens/PrivacyCenterScreen.tsx"
+  "src/screens/PrivacyCenterScreen.tsx",
+  "src/screens/TodayScreen.tsx"
 ];
 function compare(inputs,source){
   assert.equal(inputs.releaseApproved,false);
@@ -36,7 +43,7 @@ function compare(inputs,source){
   assert.deepEqual(Object.keys(inputs.appSources).sort(),paths);
   for(const path of paths){
     const {baseSha256,candidateSha256,retainedReferences} = inputs.appSources[path];
-    if(path==='src/lib/sameLogin.ts')assert.equal(baseSha256,null);
+    if(['src/lib/sameLogin.ts','src/lib/todayOwnership.ts','src/lib/todayStorage.ts'].includes(path))assert.equal(baseSha256,null);
     else assert.match(baseSha256,/^[a-f0-9]{64}$/);
     assert.equal(digest(source(path)),candidateSha256,path);
     assert.notEqual(baseSha256,candidateSha256);

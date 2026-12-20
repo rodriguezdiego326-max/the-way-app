@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import ts from 'typescript';
 
 function read(path) {
   return fs.readFileSync(path, 'utf8');
@@ -74,8 +73,13 @@ assert(reflectionEngine.includes("responseLanguage: 'en' | 'es'"),
   'reflection intelligence must accept app response language independently of Scripture version');
 assert(reflectionEngine.includes('response_language: responseLanguage'),
   'saved Today reflection responses must record the app response language');
-assert(today.includes('wrongLanguage'),
-  'Today must reject cached AI responses from a different app language');
+const reflectionHydrate = today.match(/async function hydrate\(\) \{[\s\S]*?\n    \}/)?.[0] ?? '';
+assert(/const matches = ai\?\.passage_reference === walkPassage &&\s*ai\?\.response_language === language;/.test(reflectionHydrate)
+  && /setReflectionResponse\(matches && ai\?\.structured\s*\? ai\.structured as StructuredTheologicalResponse : null\)/.test(reflectionHydrate),
+  'Today hydration must display cached AI only for the matching passage and app language');
+const reflectionEdit = today.match(/async function handleSaveEditedReflection\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
+assert(/setReflectionResponse\(verified\.body === original\.body &&\s*ai\?\.passage_reference === todayWalk\.passage_reference && ai\.response_language === language\s*&& ai\.structured \? ai\.structured as StructuredTheologicalResponse : null\)/.test(reflectionEdit),
+  'Today edit readback must suppress cached AI unless authored body, passage and language still match');
 
 assert(bibleTypes.includes("export type BibleTranslation = 'WEB' | 'RV1909'"),
   'only installed bundled Bible translations should drive the language contract');
@@ -120,12 +124,9 @@ assert(profileEditor.includes("const { t } = useLanguage()")
   'Life & Faith Profile editor must explicitly localize labels, options, and descriptions');
 
 // The helper has no runtime imports and keeps the explicit choice in memory
-// across the language boundary remount. Exercise its actual compiled code.
-const loginLanguageSource = read('src/lib/signInLanguage.ts');
-const loginLanguageJs = ts.transpileModule(loginLanguageSource, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-}).outputText;
-const login = await import('data:text/javascript;base64,' + Buffer.from(loginLanguageJs).toString('base64'));
+// across the language boundary remount. The pinned Node 22.24/24.24 runtimes
+// support native type stripping: exercise the actual helper, not a duplicate.
+const login = await import('../src/lib/signInLanguage.ts');
 login.clearSignInLanguage();
 login.beginSignInLanguage('first@example.invalid');
 assert(login.requestedSignInLanguage('first@example.invalid') === null, 'no explicit login choice must preserve the saved profile preference');

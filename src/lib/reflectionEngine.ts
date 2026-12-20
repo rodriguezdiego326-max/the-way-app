@@ -23,6 +23,9 @@
 import { supabase } from './supabase';
 import { parsePassageReference } from './passageParser';
 import { fetchIntelligenceResponse } from './intelligenceService';
+import { confirmAskLogin } from './ownedAskHistory';
+import type { trackLogin } from './sameLogin';
+import type { TodayOwnership } from './todayOwnership';
 import type { StructuredTheologicalResponse } from './intelligenceTypes';
 import type { Profile, WalkReflection, WalkReflectionAIResponse } from './types';
 
@@ -40,6 +43,9 @@ export interface GenerateReflectionResponseArgs {
   profile: Profile | null;
   theologicalDepth: string;
   responseLanguage: 'en' | 'es';
+  // Today supplies the identity captured before consent.
+  turnLogin?: ReturnType<typeof trackLogin>;
+  stillCurrent?: () => boolean;
 }
 
 export interface GenerateReflectionResponseResult {
@@ -145,7 +151,12 @@ function responseCentersAssignedPassage(
 export async function generateReflectionResponse(
   args: GenerateReflectionResponseArgs,
 ): Promise<GenerateReflectionResponseResult> {
-  const { reflection, context, profile, theologicalDepth, responseLanguage } = args;
+  const { reflection, context, profile, theologicalDepth, responseLanguage, turnLogin, stillCurrent } = args;
+  const changed = () => new Error(responseLanguage === 'es'
+    ? 'La sesión o la reflexión cambió. Vuelve a intentarlo.'
+    : 'Your session or reflection changed. Please try again.');
+  const current = stillCurrent ?? (() => true);
+  if (!current() || (profile && (!turnLogin || !stillCurrent))) throw changed();
   const responseLanguageName = responseLanguage === 'es' ? 'Spanish' : 'English';
   const reflectionPrompt = buildReflectionPrompt(reflection, context, responseLanguage);
 
@@ -157,7 +168,9 @@ export async function generateReflectionResponse(
     [],
     `today-reflection-${context.passageReference}`,
     responseLanguageName,
+    undefined, undefined, turnLogin, current,
   );
+  if (!current()) throw changed();
 
   // Combined validation: both passage grounding AND language must pass.
   // A response is not accepted if only one passes.
@@ -207,7 +220,9 @@ export async function generateReflectionResponse(
     [],
     `today-reflection-${context.passageReference}`,
     responseLanguageName,
+    undefined, undefined, turnLogin, current,
   );
+  if (!current()) throw changed();
 
   if (!response.human_support_recommended &&
       (!responseCentersAssignedPassage(response.answer_summary, context.passageReference) ||
@@ -217,16 +232,24 @@ export async function generateReflectionResponse(
   return { response, reflectionPrompt };
 }
 
-// Persist the user's reflection (body) and, separately, the AI response.
-// If a walk_reflection row already exists for this walk, update its
-// ai_response only — never overwrite the user's authored body.
+// Attach an AI answer only to the exact already-saved reflection. Never
+// recreate a deleted row or replace another edit. The server still enforces RLS.
 export async function saveReflectionAndResponse(
-  walkId: string,
-  reflection: string,
+  saved: WalkReflection,
+  owner: string,
   result: GenerateReflectionResponseResult,
   context: ReflectionContext,
   responseLanguage: 'en' | 'es',
-): Promise<WalkReflection | null> {
+  turnLogin: ReturnType<typeof trackLogin>,
+  stillCurrent: () => boolean,
+): Promise<WalkReflection> {
+  const changed = () => new Error(responseLanguage === 'es'
+    ? 'No se pudo confirmar la reflexión guardada. Revisa Membresía antes de volver a intentarlo.'
+    : 'Could not confirm the saved reflection. Check Membership before trying again.');
+  if (!owner || saved.user_id !== owner || !saved.id || !saved.walk_id ||
+      !stillCurrent()) throw changed();
+  await confirmAskLogin(owner, turnLogin);
+  if (!stillCurrent()) throw changed();
   const aiResponse: WalkReflectionAIResponse = {
     answer_summary: result.response.answer_summary,
     passage_reference: context.passageReference,
@@ -236,152 +259,111 @@ export async function saveReflectionAndResponse(
     structured: result.response,
   };
 
-  const { data: existing } = await supabase
-    .from('walk_reflections')
-    .select('id, body')
-    .eq('walk_id', walkId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (existing) {
-    const { data: updated, error } = await supabase
-      .from('walk_reflections')
-      .update({ ai_response: aiResponse as unknown as Record<string, unknown> })
-      .eq('id', existing.id)
-      .select('*')
-      .maybeSingle();
-    if (error) throw error;
-    return updated as WalkReflection | null;
+  // An interrupted transport may still have committed. Bound the local
+  // wait, fail closed, and never automatically send another update.
+  const controller = new AbortController();
+  const deadline = Date.now() + 12_000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const expires = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => { controller.abort(); reject(changed()); }, 12_000);
+    });
+    const { data: updated, error } = await Promise.race([
+      supabase.from('walk_reflections')
+        .update({ ai_response: aiResponse as unknown as Record<string, unknown> })
+        .eq('user_id', owner)
+        .eq('walk_id', saved.walk_id)
+        .eq('id', saved.id)
+        .eq('body', saved.body)
+        .select('*')
+        .abortSignal(controller.signal)
+        .maybeSingle(),
+      expires,
+    ]);
+    if (Date.now() >= deadline || !stillCurrent()) throw changed();
+    await confirmAskLogin(owner, turnLogin);
+    if (Date.now() >= deadline || !stillCurrent() || error || updated?.id !== saved.id ||
+        updated.user_id !== owner || updated.walk_id !== saved.walk_id ||
+        updated.body !== saved.body ||
+        updated.ai_response?.generated_at !== aiResponse.generated_at ||
+        updated.ai_response?.passage_reference !== context.passageReference ||
+        updated.ai_response?.response_language !== responseLanguage ||
+        updated.ai_response?.answer_summary !== aiResponse.answer_summary) throw changed();
+    return updated as WalkReflection;
+  } catch {
+    throw changed();
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
   }
-
-  const { data: created, error } = await supabase
-    .from('walk_reflections')
-    .insert({
-      walk_id: walkId,
-      body: reflection.trim(),
-      input_mode: 'text',
-      ai_response: aiResponse as unknown as Record<string, unknown>,
-    })
-    .select('*')
-    .maybeSingle();
-  if (error) throw error;
-  return created as WalkReflection | null;
 }
 
-// Persist only the user's reflection (no AI response yet).
-export async function saveUserReflection(walkId: string, reflection: string): Promise<WalkReflection | null> {
-  const { data: existing } = await supabase
-    .from('walk_reflections')
-    .select('id, body')
-    .eq('walk_id', walkId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (existing) {
-    // Don't overwrite an existing body if it has content already.
-    if (existing.body && existing.body.trim().length > 0) {
-      return null;
-    }
-    const { data: updated } = await supabase
-      .from('walk_reflections')
-      .update({ body: reflection.trim() })
-      .eq('id', existing.id)
-      .select('*')
-      .maybeSingle();
-    return updated as WalkReflection | null;
-  }
-
-  const { data: created } = await supabase
-    .from('walk_reflections')
-    .insert({
-      walk_id: walkId,
-      body: reflection.trim(),
-      input_mode: 'text',
-    })
-    .select('*')
-    .maybeSingle();
-  return created as WalkReflection | null;
+// Store a new authored reflection or fill an empty existing record. An
+// unavailable read is not an empty row. Never overwrite an existing author.
+export async function saveUserReflection(
+  walkId: string, reflection: string, guard: TodayOwnership,
+): Promise<WalkReflection | null> {
+  const body = reflection.trim();
+  const owner = guard.owner;
+  if (!walkId || !owner || !isSubstantiveReflection(body)) throw new Error('reflection_unconfirmed');
+  const { data: existing, error } = await guard.run(signal => supabase
+    .from('walk_reflections').select('*').eq('user_id', owner).eq('walk_id', walkId)
+    .order('created_at', { ascending: false }).limit(1).abortSignal(signal).maybeSingle());
+  if (error || (existing && (!existing.id || existing.user_id !== owner || existing.walk_id !== walkId ||
+      typeof existing.body !== 'string'))) throw new Error('reflection_unconfirmed');
+  if (existing && (existing.body.trim() || existing.ai_response !== null)) return null;
+  const { data, error: writeError } = await guard.run(signal => existing
+    ? supabase.from('walk_reflections').update({ body }).eq('id', existing.id)
+        .eq('user_id', owner).eq('walk_id', walkId).eq('body', existing.body)
+        .is('ai_response', null).select('*').abortSignal(signal).maybeSingle()
+    : supabase.from('walk_reflections').insert({ user_id: owner, walk_id: walkId, body, input_mode: 'text' })
+        .select('*').abortSignal(signal).maybeSingle());
+  if (writeError || !data?.id || (existing && data.id !== existing.id) || data.user_id !== owner ||
+      data.walk_id !== walkId || data.body !== body || data.ai_response !== null)
+    throw new Error('reflection_unconfirmed');
+  return data as WalkReflection;
 }
 
-// Strict update-by-id: updates exactly one reflection row by its known id.
-// No walk_id fallback, no insert fallback. Performs a read-back SELECT after
-// the UPDATE and verifies the persisted body matches the requested body.
-// When body materially changes, also verifies ai_response was cleared to null.
-// Throws on any mismatch so the caller can keep edit mode open and surface
-// an error instead of showing a false success state.
+// Compare against the exact original body the user opened for editing, not a
+// fresh body silently read just before writing. A concurrent edit or deletion
+// must fail instead of falling back to an insert or overwriting the new version.
 export async function updateUserReflectionById(
-  reflectionId: string,
-  newBody: string,
+  original: WalkReflection, newBody: string, guard: TodayOwnership,
 ): Promise<WalkReflection> {
-  const trimmed = newBody.trim();
-
-  const { data: existing, error: selectErr } = await supabase
-    .from('walk_reflections')
-    .select('id, body, ai_response')
-    .eq('id', reflectionId)
-    .maybeSingle();
-  if (selectErr) throw selectErr;
-  if (!existing) {
-    throw new Error('Reflection row not found. Please reload and try again.');
+  const body = newBody.trim();
+  const owner = guard.owner;
+  if (!original.id || !original.walk_id || !owner || original.user_id !== owner ||
+      !isSubstantiveReflection(body)) throw new Error('reflection_unconfirmed');
+  const changed = original.body !== body;
+  if (!changed) {
+    const { data, error } = await guard.run(signal => supabase.from('walk_reflections')
+      .select('*').eq('id', original.id).eq('user_id', owner).eq('walk_id', original.walk_id)
+      .eq('body', original.body).abortSignal(signal).maybeSingle());
+    if (error || data?.id !== original.id || data.user_id !== owner ||
+        data.walk_id !== original.walk_id || data.body !== body) throw new Error('reflection_unconfirmed');
+    return data as WalkReflection;
   }
-
-  const existingRow = existing as { id: string; body: string | null; ai_response: unknown };
-  const bodyChanged = (existingRow.body ?? '').trim() !== trimmed;
-
-  const patch: { body: string; ai_response?: null } = { body: trimmed };
-  if (bodyChanged) patch.ai_response = null;
-
-  const { error: updateErr } = await supabase
-    .from('walk_reflections')
-    .update(patch)
-    .eq('id', reflectionId);
-  if (updateErr) throw updateErr;
-
-  // Read-back verification: fresh SELECT by id to confirm the database
-  // actually persisted the new body (and cleared ai_response if changed).
-  const { data: verified, error: readbackErr } = await supabase
-    .from('walk_reflections')
-    .select('*')
-    .eq('id', reflectionId)
-    .maybeSingle();
-  if (readbackErr) throw readbackErr;
-  if (!verified) {
-    throw new Error('Reflection could not be verified after save. Please try again.');
-  }
-
-  const verifiedRow = verified as WalkReflection;
-
-  if (verifiedRow.body?.trim() !== trimmed) {
-    throw new Error('Saved reflection did not match. Please try again.');
-  }
-
-  if (bodyChanged && verifiedRow.ai_response !== null) {
-    throw new Error('Previous response could not be cleared. Please try again.');
-  }
-
-  return verifiedRow;
+  const { data, error } = await guard.run(signal => supabase.from('walk_reflections')
+    .update({ body, ai_response: null }).eq('id', original.id).eq('user_id', owner)
+    .eq('walk_id', original.walk_id).eq('body', original.body)
+    .select('*').abortSignal(signal).maybeSingle());
+  if (error || data?.id !== original.id || data.user_id !== owner ||
+      data.walk_id !== original.walk_id || data.body !== body || data.ai_response !== null)
+    throw new Error('reflection_unconfirmed');
+  return data as WalkReflection;
 }
 
-// Check whether a Today Walk's passage is locked.
-// A walk's passage_reference becomes immutable once the user has meaningfully
-// interacted with it — either by writing a substantive reflection or by
-// receiving an AI response. This prevents mood/check-in/translation changes
-// from silently replacing the passage beneath existing user content.
-export async function isWalkPassageLocked(walkId: string): Promise<boolean> {
-  const { data, error } = await supabase
-    .from('walk_reflections')
-    .select('id, body, ai_response')
-    .eq('walk_id', walkId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error || !data) return false;
-  const row = data as { body: string | null; ai_response: unknown };
-  if (isSubstantiveReflection(row.body)) return true;
-  if (row.ai_response !== null) return true;
-  return false;
+// An unavailable lock check is never permission to replace a passage. Even
+// a placeholder reflection row is conservatively protected.
+// The client-side read and subsequent walk write are not one DB transaction.
+export async function isWalkPassageLocked(walkId: string, guard: TodayOwnership): Promise<boolean> {
+  const { data, error } = await guard.run(signal => supabase.from('walk_reflections')
+    .select('id,user_id,walk_id').eq('user_id', guard.owner).eq('walk_id', walkId)
+    .limit(1).abortSignal(signal));
+  if (error || !Array.isArray(data) ||
+      data.some(row => row.user_id !== guard.owner || row.walk_id !== walkId))
+    throw new Error('reflection_unconfirmed');
+  return data.length > 0;
 }
 
 // Validate that an answer_summary is predominantly Spanish.
@@ -437,14 +419,15 @@ function buildSpanishCorrectionPrompt(
 }
 
 // Load the most recent walk_reflection for a given walk (with AI response if present).
-export async function loadWalkReflection(walkId: string): Promise<WalkReflection | null> {
+export async function loadWalkReflection(walkId: string, owner: string): Promise<WalkReflection | null> {
   const { data, error } = await supabase
     .from('walk_reflections')
     .select('*')
+    .eq('user_id', owner)
     .eq('walk_id', walkId)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) return null;
+  if (error || (data && (data.user_id !== owner || data.walk_id !== walkId))) throw new Error('reflection_unavailable');
   return data as WalkReflection | null;
 }

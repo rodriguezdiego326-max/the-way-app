@@ -29,7 +29,12 @@ test('Today settles Scripture errors and renders the selected translation after 
   let walkRequest = Promise.resolve({ error: { code: 'unavailable' } });
   let scripture;
   const requests = [];
+  const profile = { id: 'fixture-owner', display_name: 'Fixture', available_time_minutes: 7 };
+  const now = new Date();
+  const walkDate = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+  const session = { user: { id: profile.id }, access_token: 'synthetic-render-fixture' };
   globalThis.__todayFixture = {
+    session,
     language: () => language,
     walk: () => walkRequest,
     verses: (...args) => {
@@ -38,10 +43,16 @@ test('Today settles Scripture errors and renders the selected translation after 
     },
   };
   const fixtures = {
-    '@/lib/supabase': `export const supabase = {from(table) {
-      if (table !== 'walks') throw new Error('Unexpected table');
-      return {select() {return this}, eq() {return this}, maybeSingle() {return globalThis.__todayFixture.walk()}};
-    }};`,
+    '@/lib/supabase': `export const supabase = {
+      auth: {
+        getSession: async () => ({data:{session:globalThis.__todayFixture.session},error:null}),
+        onAuthStateChange: () => ({data:{subscription:{unsubscribe(){}}}}),
+      },
+      from(table) {
+        if (table !== 'walks') throw new Error('Unexpected table');
+        return {select() {return this}, eq() {return this}, abortSignal() {return this}, maybeSingle() {return globalThis.__todayFixture.walk()}};
+      }
+    };`,
     '@/lib/i18n': `export const useLanguage = () => ({language: globalThis.__todayFixture.language(), t: text => text});`,
     '@/lib/bibleEngine': `export const fetchVerses = (...args) => globalThis.__todayFixture.verses(...args);
       export const fetchChapter = (...args) => globalThis.__todayFixture.verses(...args);`,
@@ -75,6 +86,7 @@ test('Today settles Scripture errors and renders the selected translation after 
         setup(builder) {
           builder.onResolve({ filter: /^@\// }, ({ path }) => Object.hasOwn(fixtures, path)
             ? { path, namespace: 'today-fixture' } : undefined);
+          builder.onResolve({ filter: /^\.\/supabase$/ }, () => ({path:'@/lib/supabase',namespace:'today-fixture'}));
           builder.onLoad({ filter: /.*/, namespace: 'today-fixture' }, ({ path }) => ({ contents: fixtures[path] }));
         },
       }],
@@ -84,14 +96,14 @@ test('Today settles Scripture errors and renders the selected translation after 
     const { Today, act, createElement, createRoot } = await import(pathToFileURL(bundle).href);
     const container = dom.window.document.getElementById('root');
     const root = createRoot(container);
-    const show = () => root.render(createElement(Today, { profile: null }));
+    const show = () => root.render(createElement(Today, { profile }));
     try {
       await act(async () => { show(); });
       assert.match(container.textContent, /Scripture is unavailable right now/);
       assert.doesNotMatch(container.textContent, /Loading Scripture/);
       assert.equal(requests.length, 0);
 
-      walkRequest = Promise.resolve({ data: { id: 'fixture-walk', passage_reference: 'John 1:5–7', estimated_minutes: 5 } });
+      walkRequest = Promise.resolve({ data: { id: 'fixture-walk', user_id:profile.id, walk_date:walkDate, status:'pending', passage_reference: 'John 1:5–7', estimated_minutes: 5 } });
       let finishEnglish;
       const englishRequest = new Promise(resolve => { finishEnglish = resolve; });
       scripture = () => englishRequest;

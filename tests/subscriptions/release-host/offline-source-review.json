@@ -9,6 +9,11 @@
       "candidateSha256": "eeab8b4956b4299a2d5d0a55bf7deb69e9864f25ae1e21018ae757d5eef139e2",
       "retainedReferences": {}
     },
+    "src/hooks/useAiConsentGate.tsx": {
+      "baseSha256": "f1cac2940efafdf3f68d5f45365f737f2e9cd752e904624d1a22ae9621c7e69e",
+      "candidateSha256": "ac34160dd36d9b0c419ac2ddb4cfcb8c1b06291a6f3a3ab891897372ab29853e",
+      "retainedReferences": {}
+    },
     "src/lib/customerAppleSubscriptions.ts": {
       "baseSha256": "dfceb03a1077fbc79cdcad73803df245575d578a19c9bcb6e1ebe0d63c618a9e",
       "candidateSha256": "cbf166e65daa93f82d90313d6dd38e840c540e992b84d76318900a34c54e2898",
@@ -66,14 +71,39 @@
       "candidateSha256": "c2c5e08e2b861d9e9fcff33402dc2010de1cbde09effc834055284c28138b8b4",
       "retainedReferences": {}
     },
+    "src/lib/reflectionEngine.ts": {
+      "baseSha256": "6b0fe0793ba630fa27b7be654ab3a054339fd8d1d36788b584d9514a9f04998f",
+      "candidateSha256": "a0f8817ec42e5c58d3600f55f8a5c466807793ba38ead19e1b5544e640c74710",
+      "retainedReferences": {}
+    },
     "src/lib/sameLogin.ts": {
       "baseSha256": null,
       "candidateSha256": "9c4ac016b22276770745816b8d38efcf22930c3dbaab9875c3661008eaf70c4f",
       "retainedReferences": {}
     },
+    "src/lib/todayCopy.ts": {
+      "baseSha256": "fa512f900977f55120a8ed9d605759b91201cd5a7812e606b6d7e2d852b12a3e",
+      "candidateSha256": "959c6696db3a00e2a6b48a0fe3ccae0cf04fa5369c9ed8452eeeab7d62470b94",
+      "retainedReferences": {}
+    },
+    "src/lib/todayOwnership.ts": {
+      "baseSha256": null,
+      "candidateSha256": "eed7929ed028d7c93daeb37dd9481b31ec99e52783ab51609dc300d37b53f09b",
+      "retainedReferences": {}
+    },
+    "src/lib/todayStorage.ts": {
+      "baseSha256": null,
+      "candidateSha256": "13097287a136e02b842306157a30386689219ac1f27f9872bc9ab0b32fa5ebb6",
+      "retainedReferences": {}
+    },
+    "src/lib/types.ts": {
+      "baseSha256": "a031d625f3873c83f8f70974714c63c394a2437cd0d022a95ab7ec5fa802f4e7",
+      "candidateSha256": "297c508c302f43354c12b7cb3bc56983d62082c5c51a54e72ab8f6f7c7ba49cd",
+      "retainedReferences": {}
+    },
     "src/screens/AskScreen.tsx": {
       "baseSha256": "5c693ddb65c58bfddca4308efeb97c49638b2e1053fc634f5014b64bd8eb79d1",
-      "candidateSha256": "89652bf1cf0db10ef149419521696e5049276553f92e216454302d0632cb4683",
+      "candidateSha256": "cd9a144737bb52e9238453e463bb0c68df4f438a34fb674567eb806b2af761ed",
       "retainedReferences": {}
     },
     "src/screens/MembershipScreen.tsx": {
@@ -89,6 +119,11 @@
         "v5": "alreadyDifferent",
         "deviceStoreReview": "alreadyDifferent"
       }
+    },
+    "src/screens/TodayScreen.tsx": {
+      "baseSha256": "ffd471ded0f7b4159e6a2bac929c17130fe901d162cf2ac2c8588581eb59bee8",
+      "candidateSha256": "e909929301f9c1c6eb6b0a4b6edb4441586c92089aa038fd7d5130a985a43401",
+      "retainedReferences": {}
     }
   }
 }

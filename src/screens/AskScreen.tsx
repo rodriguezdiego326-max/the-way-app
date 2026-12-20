@@ -547,7 +547,11 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
     let stage: 'question' | 'generation' | 'answer' = 'question';
     try {
       const turnLogin = await confirmAskLogin(owner);
-      if (!current() || !(await ensureAiConsent()) || !current()) return;
+      if (!current() || !(await ensureAiConsent(async () => {
+        if (!current()) return false;
+        await confirmAskLogin(owner, turnLogin);
+        return current();
+      })) || !current()) return;
       await confirmAskLogin(owner, turnLogin);
       if (!current()) return;
       vibrate(10);

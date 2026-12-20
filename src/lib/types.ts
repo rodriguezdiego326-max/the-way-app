@@ -143,6 +143,7 @@ export interface WalkReflectionAIResponse {
 
 export interface WalkReflection {
   id: string;
+  user_id?: string;
   walk_id: string;
   body: string;
   input_mode: 'text' | 'voice';

@@ -27,6 +27,14 @@ jobs:
       - run: node scripts/test-language-contract.mjs
       - run: node scripts/verify-scripture-assets.mjs
       - run: node scripts/test-release-closure-offline.mjs
+      - name: Prepare pinned synthetic review image dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/solapath-review"
+          "$RUNNER_TEMP/solapath-review/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: --no-deps -r tests/subscriptions/release-host/review-requirements.txt
+          "$RUNNER_TEMP/solapath-review/bin/python" -c 'import PIL; assert PIL.__version__ == "13.0.0"'
+      - name: Check synthetic review image privacy and catalog mapping
+        working-directory: tests/subscriptions/release-host
+        run: '"$RUNNER_TEMP/solapath-review/bin/python" -B -m unittest test_review_screens test_review_metadata test_review_public_metadata'
       - run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/sermon-screen-device/rehearsal.test.mjs
       - name: Ensure offline generated-audio fixture tools
         run: |

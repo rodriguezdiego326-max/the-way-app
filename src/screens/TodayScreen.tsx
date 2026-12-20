@@ -1,10 +1,14 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Sparkles, BookOpen, Clock, ChevronRight, Info, Lock, Loader2, ArrowRight, RotateCw, Pencil, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { recommendWalk, walkToInsert } from '@/lib/walkEngine';
-import { isMemoryEnabled } from '@/lib/intelligenceService';
+import { recommendWalk } from '@/lib/walkEngine';
+import { todayOwnership, type TodayOwnership, type TodayRequest } from '@/lib/todayOwnership';
+import { readTodayWalk, createTodayWalk, readTodayMemoryPreference, readRecentTodayWalks,
+  storeTodayCheckin, storeTodayMemory, updateTodayWalk } from '@/lib/todayStorage';
+import { confirmAskLogin } from '@/lib/ownedAskHistory';
+import type { trackLogin } from '@/lib/sameLogin';
 import { fetchVerses, fetchChapter } from '@/lib/bibleEngine';
-import type { Walk, Profile, DailyCheckin, WalkReflection } from '@/lib/types';
+import type { Walk, Profile, WalkReflection } from '@/lib/types';
 import { vibrate } from '@/lib/utils';
 import { useAiConsentGate } from '@/hooks/useAiConsentGate';
 import FeelingChip from '@/components/FeelingChip';
@@ -70,6 +74,7 @@ export default function TodayScreen({ profile, onStartWalk, onReadInApp, onConti
   const [contextText, setContextText] = useState('');
   const [rememberContext, setRememberContext] = useState(false);
   const [contextSaved, setContextSaved] = useState(false);
+  const [checkinError, setCheckinError] = useState<string | null>(null);
   const [regenerating, setRegenerating] = useState(false);
   const [walkError, setWalkError] = useState<string | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -88,11 +93,100 @@ export default function TodayScreen({ profile, onStartWalk, onReadInApp, onConti
   const contextInteractionRef = useRef<HTMLDivElement>(null);
   const contextFocusedRef = useRef(false);
   const reflectionSectionRef = useRef<HTMLDivElement>(null);
-  // Stale-load guard: when an edit (or AI generation) just persisted a row,
-  // a later async loadExistingReflection for a *different* walk_id must not
-  // clobber the freshly saved savedReflection. We record the walk id of the
-  // most recent successful persistence and skip stale fetches that don't match.
-  const savedReflectionWalkIdRef = useRef<string | null>(null);
+  // A retired hydration must not clobber a newer edit or generated answer.
+  const reflectionLoadVersion = useRef(0);
+  type ReflectionRequest = { scope: object; login?: ReturnType<typeof trackLogin> };
+  const reflectionScopeRef = useRef<object | null>(null);
+  const reflectionRequestRef = useRef<ReflectionRequest | null>(null);
+  const editOriginalRef = useRef<WalkReflection | null>(null);
+  const todayScopeRef = useRef<object | null>(null);
+  const todayRequestRef = useRef<TodayRequest | null>(null);
+  // An uncertain check-in is not a failed insert. Keep its draft visible
+  // but do not re-enable the same save just because the transport timed out.
+  const checkinUnconfirmedRef = useRef(false);
+  const checkinCommittedRef = useRef(false);
+  const [checkinUnconfirmed, setCheckinUnconfirmed] = useState(false);
+
+  useLayoutEffect(() => {
+    const scope = {};
+    todayScopeRef.current = scope;
+    setRegenerating(false);
+    setContextSaved(false);
+    setSelectedMood(null);
+    setContextText('');
+    setRememberContext(false);
+    setCheckinError(null);
+    setTodayWalk(null);
+    setSavedReflection(null);
+    setReflectionResponse(null);
+    setEditingReflection(false);
+    setEditText('');
+    checkinUnconfirmedRef.current = false;
+    checkinCommittedRef.current = false;
+    setCheckinUnconfirmed(false);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      const request = todayRequestRef.current;
+      const reflectingRequest = reflectionRequestRef.current;
+      if (todayScopeRef.current !== scope) return;
+      if (event === 'SIGNED_OUT' || (event !== 'INITIAL_SESSION' && (!session || session.user.id !== profile?.id)) ||
+          (request?.scope === scope && request.login && !request.login(session)) ||
+          (reflectingRequest?.login && !reflectingRequest.login(session))) {
+        todayScopeRef.current = null;
+        todayRequestRef.current = null;
+        reflectionScopeRef.current = null;
+        reflectionRequestRef.current = null;
+        reflectionLoadVersion.current++;
+        editOriginalRef.current = null;
+        setLoading(false);
+        setRegenerating(false);
+        setSavingEdit(false);
+        setReflecting(false);
+        setTodayWalk(null);
+        setSavedReflection(null);
+        setReflectionResponse(null);
+        setEditingReflection(false);
+        setEditText('');
+        setContextText('');
+        setSelectedMood(null);
+        setRememberContext(false);
+        setContextSaved(false);
+        setCheckinError(null);
+      }
+    });
+    return () => {
+      listener.subscription.unsubscribe();
+      todayScopeRef.current = null;
+      todayRequestRef.current = null;
+      editOriginalRef.current = null;
+    };
+  }, [profile?.id]);
+
+
+  // Retire requests on navigation, a different reflection, or a replaced login.
+  // The layout effect runs before the newly committed screen is interactive.
+  useLayoutEffect(() => {
+    const scope = {};
+    reflectionScopeRef.current = todayScopeRef.current ? scope : null;
+    setReflecting(false);
+    setSavingEdit(false);
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      const request = reflectionRequestRef.current;
+      if (request?.scope !== scope) return;
+      if (event === 'SIGNED_OUT' || !session || session.user.id !== profile?.id ||
+          (request.login && !request.login(session))) {
+        reflectionRequestRef.current = null;
+        reflectionLoadVersion.current++;
+        setReflecting(false);
+        setSavingEdit(false);
+      }
+    });
+    return () => {
+      subscription.subscription.unsubscribe();
+      reflectionScopeRef.current = null;
+      reflectionRequestRef.current = null;
+    };
+  }, [profile?.id, todayWalk?.id, todayWalk?.passage_reference,
+      savedReflection?.id, savedReflection?.body, language]);
 
   const activeTranslation: BibleTranslation = typeof localStorage !== 'undefined' && localStorage.getItem('solapath_translation') === 'RV1909' ? 'RV1909' : 'WEB';
   const passageReference = todayWalk?.passage_reference;
@@ -135,65 +229,42 @@ function localizeReference(ref: string, translation: string): string {
     loadOrCreateTodayWalkRef.current();
   }, [profile?.id]);
 
-  const loadExistingReflection = useCallback(async (walkId: string, walkPassage: string, expectedLanguage: 'en' | 'es') => {
-    // Skip stale fetches that would overwrite a row we just persisted for a
-    // different (e.g. duplicate same-day) walk. The guard is cleared once the
-    // fetch matches the most recent persisted walk id.
-    if (savedReflectionWalkIdRef.current && savedReflectionWalkIdRef.current !== walkId) {
+  useLayoutEffect(() => {
+    const owner = profile?.id;
+    const walkId = todayWalk?.id;
+    const walkPassage = todayWalk?.passage_reference;
+    const version = ++reflectionLoadVersion.current;
+    let active = true;
+    const current = () => active && reflectionLoadVersion.current === version;
+    setReflectionResponse(null);
+    if (!owner || !walkId || !walkPassage ||
+        savedReflection?.walk_id !== walkId || savedReflection?.user_id !== owner) {
+      setSavedReflection(null);
+    }
+    if (!owner || !walkId || !walkPassage) {
+      setReflectionError(null);
       return;
     }
-    try {
-      const existing = await loadWalkReflection(walkId);
-      // A same-load concurrent fetch may still have started before the guard
-      // was set; re-check after the await to avoid clobbering a fresh save.
-      if (savedReflectionWalkIdRef.current && savedReflectionWalkIdRef.current !== walkId) {
-        return;
-      }
-      // Consistency check: if the persisted AI response was generated for a
-      // different passage than the walk's current passage, it is stale.
-      // Clear it from the database and don't render it.
-      if (existing?.ai_response) {
-        const storedPassage = existing.ai_response.passage_reference;
-        const storedLanguage = existing.ai_response.response_language;
-        const wrongPassage = Boolean(storedPassage && storedPassage !== walkPassage);
-        const wrongLanguage = Boolean(storedLanguage && storedLanguage !== expectedLanguage);
-        if (wrongPassage || wrongLanguage) {
-          try {
-            await supabase
-              .from('walk_reflections')
-              .update({ ai_response: null })
-              .eq('id', existing.id);
-          } catch { /* non-critical */ }
-          setSavedReflection({ ...existing, ai_response: null });
-          setReflectionResponse(null);
-          return;
-        }
-      }
-      setSavedReflection(existing);
-      if (existing?.ai_response) {
-        const structured = existing.ai_response.structured as StructuredTheologicalResponse | null;
-        if (structured) {
-          setReflectionResponse(structured);
-        }
-      }
-    } catch { /* non-critical */ }
-  }, []);
-
-  useEffect(() => {
-    if (todayWalk?.passage_reference) {
-      // Reset the stale-load guard when we switch to a walk that isn't the one
-      // we just persisted, so normal hydration is allowed again.
-      if (savedReflectionWalkIdRef.current && savedReflectionWalkIdRef.current !== todayWalk.id) {
-        savedReflectionWalkIdRef.current = null;
-      }
-      loadExistingReflection(todayWalk.id, todayWalk.passage_reference, language);
-    } else {
-      savedReflectionWalkIdRef.current = null;
-      setSavedReflection(null);
-      setReflectionResponse(null);
-      setReflectionError(null);
+    async function hydrate() {
+      try {
+        const login = await confirmAskLogin(owner!);
+        if (!current()) return;
+        const existing = await loadWalkReflection(walkId!, owner!);
+        await confirmAskLogin(owner!, login);
+        if (!current()) return;
+        const ai = existing?.ai_response;
+        const matches = ai?.passage_reference === walkPassage &&
+          ai?.response_language === language;
+        // Ignore stale passage/language responses locally. Merely opening
+        // Today must never erase another device's saved answer.
+        setSavedReflection(existing);
+        setReflectionResponse(matches && ai?.structured
+          ? ai.structured as StructuredTheologicalResponse : null);
+      } catch { /* Never turn an unavailable read into a database write. */ }
     }
-  }, [todayWalk?.id, todayWalk?.passage_reference, activeTranslation, language, loadExistingReflection]);
+    void hydrate();
+    return () => { active = false; };
+  }, [profile?.id, todayWalk?.id, todayWalk?.passage_reference, activeTranslation, language]);
 
   useLayoutEffect(() => {
     const el = heroScriptureRef.current;
@@ -243,184 +314,146 @@ function localizeReference(ref: string, translation: string): string {
     return `${y}-${m}-${day}`;
   }
 
-  async function recommendTodayWalk(mood: string | null, context: string | null) {
-    const memoryOn = profile ? await isMemoryEnabled(profile.id) : false;
-    let recentWalks: Walk[] = [];
-    if (memoryOn) {
-      const { data } = await supabase
-        .from('walks')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(10);
-      recentWalks = (data as Walk[]) || [];
-    }
-    return recommendWalk(profile, recentWalks, new Date(), context, mood, memoryOn);
+  async function recommendTodayWalk(guard: TodayOwnership, mood: string | null, context: string | null) {
+    const memoryOn = await readTodayMemoryPreference(guard);
+    const recentWalks = memoryOn ? await readRecentTodayWalks(guard) : [];
+    const rec = await recommendWalk(profile, recentWalks, new Date(), context, mood, memoryOn);
+    await guard.confirm();
+    return rec;
   }
 
+  // Pull-to-refresh and opening Today share the same single-flight guard.
   async function fetchTodayWalk() {
-    const walkDate = localDateKey(new Date());
-
-    // Query by canonical walk_date — not created_at DESC.
-    const { data: existing, error: existingErr } = await supabase
-      .from('walks')
-      .select('*')
-      .eq('walk_date', walkDate)
-      .maybeSingle();
-
-    if (existingErr) {
-      throw new Error('Something went wrong loading your walk. Please try again.');
-    }
-
-    if (existing) {
-      setTodayWalk(existing as Walk);
+    const owner = profile?.id;
+    const scope = todayScopeRef.current;
+    if (!owner || !scope || todayRequestRef.current || reflectionRequestRef.current || editOriginalRef.current) {
+      if (!owner) setLoading(false);
       return;
     }
-
-    const rec = await recommendTodayWalk(selectedMood, contextText || null);
-    setWalkReason(rec.reason);
-
-    // Atomic insert: if a concurrent call already inserted for this day,
-    // the unique constraint fires and we re-read the canonical row.
-    const { data: created, error: createErr } = await supabase
-      .from('walks')
-      .insert(walkToInsert(rec, walkDate))
-      .select('*')
-      .maybeSingle();
-
-    if (createErr) {
- // Unique violation — a concurrent call won the race. Re-read.
-      if (createErr.code === '23505') {
- const { data: retry, error: retryErr } = await supabase
-   .from('walks')
-   .select('*')
-   .eq('walk_date', walkDate)
-   .maybeSingle();
- if (retryErr || !retry) {
-   throw new Error('Something went wrong loading your walk. Please try again.');
- }
- setTodayWalk(retry as Walk);
- return;
+    const request: TodayRequest = { scope };
+    todayRequestRef.current = request;
+    const current = () => todayScopeRef.current === scope && todayRequestRef.current === request;
+    const guard = todayOwnership(owner, request, current);
+    setLoading(true);
+    setWalkError(null);
+    try {
+      const date = localDateKey(new Date());
+      let walk = await readTodayWalk(date, guard);
+      if (!walk) {
+        const rec = await recommendTodayWalk(guard, selectedMood, contextText || null);
+        walk = await createTodayWalk(date, rec, guard);
+        if (current()) setWalkReason(rec.reason);
       }
-      throw new Error('We couldn\'t create your walk for today. Please try again.');
-    }
-
-    if (created) {
-      setTodayWalk(created as Walk);
+      if (current()) {
+        setTodayWalk(walk);
+      }
+    } catch {
+      if (current()) setWalkError(language === 'es'
+        ? 'No se pudo confirmar la lectura de hoy. Recarga e inténtalo de nuevo.'
+        : 'Could not confirm today’s walk. Reload and try again.');
+    } finally {
+      if (current()) {
+        todayRequestRef.current = null;
+        setLoading(false);
+      }
     }
   }
 
   async function loadOrCreateTodayWalk() {
-    setLoading(true);
-    setWalkError(null);
-    try {
-      await fetchTodayWalk();
-    } catch (e) {
-      setWalkError(e instanceof Error ? e.message : 'Something went wrong loading your walk. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    await fetchTodayWalk();
   }
 
-  async function updateWalkRecommendation(mood: string, context: string) {
-    setRegenerating(true);
-
-    // Passage lock: once the user has a substantive reflection or AI response
-    // on this walk, the passage is immutable. Mood/check-in/translation changes
-    // must NOT replace the passage beneath existing user content.
-    if (todayWalk) {
-      const locked = await isWalkPassageLocked(todayWalk.id);
-      if (locked) {
-        // Still update the recommendation reason for UI feedback, but do NOT
-        // overwrite passage_reference, reading_objective, observation_prompt,
-        // or estimated_minutes on the locked walk.
-        const rec = await recommendTodayWalk(mood, context || null);
-        setWalkReason(rec.reason);
-        setRegenerating(false);
-        return;
-      }
-    }
-
-    const rec = await recommendTodayWalk(mood, context || null);
+  async function updateWalkRecommendation(guard: TodayOwnership, mood: string, context: string,
+    walk: Walk | null, current: () => boolean) {
+    const rec = await recommendTodayWalk(guard, mood, context || null);
+    if (!current()) return;
     setWalkReason(rec.reason);
-
-    if (todayWalk) {
-      const { data: updated, error: updateErr } = await supabase
-        .from('walks')
-        .update({
-          passage_reference: rec.passage_reference,
-          reading_objective: rec.reading_objective,
-          observation_prompt: rec.observation_prompt,
-          estimated_minutes: rec.estimated_minutes,
-        })
-        .eq('id', todayWalk.id)
-        .select('*')
-        .single();
-
-      if (updateErr) {
-        setWalkError('We couldn\'t update your walk. Please try again.');
-        setRegenerating(false);
-        return;
-      }
-
-      if (updated) {
-        setTodayWalk(updated as Walk);
-      }
+    if (walk) {
+      if (walk.user_id !== guard.owner) throw new Error('today_unconfirmed');
+      // A reflection on any row protects the passage. Failed read must not
+      // unlock it; started/completed walks are never rewritten here.
+      if (walk.status !== 'pending' || await isWalkPassageLocked(walk.id, guard)) return;
+      const updated = await updateTodayWalk(walk, rec, guard);
+      if (current()) setTodayWalk(updated);
     } else {
-      const walkDate = localDateKey(new Date());
-      const { data: existing } = await supabase
-        .from('walks')
-        .select('*')
-        .eq('walk_date', walkDate)
-        .maybeSingle();
-      if (existing) {
-        setTodayWalk(existing as Walk);
-      } else {
-        const { data: created } = await supabase
-          .from('walks')
-          .insert(walkToInsert(rec, walkDate))
-          .select('*')
-          .maybeSingle();
-        if (created) setTodayWalk(created as Walk);
-      }
+      const date = localDateKey(new Date());
+      const existing = await readTodayWalk(date, guard);
+      const created = existing ?? await createTodayWalk(date, rec, guard);
+      if (current()) setTodayWalk(created);
     }
-    setRegenerating(false);
   }
 
   async function saveCheckin() {
-    if (!selectedMood) return;
+    const owner = profile?.id;
+    const scope = todayScopeRef.current;
+    if (!selectedMood || !owner || !scope || todayRequestRef.current ||
+        reflectionRequestRef.current || editingReflection || checkinUnconfirmedRef.current || checkinCommittedRef.current) return;
+    const walk = todayWalk;
+    if (walk && walk.user_id !== owner) return;
+    const request: TodayRequest = { scope };
+    todayRequestRef.current = request;
+    const current = () => todayScopeRef.current === scope && todayRequestRef.current === request;
+    const guard = todayOwnership(owner, request, current);
+    const body = contextText.trim();
+    let primaryAttempted = false;
+    let primarySaved = false;
+    let optionalIncomplete = false;
     vibrate(10);
+    setRegenerating(true);
+    setCheckinError(null);
+    try {
+      // Consent to remember is evaluated freshly, not from a profile prop.
+      const shouldRemember = Boolean(rememberContext && body && await readTodayMemoryPreference(guard));
+      if (rememberContext && body && !shouldRemember) optionalIncomplete = true;
+      await guard.confirm();
+      primaryAttempted = true;
+      await storeTodayCheckin({
+        mood: selectedMood,
+        context_text: body || null,
+        remember_context: shouldRemember,
+      }, guard);
+      primarySaved = true;
+      if (!current()) return;
+      checkinCommittedRef.current = true;
+      setContextSaved(true);
 
-    const checkin: Omit<DailyCheckin, 'id' | 'created_at'> = {
-      mood: selectedMood,
-      context_text: contextText.trim() || null,
-      remember_context: rememberContext,
-    };
-
-    await supabase.from('daily_checkins').insert(checkin);
-
-    if (rememberContext && contextText.trim() && profile?.memory_enabled) {
-      await supabase.from('memories').insert({
-        category: 'life',
-        content: contextText.trim(),
-        source: 'checkin',
-        active: true,
-        user_confirmed: true,
-        sensitivity: 'medium',
-      });
+      // Optional saves must not cause the primary check-in to be submitted again.
+      if (shouldRemember && !(await storeTodayMemory(body, guard))) optionalIncomplete = true;
+      if (walk && isSubstantiveReflection(body)) {
+        const saved = await saveUserReflection(walk.id, body, guard);
+        if (current() && saved) {
+          reflectionLoadVersion.current++;
+          setSavedReflection(saved);
+          setReflectionResponse(null);
+        }
+      }
+      await updateWalkRecommendation(guard, selectedMood, body, walk, current);
+      if (current() && optionalIncomplete) setCheckinError(language === 'es'
+        ? 'Registro guardado. No se confirmó que se recordara el contexto.'
+        : 'Check-in saved. Remembering this context was not confirmed.');
+    } catch {
+      if (!current()) return;
+      if (primarySaved) {
+        setCheckinError(language === 'es'
+          ? 'Registro guardado. No se confirmó el resto de los cambios. No vuelvas a enviar el registro.'
+          : 'Check-in saved. Remaining changes could not be confirmed. Do not submit the check-in again.');
+      } else if (primaryAttempted) {
+        checkinUnconfirmedRef.current = true;
+        setCheckinUnconfirmed(true);
+        setCheckinError(language === 'es'
+          ? 'No se confirmó el registro. Puede haberse guardado. No lo envíes de nuevo solo para comprobarlo.'
+          : 'Check-in not confirmed. It may have been saved. Do not submit it again just to check.');
+      } else {
+        setCheckinError(language === 'es'
+          ? 'No se envió el registro. Comprueba tu sesión antes de intentarlo de nuevo.'
+          : 'Check-in was not sent. Check your session before trying again.');
+      }
+    } finally {
+      if (current()) {
+        todayRequestRef.current = null;
+        setRegenerating(false);
+      }
     }
-
-    // Persist the user's reflection separately on walk_reflections (no AI response yet).
-    if (todayWalk && isSubstantiveReflection(contextText)) {
-      try {
-        const saved = await saveUserReflection(todayWalk.id, contextText.trim());
-        if (saved) setSavedReflection(saved);
-      } catch { /* non-critical — reflection still saved in daily_checkins */ }
-    }
-
-    setContextSaved(true);
-    setTimeout(() => setContextSaved(false), 1500);
-
-    await updateWalkRecommendation(selectedMood, contextText.trim());
   }
 
   // ============================================================
@@ -428,82 +461,77 @@ function localizeReference(ref: string, translation: string): string {
   // AI is the servant. Scripture is the authority.
   // ============================================================
   async function handleReflectWithSolapath() {
-    if (!todayWalk || !hasSavedReflection) return;
-    if (!(await ensureAiConsent())) return;
-    vibrate(12);
-    setReflecting(true);
-    setReflectionError(null);
-    setReflectionResponse(null);
-
-    // Pre-generation consistency check: verify the saved reflection belongs
-    // to THIS walk and that any persisted AI response matches the current
-    // passage. If the AI response was generated for a different passage
-    // (e.g. due to a prior passage mutation), invalidate it.
-    if (savedReflection?.walk_id && savedReflection.walk_id !== todayWalk.id) {
-      setReflectionError(
-        reflLang === 'es'
-          ? 'La reflexión guardada no coincide con el walk de hoy. Recarga e inténtalo de nuevo.'
-          : 'The saved reflection does not match today\'s walk. Please reload and try again.',
-      );
-      setReflecting(false);
+    const owner = profile?.id;
+    const saved = savedReflection;
+    const scope = reflectionScopeRef.current;
+    if (!todayWalk || !hasSavedReflection || !saved || !owner || !scope || !todayScopeRef.current ||
+        reflectionRequestRef.current || todayRequestRef.current || editingReflection || savingEdit) return;
+    if (saved.walk_id !== todayWalk.id || saved.user_id !== owner) {
+      setReflectionError(reflLang === 'es'
+        ? 'La reflexión guardada no coincide con el walk de hoy. Recarga e inténtalo de nuevo.'
+        : 'The saved reflection does not match today’s walk. Please reload and try again.');
       return;
     }
-
-    if (savedReflection?.ai_response) {
-      const storedPassage = savedReflection.ai_response.passage_reference;
-      if (storedPassage && storedPassage !== todayWalk.passage_reference) {
-        // Stale AI response from a different passage — clear it.
-        try {
-          await supabase
-            .from('walk_reflections')
-            .update({ ai_response: null })
-            .eq('id', savedReflection.id);
-        } catch { /* non-critical — we just won't use the stale response */ }
-        setSavedReflection({ ...savedReflection, ai_response: null });
-        setReflectionResponse(null);
-      }
-    }
-
-    const ctx: ReflectionContext = {
-      passageReference: todayWalk.passage_reference,
-      passageText: scriptureText,
-      readingObjective: localizeReadingObjective(todayWalk.reading_objective ?? '', reflLang),
-      observationPrompt: localizeObservationPrompt(todayWalk.observation_prompt, reflLang),
-      reflectionQuestion: null,
+    const request: ReflectionRequest = { scope };
+    reflectionRequestRef.current = request;
+    reflectionLoadVersion.current++;
+    const current = () => reflectionRequestRef.current === request && reflectionScopeRef.current === scope;
+    const confirm = async () => {
+      if (!current()) return false;
+      request.login = await confirmAskLogin(owner, request.login);
+      return current();
     };
-
     try {
+      // Lock before consent, not after it. Pin the same login across both requests.
+      if (!(await confirm()) || !(await ensureAiConsent(confirm)) || !(await confirm())) return;
+      const turnLogin = request.login!;
+      vibrate(12);
+      setReflecting(true);
+      setReflectionError(null);
+      setReflectionResponse(null);
+      const ctx: ReflectionContext = {
+        passageReference: todayWalk.passage_reference,
+        passageText: scriptureText,
+        readingObjective: localizeReadingObjective(todayWalk.reading_objective ?? '', reflLang),
+        observationPrompt: localizeObservationPrompt(todayWalk.observation_prompt, reflLang),
+        reflectionQuestion: null,
+      };
       const result = await generateReflectionResponse({
-        reflection: savedReflectionBody,
+        reflection: saved.body,
         context: ctx,
         profile,
         theologicalDepth: profile?.theological_depth || 'simple',
         responseLanguage: language,
+        turnLogin,
+        stillCurrent: current,
       });
-
-      const persisted = await saveReflectionAndResponse(
-        todayWalk.id,
-        savedReflectionBody,
-        result,
-        ctx,
-        language,
-      );
-
+      if (!current()) return;
+      const persisted = await saveReflectionAndResponse(saved, owner, result, ctx, language, turnLogin, current);
+      if (!current()) return;
+      reflectionLoadVersion.current++;
+      setSavedReflection(persisted);
       setReflectionResponse(result.response);
-      if (persisted) {
-        savedReflectionWalkIdRef.current = persisted.walk_id;
-        setSavedReflection(persisted);
-      }
-
-      // Scroll the response into view after render
       requestAnimationFrame(() => {
-        reflectionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (reflectionScopeRef.current === scope) {
+          reflectionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       });
     } catch (err) {
-      // User's saved reflection must remain safe — never erased on failure.
-      setReflectionError(err instanceof Error ? err.message : 'Could not generate a reflection. Please try again.');
+      if (current()) {
+        // A sent request may count even if its answer cannot be attached.
+        const changed = err instanceof Error && err.message === 'account_changed';
+        setReflectionError(changed
+          ? (reflLang === 'es' ? 'La sesión cambió. Revisa Membresía antes de volver a intentarlo.'
+            : 'Your session changed. Check Membership before trying again.')
+          : err instanceof Error ? err.message : (reflLang === 'es'
+            ? 'No se pudo confirmar la reflexión. Revisa Membresía antes de volver a intentarlo.'
+            : 'Could not confirm the reflection. Check Membership before trying again.'));
+      }
     } finally {
-      setReflecting(false);
+      if (current()) {
+        reflectionRequestRef.current = null;
+        setReflecting(false);
+      }
     }
   }
 
@@ -513,7 +541,7 @@ function localizeReference(ref: string, translation: string): string {
   }
 
   function handleContinueInAsk() {
-    if (!todayWalk || !reflectionResponse || !onContinueInAsk) return;
+    if (!todayWalk || !reflectionResponse || !onContinueInAsk || !todayScopeRef.current || savedReflection?.user_id !== profile?.id || savedReflection?.walk_id !== todayWalk.id) return;
     vibrate(10);
     const handoff: AskHandoffContext = {
       passageReference: todayWalk.passage_reference,
@@ -525,56 +553,71 @@ function localizeReference(ref: string, translation: string): string {
   }
 
   function handleStartEditReflection() {
-    if (!hasSavedReflection) return;
+    if (!hasSavedReflection || !savedReflection || !todayWalk || !todayScopeRef.current ||
+        savedReflection.user_id !== profile?.id || savedReflection.walk_id !== todayWalk.id ||
+        reflectionRequestRef.current || todayRequestRef.current) return;
+    reflectionLoadVersion.current++;
+    editOriginalRef.current = savedReflection;
     vibrate(8);
     setEditText(savedReflectionBody);
     setEditingReflection(true);
   }
 
   function handleCancelEdit() {
+    if (reflectionRequestRef.current) return;
+    editOriginalRef.current = null;
     vibrate(6);
     setEditingReflection(false);
     setEditText('');
   }
 
   async function handleSaveEditedReflection() {
-    if (!todayWalk || !isSubstantiveReflection(editText)) return;
-    const reflectionId = savedReflection?.id;
-    if (!reflectionId) {
-      setReflectionError(
-        reflLang === 'es'
-          ? 'No se encontró la reflexión guardada. Recarga e inténtalo de nuevo.'
-          : 'Could not find the saved reflection. Please reload and try again.',
-      );
+    const owner = profile?.id;
+    const original = editOriginalRef.current;
+    const scope = reflectionScopeRef.current;
+    if (!owner || !scope || !todayScopeRef.current || !todayWalk || !isSubstantiveReflection(editText) ||
+        reflectionRequestRef.current || todayRequestRef.current) return;
+    if (!original || original.user_id !== owner || original.walk_id !== todayWalk.id ||
+        savedReflection?.id !== original.id || savedReflection.body !== original.body) {
+      setReflectionError(reflLang === 'es'
+        ? 'La reflexión cambió. Copia tu borrador y recarga antes de editar.'
+        : 'The saved reflection changed. Copy your draft and reload before editing.');
       return;
     }
+    const request: ReflectionRequest = { scope };
+    reflectionRequestRef.current = request;
+    reflectionLoadVersion.current++;
+    const current = () => reflectionScopeRef.current === scope && reflectionRequestRef.current === request;
+    const guard = todayOwnership(owner, request, current);
     vibrate(10);
     setSavingEdit(true);
     setReflectionError(null);
     try {
-      const verified = await updateUserReflectionById(reflectionId, editText);
-      // Only update UI state after read-back verification succeeds.
-      savedReflectionWalkIdRef.current = verified.walk_id;
+      const verified = await updateUserReflectionById(original, editText, guard);
+      if (!current()) return;
+      reflectionLoadVersion.current++;
+      editOriginalRef.current = null;
       setSavedReflection(verified);
-      if (!verified.ai_response) {
-        setReflectionResponse(null);
-      }
+      // Never reuse the previous answer after changing the authored body,
+      // or display a response for another passage or language.
+      const ai = verified.ai_response;
+      setReflectionResponse(verified.body === original.body &&
+        ai?.passage_reference === todayWalk.passage_reference && ai.response_language === language
+        && ai.structured ? ai.structured as StructuredTheologicalResponse : null);
       setEditingReflection(false);
       setEditText('');
       requestAnimationFrame(() => {
-        reflectionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (reflectionScopeRef.current === scope) reflectionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
-    } catch (err) {
-      // Fail-closed: keep edit mode open, preserve editText and old AI state.
-      setReflectionError(
-        err instanceof Error
-          ? err.message
-          : (reflLang === 'es'
-              ? 'No se pudo guardar la reflexión. Inténtalo de nuevo.'
-              : 'Could not save the reflection. Please try again.'),
-      );
+    } catch {
+      if (current()) setReflectionError(reflLang === 'es'
+        ? 'No se confirmó la edición. Copia tu borrador y recarga antes de intentarlo de nuevo.'
+        : 'The edit was not confirmed. Copy your draft and reload before trying again.');
     } finally {
-      setSavingEdit(false);
+      if (current()) {
+        reflectionRequestRef.current = null;
+        setSavingEdit(false);
+      }
     }
   }
 
@@ -832,20 +875,22 @@ function localizeReference(ref: string, translation: string): string {
               emoji={mood.emoji}
               label={copy.moods[mood.id]}
               selected={selectedMood === mood.id}
-              onSelect={() => { setSelectedMood(mood.id); setContextText(''); setContextSaved(false); setRememberContext(false); }}
+              onSelect={() => { if (todayRequestRef.current || checkinUnconfirmedRef.current) return; checkinCommittedRef.current = false; setSelectedMood(mood.id); setContextText(''); setContextSaved(false); setCheckinError(null); setRememberContext(false); }}
             />
           ))}
         </div>
         {selectedMood && !contextSaved && (
           <div ref={contextInteractionRef} className="mt-4 animate-fade-in-up">
-            <textarea ref={contextTextareaRef} autoFocus value={contextText} onChange={(e) => setContextText(e.target.value)} onFocus={handleContextFocus} onBlur={handleContextBlur} placeholder={copy.contextPlaceholder} className="input-field min-h-[80px] resize-none text-sm" />
+            <textarea ref={contextTextareaRef} autoFocus value={contextText} disabled={regenerating} onChange={(e) => { if (!todayRequestRef.current) setContextText(e.target.value); }} onFocus={handleContextFocus} onBlur={handleContextBlur} placeholder={copy.contextPlaceholder} className="input-field min-h-[80px] resize-none text-sm" />
             <div className="flex items-center gap-3 mt-3">
-              <div className="flex items-center gap-2"><Lock size={12} className="text-ivory-600" /><button onClick={() => { vibrate(6); setRememberContext(!rememberContext); }} className={`relative w-11 h-6 rounded-full transition-all duration-300 shrink-0 ${rememberContext ? 'bg-gold-500/40' : 'bg-ink-700'}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-ivory-100 transition-all duration-300 ${rememberContext ? 'left-[22px]' : 'left-0.5'}`} /></button></div>
+              <div className="flex items-center gap-2"><Lock size={12} className="text-ivory-600" /><button disabled={regenerating || checkinUnconfirmed} onClick={() => { if (todayRequestRef.current || checkinUnconfirmedRef.current) return; vibrate(6); setRememberContext(!rememberContext); }} className={`relative w-11 h-6 rounded-full transition-all duration-300 shrink-0 ${rememberContext ? 'bg-gold-500/40' : 'bg-ink-700'}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-ivory-100 transition-all duration-300 ${rememberContext ? 'left-[22px]' : 'left-0.5'}`} /></button></div>
               <p className="text-ivory-600 text-xs">{rememberContext ? copy.rememberOn : copy.rememberOff}</p>
-              <div className="flex-1" /><button onClick={saveCheckin} disabled={regenerating} className="btn-secondary px-4 py-2.5 text-sm disabled:opacity-40">{regenerating ? <span className="flex items-center gap-2"><Loader2 size={14} className="animate-spin" />{copy.findingScriptureInline}</span> : contextSaved ? copy.saved : copy.save}</button>
+              <div className="flex-1" /><button onClick={saveCheckin} disabled={regenerating || checkinUnconfirmed} className="btn-secondary px-4 py-2.5 text-sm disabled:opacity-40">{regenerating ? <span className="flex items-center gap-2"><Loader2 size={14} className="animate-spin" />{copy.findingScriptureInline}</span> : contextSaved ? copy.saved : copy.save}</button>
             </div>
           </div>
         )}
+        {checkinError && <p role="status" className="mt-3 text-ivory-300 text-sm">{checkinError}</p>}
+        {contextSaved && !checkinError && <p role="status" className="mt-3 text-ivory-300 text-sm">{copy.saved}</p>}
       </section>
 
       {/* ============================================================ */}

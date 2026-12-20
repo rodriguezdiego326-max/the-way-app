@@ -42,6 +42,13 @@ def catalog(recorded=None):
     return {p['appleId']: p['productId'] for p in items}
 
 
+# Fixed-length chunks allowed by the project's privacy preflight. The
+# required pixel stream is handled separately. This does not inspect the
+# picture for visible personal data or establish Apple's upload eligibility.
+FIXED_CHUNKS = {b'IHDR': 13, b'sRGB': 1, b'gAMA': 4, b'cHRM': 32,
+                b'pHYs': 9, b'cICP': 4, b'tRNS': 6}
+
+
 # Local review safeguards only. Never log the embedded values or file path.
 def png_container(path):
     # Pillow accepts data beyond IEND. A review copy should contain exactly
@@ -67,10 +74,22 @@ def png_container(path):
                 return 'embedded text requires review'
             if kind == b'tIME':
                 return 'embedded timestamp requires review'
+            # A registered public chunk can still contain descriptive strings,
+            # suggested palettes, vendor data or a whole compressed ICC profile.
+            # Flag it for private manual review. Do not strip it from a capture.
+            if kind == b'iCCP':
+                return 'embedded color profile requires review'
             # PNG reserves a lowercase second letter for private chunks.
             # Do not log, interpret or strip vendor-specific payloads.
             if 97 <= kind[1] <= 122:
                 return 'private PNG metadata requires review'
+            if size > 0x7fffffff:
+                return 'unreadable PNG'
+            if kind != b'IDAT':
+                if kind not in FIXED_CHUNKS:
+                    return 'unreviewed PNG metadata requires review'
+                if size != FIXED_CHUNKS[kind]:
+                    return 'unreadable PNG'
             src.seek(size + 4, 1)
 
 

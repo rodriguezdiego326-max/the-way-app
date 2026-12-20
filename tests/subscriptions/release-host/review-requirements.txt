@@ -1,0 +1,2 @@
+# Offline synthetic image checks; no upload or Apple access.
+Pillow==13.0.0

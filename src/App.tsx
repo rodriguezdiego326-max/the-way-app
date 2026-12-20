@@ -1,4 +1,5 @@
 import { watchCustomerRecovery } from '@/lib/customerAppleSubscriptions';
+import { trackLogin } from '@/lib/sameLogin';
 import { watchAudioCleanup } from '@/lib/watchAudioCleanup';
 import { resumeDeletedSession, sweepUserDrafts } from '@/lib/productionEngine';
 import { useOnboardingReminders } from '@/hooks/useOnboardingReminders';
@@ -291,10 +292,17 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     return watchAudioCleanup(owner);
   }, [session?.user?.id]);
 
-  const { counts: activityCounts, refresh: refreshActivity } = useActivityUnread(
-    stagingRecovery ? null : session?.user?.id ?? null,
-  );
   const [authLoading, setAuthLoading] = useState(true);
+  // Bind child callbacks to the render that supplied them. Capturing the
+  // generation only when a delayed child callback finally fires would bind
+  // the old profile/notification to the new login instead.
+  const authGenerationRef = useRef(0);
+  const renderAuthGeneration = authGenerationRef.current;
+  const currentView = () => renderAuthGeneration === authGenerationRef.current;
+  const { counts: activityCounts, refresh: refreshActivity } = useActivityUnread(
+    stagingRecovery || authLoading ? null : session?.user?.id ?? null,
+    renderAuthGeneration,
+  );
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileLanguageError, setProfileLanguageError] = useState(false);
   const [profileLoadError, setProfileLoadError] = useState(false);
@@ -307,6 +315,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   const [globalTranslation, setGlobalTranslation] = useState<BibleTranslation>(getInitialTranslation);
 
   async function handleTranslationChange(tr: BibleTranslation) {
+    if (authLoading || !currentView()) return;
     // Bible translation is an in-reader preference. It must not change the
     // app UI language or remount/restart the application.
     setGlobalTranslation(tr);
@@ -319,19 +328,20 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         .from('profiles')
         .update({ preferred_translation: tr })
         .eq('id', profile.id);
+      if (!currentView()) return;
       if (error) {
         console.error('[App] preferred Bible translation sync failed', error);
       } else {
-        setProfile((current) => current ? { ...current, preferred_translation: tr } : current);
+        setProfile((current) => currentView() && current?.id === profile.id
+          ? { ...current, preferred_translation: tr } : current);
       }
     }
   }
-  const authGenerationRef = useRef(0);
 
   const loadProfile = useCallback(async () => {
-    if (profileLoading) return;
-    if (!session?.user?.id) return;
-    const gen = authGenerationRef.current;
+    if (authLoading || profileLoading) return;
+    if (renderAuthGeneration !== authGenerationRef.current || !session?.user?.id) return;
+    const gen = renderAuthGeneration;
     setProfileLoading(true);
     setProfileLoadError(false);
     const userId = session.user.id;
@@ -404,17 +414,25 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     } finally {
       if (gen === authGenerationRef.current) setProfileLoading(false);
     }
-  }, [profileLoading, session, setLanguage]);
+  }, [authLoading, profileLoading, renderAuthGeneration, session, setLanguage]);
 
   useEffect(() => {
-    if (appState !== 'app' || profile || profileLoading || profileLoadError || profileLanguageError || !session) return;
+    if (authLoading || appState !== 'app' || profile || profileLoading || profileLoadError || profileLanguageError || !session) return;
     loadProfile();
-  }, [appState, profile, profileLoading, profileLoadError, profileLanguageError, session, loadProfile]);
+  }, [authLoading, appState, profile, profileLoading, profileLoadError, profileLanguageError, session, loadProfile]);
+
+  const [onboardingSaving, setOnboardingSaving] = useState(false);
+  const [onboardingError, setOnboardingError] = useState<string | null>(null);
+  const onboardingLock = useRef(false);
 
   useEffect(() => {
     let active = true;
     let receivedEvent = false;
     let currentUserId: string | null = null;
+    // The last observed login is retained in memory only. An ordinary JWT
+    // refresh stays in the same session; a new session to the same profile
+    // must retire private UI and outstanding profile work just like a switch.
+    let currentLogin: ReturnType<typeof trackLogin> | null = null;
     let revision = 0;
     const receiveSession = (next: typeof session) => {
       const stamp = ++revision;
@@ -445,11 +463,12 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
       // A later Auth event takes precedence over a delayed startup read.
       if (!active || receivedEvent) return;
       currentUserId = s?.user.id ?? null;
+      currentLogin = s ? trackLogin(s) : null;
       receiveSession(s);
     }).catch(() => {
       // Keep the public offline reader reachable if stored-session recovery fails.
       // This does not sign out, synthesize a profile, or complete onboarding.
-      if (active) setAuthLoading(false);
+      if (active && !receivedEvent) setAuthLoading(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (!active) return;
@@ -463,9 +482,15 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         exitRef.current = null;
         setExitState('idle');
       }
-      // A direct switch also invalidates the old profile and any open confirmation.
-      if (signedOut || (currentUserId && currentUserId !== nextUserId)) {
-        setSession(null);
+      // A direct switch or a new login to the same profile invalidates the
+      // old private views and pending confirmations. Keep a same-profile
+      // recording owner intact: sending it through null would finalize an
+      // active native capture. The loading boundary hides private screens
+      // until the replacement login has passed the existing identity check.
+      const profileChanged = currentUserId !== null && currentUserId !== nextUserId;
+      const loginReplaced = !signedOut && currentLogin !== null && !currentLogin(s);
+      if (signedOut || profileChanged || loginReplaced) {
+        if (signedOut || profileChanged) setSession(null);
         if (!signedOut) setAuthLoading(true);
         if (event === 'SIGNED_OUT') clearSignInLanguage();
         setProfileLanguageError(false);
@@ -478,6 +503,8 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         setProfileLoading(false);
         setOverlay({ type: 'none' });
         setActiveTab('today');
+        onboardingLock.current = false;
+        setOnboardingSaving(false);
         setOnboardingError(null);
         setAskContext(null);
         setActiveAskConversationId(null);
@@ -488,6 +515,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         setPendingPushActivityId(null);
       }
       currentUserId = nextUserId;
+      currentLogin = !signedOut && s ? trackLogin(s) : null;
       receiveSession(signedOut ? null : s);
     });
     return () => {
@@ -540,9 +568,9 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   }, [signedInUserId]);
 
   useEffect(() => {
-    if (!pendingPushActivityId || !signedInUserId || !profile || inviteRoute) return;
+    if (authLoading || !currentView() || !pendingPushActivityId || !signedInUserId || !profile || inviteRoute) return;
     const activityId = pendingPushActivityId;
-    const generation = authGenerationRef.current;
+    const generation = renderAuthGeneration;
     setPendingPushActivityId(null);
     void (async () => {
       const item = await fetchActivityById(activityId).catch(() => null);
@@ -550,12 +578,14 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
       setOverlay({ type: 'activity' });
       if (!item) return;
       await markActivityRead([item.id]).catch(() => undefined);
+      if (generation !== authGenerationRef.current) return;
       void refreshActivityRef.current();
       await handleOpenActivity(item);
     })();
-  }, [pendingPushActivityId, signedInUserId, profile, inviteRoute]);
+  }, [pendingPushActivityId, signedInUserId, profile, inviteRoute, authLoading, renderAuthGeneration]);
 
   async function handleOpenActivity(item: ActivityItem) {
+    if (authLoading || !currentView() || !signedInUserId) return;
     const destination = resolveActivityDestination(item);
     if (!destination) return;
     if (destination.kind === 'family') {
@@ -564,13 +594,14 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     }
     try {
       const circle = await loadCircleForActivity(destination.circleId);
-      if (circle) setOverlay({ type: 'circle_home', circle });
+      if (currentView() && circle) setOverlay({ type: 'circle_home', circle });
     } catch {
       // Stay on the Activity feed if the Circle cannot be loaded.
     }
   }
 
   async function handleSignOut() {
+    if (!currentView()) return;
     const owner = exitRef.current?.owner ?? signedInUserId;
     if (!owner || exitRef.current?.busy) return;
     const exit = { owner, busy: true };
@@ -583,6 +614,9 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     // Unmount private screens and stop purchase recovery before awaiting
     // cleanup. The welcome screen requires confirmed session removal.
     authGenerationRef.current++;
+    onboardingLock.current = false;
+    setOnboardingSaving(false);
+    setOnboardingError(null);
     setSession(null);
     clearSignInLanguage();
     setProfileLanguageError(false);
@@ -620,15 +654,10 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
     }
   }
 
-  const [onboardingSaving, setOnboardingSaving] = useState(false);
-  const [onboardingError, setOnboardingError] = useState<string | null>(null);
-
-  const onboardingLock = useRef(false);
   async function handleOnboardingComplete(data: OnboardingData) {
-    if (onboardingLock.current || onboardingSaving) return;
+    if (authLoading || !currentView() || onboardingLock.current || onboardingSaving) return;
     const userId = session?.user?.id;
-    const gen = authGenerationRef.current;
-    const current = () => gen === authGenerationRef.current;
+    const current = currentView;
     const fail = () => setOnboardingError(data.app_language === 'es' ? 'No se pudo confirmar el perfil. Verifica tu conexión e inténtalo de nuevo.' : 'Could not confirm your profile. Check your connection and try again.');
     if (!userId) { fail(); return; }
     onboardingLock.current = true;
@@ -668,13 +697,17 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         else fail();
       }
     } finally {
-      onboardingLock.current = false;
-      setOnboardingSaving(false);
+      // A replacement login may already have started its own setup.
+      if (current()) {
+        onboardingLock.current = false;
+        setOnboardingSaving(false);
+      }
     }
   }
 
   async function handleGuideComplete() {
-    if (profile?.id) {
+    if (authLoading || !currentView()) return;
+    if (profile?.id && profile.id === session?.user?.id) {
       const completedAt = new Date().toISOString();
       const { data: updated, error } = await supabase
         .from('profiles')
@@ -682,13 +715,17 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
         .eq('id', profile.id)
         .select('*')
         .maybeSingle();
+      if (!currentView()) return;
       if (error) {
         console.error('[App] guide completion save failed', error);
-      } else if (updated) {
-        setProfile(updated as Profile);
+      } else if (updated?.id === profile.id && typeof updated.guide_completed_at === 'string') {
+        // The guide updates only this field. Do not replace newer preferences
+        // with a full profile snapshot returned by the earlier request.
+        setProfile(current => currentView() && current?.id === profile.id
+          ? { ...current, guide_completed_at: updated.guide_completed_at } : current);
       }
     }
-    setOverlay({ type: 'none' });
+    if (currentView()) setOverlay({ type: 'none' });
   }
 
   function handleStartWalk(walk: Walk) {
@@ -780,9 +817,9 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
   }
 
   // The first render with a restored session precedes the profile effect.
-  // Keep Today unmounted until staging has determined the correct route.
-  const awaitingStagingProfile = stagingRecovery && session && !profileLoadError && !profileLanguageError;
-  if (authLoading || (appState === 'app' && !profile && (profileLoading || awaitingStagingProfile))) {
+  // Keep Today unmounted until the current login's profile has determined the route.
+  const awaitingProfile = session && !profileLoadError && !profileLanguageError;
+  if (authLoading || (appState === 'app' && !profile && (profileLoading || awaitingProfile))) {
     return (
       <ErrorBoundary>
         <div className="app-container bg-ink-950 bg-parchment min-h-screen flex flex-col items-center justify-center px-6">
@@ -1069,7 +1106,7 @@ function AppContent({ onReadOfflineBible }: { onReadOfflineBible: () => void }) 
           userId={session.user.id}
           onBack={() => setOverlay({ type: 'none' })}
           onOpenItem={handleOpenActivity}
-          onReadStateChanged={refreshActivity}
+          onReadStateChanged={() => { if (currentView()) void refreshActivity(); }}
         />
       </ErrorBoundary>
     );

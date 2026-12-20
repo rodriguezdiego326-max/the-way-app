@@ -84,6 +84,27 @@
     "tests/subscriptions/transcription-cleanup/original-audio-export.test.mjs",
     "tests/subscriptions/transcription-cleanup/account-erasure.test.mjs",
     "tests/subscriptions/launch-readiness/public-definer-boundary.test.mjs",
-    "tests/subscriptions/apple-sandbox-review-ui.test.mjs"
+    "tests/subscriptions/apple-sandbox-review-ui.test.mjs",
+    "tests/subscriptions/release-host/activity-badge-login-363.test.mjs",
+    "tests/subscriptions/release-host/app-login-shell-363.test.mjs",
+    "tests/subscriptions/release-host/app-stale-callbacks-363.test.mjs",
+    "tests/subscriptions/release-host/parallel-read-continuity-363.test.mjs",
+    "tests/subscriptions/release-host/ask-history-ui.test.mjs",
+    "tests/subscriptions/release-host/ask-reply-continuity.test.mjs",
+    "tests/subscriptions/release-host/ask-start.test.mjs",
+    "tests/subscriptions/release-host/extended-export.test.mjs",
+    "tests/subscriptions/release-host/interrupted-ask-help.test.mjs",
+    "tests/subscriptions/release-host/membership-pages.test.mjs",
+    "tests/subscriptions/release-host/offline-account-download.test.mjs",
+    "tests/subscriptions/release-host/offline-account-interruptions.test.mjs",
+    "tests/subscriptions/release-host/offline-file-size.test.mjs",
+    "tests/subscriptions/release-host/offline-membership-continuity.test.mjs",
+    "tests/subscriptions/release-host/offline-screen-continuity.test.mjs",
+    "tests/subscriptions/release-host/offline-source-review.test.mjs",
+    "tests/subscriptions/release-host/owner-source-screen.test.mjs",
+    "tests/subscriptions/release-host/unified-customer-offline.test.mjs",
+    "tests/subscriptions/release-host/reflection-login-363.test.mjs",
+    "tests/subscriptions/release-host/today-owned-writes-363.test.mjs",
+    "tests/subscriptions/release-closure/offline-manifest.test.mjs"
   ]
 }
