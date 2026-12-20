@@ -1,0 +1,44 @@
+name: SOLAPATH v20 isolated Circle session and review qualification
+on:
+  push:
+    branches: [codex/solapath-qualification-20261220-v20-circle-session]
+    paths: ['.github/workflows/solapath-qualification-20261220-v20-circle-session.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-qualification-v20-circle-session
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_SUPABASE_URL: https://offline.invalid
+      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+      SUPABASE_TELEMETRY_DISABLED: 'true'
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+      SOLAPATH_CUSTOMER_CLOSURE: '1'
+      SOLAPATH_CIRCLE_SESSION_RACE_ONLY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify exact candidate and workflow-only wrapper
+        run: |
+          test "$(git rev-parse HEAD^)" = "4aef33d0896afb17d4a5a44a7d69d6cdbe6d5dd2"
+          test "$(git rev-parse HEAD^^{tree})" = "99d2f4db82042c3565a0b54f65dc585728090765"
+          test "$(git rev-parse HEAD^^)" = "80b44c295de069acc70e08297f1e6b709870725e"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-qualification-20261220-v20-circle-session.yml"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install pinned local test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: History verifier regression
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-host/review-20261220/history-archive/qualify-history.test.mjs
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.84.2'
+      - name: Actual disposable PostgreSQL overlap and review SQL
+        run: bash tests/subscriptions/release-host/ask-local-auth.sh deletion
