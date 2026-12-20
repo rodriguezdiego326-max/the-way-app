@@ -1,0 +1,107 @@
+import {createRemoteJWKSet,jwtVerify} from 'npm:jose@6.1.0';
+import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import {handle} from './customer-handler.ts';
+import {binding} from './binding.ts';
+const origin='https://axlfbhiedcrefyffmfvs.supabase.co';
+const issuer='https://token.actions.githubusercontent.com';
+const repo='rodriguezdiego326-max/the-way-app';
+const keys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'),{timeoutDuration:5000});
+let used=false;
+const reply=(body:unknown,status:number)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const reject=()=>reply({ok:false,clean:true,failed:'closed',checks:[]},403);
+const fetchHere=(req:RequestInfo|URL,init?:RequestInit)=>{
+ const u=new URL(req instanceof Request?req.url:String(req));
+ if(u.origin!==origin||!(u.pathname.startsWith('/auth/v1/')||u.pathname.startsWith('/rest/v1/')))throw Error('outside scope');
+ return fetch(req,{...init,redirect:'error',signal:AbortSignal.timeout(8000)});
+};
+function demand(ok:unknown){if(!ok)throw Error('qualification assertion')}
+Deno.serve(async (req:Request)=>{
+ if(used||Deno.env.get('SUPABASE_URL')!==origin||req.method!=='POST'||new URL(req.url).search||
+  (req.headers.get('content-length')??'0')!=='0'||!Number.isSafeInteger(binding.expires)||binding.expires<=Date.now()||binding.expires>Date.now()+420000)return reject();
+ const token=req.headers.get('authorization')??'';
+ if(!token.startsWith('Bearer ')||token.length>12000)return reject();
+ try{
+ const {payload:p}=await jwtVerify(token.slice(7),keys,{issuer,audience:'solapath-customer-closure-'+binding.run,algorithms:['RS256'],maxTokenAge:90,requiredClaims:['exp','iat','sha','workflow_ref','workflow_sha','run_id']});
+ if(p.repository!==repo||p.repository_id!=='1340974872'||p.repository_owner_id!=='319137936'||
+ p.actor!=='rodriguezdiego326-max'||p.ref!=='refs/heads/'+binding.branch||p.event_name!=='push'||p.run_id!==binding.run||p.run_attempt!=='1'||p.runner_environment!=='github-hosted'||
+ p.workflow_ref!==repo+'/.github/workflows/solapath-staging-closure-qualification.yml@'+p.ref||p.sha!==binding.sha||p.workflow_sha!==binding.sha)return reject();
+ }catch{return reject()}
+ if(used||Date.now()>=binding.expires)return reject();
+ used=true;
+ const make=(key:string)=>createClient(origin,key,{global:{fetch:fetchHere},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const admin=make(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+ const ordinary=()=>make(Deno.env.get('SUPABASE_ANON_KEY')!);
+ const marker='closure-live-'+binding.run;
+ type Fixture={id:string,email:string,password:string,display:string};
+ const fixtures:Fixture[]=[]; const checks:string[]=[]; let step='preflight',failed='',clean=true;
+ async function owned(f:Fixture){
+  const {data,error}=await admin.auth.admin.getUserById(f.id);
+  const u=data?.user;
+  if(error?.status===404&&!u)return false;
+  demand(!error&&u?.id===f.id&&u.email===f.email&&u.app_metadata?.solapath_fixture===marker&&f.email.endsWith('@example.invalid'));
+  return true;
+ }
+ async function create(label:string){
+  step='create_'+label;
+  const email='probe-'+marker+'-'+label+'-'+crypto.randomUUID()+'@example.invalid',password=crypto.randomUUID()+'Qa9!',display='Synthetic '+marker+' '+label;
+  const {data,error}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{solapath_fixture:marker}});
+  demand(!error&&data.user?.id&&data.user?.email===email);
+  const f={id:data.user!.id,email,password,display}; fixtures.push(f); demand(await owned(f));
+  const profile=await admin.from('profiles').insert({id:f.id,display_name:display});
+  demand(!profile.error);
+  const chat=await admin.from('ask_conversations').insert({user_id:f.id,title:display}).select('id').single();
+  demand(!chat.error&&chat.data?.id);
+  const message=await admin.from('ask_messages').insert({user_id:f.id,conversation_id:chat.data!.id,role:'user',body:display});
+  demand(!message.error);
+  const memory=await admin.from('memories').insert({user_id:f.id,category:'family',content:display});
+  demand(!memory.error);
+  return f;
+ }
+ async function login(f:Fixture){
+  demand(await owned(f)); const c=ordinary();
+  const {data,error}=await c.auth.signInWithPassword({email:f.email,password:f.password});
+  demand(!error&&data.session?.access_token&&data.user?.id===f.id);
+  return {c,token:data.session!.access_token};
+ }
+ async function invoke(f:Fixture,token:string,spoof:string){
+  demand(await owned(f)); const {data,error}=await admin.auth.getUser(token);
+  // A revoked token may no longer resolve; then it must not be forwarded
+  // unless it is still bound to the pre-verified fixture by server Auth.
+  if(error||data.user?.id!==f.id)return {status:401,ok:false,precheck:true};
+  const res=await handle(new Request('https://fixture.invalid/',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({userId:spoof,appVersion:'0.3.0 (20261220)'})}));
+  const b=await res.json();
+  return {status:res.status,ok:b.ok===true,precheck:false};
+ }
+ async function verifyPrivate(f:Fixture,present:boolean){
+  const [p,h,m]=await Promise.all([
+   admin.from('profiles').select('display_name').eq('id',f.id),
+   admin.from('ask_messages').select('body').eq('user_id',f.id),
+   admin.from('memories').select('content').eq('user_id',f.id)]);
+  demand(!p.error&&!h.error&&!m.error);
+  if(present)demand(p.data?.length===1&&p.data[0].display_name===f.display&&h.data?.length===1&&h.data[0].body===f.display&&m.data?.length===1&&m.data[0].content===f.display);
+  else demand(p.data?.length===0&&h.data?.length===0&&m.data?.length===0);
+ }
+ try{
+  const gate=await admin.rpc('billing_release_enabled');demand(!gate.error&&gate.data===false);
+  const a=await create('holder'),b=await create('peer');demand(a.id!==b.id);
+  const first=await login(a),second=await login(a),other=await login(b);
+  checks.push('two_disposable_accounts_three_real_auth_sessions');
+  step='ended_login'; demand(!(await first.c.auth.signOut({scope:'local'})).error);
+  const ended=await invoke(a,first.token,b.id); demand(ended.status===401&&!ended.ok);await verifyPrivate(a,true); checks.push('ended_login_denied_without_erasure');
+  step='actual_customer_handler';
+  const result=await invoke(a,second.token,b.id);demand(result.status===200&&result.ok&&!result.precheck);checks.push('verified_bearer_owns_actual_customer_handler');
+  demand(!(await owned(a)));await verifyPrivate(a,false);checks.push('actual_auth_and_app_records_removed');
+  step='survivor';demand(await owned(b));await verifyPrivate(b,true);
+  const session=await other.c.auth.getUser();demand(!session.error&&session.data.user?.id===b.id);checks.push('spoofed_peer_preserved_and_real_session_active');
+  step='fixture_cleanup';const finish=await invoke(b,other.token,a.id);demand(finish.status===200&&finish.ok&&!finish.precheck);
+  demand(!(await owned(b)));await verifyPrivate(b,false);checks.push('survivor_fixture_removed_only_after_verification');
+  step='paused';const closed=await admin.rpc('billing_release_enabled');demand(!closed.error&&closed.data===false);checks.push('billing_stays_paused');
+ }catch{failed=step}
+ finally{
+  for(const f of fixtures)try{
+   if(await owned(f)){const {error}=await admin.auth.admin.deleteUser(f.id);demand(!error);}
+   demand(!(await owned(f)));await verifyPrivate(f,false);
+  }catch{clean=false;}
+ }
+ return reply({ok:!failed&&clean&&checks.length===7,clean,failed,checks},!failed&&clean&&checks.length===7?200:409);
+});
