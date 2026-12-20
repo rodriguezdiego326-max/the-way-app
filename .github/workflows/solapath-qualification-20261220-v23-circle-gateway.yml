@@ -1,0 +1,41 @@
+name: SOLAPATH v23 disposable Circle gateway qualification
+on:
+  push:
+    branches: [codex/solapath-qualification-20261220-v23-circle-gateway]
+    paths: ['.github/workflows/solapath-qualification-20261220-v23-circle-gateway.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-qualification-v23-circle-gateway
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_SUPABASE_URL: https://offline.invalid
+      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+      SUPABASE_TELEMETRY_DISABLED: 'true'
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+      SOLAPATH_CUSTOMER_CLOSURE: '1'
+      SOLAPATH_CIRCLE_GATEWAY_ONLY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify exact candidate and workflow-only wrapper
+        run: |
+          test "$(git rev-parse HEAD^)" = "16e64a76b4a3c2f50a6b67fa9ac4b49de9d3f293"
+          test "$(git rev-parse HEAD^^{tree})" = "13e06aa67648158a6c6a8db4eacc97b68056b91c"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-qualification-20261220-v23-circle-gateway.yml"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install pinned local test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.84.2'
+      - name: Actual Auth gateway Circle and closure qualification
+        run: bash tests/subscriptions/release-host/ask-local-auth.sh deletion
