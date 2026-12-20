@@ -7,8 +7,8 @@ import {randomBytes,randomUUID,createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createClient} from '@supabase/supabase-js';
-import {buildBootstrap} from '../../../scripts/assemble-subscription-staging-bootstrap.mjs';
-import {buildDeletionExtension} from '../../../scripts/assemble-deletion-extension.mjs';
+import {buildBootstrap} from '../../../../scripts/assemble-subscription-staging-bootstrap.mjs';
+import {buildDeletionExtension} from '../../../../scripts/assemble-deletion-extension.mjs';
 
 const origin='http://127.0.0.1:54321';
 const {GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_RUN_ID,API_URL,ANON_KEY,SERVICE_ROLE_KEY}=process.env;
