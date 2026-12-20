@@ -1,0 +1,45 @@
+name: SOLAPATH v26 disposable ordinary reconciliation concurrency
+on:
+  push:
+    branches: [codex/solapath-qualification-20261220-v26-ordinary-races]
+    paths: ['.github/workflows/solapath-qualification-20261220-v26-ordinary-races.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-qualification-v26-ordinary-races
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact source and wrapper-only change
+        run: |
+          test "$(git rev-parse HEAD^)" = "92610cc4d2956aa4c95fe53b8d0aaf7095877821"
+          test "$(git rev-parse HEAD^^{tree})" = "736900f7dc600165ce4d656cd9b7f631249674dc"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-qualification-20261220-v26-ordinary-races.yml"
+      - name: Start disposable PostgreSQL with no published ports
+        run: |
+          set -eu
+          cname="solapath_ordinary_${GITHUB_RUN_ID}"
+          docker pull postgres:17-alpine
+          docker image inspect postgres:17-alpine --format '{{json .RepoDigests}}'
+          docker run -d --network none --name "$cname" -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          for i in $(seq 1 30); do
+            if docker exec "$cname" pg_isready -U postgres >/dev/null 2>&1; then
+              sleep 2
+              docker exec "$cname" pg_isready -U postgres
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Qualify independent PostgreSQL connections and role privileges
+        run: python3 tests/subscriptions/release-host/review-20261220/ordinary-races/qualify-races.py
+      - name: Destroy disposable database
+        if: always()
+        run: docker rm -f -v "solapath_ordinary_${GITHUB_RUN_ID}" || true
