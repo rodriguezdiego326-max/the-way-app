@@ -4,8 +4,11 @@
 import postgres from 'npm:postgres@3.4.7';
 import {handle} from './close-handler.ts';
 import {block} from './closure-block.ts';
+import type { ClosureArgs, FixturePerson } from './continuity-exercise.ts';
+type RpcArgs={p_user_id?:string;p_app_version?:string;[key:string]:unknown};
+type AuditFailure={code?:string;constraint_name?:string};
 const expect=(ok:unknown)=>{if(!ok)throw Error('closure check')};
-export async function closeFixture({a,b,previousToken,second,secondId,admin,marker,read,dispose,checks,progress}:any){
+export async function closeFixture({a,b,previousToken,second,secondId,admin,marker,read,dispose,checks,progress}:ClosureArgs){
  expect(Deno.env.get('SUPABASE_URL')==='https://axlfbhiedcrefyffmfvs.supabase.co');
  const email='probe-continuity-en-'+marker+'@example.invalid';
  const owned=async()=>{
@@ -37,7 +40,7 @@ export async function closeFixture({a,b,previousToken,second,secondId,admin,mark
     return {error:null};
    }}
   },
-  rpc:async(name:string,args:any)=>{
+  rpc:async(name:string,args:RpcArgs)=>{
    if(name==='billing_check_active_session')return admin.rpc(name,args);
    expect(mode!=='deny'&&name==='delete_account_data'&&args.p_user_id===a.id&&args.p_app_version==='unknown');
    attempts++;
@@ -68,8 +71,8 @@ export async function closeFixture({a,b,previousToken,second,secondId,admin,mark
      expect(state.ok===true);
      expect(mode!=='data');
     });
-   }catch(e:any){
-    if(mode!=='data'||e.code!=='23514'||e.constraint_name!=='continuity_audit_check')throw e;
+   }catch(e:unknown){
+    if(mode!=='data'||(e as AuditFailure).code!=='23514'||(e as AuditFailure).constraint_name!=='continuity_audit_check')throw e;
     auditFailed=true;
     return {error:{code:'fixture_interruption'}};
    }
@@ -83,14 +86,14 @@ export async function closeFixture({a,b,previousToken,second,secondId,admin,mark
   const body=await response.json();
   expect(response.status===status&&body.ok===(status===200)&&body.step===step);
  };
- const preserved=async(person:any)=>{
+ const preserved=async(person:FixturePerson)=>{
   const v=await read(person.c,person.id);
   expect(v.ask_messages.length===1&&v.ask_messages[0].body==='history-'+person.name&&
    v.memories.length===1&&v.memories[0].content==='memory-'+person.name);
  };
  try{
   progress('closure_ended');
-  await invoke(previousToken,401);
+  await invoke(previousToken!,401);
   expect(!attempts&&!removed);
   checks.push('ended_login_cannot_start_closure');
   progress('closure_rollback');

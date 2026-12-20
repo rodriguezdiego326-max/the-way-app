@@ -2712,17 +2712,6 @@ function buildRecommendedScripture(question: string, isDivine: boolean, isCrisis
   return refs;
 }
 
-function buildApplication(question: string): string {
-  const lower = question.toLowerCase();
-    if (lower.includes("business") || lower.includes("job") || lower.includes("fail")) {
-    return "Wisdom questions: What responsibilities has God given you? What part of the outcome are you trying to control? Have you sought wise counsel? SOLAPATH will not say 'God will make your business succeed' — Scripture does not promise that.";
-  }
-  if (lower.includes("marry") || lower.includes("marriage")) {
-    return "Scripture provides principles for marriage: marry in the Lord, seek counsel, examine character, pray for wisdom. But Scripture does not tell you by name whom to marry.";
-  }
-  return "Application will be clearly distinguished from biblical command. SOLAPATH will help you see what Scripture commands, what it commends as wisdom, and what is a matter of Christian liberty.";
-}
-
 function buildBiblicalBasis(question: string): BiblicalBasisPassage[] {
   const lower = question.toLowerCase();
   const passages: BiblicalBasisPassage[] = [];

@@ -1,9 +1,10 @@
 // Exercise the candidate retrieval handler inside the scoped test runtime.
 // A failed table fetch must fail this test even if retrieval degrades to [].
 import { retrieve } from './retrieve.ts';
+import type { FixtureClient } from './continuity-exercise.ts';
 const tables=['bible_notes','bible_reading_history','bible_bookmarks','bible_highlights',
  'walks','prayers','ask_conversations'];
-export async function checkMemory(client:any,id:string,on:boolean,question:string,scenario?:{current?:string,expected?:string,withdraw?:()=>Promise<void>}){
+export async function checkMemory(client:FixtureClient,id:string,on:boolean,question:string,scenario?:{current?:string,expected?:string,withdraw?:()=>Promise<void>}){
  const {data:{session}}=await client.auth.getSession();
  if(!session||session.user.id!==id)throw Error('identity');
  const origin=Deno.env.get('SUPABASE_URL');

@@ -3,14 +3,16 @@
 import postgres from 'npm:postgres@3.4.7';
 import {exerciseAsk} from './continuity-ask.ts';
 import {checkMemory} from './continuity-memory.ts';
+import type {FixtureClient, PopulatedArgs} from './continuity-exercise.ts';
+type PaidArgs=Omit<PopulatedArgs,'marker'|'read'>&{first:string;other:string;peer:string};
 const expect=(ok:unknown)=>{if(!ok)throw Error('unexpected rehearsal result')};
 const root='https://axlfbhiedcrefyffmfvs.supabase.co';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-export async function populated({a,b,second,marker,familyId,ownerId,adultId,change,read,checks,progress}:any){
+export async function populated({a,b,second,marker,familyId,ownerId,adultId,change,read,checks,progress}:PopulatedArgs){
  expect(Deno.env.get('SUPABASE_URL')===root);
  const ids=[a.id,b.id,familyId,ownerId,adultId,marker];
  expect(ids.every(x=>typeof x==='string'&&uuid.test(x))&&new Set(ids).size===ids.length);
- const sid=async(c:any,id:string)=>{
+ const sid=async(c:FixtureClient,id:string)=>{
   const result=await c.auth.getClaims();
   const claim=result.data?.claims;
   expect(!result.error&&claim?.sub===id&&claim.aal==='aal1'&&uuid.test(claim.session_id));
@@ -47,7 +49,7 @@ export async function populated({a,b,second,marker,familyId,ownerId,adultId,chan
         or (u.id=${b.id} and m.id=${adultId} and m.role='ADULT' and u.email=${'probe-continuity-es-'+marker+'@example.invalid'}))`;
    expect(guard?.ok===true);
    progress('populated_fixtures');
-   for(const [person,id,lang] of [[a,chat,'en'],[b,otherChat,'es']]){
+   for(const [person,id,lang] of ([[a,chat,'en'],[b,otherChat,'es']] as const)){
     await tx`insert into public.ask_conversations(id,user_id,title,intent,language)
        values(${id},${person.id},${'Patience Paciencia '+person.name},'life',${lang})`;
     await tx`insert into public.ask_messages(user_id,conversation_id,role,body)
@@ -76,7 +78,7 @@ export async function populated({a,b,second,marker,familyId,ownerId,adultId,chan
   await change(false);
   checks.push('archived_chat_no_longer_recalled');
   progress('populated_downloads');
-  for(const [person,otherPerson,id,archived] of [[a,b,chat,true],[b,a,otherChat,false]]){
+  for(const [person,otherPerson,id,archived] of ([[a,b,chat,true],[b,a,otherChat,false]] as const)){
    const v=await read(person.c,person.id);
    expect(v.ask_messages.length===1&&v.ask_conversations.length===1&&v.memories.length===1);
    expect(v.ask_messages[0].body==='history-'+person.name&&v.memories[0].content==='memory-'+person.name&&
@@ -90,13 +92,13 @@ export async function populated({a,b,second,marker,familyId,ownerId,adultId,chan
 
 // The release flag, model purchase, simulated eligibility and reservations
 // can be seen only inside this transaction. There is no commit success path.
-async function paidSnapshot(sql:any,{a,b,first,other,peer,ownerId,adultId,familyId,progress,checks,second,change}:any){
+async function paidSnapshot(sql:ReturnType<typeof postgres>,{a,b,first,other,peer,ownerId,adultId,familyId,progress,checks,second,change}:PaidArgs){
  const discard=new Error('discard test values');
  const ref=String(BigInt('0x'+crypto.randomUUID().replaceAll('-','').slice(0,16))+10n**19n);
  const plus=(BigInt(ref)+1n).toString();
  progress('private_ledger_scope');
  try{
-  await sql.begin(async(tx:any)=>{
+  await sql.begin(async(tx:postgres.TransactionSql)=>{
    await tx.unsafe("set local lock_timeout='500ms'");
    await tx.unsafe("set local statement_timeout='4s'");
    const [pre]=await tx`select pg_try_advisory_xact_lock(724363,12018)

@@ -1,9 +1,24 @@
 // Fixed synthetic rehearsal. No caller-provided account, query, content or destination.
 // The runtime builds the admin client only after authenticating the job.
-type Conn=any;
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.57.4';
+type Conn=SupabaseClient;
+export type FixtureClient=Conn;
+export type FixturePerson={c:Conn;id:string;name:string};
+export type FixtureExport={
+ profile:{display_name:string}[];
+ ask_messages:{body:string}[];
+ ask_conversations:{id:string;archived_at:string|null}[];
+ memories:{content:string}[];
+ export_manifest:{schema_version:number};
+};
+export type FixtureRead=(client:Conn,id:string)=>Promise<FixtureExport>;
+export type FixtureProgress=(value:string)=>void;
+export type FixturePair={a:FixturePerson;b:FixturePerson;second:Conn;checks:string[];progress:FixtureProgress};
+export type PopulatedArgs=FixturePair&{marker:string;familyId:string;ownerId:string;adultId:string;change:(enabled:boolean)=>Promise<void>;read:FixtureRead};
+export type ClosureArgs=FixturePair&{previousToken:string|undefined;secondId:string;admin:Conn;marker:string;read:FixtureRead;dispose:(id:string)=>Promise<void>};
 const expect=(ok:unknown)=>{if(!ok)throw Error('unexpected result')};
-const data=(result:Conn)=>{if(result.error)throw Error('operation');return result.data};
-export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>Conn,hosted=false,inspectMemory?: (c:Conn,id:string,on:boolean,q:string)=>Promise<void>, populated?: (args:Conn)=>Promise<void>,closure?: (args:Conn)=>Promise<void>){
+const data=<T>(result:{error:unknown;data:T})=>{if(result.error)throw Error('operation');return result.data};
+export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>{exportUserData:(id:string,signal:AbortSignal)=>Promise<FixtureExport>},hosted=false,inspectMemory?: (c:Conn,id:string,on:boolean,q:string)=>Promise<void>, populated?: (args:PopulatedArgs)=>Promise<void>,closure?: (args:ClosureArgs)=>Promise<void>){
  const owned=new Map<string,string>();
  let cleanupFamily:(()=>Promise<void>)|null=null;
  const checks:string[]=[];
@@ -102,7 +117,7 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
   checks.push('no_shared_eligibility_or_reviewer_access');
   stage='temporary_household';
   const label='QA '+marker.slice(0,8);
-  const one=(r:Conn)=>Array.isArray(r)?r[0]:r;
+  const one=<T>(r:T|T[])=>Array.isArray(r)?r[0]:r;
   cleanupFamily=async()=>{
    const removed=data(await admin.from('family_profiles').delete()
      .eq('profile_id',a.id).eq('family_name',label).select('id'));
@@ -221,7 +236,7 @@ export async function exercise(admin:Conn,ordinary:()=>Conn,app:(client:Conn)=>C
    checks.push('three_session_bindings_and_closed_ask_balance');
   }
   stage='download';
-  const verify=async(self:Conn,peer:Conn)=>{
+  const verify=async(self:FixturePerson,peer:FixturePerson)=>{
    const result=await read(self.c,self.id);
    expect(result.profile.length===1&&result.profile[0].display_name===self.name);
    const json=JSON.stringify(result);

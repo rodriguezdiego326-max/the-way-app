@@ -2,39 +2,49 @@
 // Use the caller's real Auth session. No provider, AI credentials, commercial
 // content, unscoped HTTP forwards, or persistent activity logs.
 import {askFixture} from './ask-handler.ts';
+import type { FixtureClient, FixturePair } from './continuity-exercise.ts';
+import type postgres from 'npm:postgres@3.4.7';
+type AskArgs=FixturePair&{
+ tx:postgres.TransactionSql;
+ first:string;
+ other:string;
+ change:(enabled:boolean)=>Promise<void>;
+ balance:(account:string,session:string)=>Promise<{remaining:number}>;
+};
+type TransportOptions={headers?:Record<string,string>;body?:string;method?:string};
 const expect=(ok:unknown)=>{if(!ok)throw Error('Ask continuity')};
-export async function exerciseAsk({tx,a,b,first,other,second,change,balance,progress,checks}:any){
+export async function exerciseAsk({tx,a,b,first,other,second,change,balance,progress,checks}:AskArgs){
  const [guard]=await tx`select not exists(select from public.rate_limit_buckets where identifier=${a.id})
   and not exists(select from pg_trigger where not tgisinternal and tgrelid in
    ('public.rate_limit_buckets'::regclass,'public.ai_usage_log'::regclass,'public.audit_trail'::regclass)) as ok`;
  expect(guard.ok===true);
  let generated=0,reserved=0,usage=0,audited=0,invalid=false,checked=0;
- const invoke=async(client:any,sid:string,spanish:boolean,withdraw:boolean)=>{
+ const invoke=async(client:FixtureClient,sid:string,spanish:boolean,withdraw:boolean)=>{
   const phase=(step:string)=>{if(!invalid)progress((spanish?'es_':'en_')+step)};
   phase('session');
   const token=(await client.auth.getSession()).data.session.access_token;
   const question=spanish?'¿Qué es la fe?':'What is faith?';
   const reply=spanish?'Respuesta de prueba.':'A local fixture response.';
-  const transport=async(url:string,options:any={})=>{
+  const transport=async(url:string,options:TransportOptions={})=>{
    const u=new URL(url),path=u.pathname;
    phase('route');
    if(url==='https://api.openai.com/v1/chat/completions'){
     phase('response_fixture');
     // This branch returns synthetic JSON locally, without calling fetch.
-    expect(!withdraw&&options.headers.Authorization==='Bearer local-test-only');
-    expect(![a.id,b.id,token,first,other].some(x=>options.body.includes(x)));
+    expect(!withdraw&&options.headers!.Authorization==='Bearer local-test-only');
+    expect(![a.id,b.id,token,first,other].some(x=>options.body!.includes(x)));
     generated++;
     return Response.json({choices:[{message:{content:JSON.stringify({answer_summary:reply})}}]});
    }
    expect(u.origin==='https://fixture.invalid');
    if(path==='/auth/v1/user'){
     phase('auth');
-    expect(options.headers.Authorization==='Bearer '+token);
+    expect(options.headers!.Authorization==='Bearer '+token);
     const {data,error}=await client.auth.getUser(token);
     expect(!error&&data?.user?.id===a.id);
     return Response.json({id:a.id});
    }
-   expect(options.headers.Authorization==='Bearer fixture');
+   expect(options.headers!.Authorization==='Bearer fixture');
    if(path==='/rest/v1/profiles'){
     phase('consent');
     expect(u.searchParams.get('id')==='eq.'+a.id);
@@ -83,7 +93,7 @@ export async function exerciseAsk({tx,a,b,first,other,second,change,balance,prog
     return Response.json(v.result);
    }
    phase('log_privacy');
-   expect(![a.id,b.id,token,first,other,question,reply].some(x=>options.body.includes(x)));
+   expect(![a.id,b.id,token,first,other,question,reply].some(x=>options.body!.includes(x)));
    if(path==='/rest/v1/ai_usage_log'){
     phase('usage');
     expect(row.success===true&&!row.user_id&&!row.session_id);
@@ -104,7 +114,7 @@ export async function exerciseAsk({tx,a,b,first,other,second,change,balance,prog
    }else throw Error('route denied');
    return new Response(null,{status:201});
   };
-  const handler=askFixture(async(...args:[string,any])=>{
+  const handler=askFixture(async(...args:[string,TransportOptions])=>{
    try{return await transport(...args)}catch(e){invalid=true;throw e}
   });
   const response=await handler(new Request('https://fixture.invalid/',{
