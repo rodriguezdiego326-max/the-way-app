@@ -1,0 +1,283 @@
+{
+  "source": "a4ad23afd2ff0cd5424890931dc5974fb818549c",
+  "evidenceRun": 50660777312,
+  "scope": "Proposed exact-tree offline lint debt register, not clean lint or release approval. No rules disabled.",
+  "files": {
+    "src/App.tsx": {
+      "blob": "1d1eaef485718623e8c206d4449205e9cd42a502",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 585,
+          "column": 6,
+          "message": "React Hook useEffect has missing dependencies: 'currentView' and 'handleOpenActivity'. Either include them or remove the dependency array",
+          "ruleId": "react-hooks/exhaustive-deps"
+        }
+      ]
+    },
+    "src/components/PurposeFilmPlayer.tsx": {
+      "blob": "12b9f3cef210132ef616bd5f9f9830044651dc64",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 6,
+          "column": 14,
+          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components",
+          "ruleId": "react-refresh/only-export-components"
+        }
+      ]
+    },
+    "src/components/family/FamilySubscriptionSeats.tsx": {
+      "blob": "7d388a74e572e5c9d37fae5a7e68c5168dc9d7b7",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 77,
+          "column": 18,
+          "message": "The ref value 'generation.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'generation.current' to a variable inside the effect, and use that variable in the cleanup function",
+          "ruleId": "react-hooks/exhaustive-deps"
+        }
+      ]
+    },
+    "src/customerSandboxMain.tsx": {
+      "blob": "59864dca00f9b4a0eec0341c624b63dd1d52b86d",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 8,
+          "column": 10,
+          "message": "Fast refresh only works when a file has exports. Move your component(s) to a separate file",
+          "ruleId": "react-refresh/only-export-components"
+        }
+      ]
+    },
+    "src/lib/i18n.tsx": {
+      "blob": "fc376e2145ce613a504fe65a506de80d01b6c781",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 3321,
+          "column": 17,
+          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components",
+          "ruleId": "react-refresh/only-export-components"
+        },
+        {
+          "severity": 1,
+          "line": 3417,
+          "column": 17,
+          "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components",
+          "ruleId": "react-refresh/only-export-components"
+        }
+      ]
+    },
+    "src/screens/ChurchLiveTranslationScreen.tsx": {
+      "blob": "a891cafccb602d72449f26f01e88d24cda4d0548",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 165,
+          "column": 37,
+          "message": "The ref value 'healthGeneration.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'healthGeneration.current' to a variable inside the effect, and use that variable in the cleanup function",
+          "ruleId": "react-hooks/exhaustive-deps"
+        }
+      ]
+    },
+    "src/screens/FamilyScreen.tsx": {
+      "blob": "98c1ad1b60da4c56ec6fe82a717b0aca647cdd5b",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 61,
+          "column": 6,
+          "message": "React Hook useEffect has a missing dependency: 'loadFamilyData'. Either include it or remove the dependency array",
+          "ruleId": "react-hooks/exhaustive-deps"
+        }
+      ]
+    },
+    "src/screens/LiveSermonTranslatorScreen.tsx": {
+      "blob": "88a96d18a6b1498864fdee78868f9bf48118cd25",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 62,
+          "column": 21,
+          "message": "The ref value 'generationRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'generationRef.current' to a variable inside the effect, and use that variable in the cleanup function",
+          "ruleId": "react-hooks/exhaustive-deps"
+        },
+        {
+          "severity": 1,
+          "line": 74,
+          "column": 6,
+          "message": "React Hook useEffect has a missing dependency: 'stopSession'. Either include it or remove the dependency array",
+          "ruleId": "react-hooks/exhaustive-deps"
+        }
+      ]
+    },
+    "src/screens/TodayScreen.tsx": {
+      "blob": "406fb5cd598528405ec50c4fe63144d316192849",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 267,
+          "column": 6,
+          "message": "React Hook useLayoutEffect has missing dependencies: 'savedReflection?.user_id' and 'savedReflection?.walk_id'. Either include them or remove the dependency array",
+          "ruleId": "react-hooks/exhaustive-deps"
+        }
+      ]
+    },
+    "src/screens/YouScreen.tsx": {
+      "blob": "ce89082c01171487670e3307671f5d12835ee389",
+      "findings": [
+        {
+          "severity": 1,
+          "line": 145,
+          "column": 32,
+          "message": "The ref value 'memoryEpoch.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'memoryEpoch.current' to a variable inside the effect, and use that variable in the cleanup function",
+          "ruleId": "react-hooks/exhaustive-deps"
+        }
+      ]
+    },
+    "supabase/functions/the-way-intelligence/index.ts": {
+      "blob": "939cf431befc1c32c4aefbd1cca30f16de9cfb83",
+      "findings": [
+        {
+          "severity": 2,
+          "line": 2715,
+          "column": 10,
+          "message": "'buildApplication' is defined but never used",
+          "ruleId": "@typescript-eslint/no-unused-vars"
+        }
+      ]
+    },
+    "tests/subscriptions/release-host/continuity-ask.ts": {
+      "blob": "eb6a30c8469248ab1cbd2325091ee4f3067e4aa9",
+      "findings": [
+        {
+          "severity": 2,
+          "line": 6,
+          "column": 94,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 12,
+          "column": 28,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 18,
+          "column": 44,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 107,
+          "column": 50,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        }
+      ]
+    },
+    "tests/subscriptions/release-host/continuity-close.ts": {
+      "blob": "79e70c2b888da2f6f98d0c92da3c6334a739be3d",
+      "findings": [
+        {
+          "severity": 2,
+          "line": 8,
+          "column": 114,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 40,
+          "column": 30,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 71,
+          "column": 13,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 86,
+          "column": 31,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        }
+      ]
+    },
+    "tests/subscriptions/release-host/continuity-exercise.ts": {
+      "blob": "11beeed8a033f1932744735c0e284b98662d7ab1",
+      "findings": [
+        {
+          "severity": 2,
+          "line": 3,
+          "column": 11,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        }
+      ]
+    },
+    "tests/subscriptions/release-host/continuity-memory.ts": {
+      "blob": "d3f15c63d0a26b2f975cd8cca04b053b37da557b",
+      "findings": [
+        {
+          "severity": 2,
+          "line": 6,
+          "column": 42,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        }
+      ]
+    },
+    "tests/subscriptions/release-host/continuity-populated.ts": {
+      "blob": "bb6d8fa42e3b4b756133a5ef9f73f7873ae1e52e",
+      "findings": [
+        {
+          "severity": 2,
+          "line": 9,
+          "column": 106,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 13,
+          "column": 20,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 93,
+          "column": 33,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 93,
+          "column": 115,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        },
+        {
+          "severity": 2,
+          "line": 99,
+          "column": 28,
+          "message": "Unexpected any. Specify a different type",
+          "ruleId": "@typescript-eslint/no-explicit-any"
+        }
+      ]
+    }
+  }
+}

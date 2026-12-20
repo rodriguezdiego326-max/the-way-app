@@ -1,0 +1,34 @@
+name: SOLAPATH exact v18 lint register qualification
+on:
+  push:
+    branches: [codex/solapath-qualification-20261220-lint-register]
+    paths: ['.github/workflows/solapath-lint-register-20261220.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-lint-register-20261220
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact v18 source and qualification-only delta
+        run: |
+          test "$(git rev-parse HEAD^)" = "a4ad23afd2ff0cd5424890931dc5974fb818549c"
+          test "$(git rev-parse HEAD^^{tree})" = "cb15941b6c88756751f47f3fcca35f0e421001ac"
+          expected="$(printf '%s\n' .github/workflows/solapath-lint-register-20261220.yml scripts/check-release-lint-baseline.mjs scripts/test-release-lint-baseline.mjs tests/subscriptions/release-host/offline-lint-baseline.json)"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = "$expected"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install exact locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prove the register rejects changed, new, fatal or missing findings
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test scripts/test-release-lint-baseline.mjs
+      - name: Run unmodified whole-repository ESLint and check every diagnostic
+        run: node scripts/check-release-lint-baseline.mjs
