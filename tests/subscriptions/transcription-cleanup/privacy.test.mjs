@@ -49,7 +49,7 @@ function resumedClosure(f,active){
   '@capacitor/core':{Capacitor:{getPlatform:()=> 'ios'}},
   '@/lib/secureStorage':{checkedSessionRead:fn=>fn(),closedAccountStorage:{read:async()=>record,complete:async id=>{assert.equal(id,owner);record=null;completed++;}}},
   '@/lib/transcriptionCleanupQueue':f.queue,'@/lib/transcriptionRecoveryJournal':f.recovery,
-  '@/lib/sermonAccountErasure':{},'@/lib/dataExport':{},
+  '@/lib/sermonAccountErasure':{},'@/lib/dataExport':{},'./serviceDiagnostics':{},
   '@/lib/supabase':{supabase:{auth:{getSession:async()=>({data:{session:active?{user:{id:active},access_token:'fixture'}:null}})}}},
   './customerAppleSubscriptions':{forgetDeletedCheckoutReview:async id=>assert.equal(id,owner)}
  };

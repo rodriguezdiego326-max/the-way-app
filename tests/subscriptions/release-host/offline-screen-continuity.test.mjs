@@ -140,10 +140,14 @@ async function mount(t,Component,props={}){
 async function settle(){await act(async()=>{await turn();await turn()})}
 const button=label=>[...host.querySelectorAll('button')].find(b=>b.textContent.trim()===label);
 async function click(label){
+  // Crypto and the asynchronous readback can take more than two turns.
+  for(let n=0;n<100&&(!button(label)||button(label).disabled);n++)await act(async()=>{await new Promise(r=>setTimeout(r,5))});
   const el=button(label);
   assert.ok(el&&!el.disabled,label+' unavailable');
   await act(async()=>{el.click();await turn()});
   await settle();
+  if(['Refresh plan details','Actualizar detalles de los planes'].includes(label))
+    for(let n=0;n<100&&(!button(label)||button(label).disabled);n++)await act(async()=>{await new Promise(r=>setTimeout(r,5))});
 }
 const change=async(session,emit=true)=>act(async()=>{
   f.login=session;
