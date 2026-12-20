@@ -1,0 +1,37 @@
+name: SOLAPATH v18 exact offline qualification
+on:
+  push:
+    branches: [codex/solapath-qualification-20261220-v18]
+    paths: ['.github/workflows/solapath-qualification-20261220-v18.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-qualification-v18
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact candidate and workflow-only wrapper
+        run: |
+          test "$(git rev-parse HEAD^)" = "a4ad23afd2ff0cd5424890931dc5974fb818549c"
+          test "$(git rev-parse HEAD^^{tree})" = "cb15941b6c88756751f47f3fcca35f0e421001ac"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-qualification-20261220-v18.yml"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install locked dependencies without package scripts
+        id: deps
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Previously failing offline groups
+        id: prior
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node --experimental-transform-types --import ./tests/subscriptions/offline-network-guard.mjs --test --test-concurrency=2 tests/subscriptions/local-drafts/privacy.test.mjs tests/subscriptions/release-host/offline-screen-continuity.test.mjs tests/subscriptions/transcription-cleanup/privacy.test.mjs
+      - name: Full 104-file offline suite
+        if: ${{ !cancelled() && steps.prior.outcome == 'success' }}
+        run: node scripts/test-release-closure-offline.mjs
