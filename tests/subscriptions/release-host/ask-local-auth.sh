@@ -87,6 +87,9 @@ test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY"
 cd "$root"
 if [[ "$mode" == deletion && "${SOLAPATH_CIRCLE_SESSION_RACE_ONLY:-}" == 1 ]]; then
   node tests/subscriptions/release-host/customer-closure/circle-session-race-local.mjs
+elif [[ "$mode" == deletion && "${SOLAPATH_CIRCLE_GATEWAY_ONLY:-}" == 1 ]]; then
+  node scripts/assemble-subscription-release-db.mjs "$work/ledger"
+  node tests/subscriptions/release-host/customer-closure/circle-gateway-local.mjs "$work/ledger/candidate.sql"
 elif [[ "$mode" == storage ]]; then
   node tests/subscriptions/release-host/storage-local-auth.mjs
 elif [[ "$mode" != ask ]]; then
