@@ -1,0 +1,54 @@
+name: SOLAPATH cumulative candidate qualification (December 20)
+on:
+  push:
+    branches: ['codex/solapath-qualification-20261220-v14']
+permissions:
+  contents: read
+env:
+  VITE_SUPABASE_URL: https://offline.invalid
+  VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+  SUPABASE_TELEMETRY_DISABLED: "true"
+jobs:
+  verify:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [offline, privacy, screens]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8853d321f8035b476a0800c218c03da89a8536f9
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Install locked dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = '8853d321f8035b476a0800c218c03da89a8536f9'
+          test "$(git rev-parse 'HEAD^{tree}')" = 'c95e914a9a1a5328d8d45a3e9ab75dbd570f88b9'
+          npm ci --ignore-scripts --no-audit --no-fund
+      - if: contains(fromJSON('["ask","transition","closure","deletion"]'),matrix.area)
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: '2.84.2'
+      - name: Qualify isolated candidate
+        env:
+          AREA: ${{ matrix.area }}
+        run: |
+          set -euo pipefail
+          case "$AREA" in
+            types) npm run typecheck && node --import ./tests/subscriptions/offline-network-guard.mjs scripts/test-language-contract.mjs && bash scripts/check-ios-build-modes.sh ;;
+            offline) bash tests/subscriptions/customer-sandbox/billing-retry/grace/check-candidate.sh 2>&1 | cut -c1-350 ;;
+            privacy) bash tests/subscriptions/release-host/check-data-lifecycle.sh 2>&1 | cut -c1-350 ;;
+            screens) node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/family-seat-ui.test.mjs tests/subscriptions/release-host/{signed-out-help,membership-pages,subscription-help-fragment,ask-reply-continuity,ask-history-ui,interrupted-ask-help,ask-access-rehearsal,owner-source-screen,ask-rate-preserve,billing-alert-path,store-review-checks,regular-catalog-boundary,us-launch-catalog}.test.mjs && python3 -B tests/subscriptions/release-host/test_review_metadata.py ;;
+            cumulative) node --experimental-transform-types --test tests/subscriptions/release-host/offline-*.test.mjs tests/subscriptions/release-host/unified-customer-offline.test.mjs ;;
+            swift) swiftc --version && node tests/subscriptions/release-host/native-membership-period.mjs && node tests/subscriptions/release-host/native-membership-quote.mjs ;;
+            ask|deletion) bash tests/subscriptions/release-host/ask-local-auth.sh "$AREA" ;;
+            transition) SOLAPATH_COUNTER_TRANSITION=1 bash tests/subscriptions/release-host/ask-local-auth.sh ask ;;
+            closure) SOLAPATH_COMBINED_TEST=1 SOLAPATH_RECOVERY_TEST=1 bash tests/subscriptions/release-host/ask-local-auth.sh export ;;
+            http) bash tests/subscriptions/release-host/ask-http-ci.sh ;;
+            *) exit 2 ;;
+          esac
