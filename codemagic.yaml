@@ -1146,3 +1146,35 @@ workflows:
           node tests/subscriptions/customer-device/signing/read-only-inventory.mjs
     artifacts:
       - out/customer-device-inventory/redacted.json
+
+  solapath-staging-native-family-inventory-read-only:
+    name: SOLAPATH Staging — native Family inventory read only
+    instance_type: mac_mini_m2
+    max_build_duration: 5
+    inputs:
+      reviewed_commit:
+        description: Exact native Family reviewed commit
+        type: string
+      reviewed_tree:
+        description: Exact native Family reviewed tree
+        type: string
+      activation:
+        description: Explicit approval of separate five-minute owner inventory read
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      node: "24"
+      vars:
+        NATIVE_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+        NATIVE_REVIEWED_TREE: ${{ inputs.reviewed_tree }}
+        NATIVE_INVENTORY_ACTIVATION: ${{ inputs.activation }}
+    scripts:
+      - name: Verify exact Staging owner group, new build and monthly SKU without writes
+        script: |
+          set -eu
+          set +x
+          umask 077
+          node tests/subscriptions/customer-device/native-family-integration-20261221/inventory.mjs
+    artifacts:
+      - out/native-family-inventory/redacted.json

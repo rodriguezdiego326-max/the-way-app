@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>SOLAPATH Staging · Family test</title>
+<link rel="stylesheet" href="./device.css"></head>
+<body><main>
+<header><p class="wordmark">SOLAPATH STAGING</p><h1>Family subscription test</h1><p class="notice">Private Sandbox qualification. No customer access or production purchases.</p></header>
+<section aria-labelledby="account-label"><h2 id="account-label">Test account</h2><p id="account">Signed out</p>
+<div class="actions"><button id="owner">Sign in as owner</button><button id="adult">Sign in as adult</button><button id="out" class="secondary" hidden>Sign out</button></div></section>
+<section aria-labelledby="state-label"><h2 id="state-label">Sandbox status</h2>
+<dl><dt>Plan</dt><dd id="plan">—</dd><dt>Diagnostic tier</dt><dd id="tier">—</dd><dt>Family seat</dt><dd id="seat">—</dd></dl>
+<button id="status" class="secondary" disabled>Refresh status</button></section>
+<section aria-labelledby="checkout-label"><h2 id="checkout-label">Family Monthly</h2><p id="price">Load the official Sandbox price.</p>
+<div class="actions"><button id="quote" disabled>Review price</button><button id="buy" disabled>Review purchase</button><button id="restore" class="secondary" disabled>Restore test purchases</button></div></section>
+<section aria-labelledby="seat-label"><h2 id="seat-label">Family seat</h2><div class="actions"><button id="invite" disabled>Invite test adult</button><button id="accept" disabled>Accept test seat</button><button id="revoke" class="secondary" disabled>Revoke test seat</button></div></section>
+<p id="message" role="status" aria-live="polite">Use only the temporary SOLAPATH test account.</p>
+</main><script type="module" src="./device.mjs"></script></body></html>
