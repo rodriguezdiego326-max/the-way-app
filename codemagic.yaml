@@ -1178,3 +1178,35 @@ workflows:
           node tests/subscriptions/customer-device/native-family-integration-20261221/inventory.mjs
     artifacts:
       - out/native-family-inventory/redacted.json
+
+  solapath-staging-screenshot-owner:
+    name: SOLAPATH Staging — screenshot-only internal candidate
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed screenshot commit
+        type: string
+      reviewed_tree:
+        description: Exact reviewed screenshot tree
+        type: string
+      activation:
+        description: Separately approved one-attempt screenshot-only activation
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      xcode: "27.2"
+      node: "24"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath.staging
+      vars:
+        SCREENSHOT_COMMIT: ${{ inputs.reviewed_commit }}
+        SCREENSHOT_TREE: ${{ inputs.reviewed_tree }}
+        SCREENSHOT_ACTIVATION: ${{ inputs.activation }}
+    scripts:
+      - name: Verify exact owner scope, compile native screenshot app, sign and deliver once
+        script: bash tests/subscriptions/customer-device/staging-screenshot-20261221/workflow.sh
+    artifacts:
+      - out/staging-screenshot/evidence/*.json
