@@ -33,6 +33,7 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const { language, t } = useLanguage();
+  const localize = (english: string, spanish: string) => language === 'es' ? spanish : english;
 
   const self = adults.find((a) => a.profile_id === accountId);
   const isOwner = self?.family_role === 'OWNER';
@@ -135,7 +136,7 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
                       setRemoveTarget(adult);
                     }}
                     className="btn-ghost text-xs"
-                    aria-label={`Remove ${name} from Family`}
+                    aria-label={localize(`Remove ${name} from Family`, `Quitar a ${name} de Familia`)}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -155,7 +156,7 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
       {!loading && !loadFailed && self && !isOwner && (
         <div className="premium-card p-4 flex items-center justify-between gap-3">
           <p className="text-ivory-500 text-xs leading-relaxed flex-1">
-            Leaving removes your access to this Family's shared content. Your personal data stays with you.
+            {localize("Leaving removes your access to this Family's shared content. Your personal data stays with you.", "Al salir, perderás el acceso al contenido compartido de esta Familia. Tus datos personales permanecen contigo.")}
           </p>
           <button
             onClick={() => {
@@ -165,26 +166,26 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
             }}
             className="btn-ghost text-xs shrink-0"
           >
-            <LogOut size={14} /> Leave
+            <LogOut size={14} /> {localize('Leave', 'Salir')}
           </button>
         </div>
       )}
 
       {!loading && !loadFailed && isOwner && (
         <div className="premium-card p-4">
-          <p className="text-ivory-200 text-sm font-medium mb-1">Family owners can't leave yet</p>
+          <p className="text-ivory-200 text-sm font-medium mb-1">{localize("Family owners can't leave yet", 'Los propietarios de Familia aún no pueden salir')}</p>
           <p className="text-ivory-500 text-xs leading-relaxed">
-            To keep the Family from becoming ownerless, the owner must remain. If you delete your SOLAPATH account, ownership will be safely preserved for another adult when possible.
+            {localize('To keep the Family from becoming ownerless, the owner must remain. If you delete your SOLAPATH account, ownership will be safely preserved for another adult when possible.', 'Para que la Familia no se quede sin propietario, el propietario debe permanecer. Si eliminas tu cuenta de SOLAPATH, la titularidad se conservará de forma segura para otro adulto cuando sea posible.')}
           </p>
         </div>
       )}
 
       {removeTarget && (
         <CircleConfirmDialog
-          title="Remove this adult from your Family?"
-          body="They will immediately lose access to this Family and its shared discipleship content. Their personal SOLAPATH account and private data will not be deleted. Family content already created in this household will remain."
-          confirmLabel="Remove"
-          cancelLabel="Cancel"
+          title={localize('Remove this adult from your Family?', '¿Quitar a este adulto de tu Familia?')}
+          body={localize('They will immediately lose access to this Family and its shared discipleship content. Their personal SOLAPATH account and private data will not be deleted. Family content already created in this household will remain.', 'Perderá de inmediato el acceso a esta Familia y a su contenido compartido de discipulado. No se eliminarán su cuenta personal de SOLAPATH ni sus datos privados. El contenido familiar ya creado en este hogar se conservará.')}
+          confirmLabel={localize('Remove', 'Quitar')}
+          cancelLabel={localize('Cancel', 'Cancelar')}
           destructive
           busy={busy}
           error={actionError}
@@ -195,10 +196,10 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
 
       {leaveOpen && (
         <CircleConfirmDialog
-          title="Leave this Family?"
-          body="You'll lose access to this Family's shared discipleship content. Your personal SOLAPATH data will remain private and unchanged. Shared Family content will remain with the Family."
-          confirmLabel="Leave Family"
-          cancelLabel="Cancel"
+          title={localize('Leave this Family?', '¿Salir de esta Familia?')}
+          body={localize("You'll lose access to this Family's shared discipleship content. Your personal SOLAPATH data will remain private and unchanged. Shared Family content will remain with the Family.", 'Perderás el acceso al contenido compartido de discipulado de esta Familia. Tus datos personales de SOLAPATH seguirán siendo privados y no cambiarán. El contenido familiar compartido se conservará en la Familia.')}
+          confirmLabel={localize('Leave Family', 'Salir de Familia')}
+          cancelLabel={localize('Cancel', 'Cancelar')}
           destructive
           busy={busy}
           error={actionError}
