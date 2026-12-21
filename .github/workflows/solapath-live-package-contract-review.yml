@@ -1,0 +1,43 @@
+name: SOLAPATH live fixture package shape review
+on:
+  push:
+    branches: [codex/solapath-live-package-contract-review-20261221]
+    paths: ['.github/workflows/solapath-live-package-contract-review.yml']
+permissions:
+  contents: read
+jobs:
+  web-only:
+    if: github.run_attempt == 1 && github.event.before == '5ef7a2b2204f0023166cb3e7517af78d50e4ec14'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify exact review parent
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "5ef7a2b2204f0023166cb3e7517af78d50e4ec14"
+          test "$(git rev-parse 'HEAD^'^{tree})" = "1f52aca031325e754bc08bb1f872d2280586dde3"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-live-package-contract-review.yml"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Pure manifest and key shape checks
+        run: node --test tests/subscriptions/customer-device/live-package-contract.test.mjs
+      - name: Compile actual app with synthetic key and identities only
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/customer-device.json" <<'JSON'
+          {"fixtures":{"solapath-owner-features-auditowner@example.invalid":"a54596bf-7248-4e60-a144-2312b631bfb0","solapath-owner-features-auditadult@example.invalid":"b54596bf-7248-4e60-a144-2312b631bfb0"},"families":{"c54596bf-7248-4e60-a144-2312b631bfb0":["a54596bf-7248-4e60-a144-2312b631bfb0","b54596bf-7248-4e60-a144-2312b631bfb0"]}}
+          JSON
+          export SOLAPATH_CUSTOMER_DEVICE_PUBLIC_KEY=sb_publishable_synthetic_test_only
+          digest="$(sha256sum "$RUNNER_TEMP/customer-device.json" | awk '{print $1}')"
+          node scripts/build-customer-device-web.mjs "$RUNNER_TEMP/customer-device.json" "$RUNNER_TEMP/live-shape-dist"
+          node scripts/check-customer-device-web.mjs --live "$RUNNER_TEMP/live-shape-dist" "$RUNNER_TEMP/customer-device.json" "$digest"
+          if node scripts/check-customer-device-web.mjs --live "$RUNNER_TEMP/live-shape-dist" "$RUNNER_TEMP/customer-device.json" "$(printf '0%.0s' {1..64})"; then exit 1; fi
+          unset SOLAPATH_CUSTOMER_DEVICE_PUBLIC_KEY
+          if node scripts/check-customer-device-web.mjs "$RUNNER_TEMP/live-shape-dist"; then exit 1; fi
+          echo "Real compiled web payload shape and negative controls PASS; synthetic only, not signed or connected"
