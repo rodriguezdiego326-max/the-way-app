@@ -1,15 +1,13 @@
-# SOLAPATH real-schema multilineage reconciliation — isolated review
+# SOLAPATH private verification adapter qualification
 
-December 20, 2026 Central. **No deployment, no live entitlement action, no release readiness.** This standalone qualification branch is not mergeable.
-
-A read-only PostgreSQL catalog inspection of Staging V2 confirmed server 17.12 and the actual private fixture-only customer_sandbox writer, session checker, release gate, and source table column shapes. The pinned ordinary rehearsal source at a17c04091aca449c274d0f359ee5abfda0e378c9 (staging-temp-rehearsal.sql Git blob 35679d4f1f31a2bae91f448b9f4c611760e584fe) was manually reviewed. Its writer, session check, and release gate matched the catalog function definitions exactly after changing only the synthetic fixture identity, temporary schema names, and rehearsal advisory lock to the actual shared pair. The reviewed source-derived writer in this lab uses that actual pair. No live records or actual fixture IDs are present. Schema objects are recreated only inside the named disposable lab, from catalog column types with synthetic fixture constraints and defaults; they are not a full hosted schema dump.
-
-The operator maps the private source snapshot to complete exact receipt/notification evidence (including recording/arrival microseconds, payload digest, queue metadata, session eligibility, control rows, grace/retry sources and frozen old history). It requires a private frozen baseline/policy, two lineages, six frozen unmatched old notices and a terminal old notice, complete independently verified normalized signed proof chain with terminal old and active newest status, strict explicit retry false, no signed grace, fresh read order, no overlap or active stored receipt. It locks all selected source tables NOWAIT and takes the same advisory lock as the receipt writer. Only the latest current ordinary proof is passed to the existing source-derived writer; postconditions require exact preservation of all other receipt rows and snapshot fields, Family with checkout paused, current period, wall-clock session and proof freshness. Any mismatch raises and rolls back. There is no customer-facing RPC; lab functions are revoked from app roles.
-
-The proof fixture is synthetic, not a cryptographic verifier. PostgreSQL cannot infer or authenticate Apple signatures; the normalized JSON may enter the private operator only through a separately reviewed trusted SDK worker. In particular Apple retry null/absent remains a hard refusal; no signed grace is inferred, and the old and newer unmatched notices remain open. The lab private baseline table and synthetic writer/schema are NOT live migrations. Exact physical deployed indexes, policies, ownership, schema defaults, and real signed-proof adapter are separate integration gates. The previous 56-case abstract lab succeeded; this is a distinct real-schema-shaped suite.
-
-## Reproduction
-
-Run the isolated CI workflow on the dedicated qualification branch. One standard Ubuntu job with 10-minute cap, no credentials, network disabled during PostgreSQL execution. No app code, Codemagic config, or hosted service calls. The runner must report every planned case as passed; a subset, missing runtime or failed assertion is not a pass.
-
-Next after verified source-schema qualification: integrate the private trusted SDK proposal adapter and resolve outstanding fresh signed evidence/contract, review actual RLS/ACL and deployment guard, and obtain approval for any future hosted action. Keep distribution blocked.
+Disposable synthetic test branch only. No hosted database calls, no Apple calls, no
+client routes or credentials, no production configuration, no release authority.
+The verifier and Apple API clients in tests are fake injected dependencies, not
+the real signed-data verification SDK. The scope is to connect the shape of the
+trusted normalized response to the already qualified operator in a disposable
+schema, with explicit signed false retry and no inferred grace. The SQL writer
+runs only in the local named test database. Actual Apple verification and any
+live isolated deployment require separate qualification and authorization.
+The old six gaps are deliberately preserved. Only the most recent fully
+verified ordinary successor is eligible in the synthetic scenario, not the
+elapsed successors. A transport failure is reported as unverified, never retried.
