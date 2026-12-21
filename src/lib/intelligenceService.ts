@@ -308,6 +308,7 @@ async function retrieveRelevantMemories(
 // ============================================================
 
 export async function saveMemoryProposal(
+  ownerId: string,
   content: string,
   type: string,
   sensitivity: 'normal' | 'personal' | 'highly_sensitive',
@@ -332,14 +333,32 @@ export async function saveMemoryProposal(
     highly_sensitive: 'high',
   };
 
-  await supabase.from('memories').insert({
+  const clean = content.trim();
+  if (!ownerId || !clean || clean.length > 4000) throw new Error('memory_invalid');
+  const first = await supabase.auth.getSession();
+  const original = first.data.session;
+  if (first.error || !original?.access_token || original.user.id !== ownerId) throw new Error('account_changed');
+  const sameLogin = trackLogin(original);
+  const current = async () => {
+    const session = await supabase.auth.getSession();
+    if (session.error || !sameLogin(session.data.session)) throw new Error('account_changed');
+  };
+  const actor = await supabase.auth.getUser();
+  if (actor.error || actor.data.user?.id !== ownerId) throw new Error('account_changed');
+  const consent = await supabase.rpc('my_memory_retrieval_allowed_v1');
+  if (consent.error || consent.data !== true) throw new Error('memory_unavailable');
+  await current();
+  const { data, error } = await supabase.from('memories').insert({
+    user_id: ownerId,
     category: categoryMap[type] || 'life',
-    content,
+    content: clean,
     source: 'user_input',
     active: true,
     user_confirmed: true,
     sensitivity: sensitivityMap[sensitivity] || 'low',
-  });
+  }).select('id,user_id,active,user_confirmed').maybeSingle();
+  if (error || !data?.id || data.user_id !== ownerId || data.active !== true || data.user_confirmed !== true) throw new Error('memory_unconfirmed');
+  await current();
 }
 
 // ============================================================
@@ -400,3 +419,4 @@ async function retrieveMemoryEvidence(
   }
   return selected;
 }
+

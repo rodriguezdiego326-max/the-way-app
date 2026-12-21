@@ -928,6 +928,7 @@ function AccountAskScreen({ theologicalDepth, profile, onOpenBibleReference, ini
                   t={t}
                   askLang={askLang}
                   memoryEnabled={memoryEnabled}
+                  ownerId={owner}
                   onDismissProposal={(pid) => {
                     vibrate(6);
                     setDismissedProposals((prev) => new Set(prev).add(pid));
@@ -1417,6 +1418,7 @@ interface AssistantMessageProps {
   t: typeof ASK_STRINGS[AskLang];
   askLang: AskLang;
   memoryEnabled: boolean;
+  ownerId: string;
   onDismissProposal: (id: string) => void;
   onShowSources: () => void;
   onShowBiblicalBasis: () => void;
@@ -1435,6 +1437,7 @@ function AssistantMessage({
   t,
   askLang,
   memoryEnabled,
+  ownerId,
   onDismissProposal,
   onShowSources,
   onShowBiblicalBasis,
@@ -1454,7 +1457,7 @@ function AssistantMessage({
   }, []);
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
   const activeProposals = response.memory_proposals || [];
-  const visibleProposals = activeProposals.filter((_, i) => !dismissedProposals.has(`${itemId}-${i}`));
+  const visibleProposals = activeProposals.map((proposal, idx) => ({proposal, idx})).filter(({idx}) => !dismissedProposals.has(`${itemId}-${idx}`));
 
   function handleCopy() {
     vibrate(6);
@@ -1671,12 +1674,14 @@ function AssistantMessage({
       </div>
 
       {/* Memory proposals */}
-      {visibleProposals.length > 0 && (
+      {ownerId && memoryEnabled && visibleProposals.length > 0 && (
         <div className="mt-4 flex flex-col gap-2">
-          {visibleProposals.map((proposal, idx) => (
+          {visibleProposals.map(({proposal, idx}) => (
             <MemoryProposalCard
               key={idx}
               proposal={proposal}
+              ownerId={ownerId}
+              language={askLang}
               onDismiss={() => onDismissProposal(`${itemId}-${idx}`)}
             />
           ))}
@@ -1780,3 +1785,4 @@ function AssistantMessage({
     </div>
   );
 }
+

@@ -1,0 +1,15 @@
+do $guard$
+begin
+ if (select md5(prosrc) from pg_proc where oid='private.staging_customer_fixture_actor_v1()'::regprocedure) is distinct from 'a9256f6576e579b7a508febf84e53419' or (select md5(prosrc) from pg_proc where oid='private.memory_retrieval_allowed_v1()'::regprocedure) is distinct from '184aac6f0906a710216639355d8e3de3' then raise exception 'fixture or consent predicate drift'; end if;
+ if (select encode(sha256(convert_to(string_agg(c.relname||':'||c.oid::text,',' order by c.relname),'UTF8')),'hex') from pg_class c where c.relnamespace='billing_candidate'::regnamespace and c.relname in ('customer_sandbox_receipts','sandbox_family_grace','customer_sandbox_window','staging_family_apple_sandbox_events','observations','grace_evidence','refresh_jobs') and c.relkind='r') is distinct from 'd0c74f284cba939f6550d704f41e6ebd78f8096ba4993b58a480188dd6e3f50b' then raise exception 'not staging'; end if;
+ if billing_candidate.release_enabled() is not false or exists(select from billing_candidate.customer_sandbox_window) or (select enabled from billing_candidate.purchase_binding_config where singleton) is not false or (select enabled from billing_candidate.feature_enforcement_config where singleton) is not false or (select enabled from billing_candidate.grace_config where singleton) is not false then raise exception 'flags changed'; end if;
+ if not (select relrowsecurity from pg_class where oid='public.memories'::regclass) or (select count(*) from pg_policies where schemaname='public' and tablename='memories')<>1 or not exists(select from pg_policies where schemaname='public' and tablename='memories' and policyname='a17_select_memories' and cmd='SELECT' and roles=array['authenticated']::name[] and qual='(user_id = ( SELECT private.staging_export_actor() AS staging_export_actor))') then raise exception 'memory policy drift'; end if;
+ if has_table_privilege('authenticated','public.memories','insert,update,delete') or has_any_column_privilege('authenticated','public.memories','insert,update') then raise exception 'existing memory write grants'; end if;
+end $guard$;
+grant insert(user_id,category,content,source,active,user_confirmed,sensitivity),update(active),delete on public.memories to authenticated;
+create policy owner_fixture_insert_memory_v1 on public.memories for insert to authenticated
+ with check(user_id=(select private.staging_customer_fixture_actor_v1()) and (select public.my_memory_retrieval_allowed_v1()) and active and user_confirmed and source='user_input' and char_length(content) between 1 and 4000 and content ~ '[^[:space:]]');
+create policy owner_fixture_update_memory_v1 on public.memories for update to authenticated
+ using(user_id=(select private.staging_customer_fixture_actor_v1()))
+ with check(user_id=(select private.staging_customer_fixture_actor_v1()) and (not active or (select public.my_memory_retrieval_allowed_v1())));
+create policy owner_fixture_delete_memory_v1 on public.memories for delete to authenticated using(user_id=(select private.staging_customer_fixture_actor_v1()));

@@ -262,8 +262,8 @@ export function inspectWeb(root, key, {signIn = false, customerDevice = false} =
       ['staging_ios_request_denied','staging_ios_fixture_required']),
     'staging_push_disabled', 'staging_browser_disabled', ...(signIn ? [...Object.values(SIGN_IN_FIXTURES),
       'staging_today_smoke_unavailable', 'Scripture is unavailable right now.', 'La Escritura no está disponible en este momento.'] :
-      ['deletion-v1', 'Account options', 'Opciones de cuenta', 'Your profile was removed.', 'Se eliminó tu perfil.', 'Type DELETE', 'Escribe ELIMINAR'])]) {
-    requireSafe(script.includes(mark), 'Incomplete staging client');
+      [...(customerDevice ? [] : ['deletion-v1']), 'Account options', 'Opciones de cuenta', 'Your profile was removed.', 'Se eliminó tu perfil.', 'Type DELETE', 'Escribe ELIMINAR'])]) {
+    requireSafe(script.includes(mark), 'Incomplete staging client: required marker index ' + [origin, key, authPrefix(signIn, customerDevice)].indexOf(mark) + (mark === key ? '' : ' (' + mark + ')'));
   }
   const hash = createHash('sha256');
   const names = files(root);

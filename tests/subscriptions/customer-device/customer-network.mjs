@@ -171,7 +171,16 @@ export function customerFixtureFetch(target, key, send, personalOwners, personal
         scoped(u,owner,id);if(!u.searchParams.has('id')||u.searchParams.get('archived_at')!=='is.null')fail();
         if(method==='PATCH'){const b=await body(req);if(!only(b,['archived_at'])||typeof b.archived_at!=='string'||!Number.isFinite(Date.parse(b.archived_at)))fail();}
         out=normalized(req,u);
-      }else fail(); // Memory and Family mutations require separate hosted qualification.
+      }else if(table==='memories'&&method==='POST'){
+        const b=await body(req);
+        if(!only(b,['user_id','category','content','source','active','user_confirmed','sensitivity'])||b.user_id!==id||b.active!==true||b.user_confirmed!==true||b.source!=='user_input'||
+          typeof b.content!=='string'||!b.content.trim()||b.content.length>4000||!['low','medium','high'].includes(b.sensitivity)||
+          !['life_stage','life','family','work','school','spiritual_growth','bible_study','prayer','church','goals','important_event','struggle','recurring_question','reflection','walk','life_event','preference'].includes(b.category))fail();
+      }else if(table==='memories'&&['PATCH','DELETE'].includes(method)){
+        if(!exact(u,owner,id))fail(); // Bulk deletion must name the current owner explicitly.
+        if(method==='PATCH'){const b=await body(req);if(!u.searchParams.has('id')||!only(b,['active'])||typeof b.active!=='boolean')fail();}
+        out=normalized(req,u);
+      }else fail(); // Family mutations remain unavailable.
     }else fail();
     if(stamp!==revision||!active||active.token!==token||pending)fail();
     const res=await transmit(out);
