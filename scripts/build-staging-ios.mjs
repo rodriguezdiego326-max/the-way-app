@@ -7,6 +7,10 @@ import {pathToFileURL} from 'node:url';
 import {STAGING_REF} from './verify-subscription-staging-anonymous.mjs';
 import {STAGING_PUBLISHABLE_KEY} from './run-staging-expired-token-ci.mjs';
 
+import {customerFixtureFetch} from '../tests/subscriptions/customer-device/customer-network.mjs';
+import {personalExportOwners, personalExportColumns} from '../tests/subscriptions/customer-device/export-scope.mjs';
+export const CUSTOMER_DEVICE_BRANCH = 'codex/solapath-staging-customer-device-20261220';
+
 export const SIGN_IN_BRANCH = 'codex/staging-family-checkout-receipt-recovery';
 export const SIGN_IN_FIXTURES = Object.freeze({ 'family-expiry-sandbox@example.invalid': '38bd8279-0a13-462b-9563-45d5c830ea5d' });
 
@@ -17,12 +21,14 @@ function requireSafe(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function authPrefix(signIn) {
+function authPrefix(signIn, customerDevice = false) {
+  if (customerDevice) return 'solapath_staging_customer_auth_';
   return signIn ? 'solapath_staging_signin_auth_' : prefix;
 }
 
-export function configuration(env, {signIn = false} = {}) {
-  const branch = signIn ? SIGN_IN_BRANCH : 'codex/ios-subscription-release-integration';
+export function configuration(env, {signIn = false, customerDevice = false} = {}) {
+  requireSafe(!(signIn && customerDevice), 'Wrong staging identity');
+  const branch = customerDevice ? CUSTOMER_DEVICE_BRANCH : signIn ? SIGN_IN_BRANCH : 'codex/ios-subscription-release-integration';
   requireSafe(env.CM_BRANCH === branch &&
     env.BUNDLE_ID === 'com.rfgforge.solapath.staging' &&
     env.SOLAPATH_STAGING_PROJECT === STAGING_REF &&
@@ -31,7 +37,7 @@ export function configuration(env, {signIn = false} = {}) {
     'Rejecting shared client or server settings');
   // The sign-in check uses the same public Staging V2 key as its verified
   // Auth qualification. Legacy staging workflows keep their configured key.
-  const key = signIn ? STAGING_PUBLISHABLE_KEY : env.SOLAPATH_STAGING_PUBLISHABLE_KEY;
+  const key = (signIn || customerDevice) ? STAGING_PUBLISHABLE_KEY : env.SOLAPATH_STAGING_PUBLISHABLE_KEY;
   requireSafe(typeof key === 'string' && /^sb_publishable_[A-Za-z0-9_-]{12,300}$/.test(key),
     'Expected a staging publishable key');
   return key;
@@ -158,12 +164,14 @@ export function restrictedFetch(target, send, signInFixtures = null) {
   };
 }
 
-export function stagingWebOptions(key, outDir = 'dist', {signIn = false} = {}) {
+export function stagingWebOptions(key, outDir = 'dist', {signIn = false, customerDevice = false} = {}) {
+  requireSafe(!(signIn && customerDevice), 'Wrong staging identity');
   const lock = 'virtual:staging-ios-lock';
   const settings = {
     VITE_SUPABASE_URL: origin, VITE_SUPABASE_ANON_KEY: key,
     VITE_STAGING_FAMILY_EXPIRY_TEST: signIn ? 'true' : 'false',
     VITE_STAGING_FAMILY_SANDBOX_CHECKOUT: signIn ? 'true' : 'false',
+    ...(customerDevice ? {VITE_SOLAPATH_ACCOUNT_EXPORT: 'v9'} : {}),
     VITE_ENCODER_GATEWAY_ENABLED: 'false', VITE_ENCODER_GATEWAY_URL: '',
     VITE_ENCODER_GATEWAY_MEDIA_BASE_URL: '', VITE_SOLAPATH_INVITE_BASE_URL: 'https://links.invalid',
   };
@@ -177,6 +185,16 @@ export function stagingWebOptions(key, outDir = 'dist', {signIn = false} = {}) {
         if ([lock, '@capacitor/push-notifications', '@capacitor/browser'].includes(id)) return '\0' + id;
       },
       load(id) {
+        if (id === '\0' + lock && customerDevice) return [
+          'globalThis.fetch=(' + customerFixtureFetch.toString() + ')(' +
+            JSON.stringify(origin) + ',' + JSON.stringify(key) + ',globalThis.fetch.bind(globalThis),' +
+            JSON.stringify(personalExportOwners) + ',' + JSON.stringify(personalExportColumns) + ');',
+          // Lock the other ordinary browser network paths in the owner fixture bundle.
+          'if(globalThis.XMLHttpRequest){const p=globalThis.XMLHttpRequest.prototype;Object.defineProperty(p,"open",{value(){throw Error("customer_fixture_xhr_denied")},configurable:false,writable:false});}',
+          'for(const name of ["WebSocket","EventSource"]){const C=globalThis[name];if(C)Object.defineProperty(globalThis,name,{value:class extends C{constructor(){throw Error("customer_fixture_stream_denied")}},writable:false,configurable:false});}',
+          'if(globalThis.navigator?.sendBeacon)Object.defineProperty(globalThis.navigator,"sendBeacon",{value:()=>false,writable:false,configurable:false});',
+          'if(globalThis.open)Object.defineProperty(globalThis,"open",{value:()=>null,writable:false,configurable:false});',
+        ].join('\n');
         if (id === '\0' + lock) return 'globalThis.fetch = (' + restrictedFetch.toString() +
           ')(' + JSON.stringify(origin) + ', globalThis.fetch.bind(globalThis), ' +
           JSON.stringify(signIn ? SIGN_IN_FIXTURES : null) + ');';
@@ -194,7 +212,7 @@ export function stagingWebOptions(key, outDir = 'dist', {signIn = false} = {}) {
         // Vite substitutes the single allowed backend and hashes the assets.
         let next = code.replace(/\b(https?|wss?|rtmps?):\/\/[a-z0-9][\w.-]*(?::\d+)?/gi, '$1://service.invalid');
         if (id === resolve('src/main.tsx')) next = "import '" + lock + "';\n" + next;
-        if (id === resolve('src/lib/secureStorage.ts')) next = next.replace('solapath_auth_', authPrefix(signIn));
+        if (id === resolve('src/lib/secureStorage.ts')) next = next.replace('solapath_auth_', authPrefix(signIn, customerDevice));
         return next;
       },
       transformIndexHtml: {order: 'pre', handler(html) {
@@ -231,14 +249,17 @@ export function checkBytes(bytes, key) {
     'Disallowed service, storage prefix or credential');
 }
 
-export function inspectWeb(root, key, {signIn = false} = {}) {
+export function inspectWeb(root, key, {signIn = false, customerDevice = false} = {}) {
+  requireSafe(!(signIn && customerDevice), 'Wrong staging identity');
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   requireSafe(html.includes('http-equiv="Content-Security-Policy" content="' + policy + '"') &&
     !/https?:\/\//.test(html.replace(policy, '')), 'Unexpected staging policy');
   const entry = html.match(/<script\b[^>]*\bsrc="\.\/(assets\/[\w.-]+\.js)"/)?.[1];
   requireSafe(entry, 'Missing local app entry');
   const script = readFileSync(join(root, entry), 'utf8');
-  for (const mark of [origin, key, authPrefix(signIn), 'staging_ios_request_denied', 'staging_ios_fixture_required',
+  for (const mark of [origin, key, authPrefix(signIn, customerDevice),
+    ...(customerDevice ? ['customer_fixture_request_denied','customer-device-qualification-v1','customer_fixture_xhr_denied','customer_fixture_stream_denied','export_my_communication_email_history_v1','start_ask_chat_v1'] :
+      ['staging_ios_request_denied','staging_ios_fixture_required']),
     'staging_push_disabled', 'staging_browser_disabled', ...(signIn ? [...Object.values(SIGN_IN_FIXTURES),
       'staging_today_smoke_unavailable', 'Scripture is unavailable right now.', 'La Escritura no está disponible en este momento.'] :
       ['deletion-v1', 'Account options', 'Opciones de cuenta', 'Your profile was removed.', 'Se eliminó tu perfil.', 'Type DELETE', 'Escribe ELIMINAR'])]) {
@@ -275,8 +296,8 @@ export function inspectApp(app, key, options) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const options = {signIn: args[0] === '--sign-in-only'};
-  if (options.signIn) args.shift();
+  const options = {signIn: args[0] === '--sign-in-only', customerDevice: args[0] === '--customer-device'};
+  if (options.signIn || options.customerDevice) args.shift();
   const key = configuration(process.env, options);
   const [mode, app] = args;
   if (mode === '--build') {
@@ -302,3 +323,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   });
 }
+
