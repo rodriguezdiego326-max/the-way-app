@@ -1,4 +1,4 @@
-// Offline A-18–A-20 handler checks. The client below models the two separate
+// Historical offline A-18–A-20 legacy handler checks. The client below models the two separate
 // commits. It cannot prove SQL rollback, cascades, session invalidation or UI retry.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,9 +6,9 @@ import {test} from 'node:test';
 import {Script} from 'node:vm';
 import ts from 'typescript';
 
-// Compile only the tracked handler. No live environment, network, real Supabase
+// Compile only the pinned historical handler; paired-runtime.test.mjs covers the customer route. No live environment, network, real Supabase
 // client or runtime listener is provided. Request values never become code.
-const path = new URL('../../supabase/functions/delete-account/index.ts', import.meta.url);
+const path = new URL('./release-host/customer-closure/legacy-delete-account.ts', import.meta.url);
 const {outputText} = ts.transpileModule(readFileSync(path, 'utf8'), {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
 });
@@ -182,3 +182,4 @@ test('unexpected exceptions return an unconfirmed outcome and never leak excepti
     assert.deepEqual(f.logs, [['delete-account unexpected error', 'Error']]);
   }
 });
+
