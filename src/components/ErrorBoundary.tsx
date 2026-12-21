@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react';
 
 interface Props {
   children: ReactNode;
+  safeFallback?: { title: string; message: string; retry: string };
 }
 interface State {
   hasError: boolean;
@@ -17,7 +18,12 @@ export default class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error) {
-    console.error('[ErrorBoundary]', error);
+    if (this.props.safeFallback) {
+      // The fixture startup boundary never emits raw errors or account data.
+      console.error('[ErrorBoundary] Isolated startup failed');
+    } else {
+      console.error('[ErrorBoundary]', error);
+    }
   }
 
   render() {
@@ -28,15 +34,15 @@ export default class ErrorBoundary extends Component<Props, State> {
             <div className="w-12 h-12 rounded-xl bg-error/10 border border-error/20 flex items-center justify-center mx-auto mb-4">
               <AlertCircle size={22} className="text-error" />
             </div>
-            <p className="text-ivory-100 font-medium text-sm mb-2">Something went wrong</p>
+            <p className="text-ivory-100 font-medium text-sm mb-2">{this.props.safeFallback?.title ?? 'Something went wrong'}</p>
             <p className="text-ivory-500 text-xs leading-relaxed">
-              {this.state.message}
+              {this.props.safeFallback?.message ?? this.state.message}
             </p>
             <button
               onClick={() => this.setState({ hasError: false, message: '' })}
               className="btn-secondary mt-4 text-xs"
             >
-              Try Again
+              {this.props.safeFallback?.retry ?? 'Try Again'}
             </button>
           </div>
         </div>

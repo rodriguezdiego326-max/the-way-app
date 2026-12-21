@@ -119,9 +119,11 @@ import BetaFeedbackScreen from '@/screens/BetaFeedbackScreen';
 
 type AppState = 'splash' | 'onboarding' | 'app';
 
-// Only the isolated TestFlight target uses this mode. Its network policy
-// intentionally excludes Realtime, notification feeds and the daily walk.
-const stagingRecovery = import.meta.env?.MODE === 'staging-recovery';
+// Both isolated TestFlight targets deliberately disable realtime, native push
+// and receipt recovery. Keep the customer fixture's distinct Vite mode and
+// auth namespace; do not enable a transport that its package explicitly denies.
+const stagingCustomerDevice = import.meta.env?.MODE === 'staging-customer-device';
+const stagingRecovery = import.meta.env?.MODE === 'staging-recovery' || stagingCustomerDevice;
 
 // A restart during sign-out must not restore private screens. This local
 // marker can only require an explicit retry. It never authorizes a logout.
@@ -1553,10 +1555,19 @@ function AccountStartup({ onReadOfflineBible }: { onReadOfflineBible: () => void
   </div>;
 }
 
+function CustomerDeviceStartupGuard({ children }: { children: ReactNode }) {
+  const { language } = useLanguage();
+  const safeFallback = language === 'es'
+    ? { title: 'No se pudo iniciar SOLAPATH', message: 'Intenta abrir la aplicación de nuevo. Si el problema persiste, comunícate con soporte.', retry: 'Reintentar' }
+    : { title: 'Could not start SOLAPATH', message: 'Try opening the app again. If the problem continues, contact support.', retry: 'Try again' };
+  return <ErrorBoundary safeFallback={safeFallback}>{children}</ErrorBoundary>;
+}
+
 export default function App() {
+  const startup = <OfflineReadingBoundary renderApp={(onReadOfflineBible) => <AccountStartup onReadOfflineBible={onReadOfflineBible} />} />;
   return (
     <LanguageProvider>
-      <OfflineReadingBoundary renderApp={(onReadOfflineBible) => <AccountStartup onReadOfflineBible={onReadOfflineBible} />} />
+      {stagingCustomerDevice ? <CustomerDeviceStartupGuard>{startup}</CustomerDeviceStartupGuard> : startup}
     </LanguageProvider>
   );
 }
