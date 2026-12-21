@@ -117,7 +117,9 @@ export function customerFixtureFetchV2(target, send, configuration) {
       const b=await payload(req), name=u.pathname.slice('/rest/v1/rpc/'.length);
       if (name==='start_ask_chat_v1') {
         if (!keys(b,['p_account','p_chat','p_question','p_intent','p_language']) || b.p_account!==id || !uuid.test(b.p_chat) || typeof b.p_question!=='string' || !b.p_question.trim() || typeof b.p_intent!=='string' || !['en','es'].includes(b.p_language)) deny();
-      } else if (['my_account_removal_pending_v1','my_memory_retrieval_allowed_v1','get_my_membership_preview_status'].includes(name)) {
+      } else if (['my_account_removal_pending_v1','my_memory_retrieval_allowed_v1','get_my_membership_preview_status',
+        'export_my_push_records_v1','export_my_billing_records_v1','export_my_community_records_v1',
+        'export_my_former_household_invitations_v1','export_my_communication_preferences_v1','export_my_communication_email_history_v1'].includes(name)) {
         if (Object.keys(b).length) deny();
       } else if (name==='get_family_account_summaries') {
         if (!keys(b,['p_family_profile_id']) || !familyAllowed(b.p_family_profile_id,id)) deny();

@@ -12,7 +12,7 @@ export function customerDeviceOptions(key, configuration, outDir='dist') {
   customerFixtureFetchV2(origin,()=>{},configuration);
   const options=stagingWebOptions(key,outDir,{signIn:false});
   options.mode='staging-customer-device';
-  options.define['import.meta.env.VITE_SOLAPATH_ACCOUNT_EXPORT']=JSON.stringify('v3');
+  options.define['import.meta.env.VITE_SOLAPATH_ACCOUNT_EXPORT']=JSON.stringify('v9');
   const isolation=options.plugins[0], oldLoad=isolation.load, oldTransform=isolation.transform;
   isolation.load=function(id){
     if(id==='\0virtual:staging-ios-lock') return `globalThis.fetch=(${customerFixtureFetchV2.toString()})(${JSON.stringify(origin)},globalThis.fetch.bind(globalThis),${JSON.stringify(configuration)});\n`+
