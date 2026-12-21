@@ -93,7 +93,7 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <p className="ui-label">{t('Adults With Access')}</p>
-        {isOwner && (
+        {!loading && !loadFailed && isOwner && (
           <button onClick={() => { vibrate(8); onInviteAdult(); }} className="btn-ghost text-xs">
             <Plus size={14} /> {t('Invite Adult')}
           </button>
