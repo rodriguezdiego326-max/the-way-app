@@ -1,0 +1,38 @@
+name: One-use SOLAPATH Staging 364 disposable owner fixtures
+on:
+  push:
+    branches: [codex/solapath-staging-364-fixture-provision-20261221]
+    paths: ['.github/workflows/solapath-provision-364.yml']
+permissions:
+  id-token: write
+jobs:
+  qualification:
+    if: github.run_attempt == 1 && github.actor == 'rodriguezdiego326-max' && github.event.before == 'b7f0bf9522ab0fc32e1a742f496481fb17673c7f'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Wait for exact scoped qualification binding
+        run: sleep 100
+      - name: Invoke fixture-only Staging exercise
+        run: |
+          node --input-type=module <<'NODE'
+          const run=process.env.GITHUB_RUN_ID;
+          const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          if(url.protocol!=='https:'||!url.hostname.endsWith('.actions.githubusercontent.com'))throw Error('Invalid issuer URL');
+          url.searchParams.set('audience','solapath-provision-364-'+run);
+          const auth=await fetch(url,{redirect:'error',headers:{authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}});
+          if(!auth.ok)throw Error('OIDC unavailable');
+          const token=(await auth.json()).value;
+          if(typeof token!=='string'||token.length<100)throw Error('Missing credential');
+          const r=await fetch('https://axlfbhiedcrefyffmfvs.supabase.co/functions/v1/staging-364-fixture-provision',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+token},signal:AbortSignal.timeout(120000)});
+          const d=await r.json().catch(()=>({}));
+          const valid=x=>typeof x==='string'&&/^[a-z0-9_]{1,80}$/.test(x);
+          const uuid=x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x);
+          const base64=x=>typeof x==='string'&&x.length>12&&x.length<10000&&/^[A-Za-z0-9+/=]+$/.test(x);
+          const v=d.receipt,e=d.encrypted;
+          const ok=r.status===200&&d.ok===true&&v?.verified===true&&v.runId===run&&uuid(v.familyId)&&v.releaseEnabled===false&&v.providerCalls===0&&Array.isArray(v.fixtures)&&v.fixtures.length===2&&v.fixtures.every(f=>uuid(f.id)&&f.email==='solapath-owner-features-'+run+'-'+String(f.role).toLowerCase()+'@example.invalid'&&['OWNER','ADULT'].includes(f.role)&&['en','es'].includes(f.language)&&Number.isSafeInteger(f.createdAt))&&new Set(v.fixtures.map(f=>f.id)).size===2&&new Set(v.fixtures.map(f=>f.role)).size===2&&base64(e?.wrapped)&&base64(e?.iv)&&base64(e?.ciphertext);
+          if(!ok){console.log(JSON.stringify({status:r.status,failed:valid(d.failed)?d.failed:'',clean:d.clean===true}));throw Error('Fixture provisioning incomplete')}
+          const fixtures=v.fixtures.map(({id,email,role,language,createdAt})=>({id,email,role,language,createdAt}));
+          const receipt={runId:run,familyId:v.familyId,openedAt:v.openedAt,verifiedAt:v.verifiedAt,fixtures,configuration:{fixtures:Object.fromEntries(fixtures.map(f=>[f.email,f.id])),families:{[v.familyId]:fixtures.map(f=>f.id).sort()}},releaseEnabled:false,providerCalls:0,verified:true};
+          console.log('SOLAPATH_364_ENCRYPTED_RECEIPT '+JSON.stringify({receipt,encrypted:{wrapped:e.wrapped,iv:e.iv,ciphertext:e.ciphertext}}));
+          NODE
