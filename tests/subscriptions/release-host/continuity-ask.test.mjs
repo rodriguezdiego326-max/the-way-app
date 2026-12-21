@@ -1,5 +1,5 @@
 import {stripTypeScriptTypes} from 'node:module';
-import {packet} from './continuity-packet.mjs';
+import {askFiles} from './continuity-ask-packet.mjs';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import {test,after} from 'node:test';
 const tmp=mkdtempSync(join(tmpdir(),'ask-transaction-'));
 after(()=>rmSync(tmp,{recursive:true,force:true}));
-const files=packet({sha:'0'.repeat(40),branch:'codex/staging-continuity-run-363-7',run:'1',expires:1});
+// Do not bypass the old combined packet's exact source pins.
+const files=askFiles();
 for(const {name,content} of files)writeFileSync(join(tmp,name),name==='ask-handler.ts'?stripTypeScriptTypes(content,{mode:'transform'}):content);
 test('candidate cannot call a provider, read environment secrets or open a listener',()=>{
  const wrapper=files.find(f=>f.name==='ask-handler.ts').content;
