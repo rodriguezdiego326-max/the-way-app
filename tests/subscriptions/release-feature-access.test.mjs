@@ -248,13 +248,19 @@ for(const [language,question,specific] of [
   const prayers=['Patience paciencia','unrelated-private'].map((title,i)=>({
    title,id:'p'+i,user_id:uid,description:'private-body',status:'active',created_at:'2026-11-01T00:00:00Z'
   }));
-  let handler,profiles=0;
+  let handler,permissionChecks=0;
   runInNewContext(retrievalSource,{URL,Request,Response,AbortSignal,
    Deno:{serve:fn=>{handler=fn},env:{get:key=>key==='SUPABASE_URL'?'http://kong:8000':'fixture'}},
-   fetch:async url=>{
+   fetch:async (url,options)=>{
     const table=new URL(url).pathname.split('/').pop();
     if(table==='user')return Response.json({id:uid});
-    if(table==='profiles'){profiles++;return Response.json([profile])}
+    if(table==='my_memory_retrieval_allowed_v1'){
+     permissionChecks++;
+     assert.equal(options.method,'POST');assert.equal(options.body,'{}');
+     assert.equal(options.headers.Authorization,'Bearer test');assert.equal(options.headers.apikey,'fixture');
+     assert.equal(new URL(url).search,'');
+     return Response.json(profile.memory_enabled===true&&profile.ai_processing_consent===true&&profile.ai_processing_consent_version==='2026-11-05-v1');
+    }
     return Response.json(table==='prayers'?prayers:[]);
    }});
   const app=actorClient({
@@ -270,7 +276,7 @@ for(const [language,question,specific] of [
   await app.fetchIntelligenceResponse(question,{id:uid},'simple',[],undefined,language);
   assert.deepEqual(calls,['memory-retrieval','the-way-intelligence']);
   // No results means nothing can be returned. Recheck permission before releasing a match.
-  assert.equal(profiles,specific?2:1);
+  assert.equal(permissionChecks,specific?2:1);
   assert.equal(answers.length,1);
   const [body]=answers;
   assert.doesNotMatch(JSON.stringify(body),/unrelated-private|private-body|study_memory_evidence/);
@@ -287,10 +293,15 @@ for(const [language,question] of [['English','What did we discuss about patience
   let handler,path,lookup,sent;
   runInNewContext(retrievalSource,{URL,Request,Response,AbortSignal,
    Deno:{serve:fn=>{handler=fn},env:{get:key=>key==='SUPABASE_URL'?'http://kong:8000':'fixture'}},
-   fetch:async url=>{
+   fetch:async (url,options)=>{
     const table=new URL(url).pathname.split('/').pop();
     if(table==='user')return Response.json({id:uid});
-    if(table==='profiles')return Response.json([profile]);
+    if(table==='my_memory_retrieval_allowed_v1'){
+     assert.equal(options.method,'POST');assert.equal(options.body,'{}');
+     assert.equal(options.headers.Authorization,'Bearer test');assert.equal(options.headers.apikey,'fixture');
+     assert.equal(new URL(url).search,'');
+     return Response.json(profile.memory_enabled===true&&profile.ai_processing_consent===true&&profile.ai_processing_consent_version==='2026-11-05-v1');
+    }
     if(table!=='ask_conversations')return Response.json([]);
     path=new URL(url);
     return Response.json([prior,{...prior,id:current,title:'Patience paciencia open-private'},
