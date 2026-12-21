@@ -1,0 +1,61 @@
+name: SOLAPATH customer device v9 unsigned native package
+on:
+  push:
+    branches: [codex/solapath-customer-device-web-review-20261220]
+    paths: ['.github/workflows/solapath-customer-device-v9-review.yml']
+permissions:
+  contents: read
+jobs:
+  unsigned:
+    if: github.run_attempt == 1 && github.event.before == '0a1da7bcff429a3aebf2bc4862d0740cb66bb3c6'
+    runs-on: xcode-27
+    timeout-minutes: 24
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Confirm exact unsigned-only source and SDK
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(git rev-parse HEAD^)" = "bb8bf9de29fb7e3fe78ce57396e7a0a2dd0fcff0"
+          test "$(git rev-parse 'HEAD^'^{tree})" = "8d6dad214e6ed141865c6b98c9b38bf6cc062ac1"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-customer-device-v9-review.yml"
+          bash tests/sermon-app-native/verify-sdk27-toolchain.sh
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exercise actual locked Supabase SDK with synthetic transport
+        run: node --test tests/subscriptions/customer-device/customer-network-v2.test.mjs tests/subscriptions/customer-device/customer-sdk-transport.test.mjs
+      - name: Build isolated customer device web and native settings
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/customer-device.json" <<'JSON'
+          {"fixtures":{"solapath-owner-features-offline-qualifier@example.invalid":"a54596bf-7248-4e60-a144-2312b631bfb0"},"families":{}}
+          JSON
+          node scripts/build-customer-device-web.mjs "$RUNNER_TEMP/customer-device.json" dist
+          node scripts/check-customer-device-web.mjs dist
+          node scripts/verify-scripture-assets.mjs dist/bible
+          node_modules/.bin/cap sync ios
+          python3 -B scripts/customer-device-native.py prepare
+      - name: Compile and verify unsigned arm64 packages
+        run: |
+          set -euo pipefail
+          compile() {
+            xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+              -destination "generic/platform=$1" -derivedDataPath "$2" \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_ENTITLEMENTS= CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+              PRODUCT_BUNDLE_IDENTIFIER=com.rfgforge.solapath.staging build
+          }
+          simulator="$RUNNER_TEMP/CustomerDeviceSimulator"
+          device="$RUNNER_TEMP/CustomerDeviceArm64"
+          compile 'iOS Simulator' "$simulator"
+          compile 'iOS' "$device"
+          python3 -B scripts/customer-device-native.py verify \
+            "$simulator/Build/Products/Release-iphonesimulator/App.app" \
+            "$device/Build/Products/Release-iphoneos/App.app"
