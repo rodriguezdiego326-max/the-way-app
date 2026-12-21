@@ -1,4 +1,4 @@
-name: SOLAPATH session-aware deletion runtime review
+name: SOLAPATH paired closure and Memory runtime review
 on:
   push:
     branches: [codex/solapath-paired-closure-review-20261220]
@@ -19,12 +19,14 @@ jobs:
           persist-credentials: false
       - name: Verify exact candidate and wrapper
         run: |
-          test "$(git rev-parse HEAD^)" = "3d8927e3de14056b1f8b0cfff1879d029f520072"
-          test "$(git rev-parse HEAD^^{tree})" = "dc5f76c779fc80a05a725a2e28867334eb8c38e8"
-          test "$(git rev-parse HEAD^^)" = "694ed39f40d4faba720e778c565492b85b4ef172"
+          test "$(git rev-parse HEAD^)" = "3a0c983dcf14c2ce2ed07a7d4d5f9df07d874534"
+          test "$(git rev-parse HEAD^^{tree})" = "7c13541dfeb6a8312bfa9dcfd022d3b3744d68dd"
+          test "$(git rev-parse HEAD^^)" = "8662359e7b3530faa0b8284c122a1a469fc33a97"
           test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-paired-closure-review-20261220.yml"
           test "$(git hash-object supabase/functions/delete-account/index.ts)" = "50dc2be0a7e2269b9a719c5e64382bd6a047a6d0"
           test "$(git hash-object tests/subscriptions/release-host/customer-closure/legacy-delete-account.ts)" = "d548489edb0ef4eff2bc39876fb30f58ab6f6d2c"
+          test "$(git hash-object supabase/functions/memory-retrieval/index.ts)" = "204d499a1f1d057e158a212f3220f8e3dbd335d9"
+          test "$(git hash-object tests/subscriptions/release-host/customer-closure/memory-active.sql)" = "85e5c852e223137920b09d45a2d83ba8657b3e6f"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
@@ -33,6 +35,8 @@ jobs:
       - name: Install locked dependencies without package scripts
         id: deps
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exercise exact Memory runtime with offline synthetic adapters
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-host/memory-retrieval.test.mjs
       - name: Unmodified whole-repository lint
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run lint
@@ -42,3 +46,25 @@ jobs:
       - name: Full locked offline suite
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node scripts/test-release-closure-offline.mjs
+
+  disposable-memory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VITE_SUPABASE_URL: https://offline.invalid
+      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+      SUPABASE_TELEMETRY_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3a0c983dcf14c2ce2ed07a7d4d5f9df07d874534
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: 2.84.2
+      - name: Test disposable Auth and Memory Edge boundary
+        run: bash tests/subscriptions/release-host/ask-local-auth.sh export
