@@ -1,0 +1,80 @@
+import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6.1.0';
+import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import postgres from 'npm:postgres@3.4.7';
+import {binding} from './binding.ts';
+const origin='https://axlfbhiedcrefyffmfvs.supabase.co';
+const issuer='https://token.actions.githubusercontent.com';
+const repo='rodriguezdiego326-max/the-way-app';
+const keys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'),{timeoutDuration:5000});
+let used=false;
+const reply=(body:unknown,status:number)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const reject=()=>reply({ok:false,clean:true,failed:'closed',checks:[]},403);
+const fetchHere=(req:RequestInfo|URL,init?:RequestInit)=>{
+ const u=new URL(req instanceof Request?req.url:String(req));
+ if(u.origin!==origin||!(u.pathname.startsWith('/auth/v1/')||u.pathname.startsWith('/rest/v1/')))throw Error('outside scope');
+ return fetch(req,{...init,redirect:'error',signal:AbortSignal.timeout(8000)});
+};
+function demand(ok:unknown){if(!ok)throw Error('qualification assertion')}
+Deno.serve(async (req:Request)=>{
+ if(used||Deno.env.get('SUPABASE_URL')!==origin||req.method!=='POST'||new URL(req.url).search||
+  (req.headers.get('content-length')??'0')!=='0'||!Number.isSafeInteger(binding.expires)||binding.expires<=Date.now()||binding.expires>Date.now()+420000)return reject();
+ const token=req.headers.get('authorization')??'';
+ if(!token.startsWith('Bearer ')||token.length>12000)return reject();
+ try{
+ // The external OIDC token is not a Supabase access JWT. Reject obviously wrong claims
+ // before fetching JWKs, then verify the signature and every bound identity claim.
+ const preliminary=decodeJwt(token.slice(7));
+ if(preliminary.iss!==issuer||preliminary.aud!=='solapath-customer-history-'+binding.run||preliminary.repository!==repo||preliminary.run_id!==binding.run||preliminary.sha!==binding.sha||preliminary.ref!=='refs/heads/'+binding.branch)return reject();
+ const {payload:p}=await jwtVerify(token.slice(7),keys,{issuer,audience:'solapath-customer-history-'+binding.run,algorithms:['RS256'],maxTokenAge:90,requiredClaims:['exp','iat','sha','workflow_ref','workflow_sha','run_id']});
+ if(p.repository!==repo||p.repository_id!=='1340974872'||p.repository_owner_id!=='319137936'||
+ p.actor!=='rodriguezdiego326-max'||p.ref!=='refs/heads/'+binding.branch||p.event_name!=='push'||p.run_id!==binding.run||p.run_attempt!=='1'||p.runner_environment!=='github-hosted'||
+ p.workflow_ref!==repo+'/.github/workflows/solapath-staging-native-history-qualification.yml@'+p.ref||p.sha!==binding.sha||p.workflow_sha!==binding.sha)return reject();
+ }catch{return reject()}
+ if(used||Date.now()>=binding.expires)return reject();
+ used=true;
+ const make=(key:string)=>createClient(origin,key,{global:{fetch:fetchHere},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const admin=make(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+ const ordinary=()=>make(Deno.env.get('SUPABASE_ANON_KEY')!);
+ const marker='customer-device-qualification-v1';
+ const sql=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:1,connect_timeout:8,idle_timeout:4,onnotice:()=>{}});
+ type Fixture={id:string,email:string,password:string,marker:string};
+ const fixtures:Fixture[]=[];const checks:string[]=[];let step='preflight',failed='',clean=true;
+ async function owned(f:Fixture){const {data,error}=await admin.auth.admin.getUserById(f.id);if(error?.status===404&&!data?.user)return false;
+  demand(!error&&data.user?.id===f.id&&data.user.email===f.email&&data.user.app_metadata?.solapath_fixture===f.marker&&f.email.startsWith('solapath-owner-features-'+binding.run+'-')&&f.email.endsWith('@example.invalid'));return true;}
+ async function create(label:string,recognized=true){
+  step='create_'+label;
+  const email='solapath-owner-features-'+binding.run+'-'+label+'-'+crypto.randomUUID()+'@example.invalid',password=crypto.randomUUID()+'Qa9!',fm=recognized?marker:marker+'-negative';
+  const {data,error}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{solapath_fixture:fm}});
+  demand(!error&&data.user?.id&&data.user.email===email);const f={id:data.user!.id,email,password,marker:fm};fixtures.push(f);demand(await owned(f));
+  const r=await admin.from('profiles').insert({id:f.id,display_name:'Synthetic history '+label});demand(!r.error);
+  const c=ordinary();const logged=await c.auth.signInWithPassword({email,password});demand(!logged.error&&logged.data.user?.id===f.id&&logged.data.session?.access_token);
+  return {f,c,token:logged.data.session!.access_token};
+ }
+ const start=(c:ReturnType<typeof ordinary>,account:string,chat:string,q:string,lang='en')=>c.rpc('start_ask_chat_v1',{p_account:account,p_chat:chat,p_question:q,p_intent:'theology',p_language:lang});
+ try{
+  const pre=await admin.rpc('billing_release_enabled');demand(!pre.error&&pre.data===false);
+  const a=await create('a'),b=await create('b'),n=await create('n',false);demand(new Set(fixtures.map(f=>f.id)).size===3);checks.push('three_real_fixture_logins');
+  step='atomic_start';const chat=crypto.randomUUID(),peer=crypto.randomUUID(),archive=crypto.randomUUID(),bad=crypto.randomUUID();
+  let r=await start(a.c,a.f.id,chat,'Synthetic hope');demand(!r.error&&r.data?.chat===chat&&r.data.account===a.f.id&&typeof r.data.message==='string');checks.push('actual_atomic_start_rpc');
+  step='reply';const turn=await a.c.from('ask_messages').insert({conversation_id:chat,user_id:a.f.id,role:'assistant',body:'Synthetic answer',response_language:'en',structured_payload:{}}).select('id,user_id,conversation_id,role').single();demand(!turn.error&&turn.data?.user_id===a.f.id&&turn.data.conversation_id===chat&&turn.data.role==='assistant');
+  const own=await a.c.from('ask_messages').select('id,user_id,role').eq('conversation_id',chat).eq('user_id',a.f.id);demand(!own.error&&own.data?.length===2);checks.push('actual_reply_and_readback');
+  step='spoof';r=await start(a.c,b.f.id,bad,'Wrong account');demand(!!r.error);r=await start(n.c,n.f.id,bad,'Wrong marker');demand(!!r.error);checks.push('spoof_and_unmarked_denied');
+  step='peer';r=await start(b.c,b.f.id,peer,'Synthetic independent','es');demand(!r.error&&r.data?.chat===peer);const visible=await b.c.from('ask_messages').select('id').eq('conversation_id',chat);demand(!visible.error&&visible.data?.length===0);const append=await b.c.from('ask_messages').insert({conversation_id:chat,user_id:b.f.id,role:'user',body:'wrong owner'});demand(!!append.error);checks.push('peer_isolated_and_own_chat_active');
+  step='archive';r=await start(a.c,a.f.id,archive,'Synthetic archive','es');demand(!r.error);const ar=await a.c.from('ask_conversations').update({archived_at:new Date().toISOString()}).eq('id',archive).eq('user_id',a.f.id).is('archived_at',null).select('id,archived_at').single();demand(!ar.error&&ar.data?.id===archive&&ar.data.archived_at);const archivedAppend=await a.c.from('ask_messages').insert({conversation_id:archive,user_id:a.f.id,role:'user',body:'deny archive'});demand(!!archivedAppend.error);checks.push('archive_denies_late_append');
+  step='delete';const peerDelete=await b.c.from('ask_conversations').delete().eq('id',chat).select('id');demand(!peerDelete.error&&peerDelete.data?.length===0);const deleted=await a.c.from('ask_conversations').delete().eq('id',chat).eq('user_id',a.f.id).is('archived_at',null).select('id').single();demand(!deleted.error&&deleted.data?.id===chat);const [cascade]=await sql`select (select count(*) from public.ask_messages where conversation_id=${chat})::int remaining, (select count(*) from public.ask_conversations where id=${peer} and user_id=${b.f.id})::int peer`;demand(cascade?.remaining===0&&cascade.peer===1);checks.push('actual_cascade_and_peer_preserved');
+  step='ended';demand(!(await a.c.auth.signOut({scope:'local'})).error);const old=await fetchHere(origin+'/rest/v1/rpc/start_ask_chat_v1',{method:'POST',headers:{authorization:'Bearer '+a.token,apikey:Deno.env.get('SUPABASE_ANON_KEY')!,'content-type':'application/json'},body:JSON.stringify({p_account:a.f.id,p_chat:bad,p_question:'Ended login',p_intent:'theology',p_language:'en'})});demand(!old.ok);const [denial]=await sql`select count(*)::int n from public.ask_conversations where id=${bad}`;demand(denial?.n===0);checks.push('ended_signed_session_cannot_create_chat');
+  step='commerce';const gate=await admin.rpc('billing_release_enabled');demand(!gate.error&&gate.data===false);checks.push('commerce_stays_paused');
+ }catch{failed=step}
+ finally{for(const f of fixtures)try{
+  if(await owned(f)){
+   await sql.begin(async tx=>{await tx.unsafe("set local lock_timeout='1s'");await tx.unsafe("set local statement_timeout='8s'");
+   const [v]=await tx`select exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${f.marker} and created_at>now()-interval '10 minutes') ok`;demand(v?.ok===true);
+   await tx`select public.delete_account_data(${f.id}::uuid,'0.3.0 (20261221)')`;});
+   const gone=await admin.auth.admin.deleteUser(f.id);demand(!gone.error);
+  }
+  demand(!(await owned(f)));const [counts]=await sql`select (select count(*) from public.profiles where id=${f.id})::int profiles,(select count(*) from public.ask_conversations where user_id=${f.id})::int chats,(select count(*) from public.ask_messages where user_id=${f.id})::int turns`;demand(counts?.profiles===0&&counts.chats===0&&counts.turns===0);
+ }catch{clean=false;}
+ await sql.end({timeout:2}).catch(()=>{clean=false;});
+ }
+ return reply({ok:!failed&&clean&&checks.length===9,clean,failed,checks},!failed&&clean&&checks.length===9?200:409);
+});
