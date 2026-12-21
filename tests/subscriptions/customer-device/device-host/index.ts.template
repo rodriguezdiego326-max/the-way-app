@@ -1,0 +1,6 @@
+// No deployment until exact fixture ID/email/createdAt and expiry are reviewed.
+// Configure platform verify_jwt=true for each actual customer route.
+import {fixtureRoute,authLookup} from './bound-route.mjs';
+import {binding,route,publicKey} from './binding.ts';
+import {handle} from './customer-handler.ts';
+Deno.serve(fixtureRoute(binding,route,{projectOrigin:Deno.env.get('SUPABASE_URL'),lookup:authLookup(publicKey),handle}));

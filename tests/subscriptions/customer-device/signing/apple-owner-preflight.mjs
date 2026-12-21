@@ -17,7 +17,7 @@ const groupPath='/v1/betaGroups/'+GROUP;
 export const inventoryPaths=Object.freeze({app:appPath,groups:appPath+'/betaGroups?limit=200',testers:groupPath+'/betaTesters?limit=200',builds:'/v1/builds?filter[app]='+APP+'&limit=200',assigned:groupPath+'/relationships/builds?limit=200'});
 export function uploadLookup(build){
  need(Number.isSafeInteger(build)&&build>=364&&build<=999999999,'invalid_candidate_build');
- return appPath+'/buildUploads?'+new URLSearchParams({'filter[cfBundleVersion]':String(build),'filter[cfBundleShortVersionString]':'0.3.1','filter[platform]':'IOS',limit:'10'});
+ return appPath+'/buildUploads?'+new URLSearchParams({'filter[cfBundleVersion]':String(build),'filter[cfBundleShortVersionString]':'0.3.1','filter[platform]':'IOS','fields[buildUploads]':'cfBundleVersion,cfBundleShortVersionString,createdDate,uploadedDate,platform,state,build',include:'build',limit:'10'});
 }
 export function guardRead(method,path,build){
  need(method==='GET'&&(Object.values(inventoryPaths).includes(path)||(build!==undefined&&path===uploadLookup(build))),'unapproved_apple_request');
@@ -63,12 +63,17 @@ export async function inspectInventory(request){
 export function verifySameInventory(before,after){
  need(before?.status==='STAGING_OWNER_READ_ONLY_PREFLIGHT'&&after?.status===before.status&&before.inventoryDigest===after.inventoryDigest&&before.proposedBuild===after.proposedBuild&&before.sourceCommit===after.sourceCommit,'apple_inventory_drift');
 }
+export function verifyApprovedInventory(receipt,approvedDigest){
+ need(receipt?.highest===355&&receipt.proposedBuild===364&&/^[a-f0-9]{64}$/.test(approvedDigest??'')&&receipt.inventoryDigest===approvedDigest,'unreviewed_apple_inventory_or_build');
+}
 export async function main(args,env){
  need(args.length===2&&['preflight','recheck'].includes(args[0]),'wrong_mode');
  const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
- need(env.CM_BRANCH==='codex/solapath-customer-signing-review-20261221'&&env.CM_COMMIT===source&&env.CUSTOMER_REVIEWED_COMMIT===source&&env.CM_BUILD_DIR===resolve('.')&&!env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER&&!env.GITHUB_ACTIONS,'wrong_codemagic_context');
+ need(env.CM_BRANCH==='codex/solapath-customer-owner-unified-20261221'&&env.CM_COMMIT===source&&env.CUSTOMER_REVIEWED_COMMIT===source&&env.CM_BUILD_DIR===resolve('.')&&!env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER&&!env.GITHUB_ACTIONS,'wrong_codemagic_context');
  const receipt=await inspectInventory(path=>fetch('https://api.appstoreconnect.apple.com'+path,{method:'GET',redirect:'error',signal:AbortSignal.timeout(25000),headers:{Authorization:'Bearer '+makeToken(env)}}));
  receipt.sourceCommit=source;
+ // Strict selected plan and digest come from a separately reviewed, fresh live read.
+ verifyApprovedInventory(receipt,env.CUSTOMER_APPLE_INVENTORY_DIGEST);
  // On recheck the existing reviewed receipt is immutable; no overwrite.
  if(args[0]==='recheck')verifySameInventory(JSON.parse(readFileSync(args[1],'utf8')),receipt);
  else writeFileSync(args[1],JSON.stringify(receipt)+'\n',{flag:'wx',mode:0o600});

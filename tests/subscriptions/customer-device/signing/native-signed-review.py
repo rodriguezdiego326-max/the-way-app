@@ -15,7 +15,7 @@ import tempfile
 BUNDLE = 'com.rfgforge.solapath.staging'
 APP = '6845691284'
 GROUP = '2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7'
-BRANCH = 'codex/solapath-customer-signing-review-20261221'
+BRANCH = 'codex/solapath-customer-owner-unified-20261221'
 CHECKOUT = Path.cwd()
 def need(ok, reason):
     if not ok:
@@ -31,8 +31,7 @@ def receipt_number(r, source):
          and re.fullmatch(r'[a-f0-9]{64}', r.get('inventoryDigest', '')),
          'Invalid owner-only inventory receipt')
     high, build = r.get('highest'), r.get('proposedBuild')
-    need(type(high) is int and type(build) is int and 0 < high < 999999999
-         and build == max(364, high + 1) and build <= 999999999,
+    need(type(high) is int and type(build) is int and high == 355 and build == 364,
          'Invalid allocated candidate build')
     return build
 
@@ -61,7 +60,7 @@ def check_options(opts, staging):
 
 def main():
     args = sys.argv[1:]
-    need(len(args) in (2,3) and args[0] in ('prepare','verify'), 'Expected prepare RECEIPT or verify RECEIPT IPA')
+    need(len(args) in (2,4) and args[0] in ('prepare','verify'), 'Expected prepare RECEIPT or verify RECEIPT IPA UNSIGNED_APP')
     head = subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
     verify_environment(os.environ, head)
     receipt = json.loads(Path(args[1]).read_text())
@@ -73,31 +72,20 @@ def main():
         native['prepare'](str(build))
         print('Local Staging native identity prepared against owner-only inventory; no upload.')
         return
-    need(len(args) == 3, 'Missing signed local archive')
+    need(len(args) == 4, 'Missing signed local archive and exact same-run unsigned app')
     ipa = Path(args[2]).resolve()
     need(ipa.suffix == '.ipa' and ipa.is_file(), 'Missing local signed IPA')
     opts = plistlib.loads((Path.home()/'export_options.plist').read_bytes())
     check_options(opts, staging)
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(['unzip','-q',str(ipa),'-d',tmp],check=True)
-        apps = list((Path(tmp)/'Payload').glob('*.app'))
-        need(len(apps)==1,'Unexpected app count')
-        app = apps[0]
-        need(not (app/'PlugIns').exists() and not (app/'Watch').exists(),'Additional target denied')
-        info = plistlib.loads((app/'Info.plist').read_bytes())
-        check_info(info, build)
-        subprocess.run(['codesign','--verify','--deep','--strict',str(app)],check=True)
-        profile = plistlib.loads(subprocess.check_output(['security','cms','-D','-i',str(app/'embedded.mobileprovision')]))
-        rights = plistlib.loads(subprocess.check_output(['codesign','-d','--entitlements',':-',str(app)],stderr=subprocess.DEVNULL))
-        now = datetime.now(timezone.utc)
-        staging['check_signed'](info,rights,profile,build,opts,now)
-        staging['verify_signer'](app,profile,opts['teamID'],now)
-        native['config_ok'](json.loads((app/'capacitor.config.json').read_text()))
-        need(native['manifest'](Path('dist'))==native['manifest'](app/'public'),'Signed web payload drift')
-        need(subprocess.check_output(['xcrun','lipo','-archs',str(app/info['CFBundleExecutable'])],text=True).split()==['arm64'],'Unexpected signed architecture')
-        subprocess.run(['node','scripts/verify-scripture-assets.mjs',str(app/'public/bible')],check=True)
+    # Stronger parallel verifier includes safe single-app ZIP extraction, exact TEAM,
+    # byte-identical same-run capacitor/privacy/web resources, signature/profile and architecture.
+    contract = run_path('tests/subscriptions/customer-device/signing-contract.py')
+    evidence = contract['verify'](ipa, Path(args[3]).resolve(), Path('dist').resolve(),
+                                  Path.home()/'export_options.plist', CHECKOUT)
+    need(evidence.get('signedResourcesMatchUnsigned') is True and evidence.get('buildNumber') == build,
+         'Signed resources or build differ')
     print(json.dumps(dict(status='LOCAL_SIGNED_STAGING_REVIEW',sourceCommit=head,bundle=BUNDLE,buildNumber=build,
         signedInternalOnly=True,ipaSha256=hashlib.file_digest(ipa.open('rb'),'sha256').hexdigest(),
-        upload=False,assignment=False,physicalQualified=False)))
+        signedResourcesMatchUnsigned=True,upload=False,assignment=False,physicalQualified=False)))
 if __name__=='__main__':
     main()

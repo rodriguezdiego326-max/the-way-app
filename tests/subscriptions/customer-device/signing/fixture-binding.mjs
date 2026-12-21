@@ -23,7 +23,9 @@ export function verifyBinding(binding,key,{source,now=Date.now()}={}){
  // confirmed by the hosted operator with signed Auth, marked fixture users and
  // exact server-controlled household membership. Never treat this as proof.
  customerFixtureFetchV2(origin,()=>{throw Error('unexpected_network')},binding.configuration);
- return {configuration:binding.configuration,source,configurationSha256:binding.configurationSha256,expiresAt:binding.expiresAt};
+ // Keep the emitted literal deterministic (the exact checker expects this shape).
+ const configuration={fixtures:canonical(binding.configuration.fixtures),families:canonical(binding.configuration.families)};
+ return {configuration,source,configurationSha256:binding.configurationSha256,expiresAt:binding.expiresAt};
 }
 export async function verifyPublicKey(key,request){
  const url=origin+'/auth/v1/settings';

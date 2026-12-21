@@ -4,7 +4,7 @@ import {APP,BUNDLE,GROUP} from '../../../sermon-normal-app-delivery/owner.mjs';
 import {verifyUploadEvidence,verifyCandidate,exactAssignment,relationship} from './delivery-guards.mjs';
 const source='a'.repeat(40),hash='b'.repeat(64),id='00000000-0000-4000-8000-000000000001',prior='00000000-0000-4000-8000-000000000002',now=Date.now();
 const before={status:'STAGING_OWNER_READ_ONLY_PREFLIGHT',app:APP,bundle:BUNDLE,group:GROUP,ownerCount:1,automaticDistribution:false,marketingVersion:'0.3.1',sourceCommit:source,proposedBuild:364,inventoryDigest:'c'.repeat(64)};
-const signed={status:'LOCAL_SIGNED_STAGING_REVIEW',sourceCommit:source,bundle:BUNDLE,buildNumber:364,signedInternalOnly:true,upload:false,assignment:false,physicalQualified:false,ipaSha256:hash};
+const signed={status:'LOCAL_SIGNED_STAGING_REVIEW',sourceCommit:source,bundle:BUNDLE,buildNumber:364,signedInternalOnly:true,signedResourcesMatchUnsigned:true,upload:false,assignment:false,physicalQualified:false,ipaSha256:hash};
 const upload={priorBuild:prior,buildNumber:364,uploadStartedAt:new Date(now-1000).toISOString()};
 const row={type:'builds',id,attributes:{version:'364',processingState:'VALID',buildAudienceType:'INTERNAL_ONLY',expired:false,uploadedDate:new Date(now).toISOString()}};
 const details={app:{type:'apps',id:APP},version:{type:'preReleaseVersions',attributes:{version:'0.3.1',platform:'IOS'}},testers:[],beta:{attributes:{internalBuildState:'READY_FOR_BETA_TESTING'}}};

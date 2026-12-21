@@ -9,7 +9,7 @@ class NativeSignedReviewTests(unittest.TestCase):
     def test_exact_live_number(self):
         self.assertEqual(m['receipt_number'](self.r,'a'*40),364)
         self.r.update(highest=369,proposedBuild=370)
-        self.assertEqual(m['receipt_number'](self.r,'a'*40),370)
+        with self.assertRaises(ValueError): m['receipt_number'](self.r,'a'*40)
     def test_wrong_number_audience_and_source(self):
         for change in (dict(proposedBuild=355),dict(ownerCount=2),dict(automaticDistribution=True),dict(sourceCommit='c'*40),dict(bundle='com.rfgforge.solapath'),dict(upload=True),dict(highest=True)):
             with self.assertRaises(ValueError): m['receipt_number']({**self.r,**change},'a'*40)

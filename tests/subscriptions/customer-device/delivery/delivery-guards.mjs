@@ -12,7 +12,7 @@ export const relationship='/v1/betaGroups/'+GROUP+'/relationships/builds';
 export function verifyUploadEvidence(before,after,signed,ipaSha,source){
  verifySameInventory(before,after);
  need(before.app===APP&&before.bundle===BUNDLE&&before.group===GROUP&&before.ownerCount===1&&before.automaticDistribution===false&&before.marketingVersion==='0.3.1'&&before.sourceCommit===source,'wrong_owner_receipt');
- need(signed.status==='LOCAL_SIGNED_STAGING_REVIEW'&&signed.sourceCommit===source&&signed.bundle===BUNDLE&&signed.buildNumber===before.proposedBuild&&signed.signedInternalOnly===true&&signed.upload===false&&signed.assignment===false&&signed.physicalQualified===false&&hash(ipaSha)&&signed.ipaSha256===ipaSha,'signed_candidate_mismatch');
+ need(signed.status==='LOCAL_SIGNED_STAGING_REVIEW'&&signed.sourceCommit===source&&signed.bundle===BUNDLE&&signed.buildNumber===before.proposedBuild&&signed.signedInternalOnly===true&&signed.signedResourcesMatchUnsigned===true&&signed.upload===false&&signed.assignment===false&&signed.physicalQualified===false&&hash(ipaSha)&&signed.ipaSha256===ipaSha,'signed_candidate_mismatch');
  return {source,buildNumber:signed.buildNumber,ipaSha256:ipaSha,inventoryDigest:before.inventoryDigest,oneAttempt:true};
 }
 export function verifyCandidate(row,details,upload,now){

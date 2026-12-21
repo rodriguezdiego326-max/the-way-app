@@ -1,0 +1,85 @@
+name: SOLAPATH unified owner delivery — unsigned review
+on:
+  push:
+    branches: [codex/solapath-customer-owner-unified-20261221]
+    paths:
+      - .github/workflows/solapath-unified-owner-delivery-review.yml
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.run_attempt == 1 && github.event.before == '10a09809defaa4c163ba70308b043d19f14c5af5'
+    runs-on: xcode-27
+    timeout-minutes: 24
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Review exact source and manual-only workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF_NAME" = codex/solapath-customer-owner-unified-20261221
+          git show -s --format='%H %T' HEAD
+          test "$(uname -m)" = arm64
+          bash tests/sermon-app-native/verify-sdk27-toolchain.sh
+          bash -n tests/subscriptions/customer-device/signing/manual-owner-workflow.sh
+          ruby -ryaml -e 'w=YAML.load_file("codemagic.yaml")["workflows"]["solapath-staging-customer-owner-unified"]; abort unless w["max_build_duration"]==25 && !w.key?("triggering") && !w.key?("publishing") && w["artifacts"]==["out/customer-device-evidence/*.json"]'
+      - name: Qualify newly integrated contracts, no live credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          d=tests/subscriptions/customer-device
+          node --test "$d"/live-package-contract.test.mjs "$d"/owner-inventory.test.mjs "$d"/signing/*.test.mjs "$d"/delivery/*.test.mjs "$d"/device-host/bound-route.test.mjs
+          python3 -B "$d"/test_signing_contract.py
+          python3 -B "$d"/signing/test_native_signed_review.py
+          node --check "$d"/signing/activate-manual.mjs
+          node --check "$d"/delivery/live-delivery.mjs
+      - name: Compile synthetic bound package and verify exact unsigned native payloads
+        shell: bash
+        env:
+          SOLAPATH_CUSTOMER_DEVICE_PUBLIC_KEY: sb_publishable_synthetic_test_only
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs';
+          const a='a54596bf-7248-4e60-a144-2312b631bfb0',b='b54596bf-7248-4e60-a144-2312b631bfb0',f='c54596bf-7248-4e60-a144-2312b631bfb0';
+          writeFileSync('out/synthetic-config.json',JSON.stringify({fixtures:{'solapath-owner-features-auditowner@example.invalid':a,'solapath-owner-features-auditadult@example.invalid':b},families:{[f]:[a,b]}}));
+          JS
+          node scripts/build-customer-device-web.mjs out/synthetic-config.json dist
+          node scripts/check-customer-device-web.mjs --live dist out/synthetic-config.json "$(shasum -a 256 out/synthetic-config.json | cut -d' ' -f1)"
+          node scripts/verify-scripture-assets.mjs dist/bible
+          node_modules/.bin/cap sync ios
+          python3 -B scripts/customer-device-native.py prepare
+          compile() {
+            xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+              -destination "generic/platform=$1" -derivedDataPath "$2" \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_ENTITLEMENTS= CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+              PRODUCT_BUNDLE_IDENTIFIER=com.rfgforge.solapath.staging build
+          }
+          device="$RUNNER_TEMP/CustomerDevice"
+          simulator="$RUNNER_TEMP/CustomerSimulator"
+          compile iOS "$device"
+          compile 'iOS Simulator' "$simulator"
+          unsigned="$device/Build/Products/Release-iphoneos/App.app"
+          sim="$simulator/Build/Products/Release-iphonesimulator/App.app"
+          python3 -B scripts/customer-device-native.py verify "$sim" "$unsigned"
+          python3 -B - "$unsigned" "$sim" <<'PY'
+          from pathlib import Path
+          from runpy import run_path
+          import sys
+          review=run_path('tests/subscriptions/customer-device/signing-contract.py')
+          a=review['check_unsigned'](Path(sys.argv[1]),Path('dist'))
+          b=review['privacy_manifest'](Path(sys.argv[2]))
+          assert a==b, 'Required-reason manifest differs between native targets'
+          print('Unsigned native privacy scope verified; packaged privacy manifests:', len(a))
+          PY

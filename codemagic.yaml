@@ -1057,3 +1057,60 @@ workflows:
     artifacts:
       - out/customer-sandbox/verified/SOLAPATH-Sandbox-362.ipa
       - out/customer-sandbox/verified/signed.json
+
+  solapath-staging-customer-owner-unified:
+    name: SOLAPATH Staging — reviewed owner-only candidate
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed source commit
+        type: string
+      reviewed_tree:
+        description: Exact reviewed Git tree
+        type: string
+      activation:
+        description: Exact one-attempt owner-only authorization
+        type: string
+      apple_inventory_digest:
+        description: Fresh read-only owner inventory digest
+        type: string
+      fixture_binding_b64:
+        description: Reviewed private fixture binding (base64 compact JSON)
+        type: string
+      fixture_binding_sha256:
+        description: Fixture binding digest
+        type: string
+      host_receipt_b64:
+        description: Reviewed live-host receipt (base64 compact JSON)
+        type: string
+      host_receipt_sha256:
+        description: Live-host receipt digest
+        type: string
+      staging_public_key:
+        description: Exact Staging public publishable key
+        type: string
+    integrations:
+      app_store_connect: SOLAPATH App Store Connect
+    environment:
+      xcode: "27.2"
+      node: "24"
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rfgforge.solapath.staging
+      vars:
+        CUSTOMER_REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+        CUSTOMER_REVIEWED_TREE: ${{ inputs.reviewed_tree }}
+        CUSTOMER_DEVICE_ACTIVATION: ${{ inputs.activation }}
+        CUSTOMER_APPLE_INVENTORY_DIGEST: ${{ inputs.apple_inventory_digest }}
+        CUSTOMER_FIXTURE_BINDING_B64: ${{ inputs.fixture_binding_b64 }}
+        CUSTOMER_FIXTURE_BINDING_SHA256: ${{ inputs.fixture_binding_sha256 }}
+        CUSTOMER_HOST_RECEIPT_B64: ${{ inputs.host_receipt_b64 }}
+        CUSTOMER_HOST_RECEIPT_SHA256: ${{ inputs.host_receipt_sha256 }}
+        SOLAPATH_CUSTOMER_DEVICE_PUBLIC_KEY: ${{ inputs.staging_public_key }}
+    scripts:
+      - name: Fail-closed reviewed local archive and one-attempt owner delivery
+        script: bash tests/subscriptions/customer-device/signing/manual-owner-workflow.sh
+    artifacts:
+      - out/customer-device-evidence/*.json
+
