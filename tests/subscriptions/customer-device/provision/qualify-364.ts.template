@@ -1,0 +1,82 @@
+import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6.1.0';
+import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import postgres from 'npm:postgres@3.4.7';
+import {binding} from './binding.ts';
+const origin='https://axlfbhiedcrefyffmfvs.supabase.co',issuer='https://token.actions.githubusercontent.com',repo='rodriguezdiego326-max/the-way-app';
+const marker='customer-device-qualification-v1',keys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'),{timeoutDuration:5000});
+let used=false;
+const reply=(body:unknown,status:number)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const deny=()=>reply({ok:false,failed:'closed'},403);
+const demand=(condition:unknown)=>{if(!condition)throw Error('fixture_assertion');};
+const b64=(b:Uint8Array)=>btoa(String.fromCharCode(...b));
+const from64=(s:string)=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const scopedFetch=(req:RequestInfo|URL,init?:RequestInit)=>{
+ const u=new URL(req instanceof Request?req.url:String(req));
+ demand(u.origin===origin&&(u.pathname.startsWith('/auth/v1/')||u.pathname.startsWith('/rest/v1/')));
+ return fetch(req,{...init,redirect:'error',signal:AbortSignal.timeout(8000)});
+};
+Deno.serve(async(req:Request)=>{
+ if(used||Deno.env.get('SUPABASE_URL')!==origin||req.method!=='POST'||new URL(req.url).search||
+  (req.headers.get('content-length')??'0')!=='0'||!Number.isSafeInteger(binding.expires)||binding.expires<=Date.now()||binding.expires>Date.now()+420000)return deny();
+ const auth=req.headers.get('authorization')??'';
+ if(!auth.startsWith('Bearer ')||auth.length>12000)return deny();
+ const token=auth.slice(7),aud='solapath-qualify-364-'+binding.run,ref='refs/heads/'+binding.branch;
+ try{
+  const d=decodeJwt(token);if(d.iss!==issuer||d.aud!==aud||d.repository!==repo||d.run_id!==binding.run||d.sha!==binding.sha||d.ref!==ref)return deny();
+  const {payload:p}=await jwtVerify(token,keys,{issuer,audience:aud,algorithms:['RS256'],maxTokenAge:90,requiredClaims:['exp','iat','sha','workflow_ref','workflow_sha','run_id']});
+  if(p.repository!==repo||p.repository_id!=='1340974872'||p.repository_owner_id!=='319137936'||p.actor!=='rodriguezdiego326-max'||p.ref!==ref||p.event_name!=='push'||p.run_id!==binding.run||p.run_attempt!=='1'||p.runner_environment!=='github-hosted'||p.workflow_ref!==repo+'/.github/workflows/solapath-qualify-364.yml@'+ref||p.sha!==binding.sha||p.workflow_sha!==binding.sha)return deny();
+ }catch{return deny()}
+ if(used||Date.now()>=binding.expires)return deny();
+ used=true;
+ const key=binding.publicKey;
+ const admin=createClient(origin,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{global:{fetch:scopedFetch},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const ordinary=()=>createClient(origin,key,{global:{fetch:scopedFetch},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const checks:string[]=[],notes:{client:ReturnType<typeof ordinary>,id:string}[]=[],sessions:ReturnType<typeof ordinary>[]=[];
+ const native='capacitor://localhost',routes=['the-way-intelligence','memory-retrieval','delete-account'];
+ const u=(route:string)=>origin+'/functions/v1/'+route;
+ const call=(route:string,token:string,body:Record<string,unknown>,browserOrigin=native)=>fetch(u(route),{method:'POST',redirect:'error',headers:{origin:browserOrigin,authorization:'Bearer '+token,apikey:key,'content-type':'application/json','x-client-info':'supabase-js/2.57.4'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ const get=async (r:Response)=>await r.json().catch(()=>null);
+ let step='preflight',failed='',clean=true,status=0;
+ try{
+  demand(binding.fixtures.length===2&&binding.fixtures.every((f:any)=>/^solapath-owner-features-50747771927-(owner|adult)@example\.invalid$/.test(f.email)&&/^[0-9a-f-]{36}$/.test(f.id)));
+  demand((await admin.rpc('billing_release_enabled')).data===false);
+  for(const route of routes){
+   step='cors_'+route.replaceAll('-','_');
+   const r=await fetch(u(route),{method:'OPTIONS',redirect:'error',headers:{origin:native,'access-control-request-method':'POST','access-control-request-headers':'authorization,apikey,content-type,x-client-info'},signal:AbortSignal.timeout(8000)});
+   status=r.status;demand([200,204].includes(r.status)&&r.headers.get('access-control-allow-origin')===native&&r.headers.get('access-control-allow-headers')?.toLowerCase().includes('authorization'));
+   const wrong=await fetch(u(route),{method:'OPTIONS',redirect:'error',headers:{origin:'https://invalid.example','access-control-request-method':'POST','access-control-request-headers':'authorization,apikey'},signal:AbortSignal.timeout(8000)});
+   demand(wrong.status===403||wrong.headers.get('access-control-allow-origin')!== 'https://invalid.example'&&wrong.headers.get('access-control-allow-origin')!=='*');
+   checks.push(step);
+  }
+  for(const f of binding.fixtures){
+   const name=f.role.toLowerCase();step='marked_'+name;
+   const a=await admin.auth.admin.getUserById(f.id);demand(!a.error&&a.data.user?.id===f.id&&a.data.user.email===f.email&&a.data.user.app_metadata?.solapath_fixture===marker&&Date.parse(a.data.user.created_at)===f.createdAt);
+   // generateLink does not send an email or reveal/change the retained test password.
+   const link=await admin.auth.admin.generateLink({type:'magiclink',email:f.email});demand(!link.error&&link.data.user?.id===f.id&&typeof link.data.properties?.hashed_token==='string');
+   const c=ordinary();sessions.push(c);
+   const login=await c.auth.verifyOtp({type:'magiclink',token_hash:link.data.properties.hashed_token});demand(!login.error&&login.data.user?.id===f.id&&login.data.session?.access_token);
+   const token=login.data.session!.access_token;
+   const who=await c.auth.getUser();demand(who.data.user?.id===f.id&&!who.error);checks.push(step);
+   step='ask_'+name;
+   const q=await call('the-way-intelligence',token,{question:f.language==='es'?'¿Qué enseña Juan 3:16 sobre el amor de Dios?':'What does John 3:16 teach about God’s love?',response_language:f.language,theological_depth:'simple'});status=q.status;const answer=await get(q);
+   demand(q.status===200&&q.headers.get('access-control-allow-origin')===native&&answer?.is_development_mode===true&&answer.validation_passed===true&&typeof answer.answer_summary==='string'&&answer.answer_summary.length>0);checks.push(step);
+   step='memory_'+name;
+   const m=await call('memory-retrieval',token,{question:'What did I study about patience?'});
+   status=m.status;const mem=await get(m);
+   demand(m.status===200&&m.headers.get('access-control-allow-origin')===native&&Array.isArray(mem?.evidence)&&!mem.error);checks.push(step);
+   step='foreign_origin_'+name;
+   const bad=await call('the-way-intelligence',token,{question:'Synthetic refused question'},'https://invalid.example');status=bad.status;demand(bad.status===403);checks.push(step);
+   step='delete_spoof_refusal_'+name;
+   const invalid=await call('delete-account',token,{appVersion:'0.3.1 (364)',user_id:binding.fixtures.find((x:any)=>x.id!==f.id).id});status=invalid.status;demand(invalid.status===400);checks.push(step);
+   step='signout_'+name;
+   const signed=await c.auth.signOut({scope:'local'});demand(!signed.error);
+   const old=await call('the-way-intelligence',token,{question:'Synthetic ended session'});status=old.status;demand([401,403,503].includes(old.status));checks.push(step);
+  }
+  step='postflight';
+  for(const f of binding.fixtures){const u=await admin.auth.admin.getUserById(f.id);demand(!u.error&&u.data.user?.id===f.id&&u.data.user.app_metadata?.solapath_fixture===marker);}
+  demand((await admin.rpc('billing_release_enabled')).data===false);checks.push(step);
+ }catch{failed=step}
+ finally{for(const c of sessions){try{const r=await c.auth.getSession();if(r.data.session){const out=await c.auth.signOut({scope:'local'});if(out.error)clean=false;}}catch{clean=false}}}
+ const ok=failed===''&&clean&&checks.length===16;
+ return reply({ok,failed,clean,checks,status},ok?200:409);
+});
