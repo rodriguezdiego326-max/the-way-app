@@ -1,0 +1,42 @@
+(node:32) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ allow exactly one reservation before provider; ignore client-supplied plan/account/owner (25.949876ms)
+✔ deep-study AAL2 passed only from authenticated bearer (5.964ms)
+✔ free upgrade fails before provider (2.477469ms)
+✔ exhausted daily quota fails before provider (1.672554ms)
+✔ uncertain reservation fails before provider (1.908849ms)
+✔ release disabled result fails before provider (1.623941ms)
+✔ unrecognized reserve result fails before provider (1.521899ms)
+✔ auth rejected no reservation, no provider (0.997303ms)
+✔ verified bearer subject mismatch no reservation, no provider (0.871815ms)
+✔ inactive original session no reservation, no provider (1.544583ms)
+✔ consent absent no reservation, no provider (1.230914ms)
+✔ rate store unavailable no reservation, no provider (1.2485ms)
+✔ rate exhausted no reservation, no provider (1.083793ms)
+[OpenAI] Attempt 1/2 error: PROVIDER_ERROR_500
+✔ provider 500 retry reserves one use; two mocked attempts (7.317567ms)
+[OpenAI] Attempt 1/2 error: PROVIDER_RATE_LIMIT
+[Provider] Generation failed openai PROVIDER_RATE_LIMIT
+✔ provider 429 fallback does not repeat reservation or provider egress (9.8775ms)
+✔ session expires after reserve but before model send (6.64455ms)
+✔ consent changes after reserve but before model send (1.727667ms)
+✔ session expires after provider answer; no answer delivered (2.216309ms)
+✔ safety support bypasses paid meter but not rate check and active session (2.756197ms)
+✔ safety on rate-store failure uses local development fallback without provider or billing (3.189435ms)
+✔ release enforcement disabled preserves existing local developer path, still session gated (2.184962ms)
+✔ ordinary temporal phrase reserves one use before paid model (1.981617ms)
+✔ ambiguous urgency limit_reached preserves local safety without paid egress (1.61586ms)
+✔ ambiguous urgency upgrade_required preserves local safety without paid egress (1.741528ms)
+✔ ambiguous urgency disabled preserves local safety without paid egress (2.413624ms)
+✔ ambiguous urgency unavailable preserves local safety without paid egress (1.634457ms)
+✔ ordinary temporal phrase denied at limit never reaches paid provider (1.72316ms)
+✔ ambiguous urgency still provides local safety if rate store unavailable (1.510261ms)
+✔ ambiguous urgency respects rate limit, consent and active session (1.122621ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 398.237888

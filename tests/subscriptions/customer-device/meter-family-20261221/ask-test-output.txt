@@ -1,0 +1,35 @@
+(node:13) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ allow exactly one reservation before provider; ignore client-supplied plan/account/owner (27.23421ms)
+✔ deep-study AAL2 passed only from authenticated bearer (6.178451ms)
+✔ free upgrade fails before provider (2.027166ms)
+✔ exhausted daily quota fails before provider (1.913264ms)
+✔ uncertain reservation fails before provider (2.058703ms)
+✔ release disabled result fails before provider (1.637071ms)
+✔ unrecognized reserve result fails before provider (1.603641ms)
+✔ auth rejected no reservation, no provider (0.79505ms)
+✔ verified bearer subject mismatch no reservation, no provider (0.838345ms)
+✔ inactive original session no reservation, no provider (1.060378ms)
+✔ consent absent no reservation, no provider (0.947168ms)
+✔ rate store unavailable no reservation, no provider (1.093658ms)
+✔ rate exhausted no reservation, no provider (1.040928ms)
+[OpenAI] Attempt 1/2 error: PROVIDER_ERROR_500
+✔ provider 500 retry reserves one use; two mocked attempts (6.600453ms)
+[OpenAI] Attempt 1/2 error: PROVIDER_RATE_LIMIT
+[Provider] Generation failed openai PROVIDER_RATE_LIMIT
+✔ provider 429 fallback does not repeat reservation or provider egress (11.070968ms)
+✔ session expires after reserve but before model send (6.613703ms)
+✔ consent changes after reserve but before model send (1.669099ms)
+✔ session expires after provider answer; no answer delivered (2.512262ms)
+✔ safety support bypasses paid meter but not rate check and active session (3.351157ms)
+✔ safety on rate-store failure uses local development fallback without provider or billing (2.658841ms)
+✔ release enforcement disabled preserves existing local developer path, still session gated (2.198772ms)
+✔ KNOWN GAP: ordinary Scripture question with temporal phrase currently bypasses quota (1.85649ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 382.499311
