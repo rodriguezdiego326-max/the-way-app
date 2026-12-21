@@ -1,0 +1,100 @@
+import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6.1.0';
+import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import postgres from 'npm:postgres@3.4.7';
+import {binding} from './binding.ts';
+const origin='https://axlfbhiedcrefyffmfvs.supabase.co';
+const issuer='https://token.actions.githubusercontent.com';
+const repo='rodriguezdiego326-max/the-way-app';
+const keys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'),{timeoutDuration:5000});
+let used=false;
+const reply=(body:unknown,status:number)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const reject=()=>reply({ok:false,clean:true,failed:'closed',checks:[]},403);
+const fetchHere=(req:RequestInfo|URL,init?:RequestInit)=>{
+ const u=new URL(req instanceof Request?req.url:String(req));
+ if(u.origin!==origin||!(u.pathname.startsWith('/auth/v1/')||u.pathname.startsWith('/rest/v1/')))throw Error('outside scope');
+ return fetch(req,{...init,redirect:'error',signal:AbortSignal.timeout(8000)});
+};
+function demand(ok:unknown){if(!ok)throw Error('qualification assertion')}
+Deno.serve(async (req:Request)=>{
+ if(used||Deno.env.get('SUPABASE_URL')!==origin||req.method!=='POST'||new URL(req.url).search||
+  (req.headers.get('content-length')??'0')!=='0'||!Number.isSafeInteger(binding.expires)||binding.expires<=Date.now()||binding.expires>Date.now()+420000)return reject();
+ const token=req.headers.get('authorization')??'';
+ if(!token.startsWith('Bearer ')||token.length>12000)return reject();
+ try{
+ // The external OIDC token is not a Supabase access JWT. Reject obviously wrong claims
+ // before fetching JWKs, then verify the signature and every bound identity claim.
+ const preliminary=decodeJwt(token.slice(7));
+ if(preliminary.iss!==issuer||preliminary.aud!=='solapath-customer-v9-export-'+binding.run||preliminary.repository!==repo||preliminary.run_id!==binding.run||preliminary.sha!==binding.sha||preliminary.ref!=='refs/heads/'+binding.branch)return reject();
+ const {payload:p}=await jwtVerify(token.slice(7),keys,{issuer,audience:'solapath-customer-v9-export-'+binding.run,algorithms:['RS256'],maxTokenAge:90,requiredClaims:['exp','iat','sha','workflow_ref','workflow_sha','run_id']});
+ if(p.repository!==repo||p.repository_id!=='1340974872'||p.repository_owner_id!=='319137936'||
+ p.actor!=='rodriguezdiego326-max'||p.ref!=='refs/heads/'+binding.branch||p.event_name!=='push'||p.run_id!==binding.run||p.run_attempt!=='1'||p.runner_environment!=='github-hosted'||
+ p.workflow_ref!==repo+'/.github/workflows/solapath-staging-v9-export-qualification.yml@'+p.ref||p.sha!==binding.sha||p.workflow_sha!==binding.sha)return reject();
+ }catch{return reject()}
+ if(used||Date.now()>=binding.expires)return reject();
+ used=true;
+ const make=(key:string)=>createClient(origin,key,{global:{fetch:fetchHere},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const admin=make(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+ const ordinary=()=>make(Deno.env.get('SUPABASE_ANON_KEY')!);
+ const marker='customer-device-qualification-v1';
+ const sql=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:1,connect_timeout:8,idle_timeout:4,onnotice:()=>{}});
+ type Fixture={id:string,email:string,password:string,marker:string};
+ const fixtures:Fixture[]=[];const checks:string[]=[];let step='preflight',failed='',clean=true;
+ async function owned(f:Fixture){const {data,error}=await admin.auth.admin.getUserById(f.id);if(error?.status===404&&!data?.user)return false;
+  demand(!error&&data.user?.id===f.id&&data.user.email===f.email&&data.user.app_metadata?.solapath_fixture===f.marker&&f.email.startsWith('solapath-owner-features-'+binding.run+'-')&&f.email.endsWith('@example.invalid'));return true;}
+ async function create(label:string,recognized=true){
+  step='create_'+label;
+  const email='solapath-owner-features-'+binding.run+'-'+label+'-'+crypto.randomUUID()+'@example.invalid',password=crypto.randomUUID()+'Qa9!',fm=recognized?marker:marker+'-negative';
+  const {data,error}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{solapath_fixture:fm}});
+  demand(!error&&data.user?.id&&data.user.email===email);const f={id:data.user!.id,email,password,marker:fm};fixtures.push(f);demand(await owned(f));
+  const r=await admin.from('profiles').insert({id:f.id,display_name:'Synthetic export '+label});demand(!r.error);
+  const c=ordinary();const logged=await c.auth.signInWithPassword({email,password});demand(!logged.error&&logged.data.user?.id===f.id&&logged.data.session?.access_token);
+  return {f,c,token:logged.data.session!.access_token};
+ }
+
+ const routes=['push_records','billing_records','community_records','former_household_invitations','communication_preferences','communication_email_history'].map(x=>'export_my_'+x+'_v1');
+ const all=async(c:ReturnType<typeof ordinary>)=>{
+  const result:Record<string,any>={};
+  for(const r of routes){const value=await c.rpc(r,{});demand(!value.error&&value.data?.schema_version===1);result[r]=value.data}
+  return result;
+ };
+ const raw=async(token:string,r:string,body:Record<string,unknown>={})=>fetchHere(origin+'/rest/v1/rpc/'+r,{method:'POST',headers:{authorization:'Bearer '+token,apikey:Deno.env.get('SUPABASE_ANON_KEY')!,'content-type':'application/json'},body:JSON.stringify(body)});
+ const deniedAll=async(token:string)=>{for(const r of routes){const value=await raw(token,r);demand([401,403].includes(value.status));}};
+ try{
+  const pre=await admin.rpc('billing_release_enabled');demand(!pre.error&&pre.data===false);
+  const a=await create('a'),b=await create('b');demand(a.f.id!==b.f.id);checks.push('two_actual_signed_fixture_logins');
+  step='seed_scoped_communications';
+  for(const [f,channel,date] of [[a.f,'in_app','2026-12-01T00:00:00Z'],[b.f,'push','2026-12-02T00:00:00Z']] as const){
+   await sql.begin(async tx=>{
+    await tx.unsafe("set local lock_timeout='1s'");await tx.unsafe("set local statement_timeout='6s'");
+    const [v]=await tx`select exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${marker} and created_at>now()-interval '5 minutes') and billing_candidate.release_enabled() is false and not exists(select from billing_candidate.customer_sandbox_window) as ok`;
+    demand(v?.ok===true);
+    await tx`insert into private.communication_preferences(profile_id,channel,opted_in,updated_at) values(${f.id},${channel},false,${date}::timestamptz)`;
+    await tx`insert into private.communication_email_enrollments(profile_id,address_hash,enrolled_at,revoked_at) values(${f.id},repeat('a',64),${date}::timestamptz,${date}::timestamptz)`;
+   });
+  }
+  step='active_own_export';const av=await all(a.c),bv=await all(b.c);
+  const preference=(v:Record<string,any>,channel:string)=>Array.isArray(v.export_my_communication_preferences_v1.communication_preferences)&&v.export_my_communication_preferences_v1.communication_preferences.length===1&&v.export_my_communication_preferences_v1.communication_preferences[0].channel===channel&&v.export_my_communication_preferences_v1.communication_preferences[0].opted_in===false;
+  const email=(v:Record<string,any>,day:string)=>Array.isArray(v.export_my_communication_email_history_v1.communication_email_enrollments)&&v.export_my_communication_email_history_v1.communication_email_enrollments.length===1&&String(v.export_my_communication_email_history_v1.communication_email_enrollments[0].enrolled_at).startsWith(day)&&Object.keys(v.export_my_communication_email_history_v1.communication_email_enrollments[0]).sort().join(',')==='enrolled_at,revoked_at';
+  demand(preference(av,'in_app')&&preference(bv,'push')&&email(av,'2026-12-01')&&email(bv,'2026-12-02'));checks.push('six_actual_routes_each_own_scope');
+  step='spoof';for(const r of routes)demand(!(await raw(a.token,r,{p_profile_id:b.f.id})).ok);checks.push('six_spoofed_subject_arguments_denied');
+  step='active_lease';const lease=crypto.randomUUID();demand(await owned(a.f));await sql`insert into account_closure.in_flight(account_id,attempt,expires_at) values(${a.f.id},${lease},now()+interval '2 minutes')`;await deniedAll(a.token);checks.push('six_active_closure_lease_denials');
+  step='lease_recovery';await sql`delete from account_closure.in_flight where account_id=${a.f.id} and attempt=${lease}`;await all(a.c);checks.push('six_after_exact_lease_removal');
+  step='pending';demand(await owned(a.f));await sql`insert into account_closure.pending_auth(account_id) values(${a.f.id})`;await deniedAll(a.token);checks.push('six_pending_auth_denials');
+  step='remove_test_pending';await sql`delete from account_closure.pending_auth where account_id=${a.f.id}`;
+  step='ended';demand(!(await a.c.auth.signOut({scope:'local'})).error);await deniedAll(a.token);checks.push('six_ended_signed_session_denials');
+  step='survivor';const survivor=await all(b.c);demand(preference(survivor,'push')&&email(survivor,'2026-12-02'));const gate=await admin.rpc('billing_release_enabled');demand(!gate.error&&gate.data===false);checks.push('surviving_fixture_and_commerce_pause');
+ }catch{failed=step}
+ finally{for(const f of fixtures)try{
+  if(await owned(f)){
+   await sql.begin(async tx=>{await tx.unsafe("set local lock_timeout='1s'");await tx.unsafe("set local statement_timeout='8s'");
+   const [v]=await tx`select exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${f.marker} and created_at>now()-interval '10 minutes') ok`;demand(v?.ok===true);
+   await tx`delete from account_closure.in_flight where account_id=${f.id}`;await tx`delete from account_closure.pending_auth where account_id=${f.id}`;
+   await tx`select public.delete_account_data(${f.id}::uuid,'0.3.0 (20261221)')`;});
+   const gone=await admin.auth.admin.deleteUser(f.id);demand(!gone.error);
+  }
+  demand(!(await owned(f)));const [counts]=await sql`select (select count(*) from public.profiles where id=${f.id})::int profiles,(select count(*) from private.communication_preferences where profile_id=${f.id})::int preferences,(select count(*) from private.communication_email_enrollments where profile_id=${f.id})::int enrollments`;demand(counts?.profiles===0&&counts.preferences===0&&counts.enrollments===0);
+ }catch{clean=false;}
+ await sql.end({timeout:2}).catch(()=>{clean=false;});
+ }
+ return reply({ok:!failed&&clean&&checks.length===8,clean,failed,checks},!failed&&clean&&checks.length===8?200:409);
+});
