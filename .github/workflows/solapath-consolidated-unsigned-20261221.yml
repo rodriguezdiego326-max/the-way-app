@@ -1,0 +1,49 @@
+name: SOLAPATH consolidated customer successor — offline unsigned
+on:
+  push:
+    branches: [codex/solapath-consolidated-unsigned-20261221]
+    paths: ['.github/workflows/solapath-consolidated-unsigned-20261221.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.run_attempt == 1 && github.event.before == '438cb0b9d0de66725c4ae5bec209d450730c41f6'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Prove exact source and workflow-only delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "438cb0b9d0de66725c4ae5bec209d450730c41f6"
+          test "$(git rev-parse 'HEAD^'^{tree})" = "275dc02b5ca63a40f18a8c3f24507b3792fcd93d"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-consolidated-unsigned-20261221.yml"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Locked dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Actual TypeScript and language qualification
+        run: npm run typecheck && npm run test:language
+      - name: Render real bilingual Family roles with closed mock transport
+        run: node --test scripts/test-family-adult-render.mjs
+      - name: Membership and customer device regressions
+        run: |
+          npm run test:membership
+          node --test tests/subscriptions/customer-device/customer-network-v2.test.mjs tests/subscriptions/customer-device/customer-sdk-transport.test.mjs tests/subscriptions/customer-device/customer-startup-mode.test.mjs tests/subscriptions/customer-device/live-package-contract.test.mjs
+      - name: Compile isolated unsigned customer fixture and verify exact bundle
+        shell: bash
+        env:
+          SOLAPATH_CUSTOMER_DEVICE_PUBLIC_KEY: sb_publishable_synthetic_test_only
+        run: |
+          set -euo pipefail
+          synthetic="$RUNNER_TEMP/customer-device.json"
+          built="$RUNNER_TEMP/unsigned-customer-dist"
+          printf '%s' '{"fixtures":{"solapath-owner-features-auditowner@example.invalid":"a54596bf-7248-4e60-a144-2312b631bfb0","solapath-owner-features-auditadult@example.invalid":"b54596bf-7248-4e60-a144-2312b631bfb0"},"families":{"c54596bf-7248-4e60-a144-2312b631bfb0":["a54596bf-7248-4e60-a144-2312b631bfb0","b54596bf-7248-4e60-a144-2312b631bfb0"]}}' > "$synthetic"
+          node scripts/build-customer-device-web.mjs "$synthetic" "$built"
+          node scripts/check-customer-device-web.mjs --live "$built" "$synthetic" "$(sha256sum "$synthetic" | cut -d ' ' -f1)"
+          node scripts/verify-scripture-assets.mjs "$built/bible"
