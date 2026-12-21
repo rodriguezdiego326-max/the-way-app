@@ -66,7 +66,7 @@ export function verifySameInventory(before,after){
 export async function main(args,env){
  need(args.length===2&&['preflight','recheck'].includes(args[0]),'wrong_mode');
  const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
- need(env.CM_BRANCH==='codex/solapath-customer-signing-review-20261221'&&env.CM_COMMIT===source&&env.CUSTOMER_REVIEWED_COMMIT===source&&env.CM_BUILD_DIR===resolve('.')&&!env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER&&!env.GITHUB_ACTIONS,'wrong_codemagic_context');
+ need(env.CM_BRANCH==='codex/solapath-staging-customer-device-sign-20261221'&&env.CM_COMMIT===source&&env.CUSTOMER_REVIEWED_COMMIT===source&&env.CM_BUILD_DIR===resolve('.')&&!env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER&&!env.GITHUB_ACTIONS,'wrong_codemagic_context');
  const receipt=await inspectInventory(path=>fetch('https://api.appstoreconnect.apple.com'+path,{method:'GET',redirect:'error',signal:AbortSignal.timeout(25000),headers:{Authorization:'Bearer '+makeToken(env)}}));
  receipt.sourceCommit=source;
  // On recheck the existing reviewed receipt is immutable; no overwrite.

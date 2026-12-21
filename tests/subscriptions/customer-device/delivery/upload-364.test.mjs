@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {uploadOnce,requireBuild} from './upload-364.mjs';
+const source='a'.repeat(40),ipaSha='b'.repeat(64),hash='c'.repeat(64);
+const before={status:'STAGING_OWNER_READ_ONLY_PREFLIGHT',app:'6845691284',bundle:'com.rfgforge.solapath.staging',group:'2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7',ownerCount:1,automaticDistribution:false,marketingVersion:'0.3.1',highest:355,priorBuild:'52e8a0e1-c3e6-4ad9-96c0-d0f313006394',proposedBuild:364,sourceCommit:source,inventoryDigest:hash,readOnly:true,upload:false,assignment:false};
+const signed={status:'LOCAL_SIGNED_STAGING_REVIEW',sourceCommit:source,bundle:before.bundle,buildNumber:364,signedInternalOnly:true,ipaSha256:ipaSha,upload:false,assignment:false,physicalQualified:false};
+const strict={bundleId:before.bundle,buildNumber:364,version:'0.3.1',internalOnly:true,ipaSha256:ipaSha,signedResourcesMatchUnsigned:true,appleUploaded:false,physicalQualified:false};
+const args=()=>({before:{...before},fresh:{...before},signed:{...signed},strict:{...strict},ipaSha,source,...(()=>{const calls=[];return {calls,saveAttempt:()=>calls.push('attempt'),send:()=>calls.push('upload'),saveAccepted:()=>calls.push('accepted')}})()});
+test('verified signed evidence yields one unassigned upload',async()=>{const a=args();const r=await uploadOnce(a);assert.equal(r.status,'APPLE_364_UPLOAD_ACCEPTED');assert.deepEqual(a.calls,['attempt','upload','accepted']);assert.equal(r.assignment,false)});
+test('changed prior or number rejects',()=>{for(const x of [{...before,highest:356},{...before,priorBuild:'new'},{...before,proposedBuild:365}])assert.throws(()=>requireBuild(x))});
+test('drift or wrong signed archive fails before any upload',async()=>{for(const x of [a=>a.fresh.inventoryDigest='d'.repeat(64),a=>a.strict.signedResourcesMatchUnsigned=false,a=>a.strict.ipaSha256='f'.repeat(64),a=>a.signed.upload=true]){const a=args();x(a);await assert.rejects(uploadOnce(a));assert.deepEqual(a.calls,[])}});
+test('existing attempt sentinel prevents retry, and ambiguous upload never retries',async()=>{const a=args();a.saveAttempt=()=>{throw Error('already attempted')};await assert.rejects(uploadOnce(a));assert.deepEqual(a.calls,[]);const b=args();b.send=()=>{b.calls.push('uncertain');throw Error('unknown')};await assert.rejects(uploadOnce(b));assert.deepEqual(b.calls,['attempt','uncertain'])});

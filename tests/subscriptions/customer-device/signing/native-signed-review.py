@@ -15,7 +15,7 @@ import tempfile
 BUNDLE = 'com.rfgforge.solapath.staging'
 APP = '6845691284'
 GROUP = '2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7'
-BRANCH = 'codex/solapath-customer-signing-review-20261221'
+BRANCH = 'codex/solapath-staging-customer-device-sign-20261221'
 CHECKOUT = Path.cwd()
 def need(ok, reason):
     if not ok:
