@@ -19,9 +19,9 @@ jobs:
           persist-credentials: false
       - name: Verify exact candidate and wrapper
         run: |
-          test "$(git rev-parse HEAD^)" = "ebb4969b386abb41a34d384299985315a9d2ad36"
-          test "$(git rev-parse HEAD^^{tree})" = "7972926d8c973107fdc96da7d389a6df4ec6089d"
-          test "$(git rev-parse HEAD^^)" = "80b44c295de069acc70e08297f1e6b709870725e"
+          test "$(git rev-parse HEAD^)" = "3d8927e3de14056b1f8b0cfff1879d029f520072"
+          test "$(git rev-parse HEAD^^{tree})" = "dc5f76c779fc80a05a725a2e28867334eb8c38e8"
+          test "$(git rev-parse HEAD^^)" = "694ed39f40d4faba720e778c565492b85b4ef172"
           test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-paired-closure-review-20261220.yml"
           test "$(git hash-object supabase/functions/delete-account/index.ts)" = "50dc2be0a7e2269b9a719c5e64382bd6a047a6d0"
           test "$(git hash-object tests/subscriptions/release-host/customer-closure/legacy-delete-account.ts)" = "d548489edb0ef4eff2bc39876fb30f58ab6f6d2c"
