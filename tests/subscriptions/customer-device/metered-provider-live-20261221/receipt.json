@@ -1,0 +1,186 @@
+{
+  "date": "2026-12-21",
+  "sourceCommit": "091d8793f3d14b74cc061f32030e4f4b9059180a",
+  "sourceHandlerBlob": "c11297df9f5a599a6ec6b4bcfe2abb8ac0974a01",
+  "stagingOnly": true,
+  "operator": "staging-ask-metered-provider-20261221",
+  "operatorV1": {
+    "exactFiles": 8,
+    "jwt": true,
+    "bundleSha256": "d820d943d400ae589c22c0204a738e48537ab8393761952f3d62f92edf3cef82"
+  },
+  "operatorV2": {
+    "jwt": true,
+    "exactDenyOnly": true,
+    "bundleSha256": "328e9109b1c5970bf35df8388812408810b78e7f8366832ecb0904dedde5c017"
+  },
+  "authorizedCapUsd": 0.25,
+  "maxLiveRequests": 4,
+  "preflight": {
+    "ac": 4,
+    "pc": 4,
+    "walks": 3,
+    "daily": 1007,
+    "daily_hash": "4ea8154ab649d20156c82f1cb2b4453046f0179d694f1c82eec617b65a1c9fe6",
+    "triggers": 0,
+    "release": false,
+    "feature": false,
+    "grace": false,
+    "windows": 0,
+    "free_cap": 5,
+    "sources": 0,
+    "chunks": 0,
+    "routine_hashes": {
+      "billing_candidate.reserve_ask": "9a8438ef719f1ae7565c3bba6a5f3e94ab9837c7bc98b2f4a84b3d97fb05cb6d",
+      "public.billing_release_enabled": "a03692186367d55a0be7b59829a5d584a56ef893b8519b42cddc10f3dc3fd858",
+      "billing_candidate.release_enabled": "f639f5a16179ca865ee190876ac15962f27a9cf14b0fc41ee84d2624f6baf4e1",
+      "public.billing_reserve_session_ask": "8515ff1b8df3998ff9a56ea0d053037fb9a75cc26d5301819926d5eaef229883",
+      "billing_candidate.reserve_session_ask": "2e880de05b758e28c034755e7c792ec82f76c9f0b58fc88c2d251e579886c88a"
+    }
+  },
+  "firstDashboardRequest": {
+    "http": 403,
+    "scopeState": "armed",
+    "claims": 0,
+    "reservations": 0,
+    "authCount": 4
+  },
+  "actual": {
+    "http": 200,
+    "stage": "done",
+    "clean": true,
+    "realSignedSyntheticIdentities": 2,
+    "fourNoEgressDryPrompts": true,
+    "twoQuotaDenialDryRuns": true,
+    "promptTokens": 12060,
+    "completionTokens": 2463,
+    "estimatedStandardUSD": 0.0024375,
+    "invoiceVerified": false,
+    "answers": "Topical application of Romans 8:28–30 and Juan 3:16–17, in correct respective languages; all four secondary sources unavailable as expected.",
+    "limits": "Exact candidate handler lexical injection with isolated transaction-local wrapper. Actual service-role authoritative Free daily reservations, not deployed customer REST/public route. Fixed synthetic follow-up contexts, not dynamic generated answer persistence. No paid membership/provider source rights or real device validation."
+  },
+  "ledger": {
+    "checked_at": "2026-12-21 17:49:48.807877+00",
+    "state": "closed",
+    "used_calls": 4,
+    "reserved_micros": 90710,
+    "slots": [
+      {
+        "slot": "en-follow-up",
+        "claimed": true,
+        "accepted": true,
+        "reserved": true,
+        "usage_after": 2,
+        "prompt_tokens": 3033,
+        "provider_http": 200,
+        "completion_tokens": 586,
+        "reservation_before_claim": true
+      },
+      {
+        "slot": "en-initial",
+        "claimed": true,
+        "accepted": true,
+        "reserved": true,
+        "usage_after": 1,
+        "prompt_tokens": 2996,
+        "provider_http": 200,
+        "completion_tokens": 575,
+        "reservation_before_claim": true
+      },
+      {
+        "slot": "es-follow-up",
+        "claimed": true,
+        "accepted": true,
+        "reserved": true,
+        "usage_after": 2,
+        "prompt_tokens": 3035,
+        "provider_http": 200,
+        "completion_tokens": 635,
+        "reservation_before_claim": true
+      },
+      {
+        "slot": "es-initial",
+        "claimed": true,
+        "accepted": true,
+        "reserved": true,
+        "usage_after": 1,
+        "prompt_tokens": 2996,
+        "provider_http": 200,
+        "completion_tokens": 667,
+        "reservation_before_claim": true
+      }
+    ],
+    "ac": 4,
+    "pc": 4,
+    "auth_hash": "aadacf07d79d05f3015365bed4c8d09d6c86bde6fdea1beed5fb7b3ea4d0d258",
+    "profile_hash": "aadacf07d79d05f3015365bed4c8d09d6c86bde6fdea1beed5fb7b3ea4d0d258",
+    "walks": 3,
+    "walk_hash": "1abbaf128884d59ff03edd89ee0a1f01c7fa0f6233effaf27d6456559cb8a736",
+    "daily": 1007,
+    "daily_hash": "4ea8154ab649d20156c82f1cb2b4453046f0179d694f1c82eec617b65a1c9fe6",
+    "fixture_sessions": 0,
+    "fixture_rate_buckets": 0,
+    "fixture_auth": 0,
+    "fixture_profiles": 0,
+    "release": false,
+    "purchase": false,
+    "feature": false,
+    "grace": false,
+    "windows": 0,
+    "sources": 0,
+    "chunks": 0
+  },
+  "directAuthProfileFKChecks": {
+    "total_checks": 94,
+    "nonzero_checks": 0,
+    "remaining": 0
+  },
+  "afterClosure": {
+    "checked_at": "2026-12-21 17:54:18.440285+00",
+    "ledger_absent": true,
+    "ac": 4,
+    "pc": 4,
+    "auth_hash": "aadacf07d79d05f3015365bed4c8d09d6c86bde6fdea1beed5fb7b3ea4d0d258",
+    "profile_hash": "aadacf07d79d05f3015365bed4c8d09d6c86bde6fdea1beed5fb7b3ea4d0d258",
+    "walks": 3,
+    "walk_hash": "1abbaf128884d59ff03edd89ee0a1f01c7fa0f6233effaf27d6456559cb8a736",
+    "daily": 1007,
+    "daily_hash": "4ea8154ab649d20156c82f1cb2b4453046f0179d694f1c82eec617b65a1c9fe6",
+    "marked": 0,
+    "release": false,
+    "purchase": false,
+    "feature": false,
+    "grace": false,
+    "windows": 0,
+    "sources": 0,
+    "chunks": 0
+  },
+  "edgeFunctions": {
+    "count": 25,
+    "customerRoutes": [
+      {
+        "slug": "memory-retrieval",
+        "version": 5,
+        "verify_jwt": true
+      },
+      {
+        "slug": "delete-account",
+        "version": 5,
+        "verify_jwt": true
+      },
+      {
+        "slug": "the-way-intelligence",
+        "version": 5,
+        "verify_jwt": true
+      },
+      {
+        "slug": "staging-ask-metered-provider-20261221",
+        "version": 2,
+        "verify_jwt": true
+      }
+    ],
+    "productionAppleExists": false
+  },
+  "localTransportTests": "10/10",
+  "providerPricingSource": "https://developers.openai.com/api/docs/models/gpt-6-luna"
+}
