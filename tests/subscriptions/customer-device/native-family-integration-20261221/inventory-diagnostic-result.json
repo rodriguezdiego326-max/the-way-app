@@ -1,0 +1,20 @@
+{
+  "sourceCommit": "15471b1f7456a07394de813261a9b860da6d8797",
+  "sourceTree": "98e49de64837c6e1fb5b151f5760a8efa933c786",
+  "branch": "codex/solapath-native-family-qualification-20261221",
+  "codemagicRun": "6b29808d9e05d0a8ecc16555",
+  "workflow": "solapath-staging-native-family-inventory-read-only",
+  "observedStatus": "failed",
+  "observedDurationSeconds": 53,
+  "workflowCapMinutes": 5,
+  "approvedMaximumUSD": 0.48,
+  "ownerInventory": {"ownerCount": 1, "automaticDistribution": false, "highest": 365, "proposedBuild": 366, "readOnly": true, "upload": false, "assignment": false},
+  "skuObservation": {"productMatches": true, "subscriptionPeriod": "ONE_MONTH", "state": "MISSING_METADATA", "familySharable": false, "periodMatches": true, "stateMatches": false, "sharingMatches": true},
+  "observedError": "staging_sku_not_standard_monthly",
+  "introOfferCountObserved": false,
+  "inventoryReceiptProduced": false,
+  "specificMissingMetadataFieldKnown": false,
+  "proposedBuildAllocatedOrUploaded": false,
+  "appleWritesAttempted": false,
+  "signedBuildAttempted": false
+}
