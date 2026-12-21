@@ -1,0 +1,48 @@
+name: SOLAPATH unified native host binding — isolated review
+on:
+  push:
+    branches: [codex/solapath-customer-owner-unified-20261221]
+    paths:
+      - .github/workflows/solapath-unified-host-binding-review.yml
+permissions:
+  contents: read
+jobs:
+  host-contract:
+    if: github.run_attempt == 1 && github.event.before == '51db7325d51636d72e3d664339bf821bf2da41ce'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Assert native payload is unchanged from the unsigned review
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 51db7325d51636d72e3d664339bf821bf2da41ce
+          test "$(git rev-parse "HEAD^"^{tree})" = 4e500db03a61255387e866855359af625821d88a
+          git diff --exit-code HEAD^ HEAD -- src ios plugins package.json package-lock.json scripts public
+          git show -s --format='%H %T' HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          y=Path('codemagic.yaml').read_text()
+          for name,cap in [('solapath-staging-customer-owner-unified',25),('solapath-staging-customer-inventory-read-only',5)]:
+              section=y.split('\n  '+name+':\n',1)[1]
+              parts=section.split('\n  solapath-',1)
+              s=parts[0]
+              assert f'max_build_duration: {cap}' in s
+              assert 'triggering:' not in s and 'publishing:' not in s
+              if cap==5: assert 'ios_signing:' not in s
+          print('Manual workflow and separate spend boundaries PASS')
+          PY
+      - name: Verify precise CORS, fixture binding and activation boundary
+        run: |
+          set -euo pipefail
+          d=tests/subscriptions/customer-device
+          node --test "$d/fixture-binding.test.mjs" "$d/device-route-gate.test.mjs" "$d/signing/activation-contract.test.mjs"
+          node --check "$d/signing/read-only-inventory.mjs"
+          bash -n "$d/signing/manual-owner-workflow.sh"

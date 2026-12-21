@@ -12,12 +12,12 @@ const sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const need=(ok,why)=>{if(!ok)throw Error(why)};
 export function routeScope(binding,identities,route){
  return {project:origin,route,marker,issuedAt:binding.issuedAt,expiresAt:binding.expiresAt,
-  fixtures:identities.map(({id,email,createdAt})=>({id,email,createdAt})),releaseEnabled:false,providerCalls:0,familyMutations:false};
+  fixtures:[...identities].sort((a,b)=>a.email.localeCompare(b.email)).map(({id,email,createdAt})=>({id,email,createdAt})),releaseEnabled:false,providerCalls:0,familyMutations:false};
 }
 export function validateHostReceipt(binding,receipt,receiptSha,now){
  need(exact(receipt,['status','source','project','bindingSha256','configurationSha256','observedAt','expiresAt','fixtures','families','routes','releaseEnabled','purchaseWindows','pendingAuth','closureLeases','providerCalls','familyMutations','cleanupOwnerVerified']),'unexpected_host_receipt_fields');
  need(hex(receiptSha)&&digest(receipt)===receiptSha&&receipt.status==='STAGING_CUSTOMER_FIXTURE_HOST_READBACK'&&receipt.source===binding.source&&receipt.project===origin&&receipt.bindingSha256===digest(binding)&&receipt.configurationSha256===binding.configurationSha256,'host_receipt_scope_mismatch');
- need(Number.isSafeInteger(receipt.observedAt)&&receipt.observedAt>=binding.issuedAt&&receipt.observedAt<=now&&now-receipt.observedAt<=10*60*1000&&receipt.expiresAt===binding.expiresAt&&receipt.expiresAt-now>=30*60*1000,'host_receipt_stale');
+ need(Number.isSafeInteger(receipt.observedAt)&&receipt.observedAt>=binding.issuedAt&&receipt.observedAt<=now&&now-receipt.observedAt<=10*60*1000&&receipt.expiresAt===binding.expiresAt&&receipt.expiresAt-binding.issuedAt<=2*60*60*1000&&receipt.expiresAt-now>=30*60*1000,'host_receipt_stale');
  need(receipt.releaseEnabled===false&&receipt.purchaseWindows===0&&receipt.pendingAuth===0&&receipt.closureLeases===0&&receipt.providerCalls===0&&receipt.familyMutations===false&&receipt.cleanupOwnerVerified===true,'host_release_control_mismatch');
  const expected=binding.configuration.fixtures, f=receipt.fixtures;
  need(Array.isArray(f)&&f.length===2&&Object.keys(expected).length===2&&new Set(f.map(r=>r.id)).size===f.length&&new Set(f.map(r=>r.email)).size===f.length,'fixture_identity_count');

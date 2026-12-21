@@ -16,6 +16,10 @@ locked. No administrator token, password, or IPA is a workflow artifact.
    immutable Auth creation times, IDs and profile readbacks. Independently
    review the actual customer handlers, all three scoped routes with platform
    JWT verification, exact handler and scope hashes, and cleanup ownership.
+   Select only the CORS-aware `staging-device-route.ts.template`; use the
+   signed-Auth `fixture-binding.mjs` verifier for exact timestamps and
+   household readback. Older POST-only template deliberately denies all.
+   Live native OPTIONS and signed request checks must pass on the actual gateway.
    Release, commerce, real providers, Family writes, pending Auth and closure
    leases must be off/zero. No real accounts, customer passwords, or service
    key may appear in build inputs. If any evidence is unavailable, do not run.
@@ -23,7 +27,7 @@ locked. No administrator token, password, or IPA is a workflow artifact.
    binding and receipt (base64 encoded JSON, not authentication), their SHA-256
    digests, exact verified Staging public key, and separately approved
    `owner-only-staging-364-one-attempt-25min` activation. Receipt freshness max
-   10 minutes at activation; fixture lifetime max 24 hours with at least 30
+   10 minutes at activation; CORS-bound fixture lifetime max 2 hours with at least 30
    minutes left at activation; no modification of source or manual reruns.
 4. The manual Codemagic workflow caps the M2 run at 25 minutes; it has no
    triggering, publishing or distributable IPA artifact. It checks all
@@ -53,3 +57,10 @@ The recorder manifest declares only the app-container file timestamp reason
 (C617.1) used by the local original-audio integrity cache. This is not an
 audit of all SDK privacy reasons, app data collection, App Store disclosures
 or production rights. Those remain independently reviewed launch gates.
+
+A distinct manual `solapath-staging-customer-inventory-read-only` lane is
+provided for the independent Apple GET-only receipt if direct authorized
+access is unavailable. It has a separate 5-minute M2 cap, no signing or
+publishing, and requires separate authorization. **Do not run from the
+prior consumed API-only allowance.** Only a redacted inventory digest,
+source/tree, observed time and build/audience metadata may be retained.

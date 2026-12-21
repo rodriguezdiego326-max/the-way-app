@@ -6,7 +6,7 @@ import {activation,branch,routeScope,validateActivation} from './activation-cont
 const now=1700000000000,source='a'.repeat(40),tree='b'.repeat(40),key='sb_publishable_1234567890abcdefghijklmnop';
 const marker='customer-device-qualification-v1',project='axlfbhiedcrefyffmfvs',a='a54596bf-7248-4e60-a144-2312b631bfb0',b='a54596bf-7248-4e60-a144-2312b631bfb1',family='a54596bf-7248-4e60-a144-2312b631bfb3';
 const configuration={fixtures:{'solapath-owner-features-test-fixture-a@example.invalid':a,'solapath-owner-features-test-fixture-b@example.invalid':b},families:{[family]:[a,b]}};
-const binding={version:1,project,bundle:'com.rfgforge.solapath.staging',source,marker,configuration,publicKeySha256:createHash('sha256').update(key).digest('hex'),configurationSha256:digest(configuration),issuedAt:now-1000,expiresAt:now+2*3600000,releaseEnabled:false,familyMutations:false,providerCalls:0};
+const binding={version:1,project,bundle:'com.rfgforge.solapath.staging',source,marker,configuration,publicKeySha256:createHash('sha256').update(key).digest('hex'),configurationSha256:digest(configuration),issuedAt:now-1000,expiresAt:now+2*3600000-1000,releaseEnabled:false,familyMutations:false,providerCalls:0};
 const fixtures=Object.entries(configuration.fixtures).map(([email,id])=>({id,email,marker,createdAt:now-2000,authVerified:true,profileVerified:true}));
 const receipt={status:'STAGING_CUSTOMER_FIXTURE_HOST_READBACK',source,project,bindingSha256:digest(binding),configurationSha256:digest(configuration),observedAt:now-500,expiresAt:binding.expiresAt,fixtures,families:configuration.families,routes:['the-way-intelligence','memory-retrieval','delete-account'].map(name=>({name,version:5,verifyJwt:true,handlerSha256:'c'.repeat(64),scopeSha256:digest(routeScope(binding,fixtures,name)),ready:true})),releaseEnabled:false,purchaseWindows:0,pendingAuth:0,closureLeases:0,providerCalls:0,familyMutations:false,cleanupOwnerVerified:true};
 const env={CM_BRANCH:branch,CM_COMMIT:source,CM_BUILD_ID:'run',CUSTOMER_REVIEWED_COMMIT:source,CUSTOMER_REVIEWED_TREE:tree,CUSTOMER_DEVICE_ACTIVATION:activation,CUSTOMER_APPLE_INVENTORY_DIGEST:'d'.repeat(64),CUSTOMER_FIXTURE_BINDING_SHA256:digest(binding),CUSTOMER_HOST_RECEIPT_SHA256:digest(receipt)};
@@ -24,4 +24,11 @@ test('expired or insufficient fixture lifetime, provider and shared credentials 
  assert.throws(()=>check({now:receipt.expiresAt-10*60000}));
  assert.throws(()=>check({key:'sb_secret_not_allowed'}));
  const r={...receipt,providerCalls:1};assert.throws(()=>check({receipt:r,env:{...env,CUSTOMER_HOST_RECEIPT_SHA256:digest(r)}}));
+});
+
+test('route scope has deterministic identity order and a two-hour maximum',()=>{
+ assert.deepEqual(routeScope(binding,fixtures,'delete-account'),routeScope(binding,[...fixtures].reverse(),'delete-account'));
+ const extended={...binding,expiresAt:binding.expiresAt+60000};
+ const r={...receipt,bindingSha256:digest(extended),expiresAt:extended.expiresAt,routes:receipt.routes.map(x=>({...x,scopeSha256:digest(routeScope(extended,fixtures,x.name))}))};
+ assert.throws(()=>check({binding:extended,receipt:r,env:{...env,CUSTOMER_FIXTURE_BINDING_SHA256:digest(extended),CUSTOMER_HOST_RECEIPT_SHA256:digest(r)}}),/host_receipt_stale/);
 });
