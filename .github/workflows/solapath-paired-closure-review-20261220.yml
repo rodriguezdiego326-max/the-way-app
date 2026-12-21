@@ -1,4 +1,4 @@
-name: SOLAPATH paired closure and Memory runtime review
+name: SOLAPATH Ask session and paired closure review
 on:
   push:
     branches: [codex/solapath-paired-closure-review-20261220]
@@ -19,20 +19,23 @@ jobs:
           persist-credentials: false
       - name: Verify exact candidate and wrapper
         run: |
-          test "$(git rev-parse HEAD^)" = "05a44be53b3853b35ade866b9b64e286a00c4f1c"
-          test "$(git rev-parse HEAD^^{tree})" = "26fe0b2392d4a2ddda50df84589a0f0be5d5c984"
-          test "$(git rev-parse HEAD^^)" = "59c871af88a648d88dac4f18712721cc43e6aacc"
+          test "$(git rev-parse HEAD^)" = "09cacafbd94e9bfa51c0853a514fb2ea901c44f6"
+          test "$(git rev-parse HEAD^^{tree})" = "ea8ac385e72f14a336a669dcb793b9e1943a1e5a"
+          test "$(git rev-parse HEAD^^)" = "ac1b994dfe17925e541aaf97af670a71bc738d6b"
           test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-paired-closure-review-20261220.yml"
           test "$(git hash-object supabase/functions/delete-account/index.ts)" = "50dc2be0a7e2269b9a719c5e64382bd6a047a6d0"
           test "$(git hash-object tests/subscriptions/release-host/customer-closure/legacy-delete-account.ts)" = "d548489edb0ef4eff2bc39876fb30f58ab6f6d2c"
           test "$(git hash-object supabase/functions/memory-retrieval/index.ts)" = "204d499a1f1d057e158a212f3220f8e3dbd335d9"
           test "$(git hash-object tests/subscriptions/release-host/customer-closure/memory-active.sql)" = "85e5c852e223137920b09d45a2d83ba8657b3e6f"
+          test "$(git hash-object supabase/functions/the-way-intelligence/index.ts)" = "cc49e1a98267f84d2010ea745bbad995a5833e09"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
       - name: Install locked dependencies without package scripts
         id: deps
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Ask session boundaries and access timeouts
+        run: node --experimental-transform-types --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-host/ask-session-boundary.test.mjs tests/subscriptions/release-host/ask-access-timeouts.mjs tests/subscriptions/release-host/ask-source-qualification.mjs tests/subscriptions/release-host/continuity-ask.test.mjs
       - name: Verify joined app and Memory adapter contract
         run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-feature-access.test.mjs
       - name: Unmodified whole-repository lint
@@ -45,3 +48,19 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node scripts/test-release-closure-offline.mjs
 
+  signed-session-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 09cacafbd94e9bfa51c0853a514fb2ea901c44f6
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: test "$(git rev-parse HEAD)" = "09cacafbd94e9bfa51c0853a514fb2ea901c44f6" && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install pinned local Supabase CLI
+        run: npm install -g supabase@2.84.2 --no-audit --no-fund
+      - name: Real disposable Auth and Edge Ask qualification
+        run: bash tests/subscriptions/release-host/ask-local-auth.sh ask
