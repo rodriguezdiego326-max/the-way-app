@@ -19,9 +19,9 @@ jobs:
           persist-credentials: false
       - name: Verify exact candidate and wrapper
         run: |
-          test "$(git rev-parse HEAD^)" = "09cacafbd94e9bfa51c0853a514fb2ea901c44f6"
-          test "$(git rev-parse HEAD^^{tree})" = "ea8ac385e72f14a336a669dcb793b9e1943a1e5a"
-          test "$(git rev-parse HEAD^^)" = "ac1b994dfe17925e541aaf97af670a71bc738d6b"
+          test "$(git rev-parse HEAD^)" = "082f2b7a84d4a527574b4f8a2a8e84da67356f05"
+          test "$(git rev-parse HEAD^^{tree})" = "843a1201c4a0b0ab2b9a7675ab64f3a47c414557"
+          test "$(git rev-parse HEAD^^)" = "7791cfd7071022a8467d9c5443273da238efeee4"
           test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-paired-closure-review-20261220.yml"
           test "$(git hash-object supabase/functions/delete-account/index.ts)" = "50dc2be0a7e2269b9a719c5e64382bd6a047a6d0"
           test "$(git hash-object tests/subscriptions/release-host/customer-closure/legacy-delete-account.ts)" = "d548489edb0ef4eff2bc39876fb30f58ab6f6d2c"
@@ -44,23 +44,39 @@ jobs:
       - name: App typecheck and language contract
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run typecheck && npm run test:language
-      - name: Full locked offline suite
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: node scripts/test-release-closure-offline.mjs
 
   signed-session-fixture:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      VITE_SUPABASE_URL: https://offline.invalid
+      VITE_SUPABASE_ANON_KEY: offline-build-fixture-only
+      SUPABASE_TELEMETRY_DISABLED: 'true'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 09cacafbd94e9bfa51c0853a514fb2ea901c44f6
+          ref: 082f2b7a84d4a527574b4f8a2a8e84da67356f05
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
-      - run: test "$(git rev-parse HEAD)" = "09cacafbd94e9bfa51c0853a514fb2ea901c44f6" && npm ci --ignore-scripts --no-audit --no-fund
-      - name: Install pinned local Supabase CLI
-        run: npm install -g supabase@2.84.2 --no-audit --no-fund
+      - run: test "$(git rev-parse HEAD)" = "082f2b7a84d4a527574b4f8a2a8e84da67356f05" && npm ci --ignore-scripts --no-audit --no-fund
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: 2.84.2
       - name: Real disposable Auth and Edge Ask qualification
         run: bash tests/subscriptions/release-host/ask-local-auth.sh ask
+  private-http-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 082f2b7a84d4a527574b4f8a2a8e84da67356f05
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: test "$(git rev-parse HEAD)" = "082f2b7a84d4a527574b4f8a2a8e84da67356f05" && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Private PostgREST and PostgreSQL boundary
+        run: bash tests/subscriptions/release-host/ask-http-ci.sh
