@@ -1,0 +1,44 @@
+name: Isolated multilineage atomic qualification
+on:
+  push:
+    branches:
+      - qualification/solapath-ml-atomic-db-20261220
+    paths:
+      - 'lab/**'
+      - 'Dockerfile'
+      - '.github/workflows/atomic-qualification.yml'
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check branch and exact synthetic payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/qualification/solapath-ml-atomic-db-20261220'
+          sha256sum -c SHA256SUMS
+          test -z "$(find lab -mindepth 1 -type f ! -name operator.sql ! -name run_lab.py ! -name test_harness.py -print)"
+      - name: Build ephemeral PostgreSQL 17 image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull postgres:17-bookworm
+          docker image inspect postgres:17-bookworm --format '{{index .RepoDigests 0}}'
+          docker build --pull=false -t solapath-atomic-lab:run .
+          docker image inspect solapath-atomic-lab:run --format '{{.Id}}'
+      - name: Run harness and database tests with networking disabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          opts=(--rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges
+                --pids-limit 128 --memory 1g --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=512m
+                --user postgres --mount "type=bind,src=$PWD/lab,dst=/lab,readonly" --workdir /lab)
+          docker run "${opts[@]}" --entrypoint /usr/lib/postgresql/17/bin/postgres solapath-atomic-lab:run --version
+          docker run "${opts[@]}" solapath-atomic-lab:run -m unittest -v test_harness.py
+          docker run "${opts[@]}" solapath-atomic-lab:run run_lab.py --pg-bin /usr/lib/postgresql/17/bin
