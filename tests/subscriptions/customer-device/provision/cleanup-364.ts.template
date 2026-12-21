@@ -1,0 +1,60 @@
+import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6.1.0';
+import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import postgres from 'npm:postgres@3.4.7';
+import {binding} from './binding.ts';
+const origin='https://axlfbhiedcrefyffmfvs.supabase.co',issuer='https://token.actions.githubusercontent.com',repo='rodriguezdiego326-max/the-way-app';
+const marker='customer-device-qualification-v1',keys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'),{timeoutDuration:5000});
+let used=false;
+const reply=(body:unknown,status:number)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const deny=()=>reply({ok:false,failed:'closed'},403);
+const demand=(condition:unknown)=>{if(!condition)throw Error('fixture_assertion');};
+const b64=(b:Uint8Array)=>btoa(String.fromCharCode(...b));
+const from64=(s:string)=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const scopedFetch=(req:RequestInfo|URL,init?:RequestInit)=>{
+ const u=new URL(req instanceof Request?req.url:String(req));
+ demand(u.origin===origin&&(u.pathname.startsWith('/auth/v1/')||u.pathname.startsWith('/rest/v1/')));
+ return fetch(req,{...init,redirect:'error',signal:AbortSignal.timeout(8000)});
+};
+Deno.serve(async(req:Request)=>{
+ if(used||Deno.env.get('SUPABASE_URL')!==origin||req.method!=='POST'||new URL(req.url).search||
+  (req.headers.get('content-length')??'0')!=='0'||!Number.isSafeInteger(binding.expires)||binding.expires<=Date.now()||binding.expires>Date.now()+420000)return deny();
+ const auth=req.headers.get('authorization')??'';
+ if(!auth.startsWith('Bearer ')||auth.length>12000)return deny();
+ const token=auth.slice(7),aud='solapath-cleanup-364-'+binding.run,ref='refs/heads/'+binding.branch;
+ try{
+  const d=decodeJwt(token);if(d.iss!==issuer||d.aud!==aud||d.repository!==repo||d.run_id!==binding.run||d.sha!==binding.sha||d.ref!==ref)return deny();
+  const {payload:p}=await jwtVerify(token,keys,{issuer,audience:aud,algorithms:['RS256'],maxTokenAge:90,requiredClaims:['exp','iat','sha','workflow_ref','workflow_sha','run_id']});
+  if(p.repository!==repo||p.repository_id!=='1340974872'||p.repository_owner_id!=='319137936'||p.actor!=='rodriguezdiego326-max'||p.ref!==ref||p.event_name!=='push'||p.run_id!==binding.run||p.run_attempt!=='1'||p.runner_environment!=='github-hosted'||p.workflow_ref!==repo+'/.github/workflows/solapath-cleanup-364.yml@'+ref||p.sha!==binding.sha||p.workflow_sha!==binding.sha)return deny();
+ }catch{return deny()}
+ if(used||Date.now()>=binding.expires)return deny();
+ used=true;
+ const admin=createClient(origin,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{global:{fetch:scopedFetch},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const sql=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:1,connect_timeout:8,idle_timeout:4,onnotice:()=>{}});
+ let step='baseline',failed='',clean=false;const removed:string[]=[];
+ try{
+  demand(Array.isArray(binding.fixtures)&&binding.fixtures.length===2&&binding.fixtures.every((f:any)=>/^solapath-owner-features-50747771927-(owner|adult)@example\.invalid$/.test(f.email)&&/^[0-9a-f-]{36}$/.test(f.id)&&Number.isSafeInteger(f.createdAt))&&new Set(binding.fixtures.map((f:any)=>f.id)).size===2);
+  const [baseline]=await sql`select (select count(*) from auth.users where email not like 'solapath-owner-features-50747771927-%@example.invalid')::int users,(select count(*) from public.profiles where id not in (${binding.fixtures[0].id},${binding.fixtures[1].id}))::int profiles,public.billing_release_enabled() release,(select count(*) from billing_candidate.customer_sandbox_window)::int purchase`;
+  demand(baseline?.users===4&&baseline.profiles===4&&baseline.release===false&&baseline.purchase===0);
+  // Adult first, then owner; no household or account ID supplied by the caller.
+  for(const f of [...binding.fixtures].sort((a:any,b:any)=>a.role==='ADULT'?-1:b.role==='ADULT'?1:0)){
+   step='verify_'+f.role.toLowerCase();
+   const who=await admin.auth.admin.getUserById(f.id);
+   if(who.error?.status===404&&!who.data?.user){
+    const [v]=await sql`select not exists(select from public.profiles where id=${f.id}) ok`;demand(v?.ok);removed.push(f.role.toLowerCase());continue;
+   }
+   demand(!who.error&&who.data.user?.id===f.id&&who.data.user.email===f.email&&who.data.user.app_metadata?.solapath_fixture===marker&&Date.parse(who.data.user.created_at)===f.createdAt);
+   step='erase_'+f.role.toLowerCase();
+   await sql.begin(async tx=>{await tx.unsafe("set local lock_timeout='1s'");await tx.unsafe("set local statement_timeout='10s'");
+    const [v]=await tx`select exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${marker} and floor(extract(epoch from created_at)*1000)::bigint=${f.createdAt}::bigint) ok`;demand(v?.ok);
+    await tx`select public.delete_account_data(${f.id}::uuid,'0.3.1 (364)')`;
+   });
+   demand(!(await admin.auth.admin.deleteUser(f.id)).error);
+   removed.push(f.role.toLowerCase());
+  }
+  step='postflight';
+  const [post]=await sql`select (select count(*) from auth.users)::int users,(select count(*) from public.profiles)::int profiles,(select count(*) from public.family_profiles where id=${binding.familyId})::int family,(select count(*) from public.family_account_memberships where family_profile_id=${binding.familyId})::int memberships,(select count(*) from account_closure.pending_auth)::int pending,(select count(*) from account_closure.in_flight)::int leases,(select count(*) from billing_candidate.customer_sandbox_window)::int purchase,public.billing_release_enabled() release`;
+  demand(post?.users===4&&post.profiles===4&&post.family===0&&post.memberships===0&&post.pending===0&&post.leases===0&&post.purchase===0&&post.release===false);
+  clean=true;
+ }catch{failed=step}finally{await sql.end({timeout:2}).catch(()=>{clean=false})}
+ return reply({ok:clean,clean,failed,removed},clean?200:409);
+});
