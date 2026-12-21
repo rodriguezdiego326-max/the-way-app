@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,8 +27,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          test "$(git rev-parse HEAD^)" = 16adc691d5aafb1392d11448a4dcdbc809fadb20
-          git diff --exit-code HEAD^ HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
+          test "$(git rev-parse HEAD^)" = d8ebdceb73e971796f66983426f1036616110c7e
+          git diff --exit-code 16adc691d5aafb1392d11448a4dcdbc809fadb20 HEAD -- src ios plugins capacitor.config.ts package.json package-lock.json supabase
           bash tests/sermon-app-native/verify-sdk27-toolchain.sh
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify isolation and compile the staging web assets

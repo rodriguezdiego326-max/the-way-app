@@ -18,7 +18,9 @@ test('the signed Staging checkout uses TestFlight Sandbox and validates the retu
   const plugin = readFileSync('plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift', 'utf8');
   assert.match(plugin, /Bundle\.main\.bundleIdentifier == "com\.rfgforge\.solapath\.staging"\s*&&\s*\(Bundle\.main\.object\(forInfoDictionaryKey: "SolapathStagingFamilySandboxCheckout"\) as\? Bool\) == true/);
   assert.match(plugin, /guard !stagingCheckout \|\| \(mode == "standard" && token == stagingAccountToken\)/);
-  assert.match(plugin, /else if !stagingCheckout \{\s*try await requireSandbox\(\)/);
+  assert.match(plugin, /guard familyTest == customerFamilyCompiled,\s*!familyTest \|\| \(customerFamilyEnabled && mode == "standard" &&\s*id == "com\.rfgforge\.solapath\.family\.monthly" && token == stagingAccountToken\)/);
+  assert.match(plugin, /else if !stagingCheckout && !familyTest \{\s*try await requireSandbox\(\)/);
+  assert.match(plugin, /private let customerFamilyCompiled = false/);
   assert.match(plugin, /transaction\.environment == \.sandbox/);
   assert.match(plugin, /transaction\.appAccountToken == token, transaction\.productID == id/);
 });
