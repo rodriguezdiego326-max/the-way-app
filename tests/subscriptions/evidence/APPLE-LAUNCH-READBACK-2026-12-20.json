@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "reviewDateCentral": "2026-12-20",
+  "source": {
+    "type": "prior verified authenticated read-only browser evidence recorded in launch checklist",
+    "version": "108",
+    "link": "https://chatgpt.com/library?file_id=libfile_8fec22e0145081919cd82bea6acae93c&account_id=personal",
+    "section": "December 20 — live App Store Connect business and four-product readback"
+  },
+  "freshBrowserReadPerformedByThisAudit": false,
+  "externalMutations": 0,
+  "app": {
+    "id": "6803636196",
+    "bundleId": "com.rfgforge.solapath",
+    "groupId": "22633810",
+    "existingAppVersion": "0.3.0",
+    "existingAppVersionStatus": "Ready for Distribution",
+    "newMembershipRequiresNewAppVersion": true,
+    "groupUrl": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscription-groups/22633810",
+    "billingGraceScope": "Only Paid-to-Paid Renewals; Only Sandbox Environment",
+    "visibleSavedGraceDuration": null,
+    "streamlinedPurchasing": "Turned On"
+  },
+  "products": [
+    {
+      "appleId": "6840272143",
+      "productId": "com.rfgforge.solapath.plus.monthly",
+      "duration": "1 month",
+      "level": 2,
+      "status": "Prepare for Submission",
+      "localizationsObserved": [
+        "English (U.S.)"
+      ],
+      "selectedTerritoryCount": 1,
+      "storefront": "United States",
+      "currency": "USD",
+      "price": "5.99",
+      "introductoryOffer": "Free for the first week",
+      "customerEligibilityVerified": false,
+      "upcomingPriceChanges": 0,
+      "annualBilling": null,
+      "appleFamilySharingEnabled": false,
+      "multiseatPurchases": "Allowed",
+      "purchaseChannels": [
+        "The App Store",
+        "Apple Business",
+        "Apple School Manager"
+      ],
+      "reviewScreenshotObservation": "upload control shown; no attached image visible",
+      "optionalNotesObserved": false,
+      "url": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840272143"
+    },
+    {
+      "appleId": "6840272973",
+      "productId": "com.rfgforge.solapath.plus.annual",
+      "duration": "1 year",
+      "level": 2,
+      "status": "Prepare for Submission",
+      "localizationsObserved": [
+        "English (U.S.)"
+      ],
+      "selectedTerritoryCount": 1,
+      "storefront": "United States",
+      "currency": "USD",
+      "price": "49.99",
+      "introductoryOffer": "Free for the first week",
+      "customerEligibilityVerified": false,
+      "upcomingPriceChanges": 0,
+      "annualBilling": "one year upfront",
+      "appleFamilySharingEnabled": false,
+      "multiseatPurchases": "Allowed",
+      "purchaseChannels": [
+        "The App Store",
+        "Apple Business",
+        "Apple School Manager"
+      ],
+      "reviewScreenshotObservation": "upload control shown; no attached image visible",
+      "optionalNotesObserved": false,
+      "url": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840272973"
+    },
+    {
+      "appleId": "6840273137",
+      "productId": "com.rfgforge.solapath.family.monthly",
+      "duration": "1 month",
+      "level": 1,
+      "status": "Prepare for Submission",
+      "localizationsObserved": [
+        "English (U.S.)"
+      ],
+      "selectedTerritoryCount": 1,
+      "storefront": "United States",
+      "currency": "USD",
+      "price": "9.99",
+      "introductoryOffer": "Free for the first week",
+      "customerEligibilityVerified": false,
+      "upcomingPriceChanges": 0,
+      "annualBilling": null,
+      "appleFamilySharingEnabled": false,
+      "multiseatPurchases": "Allowed",
+      "purchaseChannels": [
+        "The App Store",
+        "Apple Business",
+        "Apple School Manager"
+      ],
+      "reviewScreenshotObservation": "upload control shown; no attached image visible",
+      "optionalNotesObserved": false,
+      "url": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840273137"
+    },
+    {
+      "appleId": "6840273488",
+      "productId": "com.rfgforge.solapath.family.annual",
+      "duration": "1 year",
+      "level": 1,
+      "status": "Prepare for Submission",
+      "localizationsObserved": [
+        "English (U.S.)"
+      ],
+      "selectedTerritoryCount": 1,
+      "storefront": "United States",
+      "currency": "USD",
+      "price": "89.99",
+      "introductoryOffer": "Free for the first week",
+      "customerEligibilityVerified": false,
+      "upcomingPriceChanges": 0,
+      "annualBilling": "one year upfront",
+      "appleFamilySharingEnabled": false,
+      "multiseatPurchases": "Allowed",
+      "purchaseChannels": [
+        "The App Store",
+        "Apple Business",
+        "Apple School Manager"
+      ],
+      "reviewScreenshotObservation": "upload control shown; no attached image visible",
+      "optionalNotesObserved": true,
+      "url": "https://appstoreconnect.apple.com/apps/6803636196/distribution/subscriptions/6840273488"
+    }
+  ],
+  "commercialPrerequisites": {
+    "freeAppsAgreement": "Active",
+    "paidAppsAgreement": "Active",
+    "usBanking": "Active",
+    "usW9": "Active",
+    "digitalServicesAct": "Active",
+    "sensitiveAccountDetailsRetained": false,
+    "url": "https://appstoreconnect.apple.com/business"
+  },
+  "scope": {
+    "proposedChannels": [
+      "The App Store"
+    ],
+    "proposedSpanishLocale": "es-MX",
+    "ownerApprovalForScopeRecorded": false,
+    "approvedConsumerPricing": true,
+    "actualSignedCustomerEligibleSheetVerified": false,
+    "reviewerAccessVerified": false,
+    "externalSupportVerifiedForFinalBuild": false,
+    "providerRightsAndLimitsApproved": false,
+    "retentionApproved": false,
+    "submissionAuthorized": false
+  },
+  "releaseReady": false
+}
