@@ -7,3 +7,23 @@ test('intro offers denied',async()=>{const x=stub({'/v1/subscriptions/456/introd
 test('opaque path traversal refused',async()=>{const x=stub({[skuRoot]:[{...group,id:'../apps'}]});await assert.rejects(inspectSku(x.read));assert.deepEqual(x.calls,[skuRoot]);});
 test('ambiguous SKU denied',async()=>{const x=stub({'/v1/subscriptionGroups/123/subscriptions?limit=200':[s,{...s,id:'789'}]});await assert.rejects(inspectSku(x.read));});
 test('allocate only after existing build 365 or newer and exact owner-only gate',async()=>{const skuReceipt=await inspectSku(stub().read);const o={status:'STAGING_OWNER_READ_ONLY_PREFLIGHT',app:'6845691284',bundle:'com.rfgforge.solapath.staging',ownerCount:1,automaticDistribution:false,readOnly:true,upload:false,assignment:false,highest:365,proposedBuild:366,inventoryDigest:'a'.repeat(64)};assert.equal(combineInventory(o,skuReceipt).proposedBuild,366);for(const patch of [{highest:364,proposedBuild:365},{proposedBuild:367},{ownerCount:2},{automaticDistribution:true},{upload:true}])assert.throws(()=>combineInventory({...o,...patch},skuReceipt));});
+test('failed gate reports redacted period, state and sharing without weakening denial',async()=>{
+ for(const [attrs,expected] of [[{subscriptionPeriod:'ONE_YEAR'},'periodMatches'],[{state:'MISSING_METADATA'},'stateMatches'],[{familySharable:true},'sharingMatches'],[{familySharable:null},'sharingMatches']]){
+  const notes=[];const x=stub({'/v1/subscriptionGroups/123/subscriptions?limit=200':[{...s,attributes:{...s.attributes,...attrs}}]});
+  await assert.rejects(inspectSku(x.read,n=>notes.push(n)),/staging_sku_not_standard_monthly/);
+  assert.equal(notes.length,1);assert.equal(notes[0][expected],false);
+  assert.equal(notes[0].productMatches,true);assert.equal('subscriptionId' in notes[0],false);
+  assert.equal(x.calls.length,2);
+ }
+});
+test('redacted observation preserves missing or unexpected fields as null, denies',async()=>{
+ const notes=[],x=stub({'/v1/subscriptionGroups/123/subscriptions?limit=200':[{...s,attributes:{productId:sku,state:'https://secret.invalid',familySharable:'false'}}]});
+ await assert.rejects(inspectSku(x.read,n=>notes.push(n)),/staging_sku_not_standard_monthly/);
+ assert.equal(notes[0].state,null);assert.equal(notes[0].subscriptionPeriod,null);assert.equal(notes[0].familySharable,null);
+});
+test('intro count observed on refusal and no additional paths',async()=>{
+ const notes=[],x=stub({'/v1/subscriptions/456/introductoryOffers?limit=200':[{}]});
+ await assert.rejects(inspectSku(x.read,n=>notes.push(n)),/staging_intro_offer_present/);
+ assert.deepEqual(notes[1],{kind:'staging_intro_offers_observed',count:1});
+ assert.equal(x.calls.length,3);
+});

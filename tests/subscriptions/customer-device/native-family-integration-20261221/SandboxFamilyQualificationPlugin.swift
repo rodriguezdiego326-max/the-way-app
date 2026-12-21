@@ -157,7 +157,7 @@ public final class SandboxFamilyQualificationPlugin: CAPPlugin, CAPBridgedPlugin
             vc.present(a,animated:true)
         }
     }
-    @MainActor private func operation(_ call: CAPPluginCall, _ work: @escaping @MainActor (Config) async throws -> [String:Any]) {
+    private func operation(_ call: CAPPluginCall, _ work: @escaping @MainActor (Config) async throws -> [String:Any]) {
         Task { @MainActor in
             guard !busy else { call.reject("qualification_busy"); return }
             busy = true; defer { busy = false }

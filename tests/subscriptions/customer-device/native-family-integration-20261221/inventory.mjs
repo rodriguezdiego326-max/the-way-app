@@ -17,7 +17,9 @@ async function main(env){
   need(res.ok&&!res.redirected,'apple_read_failed');return res;
  };
  const owner=await inspectInventory(get);
- const sku=await inspectSku(async path=>{const res=await get(path);const raw=await res.text();need(Buffer.byteLength(raw)<2*1024*1024,'oversized_inventory');const json=JSON.parse(raw);need(Array.isArray(json.data)&&!json.links?.next,'incomplete_inventory');return json.data;});
+ console.log(JSON.stringify({kind:'staging_owner_inventory_observed',ownerCount:owner.ownerCount,automaticDistribution:owner.automaticDistribution,
+  highest:owner.highest,proposedBuild:owner.proposedBuild,readOnly:true,upload:false,assignment:false}));
+ const sku=await inspectSku(async path=>{const res=await get(path);const raw=await res.text();need(Buffer.byteLength(raw)<2*1024*1024,'oversized_inventory');const json=JSON.parse(raw);need(Array.isArray(json.data)&&!json.links?.next,'incomplete_inventory');return json.data;},e=>console.log(JSON.stringify(e)));
  const result={...combineInventory(owner,sku),sourceCommit:source,sourceTree:tree,observedAt:new Date().toISOString()};
  mkdirSync('out/native-family-inventory',{recursive:true,mode:0o700});
  writeFileSync('out/native-family-inventory/redacted.json',JSON.stringify(result)+'\n',{flag:'wx',mode:0o600});
