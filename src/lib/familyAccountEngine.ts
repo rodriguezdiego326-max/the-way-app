@@ -60,7 +60,9 @@ export const FAMILY_ERROR_COPY: Record<string, string> = {
 
 export function familyErrorMessage(error: unknown): string {
   const code = error instanceof Error ? error.message.trim() : '';
-  return FAMILY_ERROR_COPY[code] ?? 'Something went wrong. Please try again.';
+  return Object.prototype.hasOwnProperty.call(FAMILY_ERROR_COPY, code)
+    ? FAMILY_ERROR_COPY[code]
+    : 'Something went wrong. Please try again.';
 }
 
 function requireData<T>(data: T | null, error: { message: string } | null): T {

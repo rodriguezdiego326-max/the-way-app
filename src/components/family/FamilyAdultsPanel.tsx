@@ -68,7 +68,7 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
       setAdults((prev) => prev.filter((a) => a.profile_id !== removeTarget.profile_id));
       setRemoveTarget(null);
     } catch (e) {
-      setActionError(familyErrorMessage(e));
+      setActionError(t(familyErrorMessage(e)));
     } finally {
       setBusy(false);
     }
@@ -83,7 +83,7 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
       setLeaveOpen(false);
       onLeft();
     } catch (e) {
-      setActionError(familyErrorMessage(e));
+      setActionError(t(familyErrorMessage(e)));
     } finally {
       setBusy(false);
     }
@@ -92,10 +92,10 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <p className="ui-label">Adults With Access</p>
+        <p className="ui-label">{t('Adults With Access')}</p>
         {isOwner && (
           <button onClick={() => { vibrate(8); onInviteAdult(); }} className="btn-ghost text-xs">
-            <Plus size={14} /> Invite Adult
+            <Plus size={14} /> {t('Invite Adult')}
           </button>
         )}
       </div>
@@ -104,8 +104,8 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
         <div className="premium-card h-16 animate-pulse" />
       ) : loadFailed ? (
         <div className="premium-card p-4 flex items-center justify-between gap-3">
-          <p className="text-error text-sm flex-1">We couldn't load Adults With Access. Please try again.</p>
-          <button onClick={load} className="btn-ghost text-xs min-h-[44px] px-3">Retry</button>
+          <p className="text-error text-sm flex-1">{t("We couldn't load Adults With Access. Please try again.")}</p>
+          <button onClick={load} className="btn-ghost text-xs min-h-[44px] px-3">{t('Retry')}</button>
         </div>
       ) : (
         <div className="premium-card divide-y divide-ink-700/50">
