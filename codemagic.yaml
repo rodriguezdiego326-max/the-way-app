@@ -1,27 +1,27 @@
 workflows:
-  solapath-sandbox-history-read-only:
-    name: SOLAPATH — One-time Sandbox transaction proof read
+  solapath-sandbox-terminal-read-only:
+    name: SOLAPATH — One-time Sandbox terminal and successor proof read
     instance_type: linux_x2
     max_build_duration: 9
     environment:
       node: 22
       groups:
         - solapath_apple_iap_probe
-        - solapath_history_once_20261220
+        - solapath_terminal_once_20261220
     scripts:
       - name: Verify branch and install pinned SDK dependencies
         script: |
           set -eu
           set +x
-          test "$CM_BRANCH" = "codex/solapath-apple-history-read-20261220"
-          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY -u SOLAPATH_HISTORY_ONETIME_INPUT npm ci --ignore-scripts --no-audit --no-fund
+          test "$CM_BRANCH" = "codex/solapath-apple-terminal-read-20261220"
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY -u SOLAPATH_TERMINAL_ONCE npm ci --ignore-scripts --no-audit --no-fund
       - name: Run offline target and signed-field checks
         script: |
           set -eu
           set +x
-          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY -u SOLAPATH_HISTORY_ONETIME_INPUT node --test tests/subscriptions/release-host/review-20261220/apple-read/targets.test.mjs
+          env -u SOLAPATH_IAP_ISSUER_ID -u SOLAPATH_IAP_KEY_ID -u SOLAPATH_IAP_PRIVATE_KEY -u SOLAPATH_TERMINAL_ONCE node --test tests/subscriptions/release-host/review-20261220/apple-read/targets.test.mjs
       - name: Read exact Sandbox transaction proof and subscription status
         script: |
           set -eu
           set +x
-          node tests/subscriptions/release-host/review-20261220/apple-read/operator.mjs --authorized-read-only
+          node tests/subscriptions/release-host/review-20261220/apple-read/terminal-operator.mjs --authorized-read-only
