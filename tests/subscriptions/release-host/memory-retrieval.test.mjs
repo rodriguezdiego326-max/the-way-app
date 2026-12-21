@@ -8,14 +8,26 @@ const consent={id:'A',memory_enabled:true,ai_processing_consent:true,ai_processi
 const row={id:'one',user_id:'A',book:'Psalms',chapter:1,verse_start:1,verse_end:2,title:'Patience paciencia',
  created_at:'2026-11-01T00:00:00Z',description:'never-include',selected_text:'patience never-include'};
 const defaults={prayers:[row],bible_highlights:[row],bible_bookmarks:[row]};
-async function run(question,{first=consent,last=first,tables=defaults,auth=true,conversation_id}={}){
+async function run(question,{first=consent,last=first,tables=defaults,auth=true,conversation_id,
+ firstSession=true,lastSession=firstSession,permissionResponses}={}){
  const calls=[],routes=[],base='http://kong:8000';
  let handler,checks=0;
  const transport=async(u,options)=>{
   calls.push({u,options});
   const url=new URL(u),table=url.pathname.split('/').pop();
   if(table==='user')return auth?Response.json({id:'A'}):new Response(null,{status:401});
-  if(table==='profiles')return Response.json([checks++?last:first]);
+  if(table==='my_memory_retrieval_allowed_v1'){
+   const index=checks++;
+   if(permissionResponses?.[index]!==undefined){
+    const reply=permissionResponses[index];
+    if(reply instanceof Error)throw reply;
+    return reply;
+   }
+   // Stand-in for the SQL contract, exercised separately against PostgreSQL.
+   const profile=index?last:first, active=index?lastSession:firstSession;
+   return Response.json(active===true&&profile?.id==='A'&&profile.memory_enabled===true
+    &&profile.ai_processing_consent===true&&profile.ai_processing_consent_version===consent.ai_processing_consent_version);
+  }
   if(table==='ask_conversations'){
    assert.equal(url.searchParams.get('archived_at'),'is.null');
    assert.ok(url.searchParams.get('select').split(',').includes('archived_at'));
@@ -32,7 +44,10 @@ async function run(question,{first=consent,last=first,tables=defaults,auth=true,
   assert.equal(url.origin,base);assert.equal(options.redirect,'error');assert.ok(options.signal);
   assert.equal(options.headers.Authorization,'Bearer fixture');
   if(url.pathname==='/auth/v1/user')continue;
-  if(url.pathname.endsWith('/profiles'))assert.equal(url.searchParams.get('id'),'eq.A');
+  if(url.pathname.endsWith('/rpc/my_memory_retrieval_allowed_v1')){
+   assert.equal(options.method,'POST');assert.equal(options.body,'{}');
+   assert.equal(options.headers.apikey,'public');assert.equal(url.search,'');
+  }
   else{
    assert.equal(url.searchParams.get('user_id'),'eq.A');
    assert.ok(url.searchParams.get('select').startsWith('user_id,'));
@@ -79,6 +94,30 @@ test('bookmark recall recognizes Spanish accents and avoids broad disclosure on 
 test('retrieval consent version remains aligned with the app and generation handler',()=>{
  for(const path of ['src/lib/privacyConfig.ts','supabase/functions/the-way-intelligence/index.ts']){
   assert.equal(readFileSync(path,'utf8').match(/AI_PROCESSING_CONSENT_VERSION = ["']([^"']+)/)[1],consent.ai_processing_consent_version);
+ }
+ const sql=readFileSync('tests/subscriptions/release-host/customer-closure/memory-active.sql','utf8');
+ assert.equal(sql.match(/ai_processing_consent_version='([^']+)'/)[1],consent.ai_processing_consent_version);
+});
+
+test('ended or expired session before retrieval prevents all seven reads',async()=>{
+ const out=await run('Patience',{firstSession:false});assert.deepEqual(out.routes,[]);
+ assert.equal(out.checks,1);assert.deepEqual(out.evidence,[]);
+});
+test('session ending after the seven reads suppresses every prepared source',async()=>{
+ const out=await run('Patience',{lastSession:false});
+ assert.equal(out.routes.length,7);assert.equal(out.checks,2);assert.deepEqual(out.evidence,[]);
+});
+test('permission RPC fails closed on unavailable, invalid or nonboolean responses without a fallback',async()=>{
+ const invalid=()=>[new Response(null,{status:401}),new Response(null,{status:403}),new Response(null,{status:404}),
+  new Response(null,{status:503}),new Response('not json'),Response.json('true'),Response.json([true]),
+  Response.json({allowed:true}),Response.json(null),new Error('offline transport')];
+ for(const reply of invalid()){
+  const out=await run('Patience',{permissionResponses:[reply]});
+  assert.deepEqual(out.routes,[]);assert.deepEqual(out.evidence,[]);assert.equal(out.checks,1);
+ }
+ for(const reply of invalid()){
+  const out=await run('Patience',{permissionResponses:[Response.json(true),reply]});
+  assert.equal(out.routes.length,7);assert.deepEqual(out.evidence,[]);assert.equal(out.checks,2);
  }
 });
 

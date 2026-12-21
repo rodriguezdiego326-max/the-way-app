@@ -4,7 +4,8 @@ import { matchesPrayerTopic } from "./prayerTopic.ts";
 // ============================================================
 // SOLAPATH Memory Retrieval Edge Function
 // Queries user-owned records server-side using the caller's JWT.
-// RLS enforces owner-scoping — no service role key used for data.
+// RLS enforces owner-scoping — no service role key is used.
+// The paired caller-only RPC rechecks the live session and consent together.
 // Returns structured MemoryEvidence objects for the Ask engine.
 // ============================================================
 
@@ -34,25 +35,25 @@ async function isMemoryEnabledForUser(
   supabaseUrl: string,
   supabaseAnonKey: string,
   callerToken: string,
-  userId: string,
 ): Promise<boolean> {
   try {
     const res = await fetch(
-      `${supabaseUrl}/rest/v1/profiles?select=id,memory_enabled,ai_processing_consent,ai_processing_consent_version&id=eq.${encodeURIComponent(userId)}`,
+      `${supabaseUrl}/rest/v1/rpc/my_memory_retrieval_allowed_v1`,
       {
+        method: "POST", body: "{}",
         redirect: "error", signal: AbortSignal.timeout(3000),
         headers: {
           Authorization: `Bearer ${callerToken}`,
           apikey: supabaseAnonKey,
+          "Content-Type": "application/json",
           Accept: "application/json",
         },
       },
     );
     if (!res.ok) return false;
-    const rows = await res.json();
-    return Array.isArray(rows) && rows.length === 1 && rows[0]?.id === userId &&
-      rows[0].memory_enabled === true && rows[0].ai_processing_consent === true &&
-      rows[0].ai_processing_consent_version === "2026-11-05-v1";
+    // No identifier or consent from the body is trusted; PostgREST binds the
+    // exact already-verified bearer. No missing-RPC or profile-only fallback.
+    return await res.json() === true;
   } catch {
     return false;
   }
@@ -119,7 +120,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (!(await isMemoryEnabledForUser(supabaseUrl, supabaseAnonKey, callerToken, verifiedUserId))) {
+    if (!(await isMemoryEnabledForUser(supabaseUrl, supabaseAnonKey, callerToken))) {
       return new Response(JSON.stringify({ evidence: [] }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -169,8 +170,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const ranked = rankEvidence(evidence, q, keywords, recallInfo);
-    // A second device can opt out or withdraw consent during these reads.
-    const limited = ranked.length && await isMemoryEnabledForUser(supabaseUrl, supabaseAnonKey, callerToken, verifiedUserId)
+    // A second device can opt out, withdraw consent, end this session or
+    // close the account during these reads. Suppress all prepared evidence.
+    const limited = ranked.length && await isMemoryEnabledForUser(supabaseUrl, supabaseAnonKey, callerToken)
       ? ranked.slice(0, 8) : [];
 
     return new Response(JSON.stringify({ evidence: limited }), {
