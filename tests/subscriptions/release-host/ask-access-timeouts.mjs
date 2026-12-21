@@ -11,6 +11,7 @@ const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'anon-fixtur
  SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED:'true',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',AI_RETRY_COUNT:'0'};
 const steps=[
  ['GET /auth/v1/user',{id:account},'unavailable'],
+ ['POST /rest/v1/rpc/billing_check_active_session',true,'unavailable'],
  ['GET /rest/v1/profiles',[{ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'}],'Consent check unavailable'],
  ['GET /rest/v1/rate_limit_buckets',[],'rate_check_unavailable'],
  ['POST /rest/v1/rate_limit_buckets',[{tokens:19}],'rate_check_unavailable'],
@@ -87,7 +88,7 @@ async function changedDuringSend({fault,firstStatus,initialMemory=true}){
    assert.equal(opts.headers.Authorization,'Bearer service-fixture');
    const expected=JSON.parse(Buffer.from(token.split('.')[1],'base64url'));
    assert.deepEqual(JSON.parse(opts.body),{p_account:account,p_session:expected.session_id});
-   if(++checks<=(firstStatus?1:0))return Response.json(true);
+   if(++checks<=(firstStatus?2:1))return Response.json(true);
    if(fault==='ended')return Response.json(false);
    if(fault==='bad-session')return Response.json('true');
    if(fault==='check-down')return new Response(null,{status:503});
@@ -103,7 +104,7 @@ async function changedDuringSend({fault,firstStatus,initialMemory=true}){
   body:JSON.stringify({question:'What is hope?',conversation_history:[{role:'user',body:'private fixture'}]})}));
  const body=await result.json();
  assert.equal(reserves,1);
- assert.equal(reads,firstStatus?3:2);
+ assert.equal(reads,result.ok?4:firstStatus?3:2);
  if(!result.ok)assert.deepEqual(Object.keys(body),['error']);
  return [result.status,body.error,sends];
 }

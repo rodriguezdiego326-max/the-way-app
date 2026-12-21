@@ -66,6 +66,10 @@ sql(['begin;',...statements,migrated ? legacy+change : rateDDL,chatFixture,citat
  update billing_candidate.usage_limits set daily_ask=7 where plan='personal_plus';
  update billing_candidate.usage_limits set daily_ask=11 where plan='family';
  notify pgrst,'reload schema';commit;`].join('\n'));
+// Pair the actual Memory route with its new caller-only permission RPC in
+// the same disposable authenticated fixture. The hosted route stays gated.
+sql('begin;'+readFileSync(new URL('customer-closure/memory-active.sql',import.meta.url),'utf8')+
+ "notify pgrst,'reload schema';commit;");
 // Only exercise the profile section in this temporary CLI database. The
 // wrapper also requires the dedicated Staging project, closed billing and
 // pinned routine inventory, all checked separately before a hosted change.
@@ -212,6 +216,25 @@ assert.equal(health.status,200,'local Edge health HTTP '+health.status);
 assert.equal((await health.json()).provider_check,'not_run');
 await ask(a,503,'verify your access');
 assert.equal(used(member.id),0);
+// An ended session cannot spend even a short-term token, including with
+// billing disabled. Retain the same profile consent and independent login.
+const ownRate=()=>sql(`select coalesce(jsonb_agg(to_jsonb(r) order by endpoint),'[]') from public.rate_limit_buckets r where identifier='${member.id}'`);
+const priorRate=ownRate(),priorLogs=sql('select count(*) from public.ai_usage_log');
+const originalDeadline=sql(`select coalesce(not_after::text,'NULL') from auth.sessions where id='${a.sid}' and user_id='${member.id}'`);
+assert.ok(originalDeadline==='NULL'||/^\d{4}-\d\d-\d\d /.test(originalDeadline));
+try{
+ sql(`update auth.sessions set not_after=now()-interval '1 minute' where id='${a.sid}' and user_id='${member.id}'`);
+ for(const question of ['What is hope?','I am in immediate danger.']){
+  const r=await fetch(endpoint,{method:'POST',headers:{apikey:ANON_KEY,Authorization:'Bearer '+a.token,'Content-Type':'application/json'},body:JSON.stringify({question})});
+  assert.ok([401,503].includes(r.status),'expired session HTTP '+r.status);
+ }
+ assert.equal(ownRate(),priorRate);assert.equal(used(member.id),0);
+ assert.equal(sql('select count(*) from public.ai_usage_log'),priorLogs);
+ assert.equal(sql(`select count(*) from auth.sessions where id='${b.sid}' and (not_after is null or not_after>now())`),'1');
+}finally{
+ sql(`update auth.sessions set not_after=${originalDeadline==='NULL'?'null':"'"+originalDeadline.replaceAll("'","''")+"'::timestamptz"} where id='${a.sid}' and user_id='${member.id}'`);
+}
+console.log('PASS expired signed session denied before rate, quota or logs in ordinary and safety support, independent login retained');
 sql('update billing_candidate.purchase_binding_config set enabled=true');
 (await import('./customer-closure/ask-profile-local.mjs')).verifyClosedAsk(sql,member.id,a.sid,b.sid,owner.id,o.sid);
 if(migrated){

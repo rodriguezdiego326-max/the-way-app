@@ -134,13 +134,13 @@ export async function exerciseAsk({tx,a,b,first,other,second,change,balance,prog
  expect(await invoke(a.c,first,false,false)==='accepted'&&(await balance(a.id,other)).remaining===48);
  progress('ask_spanish');
  expect(await invoke(second,other,true,false)==='accepted'&&(await balance(a.id,first)).remaining===47);
- expect(audited===2&&usage===2&&checked===2&&generated===2&&reserved===2);
+ expect(audited===2&&usage===2&&checked===8&&generated===2&&reserved===2);
  checks.push('two_languages_real_auth_reservations_and_rolled_back_private_logs');
  progress('ask_withdraw');
  expect(await invoke(second,other,true,true)==='ask_settings_changed');
  expect((await balance(a.id,first)).remaining===46);
  expect(await invoke(a.c,first,false,false)==='ai_consent_required');
  expect((await balance(a.id,other)).remaining===46);
- expect(audited===2&&usage===2&&checked===2&&generated===2&&reserved===3);
+ expect(audited===2&&usage===2&&checked===10&&generated===2&&reserved===3);
  checks.push('withdrawal_after_reservation_stops_send_and_blocks_next_attempt');
 }

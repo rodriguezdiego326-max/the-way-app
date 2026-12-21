@@ -51,6 +51,6 @@ test('full Ask handler uses both logins and never generates after consent withdr
  const checks=[];
  await exerciseAsk({tx,a:{id,c:client(first)},b:{id:peer},first,other,second:client(other),
   change:value=>{allowed=value},balance:()=>({remaining}),progress:()=>{},checks});
- assert.deepEqual([checked,logs,allowed,remaining,checks.length],[2,2,false,46,2]);
+ assert.deepEqual([checked,logs,allowed,remaining,checks.length],[10,2,false,46,2]);
  assert.equal(globalThis.fetch.mock.calls.length,0);
 });

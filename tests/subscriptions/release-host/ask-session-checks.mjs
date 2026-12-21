@@ -179,6 +179,11 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
   const {origin,pathname:path}=new URL(target);
   if(origin!==env.SUPABASE_URL){unexpected.push(origin);throw Error('external request')}
   if(path==='/auth/v1/user')return authenticated?Response.json({id:user}):new Response(null,{status:401});
+  if(path==='/rest/v1/rpc/billing_check_active_session'){
+   const v=JSON.parse(options.body);
+   assert.equal(options.headers.Authorization,'Bearer local-service');
+   return Response.json((await rpc('select public.billing_check_active_session($1,$2) result',[v.p_account,v.p_session]))[0].result);
+  }
   if(path==='/rest/v1/profiles')return Response.json([{ai_processing_consent:consent,ai_processing_consent_version:'2026-11-05-v1'}]);
   if(path==='/rest/v1/rate_limit_buckets')return Response.json(options.method?[{tokens:19}]:[]);
   if(path==='/rest/v1/rpc/billing_reserve_session_ask'){
@@ -236,9 +241,14 @@ async function exerciseHandler({user,other,sid,otherSid,rpc,used,db}){
  assert.equal(await used(),1);
  assert.deepEqual(downstream,[]);assert.deepEqual(unexpected,[]);
 
- // Development fallback remains available offline without an active billing service.
+ // Billing-disabled development and safety support still require an active
+ // authenticated session, but do not reserve a daily use.
  env.SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED='false';
  const before=reservations.length;
+ assert.deepEqual(await send(),[503,'unavailable']);
+ assert.deepEqual(await send({},undefined,{question:'I am in immediate danger.'}),[503,'unavailable']);
+ assert.equal(reservations.length,before);
+ await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[sid,user]);
  const prior={topic:'Hope',scripture_references:[
    {canonical_book:'John',chapter:1,verse_start:5,verse_end:5,role:'primary'},
    {canonical_book:'1 Peter',chapter:1,verse_start:3,verse_end:4,role:'supporting'}
@@ -274,6 +284,8 @@ async function exerciseProvider(user){
  const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
   SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED:'false',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture-only',AI_RETRY_COUNT:'0'};
  const marker='sensitive-fixture';
+ const sid=crypto.randomUUID();
+ const token='local.'+Buffer.from(JSON.stringify({sub:user,session_id:sid,aal:'aal1'})).toString('base64url')+'.fixture';
  const telemetry=[],unexpected=[],timers=new Set();
  let handler,reply,calls=0;
  let write=()=>new Response(null,{status:201});
@@ -283,6 +295,11 @@ async function exerciseProvider(user){
   const {origin,pathname:path}=new URL(target);
   if(origin!==env.SUPABASE_URL){unexpected.push(origin);throw Error('external')}
   if(path==='/auth/v1/user')return Response.json({id:user});
+  if(path==='/rest/v1/rpc/billing_check_active_session'){
+   assert.deepEqual(JSON.parse(options.body),{p_account:user,p_session:sid});
+   assert.equal(options.headers.Authorization,'Bearer fixture');
+   return Response.json(true);
+  }
   if(path==='/rest/v1/profiles')return Response.json([{ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'}]);
   if(path==='/rest/v1/rate_limit_buckets')return rate(target,options);
   if(/^\/rest\/v1\/(retrieval_cache|library_sources|source_chunks)$/.test(path))return Response.json([]);
@@ -306,7 +323,7 @@ async function exerciseProvider(user){
  const send=async(question="What is hope?")=>{
   telemetry.length=0;calls=0;
   const res=await handler(new Request(env.SUPABASE_URL,{method:'POST',
-   headers:{authorization:'Bearer fixture','content-type':'application/json'},
+   headers:{authorization:'Bearer '+token,'content-type':'application/json'},
    body:JSON.stringify({question,conversation_history:[]})}));
   const body=await res.json();
   assert.equal(timers.size,0);assert.deepEqual(unexpected,[]);

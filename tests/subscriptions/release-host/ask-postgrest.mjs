@@ -138,7 +138,7 @@ test('HTTP Ask stops before paid generation on consent withdrawal, sign-out, res
  assert.equal(sql(`select count(*) from public.rate_limit_buckets where identifier='${user}'`),'0');
  reset();
  sql(`update auth.sessions set not_after=now()-interval '1 minute' where id='${first}'`);
- assert.deepEqual(await ask(first),[503,'unavailable',1,0]);
+ assert.deepEqual(await ask(first),[503,'unavailable',0,0]);
  assert.deepEqual(await ask(second,{advanced:true}),[403,'upgrade_required',1,0]);
  sql('update billing_candidate.purchase_binding_config set enabled=false');
  assert.deepEqual(await ask(second),[503,'unavailable',1,0]);
@@ -204,7 +204,7 @@ test('HTTP Ask rejects missing, reassigned and revoked sessions even with a cach
  const other=crypto.randomUUID(),revoked=crypto.randomUUID();
  sql(`insert into auth.users(id) values ('${other}');
   insert into auth.sessions(id,user_id) values ('${revoked}','${other}')`);
- const unavailable=[503,'unavailable',1,0];
+ const unavailable=[503,'unavailable',0,0];
  assert.deepEqual(await ask(revoked),unavailable);
  sql(`update auth.sessions set user_id='${user}' where id='${revoked}'`);
  assert.deepEqual(await ask(revoked),ok);

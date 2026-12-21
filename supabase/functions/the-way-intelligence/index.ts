@@ -2875,6 +2875,24 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: "Question is required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // Auth may accept a still-signed bearer after its individual session ends.
+    // This read-only predicate is independent of billing entitlement, the
+    // enforcement switch and the safety-support quota exception. It does not
+    // reserve or consume a daily Ask use.
+    const checkAskSession = () => requireActiveBillingSession(callerToken, verifiedUserId, async args => {
+      const result = await askAccessJson(`${supabaseUrl}/rest/v1/rpc/billing_check_active_session`, {
+        method: "POST",
+        headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify(args),
+      });
+      return result?.data;
+    });
+    try {
+      await checkAskSession();
+    } catch {
+      return Response.json({ error: "unavailable" }, { status: 503, headers: corsHeaders });
+    }
+
     const readPermission = () => askAccessJson(
       `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(verifiedUserId)}&select=ai_processing_consent,ai_processing_consent_version,memory_enabled&limit=1`,
       { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
@@ -2966,22 +2984,16 @@ Deno.serve(async (req: Request) => {
       }
       // Sign-out can occur after a successful reservation or during a retry
       // delay. Recheck the same verified session without spending a second use.
-      // Keep the existing safety and non-billing paths independent of this RPC.
-      if (enabled && !safetySupport) {
-        try {
-          await requireActiveBillingSession(callerToken, verifiedUserId, async args => {
-            const result = await askAccessJson(`${supabaseUrl}/rest/v1/rpc/billing_check_active_session`, {
-              method: "POST",
-              headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" },
-              body: JSON.stringify(args),
-            });
-            return result?.data;
-          });
-        } catch {
-          throw new AskPermissionStop("ask_session_unavailable");
-        }
+      // Safety support remains exempt from billing, not authentication.
+      try {
+        await checkAskSession();
+      } catch {
+        throw new AskPermissionStop("ask_session_unavailable");
       }
     };
+    const permissionStop = (failure: AskPermissionStop) => Response.json({ error: failure.code }, {
+      status: failure.code === "ask_settings_changed" ? 403 : 503, headers: corsHeaders,
+    });
     const userContext = buildUserContext(filteredRequest);
 
     // Validate every candidate, including the local response. Only an accepted
@@ -2992,16 +3004,19 @@ Deno.serve(async (req: Request) => {
       const usage = { provider: name, model: source.model, inputTokens: userContext.length / 4, retrievalOps };
       let answer: StructuredTheologicalResponse;
       try {
-        if (fallback) await beforeSend();
+        // The development provider does not call the transport callback.
+        // Gate it even when it is selected directly rather than as fallback.
+        if (source === devProvider) await beforeSend();
         answer = await source.generateStructured(SYSTEM_RULES, userContext, filteredRequest, ragRetrieval, beforeSend);
         if (answer.validation_passed !== true || !answer.answer_summary.trim() || !validateResponse(answer).passed) {
           throw new Error("PROVIDER_VALIDATION_FAILED");
         }
+        // A provider may return after a sign-out or permission change.
+        // Do not log this as an accepted generation or attempt a fallback.
+        await beforeSend();
       } catch (failure) {
         if (failure instanceof AskPermissionStop) {
-          return Response.json({ error: failure.code }, {
-            status: failure.code === "ask_settings_changed" ? 403 : 503, headers: corsHeaders,
-          });
+          return permissionStop(failure);
         }
         const errorCode = providerFailureCode(failure);
         console.error("[Provider] Generation failed", name, errorCode);
@@ -3019,6 +3034,14 @@ Deno.serve(async (req: Request) => {
       await logAudit({ queryId: answer.query_id, retrievedSourceIds: ragRetrieval?.retrieved_source_ids || [],
         validatorsPassed: ["all"], validatorsFailed: [], provider: name, confidenceState: answer.source_confidence,
         sourceUnavailable: answer.source_unavailable, warnings: [] });
+      // Metadata-only logging can itself wait on the database. Recheck once
+      // more at the delivery boundary; a completed generation may have been
+      // logged but its answer must not be returned to an ended session.
+      try {
+        await beforeSend();
+      } catch (failure) {
+        return permissionStop(failure instanceof AskPermissionStop ? failure : new AskPermissionStop("ask_settings_unavailable"));
+      }
       return Response.json(accepted, { headers: corsHeaders });
     }
     return Response.json({ error: "Intelligence unavailable" }, { status: 503, headers: corsHeaders });

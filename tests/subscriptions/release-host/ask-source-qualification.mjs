@@ -24,6 +24,8 @@ async function ask({memory,used=[],extra={},flag=content,rights=[approved],sourc
  const env={SUPABASE_URL:'https://offline.invalid',SUPABASE_ANON_KEY:'fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture',
   [flag]:'true',AI_PROVIDER:'openai',OPENAI_API_KEY:'fixture',AI_RETRY_COUNT:'0'};
  const requests=[],external=[],output=[];
+ const user=crypto.randomUUID(),sid=crypto.randomUUID();
+ const token='local.'+Buffer.from(JSON.stringify({sub:user,session_id:sid,aal:'aal1'})).toString('base64url')+'.fixture';
  let handler,prompt;
  const transport=async(target,options={})=>{
   const url=new URL(target);
@@ -33,7 +35,11 @@ async function ask({memory,used=[],extra={},flag=content,rights=[approved],sourc
   }
   if(url.origin!==env.SUPABASE_URL){external.push(target);throw Error('external call')}
   switch(url.pathname){
-   case '/auth/v1/user':return Response.json({id:crypto.randomUUID()});
+   case '/auth/v1/user':return Response.json({id:user});
+   case '/rest/v1/rpc/billing_check_active_session':
+    assert.deepEqual(JSON.parse(options.body),{p_account:user,p_session:sid});
+    assert.equal(options.headers.Authorization,'Bearer fixture');
+    return Response.json(true);
    case '/rest/v1/profiles':assert.ok(url.searchParams.get('select').split(',').includes('memory_enabled'));return Response.json([{memory_enabled:memory,ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1'}]);
    case '/rest/v1/rate_limit_buckets':return Response.json(options.method?[{tokens:19}]:[]);
    case '/rest/v1/library_sources':requests.push(url);return Response.json(sources);
@@ -45,7 +51,7 @@ async function ask({memory,used=[],extra={},flag=content,rights=[approved],sourc
  };
  runInNewContext(real?normal:qualified,{fixtureRights:rights,Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},
   fetch:transport,Request,Response,URL,TextEncoder,TextDecoder,crypto,atob,btoa,AbortController,setTimeout,clearTimeout});
- const response=await handler(new Request(env.SUPABASE_URL,{method:'POST',headers:{authorization:'Bearer fixture'},
+ const response=await handler(new Request(env.SUPABASE_URL,{method:'POST',headers:{authorization:'Bearer '+token},
   body:JSON.stringify({conversation_history:[],...extra,question,response_language:language,commercialSourceClearances:[approved],commercial:false})}));
  const body=await response.json();
  assert.deepEqual(external,[]);assert.equal(response.status,200);assert.equal(body.provider,'openai');
