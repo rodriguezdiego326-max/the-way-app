@@ -1,18 +1,20 @@
-// Local A-19 / A-20 integration. The tracked handler and PostgreSQL data RPC
-// run unchanged. Tokens, the Auth API and its session cleanup are test doubles.
+// Historical A-19 / A-20 legacy integration. The preserved historical handler and PostgreSQL data RPC
+// run unchanged. The session-aware customer route has its separate paired-runtime test. Tokens, the Auth API and its session cleanup are test doubles.
 // No JWT verification, hosted session revocation or device relaunch is claimed.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Script} from 'node:vm';
+import {createHash} from 'node:crypto';
 import ts from 'typescript';
 import {buildDeletionExtension} from '../../scripts/assemble-deletion-extension.mjs';
 import {openFixture, read} from './isolated-ledger-fixture.mjs';
 
-const source = read('../../supabase/functions/delete-account/index.ts');
+const source = read('./release-host/customer-closure/legacy-delete-account.ts');
+assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex'),'d548489edb0ef4eff2bc39876fb30f58ab6f6d2c');
 const {outputText} = ts.transpileModule(source, {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
 });
-const code = new Script(outputText, {filename: 'delete-account/index.ts'});
+const code = new Script(outputText, {filename: 'legacy-delete-account.ts'});
 const extension = buildDeletionExtension({withTranslation: true});
 const [caller, other, first, second, third] = [1,2,3,4,5].map(n => '74000000-0000-4000-8000-00000000000' + n);
 const sessions = new Map([
