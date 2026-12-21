@@ -1,0 +1,161 @@
+import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6.1.0';
+import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import postgres from 'npm:postgres@3.4.7';
+import {binding} from './binding.ts';
+const origin='https://axlfbhiedcrefyffmfvs.supabase.co';
+const issuer='https://token.actions.githubusercontent.com';
+const repo='rodriguezdiego326-max/the-way-app';
+const keys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'),{timeoutDuration:5000});
+let used=false;
+const reply=(body:unknown,status:number)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const reject=()=>reply({ok:false,clean:true,failed:'closed',checks:[]},403);
+const fetchHere=(req:RequestInfo|URL,init?:RequestInit)=>{
+ const u=new URL(req instanceof Request?req.url:String(req));
+ if(u.origin!==origin||!(u.pathname.startsWith('/auth/v1/')||u.pathname.startsWith('/rest/v1/')))throw Error('outside scope');
+ return fetch(req,{...init,redirect:'error',signal:AbortSignal.timeout(8000)});
+};
+function demand(ok:unknown){if(!ok)throw Error('qualification assertion')}
+Deno.serve(async (req:Request)=>{
+ if(used||Deno.env.get('SUPABASE_URL')!==origin||req.method!=='POST'||new URL(req.url).search||
+  (req.headers.get('content-length')??'0')!=='0'||!Number.isSafeInteger(binding.expires)||binding.expires<=Date.now()||binding.expires>Date.now()+420000)return reject();
+ const token=req.headers.get('authorization')??'';
+ if(!token.startsWith('Bearer ')||token.length>12000)return reject();
+ try{
+ // The external OIDC token is not a Supabase access JWT. Reject obviously wrong claims
+ // before fetching JWKs, then verify the signature and every bound identity claim.
+ const preliminary=decodeJwt(token.slice(7));
+ if(preliminary.iss!==issuer||preliminary.aud!=='solapath-customer-features-'+binding.run||preliminary.repository!==repo||preliminary.run_id!==binding.run||preliminary.sha!==binding.sha||preliminary.ref!=='refs/heads/'+binding.branch)return reject();
+ const {payload:p}=await jwtVerify(token.slice(7),keys,{issuer,audience:'solapath-customer-features-'+binding.run,algorithms:['RS256'],maxTokenAge:90,requiredClaims:['exp','iat','sha','workflow_ref','workflow_sha','run_id']});
+ if(p.repository!==repo||p.repository_id!=='1340974872'||p.repository_owner_id!=='319137936'||
+ p.actor!=='rodriguezdiego326-max'||p.ref!=='refs/heads/'+binding.branch||p.event_name!=='push'||p.run_id!==binding.run||p.run_attempt!=='1'||p.runner_environment!=='github-hosted'||
+ p.workflow_ref!==repo+'/.github/workflows/solapath-staging-customer-features-qualification.yml@'+p.ref||p.sha!==binding.sha||p.workflow_sha!==binding.sha)return reject();
+ }catch{return reject()}
+ if(used||Date.now()>=binding.expires)return reject();
+ used=true;
+ const make=(key:string)=>createClient(origin,key,{global:{fetch:fetchHere},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const admin=make(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+ const ordinary=()=>make(Deno.env.get('SUPABASE_ANON_KEY')!);
+ const marker='features-live-'+binding.run;
+ const sql=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:1,connect_timeout:8,idle_timeout:4,onnotice:()=>{}});
+ type Fixture={id:string,email:string,password:string,display:string};
+ const fixtures:Fixture[]=[]; const checks:string[]=[]; let step='preflight',failed='',clean=true;
+ async function owned(f:Fixture){
+  const {data,error}=await admin.auth.admin.getUserById(f.id);
+  const u=data?.user;
+  if(error?.status===404&&!u)return false;
+  demand(!error&&u?.id===f.id&&u.email===f.email&&u.app_metadata?.solapath_fixture===marker&&f.email.endsWith('@example.invalid'));
+  return true;
+ }
+ async function create(label:string){
+  step='create_'+label;
+  const email='probe-'+marker+'-'+label+'-'+crypto.randomUUID()+'@example.invalid',password=crypto.randomUUID()+'Qa9!',display='Synthetic hope '+marker+' '+label;
+  const {data,error}=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{solapath_fixture:marker}});
+  demand(!error&&data.user?.id&&data.user?.email===email);
+  const f={id:data.user!.id,email,password,display}; fixtures.push(f); demand(await owned(f));
+  const profile=await admin.from('profiles').insert({id:f.id,display_name:display,memory_enabled:true,ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1',ai_processing_consent_at:new Date().toISOString()});
+  demand(!profile.error);
+  step='seed_'+label;
+  await sql.begin(async tx=>{
+   await tx.unsafe("set local lock_timeout='1s'");
+   await tx.unsafe("set local statement_timeout='5s'");
+   const [guard]=await tx`select exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${marker} and created_at>now()-interval '5 minutes')
+    and billing_candidate.release_enabled() is false and not exists(select from billing_candidate.customer_sandbox_window)
+    and not exists(select from pg_trigger where not tgisinternal and tgrelid in ('public.ask_conversations'::regclass,'public.ask_messages'::regclass,'public.memories'::regclass)) as ok`;
+   demand(guard?.ok===true); const chat=crypto.randomUUID();
+   await tx`insert into public.ask_conversations(id,user_id,title) values(${chat},${f.id},${f.display})`;
+   await tx`insert into public.ask_messages(conversation_id,user_id,role,body) values(${chat},${f.id},'user',${f.display})`;
+   await tx`insert into public.memories(user_id,category,content) values(${f.id},'family',${f.display})`;
+  });
+  return f;
+ }
+ async function login(f:Fixture){
+  demand(await owned(f)); const c=ordinary();
+  const {data,error}=await c.auth.signInWithPassword({email:f.email,password:f.password});
+  demand(!error&&data.session?.access_token&&data.user?.id===f.id);
+  return {c,token:data.session!.access_token};
+ }
+ async function invoke(f:Fixture,token:string,route:string,body:unknown){
+  demand(fixtures.some(x=>x.id===f.id&&x.email===f.email));
+  demand(['the-way-intelligence','memory-retrieval','delete-account'].includes(route));
+  const res=await fetch(origin+'/functions/v1/'+route,{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),headers:{authorization:'Bearer '+token,apikey:Deno.env.get('SUPABASE_ANON_KEY')!,'content-type':'application/json'},body:JSON.stringify(body)});
+  return {status:res.status,body:await res.json().catch(()=>({}))};
+ }
+ async function counters(f:Fixture){
+  demand(await owned(f));
+  const [r]=await sql`select (select count(*) from public.ai_usage_log where user_id=${f.id})::int logs,(select count(*) from billing_candidate.daily_usage where account_id=${f.id})::int daily,(select coalesce(sum(tokens),0)::text from public.rate_limit_buckets where identifier=${f.id}::text) tokens`;
+  return JSON.stringify(r);
+ }
+ async function withdraw(f:Fixture){
+  demand(await owned(f));
+  const r=await sql`update public.profiles set ai_processing_consent=false,ai_processing_consent_version=null,ai_processing_consent_at=null where id=${f.id} and exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${marker}) returning id`;
+  demand(r.length===1&&r[0].id===f.id);
+ }
+ async function verifyPrivate(f:Fixture,present:boolean){
+  demand(fixtures.some(x=>x.id===f.id&&x.email===f.email));
+  if(present)demand(await owned(f));
+  const [r]=await sql`select (select count(*) from public.profiles where id=${f.id})::int p,
+    (select count(*) from public.ask_messages where user_id=${f.id})::int h,
+    (select count(*) from public.memories where user_id=${f.id})::int m,
+    (select count(*) from public.profiles where id=${f.id} and display_name=${f.display})::int pm,
+    (select count(*) from public.ask_messages where user_id=${f.id} and body=${f.display})::int hm,
+    (select count(*) from public.memories where user_id=${f.id} and content=${f.display})::int mm`;
+  demand(present?r?.p===1&&r.h===1&&r.m===1&&r.pm===1&&r.hm===1&&r.mm===1:r?.p===0&&r.h===0&&r.m===0);
+ }
+ try{
+ const gate=await admin.rpc('billing_release_enabled');demand(!gate.error&&gate.data===false);
+ const a=await create('holder'),b=await create('peer');demand(a.id!==b.id);
+ const first=await login(a),second=await login(a),other=await login(b);
+ checks.push('two_disposable_accounts_three_real_auth_sessions');
+ const question={question:'What is hope?',response_language:'English',conversation_history:[]};
+ const recall={question:'What did we talk about hope?'};
+ step='active_ask';const ask=await invoke(a,first.token,'the-way-intelligence',question);
+ demand(ask.status===200&&ask.body.provider==='development'&&!ask.body.error);
+ checks.push('actual_ask_development_only');
+ step='active_memory';const mem=await invoke(a,first.token,'memory-retrieval',recall);
+ const ev=JSON.stringify(mem.body.evidence??[]);demand(mem.status===200&&ev.includes(a.display)&&!ev.includes(b.display));
+ checks.push('consented_memory_own_fixture_only');
+ step='ended_session';demand(!(await first.c.auth.signOut({scope:'local'})).error);
+ const before=await counters(a);
+ const inactiveAsk=await invoke(a,first.token,'the-way-intelligence',question);
+ const inactiveMem=await invoke(a,first.token,'memory-retrieval',recall);
+ demand([401,403,503].includes(inactiveAsk.status)&&([401,403].includes(inactiveMem.status)||(inactiveMem.status===200&&Array.isArray(inactiveMem.body.evidence)&&inactiveMem.body.evidence.length===0)));
+ demand(await counters(a)===before);
+ checks.push('ended_ask_and_memory_no_usage');
+ step='ended_closure';
+ const ended=await invoke(a,first.token,'delete-account',{userId:b.id,appVersion:'0.3.0 (20261220)'});
+ demand([401,403].includes(ended.status)&&ended.body.ok!==true);await verifyPrivate(a,true);
+ checks.push('ended_closure_denied_without_erasure');
+ step='withdraw_consent';await withdraw(a);const denied=await invoke(a,second.token,'memory-retrieval',recall);
+ const deniedAsk=await invoke(a,second.token,'the-way-intelligence',question);
+ demand(denied.status===200&&Array.isArray(denied.body.evidence)&&denied.body.evidence.length===0&&deniedAsk.status===403);
+ checks.push('live_consent_withdrawal_denies_both');
+ step='actual_customer_route';const result=await invoke(a,second.token,'delete-account',{userId:b.id,appVersion:'0.3.0 (20261220)'});
+ demand(result.status===200&&result.body.ok===true);demand(!(await owned(a)));await verifyPrivate(a,false);
+ checks.push('actual_customer_url_deleted_verified_bearer');
+ step='survivor';demand(await owned(b));await verifyPrivate(b,true);
+ const peerMem=await invoke(b,other.token,'memory-retrieval',recall);const peerEv=JSON.stringify(peerMem.body.evidence??[]);
+ demand(peerMem.status===200&&peerEv.includes(b.display)&&!peerEv.includes(a.display));
+ checks.push('spoofed_peer_preserved_and_memory_active');
+ step='fixture_cleanup';const finish=await invoke(b,other.token,'delete-account',{userId:a.id,appVersion:'0.3.0 (20261220)'});
+ demand(finish.status===200&&finish.body.ok===true);demand(!(await owned(b)));await verifyPrivate(b,false);
+ checks.push('survivor_fixture_removed_only_after_verification');
+ step='paused';const closed=await admin.rpc('billing_release_enabled');demand(!closed.error&&closed.data===false);checks.push('billing_stays_paused');
+ }catch{failed=step}
+ finally{
+  for(const f of fixtures)try{
+   if(await owned(f)){
+    await sql.begin(async tx=>{
+     await tx.unsafe("set local lock_timeout='1s'");
+     await tx.unsafe("set local statement_timeout='8s'");
+     const [check]=await tx`select exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${marker} and created_at>now()-interval '10 minutes') as owned`;
+     demand(check?.owned===true);
+     await tx`select public.delete_account_data(${f.id}::uuid,'0.3.0 (20261220)')`;
+    });
+    const {error}=await admin.auth.admin.deleteUser(f.id);demand(!error);
+   }
+   demand(!(await owned(f)));await verifyPrivate(f,false);
+  }catch{clean=false;}
+  await sql.end({timeout:2}).catch(()=>{clean=false;});
+ }
+ return reply({ok:!failed&&clean&&checks.length===10,clean,failed,checks},!failed&&clean&&checks.length===10?200:409);
+});
