@@ -1,0 +1,107 @@
+import {createRemoteJWKSet,jwtVerify,decodeJwt} from 'npm:jose@6.1.0';
+import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
+import postgres from 'npm:postgres@3.4.7';
+import {binding} from './binding.ts';
+const origin='https://axlfbhiedcrefyffmfvs.supabase.co',issuer='https://token.actions.githubusercontent.com',repo='rodriguezdiego326-max/the-way-app';
+const marker='customer-device-qualification-v1',keys=createRemoteJWKSet(new URL(issuer+'/.well-known/jwks'),{timeoutDuration:5000});
+let used=false;
+const reply=(body:unknown,status:number)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const deny=()=>reply({ok:false,failed:'closed'},403);
+const demand=(condition:unknown)=>{if(!condition)throw Error('fixture_assertion');};
+const b64=(b:Uint8Array)=>btoa(String.fromCharCode(...b));
+const from64=(s:string)=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const scopedFetch=(req:RequestInfo|URL,init?:RequestInit)=>{
+ const u=new URL(req instanceof Request?req.url:String(req));
+ demand(u.origin===origin&&(u.pathname.startsWith('/auth/v1/')||u.pathname.startsWith('/rest/v1/')));
+ return fetch(req,{...init,redirect:'error',signal:AbortSignal.timeout(8000)});
+};
+Deno.serve(async(req:Request)=>{
+ if(used||Deno.env.get('SUPABASE_URL')!==origin||req.method!=='POST'||new URL(req.url).search||
+  (req.headers.get('content-length')??'0')!=='0'||!Number.isSafeInteger(binding.expires)||binding.expires<=Date.now()||binding.expires>Date.now()+420000)return deny();
+ const auth=req.headers.get('authorization')??'';
+ if(!auth.startsWith('Bearer ')||auth.length>12000)return deny();
+ const token=auth.slice(7),aud='solapath-provision-364-'+binding.run,ref='refs/heads/'+binding.branch;
+ try{
+  const d=decodeJwt(token);if(d.iss!==issuer||d.aud!==aud||d.repository!==repo||d.run_id!==binding.run||d.sha!==binding.sha||d.ref!==ref)return deny();
+  const {payload:p}=await jwtVerify(token,keys,{issuer,audience:aud,algorithms:['RS256'],maxTokenAge:90,requiredClaims:['exp','iat','sha','workflow_ref','workflow_sha','run_id']});
+  if(p.repository!==repo||p.repository_id!=='1340974872'||p.repository_owner_id!=='319137936'||p.actor!=='rodriguezdiego326-max'||p.ref!==ref||p.event_name!=='push'||p.run_id!==binding.run||p.run_attempt!=='1'||p.runner_environment!=='github-hosted'||p.workflow_ref!==repo+'/.github/workflows/solapath-provision-364.yml@'+ref||p.sha!==binding.sha||p.workflow_sha!==binding.sha)return deny();
+ }catch{return deny()}
+ if(used||Date.now()>=binding.expires)return deny();
+ used=true;
+ const admin=createClient(origin,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{global:{fetch:scopedFetch},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const key=binding.publicKey;
+ const ordinary=()=>createClient(origin,key,{global:{fetch:scopedFetch},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const sql=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:1,connect_timeout:8,idle_timeout:4,onnotice:()=>{}});
+ type Fixture={id:string,email:string,password:string,createdAt:number,role:'OWNER'|'ADULT',language:'en'|'es'};
+ const fixtures:Fixture[]=[],familyId=crypto.randomUUID(),openedAt=Date.now();
+ let step='preflight',failed='',clean=true,retained=false,result:unknown;
+ async function owned(f:Fixture){
+  const {data,error}=await admin.auth.admin.getUserById(f.id);if(error?.status===404&&!data?.user)return false;
+  demand(!error&&data.user?.id===f.id&&data.user.email===f.email&&data.user.app_metadata?.solapath_fixture===marker&&Date.parse(data.user.created_at)===f.createdAt);
+  return true;
+ }
+ async function create(role:Fixture['role'],language:Fixture['language']){
+  step='create_'+role.toLowerCase();
+  const email='solapath-owner-features-'+binding.run+'-'+role.toLowerCase()+'@example.invalid',password=crypto.randomUUID()+'X9!'+crypto.randomUUID();
+  const r=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{solapath_fixture:marker}});
+  demand(!r.error&&r.data.user?.id&&r.data.user.email===email);
+  const f={id:r.data.user!.id,email,password,role,language,createdAt:Date.parse(r.data.user!.created_at)};
+  fixtures.push(f);demand(f.createdAt>=openedAt-1000&&await owned(f));
+  const p=await admin.from('profiles').insert({id:f.id,display_name:role==='OWNER'?'Synthetic owner':'Synthetic adult',app_language:language,onboarding_completed:true,memory_enabled:true,ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1',ai_processing_consent_at:new Date().toISOString()});
+  demand(!p.error);return f;
+ }
+ try{
+  demand(/^sb_publishable_[A-Za-z0-9_-]{12,300}$/.test(key)&&typeof binding.recipientDer==='string');
+  const [before]=await sql`select (select count(*) from auth.users)::int users,(select count(*) from public.profiles)::int profiles,(select count(*) from auth.users where email like 'solapath-owner-features-%@example.invalid')::int fixtures,(select count(*) from account_closure.pending_auth)::int pending,(select count(*) from account_closure.in_flight)::int leases,public.billing_release_enabled() release`;
+  demand(before?.users===4&&before.profiles===4&&before.fixtures===0&&before.pending===0&&before.leases===0&&before.release===false);
+  const good=await scopedFetch(origin+'/auth/v1/settings',{headers:{apikey:key}}),bad=await scopedFetch(origin+'/auth/v1/settings',{headers:{apikey:'sb_publishable_invalid_staging_control'}});
+  demand(good.status===200&&bad.status===401&&(await good.json()).external?.email===true);
+  const a=await create('OWNER','en'),b=await create('ADULT','es');
+  step='family_fixture';
+  demand(!(await admin.from('family_profiles').insert({id:familyId,profile_id:a.id,family_name:'Synthetic SOLAPATH 364 household'})).error);
+  demand(!(await admin.from('family_account_memberships').insert([{family_profile_id:familyId,profile_id:a.id,role:'OWNER'},{family_profile_id:familyId,profile_id:b.id,role:'ADULT'}])).error);
+  step='signed_identity_and_family';
+  for(const f of fixtures){
+   const c=ordinary(),login=await c.auth.signInWithPassword({email:f.email,password:f.password});
+   demand(!login.error&&login.data.user?.id===f.id&&login.data.session?.access_token);
+   const verified=await c.auth.getUser();demand(!verified.error&&verified.data.user?.id===f.id&&verified.data.user.email===f.email&&verified.data.user.app_metadata?.solapath_fixture===marker&&Date.parse(verified.data.user.created_at)===f.createdAt);
+   const profile=await c.from('profiles').select('id,app_language').eq('id',f.id).single();
+   demand(!profile.error&&profile.data?.id===f.id&&profile.data.app_language===f.language);
+   const peer=fixtures.find(x=>x.id!==f.id)!;const foreign=await c.from('profiles').select('id').eq('id',peer.id);
+   demand(!foreign.error&&foreign.data?.length===0);
+   const house=await c.from('family_profiles').select('id,profile_id').eq('id',familyId).single();
+   demand(!house.error&&house.data?.id===familyId&&house.data.profile_id===a.id);
+   const members=await c.from('family_account_memberships').select('family_profile_id,profile_id,role').eq('family_profile_id',familyId);
+   demand(!members.error&&members.data?.length===2&&members.data.every(x=>x.family_profile_id===familyId&&fixtures.some(f=>f.id===x.profile_id&&f.role===x.role))&&new Set(members.data.map(x=>x.profile_id)).size===2);
+   demand(!(await c.auth.signOut({scope:'local'})).error);
+  }
+  const [after]=await sql`select (select count(*) from auth.users)::int users,(select count(*) from public.profiles)::int profiles,(select count(*) from auth.users where email like 'solapath-owner-features-%@example.invalid')::int fixtures,public.billing_release_enabled() release`;
+  demand(after?.users===6&&after.profiles===6&&after.fixtures===2&&after.release===false&&Date.now()<binding.expires);
+  step='encrypted_owner_receipt';
+  const receipt={runId:binding.run,familyId,openedAt,verifiedAt:Date.now(),fixtures:fixtures.map(({password,...f})=>f),configuration:{fixtures:Object.fromEntries(fixtures.map(f=>[f.email,f.id])),families:{[familyId]:[a.id,b.id].sort()}},releaseEnabled:false,providerCalls:0,verified:true};
+  const publicKey=await crypto.subtle.importKey('spki',from64(binding.recipientDer),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+  const aes=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const symmetric=await crypto.subtle.importKey('raw',aes,'AES-GCM',false,['encrypt']);
+  const payload=new TextEncoder().encode(JSON.stringify({runId:binding.run,fixtures:fixtures.map(f=>({email:f.email,password:f.password,id:f.id}))}));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},symmetric,payload);
+  const wrapped=await crypto.subtle.encrypt({name:'RSA-OAEP'},publicKey,aes);aes.fill(0);
+  result={ok:true,receipt,encrypted:{wrapped:b64(new Uint8Array(wrapped)),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))}};
+  retained=true;
+ }catch{failed=step}
+ finally{
+  if(!retained){
+   try{await sql.begin(async tx=>{await tx.unsafe("set local lock_timeout='1s'");await tx.unsafe("set local statement_timeout='8s'");
+    // Only the new random household, and only if owned by a fixture here.
+    await tx`delete from public.family_profiles where id=${familyId} and profile_id=any(${fixtures.map(f=>f.id)}::uuid[])`;
+   });}catch{clean=false;}
+   for(const f of fixtures)try{if(await owned(f)){
+    await sql.begin(async tx=>{await tx.unsafe("set local lock_timeout='1s'");await tx.unsafe("set local statement_timeout='8s'");
+     const [v]=await tx`select exists(select from auth.users where id=${f.id} and email=${f.email} and raw_app_meta_data->>'solapath_fixture'=${marker} and created_at>now()-interval '10 minutes') ok`;demand(v?.ok);
+     await tx`select public.delete_account_data(${f.id}::uuid,'0.3.1 (364)')`;});
+    demand(!(await admin.auth.admin.deleteUser(f.id)).error);
+   }demand(!(await owned(f)));}catch{clean=false;}
+  }
+  await sql.end({timeout:2}).catch(()=>{clean=false;});
+ }
+ return retained?reply(result,200):reply({ok:false,failed,clean},409);
+});
