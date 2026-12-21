@@ -41,14 +41,17 @@ Deno.serve(async(req:Request)=>{
   return true;
  }
  async function create(role:Fixture['role'],language:Fixture['language']){
-  step='create_'+role.toLowerCase();
-  const email='solapath-owner-features-'+binding.run+'-'+role.toLowerCase()+'@example.invalid',password=crypto.randomUUID()+'X9!'+crypto.randomUUID();
+  step='create_auth_'+role.toLowerCase();
+  const email='solapath-owner-features-'+binding.run+'-'+role.toLowerCase()+'@example.invalid',password=crypto.randomUUID()+'Qa9!';
   const r=await admin.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{solapath_fixture:marker}});
-  demand(!r.error&&r.data.user?.id&&r.data.user.email===email);
+  if(r.error){step='create_auth_'+role.toLowerCase()+'_'+(Number.isInteger(r.error.status)?r.error.status:'unknown');throw Error('fixture_assertion')}
+  demand(r.data.user?.id&&r.data.user.email===email);
   const f={id:r.data.user!.id,email,password,role,language,createdAt:Date.parse(r.data.user!.created_at)};
-  fixtures.push(f);demand(f.createdAt>=openedAt-1000&&await owned(f));
+  fixtures.push(f);step='read_auth_'+role.toLowerCase();demand(await owned(f));
+  step='recent_auth_'+role.toLowerCase();const [recent]=await sql`select exists(select from auth.users where id=${f.id} and created_at>now()-interval '5 minutes' and raw_app_meta_data->>'solapath_fixture'=${marker}) ok`;demand(recent?.ok&&Number.isFinite(f.createdAt));
+  step='insert_profile_'+role.toLowerCase();
   const p=await admin.from('profiles').insert({id:f.id,display_name:role==='OWNER'?'Synthetic owner':'Synthetic adult',app_language:language,onboarding_completed:true,memory_enabled:true,ai_processing_consent:true,ai_processing_consent_version:'2026-11-05-v1',ai_processing_consent_at:new Date().toISOString()});
-  demand(!p.error);return f;
+  if(p.error){step='insert_profile_'+role.toLowerCase()+'_'+(/^[a-zA-Z0-9]{1,10}$/.test(p.error.code)?p.error.code.toLowerCase():'unknown');throw Error('fixture_assertion')}return f;
  }
  try{
   demand(/^sb_publishable_[A-Za-z0-9_-]{12,300}$/.test(key)&&typeof binding.recipientDer==='string');
@@ -92,7 +95,7 @@ Deno.serve(async(req:Request)=>{
   if(!retained){
    try{await sql.begin(async tx=>{await tx.unsafe("set local lock_timeout='1s'");await tx.unsafe("set local statement_timeout='8s'");
     // Only the new random household, and only if owned by a fixture here.
-    await tx`delete from public.family_profiles where id=${familyId} and profile_id=any(${fixtures.map(f=>f.id)}::uuid[])`;
+    for(const f of fixtures) await tx`delete from public.family_profiles where id=${familyId} and profile_id=${f.id}`;
    });}catch{clean=false;}
    for(const f of fixtures)try{if(await owned(f)){
     await sql.begin(async tx=>{await tx.unsafe("set local lock_timeout='1s'");await tx.unsafe("set local statement_timeout='8s'");
