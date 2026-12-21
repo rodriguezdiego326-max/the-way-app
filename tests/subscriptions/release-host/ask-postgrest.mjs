@@ -86,7 +86,7 @@ const reset=()=>sql(`delete from billing_candidate.daily_usage where account_id=
  update public.profiles set ai_processing_consent=true,memory_enabled=false where id='${user}';
  update auth.sessions set not_after=null where user_id='${user}';`);
 
-async function ask(sid,{barrier,drop=false,advanced=false,afterReserve}={}){
+async function ask(sid,{barrier,drop=false,advanced=false,afterReserve,afterGenerate,afterLog}={}){
  let handler,generated=0,attempts=0;
  const problems=[],requests=[];
  const bearer='mock.'+Buffer.from(JSON.stringify({sub:user,session_id:sid,aal:'aal1'})).toString('base64url')+'.fixture';
@@ -94,6 +94,7 @@ async function ask(sid,{barrier,drop=false,advanced=false,afterReserve}={}){
   const url=new URL(target);
   if(target==='https://api.openai.com/v1/chat/completions'){
    generated++;
+   afterGenerate?.();
    return Response.json({choices:[{message:{content:'{"answer_summary":"Local test answer."}'}}]});
   }
   if(url.origin!==env.SUPABASE_URL){problems.push('unexpected origin');throw Error('unexpected origin')}
@@ -112,6 +113,7 @@ async function ask(sid,{barrier,drop=false,advanced=false,afterReserve}={}){
    afterReserve?.();
    if(drop)throw Error('lost reply');
   }
+  if(route==='/audit_trail')afterLog?.();
   return response;
  };
  runInNewContext(source,{Deno:{env:{get:key=>env[key]},serve:fn=>{handler=fn}},fetch:transport,
@@ -161,6 +163,19 @@ test('HTTP Ask stops when the reserving session expires and keeps the other logi
  assert.deepEqual(await ask(second),ok);
  assert.equal(used(),2);
 });
+for(const [phase,hook,metadata] of [['generation','afterGenerate',0],['metadata logging','afterLog',1]]){
+ test('HTTP Ask rejects delivery after session expiry during '+phase,async()=>{
+  reset();
+  sql('truncate public.ai_usage_log,public.audit_trail');
+  const expire=()=>sql(`update auth.sessions set not_after=now()-interval '1 second' where id='${first}'`);
+  assert.deepEqual(await ask(first,{[hook]:expire}),[503,'ask_session_unavailable',1,1]);
+  assert.equal(used(),1);
+  assert.equal(sql('select count(*) from public.ai_usage_log'),String(metadata));
+  assert.equal(sql('select count(*) from public.audit_trail'),String(metadata));
+  assert.deepEqual(await ask(second),ok);
+  assert.equal(used(),2);
+ });
+}
 test('HTTP Ask lost post-commit reply consumes one attempt and never regenerates',async()=>{
  reset();
  assert.deepEqual(await ask(first,{drop:true}),[503,'unavailable',1,0]);
