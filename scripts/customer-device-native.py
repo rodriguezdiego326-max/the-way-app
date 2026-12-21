@@ -39,12 +39,13 @@ def manifest(root):
     return result
 
 
-def prepare():
+def prepare(number=PLACEHOLDER):
     staging = run_path('scripts/verify-staging-ios.py')
     staging['check_plugin']()
     swift=(ROOT/'plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift').read_text()
     require(re.findall(r'private let customerFamilyCompiled\s*=\s*(\w+)',swift)==['false'],'Customer Sandbox commerce must be locked')
-    staging['prepare'](int(PLACEHOLDER))
+    require(re.fullmatch(r'[1-9][0-9]{0,8}', str(number)), 'Invalid candidate number')
+    staging['prepare'](int(number))
     config_path = NATIVE / 'capacitor.config.json'
     config = json.loads(config_path.read_text())
     require(config.get('packageClassList', []).count('AppleSubscriptionsPlugin') == 1, 'Unexpected base registration')
@@ -76,9 +77,10 @@ def verify(paths):
     print(json.dumps({'unsigned_native_pass':True,'placeholder_only':PLACEHOLDER,'bundle':BUNDLE,'web_files':len(web),'targets':results,'signed':False,'apple_upload':False,'launched':False}))
 
 
-if sys.argv[1:] == ['prepare']:
-    prepare()
-elif len(sys.argv)==4 and sys.argv[1]=='verify':
-    verify(sys.argv[2:])
-else:
-    raise SystemExit('Expected prepare or verify SIMULATOR DEVICE')
+if __name__ == '__main__':
+    if sys.argv[1:] == ['prepare']:
+        prepare()
+    elif len(sys.argv)==4 and sys.argv[1]=='verify':
+        verify(sys.argv[2:])
+    else:
+        raise SystemExit('Expected prepare or verify SIMULATOR DEVICE')
