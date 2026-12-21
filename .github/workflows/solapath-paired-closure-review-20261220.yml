@@ -1,0 +1,44 @@
+name: SOLAPATH session-aware deletion runtime review
+on:
+  push:
+    branches: [codex/solapath-paired-closure-review-20261220]
+    paths: ['.github/workflows/solapath-paired-closure-review-20261220.yml']
+permissions:
+  contents: read
+concurrency:
+  group: solapath-paired-closure-review-20261220
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify exact candidate and wrapper
+        run: |
+          test "$(git rev-parse HEAD^)" = "ebb4969b386abb41a34d384299985315a9d2ad36"
+          test "$(git rev-parse HEAD^^{tree})" = "7972926d8c973107fdc96da7d389a6df4ec6089d"
+          test "$(git rev-parse HEAD^^)" = "80b44c295de069acc70e08297f1e6b709870725e"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD^ HEAD)" = ".github/workflows/solapath-paired-closure-review-20261220.yml"
+          test "$(git hash-object supabase/functions/delete-account/index.ts)" = "50dc2be0a7e2269b9a719c5e64382bd6a047a6d0"
+          test "$(git hash-object tests/subscriptions/release-host/customer-closure/legacy-delete-account.ts)" = "d548489edb0ef4eff2bc39876fb30f58ab6f6d2c"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exercise exact promoted route with offline synthetic adapters
+        run: node --import ./tests/subscriptions/offline-network-guard.mjs --test tests/subscriptions/release-host/customer-closure/paired-runtime.test.mjs
+      - name: Install locked dependencies without package scripts
+        id: deps
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Unmodified whole-repository lint
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run lint
+      - name: App typecheck and language contract
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run typecheck && npm run test:language
+      - name: Full locked offline suite
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node scripts/test-release-closure-offline.mjs
