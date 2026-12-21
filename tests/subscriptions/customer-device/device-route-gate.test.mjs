@@ -4,11 +4,11 @@ import {createDeviceRoute} from './device-route-gate.mjs';
 const project='https://axlfbhiedcrefyffmfvs.supabase.co',native='capacitor://localhost',now=1780000000000;
 const email='solapath-owner-features-20261221-ownera@example.invalid',peer='solapath-owner-features-20261221-adultb@example.invalid',id='11111111-1111-1111-1111-111111111111',id2='22222222-2222-2222-2222-222222222222';
 const route='the-way-intelligence',url=project+'/functions/v1/'+route;
-const config=()=>({openedAt:now-1000,expiresAt:now+300000,route,fixtures:{[email]:id,[peer]:id2}});
+const config=()=>({project:'axlfbhiedcrefyffmfvs',marker:'customer-device-qualification-v1',issuedAt:now-500,expiresAt:now+300000,route,releaseEnabled:false,providerCalls:0,familyMutations:false,fixtures:[{email,id,createdAt:now-800},{email:peer,id:id2,createdAt:now-800}]});
 const user=()=>({id,email,created_at:new Date(now-800).toISOString(),app_metadata:{solapath_fixture:'customer-device-qualification-v1'}});
 function fixture(overrides={}){
  const calls={auth:0,handler:0};
- const opts={project,authKey:'legacy_anon_key',binding:config(),clock:()=>now,async request(u,init){
+ const opts={project,authKey:'sb_publishable_review_mock_only_key',binding:config(),clock:()=>now,async request(u,init){
   calls.auth++;assert.equal(u,project+'/auth/v1/user');assert.equal(init.redirect,'error');assert.equal(init.headers.authorization,'Bearer aa.bb.cc');
   return {status:200,url:u,redirected:false,json:async()=>user()};
  },async handle(req){calls.handler++;assert.deepEqual(await req.json(),{question:'synthetic'});
@@ -42,14 +42,16 @@ test('invalid binding, route, body or bearer never reaches handler',async()=>{
  assert.equal((await gate(request('POST',{},project+'/functions/v1/delete-account'))).status,403);
  assert.equal((await gate(request('POST',{},url,'[]'))).status,400);
  assert.equal((await gate(request('POST',{},url,JSON.stringify({body:'x'.repeat(64001)})))).status,413);
- const changed=fixture({binding:{...config(),expiresAt:now}});
- assert.equal((await changed.gate(request())).status,403);
+ for(const binding of [{...config(),expiresAt:now},{...config(),releaseEnabled:true},{...config(),providerCalls:1},{...config(),familyMutations:true}]){
+  const changed=fixture({binding});assert.equal((await changed.gate(request())).status,403);
+ }
  assert.deepEqual(calls,{auth:0,handler:0});
 });
 test('expired after authorization, redirect or handler failure refuses response',async()=>{
  let ticks=0;
- const expired=fixture({clock:()=>++ticks<3?now:now+300001});
+ const expired=fixture({clock:()=>++ticks<2?now:now+300001});
  assert.equal((await expired.gate(request())).status,403);assert.equal(expired.calls.handler,0);
+ ticks=0;const duringHandler=fixture({clock:()=>++ticks<3?now:now+300001});assert.equal((await duringHandler.gate(request())).status,403);assert.equal(duringHandler.calls.handler,1);
  const redirected=fixture({request:async u=>({status:200,url:u,redirected:true,json:async()=>user()})});assert.equal((await redirected.gate(request())).status,401);
  const failure=fixture({handle:()=>{throw Error('private')}});const res=await failure.gate(request());assert.equal(res.status,503);assert.deepEqual(await res.json(),{error:'qualification_closed'});
 });

@@ -14,11 +14,13 @@ const cors=()=>({'Access-Control-Allow-Origin':NATIVE,'Access-Control-Allow-Meth
  'Access-Control-Allow-Headers':HEADERS.join(', '),'Access-Control-Max-Age':'0','Vary':'Origin, Access-Control-Request-Method, Access-Control-Request-Headers','Cache-Control':'no-store'});
 const deny=(origin,status=403)=>Response.json({error:'qualification_closed'},{status,headers:origin===NATIVE?cors():{'Cache-Control':'no-store','Vary':'Origin'}});
 function configOkay(binding,now){
- return exact(binding,['openedAt','expiresAt','fixtures','route'])&&ROUTES.includes(binding.route)&&
-  Number.isSafeInteger(binding.openedAt)&&Number.isSafeInteger(binding.expiresAt)&&binding.openedAt<=now&&now<binding.expiresAt&&
-  binding.expiresAt-binding.openedAt<=2*60*60*1000&&binding.fixtures&&typeof binding.fixtures==='object'&&!Array.isArray(binding.fixtures)&&
-  Object.entries(binding.fixtures).length===2&&Object.entries(binding.fixtures).every(([e,id])=>EMAIL.test(e)&&UUID.test(id))&&
-  new Set(Object.values(binding.fixtures)).size===2;
+ return exact(binding,['project','route','marker','issuedAt','expiresAt','fixtures','releaseEnabled','providerCalls','familyMutations'])&&
+  binding.project==='axlfbhiedcrefyffmfvs'&&binding.marker===MARKER&&binding.releaseEnabled===false&&binding.providerCalls===0&&binding.familyMutations===false&&
+  ROUTES.includes(binding.route)&&Number.isSafeInteger(binding.issuedAt)&&Number.isSafeInteger(binding.expiresAt)&&binding.issuedAt<=now&&now<binding.expiresAt&&
+  binding.expiresAt-binding.issuedAt<=2*60*60*1000&&Array.isArray(binding.fixtures)&&binding.fixtures.length===2&&
+  binding.fixtures.every(f=>exact(f,['id','email','createdAt'])&&EMAIL.test(f.email)&&UUID.test(f.id)&&Number.isSafeInteger(f.createdAt)&&
+   f.createdAt<=binding.issuedAt&&binding.issuedAt-f.createdAt<=24*60*60*1000)&&
+  new Set(binding.fixtures.map(f=>f.id)).size===2&&new Set(binding.fixtures.map(f=>f.email)).size===2;
 }
 export function createDeviceRoute({binding,handle,authKey,project,request=fetch,clock=Date.now}){
  return async req=>{
@@ -35,7 +37,7 @@ export function createDeviceRoute({binding,handle,authKey,project,request=fetch,
   if(req.method!=='POST'||!/^application\/json(?:\s*;.*)?$/i.test(req.headers.get('content-type')??''))return deny(origin);
   const token=req.headers.get('authorization')??'';
   if(!TOK.test(token)||token.length>12000)return deny(origin,401);
-  if(typeof authKey!=='string'||!authKey||authKey.startsWith('sb_secret_'))return deny(origin,503);
+  if(typeof authKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]{12,300}$/.test(authKey)||/(offline|invalid|synthetic)/i.test(authKey))return deny(origin,503);
   try{
    const raw=await req.clone().text();if(new TextEncoder().encode(raw).length>64000)return deny(origin,413);
    const body=JSON.parse(raw);if(!body||typeof body!=='object'||Array.isArray(body))return deny(origin,400);
@@ -44,9 +46,9 @@ export function createDeviceRoute({binding,handle,authKey,project,request=fetch,
       redirect:'error',credentials:'omit',signal:AbortSignal.timeout(3000)});
    if(result.status!==200||result.url!==authUrl||result.redirected)return deny(origin,401);
    const user=await result.json();
-   if(!Object.hasOwn(binding.fixtures,user?.email)||binding.fixtures[user.email]!==user.id||
-    user.app_metadata?.solapath_fixture!==MARKER||!(Date.parse(user.created_at)>=binding.openedAt-1000)||
-    !(Date.parse(user.created_at)<=clock())||!configOkay(binding,clock()))return deny(origin);
+   const member=binding.fixtures.find(f=>f.id===user?.id);
+   if(!member||member.email!==user.email||Date.parse(user.created_at)!==member.createdAt||
+    user.app_metadata?.solapath_fixture!==MARKER||!configOkay(binding,clock()))return deny(origin);
    const response=await handle(req);
    if(!(response instanceof Response)||!configOkay(binding,clock()))return deny(origin);
    const h=new Headers(response.headers);

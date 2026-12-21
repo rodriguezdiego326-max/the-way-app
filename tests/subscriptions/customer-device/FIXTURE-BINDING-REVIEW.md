@@ -49,10 +49,11 @@ reopen endpoints or merge these candidate files merely because checks passed.
   independent handler session/consent/ownership/provider checks, or assume
   an origin authenticates a user. Actual native WebView and platform gateway
   behavior must be qualified with an exact live configured route. The
-  separate concurrent device-host candidate already has a stricter operator
-  binding with exact creation timestamps and explicit release/provider flags;
-  reconcile those safeguards and this CORS test before choosing one source.
-  Do not deploy both.
+  separate concurrent device-host candidate supplied the stricter operator
+  binding shape; this updated alternative uses that exact creation timestamp
+  and explicit disabled release/provider/family mutation flags, a two-hour
+  maximum route window and the actual modern publishable key. Choose one
+  reviewed source and qualify it through the actual gateway; do not deploy both.
 
 ## Gate still open
 

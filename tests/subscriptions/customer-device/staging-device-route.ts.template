@@ -7,5 +7,5 @@ import {handle} from './customer-handler.ts';
 import {binding} from './binding.ts';
 Deno.serve(createDeviceRoute({
   binding,handle,project:Deno.env.get('SUPABASE_URL'),
-  authKey:Deno.env.get('SUPABASE_ANON_KEY')
+  authKey:Deno.env.get('SOLAPATH_CUSTOMER_DEVICE_PUBLIC_KEY')
 }));
