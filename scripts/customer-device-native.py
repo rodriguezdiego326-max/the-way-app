@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path.cwd()
 BUNDLE = 'com.rfgforge.solapath.staging'
-PLACEHOLDER = '364'  # unsigned qualification only; not reserved with Apple
+PLACEHOLDER = '365'  # unsigned qualification only; not reserved with Apple
 NATIVE = ROOT / 'ios/App/App'
 
 

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {runOneAttempt,completeUpload} from './one-attempt.mjs';
 import {APP,BUNDLE,GROUP} from '../../../sermon-normal-app-delivery/owner.mjs';
 const source='a'.repeat(40),sha='b'.repeat(64),id='00000000-0000-4000-8000-000000000001',prior='00000000-0000-4000-8000-000000000002',base=1700000000000;
-const before={status:'STAGING_OWNER_READ_ONLY_PREFLIGHT',app:APP,bundle:BUNDLE,group:GROUP,ownerCount:1,automaticDistribution:false,marketingVersion:'0.3.1',sourceCommit:source,proposedBuild:364,highest:355,priorBuild:prior,inventoryDigest:'c'.repeat(64)};
-const signed={status:'LOCAL_SIGNED_STAGING_REVIEW',sourceCommit:source,bundle:BUNDLE,buildNumber:364,signedInternalOnly:true,signedResourcesMatchUnsigned:true,upload:false,assignment:false,physicalQualified:false,ipaSha256:sha};
-const candidate={type:'builds',id,attributes:{version:'364',processingState:'VALID',buildAudienceType:'INTERNAL_ONLY',expired:false,uploadedDate:new Date(base).toISOString()}};
-const rows=[{id:prior,type:'builds',attributes:{version:'355'}}];
-const complete={type:'buildUploads',id:'00000000-0000-4000-8000-000000000003',attributes:{cfBundleVersion:'364',cfBundleShortVersionString:'0.3.1',platform:'IOS',state:{state:'COMPLETE'},uploadedDate:new Date(base).toISOString()},relationships:{build:{data:{type:'builds',id}}}};
+const before={status:'STAGING_OWNER_READ_ONLY_PREFLIGHT',app:APP,bundle:BUNDLE,group:GROUP,ownerCount:1,automaticDistribution:false,marketingVersion:'0.3.1',sourceCommit:source,proposedBuild:365,highest:364,priorBuild:prior,inventoryDigest:'c'.repeat(64)};
+const signed={status:'LOCAL_SIGNED_STAGING_REVIEW',sourceCommit:source,bundle:BUNDLE,buildNumber:365,signedInternalOnly:true,signedResourcesMatchUnsigned:true,upload:false,assignment:false,physicalQualified:false,ipaSha256:sha};
+const candidate={type:'builds',id,attributes:{version:'365',processingState:'VALID',buildAudienceType:'INTERNAL_ONLY',expired:false,uploadedDate:new Date(base).toISOString()}};
+const rows=[{id:prior,type:'builds',attributes:{version:'364'}}];
+const complete={type:'buildUploads',id:'00000000-0000-4000-8000-000000000003',attributes:{cfBundleVersion:'365',cfBundleShortVersionString:'0.3.1',platform:'IOS',state:{state:'COMPLETE'},uploadedDate:new Date(base).toISOString()},relationships:{build:{data:{type:'builds',id}}}};
 function harness({uploadFails=false,assignFails=false,drift=false,badAudience=false,alreadyAssigned=false,badLink=false,neverProcesses=false,journalFails=false}={}){
  let now=base,published=0,assigned=0,isAssigned=alreadyAssigned;
  const log=[];
@@ -36,7 +36,7 @@ test('existing assigned exact candidate is verified without a duplicate assignme
  const b=harness({neverProcesses:true});assert.equal((await b.run()).status,'OWNER_BUILD_PROCESSING_UNVERIFIED');assert.equal(b.counts().assigned,0);
 });
 test('upload processing record must match version, time and exact build link',()=>{
- assert.equal(completeUpload([complete],364,base,base,id),true);
- assert.equal(completeUpload([{...complete,attributes:{...complete.attributes,state:'PROCESSING'}}],364,base,base,id),false);
- for(const x of [{...complete,relationships:{}},{...complete,attributes:{...complete.attributes,state:'FAILED'}},{...complete,attributes:{...complete.attributes,cfBundleVersion:'365'}}])assert.throws(()=>completeUpload([x],364,base,base,id));
+ assert.equal(completeUpload([complete],365,base,base,id),true);
+ assert.equal(completeUpload([{...complete,attributes:{...complete.attributes,state:'PROCESSING'}}],365,base,base,id),false);
+ for(const x of [{...complete,relationships:{}},{...complete,attributes:{...complete.attributes,state:'FAILED'}},{...complete,attributes:{...complete.attributes,cfBundleVersion:'366'}}])assert.throws(()=>completeUpload([x],365,base,base,id));
 });

@@ -15,7 +15,7 @@ import zipfile
 
 BUNDLE = "com.rfgforge.solapath.staging"
 TEAM = "7WQC9DJXPS"
-BUILD = "364"  # proposed only; Apple inventory must show it is unused
+BUILD = "365"  # proposed only; Apple inventory must show it is unused
 VERSION = "0.3.1"
 FORBIDDEN = ("CFBundleURLTypes", "SolapathInternalCheckoutDiagnostic",
              "SolapathProductionCheckout", "SolapathStagingFamilySandboxCheckout",

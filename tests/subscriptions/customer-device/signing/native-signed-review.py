@@ -15,7 +15,7 @@ import tempfile
 BUNDLE = 'com.rfgforge.solapath.staging'
 APP = '6845691284'
 GROUP = '2f3e2ef0-55a6-44d1-a590-dad6a6f1cec7'
-BRANCH = 'codex/solapath-customer-owner-unified-20261221'
+BRANCH = 'codex/solapath-customer-device-startup-365-review'
 CHECKOUT = Path.cwd()
 def need(ok, reason):
     if not ok:
@@ -31,7 +31,8 @@ def receipt_number(r, source):
          and re.fullmatch(r'[a-f0-9]{64}', r.get('inventoryDigest', '')),
          'Invalid owner-only inventory receipt')
     high, build = r.get('highest'), r.get('proposedBuild')
-    need(type(high) is int and type(build) is int and high == 355 and build == 364,
+    need(type(high) is int and type(build) is int and high == 364 and build == 365
+         and r.get('priorBuild') == '7623bc22-04d2-4198-b0df-eefe49178c98',
          'Invalid allocated candidate build')
     return build
 

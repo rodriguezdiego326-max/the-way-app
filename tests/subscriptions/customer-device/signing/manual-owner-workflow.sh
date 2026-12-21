@@ -12,7 +12,9 @@ bash tests/sermon-app-native/verify-sdk27-toolchain.sh
 test "$(node -p 'process.versions.node.split(".")[0]')" = 24
 node "$gate/apple-owner-preflight.mjs" preflight "$private/apple-preflight.json"
 npm ci --ignore-scripts --no-audit --no-fund
-node --test tests/subscriptions/customer-device/customer-startup-mode.test.mjs tests/subscriptions/customer-device/customer-network-v2.test.mjs tests/subscriptions/customer-device/customer-sdk-transport.test.mjs
+node --test tests/subscriptions/customer-device/customer-startup-mode.test.mjs tests/subscriptions/customer-device/customer-network-v2.test.mjs tests/subscriptions/customer-device/customer-sdk-transport.test.mjs \
+  tests/subscriptions/customer-device/signing/*.test.mjs tests/subscriptions/customer-device/delivery/*.test.mjs
+python3 -B tests/subscriptions/customer-device/signing/test_native_signed_review.py
 node "$gate/prepare-bound-web.mjs" "$private/binding.json" dist
 node scripts/verify-scripture-assets.mjs dist/bible
 node_modules/.bin/cap sync ios

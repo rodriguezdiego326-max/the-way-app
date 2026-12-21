@@ -1,7 +1,7 @@
 # SOLAPATH isolated owner-only customer signing and delivery candidate
 
 This is a manually invoked **Staging-only** lane on
-`codex/solapath-customer-owner-unified-20261221`. It is not authorization,
+`codex/solapath-customer-device-startup-365-review`. It is not authorization,
 a build reservation, evidence of physical qualification, or a production
 release. The regular app and all checkout/provider/Family-write paths stay
 locked. No administrator token, password, or IPA is a workflow artifact.
@@ -9,7 +9,7 @@ locked. No administrator token, password, or IPA is a workflow artifact.
 1. Independently capture fresh, complete read-only Apple inventory through the
    existing credential integration. Require exact Staging app, existing sole
    owner group and one existing tester, auto-distribution off; latest valid
-   internal assigned Staging build 355 and no pending or existing 364 upload.
+   internal assigned Staging build 364 and no pending or existing 365 upload.
    A drifted inventory or number needs a new review, never auto-increment.
 2. Only after that evidence, provision exactly two disposable synthetic fixture
    identities and one household in existing Staging V2 with exact server marker,
@@ -26,7 +26,7 @@ locked. No administrator token, password, or IPA is a workflow artifact.
 3. Bind exact commit and tree, fresh Apple inventory digest, compact fixture
    binding and receipt (base64 encoded JSON, not authentication), their SHA-256
    digests, exact verified Staging public key, and separately approved
-   `owner-only-staging-364-one-attempt-25min` activation. Receipt freshness max
+   `owner-only-staging-365-one-attempt-25min` activation. Receipt freshness max
    10 minutes at activation; CORS-bound fixture lifetime max 2 hours with at least 30
    minutes left at activation; no modification of source or manual reruns.
 4. The manual Codemagic workflow caps the M2 run at 25 minutes; it has no

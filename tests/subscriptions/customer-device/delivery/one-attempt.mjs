@@ -20,7 +20,7 @@ export function completeUpload(rows,buildNumber,started,now,candidateId){
 }
 export async function runOneAttempt({before,signed,ipaSha,source,deadline,hostExpiresAt},deps){
  const {now,sleep,journal,preflight,publish,inventory,details,uploads,assign,verifyPrior=verifyPriorInventory}=deps;
- need(before.proposedBuild===364&&before.highest===355&&Number.isSafeInteger(deadline)&&deadline>now()&&hostExpiresAt>=deadline+5*60000,'wrong_reviewed_window');
+ need(before.proposedBuild===365&&before.highest===364&&Number.isSafeInteger(deadline)&&deadline>now()&&hostExpiresAt>=deadline+5*60000,'wrong_reviewed_window');
  const after=await preflight();
  const approval=verifyUploadEvidence(before,after,signed,ipaSha,source);
  need(now()+6*60000<deadline,'insufficient_delivery_window');

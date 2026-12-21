@@ -24,5 +24,5 @@ try{
  const write=(name,x)=>writeFileSync(p+'/'+name,JSON.stringify(x)+'\n',{flag:'wx',mode:0o600});
  write('binding.json',binding);write('host.json',receipt);
  write('activation.json',{source,tree,observedAt:now,deadline:now+24*60*1000,hostExpiresAt:approved.expiresAt,bindingSha256:digest(binding),hostReceiptSha256:digest(receipt)});
- console.log(JSON.stringify({status:'REVIEWED_ACTIVATION_BOUND',buildNumber:364,fixtureCount:approved.fixtureCount,routeCount:approved.routeCount,source,upload:false}));
+ console.log(JSON.stringify({status:'REVIEWED_ACTIVATION_BOUND',buildNumber:365,fixtureCount:approved.fixtureCount,routeCount:approved.routeCount,source,upload:false}));
 }catch(e){console.error(/^[a-z_]+$/.test(e.message)?e.message:'activation_refused');process.exitCode=1}

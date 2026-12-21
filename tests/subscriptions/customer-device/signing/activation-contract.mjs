@@ -1,9 +1,9 @@
 // Deliberately fail closed unless a separately reviewed live host receipt and
 // independently read Apple inventory have been bound to this exact commit.
 import {digest,verifyBinding} from './fixture-binding.mjs';
-export const branch='codex/solapath-customer-owner-unified-20261221';
+export const branch='codex/solapath-customer-device-startup-365-review';
 export const workflow='solapath-staging-customer-owner-unified';
-export const activation='owner-only-staging-364-one-attempt-25min';
+export const activation='owner-only-staging-365-one-attempt-25min';
 const origin='axlfbhiedcrefyffmfvs',marker='customer-device-qualification-v1';
 const routes=['delete-account','memory-retrieval','the-way-intelligence'];
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...keys].sort().join(',');

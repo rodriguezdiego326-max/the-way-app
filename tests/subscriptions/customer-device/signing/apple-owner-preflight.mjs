@@ -16,7 +16,7 @@ const appPath='/v1/apps/'+APP;
 const groupPath='/v1/betaGroups/'+GROUP;
 export const inventoryPaths=Object.freeze({app:appPath,groups:appPath+'/betaGroups?limit=200',testers:groupPath+'/betaTesters?limit=200',builds:'/v1/builds?filter[app]='+APP+'&limit=200',assigned:groupPath+'/relationships/builds?limit=200'});
 export function uploadLookup(build){
- need(Number.isSafeInteger(build)&&build>=364&&build<=999999999,'invalid_candidate_build');
+ need(Number.isSafeInteger(build)&&build>=365&&build<=999999999,'invalid_candidate_build');
  return appPath+'/buildUploads?'+new URLSearchParams({'filter[cfBundleVersion]':String(build),'filter[cfBundleShortVersionString]':'0.3.1','filter[platform]':'IOS','fields[buildUploads]':'cfBundleVersion,cfBundleShortVersionString,createdDate,uploadedDate,platform,state,build',include:'build',limit:'10'});
 }
 export function guardRead(method,path,build){
@@ -35,7 +35,7 @@ export function planBuilds(builds,assigned){
  const high=Math.max(...records.map(r=>r.number)),highest=records.filter(r=>r.number===high);
  // Ambiguous or unfinished latest build blocks the single paid run.
  need(highest.length===1&&highest[0].state==='VALID'&&highest[0].audience==='INTERNAL_ONLY'&&assignedIds.includes(highest[0].id),'latest_staging_build_not_owner_ready');
- const build=Math.max(364,high+1);need(build<=999999999,'invalid_candidate_build');
+ const build=Math.max(365,high+1);need(build<=999999999,'invalid_candidate_build');
  return {priorBuild:highest[0].id,highest:high,proposedBuild:build,records,assignedIds};
 }
 export function planInventory({app,groups,testers,builds,assigned}){
@@ -63,13 +63,18 @@ export async function inspectInventory(request){
 export function verifySameInventory(before,after){
  need(before?.status==='STAGING_OWNER_READ_ONLY_PREFLIGHT'&&after?.status===before.status&&before.inventoryDigest===after.inventoryDigest&&before.proposedBuild===after.proposedBuild&&before.sourceCommit===after.sourceCommit,'apple_inventory_drift');
 }
+export const expectedPriorBuild='7623bc22-04d2-4198-b0df-eefe49178c98';
+export function verifyReplacementInventory(receipt){
+ need(receipt?.highest===364&&receipt.proposedBuild===365&&receipt.priorBuild===expectedPriorBuild,'staging_inventory_requires_new_review');
+}
 export function verifyApprovedInventory(receipt,approvedDigest){
- need(receipt?.highest===355&&receipt.proposedBuild===364&&/^[a-f0-9]{64}$/.test(approvedDigest??'')&&receipt.inventoryDigest===approvedDigest,'unreviewed_apple_inventory_or_build');
+ verifyReplacementInventory(receipt);
+ need(/^[a-f0-9]{64}$/.test(approvedDigest??'')&&receipt.inventoryDigest===approvedDigest,'unreviewed_apple_inventory_or_build');
 }
 export async function main(args,env){
  need(args.length===2&&['preflight','recheck'].includes(args[0]),'wrong_mode');
  const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
- need(env.CM_BRANCH==='codex/solapath-customer-owner-unified-20261221'&&env.CM_COMMIT===source&&env.CUSTOMER_REVIEWED_COMMIT===source&&env.CM_BUILD_DIR===resolve('.')&&!env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER&&!env.GITHUB_ACTIONS,'wrong_codemagic_context');
+ need(env.CM_BRANCH==='codex/solapath-customer-device-startup-365-review'&&env.CM_COMMIT===source&&env.CUSTOMER_REVIEWED_COMMIT===source&&env.CM_BUILD_DIR===resolve('.')&&!env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER&&!env.GITHUB_ACTIONS,'wrong_codemagic_context');
  const receipt=await inspectInventory(path=>fetch('https://api.appstoreconnect.apple.com'+path,{method:'GET',redirect:'error',signal:AbortSignal.timeout(25000),headers:{Authorization:'Bearer '+makeToken(env)}}));
  receipt.sourceCommit=source;
  // Strict selected plan and digest come from a separately reviewed, fresh live read.

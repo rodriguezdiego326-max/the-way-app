@@ -32,7 +32,7 @@ async function main(){
  mkdirSync(e,{recursive:true,mode:0o700});
  const journal=async(name,record)=>{need(/^[a-z-]{1,40}$/.test(name),'wrong_journal');writeFileSync(e+'/'+name+'.json',JSON.stringify(record)+'\n',{flag:'wx',mode:0o600});};
  let candidateId=null,assignIssued=false;
- const reads=new Set([...Object.values(inventoryPaths),uploadLookup(364)]);
+ const reads=new Set([...Object.values(inventoryPaths),uploadLookup(365)]);
  const detailsPaths=id=>['/v1/builds/'+id+'/app','/v1/builds/'+id+'/preReleaseVersion','/v1/builds/'+id+'/individualTesters?limit=200','/v1/builds/'+id+'/buildBetaDetail'];
  const request=async(path,method='GET',body)=>{
   if(method==='GET')need(body===undefined&&(reads.has(path)||(candidateId&&detailsPaths(candidateId).includes(path))),'unapproved_apple_read');
@@ -48,7 +48,7 @@ async function main(){
  };
  const inventory=async()=>{
   const values=await Promise.all(Object.entries(inventoryPaths).map(async([name,path])=>[name,await get(path,name==='app')]));
-  const obj=Object.fromEntries(values),candidate=obj.builds.filter(x=>x.attributes?.version==='364');
+  const obj=Object.fromEntries(values),candidate=obj.builds.filter(x=>x.attributes?.version==='365');
   need(candidate.length<=1&&(!candidate.length||uuid(candidate[0].id)),'ambiguous_candidate');
   if(candidate.length){need(!candidateId||candidateId===candidate[0].id,'candidate_identity_drift');candidateId=candidate[0].id;}
   return obj;
@@ -73,7 +73,7 @@ async function main(){
   execFileSync('app-store-connect',['publish','--path',ipa,'--enable-package-validation','--altool-retries','1','--no-color'],{env:isolated,stdio:['ignore','ignore','ignore'],timeout});
  };
  const result=await runOneAttempt({before,signed,ipaSha,source,deadline:activation.deadline,hostExpiresAt:activation.hostExpiresAt},
-    {now:Date.now,sleep,journal,preflight,publish,inventory,details,uploads:()=>get(uploadLookup(364)),assign:(path,body)=>request(path,'POST',body)});
+    {now:Date.now,sleep,journal,preflight,publish,inventory,details,uploads:()=>get(uploadLookup(365)),assign:(path,body)=>request(path,'POST',body)});
  console.log(JSON.stringify(result));if(result.status!=='OWNER_INTERNAL_TESTFLIGHT_AVAILABLE')process.exitCode=1;
 }
 main().catch(err=>{console.error(/^[a-z_]+$/.test(err.message)?err.message:'delivery_refused_or_requires_read_only_reconciliation');process.exitCode=1});

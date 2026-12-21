@@ -10,7 +10,7 @@ const need=(ok,msg)=>{if(!ok)throw Error(msg)};
 async function main(){
  const env=process.env;
  const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
- need(process.argv.length===4&&env.CM_BRANCH==='codex/solapath-customer-owner-unified-20261221'&&env.CM_COMMIT===source&&env.CUSTOMER_REVIEWED_COMMIT===source&&env.CM_BUILD_DIR===resolve('.')&&!env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER&&!env.GITHUB_ACTIONS,'wrong_codemagic_context');
+ need(process.argv.length===4&&env.CM_BRANCH==='codex/solapath-customer-device-startup-365-review'&&env.CM_COMMIT===source&&env.CUSTOMER_REVIEWED_COMMIT===source&&env.CM_BUILD_DIR===resolve('.')&&!env.CM_TAG&&!env.CM_PULL_REQUEST_NUMBER&&!env.GITHUB_ACTIONS,'wrong_codemagic_context');
  need(!Object.keys(env).some(k=>/^(VITE_|SUPABASE_)/.test(k)),'shared_environment_denied');
  const binding=JSON.parse(readFileSync(process.argv[2],'utf8')),key=env.SOLAPATH_CUSTOMER_DEVICE_PUBLIC_KEY;
  need(digest(binding)===env.CUSTOMER_FIXTURE_BINDING_SHA256,'reviewed_fixture_manifest_mismatch');
