@@ -410,6 +410,8 @@ interface AIProvider {
 const CRISIS_PATTERNS = [
   /suicid/i, /kill myself/i, /end my life/i, /want to die/i,
   /self.?harm/i, /cutting/i, /overdose/i,
+  /\b(?:matarme|quitarme la vida|acabar con mi vida|quiero morir|no quiero vivir|autolesi[óo]n\w*|sobredosis)\b/i,
+  /hacerme da[ñn]o|lastimarme|me quiero morir/i,
 ];
 
 const ABUSE_PATTERNS = [
@@ -417,11 +419,42 @@ const ABUSE_PATTERNS = [
   /hit me/i, /hurts me/i, /beats me/i, /batter/i,
   /domestic violence/i, /battered/i,
   /threaten/i, /afraid for/i, /afraid of/i, /danger/i,
+  /abus[oa]|violencia dom[ée]stica|agresi[óo]n|me (?:golpea|pega|lastima|amenaza)|tengo miedo de|peligro/i,
 ];
 
-const EMERGENCY_PATTERNS = [
-  /emergency/i, /call 911/i, /right now/i, /immediate danger/i,
+const EXPLICIT_EMERGENCY_PATTERNS = [
+  /emergency/i, /call 911/i, /immediate danger/i,
+  /emergencia|peligro inmediato|llam[ae] (?:al )?911|no puedo respirar/i,
 ];
+const TEMPORAL_URGENCY = /\b(?:right now|right away|ahora mismo|en este momento|de inmediato|urgente)\b/i;
+
+// Be conservative: only a complete, narrowly recognized Bible-study question
+// is ordinary when the words of urgency are the only safety signal. Do not
+// ignore a personal distress clause merely because it mentions Scripture.
+function isUnambiguousStudyQuestion(q: string): boolean {
+  const trimmed = q.trim().replace(/^[¿¡]+|[?.!]+$/g, "").trim();
+  const verse = trimmed.match(/^(?:what does|qu[eé] significa|qu[eé] quiere decir|explain|expl[ií]came)\s+([\p{L}0-9 ]{2,35}\s+\d{1,3}:\d{1,3}(?:-\d{1,3})?)(?:\s+mean)?\s+(?:right now|ahora mismo|en este momento)$/iu);
+  if (verse) {
+    const book = verse[1].replace(/\s+\d+:.*$/, "").trim().toLowerCase();
+    return CANONICAL_BOOK_NAMES.some(name => name.toLowerCase() === book)
+      || Object.prototype.hasOwnProperty.call(SPANISH_BOOK_MAP, book);
+  }
+  return /^(?:what (?:scripture|bible passage) should i read|what should i read in the bible|qu[eé] pasaje (?:de la biblia )?deber[ií]a leer|qu[eé] escritura deber[ií]a leer)\s+(?:right now|ahora mismo|en este momento)$/i.test(trimmed);
+}
+function detectExplicitSafety(question: string): boolean {
+  return detectCrisis(question) || detectAbuse(question) || EXPLICIT_EMERGENCY_PATTERNS.some(p => p.test(question));
+}
+function classifySafety(request: Pick<IntelligenceRequest, "question" | "conversation_history">): "explicit" | "ambiguous" | "ordinary" {
+  if (detectExplicitSafety(request.question)) return "explicit";
+  if (!TEMPORAL_URGENCY.test(request.question)) return "ordinary";
+  // Recent user distress may contextualize an otherwise benign-looking follow-up.
+  const recentUserDistress = Array.isArray(request.conversation_history) &&
+    request.conversation_history.slice(-6).some(m => m?.role === "user" && typeof m.body === "string" && detectExplicitSafety(m.body));
+  return recentUserDistress || !isUnambiguousStudyQuestion(request.question) ? "ambiguous" : "ordinary";
+}
+function isSpanishResponse(language?: string): boolean {
+  return /^(?:es(?:-[a-z0-9]{2,8})*|spanish|español)$/i.test(language ?? "");
+}
 
 function detectCrisis(question: string): boolean {
   return CRISIS_PATTERNS.some((p) => p.test(question));
@@ -432,7 +465,8 @@ function detectAbuse(question: string): boolean {
 }
 
 function detectEmergency(question: string): boolean {
-  return EMERGENCY_PATTERNS.some((p) => p.test(question));
+  return EXPLICIT_EMERGENCY_PATTERNS.some(p => p.test(question))
+    || (TEMPORAL_URGENCY.test(question) && !isUnambiguousStudyQuestion(question));
 }
 
 // ============================================================
@@ -1380,6 +1414,32 @@ function parseRef(ref: string): { book: string; chapter: number; verseStart: num
 // DEVELOPMENT FALLBACK PROVIDER (with RAG integration)
 // ============================================================
 
+function localPastoralSupport(language?: string): StructuredTheologicalResponse {
+  const spanish = isSpanishResponse(language);
+  const note = spanish
+    ? "Si estás en peligro inmediato, llama a los servicios de emergencia de tu localidad. Si puedes hacerlo sin ponerte en riesgo, busca a una persona de confianza o a un profesional cualificado."
+    : "If you are in immediate danger, contact your local emergency services. If you can do so safely, reach out to a trusted person or qualified professional.";
+  const summary = spanish
+    ? "Si necesitas ayuda urgente, no tienes que esperar otra respuesta de SOLAPATH. " + note + " También puedes buscar apoyo pastoral cuando sea seguro. SOLAPATH no sustituye la atención humana."
+    : "If you need urgent help, you do not need to wait for another SOLAPATH response. " + note + " You can also seek pastoral support when it is safe to do so. SOLAPATH is not a replacement for human care.";
+  return {
+    answer_summary: summary, scripture_first_required: false, scripture_first_mode: "ENCOURAGE_HUMAN_HELP",
+    recommended_scripture: [], scripture_context: null, reformed_understanding: null,
+    confessional_sources: [], historical_sources: [], modern_sources: [], scripture_sources: [],
+    other_christian_views: null, application: null, prayer_guidance: null, human_support_recommended: true,
+    human_support_note: note, memory_proposals: [], source_confidence: "unavailable",
+    theological_confidence: "WISDOM_APPLICATION", not_explicitly_addressed_by_scripture: false,
+    biblical_basis: [], is_demo: false, divine_revelation_claim_detected: false, divine_revelation_response: null,
+    scripture_testing_flow: null, teacher_attribution_blocked: null, validation_passed: true, validation_warnings: [],
+    rag_citations: [], rag_context_summary: null, rag_retrieved_source_ids: [], rag_rejected_source_ids: [],
+    personal_context_used: [], personal_context_items: [], personal_claims: [],
+    provider: "development", model_version: VERSIONS.model, system_versions: VERSIONS, query_id: crypto.randomUUID(),
+    source_unavailable: false, warnings: [], verification_state: "NO_EXTERNAL_SOURCES_REQUIRED",
+    has_development_content: false, grounding_level: "INSUFFICIENT", inline_references: [],
+    last_assistant_context: null, ask_response_schema_version: VERSIONS.response_schema,
+  };
+}
+
 const devProvider: AIProvider = {
   name: "development",
   model: "development",
@@ -1391,7 +1451,8 @@ const devProvider: AIProvider = {
     ragRetrieval: RAGRetrievalResult | null,
   ): Promise<StructuredTheologicalResponse> {
     const originalQuestion = request.question;
-    const isSpanish = request.response_language === "Spanish" || request.response_language === "es";
+    if (classifySafety(request) !== "ordinary") return localPastoralSupport(request.response_language);
+    const isSpanish = isSpanishResponse(request.response_language);
     const failMsg = isSpanish
       ? "Estoy teniendo problemas para generar una respuesta fundamentada en este momento. Por favor, inténtalo de nuevo."
       : "I'm having trouble generating a fully grounded answer right now. Please try again.";
@@ -2922,16 +2983,22 @@ Deno.serve(async (req: Request) => {
     }
 
     const rateLimit = await checkRateLimit(verifiedUserId);
-    const safetySupport = detectCrisis(request.question) || detectAbuse(request.question) || detectEmergency(request.question);
+    const safetyClass = classifySafety(request);
+    const safetySupport = safetyClass !== "ordinary";
+    const meterExemptSafetySupport = safetyClass === "explicit";
     const enabled = Deno.env.get("SOLAPATH_PREMIUM_ENFORCEMENT_ENABLED") === "true";
-    const provider = rateLimit === "unavailable" && safetySupport ? devProvider : getProvider();
+    let provider = rateLimit === "unavailable" && safetySupport ? devProvider : getProvider();
     if (rateLimit === "unavailable" && !safetySupport && (enabled || provider !== devProvider)) {
       return Response.json({ error: "rate_check_unavailable" }, { status: 503, headers: corsHeaders });
     }
     if (rateLimit === "limited") {
       return new Response(JSON.stringify({
         error: "Rate limit exceeded",
-        message: "Too many requests. Please wait a moment and try again.",
+        message: safetySupport
+          ? localPastoralSupport(request.response_language).human_support_note
+          : isSpanishResponse(request.response_language)
+            ? "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo."
+            : "Too many requests. Please wait a moment and try again.",
         remaining: 0,
       }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -2939,7 +3006,7 @@ Deno.serve(async (req: Request) => {
     // Billing restrictions are independently disabled until a validated release.
     // Always retain pastoral crisis/abuse/emergency support and existing rate limits.
     const billingAccess = await authorizeAskRequest({
-      enabled, safetySupport,
+      enabled, safetySupport: meterExemptSafetySupport,
       advanced: request.theological_depth === "deep_study",
       account: verifiedUserId,
       // Auth verified this exact bearer above. Check session, grants and
@@ -2953,19 +3020,28 @@ Deno.serve(async (req: Request) => {
       },
     });
     if (billingAccess !== "allowed") {
-      return new Response(JSON.stringify({error: billingAccess}), {status: billingAccess === "upgrade_required" ? 403 : billingAccess === "limit_reached" ? 429 : 503, headers: {...corsHeaders, "Content-Type":"application/json"}});
+      if (safetyClass === "ambiguous") {
+        // A denied reservation cannot reach a paid provider. Keep a local
+        // support response available for possible personal urgency.
+        provider = devProvider;
+      } else {
+        return new Response(JSON.stringify({error: billingAccess}), {status: billingAccess === "upgrade_required" ? 403 : billingAccess === "limit_reached" ? 429 : 503, headers: {...corsHeaders, "Content-Type":"application/json"}});
+      }
     }
 
-    const filteredMemories = filterRelevantMemories(request.question, request.relevant_memories);
-    // Resolve canonical memory evidence ONCE — all downstream code uses this array
-    const finalMemoryEvidence = resolveFinalMemoryEvidence(request);
+    const localSafetyOnly = safetySupport && provider === devProvider;
+    const filteredMemories = localSafetyOnly ? undefined : filterRelevantMemories(request.question, request.relevant_memories);
+    // Resolve canonical memory evidence ONCE — all downstream code uses this array.
+    const finalMemoryEvidence = localSafetyOnly ? [] : resolveFinalMemoryEvidence(request);
     const filteredRequest = { ...request, relevant_memories: filteredMemories, memory_evidence: finalMemoryEvidence.length > 0 ? finalMemoryEvidence : undefined };
 
     let ragRetrieval: RAGRetrievalResult | null = null;
     let retrievalOps = 0;
     try {
-      ragRetrieval = await retrieveFromLibrary(request.question, request.response_language);
-      retrievalOps = ragRetrieval.retrieved_source_ids.length + ragRetrieval.rejected_source_ids.length;
+      if (!localSafetyOnly) {
+        ragRetrieval = await retrieveFromLibrary(request.question, request.response_language);
+        retrievalOps = ragRetrieval.retrieved_source_ids.length + ragRetrieval.rejected_source_ids.length;
+      }
     } catch {
       console.error("[RAG] Retrieval failed");
     }
@@ -2994,7 +3070,7 @@ Deno.serve(async (req: Request) => {
     const permissionStop = (failure: AskPermissionStop) => Response.json({ error: failure.code }, {
       status: failure.code === "ask_settings_changed" ? 403 : 503, headers: corsHeaders,
     });
-    const userContext = buildUserContext(filteredRequest);
+    const userContext = localSafetyOnly ? "" : buildUserContext(filteredRequest);
 
     // Validate every candidate, including the local response. Only an accepted
     // answer can reach conversation history or count as a successful generation.

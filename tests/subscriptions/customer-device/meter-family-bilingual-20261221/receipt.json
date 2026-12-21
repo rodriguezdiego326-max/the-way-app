@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-21",
+  "environment": "SOLAPATH Staging V2",
+  "readOnly": true,
+  "actualStaging": {
+    "release_enabled": false,
+    "purchase_enabled": false,
+    "feature_enabled": false,
+    "grace_enabled": false,
+    "windows": 0,
+    "auth_count": 4,
+    "profile_count": 4,
+    "auth_hash": "aadacf07d79d05f3015365bed4c8d09d6c86bde6fdea1beed5fb7b3ea4d0d258",
+    "profile_hash": "aadacf07d79d05f3015365bed4c8d09d6c86bde6fdea1beed5fb7b3ea4d0d258",
+    "walk_count": 3,
+    "walk_hash": "1abbaf128884d59ff03edd89ee0a1f01c7fa0f6233effaf27d6456559cb8a736",
+    "prior_marked_fixtures": 0,
+    "prior_synthetic_observations": 0
+  },
+  "edgeFunctions": 24,
+  "productionCustomerRoutePresent": false,
+  "closedCustomerRouteVersions": [
+    {
+      "slug": "the-way-intelligence",
+      "version": 5,
+      "verify_jwt": true
+    },
+    {
+      "slug": "staging-ask-provider-qualification-20261221",
+      "version": 7,
+      "verify_jwt": true
+    },
+    {
+      "slug": "memory-retrieval",
+      "version": 5,
+      "verify_jwt": true
+    },
+    {
+      "slug": "staging-daily-family-signed-qualification-20261221",
+      "version": 2,
+      "verify_jwt": true
+    },
+    {
+      "slug": "delete-account",
+      "version": 5,
+      "verify_jwt": true
+    }
+  ],
+  "actualRpcAcl": [
+    {
+      "name": "billing_accept_family_seat",
+      "args": "p_actor uuid, p_invitation uuid",
+      "anon_exec": false,
+      "authenticated_exec": false,
+      "service_exec": true,
+      "definer": false
+    },
+    {
+      "name": "billing_check_active_session",
+      "args": "p_account uuid, p_session uuid",
+      "anon_exec": false,
+      "authenticated_exec": false,
+      "service_exec": true,
+      "definer": false
+    },
+    {
+      "name": "billing_invite_family_seat",
+      "args": "p_actor uuid, p_family uuid, p_recipient uuid",
+      "anon_exec": false,
+      "authenticated_exec": false,
+      "service_exec": true,
+      "definer": false
+    },
+    {
+      "name": "billing_reserve_session_ask",
+      "args": "p_account uuid, p_session uuid, p_aal2 boolean, p_advanced boolean",
+      "anon_exec": false,
+      "authenticated_exec": false,
+      "service_exec": true,
+      "definer": false
+    },
+    {
+      "name": "billing_revoke_family_seat",
+      "args": "p_actor uuid, p_invitation uuid",
+      "anon_exec": false,
+      "authenticated_exec": false,
+      "service_exec": true,
+      "definer": false
+    },
+    {
+      "name": "billing_session_ask_allowance",
+      "args": "p_account uuid, p_session uuid, p_aal2 boolean",
+      "anon_exec": false,
+      "authenticated_exec": false,
+      "service_exec": true,
+      "definer": false
+    },
+    {
+      "name": "get_my_family_adult_review",
+      "args": "",
+      "anon_exec": false,
+      "authenticated_exec": true,
+      "service_exec": false,
+      "definer": false
+    },
+    {
+      "name": "request_family_adult_review",
+      "args": "p_membership uuid",
+      "anon_exec": false,
+      "authenticated_exec": true,
+      "service_exec": false,
+      "definer": false
+    },
+    {
+      "name": "review_family_adult_eligibility",
+      "args": "p_membership uuid, p_decision text, p_independent_check boolean",
+      "anon_exec": false,
+      "authenticated_exec": true,
+      "service_exec": false,
+      "definer": false
+    }
+  ],
+  "sqlTimingProbe": {
+    "distinctStatementClock": false,
+    "pastPriorWrite": false,
+    "interpretation": "A multi-statement management SQL call did not advance statement_timestamp; separate signed requests or separate wire commands must be used instead."
+  },
+  "local": {
+    "assertionsPassed": 84,
+    "assertionsFailed": 0,
+    "typescriptTypeStripOnly": true,
+    "sourceBlob": "c11297df9f5a599a6ec6b4bcfe2abb8ac0974a01",
+    "mockedAuth": true,
+    "mockedProvider": true,
+    "firstFailure": "History test assumed Memory on despite mock returning off; corrected to exercise both settings without changing privacy rule.",
+    "fourExactProposedPromptSlots": true,
+    "estimatedStressReserveMicros": 90710,
+    "requiresFreshApproval": true,
+    "actualProviderCalls": 0,
+    "actualPurchases": 0,
+    "paidBuilds": 0,
+    "additionalPaidSpendUSD": 0
+  },
+  "limitations": [
+    "No comprehensive multilingual crisis classifier or clinical validation; explicit exemption retains broad historical safety patterns.",
+    "Only narrow complete unambiguous verse/reading requests are treated as ordinary when urgency is the only signal. Other ambiguous temporal requests can receive local support at their limit.",
+    "Existing rate-limited safety HTTP rejection now includes localized emergency guidance; actual client rendering not yet verified.",
+    "No signed entitlement or actual Apple purchase qualified in this pass; no source deployment or release flag change."
+  ]
+}
