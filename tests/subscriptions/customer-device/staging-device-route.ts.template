@@ -1,0 +1,11 @@
+// Deploy only with validated exact fixture binding and reviewed customer-handler
+// assembled using the earlier fixture-only provider/commerce network fences.
+// Platform verify_jwt MUST remain enabled; staging browser OPTIONS behavior
+// must be qualified live before device delivery.
+import {createDeviceRoute} from './device-route-gate.mjs';
+import {handle} from './customer-handler.ts';
+import {binding} from './binding.ts';
+Deno.serve(createDeviceRoute({
+  binding,handle,project:Deno.env.get('SUPABASE_URL'),
+  authKey:Deno.env.get('SUPABASE_ANON_KEY')
+}));
