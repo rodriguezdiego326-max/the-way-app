@@ -1,4 +1,4 @@
-name: Isolated multilineage atomic qualification
+name: Real-schema multilineage writer qualification
 on:
   push:
     branches:
@@ -6,7 +6,7 @@ on:
     paths:
       - 'lab/**'
       - 'Dockerfile'
-      - '.github/workflows/atomic-qualification.yml'
+      - '.github/workflows/real-schema-qualification.yml'
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           test "$GITHUB_REF" = 'refs/heads/qualification/solapath-ml-atomic-db-20261220'
           sha256sum -c SHA256SUMS
-          test -z "$(find lab -mindepth 1 -type f ! -name operator.sql ! -name run_lab.py ! -name test_harness.py -print)"
+          test -z "$(find lab -mindepth 1 -type f ! -name operator.sql ! -name schema.sql ! -name source-writer.sql ! -name fixture.sql ! -name run_schema_lab.py -print)"
       - name: Build ephemeral PostgreSQL 17 image
         shell: bash
         run: |
@@ -40,5 +40,4 @@ jobs:
                 --pids-limit 128 --memory 1g --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=512m
                 --user postgres --mount "type=bind,src=$PWD/lab,dst=/lab,readonly" --workdir /lab)
           docker run "${opts[@]}" --entrypoint /usr/lib/postgresql/17/bin/postgres solapath-atomic-lab:run --version
-          docker run "${opts[@]}" solapath-atomic-lab:run -m unittest -v test_harness.py
-          docker run "${opts[@]}" solapath-atomic-lab:run run_lab.py --pg-bin /usr/lib/postgresql/17/bin
+          docker run "${opts[@]}" solapath-atomic-lab:run run_schema_lab.py --pg-bin /usr/lib/postgresql/17/bin
