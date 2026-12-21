@@ -1,0 +1,63 @@
+begin;
+set local search_path=pg_catalog;
+set local lock_timeout='1s';
+set local statement_timeout='15s';
+do $pins$
+begin
+ if (select encode(sha256(convert_to(string_agg(c.relname||':'||c.oid::text,',' order by c.relname),'UTF8')),'hex') from pg_class c where c.relnamespace='billing_candidate'::regnamespace and c.relname in ('customer_sandbox_receipts','sandbox_family_grace','customer_sandbox_window','staging_family_apple_sandbox_events','observations','grace_evidence','refresh_jobs') and c.relkind='r') is distinct from 'd0c74f284cba939f6550d704f41e6ebd78f8096ba4993b58a480188dd6e3f50b' then raise exception 'not staging'; end if;
+ if (select md5(prosrc) from pg_proc where oid='private.billing_require_active_actor()'::regprocedure) is distinct from 'c8e2c381f0aaf20a4a11a302647cd92b' or (select md5(prosrc) from pg_proc where oid='private.is_family_account_member(uuid)'::regprocedure) is distinct from '06944499f88c41a20e7037f09b686057' then raise exception 'predicate drift'; end if;
+ if (select md5(prosrc) from pg_proc where oid='private.staging_export_actor()'::regprocedure) is distinct from '8559415a4cd251d2fac6eeadcd91a947' or not has_function_privilege('authenticated','private.staging_export_actor()','EXECUTE') then raise exception 'export actor drift';end if;
+ if (select count(*) from pg_class where oid in ('public.family_profiles'::regclass,'public.family_account_memberships'::regclass,'public.family_members'::regclass) and relrowsecurity)<>3 then raise exception 'RLS disabled'; end if;
+ if billing_candidate.release_enabled() is not false or exists(select from billing_candidate.customer_sandbox_window) or (select enabled from billing_candidate.purchase_binding_config where singleton) is not false or (select enabled from billing_candidate.feature_enforcement_config where singleton) is not false or (select enabled from billing_candidate.grace_config where singleton) is not false then raise exception 'flags changed'; end if;
+end $pins$;
+do $exercise$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); sa uuid:=gen_random_uuid(); sb uuid:=gen_random_uuid(); so uuid:=gen_random_uuid(); h uuid:=gen_random_uuid(); child uuid:=gen_random_uuid(); ma uuid:=gen_random_uuid(); mb uuid:=gen_random_uuid(); counts int[]; baseline int[]; checks int:=0; blocked boolean;
+begin
+ insert into auth.users(id,email,raw_app_meta_data) values(a,'solapath-owner-features-'||a::text||'@example.invalid','{"solapath_fixture":"customer-device-qualification-v1"}'),(b,'solapath-owner-features-'||b::text||'@example.invalid','{"solapath_fixture":"customer-device-qualification-v1"}'),(outsider,'solapath-owner-features-'||outsider::text||'@example.invalid','{"solapath_fixture":"customer-device-qualification-v1"}');
+ insert into public.profiles(id,display_name) values(a,'Synthetic owner'),(b,'Synthetic adult'),(outsider,'Synthetic outsider');
+ insert into auth.sessions(id,user_id) values(sa,a),(sb,b),(so,outsider);
+ insert into public.family_profiles(id,profile_id,family_name) values(h,a,'Synthetic household');
+ insert into public.family_account_memberships(id,family_profile_id,profile_id,role) values(ma,h,a,'OWNER'),(mb,h,b,'ADULT');
+ insert into public.family_members(id,family_profile_id,nickname) values(child,h,'Synthetic child');
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated','session_id',sa)::text,true);
+ set local role authenticated;
+ counts:=array[(select count(*) from public.family_profiles where id=h),(select count(*) from public.family_account_memberships where family_profile_id=h),(select count(*) from public.family_members where id=child)];
+ if counts<>array[1,2,1] then raise exception 'baseline active owner mismatch';end if; checks:=checks+1;
+ reset role;
+ update auth.sessions set not_after=now()-interval '1 second' where id=sa;
+ set local role authenticated;
+ baseline:=array[(select count(*) from public.family_profiles where id=h),(select count(*) from public.family_account_memberships where family_profile_id=h),(select count(*) from public.family_members where id=child)];
+ reset role;
+ if baseline<>array[1,2,1] then raise exception 'baseline discrepancy, inspect';end if; checks:=checks+1;
+ -- This reviewed restriction is deliberately transactional and read-only in effect.
+ execute 'create policy qualification_active_family_read_v1 on public.family_profiles as restrictive for select to authenticated using (auth.uid()=(select private.staging_export_actor()))';
+ execute 'create policy qualification_active_family_read_v1 on public.family_account_memberships as restrictive for select to authenticated using (auth.uid()=(select private.staging_export_actor()))';
+ execute 'create policy qualification_active_family_read_v1 on public.family_members as restrictive for select to authenticated using (auth.uid()=(select private.staging_export_actor()))';
+ set local role authenticated;
+ blocked:=false;begin blocked:=(select count(*) from public.family_profiles where id=h)=0;exception when insufficient_privilege then blocked:=true;end;if not blocked then raise exception 'ended profile read allowed';end if;checks:=checks+1;
+ blocked:=false;begin blocked:=(select count(*) from public.family_account_memberships where family_profile_id=h)=0;exception when insufficient_privilege then blocked:=true;end;if not blocked then raise exception 'ended membership read allowed';end if;checks:=checks+1;
+ blocked:=false;begin blocked:=(select count(*) from public.family_members where id=child)=0;exception when insufficient_privilege then blocked:=true;end;if not blocked then raise exception 'ended child read allowed';end if;checks:=checks+1;
+ reset role;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated','session_id',sb)::text,true);
+ set local role authenticated;
+ counts:=array[(select count(*) from public.family_profiles where id=h),(select count(*) from public.family_account_memberships where family_profile_id=h),(select count(*) from public.family_members where id=child)];
+ if counts<>array[1,2,1] then raise exception 'active adult read failed';end if;checks:=checks+1;
+ if public.get_my_family_adult_review()->>'membership_id' is distinct from mb::text then raise exception 'review owner mismatch';end if;checks:=checks+1;
+ if public.request_family_adult_review(ma) is not false then raise exception 'foreign review accepted';end if;checks:=checks+1;
+ if public.request_family_adult_review(mb) is not true then raise exception 'own request failed';end if; if public.get_my_family_adult_review()->>'state' is distinct from 'pending' then raise exception 'own pending review failed';end if;checks:=checks+1;
+ if public.withdraw_family_adult_review(mb) is not true then raise exception 'own withdrawal failed';end if; if public.get_my_family_adult_review()->>'state' is distinct from 'withdrawn' then raise exception 'withdrawal readback failed';end if;checks:=checks+1;
+ reset role;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',outsider,'role','authenticated','session_id',so)::text,true);
+ set local role authenticated;
+ counts:=array[(select count(*) from public.family_profiles where id=h),(select count(*) from public.family_account_memberships where family_profile_id=h),(select count(*) from public.family_members where id=child)];
+ if counts<>array[0,0,0] then raise exception 'outsider read admitted';end if;checks:=checks+1;
+ reset role;
+ update auth.sessions set not_after=null where id=sa;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated','session_id',sa)::text,true);set local role authenticated;
+ counts:=array[(select count(*) from public.family_profiles where id=h),(select count(*) from public.family_account_memberships where family_profile_id=h),(select count(*) from public.family_members where id=child)];
+ if counts<>array[1,2,1] then raise exception 'recovered active owner read failed';end if;checks:=checks+1;
+ reset role;
+ perform set_config('solapath.family_session_read_result',jsonb_build_object('checks',checks,'passed',checks=12,'baselineExpiredReadCounts',baseline,'candidateExpiredReadsDenied',3)::text,true);
+end $exercise$;
+select current_setting('solapath.family_session_read_result')::jsonb as result;
+rollback;
