@@ -1,0 +1,79 @@
+name: SOLAPATH isolated on-device Ask native qualification
+on:
+  push:
+    branches:
+      - codex/solapath-isolated-ondevice-ask-native-20261223
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/codex/solapath-isolated-ondevice-ask-native-20261223'
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - name: Fetch exact isolated public commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git ls-tree -r --name-only HEAD
+          printf 'SOURCE_COMMIT=%s\nSOURCE_TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})"
+          test ! -e codemagic.yaml
+          test ! -e codemagic.yml
+      - name: Verify Xcode SDK and simulator
+        shell: bash
+        working-directory: Native
+        run: |
+          set -euo pipefail
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcodebuild -list -json > "$RUNNER_TEMP/ask-schemes.json"
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/ask-devices.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          directory = Path(os.environ['RUNNER_TEMP'])
+          schemes_json = json.loads((directory / 'ask-schemes.json').read_text())
+          schemes = schemes_json.get('workspace', schemes_json.get('project', {})).get('schemes', [])
+          scheme = next((s for s in ('OnDeviceAskFixture', 'OnDeviceAskFixture-Package') if s in schemes), None)
+          if not scheme:
+              raise SystemExit('Exact package scheme unavailable')
+          data = json.loads((directory / 'ask-devices.json').read_text())['devices']
+          candidates = [(k, d) for k, ds in data.items() if 'SimRuntime.iOS-26-' in k for d in ds
+                        if d.get('isAvailable') and d['name'].startswith('iPhone')]
+          if not candidates:
+              raise SystemExit('No preinstalled iOS 26 iPhone simulator; do not download runtimes')
+          runtime, device = sorted(candidates, key=lambda t: (t[0], t[1]['name']), reverse=True)[0]
+          print('SCHEME=' + scheme, 'RUNTIME=' + runtime, 'DEVICE=' + device['name'])
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write(f'ASK_SCHEME={scheme}\nASK_SIM={device["udid"]}\n')
+          PY
+      - name: Compile opt-in iOS FoundationModels fixture (no invocation)
+        shell: bash
+        working-directory: Native
+        run: |
+          set -euo pipefail
+          xcodebuild -scheme "$ASK_SCHEME" -destination 'generic/platform=iOS Simulator' -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/ask-opt-in" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SOLAPATH_ISOLATED_ASK_FIXTURE' \
+            -showBuildSettings > "$RUNNER_TEMP/ask-settings.txt"
+          grep -E 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = .*SOLAPATH_ISOLATED_ASK_FIXTURE' "$RUNNER_TEMP/ask-settings.txt"
+          xcodebuild -scheme "$ASK_SCHEME" -destination 'generic/platform=iOS Simulator' -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/ask-opt-in" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SOLAPATH_ISOLATED_ASK_FIXTURE' build
+      - name: Native XCTest disabled-by-default synthetic fixtures
+        shell: bash
+        working-directory: Native
+        run: |
+          set -euo pipefail
+          xcodebuild -scheme "$ASK_SCHEME" -destination "platform=iOS Simulator,id=$ASK_SIM" -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/ask-default" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG' -parallel-testing-enabled NO test
