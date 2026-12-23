@@ -1,6 +1,0 @@
-{
-  "status": "STAGING_299_DELIVERY_STOPPED",
-  "stage": "artifact",
-  "buildNumber": 299,
-  "reason": "artifact_download_failed"
-}
