@@ -1,6 +1,6 @@
 workflows:
-  solapath-staging-exact-pricepoint-read-only:
-    name: SOLAPATH Staging — exact price-point territory read only
+  solapath-staging-exact-version-image-read-only:
+    name: SOLAPATH Staging — exact draft-version image read only
     instance_type: mac_mini_m2
     max_build_duration: 5
     inputs:
@@ -22,11 +22,11 @@ workflows:
         REVIEWED_TREE: ${{ inputs.reviewed_tree }}
         ACTIVATION: ${{ inputs.activation }}
     scripts:
-      - name: Verify configured Staging price point ID and direct USA territory without writes
+      - name: Verify exact Staging draft review image association and asset delivery without writes
         script: |
           set -eu
           set +x
           umask 077
-          node scripts/staging-pricepoint-probe.mjs
+          node scripts/staging-version-image-probe.mjs
     artifacts:
-      - out/redacted-pricepoint.json
+      - out/redacted-version-image.json
