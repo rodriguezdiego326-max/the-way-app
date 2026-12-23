@@ -1,4 +1,0 @@
-// Retired POST-only deployment template. Kept as explicit deny-all so the
-// separately reviewed CORS-aware staging-device-route.ts.template is the
-// only candidate for actual temporary customer endpoints.
-Deno.serve(() => Response.json({error:'qualification_closed'},{status:403,headers:{'Cache-Control':'no-store'}}));
