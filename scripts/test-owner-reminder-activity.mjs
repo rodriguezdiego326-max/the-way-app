@@ -1,0 +1,25 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
+const db=new PGlite();let n=0;const check=(a,b)=>{assert.deepEqual(a,b);n++};
+await db.exec(`CREATE SCHEMA private;CREATE SCHEMA cron;CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;
+CREATE FUNCTION public.owner_portal_access() RETURNS void LANGUAGE plpgsql AS $$BEGIN
+IF current_setting('test.owner',true) IS DISTINCT FROM 'yes' THEN RAISE EXCEPTION 'owner_required';END IF;
+IF current_setting('test.aal',true) IS DISTINCT FROM 'aal2' THEN RAISE EXCEPTION 'mfa_required';END IF;END$$;
+CREATE TABLE private.onboarding_reminder_rollout(id int,mode text);
+CREATE TABLE private.onboarding_reminder_deliveries(status text);
+CREATE TABLE cron.job(jobid bigint,jobname text,active boolean,schedule text);
+CREATE TABLE cron.job_run_details(jobid bigint,runid bigint,status text,start_time timestamptz,end_time timestamptz);`);
+await db.exec(readFileSync(new URL('../docs/owner-onboarding-reminder-activity.sql',import.meta.url),'utf8'));
+const get=async()=> (await db.query('select public.owner_onboarding_reminder_activity() r')).rows[0].r;
+await assert.rejects(get,/owner_required/);n++;
+await db.exec("SET test.owner='yes'");await assert.rejects(get,/mfa_required/);n++;
+await db.exec("SET test.aal='aal2'");
+let r=await get();check(r.rollout_mode,'unknown');check(r.job,null);check(r.stage_counts,{total:0,accepted:0,failed:0,unknown:0,pending:0,claimed:0,other:0});
+await db.exec("INSERT INTO private.onboarding_reminder_rollout VALUES(1,'production');INSERT INTO cron.job VALUES(3,'solapath-onboarding-reminder-hourly',true,'0 * * * *'),(4,'unrelated',true,'* * * * *');INSERT INTO cron.job_run_details VALUES(3,1,'succeeded','2026-12-03T08:00:00Z','2026-12-03T08:00:01Z'),(3,2,'failed','2026-12-03T09:00:00Z','2026-12-03T09:00:01Z'),(4,3,'succeeded','2026-12-03T10:00:00Z','2026-12-03T10:00:01Z');INSERT INTO private.onboarding_reminder_deliveries VALUES('accepted'),('failed'),('unknown'),('pending'),('claimed'),('new_state');");
+r=await get();check(r.rollout_mode,'production');check(r.job.last_status,'failed');check(r.job.schedule,'0 * * * *');check(r.stage_counts,{total:6,accepted:1,failed:1,unknown:1,pending:1,claimed:1,other:1});
+check(Object.keys(r).sort(),['as_of','job','rollout_mode','stage_counts']);
+await db.exec("UPDATE cron.job SET active=false WHERE jobid=3;UPDATE cron.job_run_details SET status='secret raw message' WHERE runid=2");r=await get();check(r.job.active,false);check(r.job.last_status,'unknown');
+for(const role of ['anon','service_role','authenticated']) check((await db.query("SELECT has_function_privilege($1,'public.owner_onboarding_reminder_activity()','EXECUTE') p",[role])).rows[0].p,role==='authenticated');
+await db.exec("SET ROLE anon");await assert.rejects(get,/permission denied/);n++;await db.exec("RESET ROLE;SET ROLE authenticated");check((await get()).stage_counts.total,6);await db.exec("RESET ROLE");
+check((await db.query("SELECT count(*)::int n FROM private.onboarding_reminder_deliveries")).rows[0].n,6);
+console.log(n+' isolated checks passed; stub owner gate, synthetic records, no network.');await db.close();
