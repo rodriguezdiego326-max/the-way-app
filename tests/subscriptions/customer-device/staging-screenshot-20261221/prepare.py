@@ -7,7 +7,7 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 BUNDLE="com.rfgforge.solapath.staging"
-BUILD="366"
+BUILD="367"
 ORIGINAL={
  "App.xcodeproj/project.pbxproj":"63d01adfd66a05165a2315af5a6078a435e36be8",
  "App/Info.plist":"6d4f82ac2e598e6e91aa8485fe28ede96bd42a08",

@@ -1,7 +1,7 @@
 // Single-run controller. Dependencies are explicit so the actual state machine
 // can be exercised against a simulated Apple service without any network.
 import {verifyCandidate,verifyPriorInventory,exactAssignment,relationship} from '../delivery/delivery-guards.mjs';
-import {verifyScreenshotUpload} from './contract.mjs';
+import {verifyScreenshotUpload,BUILD,PRIOR_BUILD} from './contract.mjs';
 const need=(ok,why)=>{if(!ok)throw Error(why)};
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
 export function completeUpload(rows,buildNumber,started,now,candidateId){
@@ -21,7 +21,7 @@ export function completeUpload(rows,buildNumber,started,now,candidateId){
 }
 export async function runOneAttempt({before,signed,ipaSha,source,deadline,},deps){
  const {now,sleep,journal,preflight,publish,inventory,details,uploads,assign,verifyPrior=verifyPriorInventory}=deps;
- need(before.proposedBuild===366&&before.highest===365&&Number.isSafeInteger(deadline)&&deadline>now(),'wrong_reviewed_window');
+ need(before.proposedBuild===BUILD&&before.highest===PRIOR_BUILD&&Number.isSafeInteger(deadline)&&deadline>now(),'wrong_reviewed_window');
  const after=await preflight();
  const approval=verifyScreenshotUpload(before,after,signed,ipaSha,source);
  need(now()+6*60000<deadline,'insufficient_delivery_window');

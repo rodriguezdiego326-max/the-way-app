@@ -6,7 +6,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {makeToken,resolvePrivateKey} from '../../../../scripts/staging-apple-api-auth.mjs';
 import {inspectInventory,inventoryPaths,uploadLookup,verifySameInventory} from '../signing/apple-owner-preflight.mjs';
 import {relationship,exactAssignment} from '../delivery/delivery-guards.mjs';
-import {checkContext,inspectScreenshotSku,receipt,paths,need} from './contract.mjs';
+import {checkContext,inspectScreenshotSku,receipt,paths,need,BUILD} from './contract.mjs';
 import {runOneAttempt} from './one-attempt.mjs';
 const env=process.env,dir='out/staging-screenshot',priv=dir+'/private',ev=dir+'/evidence';
 const git=x=>execFileSync('git',['rev-parse',x],{encoding:'utf8'}).trim();
@@ -20,7 +20,7 @@ async function main(){
  const start=Number(env.SCREENSHOT_STARTED_MS),deadline=start+24*60*1000;
  need(Number.isSafeInteger(start)&&start<=Date.now()&&deadline>Date.now(),'wrong_window');
  let candidateId=null,assignIssued=false;
- const allowed=new Set([...Object.values(inventoryPaths),...Object.values(paths),uploadLookup(366)]);
+ const allowed=new Set([...Object.values(inventoryPaths),...Object.values(paths),uploadLookup(BUILD)]);
  const detailsPaths=id=>['/v1/builds/'+id+'/app','/v1/builds/'+id+'/preReleaseVersion','/v1/builds/'+id+'/individualTesters?limit=200','/v1/builds/'+id+'/buildBetaDetail'];
  const request=async(path,method='GET',body)=>{
   if(method==='GET')need(body===undefined&&(allowed.has(path)||(candidateId&&detailsPaths(candidateId).includes(path))),'unapproved_apple_read');
@@ -39,7 +39,7 @@ async function main(){
   need(process.argv.length===3,'wrong_arguments');
   mkdirSync(priv,{recursive:true,mode:0o700});mkdirSync(ev,{recursive:true,mode:0o700});
   const before=await preflight();writeFileSync(priv+'/preflight.json',JSON.stringify(before)+'\n',{flag:'wx',mode:0o600});
-  await journal('preflight',{status:before.status,highest:365,proposedBuild:366,ownerCount:1,sku:before.sku,sourceCommit:source,purpose:before.purpose});
+  await journal('preflight',{status:before.status,highest:before.highest,proposedBuild:before.proposedBuild,ownerCount:1,sku:before.sku,sourceCommit:source,purpose:before.purpose});
   return;
  }
  if(mode==='recheck'){
@@ -56,7 +56,7 @@ async function main(){
  const ipaSha=createHash('sha256').update(readFileSync(ipa)).digest('hex');
  const inventory=async()=>{
   const values=await Promise.all(Object.entries(inventoryPaths).map(async([name,path])=>[name,await get(path,name==='app')]));
-  const obj=Object.fromEntries(values),candidate=obj.builds.filter(x=>x.attributes?.version==='366');
+  const obj=Object.fromEntries(values),candidate=obj.builds.filter(x=>x.attributes?.version===String(BUILD));
   need(candidate.length<=1&&(!candidate.length||/^[a-f0-9-]{36}$/i.test(candidate[0].id)),'ambiguous_candidate');
   if(candidate.length){need(!candidateId||candidateId===candidate[0].id,'candidate_identity_drift');candidateId=candidate[0].id;}
   return obj;
@@ -72,7 +72,7 @@ async function main(){
   const timeout=Math.min(240000,deadline-Date.now()-60000);need(timeout>=30000,'insufficient_upload_time');
   execFileSync('app-store-connect',['publish','--path',ipa,'--enable-package-validation','--altool-retries','1','--no-color'],{env:isolated,stdio:['ignore','ignore','ignore'],timeout});
  };
- const result=await runOneAttempt({before,signed,ipaSha,source,deadline},{now:Date.now,sleep,journal,preflight,publish,inventory,details,uploads:()=>get(uploadLookup(366)),assign:(path,body)=>request(path,'POST',body)});
+ const result=await runOneAttempt({before,signed,ipaSha,source,deadline},{now:Date.now,sleep,journal,preflight,publish,inventory,details,uploads:()=>get(uploadLookup(BUILD)),assign:(path,body)=>request(path,'POST',body)});
  console.log(JSON.stringify(result));if(result.status!=='OWNER_STAGING_SCREENSHOT_AVAILABLE')process.exitCode=1;
 }
 main().catch(e=>{console.error(/^[a-z_]+$/.test(e.message)?e.message:'screenshot_delivery_refused_or_requires_read_only_reconciliation');process.exitCode=1});

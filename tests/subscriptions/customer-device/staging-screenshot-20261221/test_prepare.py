@@ -1,7 +1,7 @@
 import unittest, tempfile, shutil
 from pathlib import Path
 import plistlib
-from prepare import prepare, ORIGINAL, PRIVACY
+from prepare import prepare, ORIGINAL, PRIVACY, BUILD
 import verify
 
 ROOT=Path.cwd()
@@ -17,7 +17,7 @@ class PrepareTests(unittest.TestCase):
         prepare(self.native)
         p=(self.native/"App.xcodeproj/project.pbxproj").read_text()
         self.assertEqual(p.count("PRODUCT_BUNDLE_IDENTIFIER = com.rfgforge.solapath.staging;"),2)
-        self.assertEqual(p.count("CURRENT_PROJECT_VERSION = 366;"),2)
+        self.assertEqual(p.count(f"CURRENT_PROJECT_VERSION = {BUILD};"),2)
         for s in ("CapApp-SPM","Main.storyboard","public in Resources","capacitor.config","config.xml","debug.xcconfig"):
             self.assertNotIn(s,p)
         self.assertEqual(p.count("A36600000000000000000001"),2)
@@ -50,7 +50,7 @@ class PrepareTests(unittest.TestCase):
         prepare(self.native)
         app=self.native/"App"
         info=plistlib.loads((app/"Info.plist").read_bytes())
-        info.update({"CFBundleIdentifier":"com.rfgforge.solapath.staging","CFBundleVersion":"366","CFBundleShortVersionString":"0.3.1","CFBundleSupportedPlatforms":["iPhoneOS"],"DTSDKName":"iphoneos27.2","MinimumOSVersion":"16.0","CFBundleExecutable":"App"})
+        info.update({"CFBundleIdentifier":"com.rfgforge.solapath.staging","CFBundleVersion":BUILD,"CFBundleShortVersionString":"0.3.1","CFBundleSupportedPlatforms":["iPhoneOS"],"DTSDKName":"iphoneos27.2","MinimumOSVersion":"16.0","CFBundleExecutable":"App"})
         (app/"Info.plist").write_bytes(plistlib.dumps(info))
         return app
     def test_resource_mock_pass(self):
@@ -59,7 +59,7 @@ class PrepareTests(unittest.TestCase):
         app=self.mock_app();(app/"public").mkdir()
         with self.assertRaises(ValueError):verify.resources(app)
     def test_wrong_build_denied(self):
-        app=self.mock_app();p=app/"Info.plist";info=plistlib.loads(p.read_bytes());info["CFBundleVersion"]="365";p.write_bytes(plistlib.dumps(info))
+        app=self.mock_app();p=app/"Info.plist";info=plistlib.loads(p.read_bytes());info["CFBundleVersion"]="366";p.write_bytes(plistlib.dumps(info))
         with self.assertRaises(ValueError):verify.resources(app)
     def test_wrong_privacy_denied(self):
         app=self.mock_app();(app/"PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps({"NSPrivacyTracking":True}))
