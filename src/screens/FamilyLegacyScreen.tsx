@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState, useEffect, useCallback } from 'react';
 import { X, Users, Plus, Lock } from 'lucide-react';
 import { vibrate, formatDate } from '@/lib/utils';
@@ -112,6 +113,7 @@ export default function FamilyLegacyScreen({ profile, onBack }: Props) {
                           <div key={w.id} className="premium-card p-3 flex items-center justify-between">
                             <div>
                               <p className="text-ivory-100 text-sm font-medium">{w.passage_reference}</p>
+                              <CommunityReportAction surface="family" kind="family_walks" key={w.id} itemId={w.id} />
                               <p className="text-ivory-600 text-xs">{formatDate(w.created_at)}</p>
                             </div>
                             <button
@@ -135,6 +137,7 @@ export default function FamilyLegacyScreen({ profile, onBack }: Props) {
                           <div key={p.id} className="premium-card p-3 flex items-center justify-between">
                             <div>
                               <p className="text-ivory-100 text-sm font-medium">{p.title}</p>
+                              <CommunityReportAction surface="family" kind="family_prayers" key={p.id} itemId={p.id} />
                               <p className="text-ivory-600 text-xs">{formatDate(p.created_at)}</p>
                             </div>
                             <button

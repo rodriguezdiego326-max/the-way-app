@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState, useEffect, useCallback } from 'react';
 import { X, HandHeart, BookOpen, Heart, MessageCircle, Lock } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
@@ -240,7 +241,7 @@ export default function EncouragementScreen({ profile, circle, initialPickedCirc
                 <EmptyState message="No encouragement received yet." />
               ) : (
                 <div className="flex flex-col gap-2">
-                  {received.map((e) => <EncouragementItem key={e.id} encouragement={e} onOpenScripture={handleOpenScripture} />)}
+                  {received.map((e) => <div key={e.id}><EncouragementItem encouragement={e} onOpenScripture={handleOpenScripture} /><CommunityReportAction surface="together" kind="encouragements" key={e.id} itemId={e.id} /></div>)}
                 </div>
               )}
 

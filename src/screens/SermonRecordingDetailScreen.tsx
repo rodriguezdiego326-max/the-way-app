@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useEffect, useState } from 'react';
 import { X, Trash2, AlertCircle } from 'lucide-react';
 import { vibrate, formatDate, formatDuration } from '@/lib/utils';
@@ -167,6 +168,7 @@ export default function SermonRecordingDetailScreen({ recordingId, fresh, interr
 
       <div className="flex-1 overflow-y-auto px-6 mt-4">
         <div className="animate-fade-in-up">
+        <CommunityReportAction surface="general" kind="recording" />
           {loading && <LoadingState message="Opening recording..." />}
           {!loading && loadError && <ErrorState message={loadError} onRetry={onDone} />}
 

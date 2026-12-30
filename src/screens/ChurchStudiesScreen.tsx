@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 import { useState, useEffect, useCallback } from 'react';
 import { X, BookOpen, ChevronRight, ArrowDown, ShieldCheck } from 'lucide-react';
@@ -97,6 +98,7 @@ export default function ChurchStudiesScreen({ profile, churchId, onBack, onOpenB
 
             <div className="mb-6">
               <h2 className="font-serif text-2xl text-ivory-50">{activeStudy.title}</h2>
+              <CommunityReportAction surface="church" kind="church_studies" key={activeStudy.id} itemId={activeStudy.id} />
               {activeStudy.description && <p className="text-ivory-500 text-sm mt-1 leading-relaxed">{activeStudy.description}</p>}
             </div>
 
@@ -116,6 +118,7 @@ export default function ChurchStudiesScreen({ profile, churchId, onBack, onOpenB
                     </div>
                     <p className="font-serif text-lg text-ivory-100">{a.passage_reference}</p>
                     {a.reading_objective && <p className="text-ivory-400 text-xs mt-1 leading-relaxed">{a.reading_objective}</p>}
+                    <CommunityReportAction surface="church" kind="church_study_assignments" key={a.id} itemId={a.id} />
                     {a.discussion_questions.length > 0 && (
                       <div className="mt-3 space-y-1.5">
                         {a.discussion_questions.map((q, i) => (

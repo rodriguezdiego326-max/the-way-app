@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, BookOpen, Scroll, Lightbulb, FileText, ShieldCheck, Check, AlertCircle, Heart, Hand, ShieldX, HelpCircle, UserCheck, Flag, X, Plus, Copy, ArrowUpRight, Share, ChevronLeft, Type, Settings, ThumbsUp, ThumbsDown, Sparkles, ChevronDown, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -1783,6 +1784,7 @@ function AssistantMessage({
       </div>
 
       {/* Verification state + concern report */}
+      <CommunityReportAction surface="general" kind="ask" />
       <div className="mt-2.5 flex flex-col gap-1">
         {(() => {
           const vState: VerificationState = response.verification_state ||

@@ -211,17 +211,13 @@ test('invalid purchase mode cannot open checkout',async()=>{
  await assert.rejects(()=>module.testApplePurchase(sample.productId,'invalid'),/invalid_purchase_mode/);
  assert.equal(counts.purchase,0);
 });
-test('native source requires verified sandbox before checkout in either mode',()=>{
+test('regular Test 11 archive contains no checkout bridge or purchase call',()=>{
  const swift=fs.readFileSync(new URL('../plugins/apple-subscriptions/ios/Sources/AppleSubscriptionsPlugin/AppleSubscriptionsPlugin.swift',import.meta.url),'utf8');
- const purchase=swift.slice(swift.indexOf('@objc func purchase'),swift.indexOf('private func transactionSamples'));
- assert.match(purchase,/\["trial", "standard"\]\.contains\(mode\)/);
- assert.ok(purchase.indexOf('try await requireSandbox()')<purchase.indexOf('if mode == "trial"'));
- assert.ok(purchase.indexOf('if mode == "trial"')<purchase.indexOf('product.purchase('));
- assert.match(purchase,/offer\.period\.unit == \.day && offer\.period\.value == 7/);
- assert.match(purchase,/transaction\.environment == \.sandbox/);
- assert.match(purchase,/transaction\.appAccountToken == token/);
- assert.doesNotMatch(purchase,/await transaction\.finish/);
+ assert.doesNotMatch(swift,/CAPPluginMethod\(name: "purchase"|func purchase\(|\.purchase\(/);
+ const admin=fs.readFileSync(new URL('../src/screens/AdminApprovalCenterScreen.tsx',import.meta.url),'utf8');
+ assert.doesNotMatch(admin,/AppleSubscriptionTesting/);
 });
+
 
 test('unknown or malformed StoreKit period metadata never masquerades as a different duration',async()=>{
  const {module}=await clientHarness();

@@ -2,7 +2,6 @@ import AdminMfaGate from '@/components/AdminMfaGate';
 import AdminCommunicationCenter from '@/components/AdminCommunicationCenter';
 import AdminOwnerOverviewPanel from '@/components/AdminOwnerOverviewPanel';
 import TranslationUsageAdmin from '@/components/TranslationUsageAdmin';
-import AppleSubscriptionTesting from '@/components/AppleSubscriptionTesting';
 import { useLanguage } from '@/lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Ban, BookOpen, Check, History, RefreshCw, ShieldCheck, Trash2, UserCheck, X, XCircle } from 'lucide-react';
@@ -34,7 +33,7 @@ interface Props {
   onBack: () => void;
 }
 
-type Tab = 'pending' | 'access' | 'studies' | 'audit' | 'translation' | 'subscriptions' | 'communications' | 'overview';
+type Tab = 'pending' | 'access' | 'studies' | 'audit' | 'translation' | 'communications' | 'overview';
 
 type PendingAction =
   | { kind: 'approve'; id: string; title: string; body: string }
@@ -234,8 +233,6 @@ function AdminApprovalCenterContent({ currentProfileId, onBack }: Props) {
 
             {tab === 'overview' && adminRole === 'APP_OWNER' && <AdminOwnerOverviewPanel />}
             {tab === 'translation' && adminRole === 'APP_OWNER' && <TranslationUsageAdmin />}
-            {adminRole === 'APP_OWNER' && <button className="btn-secondary w-full mb-5" onClick={() => setTab('subscriptions')}>{language === 'es' ? 'Pruebas de suscripción de Apple' : 'Apple subscription testing'}</button>}
-            {tab === 'subscriptions' && adminRole === 'APP_OWNER' && <AppleSubscriptionTesting />}
             {adminRole === 'APP_OWNER' && <button type="button" className="btn-secondary w-full mb-5" onClick={() => setTab('communications')}>{language === 'es' ? 'Centro de comunicaciones administrativas' : 'Admin Communication Center'}</button>}
             {tab === 'communications' && adminRole === 'APP_OWNER' && <AdminCommunicationCenter />}
 

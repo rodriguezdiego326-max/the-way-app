@@ -1,3 +1,4 @@
+let moderation = true;
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -77,6 +78,7 @@ const client = {
     return chain;
   },
   async rpc(name, args) {
+    if (name === 'community_access_allowed') return {data:moderation};
     if (name === 'get_app_admin_role') return { data: appRole };
     assert.equal(name, 'church_stream_source_service');
     calls.push(args.p_action);
@@ -242,4 +244,22 @@ test('all shared stream messages and static panel labels have Spanish translatio
   }
   for (const key of messages) assert.ok(keys.has(key), `Spanish translation missing: ${key}`);
   assert.ok(churchStreamMessage('youtube_playback_manifest_unavailable').includes('link is saved'));
+});
+
+test('moderation denies restricted sessions and fails closed on an unavailable check while preserving stop',async()=>{
+  reset();
+  try {
+    for(const state of [false,null]){
+      moderation=state;
+      for(const action of ['save', 'start', 'listener_token']){
+        const result=await request(action);
+        assert.equal(result.status,state===false?403:503);
+        assert.equal(result.data.error,state===false?'community_access_restricted':'moderation_check_unavailable');
+      }
+      assert.deepEqual(calls,[]);
+      assert.equal((await request('get')).status,200);
+      assert.equal((await request('stop')).status,200);
+      reset();
+    }
+  } finally {moderation=true}
 });

@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState, useEffect, useCallback } from 'react';
 import { X, BookOpen, Plus, ChevronRight, Calendar, User, FileText, ArrowRight, Trash2, AlertCircle } from 'lucide-react';
 import { vibrate, formatDate, formatRelative } from '@/lib/utils';
@@ -162,6 +163,7 @@ export default function SermonNotesScreen({
             <div className="mb-6">
               <p className="text-xs uppercase tracking-[0.2em] text-gold-400/80 font-medium mb-2">{activeSermon.passage}</p>
               {activeSermon.title && <h2 className="font-serif text-2xl text-ivory-50">{activeSermon.title}</h2>}
+              {activeSermon.church_id && <CommunityReportAction surface="church" kind="sermons" key={activeSermon.id} itemId={activeSermon.id} />}
               {activeSermon.speaker && <p className="text-ivory-500 text-sm mt-1">{activeSermon.speaker} · {formatDate(activeSermon.date)}</p>}
             </div>
 

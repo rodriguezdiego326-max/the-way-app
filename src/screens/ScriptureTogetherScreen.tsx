@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState, useEffect, useCallback } from 'react';
 import { X, Plus, BookOpen, Lock, Users, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { vibrate, formatRelative } from '@/lib/utils';
@@ -165,6 +166,7 @@ export default function ScriptureTogetherScreen({ profile, circle, resume, onBac
                 </div>
                 <p className="text-xs uppercase tracking-[0.2em] text-gold-400/80 font-medium mb-4">Open Your Bible</p>
                 <h2 className="font-serif text-4xl text-ivory-50 mb-4">{activeStudy.passage_reference}</h2>
+                {activeStudy.assigned_by_profile_id !== profile.id && <CommunityReportAction surface="together" kind="shared_scripture_studies" key={activeStudy.id} itemId={activeStudy.id} />}
                 {activeStudy.reading_objective && (
                   <p className="text-ivory-300 text-sm leading-relaxed mb-8 max-w-xs mx-auto">{activeStudy.reading_objective}</p>
                 )}
@@ -179,6 +181,7 @@ export default function ScriptureTogetherScreen({ profile, circle, resume, onBac
               <div>
                 <p className="text-xs uppercase tracking-[0.2em] text-gold-400/80 font-medium mb-3">After Reading</p>
                 <h2 className="font-serif text-3xl text-ivory-50 mb-4">{activeStudy.passage_reference}</h2>
+                {activeStudy.assigned_by_profile_id !== profile.id && <CommunityReportAction surface="together" kind="shared_scripture_studies" key={activeStudy.id} itemId={activeStudy.id} />}
                 <p className="text-ivory-400 text-sm leading-relaxed mb-6">Let the text settle before you reflect. Your Bible opened at this passage.</p>
                 <div className="space-y-3 mb-6">
                   {activeStudy.observe_prompt && <StudyPrompt label="Observe" text={activeStudy.observe_prompt} />}
@@ -232,6 +235,7 @@ export default function ScriptureTogetherScreen({ profile, circle, resume, onBac
               <div>
                 <p className="text-xs uppercase tracking-[0.2em] text-gold-400/80 font-medium mb-3">Discussion</p>
                 <h2 className="font-serif text-2xl text-ivory-50 mb-2">{activeStudy.passage_reference}</h2>
+                {activeStudy.assigned_by_profile_id !== profile.id && <CommunityReportAction surface="together" kind="shared_scripture_studies" key={activeStudy.id} itemId={activeStudy.id} />}
                 {activeStudy.discuss_prompt && (
                   <div className="premium-card p-4 mb-4">
                     <p className="text-ivory-300 text-sm leading-relaxed">{activeStudy.discuss_prompt}</p>
@@ -265,6 +269,7 @@ export default function ScriptureTogetherScreen({ profile, circle, resume, onBac
                         {sharedReflections.map((r) => (
                           <div key={r.id} className="premium-card p-3">
                             <p className="text-ivory-300 text-sm leading-relaxed">{r.body}</p>
+                            {r.profile_id !== profile.id && <CommunityReportAction surface="together" kind="shared_reflections" key={r.id} itemId={r.id} />}
                             <p className="text-ivory-600 text-xs mt-2">{formatRelative(r.created_at)}</p>
                           </div>
                         ))}

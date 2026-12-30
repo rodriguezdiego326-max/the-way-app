@@ -13,6 +13,7 @@ interface AuthFormProps {
 }
 
 export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormProps) {
+  const test11 = import.meta.env.VITE_TEST11_SYNTHETIC === '1';
   const { language } = useLanguage();
   const tr = (en: string, es: string) => language === 'es' ? es : en;
   const [confirmation, setConfirmation] = useState(false);
@@ -92,6 +93,10 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
 
   function submitForm() {
     if (submitting.current || loading || !email.trim() || !password.trim()) return;
+    if (test11 && (mode!=='signin' || !/^[a-z0-9._-]+@test11\.invalid$/i.test(email.trim()))) {
+      setError(tr('Use a disposable Test 11 sign-in only.', 'Utiliza solo una cuenta de prueba desechable.'));
+      return;
+    }
     submitting.current = true;
     const languageAttempt = beginSignInLanguage(email);
     setConfirmation(false);
@@ -138,6 +143,7 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
       className="flex flex-col gap-4 overflow-y-auto"
       style={{ maxHeight: 'calc(100vh - 200px)', paddingBottom: nativeKeyboardHeight > 0 ? `${nativeKeyboardHeight + 24}px` : '0px' }}
     >
+      {test11 && <p role="status">{tr('Test 11 · Synthetic data only. Never enter your regular password.', 'Prueba 11 · Solo datos de prueba. Nunca ingreses tu contraseña habitual.')}</p>}
       <form onSubmit={(e) => { e.preventDefault(); submitForm(); }} className="flex flex-col gap-4">
         <div className="flex items-center gap-2 px-4 py-3.5 rounded-2xl bg-ink-800/60 border border-ink-600/40 focus-within:border-gold-500/50 transition-all">
           <Mail size={16} className="text-ivory-500 shrink-0" />
@@ -186,14 +192,14 @@ export default function AuthForm({ onAuthed, initialMode = 'signin' }: AuthFormP
         </button>
       </form>
 
-      <button
+      {!test11 && <button
         type="button"
         disabled={loading}
         onClick={() => { if (submitting.current) return; setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null); setConfirmation(false); }}
         className="text-ivory-500 text-sm hover:text-gold-300 transition-colors text-center"
       >
         {mode === 'signin' ? tr("Don't have an account? Sign up",'¿No tienes cuenta? Regístrate') : tr('Already have an account? Sign in','¿Ya tienes cuenta? Inicia sesión')}
-      </button>
+      </button>}
     </div>
   );
 }

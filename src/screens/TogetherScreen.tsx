@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState, useEffect, useCallback } from 'react';
 import { X, Users, Heart, BookOpen, CheckCircle, HandHeart, Shield, Plus, ChevronRight, Sparkles, KeyRound } from 'lucide-react';
 import { vibrate, formatRelative } from '@/lib/utils';
@@ -76,6 +77,7 @@ export default function TogetherScreen({
             </div>
           </div>
 
+          <CommunityReportAction surface="together" />
           {loading && <LoadingState message={t('Loading your circles...')} />}
           {error && <ErrorState message={error} onRetry={load} />}
 

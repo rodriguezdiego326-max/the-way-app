@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 import { useState, useEffect, useCallback } from 'react';
 import { X, Heart, Plus, ChevronRight, Trash2, Copy, RefreshCw, LogOut, KeyRound } from 'lucide-react';
@@ -231,6 +232,7 @@ export default function SmallGroupModeScreen({ profile, activeChurchId, onBack }
           <div className="animate-fade-in-up">
             <div className="mb-6">
               <h2 className="font-serif text-2xl text-ivory-50">{activeGroup.name}</h2>
+              <CommunityReportAction surface="church" kind="church_groups" key={activeGroup.id} itemId={activeGroup.id}/>
               {activeGroup.description && <p className="text-ivory-500 text-sm mt-1 leading-relaxed">{activeGroup.description}</p>}
               {activeGroup.meeting_day && <p className="text-ivory-600 text-xs mt-2">Meets: {activeGroup.meeting_day}</p>}
             </div>
@@ -276,6 +278,7 @@ export default function SmallGroupModeScreen({ profile, activeChurchId, onBack }
                     )}
                     <p className="text-ivory-100 font-medium text-sm">{d.topic}</p>
                     <p className="text-ivory-300 text-xs mt-1 leading-relaxed">{d.body}</p>
+                    <CommunityReportAction surface="church" kind="group_discussions" key={d.id} itemId={d.id} />
                     <p className="text-ivory-600 text-xs mt-2">{formatRelative(d.created_at)}</p>
                   </div>
                 ))}

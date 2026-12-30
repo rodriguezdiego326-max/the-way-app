@@ -64,6 +64,13 @@ Deno.serve(async (req: Request) => {
     const action = typeof body.action === 'string' ? body.action : '';
     if (!['get','save','start','stop','remove','listener_token'].includes(action)) return json({ error: 'unsupported_action' }, 400);
     if (!['get','listener_token'].includes(action) && !canManage) return json({ error: 'leadership_required' }, 403);
+    // Check the current moderation ledger on positive shared-media operations.
+    // Keep existing authorized stop/remove/status operations available.
+    if (["save", "start", "listener_token"].includes(action)) {
+      const { data: moderationAllowed, error: moderationError } = await userClient.rpc("community_access_allowed");
+      if (moderationError || typeof moderationAllowed !== "boolean") return json({ error: "moderation_check_unavailable" }, 503);
+      if (!moderationAllowed) return json({ error: "community_access_restricted" }, 403);
+    }
     const rpc = async (verb: string, operation: string | null = null, payload: unknown = {}) => {
       const { data, error } = await admin.rpc('church_stream_source_service', {
         p_church_id: churchId, p_action: verb, p_operation_id: operation, p_payload: payload,

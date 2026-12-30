@@ -12,7 +12,7 @@ const output=await build({entryPoints:['src/lib/customEncoderGateway.ts'],bundle
   b.onResolve({filter:/^(@capacitor\/core|@\/lib\/supabase)$/},a=>({path:a.path,namespace:'fixture'}));
   b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path==='@capacitor/core'?
    'export const Capacitor={getPlatform:()=>globalThis.fixture.platform,isNativePlatform:()=>globalThis.fixture.native}; export const CapacitorHttp={request:options=>globalThis.fixture.request(options)};':
-   'export const supabase={auth:{getSession:()=>globalThis.fixture.session()}};'}));
+   'export const supabase={rpc:async()=>({data:globalThis.fixture.allowed!==false}),auth:{getSession:()=>globalThis.fixture.session()}};'}));
  }}]});
 const {encoderGatewayRequest:request,gatewayOrigin}=await import('data:text/javascript;base64,'+Buffer.from(output.outputFiles[0].text).toString('base64'));
 function setup(response={url,status:200,data:{state:'staged'}}){
@@ -51,4 +51,10 @@ test('web transport retains redirect restrictions and does not call native bridg
   globalThis.fetch=async (target,opts)=>{assert.equal(target,url);assert.equal(opts.redirect,'error');assert.equal(opts.credentials,'omit');return new Response(JSON.stringify({state:'staged'}),{status:200});};
   assert.deepEqual(await request(church,'status'),{state:'staged'});assert.equal(f.calls.length,0);
  }finally{globalThis.fetch=previous;}
+});
+
+test('a restricted account cannot register a key from the client',async()=>{
+ const f=setup();f.allowed=false;
+ await assert.rejects(request(church,'register','a'.repeat(32)),/gateway_forbidden/);
+ assert.equal(f.calls.length,0);
 });

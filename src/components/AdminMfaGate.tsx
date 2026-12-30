@@ -15,6 +15,7 @@ type Gate =
 
 interface Props {
   currentProfileId: string;
+  safetyOnly?: boolean;
   onBack: () => void;
   children: ReactNode;
 }
@@ -22,7 +23,7 @@ interface Props {
 // Keep privileged content unmounted until the current session belongs to
 // the expected administrator and has reached AAL2. The database remains
 // the authorization boundary; this component provides the step-up flow.
-export default function AdminMfaGate({ currentProfileId, onBack, children }: Props) {
+export default function AdminMfaGate({ currentProfileId, onBack, children, safetyOnly=false }: Props) {
   const { language } = useLanguage();
   const es = language === 'es';
   const tr = (en: string, spanish: string) => es ? spanish : en;
@@ -55,8 +56,10 @@ export default function AdminMfaGate({ currentProfileId, onBack, children }: Pro
         if (session.data.session?.user.id !== currentProfileId) {
           publish({ kind: 'denied' }); return;
         }
-        const role = await getAppAdminRole();
-        if (role !== 'APP_OWNER' && role !== 'APP_ADMIN') {
+        const role = safetyOnly
+          ? ((await supabase.rpc('is_safety_reviewer')).data === true ? 'SAFETY' : null)
+          : await getAppAdminRole();
+        if (role !== 'SAFETY' && role !== 'APP_OWNER' && role !== 'APP_ADMIN') {
           publish({ kind: 'denied' }); return;
         }
         const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -78,7 +81,7 @@ export default function AdminMfaGate({ currentProfileId, onBack, children }: Pro
     };
     void check();
     return () => { cancelled = true; };
-  }, [currentProfileId, revision]);
+  }, [currentProfileId, revision, safetyOnly]);
 
   async function verify() {
     if (busy || gate.kind !== 'challenge' || !gate.factors.some(f => f.id === factorId) || !/^\d{6}$/.test(code)) return;

@@ -122,6 +122,13 @@ Deno.serve(async (req: Request) => {
   const { data: appAdminRole } = await userClient.rpc("get_app_admin_role");
   const isAppOwner = appAdminRole === "APP_OWNER";
   const canManageLiveFeed = isLeadership || isAppOwner;
+  // Check the current moderation ledger on positive shared-media operations.
+  // Keep existing authorized stop/remove/status operations available.
+  if (["provision", "credentials", "listener_token"].includes(action)) {
+    const { data: moderationAllowed, error: moderationError } = await userClient.rpc("community_access_allowed");
+    if (moderationError || typeof moderationAllowed !== "boolean") return json({ error: "moderation_check_unavailable" }, 503);
+    if (!moderationAllowed) return json({ error: "community_access_restricted" }, 403);
+  }
 
   const livekitUrl = Deno.env.get("LIVEKIT_URL") ?? "";
   const livekitApiKey = Deno.env.get("LIVEKIT_API_KEY") ?? "";

@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState } from 'react';
 import { X, BookOpen, ArrowDown, Lightbulb } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
@@ -30,6 +31,7 @@ export default function SermonFollowUpScreen({ sermon, onBack }: Props) {
           <div className="mb-6">
             <p className="text-xs uppercase tracking-[0.2em] text-gold-400/80 font-medium mb-2">{sermon.passage}</p>
             {sermon.title && <h2 className="font-serif text-2xl text-ivory-50">{sermon.title}</h2>}
+            {sermon.church_id && <CommunityReportAction surface="church" kind="sermons" key={sermon.id} itemId={sermon.id} />}
           </div>
 
           {phase === 'stood_out' && (

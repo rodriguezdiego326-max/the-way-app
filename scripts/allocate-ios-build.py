@@ -41,6 +41,8 @@ def latest_number(apple_id):
 def main():
     bundle = os.environ["BUNDLE_ID"]
     apple_id = app_id(json.loads(cli("apps", "list", "--bundle-id-identifier", bundle, "--strict-match-identifier", "--json")), bundle)
+    if apple_id != "6803636196":
+        raise ValueError("Unexpected SOLAPATH Apple record")
     latest = latest_number(apple_id)
     number = choose_number(os.environ["MIN_IOS_BUILD_NUMBER"], latest, os.environ["PROJECT_BUILD_NUMBER"])
     project = Path(os.environ["CM_BUILD_DIR"]) / os.environ["XCODE_PROJECT"] / "project.pbxproj"

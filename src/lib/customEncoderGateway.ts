@@ -41,6 +41,10 @@ export async function encoderGatewayRequest(churchId:string,action:'status'|'reg
  const expected=expectedReceivingUrl(config.mediaBase,churchId);
  if(!expected)throw new Error('gateway_unavailable');
  if(action==='register'&&(!key||!/^[A-Za-z0-9_-]{24,128}$/.test(key)))throw new Error('gateway_invalid');
+ if(action==='register'){
+  const allowed=await supabase.rpc('community_access_allowed');
+  if(allowed.error||allowed.data!==true)throw new Error('gateway_forbidden');
+ }
  const url=config.origin+'/v1/encoder';
  const {data,error}=await supabase.auth.getSession();
  if(error||!data.session?.access_token)throw new Error('sign_in_required');

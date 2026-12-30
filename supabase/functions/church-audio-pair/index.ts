@@ -101,6 +101,13 @@ Deno.serve(async (req) => {
       ].includes(action)
     )
       return json({ error: "unsupported_action" }, 400);
+    // Check the current moderation ledger on positive shared-media operations.
+    // Keep existing authorized stop/remove/status operations available.
+    if (["create", "pair", "publisher_token", "listener_token"].includes(action)) {
+      const { data: moderationAllowed, error: moderationError } = await user.rpc("community_access_allowed");
+      if (moderationError || typeof moderationAllowed !== "boolean") return json({ error: "moderation_check_unavailable" }, 503);
+      if (!moderationAllowed) return json({ error: "community_access_restricted" }, 403);
+    }
     const { data: member, error: memberError } = await user
       .from("church_memberships")
       .select("verified_church_role")

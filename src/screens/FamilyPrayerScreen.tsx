@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useEffect, useState, useCallback } from 'react';
 import {
   X, Plus, Heart, BookOpen, Calendar, Check, ChevronRight,
@@ -123,6 +124,7 @@ export default function FamilyPrayerScreen({ familyProfile, onBack }: FamilyPray
               {t(cfg.label)}
             </span>
             <h2 className="font-serif text-3xl text-ivory-50 leading-tight mb-3">{selectedPrayer.title}</h2>
+            <CommunityReportAction surface="family" kind="family_prayers" key={selectedPrayer.id} itemId={selectedPrayer.id} />
             {selectedPrayer.description && (
               <p className="text-ivory-300 leading-relaxed mb-4">{selectedPrayer.description}</p>
             )}
@@ -165,6 +167,7 @@ export default function FamilyPrayerScreen({ familyProfile, onBack }: FamilyPray
                 {updates.map((u) => (
                   <div key={u.id} className="premium-card p-4 animate-fade-in">
                     <p className="text-ivory-300 text-sm leading-relaxed">{u.body}</p>
+                    <CommunityReportAction surface="family" kind="family_prayer_updates" key={u.id} itemId={u.id} />
                     <p className="text-ivory-600 text-xs mt-2">{formatRelative(u.created_at)}</p>
                   </div>
                 ))}

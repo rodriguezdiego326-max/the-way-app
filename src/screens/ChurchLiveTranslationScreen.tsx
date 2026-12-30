@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Cable, Check, Copy, Headphones, Languages, Mic, Radio, ShieldCheck, Square, Volume2, X } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
@@ -334,6 +335,7 @@ export default function ChurchLiveTranslationScreen({
               <Radio size={21} className="text-gold-300" />
             </div>
             <h2 className="font-serif text-2xl text-ivory-50 mb-2">{t('Church Live Feed')}</h2>
+            <CommunityReportAction surface="church" kind="live" />
             <p className="text-ivory-400 text-sm leading-relaxed">
               {tr('Send live audio from your church equipment directly to SOLAPATH. No public livestream link is needed.','Envía audio en vivo desde el equipo de tu iglesia directamente a SOLAPATH. No necesitas un enlace de transmisión pública.')}
             </p>

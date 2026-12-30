@@ -1,3 +1,5 @@
+import { CircleSafety } from '@/components/CircleSafety';
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState, useEffect, useCallback } from 'react';
 import { X, Users, Heart, BookOpen, CheckCircle, HandHeart, Shield, ChevronRight, UserPlus, LogOut, MessageSquare, Trash2 } from 'lucide-react';
 
@@ -180,9 +182,12 @@ export default function CircleHomeScreen({
                 {t(circle.circle_type)} · {memberCount === undefined ? t('Members loading') : `${memberCount} ${t(memberCount === 1 ? 'member' : 'members')}`} · {t(circle.privacy)}
               </p>
               {circle.description && <p className="text-ivory-400 text-xs mt-2 leading-relaxed">{circle.description}</p>}
+              <CommunityReportAction surface="together" kind="circles" key={circle.id} itemId={circle.id}/>
             </div>
           </div>
 
+          <CommunityReportAction surface="together" />
+          {members && !membersFailed && <CircleSafety key={profile.id + circle.id} members={members} refresh={()=>void load()} />}
           {loading && <LoadingState message="Loading circle..." />}
           {error && <ErrorState message={error} onRetry={load} />}
 

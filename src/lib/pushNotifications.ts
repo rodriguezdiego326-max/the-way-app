@@ -24,6 +24,7 @@ export interface PushRuntimeHandlers {
 }
 
 export function isPushSupported(): boolean {
+  if (import.meta.env.VITE_TEST11_SYNTHETIC === '1') return false;
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 }
 

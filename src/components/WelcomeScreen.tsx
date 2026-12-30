@@ -12,6 +12,10 @@ interface WelcomeScreenProps {
 function PrivacyPolicyLink() {
   const { language } = useLanguage();
   return (
+    <div className="mt-4 flex flex-col items-center gap-2 text-sm">
+      <p>{language === 'es' ? 'Ayuda o denuncias sin iniciar sesión' : 'Help or report abuse without signing in'}</p>
+      <a className="underline break-all" href="mailto:solapath.team@gmail.com">solapath.team@gmail.com</a>
+      <a className="underline" href="https://solapath.app/support/" target="_blank" rel="noreferrer">{language === 'es'?'Soporte':'Support'}</a>
     <button
       type="button"
       onClick={() => void openPrivacyPolicy()}
@@ -20,12 +24,14 @@ function PrivacyPolicyLink() {
       {language === 'es' ? 'Política de privacidad' : 'Privacy Policy'}
       <ExternalLink size={12} />
     </button>
+    </div>
   );
 }
 
 type AuthMode = 'signin' | 'signup';
 
 export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
+  const test11 = import.meta.env.VITE_TEST11_SYNTHETIC === '1';
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const { language, setLanguage } = useLanguage();
   function chooseLanguage(next: AppLanguage) {
@@ -114,14 +120,14 @@ export default function WelcomeScreen({ onAuthed }: WelcomeScreenProps) {
           <h1 className="font-serif text-5xl font-medium text-ivory-50 tracking-tight mb-2">SOLAPATH</h1>
           <p className="font-serif text-xl text-ivory-200 italic mb-9">{language === 'es' ? 'Escritura para el camino por delante.' : 'Scripture for the road ahead.'}</p>
           <div className="flex flex-col gap-3">
-            <button
+            {test11 ? <p>{language === 'es'?'Prueba 11 · Solo cuentas de prueba':'Test 11 · Synthetic accounts only'}</p> : <button
               type="button"
               onClick={() => setAuthMode('signup')}
               className="btn-primary w-full justify-center rounded-full bg-gradient-to-b from-gold-700 to-gold-800 text-ivory-50 shadow-lg shadow-gold-900/20"
             >
               {language === 'es' ? 'Comenzar' : 'Get Started'}
               <ArrowRight size={17} />
-            </button>
+            </button>}
             <button
               type="button"
               onClick={() => setAuthMode('signin')}

@@ -27,16 +27,12 @@ const result=await build({entryPoints:['src/screens/MembershipScreen.tsx'],bundl
 const {default:Screen}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
 const host=document.getElementById('root');
 const button=label=>[...host.querySelectorAll('button')].find(b=>b.textContent===label);
-test('member preview shows Apple prices, toggles intervals, keeps checkout disabled and returns to profile',async()=>{
+test('access summary omits sales offers, retains Apple management and returns to profile',async()=>{
  let back=0;const root=createRoot(host);
  await act(async()=>root.render(createElement(Screen,{onBack:()=>back++})));
  assert.match(host.textContent,/Complimentary personal subscription access/);
- assert.match(host.textContent,/\$5.99 per month/);
- assert.equal(button('Subscriptions coming soon').disabled,true);
- assert.match(host.textContent,/Trial availability will be confirmed/);
- await act(async()=>button('Yearly').click());
- assert.match(host.textContent,/\$49.99 per year, billed annually/);
- assert.equal(button('Yearly').getAttribute('aria-pressed'),'true');
+ assert.doesNotMatch(host.textContent,/\$|Trial|Yearly|coming soon/i);
+ assert.match(host.textContent,/Purchases are disabled/);
  await act(async()=>button('Manage Apple subscriptions').click());
  assert.deepEqual(fixture.links,['https://apps.apple.com/account/subscriptions']);
  await act(async()=>host.querySelector('[aria-label="Back to profile"]').click());assert.equal(back,1);
@@ -46,11 +42,11 @@ test('Spanish errors are recoverable and do not falsely report access or trial e
  fixture.language='es';fixture.error=true;const root=createRoot(host);
  await act(async()=>root.render(createElement(Screen,{onBack:()=>{}})));
  assert.match(host.textContent,/No pudimos confirmar tu acceso/);
- assert.match(host.textContent,/Precio no disponible/);
- assert.equal(button('Actualizar detalles de los planes').disabled,false);
+ assert.doesNotMatch(host.textContent,/Precio|prueba gratuita/i);
+ assert.equal(button('Volver a consultar el acceso').disabled,false);
  fixture.error=false;fixture.access={owner:true,subscription:false,translation:false};
- await act(async()=>button('Actualizar detalles de los planes').click());
+ await act(async()=>button('Volver a consultar el acceso').click());
  assert.match(host.textContent,/Propietario de la aplicación · Acceso completo gratuito/);
- assert.equal(button('Suscripciones próximamente').disabled,true);
+ assert.match(host.textContent,/compras están desactivadas/);
  await act(async()=>root.unmount());
 });

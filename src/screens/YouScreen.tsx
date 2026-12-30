@@ -1,3 +1,7 @@
+import PersonalBlocks from '@/components/PersonalBlocks';
+import ReportStatus from '@/components/ReportStatus';
+import SafetyAccess from '@/components/SafetyAccess';
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Brain, Heart, Users, Church, Settings, ChevronRight, Trash2, Eye, EyeOff, X, ShieldCheck, Sparkles, Landmark, FlaskConical, Search, Shield, BarChart3, Package, Cpu, BookHeart, MessageSquare, Bell, Languages, BookOpenCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -806,6 +810,11 @@ export default function YouScreen({ ownerLibraryAllowed, profile, onProfileUpdat
             </div>
             <ChevronRight size={16} className="text-ivory-600 shrink-0" />
           </button>
+
+          {profile && <CommunityReportAction key={profile.id} surface="general" />}
+          {profile && <ReportStatus key={"status-"+profile.id} />}
+          {profile && <PersonalBlocks key={"blocks-"+profile.id} />}
+          {profile && <SafetyAccess key={profile.id} profileId={profile.id}/>}
 
           <button
             onClick={onOpenBetaFeedback}

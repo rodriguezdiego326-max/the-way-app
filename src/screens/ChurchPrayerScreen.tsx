@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { X, Heart, Plus, Pencil, Trash2 } from 'lucide-react';
@@ -220,6 +221,7 @@ export default function ChurchPrayerScreen({ profile, activeChurchId, onBack }: 
                           )}
                         </div>
                         <p className="text-ivory-100 font-medium text-sm">{item.title}</p>
+                        <CommunityReportAction surface="church" kind="church_prayer_items" key={item.id} itemId={item.id} />
                         {item.description && <p className="text-ivory-400 text-xs mt-1 leading-relaxed">{item.description}</p>}
                       </div>
                     ))}

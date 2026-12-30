@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useCallback, useEffect, useState } from 'react';
 import { Crown, LogOut, Plus, Trash2 } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
@@ -125,6 +126,7 @@ export default function FamilyAdultsPanel({ familyProfileId, familyName, onInvit
                 <div className="min-w-0 flex-1">
                   <p className="text-ivory-200 text-sm font-medium truncate">{name}</p>
                   <p className="text-ivory-600 text-xs">{metaLabel}</p>
+              {!isSelf && <CommunityReportAction surface="family" kind="profiles" itemId={adult.profile_id} />}
                 </div>
                 {isOwner && !isSelf && adult.family_role !== 'OWNER' && (
                   <button

@@ -1,3 +1,6 @@
+import { CircleBlock } from '@/components/CircleSafety';
+import CommunityReportAction from '@/components/CommunityReportAction';
+import { useLanguage } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { X, Plus, Heart, Check, Lock, Users } from 'lucide-react';
 import { vibrate, formatRelative } from '@/lib/utils';
@@ -18,6 +21,7 @@ interface Props {
 }
 
 export default function PrayerTogetherScreen({ profile, circle, onBack }: Props) {
+  const es = useLanguage().language === 'es';
   const [prayers, setPrayers] = useState<SharedPrayer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,8 +85,11 @@ export default function PrayerTogetherScreen({ profile, circle, onBack }: Props)
       setTitle(''); setDescription(''); setScripture('');
       setShowCreate(false);
       await load();
-    } catch {
-      setCreateError("We couldn't share that prayer. Your words are still here, so please try again.");
+    } catch (e) {
+      const message = (e as {message?:string} | null)?.message;
+      if (message === 'community_content_not_posted') setCreateError(es ? 'No se publicó. Revisa el texto antes de compartirlo.' : 'Not posted. Please revise the wording before sharing.');
+      else if (message === 'community_access_restricted') setCreateError(es ? 'No puedes compartir en este momento. Contacta a soporte.' : 'Sharing is restricted. Contact support for help.');
+      else setCreateError("We couldn't share that prayer. Your words are still here, so please try again.");
     } finally {
       setCreating(false);
     }
@@ -157,6 +164,10 @@ export default function PrayerTogetherScreen({ profile, circle, onBack }: Props)
           </div>
         )}
 
+        {!isOwn && p.visibility === 'circle' && <>
+          <CommunityReportAction key={profile.id + p.id} surface="together" prayerId={p.id}/>
+          <CircleBlock peer={p.profile_id} changed={()=>{setPrayers([]);void load()}} />
+        </>}
         {isOwn && (
           <div className="flex flex-wrap gap-1.5 mt-3">
             {PRAYER_STATUSES.map((s) => (
@@ -181,7 +192,7 @@ export default function PrayerTogetherScreen({ profile, circle, onBack }: Props)
       <header className="flex items-center justify-between px-6 pt-14 safe-top shrink-0">
         <button onClick={onBack} className="btn-ghost"><X size={20} /></button>
         <p className="ui-label">Prayer Together</p>
-        <button onClick={openCreate} className="btn-ghost">
+        <button aria-label={es ? 'Nueva petición' : 'New prayer'} onClick={openCreate} className="btn-ghost">
           <Plus size={18} />
         </button>
       </header>

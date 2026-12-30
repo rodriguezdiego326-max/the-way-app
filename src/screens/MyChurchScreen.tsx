@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { getAppAdminRole } from '@/lib/appAdminEngine';
 import ChurchSourceBadge from '@/components/ChurchSourceBadge';
 import HiddenChurches from '@/components/HiddenChurches';
@@ -328,6 +329,7 @@ export default function MyChurchScreen({
             </div>
           </div>
 
+          <CommunityReportAction surface="church" />
           <HiddenChurches version={listVersion} onRestore={() => { setListVersion(v => v + 1); void load(); }} />
           {loading && <LoadingState message="Loading..." />}
           {error && <ErrorState message={error} onRetry={load} />}
@@ -376,6 +378,7 @@ export default function MyChurchScreen({
                   )}
                 </div>
                 <ChurchSourceBadge source={active.church.source} mine={active.isOwner} />
+              {active.church.source === 'user_created' && !active.isOwner && <CommunityReportAction surface="church" kind="church_profiles" key={active.church.id} itemId={active.church.id}/>}
                 <button type="button" disabled={hiding} onClick={() => void hideChurch(active.church.id)} className="btn-ghost text-sm">{language === 'es' ? 'Ocultar de mi lista' : 'Hide from my list'}</button>
                 <p className="text-xs text-ivory-300">{language === 'es' ? 'Puedes restaurarla en Iglesias ocultas. Tu membresía y los datos se conservan.' : 'You can restore it under Hidden churches. Your membership and data are preserved.'}</p>
                 <div className="flex flex-wrap gap-3 mt-2 text-xs text-ivory-500">

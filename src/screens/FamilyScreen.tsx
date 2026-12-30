@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useEffect, useRef, useState } from 'react';
 import {
   Users, BookOpen, MessageCircle, Scroll, Landmark, Heart,
@@ -313,6 +314,7 @@ export default function FamilyScreen({ onClose, onAskHandoff, onOpenSermonDiscus
         </p>
       </header>
 
+      <div className="px-6"><CommunityReportAction surface="family" /></div>
       {loading ? (
         <div className="px-6 mt-8">
           <div className="premium-card h-32 animate-pulse mb-3" />
@@ -394,6 +396,7 @@ export default function FamilyScreen({ onClose, onAskHandoff, onOpenSermonDiscus
             </section>
           )}
 
+          <CommunityReportAction surface="family" kind="family_profiles" key={familyProfile.id} itemId={familyProfile.id}/>
           {/* Adults With Access */}
           <section className="mt-6 animate-fade-in-up" style={{ animationDelay: '0.03s' }}>
             <FamilyAdultsPanel
@@ -435,8 +438,8 @@ export default function FamilyScreen({ onClose, onAskHandoff, onOpenSermonDiscus
                 {members.map((m) => {
                   const displayName = m.nickname || `Age ${m.age_range}`;
                   return (
+                    <div key={m.id}>
                     <button
-                      key={m.id}
                       type="button"
                       onClick={() => {
                         vibrate(8);
@@ -458,6 +461,8 @@ export default function FamilyScreen({ onClose, onAskHandoff, onOpenSermonDiscus
                       </div>
                       <ChevronRight size={14} className="text-ivory-600 group-hover:text-gold-300 transition-colors ml-1" />
                     </button>
+                    {m.nickname && <CommunityReportAction surface="family" kind="family_members" itemId={m.id}/>}
+                    </div>
                   );
                 })}
               </div>

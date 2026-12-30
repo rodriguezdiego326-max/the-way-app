@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState } from 'react';
 import {
   X, BookOpen, Eye, Lightbulb, MessageCircle, Heart,
@@ -119,6 +120,7 @@ export default function FamilyWalkScreen({ walk, familyProfile, onBack }: Family
           </p>
         </div>
         <h1 className="font-serif text-3xl text-ivory-50 tracking-tight">{walk.topic}</h1>
+        <CommunityReportAction surface="family" kind="family" />
         <div className="flex items-center gap-1.5 text-ivory-500 text-sm mt-1">
           <Clock size={13} />
           <span>{walk.estimated_minutes} {tr('minutes','minutos')}</span>

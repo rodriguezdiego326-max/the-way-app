@@ -1,6 +1,6 @@
 import { SecureStorage, KeychainAccess } from '@aparajita/capacitor-secure-storage';
 
-const AUTH_PREFIX = 'solapath_auth_';
+const AUTH_PREFIX = import.meta.env.VITE_TEST11_SYNTHETIC === '1' ? 'solapath_r8_fhvagu_auth_' : 'solapath_auth_';
 
 let initError: string | null = null;
 
@@ -46,6 +46,7 @@ export const secureStorageAdapter = {
     try {
       await SecureStorage.removeItem(key);
     } catch {
+      if (import.meta.env.VITE_TEST11_SYNTHETIC === '1') throw new Error('Test session could not be removed');
       try {
         await SecureStorage.clear();
       } catch (fallbackErr) {

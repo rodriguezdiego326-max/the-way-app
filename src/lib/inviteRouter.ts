@@ -2,7 +2,7 @@ import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { buildSolapathInviteUrl, getInviteBaseUrl, parseSolapathInviteUrl, type ParsedSolapathInvite } from '@/lib/inviteLinks';
 
-const PENDING_INVITE_KEY = 'solapath_pending_invite';
+const PENDING_INVITE_KEY = import.meta.env.VITE_TEST11_SYNTHETIC === '1' ? 'test11_pending_invite' : 'solapath_pending_invite';
 const DUPLICATE_WINDOW_MS = 1500;
 
 export type InviteRoute =

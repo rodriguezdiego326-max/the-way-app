@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState } from 'react';
 import { X, Trash2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { vibrate, formatRelative } from '@/lib/utils';
@@ -70,6 +71,7 @@ export default function FamilySermonDiscussionDetailScreen({ discussion, onBack,
             {isComplete ? 'Completed' : 'Ready to talk through'} · Saved {formatRelative(current.created_at)}
           </p>
 
+          <CommunityReportAction surface="family" kind="family_sermon_discussions" key={current.id} itemId={current.id} />
           <FamilyDiscussionContent
             sermonTitle={current.sermon_title}
             mainPoint={current.main_point}

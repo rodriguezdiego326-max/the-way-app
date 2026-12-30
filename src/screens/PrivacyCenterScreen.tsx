@@ -1,3 +1,4 @@
+import { useLanguage } from '@/lib/i18n';
 import { useState, useCallback } from 'react';
 import { X, Shield, Download, Trash2, Brain, Heart, BookOpen, Users, Church, BookHeart, Lock, AlertCircle, FileText, Mic } from 'lucide-react';
 import { vibrate } from '@/lib/utils';
@@ -21,6 +22,7 @@ type Section = 'main' | 'stores' | 'ai_data' | 'recording' | 'download' | 'delet
 type DownloadPhase = 'idle' | 'file' | 'share';
 
 export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate }: Props) {
+  const es = useLanguage().language === 'es';
   const [section, setSection] = useState<Section>('main');
   const [aiConsentDialogOpen, setAiConsentDialogOpen] = useState(false);
   const [aiConsentBusy, setAiConsentBusy] = useState(false);
@@ -192,13 +194,15 @@ export default function PrivacyCenterScreen({ profile, onBack, onProfileUpdate }
         </header>
         <div className="flex-1 overflow-y-auto px-6 mt-4">
           <div className="animate-fade-in-up space-y-3">
+            <DataCategory icon={Shield} title={es?'Denuncias y bloqueos':'Reports and blocks'} visibility={es?'RESTRINGIDO':'RESTRICTED'}
+              desc={es?'Guardamos la denuncia, la referencia de tu cuenta, la fecha y el resultado. Un moderador autorizado puede ver el elemento compartido denunciado. No adjuntamos notas privadas, audio ni conversaciones de Ask. Los bloqueos se guardan en tu cuenta y no cambian la membresía del grupo.':'We store your report, account reference, time and outcome. An authorized reviewer can see the reported shared item. Private notes, audio and Ask chats are not attached. Blocks are saved to your account and do not change group membership.'} />
             <DataCategory icon={Users} title="Account Information" desc="Your display name, life stage, season, preferred translation, theological depth, and onboarding settings." visibility="PRIVATE" />
             <DataCategory icon={Brain} title="What SOLAPATH Remembers" desc="Memories derived from your walks, prayers, reflections, and check-ins. You can view, disable, or delete all memories." visibility="PRIVATE" />
-            <DataCategory icon={Heart} title="Prayers" desc="Your prayer requests, updates, and status. Prayers are private unless you explicitly share them in a Circle." visibility="PRIVATE" />
+            <DataCategory icon={Heart} title="Prayers" desc="Your prayer requests, updates, and status. Personal prayers stay private unless shared. Shared Family and Circle prayers can be reported for review." visibility="PRIVATE" />
             <DataCategory icon={BookOpen} title="Ask SOLAPATH Conversations" desc="Your questions and AI responses. These are private and never shared with Circles, Church, or accountability partners." visibility="PRIVATE" />
-            <DataCategory icon={Users} title="Family Records" desc="Family Walks, family prayers, children's questions, and parent reflections. Parent-controlled with heightened child privacy." visibility="PRIVATE" />
+            <DataCategory icon={Users} title="Family Records" desc="Family Walks, family prayers, children's questions, and parent reflections. Authorized adults share household records. Reported shared items may be reviewed." visibility="FAMILY" />
             <DataCategory icon={Heart} title="REACH Records" desc="People you're praying for and gospel conversation notes. Minimized third-party data — no addresses or phone numbers required." visibility="PRIVATE" />
-            <DataCategory icon={Users} title="Circle Shared Records" desc="Prayers, reflections, and sermon discussions you choose to share within a Circle. Only visible to Circle members." visibility="CIRCLE" />
+            <DataCategory icon={Users} title="Circle Shared Records" desc="Prayers, reflections, and sermon discussions you choose to share within a Circle. A moderator can also see a shared item when someone reports it." visibility="CIRCLE" />
             <DataCategory icon={Church} title="Church Records" desc="Sermon notes and church-related reflections you create. Church admins cannot access your private data." visibility="PRIVATE" />
             <DataCategory icon={BookHeart} title="Legacy Records" desc="Your intentional permanent record — events, seasons, letters, milestones, testimony. Fully private unless you explicitly share." visibility="PRIVATE" />
           </div>

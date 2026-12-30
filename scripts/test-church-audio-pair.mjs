@@ -1,3 +1,4 @@
+let moderation = true;
 import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "esbuild";
@@ -50,6 +51,7 @@ const client = {
     return q;
   },
   async rpc(name, args) {
+    if (name === 'community_access_allowed') return {data:moderation};
     if (name === "get_app_admin_role") return { data: null };
     assert.equal(name, "church_audio_pairing_service");
     calls.push(args.p_action);
@@ -321,4 +323,22 @@ test("failed dispatch releases resources, retaining recoverable references when 
   cleanupFails = false;
   await request("stop");
   assert.equal(row.session, null);
+});
+
+test('moderation denies restricted sessions and fails closed on an unavailable check while preserving stop',async()=>{
+  reset();
+  try {
+    for(const state of [false,null]){
+      moderation=state;
+      for(const action of ['create', 'pair', 'publisher_token', 'listener_token']){
+        const result=await request(action);
+        assert.equal(result.status,state===false?403:503);
+        assert.equal(result.data.error,state===false?'community_access_restricted':'moderation_check_unavailable');
+      }
+      assert.deepEqual(calls,[]);
+      assert.equal((await request('get')).status,200);
+      assert.equal((await request('stop')).status,200);
+      reset();
+    }
+  } finally {moderation=true}
 });

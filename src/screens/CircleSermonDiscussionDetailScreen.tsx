@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState } from 'react';
 import { X, Trash2, BookOpen, AlertCircle } from 'lucide-react';
 import { vibrate, formatRelative } from '@/lib/utils';
@@ -51,6 +52,7 @@ export default function CircleSermonDiscussionDetailScreen({ profile, circle, di
         <div className="animate-fade-in-up">
           <p className="ui-label mb-2">From a sermon</p>
           <h2 className="font-serif text-2xl text-ivory-50 leading-tight mb-2">{discussion.sermon_title || 'Sermon discussion'}</h2>
+          {!isCreator && <CommunityReportAction surface="together" kind="circle_sermon_discussions" key={discussion.id} itemId={discussion.id} />}
           <p className="text-ivory-500 text-xs mb-6">
             {isCreator ? 'Shared by you' : 'Shared by a member'} · {formatRelative(discussion.created_at)}
           </p>

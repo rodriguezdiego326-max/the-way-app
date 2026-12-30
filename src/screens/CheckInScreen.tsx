@@ -1,3 +1,4 @@
+import CommunityReportAction from '@/components/CommunityReportAction';
 import { useState, useEffect, useCallback } from 'react';
 import { X, Lock, Users, Shield } from 'lucide-react';
 import { vibrate, formatRelative } from '@/lib/utils';
@@ -26,7 +27,7 @@ interface Props {
   onBack: () => void;
 }
 
-function renderCheckIn(c: CircleCheckIn, isPrivate: boolean, t: (english: string) => string) {
+function renderCheckIn(c: CircleCheckIn, isPrivate: boolean, me: string, t: (english: string) => string) {
   return (
     <div key={c.id} className="premium-card p-3">
       <div className="flex items-center gap-2 mb-1">
@@ -44,6 +45,7 @@ function renderCheckIn(c: CircleCheckIn, isPrivate: boolean, t: (english: string
         <span className="text-ivory-600 text-xs ml-auto">{formatRelative(c.created_at)}</span>
       </div>
       {c.note && <p className="text-ivory-300 text-sm mt-1 leading-relaxed">{c.note}</p>}
+      {!isPrivate && c.profile_id !== me && <CommunityReportAction surface="together" kind="circle_check_ins" key={c.id} itemId={c.id} />}
     </div>
   );
 }
@@ -166,7 +168,7 @@ export default function CheckInScreen({ profile, circle, onBack }: Props) {
                 <>
                   <p className="ui-label mt-8 mb-3">Your Private Check-ins</p>
                   <div className="flex flex-col gap-2">
-                    {privateCheckIns.map((c) => renderCheckIn(c, true, t))}
+                    {privateCheckIns.map((c) => renderCheckIn(c, true, profile.id, t))}
                   </div>
                 </>
               )}
@@ -176,7 +178,7 @@ export default function CheckInScreen({ profile, circle, onBack }: Props) {
                 <EmptyState message="No shared Circle check-ins yet." />
               ) : (
                 <div className="flex flex-col gap-2">
-                  {sharedCheckIns.map((c) => renderCheckIn(c, false, t))}
+                  {sharedCheckIns.map((c) => renderCheckIn(c, false, profile.id, t))}
                 </div>
               )}
             </>
