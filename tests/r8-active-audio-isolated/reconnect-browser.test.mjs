@@ -13,3 +13,8 @@ for(const [status,body,definitive] of [[404,'requested room does not exist',true
  });
 }
 test('reject malformed live config',()=>assert.throws(()=>validateLive({peer:{}})));
+
+const r='church-pair-11111111-1111-4111-8111-111111111111-22222222-2222-4222-8222-222222222222';
+const identity='listener-33333333-3333-4333-8333-333333333333',host='test-example-not-real.livekit.cloud';
+function scoped(alias){const now=Math.floor(Date.now()/1000);const payload={sub:identity,iat:now,nbf:now,exp:now+600,video:{room:r,roomJoin:true,canSubscribe:true,canPublish:false,canPublishData:false}}; if(alias!==undefined)payload.identity=alias;return {expected_host:host,expected_room:r,peer:{host,room:r,role:'listener',identity,publisher:'church-pair-feed-'+r.slice(-36),seconds:175,token:'test.'+Buffer.from(JSON.stringify(payload)).toString('base64url')+'.test'}}}
+test('provider identity alias must exactly equal signed subject',()=>{assert.ok(validateLive(scoped(identity)));assert.ok(validateLive(scoped(undefined)));for(const bad of ['wrong',null,42])assert.throws(()=>validateLive(scoped(bad)))});
