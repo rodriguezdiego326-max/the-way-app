@@ -22,11 +22,11 @@ export function validateLive(cfg,now=Date.now()/1000){
  ||typeof p.token!=='string'||p.token.length>8192||!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(p.token))throw Error('scope');
  const t=code(p.token),v=t.video;
  const issued=t.iat??t.nbf;
- if(t.sub!==p.identity||!Number.isInteger(t.exp)||!Number.isInteger(issued)||t.exp<=now+10||t.exp>now+900||t.exp-issued>900||issued>now+3||(t.nbf??issued)>now+3
+ if(t.sub!==p.identity||('identity' in t&&t.identity!==t.sub)||!Number.isInteger(t.exp)||!Number.isInteger(issued)||t.exp<=now+10||t.exp>now+900||t.exp-issued>900||issued>now+3||(t.nbf??issued)>now+3
  ||!v||v.room!==r||v.roomJoin!==true||v.canSubscribe!==true||v.canPublish!==false||v.canPublishData!==false||!(v.canPublishSources===undefined||Array.isArray(v.canPublishSources)&&v.canPublishSources.length===0)
  ||['roomCreate','roomList','roomAdmin','roomRecord','ingressAdmin','recorder','agent','hidden'].some(k=>v[k]!==undefined&&v[k]!==false)
  ||Object.keys(v).some(k=>!['room','roomJoin','canSubscribe','canPublish','canPublishData','canPublishSources','roomCreate','roomList','roomAdmin','roomRecord','ingressAdmin','recorder','agent','hidden'].includes(k))
- ||Object.keys(t).some(k=>!['iss','sub','iat','nbf','exp','jti','video','name','metadata','attributes'].includes(k)))throw Error('scope');
+ ||Object.keys(t).some(k=>!['iss','sub','identity','iat','nbf','exp','jti','video','name','metadata','attributes'].includes(k)))throw Error('scope');
  return {url:'wss://'+h,token:p.token,expiry:t.exp};
 }
 export async function browserConnect({url,token,expiry,fixtureStatus=null,fixtureBody='requested room does not exist',executablePath='/tmp/chromium'}){
