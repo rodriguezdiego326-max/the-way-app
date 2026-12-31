@@ -1,0 +1,46 @@
+name: SOLAPATH R8 credential-free revocation preflight
+on:
+  push:
+    branches: [codex/r8-revocation-preflight-20261231]
+    paths:
+      - .github/workflows/r8-revocation-preflight.yml
+permissions:
+  contents: read
+concurrency:
+  group: solapath-r8-revocation-preflight-20261231
+  cancel-in-progress: false
+jobs:
+  credential-free:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/r8-revocation-preflight-20261231' && github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: tests/r8-active-audio-isolated
+        shell: bash
+    steps:
+      - name: Exact public-safe test-only commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+      - name: Install locked wheels and packages, no live authority
+        run: |
+          set -euo pipefail
+          test -z "${R8_EPHEMERAL_ENVELOPE:-}"
+          test "${RUNNER_OS}" = Linux && test "${RUNNER_ARCH}" = X64
+          python3.12 -m venv "$RUNNER_TEMP/r8-rtc-venv"
+          "$RUNNER_TEMP/r8-rtc-venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r requirements-linux-x86_64-py312.lock
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify exact pinned runtime and disconnect enums
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/r8-rtc-venv/bin/python" credential_free_preflight.py
+      - name: Offline process, admission, evidence and loopback SDK tests
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/r8-rtc-venv/bin/python" -m unittest discover -q
+          timeout 65s node --test reconnect-browser.test.mjs
+          echo 'CREDENTIAL_FREE_RUNNER_PREFLIGHT_PASS_NOT_HOSTED'
