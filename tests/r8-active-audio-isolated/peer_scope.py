@@ -8,7 +8,7 @@ ROOM=re.compile(r"church-pair-("+UUID+")-("+UUID+")$")
 HOST=re.compile(r"[a-z0-9-]+\.livekit\.cloud$")
 TOKEN=re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 PEER_FIELDS={"host","room","role","identity","publisher","token","seconds"}
-TOP_FIELDS={"iss","sub","iat","nbf","exp","jti","video","name","metadata","attributes"}
+TOP_FIELDS={"iss","sub","identity","iat","nbf","exp","jti","video","name","metadata","attributes"}
 VIDEO_FIELDS={"room","roomJoin","canPublish","canSubscribe","canPublishData","canPublishSources",
               "roomCreate","roomList","roomAdmin","roomRecord","ingressAdmin","hidden","recorder","agent"}
 def reject():
@@ -28,6 +28,7 @@ def validate(cfg, *, expected_host, expected_room, now=None):
         c=json.loads(base64.urlsafe_b64decode(payload+"="*(-len(payload)%4)))
     except Exception: reject()
     if type(c) is not dict or not set(c)<=TOP_FIELDS or c.get("sub")!=cfg["identity"]: reject()
+    if "identity" in c and (type(c["identity"]) is not str or c["identity"]!=c["sub"]): reject()
     if any(c.get(k) not in (None,"",{}) for k in ("metadata","attributes","name")): reject()
     now=time.time() if now is None else now
     exp=c.get("exp"); issued=c.get("iat",c.get("nbf"))
