@@ -1,0 +1,70 @@
+name: Isolated RTC transport preflight
+on:
+  push:
+    branches:
+      - codex/rtc-network-preflight-20261231
+    paths:
+      - .github/workflows/rtc-network-preflight.yml
+permissions: {}
+concurrency:
+  group: isolated-rtc-network-preflight-20261231
+  cancel-in-progress: false
+jobs:
+  transport:
+    if: github.event_name == 'push' && github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/rtc-network-preflight-20261231' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check credential-free network readiness
+        env:
+          RTC_PREFLIGHT_HOST: ${{ secrets.RTC_PREFLIGHT_HOST_20261231 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import http.client, os, re, socket, ssl, sys
+          host = os.environ.pop('RTC_PREFLIGHT_HOST', '')
+          if not re.fullmatch(r'[a-z0-9-]+\.livekit\.cloud', host):
+              print('HOST_INPUT_INVALID')
+              sys.exit(2)
+          context = ssl.create_default_context()
+          # Nothing below publishes media, joins a room, creates a room, or authenticates.
+          # Never print host, resolved IPs, response bodies, headers or exception details.
+          def check(label, fn):
+              try:
+                  fn()
+                  print(label + '_PASS')
+                  return True
+              except Exception as exc:
+                  print(label + '_FAIL:' + type(exc).__name__)
+                  return False
+          def resolve(name):
+              if not socket.getaddrinfo(name, 443, type=socket.SOCK_STREAM):
+                  raise OSError()
+          def tls(name):
+              with socket.create_connection((name, 443), timeout=8) as sock:
+                  with context.wrap_socket(sock, server_hostname=name) as secure:
+                      if not secure.version():
+                          raise OSError()
+          def https():
+              c = http.client.HTTPSConnection(host, 443, timeout=8, context=context)
+              try:
+                  c.request('GET', '/', headers={'User-Agent':'isolated-rtc-transport-check/1'})
+                  r = c.getresponse()
+                  # Any actual HTTP response proves the authenticated TLS request path.
+                  if not 100 <= r.status <= 599:
+                      raise OSError()
+              finally:
+                  c.close()
+          d = check('SIGNAL_DNS', lambda: resolve(host))
+          t = check('SIGNAL_TLS', lambda: tls(host)) if d else False
+          h = check('SIGNAL_HTTPS', https) if t else False
+          turn = host.removesuffix('.livekit.cloud') + '.turn.livekit.cloud'
+          td = check('TURN_DNS', lambda: resolve(turn))
+          tt = check('TURN_TLS', lambda: tls(turn)) if td else False
+          # This is a network prerequisite only. Native WebRTC media, audio frames,
+          # authenticated signaling, provider recovery and UTC timing are NOT tested.
+          print('RTC_TRANSPORT_PREREQUISITE_' + ('PASS' if d and t and h and td and tt else 'INCOMPLETE'))
+          print('ACTIVE_AUDIO_NOT_TESTED')
+          sys.exit(0 if d and t and h and td and tt else 1)
+          PY
