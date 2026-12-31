@@ -7,28 +7,34 @@ timing evidence is assigned by this process using one monotonic clock.
 import json, os, queue, signal, subprocess, sys, threading, time
 from pathlib import Path
 from evidence_gate import check_events, EvidenceRejected
+from failure_diagnostic import WORKER_CODES
 
 ROOT=Path(__file__).resolve().parent
 SCHEMA={
- "publisher":{"connected":(), "published":(), "disconnected":(), "error":(), "deadline":()},
- "listener":{"connected":(), "decoded":("frames","nonzero"), "disconnected":(), "error":(), "unexpected_track":(), "deadline":()},
+ "publisher":{"connected":(), "published":(), "disconnected":("explicit_removal",), "error":(), "deadline":()},
+ "listener":{"connected":(), "decoded":("frames","nonzero"), "disconnected":("explicit_removal",), "error":(), "unexpected_track":(), "deadline":()},
  "claimant":{"claimed":("attempt",), "error":()},
  "worker":{"verified":(), "healthy":(), "error":()},
- "reconnect":{"rejected":("token_still_valid","definitive_rejection"), "error":()},
+ "reconnect":{"rejected":("token_still_valid","definitive_rejection","connected"), "error":()},
 }
 class TrialRejected(Exception): pass
 
 def child_environment():
     return {"PATH":os.defpath,"LANG":"C.UTF-8","PYTHONUNBUFFERED":"1"}
+
 def demand(ok,reason):
     if not ok: raise TrialRejected(reason)
 
 def validate_event(role,value):
     demand(type(value) is dict and type(value.get("event")) is str,"CHILD_MESSAGE")
     name=value["event"]; fields=SCHEMA[role].get(name)
+    if role=="worker" and name=="error" and set(value)=={"event","reason"}:
+        reason=value["reason"]
+        demand(type(reason) is str and reason in WORKER_CODES,"CHILD_SCHEMA")
+        raise TrialRejected(reason)
     demand(fields is not None and set(value)=={"event",*fields},"CHILD_SCHEMA")
     for k in fields:
-        demand(type(value[k]) is (bool if role=="reconnect" else int),"CHILD_FIELD")
+        demand(type(value[k]) is (bool if role=="reconnect" or k=="explicit_removal" else int),"CHILD_FIELD")
     demand(name not in ("error","deadline","unexpected_track"),"CHILD_ABORT")
     return name
 
@@ -37,13 +43,15 @@ class Supervisor:
         demand(mode in ("offline","hosted") and 1<=cap<=180,"MODE")
         self.command=command; self.mode=mode; self.cap=cap
         self.children={}; self.events=[]; self.q=queue.Queue(maxsize=256)
-        self.start=time.monotonic(); self.phase="launching_peers"
+        self.start=time.monotonic()
+        self.diagnostic_stage="supervisor_setup"; self.diagnostic_role=None
     def ms(self): return int((time.monotonic()-self.start)*1000)
     def record(self,name,**fields):
         ms=self.ms()
         demand(ms<=self.cap*1000,"MEDIA_DEADLINE")
         self.events.append(dict(event=name,ms=ms,**fields))
     def launch(self,role,cfg):
+        self.diagnostic_role=role
         demand(role not in self.children,"REPEAT_CHILD")
         # Drop the parent environment entirely, including GitHub tokens,
         # runner context, user env vars, debug settings and trial envelope.
@@ -87,7 +95,7 @@ class Supervisor:
         try:
             self.launch("listener",configs["listener"])
             self.launch("publisher",configs["publisher"])
-            stage="waiting_audio"; self.phase=stage; stage_time=self.ms()
+            stage="waiting_audio"; stage_time=self.ms()
             while True:
                 # An event must arrive every 4s during live audio; initial
                 # WebRTC connection is allowed 25s, bounded by the overall cap.
@@ -95,7 +103,9 @@ class Supervisor:
                 elif stage=="reconnect":wait=22
                 elif stage=="recovering" and {"publisher_disconnected","listener_disconnected"}<=flags:wait=45
                 else:wait=4
+                self.diagnostic_stage=stage; self.diagnostic_role=None
                 role,data,arrived=self.take(wait)
+                self.diagnostic_role=role
                 demand(self.ms()-arrived<=1000,"STALE_CHILD_EVENT")
                 if data is None:
                     p=self.children[role]; status=p.wait(timeout=2);exited[role]=status
@@ -122,7 +132,7 @@ class Supervisor:
                             event=role+"_"+name
                             demand(event not in flags,"DUPLICATE")
                             if name=="disconnected":demand(stage=="recovering","EARLY_DISCONNECT")
-                            flags.add(event);self.record(event)
+                            flags.add(event);self.record(event,**({"explicit_removal":data["explicit_removal"]} if name=="disconnected" else {}))
                     elif role=="claimant":
                         demand(stage=="claiming" and data["attempt"]==1 and "claim_acquired" not in flags,"CLAIM_RESULT")
                         p=self.children[role]
@@ -134,7 +144,7 @@ class Supervisor:
                         # Ensure distinct monotonic events even if fork is rapid.
                         until=self.ms()+1
                         while self.ms()<until:time.sleep(.001)
-                        self.phase="recovering"
+                        self.diagnostic_stage="recovering"
                         w=self.launch("worker",configs["worker"])
                         self.record("worker_started",pid=w.pid);stage="recovering";stage_time=self.ms()
                     elif role=="worker":
@@ -148,22 +158,24 @@ class Supervisor:
                     elif role=="reconnect":
                         demand(stage=="reconnect" and "stale_reconnect_rejected" not in flags,"UNEXPECTED_RECONNECT")
                         self.record("stale_reconnect_rejected",token_still_valid=data["token_still_valid"],
-                            definitive_rejection=data["definitive_rejection"])
+                            definitive_rejection=data["definitive_rejection"],connected=data["connected"])
                         flags.add("stale_reconnect_rejected")
                 if stage=="waiting_audio":
                     if len(samples)>=2 and prev[1]>=50 and self.ms()-samples[-1]<=3000 and {
                             "publisher_connected","publisher_published","listener_connected"}<=flags:
-                        self.phase="claiming";self.launch("claimant",configs["claimant"]);stage="claiming";stage_time=self.ms()
+                        self.diagnostic_stage="claiming"
+                        self.launch("claimant",configs["claimant"]);stage="claiming";stage_time=self.ms()
                     else:demand(self.ms()-stage_time<=30000,"AUDIO_NOT_READY")
                 elif stage in ("claiming","recovering"):
                     if "listener_disconnected" not in flags:
                         demand(samples and self.ms()-samples[-1]<=3000,"AUDIO_GAP")
                     if stage=="claiming":demand(self.ms()-stage_time<=15000,"CLAIM_TIMEOUT")
                     if stage=="recovering" and {"publisher_disconnected","listener_disconnected","worker_verified"}<=flags and {"publisher","listener","worker"}<=set(exited):
-                        self.phase="reconnect";self.launch("reconnect",configs["reconnect"]);stage="reconnect"
+                        self.diagnostic_stage="reconnect"
+                        self.launch("reconnect",configs["reconnect"]);stage="reconnect"
                 elif stage=="reconnect" and "reconnect" in exited:
                     demand("claimant" in exited,"CLAIMANT_EXIT_UNOBSERVED")
-                    self.phase="event_gate"
+                    self.diagnostic_stage="evidence_gate"; self.diagnostic_role=None
                     marker=check_events(self.events,evidence_mode=self.mode)
                     return {"verdict":marker,"events":self.events}
         finally:

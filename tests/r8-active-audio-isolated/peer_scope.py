@@ -7,6 +7,7 @@ UUID=r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
 ROOM=re.compile(r"church-pair-("+UUID+")-("+UUID+")$")
 HOST=re.compile(r"[a-z0-9-]+\.livekit\.cloud$")
 TOKEN=re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
+PEER_TTL_SECONDS=480
 PEER_FIELDS={"host","room","role","identity","publisher","token","seconds"}
 TOP_FIELDS={"iss","sub","identity","iat","nbf","exp","jti","video","name","metadata","attributes"}
 VIDEO_FIELDS={"room","roomJoin","canPublish","canSubscribe","canPublishData","canPublishSources",
@@ -31,9 +32,12 @@ def validate(cfg, *, expected_host, expected_room, now=None):
     if "identity" in c and (type(c["identity"]) is not str or c["identity"]!=c["sub"]): reject()
     if any(c.get(k) not in (None,"",{}) for k in ("metadata","attributes","name")): reject()
     now=time.time() if now is None else now
-    exp=c.get("exp"); issued=c.get("iat",c.get("nbf"))
-    if type(exp) is not int or type(issued) is not int or not issued<=now+3 or exp-issued>900 or not now+cfg["seconds"]+30<=exp<=now+900: reject()
-    if type(c.get("nbf",issued)) is not int or c.get("nbf",issued)>now+3: reject()
+    exp=c.get("exp"); nbf=c.get("nbf"); issued=c.get("iat",nbf)
+    # Provider revocation is measured against nbf. Require an explicit nbf
+    # and cap both possible issuance clocks, with headroom under 10 minutes.
+    if any(type(t) is not int for t in (exp,nbf,issued)): reject()
+    if nbf>now+3 or issued>now+3 or not 0<exp-nbf<=PEER_TTL_SECONDS or not 0<exp-issued<=PEER_TTL_SECONDS:reject()
+    if not now+cfg["seconds"]+45<=exp<=now+PEER_TTL_SECONDS:reject()
     v=c.get("video")
     if type(v) is not dict or not set(v)<=VIDEO_FIELDS or v.get("room")!=expected_room or v.get("roomJoin") is not True: reject()
     if any(v.get(k,False) is not False for k in ("roomCreate","roomList","roomAdmin","roomRecord","ingressAdmin","hidden","recorder","agent","canPublishData")): reject()

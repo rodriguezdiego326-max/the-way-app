@@ -19,7 +19,7 @@ class ReconnectLaunchTests(unittest.TestCase):
         script="""import {browserConnect} from './reconnect-browser.mjs';
 const expiry=Math.floor(Date.now()/1000)+600;
 const token='fixture.'+Buffer.from(JSON.stringify({exp:expiry})).toString('base64url')+'.fixture';
-for (const [status,body,expected] of [[404,'requested room does not exist',true],[403,'denied',false]]) {
+for (const [status,body,expected] of [[404,'requested room does not exist',false],[403,'denied',false],[401,'unauthorized',true]]) {
  const r=await browserConnect({url:'',token,expiry,fixtureStatus:status,fixtureBody:body,executablePath:'/tmp/chromium'});
  if (r.event!=='rejected'||r.token_still_valid!==true||r.definitive_rejection!==expected||r.fixture_upgrades!==1||r.fixture_validations!==1)process.exit(1);
 }
@@ -32,10 +32,25 @@ console.log('SANITIZED_REAL_SDK_LOCAL_FIXTURE_PASS');
         node=resolve_node()
         def fixture(role):
             if role=="reconnect":
-                return [node,"-e","process.stdin.resume();process.stdin.on('end',()=>console.log(JSON.stringify({event:'rejected',token_still_valid:true,definitive_rejection:true})))"]
+                return [node,"-e","process.stdin.resume();process.stdin.on('end',()=>console.log(JSON.stringify({event:'rejected',token_still_valid:true,definitive_rejection:true,connected:false})))"]
             return [sys.executable,"-u",str(ROOT/"fixture_child.py"),role]
         s=Supervisor(fixture,mode="offline")
         self.assertEqual(s.run({k:{} for k in SCHEMA})["verdict"],"OFFLINE_EVENT_GATE_PASS")
+    def test_real_connected_reconnect_retains_normalized_timing_ledger(self):
+        node=resolve_node()
+        def fixture(role):
+            if role=="reconnect":
+                return [node,"-e","process.stdin.resume();process.stdin.on('end',()=>console.log(JSON.stringify({event:'rejected',token_still_valid:true,definitive_rejection:false,connected:true})))"]
+            return [sys.executable,"-u",str(ROOT/"fixture_child.py"),role]
+        s=Supervisor(fixture,mode="offline")
+        from evidence_gate import EvidenceRejected
+        with self.assertRaises(EvidenceRejected) as e:s.run({k:{} for k in SCHEMA})
+        report=incomplete(e.exception,s)
+        self.assertEqual(report["reason"],"STALE_TOKEN_RECONNECTED")
+        self.assertTrue(report["reconnect_connected"])
+        ledger=report["normalized_failure_ledger"]
+        self.assertEqual({e["pid"] for e in ledger if "pid" in e},{1,2})
+        self.assertTrue(any(e["event"]=="decoded" and e["nonzero"]>0 for e in ledger))
     def test_reconnect_missing_executable_fails_closed_with_reason(self):
         def fixture(role):
             if role=="reconnect":return ["/nonexistent-fixture-node"]
@@ -54,6 +69,14 @@ console.log('SANITIZED_REAL_SDK_LOCAL_FIXTURE_PASS');
         self.assertEqual(report["reason"],"OTHER_FAILURE")
         self.assertNotIn("PRIVATE_FIXTURE",json.dumps(report))
         self.assertEqual(report["phase"],"runner_admission")
+    def test_reconnect_success_not_mislabeled_in_failure_diagnostics(self):
+        class Fixture:
+            phase="event_gate"
+            events=[{"event":"stale_reconnect_rejected","token_still_valid":True,"definitive_rejection":False,"connected":True}]
+        r=incomplete(TrialRejected("STALE_RECONNECT_UNPROVEN"),Fixture())
+        self.assertTrue(r["reconnect_connected"])
+        self.assertFalse(r["reconnect_authorization_denied"])
+        self.assertTrue(r["reconnect_original_token_still_valid"])
     def test_unresolved_node_is_rejected(self):
         with patch("live_supervisor.shutil.which",return_value=None):
             with self.assertRaises(ValueError):resolve_node()

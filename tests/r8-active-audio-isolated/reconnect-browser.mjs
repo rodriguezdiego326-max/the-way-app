@@ -22,7 +22,8 @@ export function validateLive(cfg,now=Date.now()/1000){
  ||typeof p.token!=='string'||p.token.length>8192||!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(p.token))throw Error('scope');
  const t=code(p.token),v=t.video;
  const issued=t.iat??t.nbf;
- if(t.sub!==p.identity||('identity' in t&&t.identity!==t.sub)||!Number.isInteger(t.exp)||!Number.isInteger(issued)||t.exp<=now+10||t.exp>now+900||t.exp-issued>900||issued>now+3||(t.nbf??issued)>now+3
+ const maxPeerTtl=480;
+ if(t.sub!==p.identity||('identity' in t&&t.identity!==t.sub)||!Number.isInteger(t.exp)||!Number.isInteger(issued)||!Number.isInteger(t.nbf)||t.exp<=now+10||t.exp>now+maxPeerTtl||t.exp-issued>maxPeerTtl||t.exp-t.nbf>maxPeerTtl||t.exp<=issued||t.exp<=t.nbf||issued>now+3||t.nbf>now+3
  ||!v||v.room!==r||v.roomJoin!==true||v.canSubscribe!==true||v.canPublish!==false||v.canPublishData!==false||!(v.canPublishSources===undefined||Array.isArray(v.canPublishSources)&&v.canPublishSources.length===0)
  ||['roomCreate','roomList','roomAdmin','roomRecord','ingressAdmin','recorder','agent','hidden'].some(k=>v[k]!==undefined&&v[k]!==false)
  ||Object.keys(v).some(k=>!['room','roomJoin','canSubscribe','canPublish','canPublishData','canPublishSources','roomCreate','roomList','roomAdmin','roomRecord','ingressAdmin','recorder','agent','hidden'].includes(k))
@@ -72,14 +73,18 @@ export async function browserConnect({url,token,expiry,fixtureStatus=null,fixtur
    if(typeof sdk.setLogLevel==='function')sdk.setLogLevel('silent');
    const stillValid=()=>Number.isInteger(expiry)&&expiry>Date.now()/1000+5;
    const room=new sdk.Room({adaptiveStream:false,dynacast:false});
-   let definitive=false;
+   let definitive=false,connected=false;
    try{
     await Promise.race([room.connect(url,token,{autoSubscribe:false,maxRetries:0,websocketTimeout:5000}),new Promise((_,reject)=>setTimeout(()=>reject(Error('bounded timeout')),12000))]);
+    connected=true;
    }catch(e){
     definitive=stillValid()&&e instanceof sdk.ConnectionError&&
-       e.reason===sdk.ConnectionErrorReason.NotAllowed&&e.status===404;
+       e.reason===sdk.ConnectionErrorReason.NotAllowed&&e.status===401;
+    // 404 missing room and 403 (may be region pinning) are NOT proof of revocation.
+    // Typed authorization denial is only one required condition; the final
+    // gate also requires provider revocation and no-join readbacks.
    }finally{try{await Promise.race([room.disconnect(),new Promise(resolve=>setTimeout(resolve,1500))])}catch{}}
-   return {event:'rejected',token_still_valid:stillValid(),definitive_rejection:definitive};
+   return {event:'rejected',token_still_valid:stillValid(),definitive_rejection:definitive,connected};
   },{url:fixture?origin.replace('http:','ws:'):url,token,expiry});
   await context.close();
   if(fixture)return {...result,fixture_validations:validates,fixture_upgrades:upgrades};

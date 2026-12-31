@@ -17,10 +17,10 @@ EVENTS = {
     "claimant_killed": ("pid", "exit"),
     "worker_started": ("pid",),
     "worker_verified": ("pid",),
-    "publisher_disconnected": (),
-    "listener_disconnected": (),
+    "publisher_disconnected": ("explicit_removal",),
+    "listener_disconnected": ("explicit_removal",),
     "worker_finished": ("pid", "verified", "exit"),
-    "stale_reconnect_rejected": ("token_still_valid", "definitive_rejection"),
+    "stale_reconnect_rejected": ("token_still_valid", "definitive_rejection", "connected"),
     "local_stop": (),
     "peer_failed": (),
     "unexpected_track": (),
@@ -28,17 +28,20 @@ EVENTS = {
 }
 SINGLE = set(EVENTS) - {"decoded"}
 INTS = {"frames", "nonzero", "attempt", "pid", "exit", "verified"}
-BOOL = {"token_still_valid", "definitive_rejection"}
+BOOL = {"token_still_valid", "definitive_rejection", "connected", "explicit_removal"}
 READBACK_SCHEMA = {
     "exact_room_match", "db_attempts", "db_finished", "old_lease_rejected",
     "new_listener_denied", "provider_target_absent", "provider_active_rooms",
     "worker_pending", "worker_expired", "worker_overdue", "worker_retries",
+    "db_revocation_receipts_confirmed", "provider_publisher_revoked", "provider_listener_revoked", "provider_peer_removal_observed",
+    "provider_room_deleted_after_revokes", "provider_no_rejoin",
+    "receipt_cutoffs_cover_original_tokens", "completion_lease_attested",
 }
 CLEANUP_SCHEMA = {
     "sources", "jobs", "listeners", "active_windows", "provider_rooms",
     "provider_configs", "pairings", "stream_sources", "enabled_translation",
     "synthetic_users", "fixture_users_match", "credential_cleanup_confirmed",
-    "audit_preserved",
+    "audit_preserved", "revocation_scopes", "revocation_receipts",
 }
 class EvidenceRejected(ValueError): pass
 
@@ -83,6 +86,7 @@ def check_events(events, *, evidence_mode):
     require(t("publisher_connected") <= t("publisher_published") < t("claim_acquired")
             and t("listener_connected") < t("claim_acquired"), "PEERS_NOT_READY")
     require(t("claim_acquired") <= t("claimant_killed") < t("worker_started") <= t("worker_verified") <= t("worker_finished"), "TAKEOVER_ORDER")
+    require(slots["publisher_disconnected"]["explicit_removal"] is True and slots["listener_disconnected"]["explicit_removal"] is True,"EXPLICIT_REMOVAL_UNPROVEN")
     cutoff = t("listener_disconnected")
     pub_cutoff = t("publisher_disconnected")
     require(t("worker_started") < cutoff <= MAX_MS-5_000 and
@@ -100,15 +104,16 @@ def check_events(events, *, evidence_mode):
     times = [before[-1][0]] + [ms for ms,n in samples if before[-1][0] < ms < cutoff] + [cutoff]
     require(max(b-a for a,b in zip(times,times[1:])) <= FRESH_MS, "AUDIO_GAP")
     stale = slots["stale_reconnect_rejected"]
+    require(stale["connected"] is False,"STALE_TOKEN_RECONNECTED")
     require(max(cutoff,pub_cutoff,t("worker_verified")) < stale["ms"]
-            and stale["token_still_valid"] is True and stale["definitive_rejection"] is True, "STALE_RECONNECT_UNPROVEN")
+            and stale["token_still_valid"] is True and stale["definitive_rejection"] is True and stale["connected"] is False, "STALE_RECONNECT_UNPROVEN")
     return "OFFLINE_EVENT_GATE_PASS" if evidence_mode == "offline" else "HOSTED_EVENT_GATE_PASS_PENDING_INDEPENDENT_READBACK"
 
 def check_readbacks(db, cleanup, *, evidence_mode):
     require(evidence_mode in ("offline", "hosted"), "MODE")
     require(type(db) is dict and set(db)==READBACK_SCHEMA, "READBACK_SCHEMA")
     require(type(cleanup) is dict and set(cleanup)==CLEANUP_SCHEMA, "CLEANUP_SCHEMA")
-    for key in ("exact_room_match","db_finished","old_lease_rejected","new_listener_denied","provider_target_absent"):
+    for key in ("exact_room_match","db_finished","old_lease_rejected","new_listener_denied","provider_target_absent","db_revocation_receipts_confirmed","provider_publisher_revoked","provider_listener_revoked","provider_peer_removal_observed","provider_room_deleted_after_revokes","provider_no_rejoin","receipt_cutoffs_cover_original_tokens","completion_lease_attested"):
         require(db[key] is True, "READBACK_INCOMPLETE")
     expected = dict(db_attempts=2,provider_active_rooms=0,worker_pending=0,worker_expired=0,worker_overdue=0,worker_retries=0)
     require(all(type(db[k]) is int and db[k]==v for k,v in expected.items()), "READBACK_INCOMPLETE")
@@ -117,7 +122,7 @@ def check_readbacks(db, cleanup, *, evidence_mode):
     require(type(cleanup["synthetic_users"]) is int and cleanup["synthetic_users"] == 4, "CLEANUP_INCOMPLETE")
     require(all(type(cleanup[k]) is int and cleanup[k]==0 for k in
         ("sources","jobs","listeners","active_windows","provider_rooms","provider_configs","pairings",
-         "stream_sources","enabled_translation")), "CLEANUP_INCOMPLETE")
+         "stream_sources","enabled_translation","revocation_scopes","revocation_receipts")), "CLEANUP_INCOMPLETE")
     return "OFFLINE_READBACK_GATE_PASS" if evidence_mode=="offline" else "HOSTED_READBACK_GATE_PASS"
 
 def verdict(events, db, cleanup, *, evidence_mode):

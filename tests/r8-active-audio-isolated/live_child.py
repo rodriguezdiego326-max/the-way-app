@@ -3,6 +3,10 @@ control-plane route before a public runner can use it. Never logs raw errors."""
 import array, asyncio, base64, hashlib, hmac, http.client, json, math, re, sys, time, uuid
 from peer_scope import validate, HOST, ROOM, TOKEN
 from urllib.parse import urlsplit
+from failure_diagnostic import WORKER_CODES
+
+# Process-local and fixed, never sourced from JSON, provider text or secrets.
+worker_phase="WORKER_SCOPE"
 
 def emit(name,**fields):print(json.dumps(dict(event=name,**fields),separators=(",",":")),flush=True)
 def require(ok):
@@ -46,9 +50,13 @@ def claim(cfg):
     time.sleep(180)
     raise RuntimeError("not killed")
 def worker(cfg):
-    control_config(cfg)
-    def health():
+    global worker_phase
+    worker_phase="WORKER_SCOPE";control_config(cfg)
+    def health(*,final=False):
+        global worker_phase
+        worker_phase="WORKER_FINAL_HEALTH_REQUEST" if final else "WORKER_PRE_HEALTH_REQUEST"
         code,r=call(cfg,"health")
+        worker_phase="WORKER_FINAL_HEALTH_RESPONSE" if final else "WORKER_PRE_HEALTH_RESPONSE"
         require(code==200 and type(r) is dict and set(r)=={"outcome","counts"} and r["outcome"]=="configured")
         v=r["counts"];require(type(v) is dict and set(v)=={"pending","expired","overdue","retries"}
                              and all(type(x) is int and x>=0 for x in v.values()))
@@ -57,16 +65,19 @@ def worker(cfg):
     # No retry on ambiguous outcome; idle polls are legitimate before lease expiry.
     for _ in range(40):
         h=health()
+        worker_phase="WORKER_PRE_HEALTH_COUNTS"
         require(h["pending"]==1 and h["retries"]==0)
         time.sleep(2)
-        code,r=call(cfg,"run")
-        require(code==200 and r in ({"outcome":"idle"},{"outcome":"verified"}))
+        worker_phase="WORKER_RUN_REQUEST";code,r=call(cfg,"run")
+        worker_phase="WORKER_RUN_RESPONSE";require(code==200 and r in ({"outcome":"idle"},{"outcome":"verified"}))
         if r["outcome"]=="verified":
-            emit("verified");time.sleep(2)
-            require(all(v==0 for v in health().values()))
-            emit("healthy");return
+            worker_phase="WORKER_VERIFIED_EVENT";emit("verified");time.sleep(2)
+            final=health(final=True)
+            worker_phase="WORKER_FINAL_HEALTH_NONZERO"
+            require(all(v==0 for v in final.values()))
+            worker_phase="WORKER_HEALTHY_EVENT";emit("healthy");return
         time.sleep(2)
-    raise RuntimeError("worker budget")
+    worker_phase="WORKER_BUDGET";raise RuntimeError("worker budget")
 def token_exp(token):
     p=token.split(".")[1];return json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4)))["exp"]
 
@@ -79,7 +90,7 @@ async def rtc_peer(cfg,role):
     @room.on("disconnected")
     def disconnected(reason):
         nonlocal remote_reason
-        remote_reason=(not local_stop and reason==rtc.DisconnectReason.ROOM_DELETED)
+        remote_reason=(not local_stop and reason==rtc.DisconnectReason.PARTICIPANT_REMOVED)
         done.set()
     @room.on("track_subscribed")
     def subscribed(track,pub,remote):
@@ -115,9 +126,9 @@ async def rtc_peer(cfg,role):
             try:await asyncio.wait_for(room.connect("wss://"+peer["host"],peer["token"],options),18)
             except Exception:
                 emit("rejected",token_still_valid=still_valid and token_exp(peer["token"])>time.time(),
-                     definitive_rejection=False)
+                     definitive_rejection=False,connected=False)
                 return
-            emit("rejected",token_still_valid=still_valid,definitive_rejection=False);return
+            emit("rejected",token_still_valid=still_valid,definitive_rejection=False,connected=True);return
         await asyncio.wait_for(room.connect("wss://"+peer["host"],peer["token"],options),18)
         emit("connected")
         if role=="publisher":
@@ -136,7 +147,7 @@ async def rtc_peer(cfg,role):
             except asyncio.TimeoutError:pass
         if unexpected:emit("unexpected_track");raise ValueError("unexpected")
         if not remote_reason:emit("deadline");raise ValueError("cutoff unproven")
-        emit("disconnected")
+        emit("disconnected",explicit_removal=True)
     finally:
         local_stop=True
         for t in list(tasks):t.cancel()
@@ -146,6 +157,7 @@ async def rtc_peer(cfg,role):
         except Exception:pass
 
 if __name__=="__main__":
+    role=None
     try:
         if len(sys.argv)!=2:raise ValueError()
         role=sys.argv[1];cfg=json.loads(sys.stdin.readline(32769))
@@ -154,4 +166,7 @@ if __name__=="__main__":
         elif role in ("publisher","listener","reconnect"):asyncio.run(rtc_peer(cfg,role))
         else:raise ValueError()
     except BaseException:
-        emit("error");sys.exit(2)
+        if role=="worker" and worker_phase in WORKER_CODES:
+            emit("error",reason=worker_phase)
+        else:emit("error")
+        sys.exit(2)

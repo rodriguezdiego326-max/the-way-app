@@ -13,7 +13,7 @@ def fixture():
         v=dict(room=R,roomJoin=True,canPublish=pub,canSubscribe=not pub,canPublishData=False)
         if pub:v['canPublishSources']=['microphone']
         return dict(host=H,room=R,role=role,identity=identity,publisher='church-pair-feed-'+B,seconds=175,
-        token=jwt(dict(iss='fixture',sub=identity,iat=now,exp=now+899,video=v)))
+        token=jwt(dict(iss='fixture',sub=identity,iat=now,nbf=now,exp=now+480,video=v)))
     return {'expected_host':H,'expected_room':R,'expected_db':D,
     'publisher':peer('publisher','church-pair-feed-'+B),
     'listener':peer('listener','listener-33333333-3333-4333-8333-333333333333'),

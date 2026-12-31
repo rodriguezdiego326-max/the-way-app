@@ -19,14 +19,14 @@ def fixture():
         f=90+((ms-2000)//1000)*50
         events.append(dict(event="decoded",ms=ms,frames=f,nonzero=f-1))
     events += [
-        dict(event="publisher_disconnected",ms=15500),
-        dict(event="listener_disconnected",ms=15600),
+        dict(event="publisher_disconnected",ms=15500,explicit_removal=True),
+        dict(event="listener_disconnected",ms=15600,explicit_removal=True),
         dict(event="worker_verified",ms=15800,pid=12),
-        dict(event="stale_reconnect_rejected",ms=16000,token_still_valid=True,definitive_rejection=True),
+        dict(event="stale_reconnect_rejected",ms=16000,token_still_valid=True,definitive_rejection=True,connected=False),
         dict(event="worker_finished",ms=16500,pid=12,verified=1,exit=0),
     ]
     db=dict(exact_room_match=True,db_attempts=2,db_finished=True,old_lease_rejected=True,new_listener_denied=True,
-            provider_target_absent=True,provider_active_rooms=0,worker_pending=0,worker_expired=0,worker_overdue=0,worker_retries=0)
+            provider_target_absent=True,provider_active_rooms=0,db_revocation_receipts_confirmed=True,provider_publisher_revoked=True,provider_listener_revoked=True,provider_peer_removal_observed=True,provider_room_deleted_after_revokes=True,provider_no_rejoin=True,receipt_cutoffs_cover_original_tokens=True,completion_lease_attested=True,worker_pending=0,worker_expired=0,worker_overdue=0,worker_retries=0)
     cleanup={k:0 for k in CLEANUP_SCHEMA}
     cleanup.update(synthetic_users=4,fixture_users_match=True,credential_cleanup_confirmed=True,audit_preserved=True)
     return events,db,cleanup
@@ -67,6 +67,13 @@ class Tests(unittest.TestCase):
         event(self.ev,"stale_reconnect_rejected")["token_still_valid"]=False;self.reject()
     def test_stale_network_failure_not_rejection(self):
         event(self.ev,"stale_reconnect_rejected")["definitive_rejection"]=False;self.reject()
+    def test_actual_rejoin_blocks_even_with_other_positive_flags(self):
+        event(self.ev,"stale_reconnect_rejected")["connected"]=True;self.reject()
+    def test_room_deletion_is_not_explicit_removal(self):
+        event(self.ev,"listener_disconnected")["explicit_removal"]=False;self.reject()
+    def test_independent_revocation_readbacks_required(self):
+        for field in ("db_revocation_receipts_confirmed","provider_publisher_revoked","provider_listener_revoked","provider_peer_removal_observed","provider_room_deleted_after_revokes","provider_no_rejoin","receipt_cutoffs_cover_original_tokens","completion_lease_attested"):
+            original=self.db[field];self.db[field]=False;self.reject();self.db[field]=original
     def test_stale_lease_not_refused(self):
         self.db["old_lease_rejected"]=False;self.reject()
     def test_manual_retries(self):
@@ -77,6 +84,9 @@ class Tests(unittest.TestCase):
         self.db["provider_active_rooms"]=1;self.reject()
     def test_cleanup_pending(self):
         self.clean["active_windows"]=1;self.reject()
+    def test_revocation_scope_and_receipt_cleanup(self):
+        for k in ("revocation_scopes","revocation_receipts"):
+            self.clean[k]=1;self.reject();self.clean[k]=0
     def test_no_token_retirement(self):
         self.clean["credential_cleanup_confirmed"]=False;self.reject()
     def test_audit_lost(self):

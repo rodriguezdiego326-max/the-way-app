@@ -11,7 +11,7 @@ def fixture(role,change=lambda c:None):
     ident=PUB if role=="publisher" else LISTENER
     video={"room":ROOM,"roomJoin":True,"canPublish":role=="publisher","canSubscribe":role=="listener","canPublishData":False}
     if role=="publisher":video["canPublishSources"]=["microphone"]
-    claims={"iss":"synthetic-fixture","sub":ident,"nbf":NOW-5,"exp":NOW+895,"video":video}
+    claims={"iss":"synthetic-fixture","sub":ident,"nbf":NOW-5,"exp":NOW+475,"video":video}
     change(claims)
     return dict(host=HOST,room=ROOM,role=role,identity=ident,publisher=PUB,seconds=180,token=fake_jwt(claims))
 class Tests(unittest.TestCase):
@@ -46,7 +46,11 @@ class Tests(unittest.TestCase):
     def test_sender_subscribe(self):
         self.reject(fixture("publisher",lambda c:c["video"].update(canSubscribe=True)))
     def test_ttl_over(self):
-        self.reject(fixture("publisher",lambda c:c.update(exp=NOW+901)))
+        self.reject(fixture("publisher",lambda c:c.update(exp=NOW+476)))
+    def test_missing_nbf(self):
+        self.reject(fixture("listener",lambda c:c.pop("nbf")))
+    def test_ttl_old_iat(self):
+        self.reject(fixture("listener",lambda c:c.update(iat=NOW-20)))
     def test_near_expiry(self):
         self.reject(fixture("listener",lambda c:c.update(exp=NOW+200)))
     def test_token_other_grant(self):

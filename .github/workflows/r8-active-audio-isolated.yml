@@ -1,3 +1,4 @@
+# OFFLINE REVIEW COPY ONLY; do not install or trigger without separate owner authorization.
 # Corrected reconnect admission: wait for required owner review with no credentials.
 # Do not approve until separately authorized scoped grants and exact room are verified.
 name: R8 isolated synthetic recovery
@@ -38,8 +39,7 @@ jobs:
           python3.12 -m venv "$RUNNER_TEMP/r8-rtc-venv"
           "$RUNNER_TEMP/r8-rtc-venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r requirements-linux-x86_64-py312.lock
           npm ci --ignore-scripts --no-audit --no-fund
-          node --input-type=module -e "import c from '@sparticuz/chromium';if(await c.executablePath()!=='/tmp/chromium')process.exit(2)"
-          "$RUNNER_TEMP/r8-rtc-venv/bin/python" -c "from livekit import rtc; assert rtc.DisconnectReason.ROOM_DELETED == 5"
+          "$RUNNER_TEMP/r8-rtc-venv/bin/python" credential_free_preflight.py
       - name: Check local admission and SDK fixture
         run: |
           set -euo pipefail
