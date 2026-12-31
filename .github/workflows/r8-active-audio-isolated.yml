@@ -55,3 +55,5 @@ jobs:
 # Owner-authorized timing-safe isolated trial; unchanged execution policy.
 
 # One owner-authorized preconfirmation-first R8 trial; execution policy unchanged.
+
+# Final isolated same-session owner-authorized trial 8b20783807af; no executable changes.
