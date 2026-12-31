@@ -20,6 +20,13 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):self.check(c)
     def test_exact_publisher(self):self.assertEqual(self.check(fixture("publisher")),"PEER_SCOPE_PRECHECK_PASS")
     def test_exact_listener(self):self.assertEqual(self.check(fixture("listener")),"PEER_SCOPE_PRECHECK_PASS")
+    def test_identity_alias(self):
+        for role in ("publisher","listener"):
+            self.assertEqual(self.check(fixture(role,lambda c:c.update(identity=c["sub"]))),"PEER_SCOPE_PRECHECK_PASS")
+    def test_mismatched_identity_alias(self):
+        for role in ("publisher","listener"):
+            self.reject(fixture(role,lambda c:c.update(identity="wrong")))
+            self.reject(fixture(role,lambda c:c.update(identity=None)))
     def test_wrong_host(self):
         c=fixture("publisher");c["host"]="another.livekit.cloud";self.reject(c)
     def test_wrong_room(self):
