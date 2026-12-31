@@ -53,3 +53,5 @@ jobs:
           "$RUNNER_TEMP/r8-rtc-venv/bin/python" -u live_supervisor.py
 
 # Owner-authorized timing-safe isolated trial; unchanged execution policy.
+
+# One owner-authorized preconfirmation-first R8 trial; execution policy unchanged.
