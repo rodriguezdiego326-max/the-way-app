@@ -1,0 +1,15 @@
+import c from '@sparticuz/chromium';
+const executablePath=await c.executablePath();
+import test from 'node:test';import assert from 'node:assert/strict';
+import { browserConnect,validateLive } from './reconnect-browser.mjs';
+const expiry=Math.floor(Date.now()/1000)+600;
+const token=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+
+ Buffer.from(JSON.stringify({exp:expiry,sub:'fixture',video:{roomJoin:true,room:'fixture'}})).toString('base64url')+'.fake';
+for(const [status,body,definitive] of [[404,'requested room does not exist',true],[404,'unknown route',false],[403,'denied',false],[401,'unauthorized',false],[500,'server error',false]]){
+ test('real SDK local signaling result '+status+' '+body,async()=>{
+  const r=await browserConnect({url:'',token,expiry,fixtureStatus:status,fixtureBody:body,executablePath});
+  assert.equal(r.event,'rejected');assert.equal(r.token_still_valid,true);assert.equal(r.definitive_rejection,definitive);
+  assert.ok(r.fixture_upgrades>=1);assert.ok(r.fixture_validations>=1);
+ });
+}
+test('reject malformed live config',()=>assert.throws(()=>validateLive({peer:{}})));

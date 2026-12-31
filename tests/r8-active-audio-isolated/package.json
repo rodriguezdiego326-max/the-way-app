@@ -1,0 +1,1 @@
+{"name":"solapath-r8-synthetic-client","version":"1.0.0","private":true,"type":"module","dependencies":{"livekit-client":"2.26.3","playwright":"1.58.2","@sparticuz/chromium":"147.0.2"}}
