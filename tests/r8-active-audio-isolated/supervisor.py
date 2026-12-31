@@ -17,6 +17,9 @@ SCHEMA={
  "reconnect":{"rejected":("token_still_valid","definitive_rejection"), "error":()},
 }
 class TrialRejected(Exception): pass
+
+def child_environment():
+    return {"PATH":os.defpath,"LANG":"C.UTF-8","PYTHONUNBUFFERED":"1"}
 def demand(ok,reason):
     if not ok: raise TrialRejected(reason)
 
@@ -34,7 +37,7 @@ class Supervisor:
         demand(mode in ("offline","hosted") and 1<=cap<=180,"MODE")
         self.command=command; self.mode=mode; self.cap=cap
         self.children={}; self.events=[]; self.q=queue.Queue(maxsize=256)
-        self.start=time.monotonic()
+        self.start=time.monotonic(); self.phase="launching_peers"
     def ms(self): return int((time.monotonic()-self.start)*1000)
     def record(self,name,**fields):
         ms=self.ms()
@@ -44,9 +47,12 @@ class Supervisor:
         demand(role not in self.children,"REPEAT_CHILD")
         # Drop the parent environment entirely, including GitHub tokens,
         # runner context, user env vars, debug settings and trial envelope.
-        env={"PATH":os.defpath,"LANG":"C.UTF-8","PYTHONUNBUFFERED":"1"}
-        p=subprocess.Popen(self.command(role),stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,env=env,start_new_session=True,bufsize=0)
+        env=child_environment()
+        try:
+            p=subprocess.Popen(self.command(role),stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,env=env,start_new_session=True,bufsize=0)
+        except OSError:
+            raise TrialRejected("CHILD_LAUNCH") from None
         self.children[role]=p
         try:
             p.stdin.write(json.dumps(cfg,separators=(",",":")).encode()+b"\n");p.stdin.close()
@@ -81,7 +87,7 @@ class Supervisor:
         try:
             self.launch("listener",configs["listener"])
             self.launch("publisher",configs["publisher"])
-            stage="waiting_audio"; stage_time=self.ms()
+            stage="waiting_audio"; self.phase=stage; stage_time=self.ms()
             while True:
                 # An event must arrive every 4s during live audio; initial
                 # WebRTC connection is allowed 25s, bounded by the overall cap.
@@ -128,6 +134,7 @@ class Supervisor:
                         # Ensure distinct monotonic events even if fork is rapid.
                         until=self.ms()+1
                         while self.ms()<until:time.sleep(.001)
+                        self.phase="recovering"
                         w=self.launch("worker",configs["worker"])
                         self.record("worker_started",pid=w.pid);stage="recovering";stage_time=self.ms()
                     elif role=="worker":
@@ -146,16 +153,17 @@ class Supervisor:
                 if stage=="waiting_audio":
                     if len(samples)>=2 and prev[1]>=50 and self.ms()-samples[-1]<=3000 and {
                             "publisher_connected","publisher_published","listener_connected"}<=flags:
-                        self.launch("claimant",configs["claimant"]);stage="claiming";stage_time=self.ms()
+                        self.phase="claiming";self.launch("claimant",configs["claimant"]);stage="claiming";stage_time=self.ms()
                     else:demand(self.ms()-stage_time<=30000,"AUDIO_NOT_READY")
                 elif stage in ("claiming","recovering"):
                     if "listener_disconnected" not in flags:
                         demand(samples and self.ms()-samples[-1]<=3000,"AUDIO_GAP")
                     if stage=="claiming":demand(self.ms()-stage_time<=15000,"CLAIM_TIMEOUT")
                     if stage=="recovering" and {"publisher_disconnected","listener_disconnected","worker_verified"}<=flags and {"publisher","listener","worker"}<=set(exited):
-                        self.launch("reconnect",configs["reconnect"]);stage="reconnect"
+                        self.phase="reconnect";self.launch("reconnect",configs["reconnect"]);stage="reconnect"
                 elif stage=="reconnect" and "reconnect" in exited:
                     demand("claimant" in exited,"CLAIMANT_EXIT_UNOBSERVED")
+                    self.phase="event_gate"
                     marker=check_events(self.events,evidence_mode=self.mode)
                     return {"verdict":marker,"events":self.events}
         finally:

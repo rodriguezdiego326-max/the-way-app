@@ -1,4 +1,4 @@
-# Second admission staging: wait for the required owner review with no credentials.
+# Corrected reconnect admission: wait for required owner review with no credentials.
 # Do not approve until separately authorized scoped grants and exact room are verified.
 name: R8 isolated synthetic recovery
 on:
