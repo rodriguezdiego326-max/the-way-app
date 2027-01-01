@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { strictCompare, checked } from './recovery-diagnostics.mjs';
+import { checked } from './recovery-diagnostics.mjs';
+import { aclQuery, compareRecoveredLogical } from './recovery-acl-audit.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const envPath = join(root, '.fixture.env');
@@ -190,21 +191,14 @@ const depDigest=()=>sql("SELECT md5((metadata-'settings')::text) FROM ("+depSele
 const logicalDataSQL=(installed)=>"SELECT jsonb_object_agg(name,val) FROM ("+(installed?scope.relation_refs:initial).slice().sort().map(t=>`SELECT '${t}' name,jsonb_build_array(count(*),md5(coalesce(string_agg(to_jsonb(x)::text,'' ORDER BY to_jsonb(x)::text),''))) val FROM ${t} x`).join(' UNION ALL ')+") data;";
 const logicalSql=(db,q)=>psql(prefix+q,'postgres',db);
 const logicalJSON=(db,q)=>JSON.parse(logicalSql(db,q));
+const recoveryAclQuery=aclQuery(read('recovery-acl-audit.sql').toString(),scope);
 const logicalFingerprint=(db,installed)=>({
   catalog:logicalJSON(db,catalogSelect+';'),
   data:logicalJSON(db,logicalDataSQL(installed)),
+  aclProof:logicalJSON(db,recoveryAclQuery),
 });
-function normalizeAcl(x){
-  // ACL order is not semantic after logical restore. Compare every ACL entry, never ignore ACL content.
-  if(Array.isArray(x))return x.map(normalizeAcl);
-  if(x&&typeof x==='object')return Object.fromEntries(Object.entries(x).map(([k,v])=>[k,k==='acl'&&typeof v==='string'&&v.startsWith('{')?'{'+v.slice(1,-1).split(',').sort().join(',')+'}':normalizeAcl(v)]));
-  return x;
-}
 function compareLogical(expected,actual){
-  // The original comparison was a generic assertion. Report first structural
-  // mismatch location, without returning catalog values or fixture records.
-  strictCompare(normalizeAcl(expected.catalog),normalizeAcl(actual.catalog),'LOGICAL_CATALOG_EXACT');
-  strictCompare(expected.data,actual.data,'LOGICAL_SCOPED_DATA_EXACT');
+  compareRecoveredLogical(expected,actual);
 }
 const backups=new Map();
 const localDumpDir='/tmp/solapath-native-recovery';
