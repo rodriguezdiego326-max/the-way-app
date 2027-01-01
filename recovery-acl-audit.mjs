@@ -1,6 +1,7 @@
 // Pure guard for logical recovery only. The native rollback fingerprint remains
 // byte-exact with raw ACLs. Only interpretation of a restored catalog differs.
 import {checked,firstDifference,strictCompare} from './recovery-diagnostics.mjs';
+import {compareNonAclWithConstraint} from './recovery-constraint-audit.mjs';
 const key = id => JSON.stringify(id);
 const sorted = ids => ids.map(key).sort();
 const privileges={relation:['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'],column:['SELECT','INSERT','UPDATE','REFERENCES'],routine:['EXECUTE'],schema:['USAGE','CREATE']};
@@ -63,17 +64,29 @@ function withoutAcl(catalog){
 function directCanonical(objects){
   return objects.map(({implicit,...o})=>o);
 }
+function rawAclOnly(catalog){
+  return {relations:catalog.relations.map(r=>({schema:r.schema,name:r.name,acl:r.acl,columns:r.columns.map(c=>({name:c.name,acl:c.acl}))})),functions:catalog.functions.map(f=>({schema:f.schema,name:f.name,args:f.args,acl:f.acl}))};
+}
 export function compareRecoveredLogical(expected,actual,report=console.log){
+  // All independent dimensions run and report before one final fail-closed
+  // decision. This collects evidence without allowing partial proof to commit.
   validateProof(expected.catalog,expected.aclProof,'SOURCE_ACL',report);
   validateProof(actual.catalog,actual.aclProof,'DESTINATION_ACL',report);
-  strictCompare(withoutAcl(expected.catalog),withoutAcl(actual.catalog),'LOGICAL_NON_ACL_CATALOG_EXACT',report);
-  strictCompare(directCanonical(expected.aclProof.objects),directCanonical(actual.aclProof.objects),'LOGICAL_DIRECT_GRANTOR_GRANTEE_PRIVILEGE_GRANT_OPTION_EXACT',report);
-  strictCompare(expected.aclProof.effective,actual.aclProof.effective,'LOGICAL_ALL_ROLE_EFFECTIVE_RIGHTS_EXACT',report);
-  strictCompare(expected.aclProof.defaults,actual.aclProof.defaults,'LOGICAL_DEFAULT_PRIVILEGES_EXACT',report);
-  strictCompare(expected.aclProof.roles,actual.aclProof.roles,'LOGICAL_ROLE_ATTRIBUTES_EXACT',report);
-  strictCompare(expected.aclProof.memberships,actual.aclProof.memberships,'LOGICAL_ROLE_MEMBERSHIPS_EXACT',report);
-  const raw=firstDifference(expected.catalog,actual.catalog);
-  if(raw)report('ACL_REPRESENTATION_DIFFERENCE_ONLY '+raw);
-  report('PASS_CHECK LOGICAL_ACL_PROOF_COMPLETE');
-  strictCompare(expected.data,actual.data,'LOGICAL_SCOPED_DATA_EXACT',report);
+  const failures=[];
+  const isolated=(name,fn)=>{try{fn();}catch{failures.push(name);report('FAIL_RECOVERY_DIMENSION '+name);}};
+  const before=failures.length;
+  isolated('DIRECT_ACL',()=>strictCompare(directCanonical(expected.aclProof.objects),directCanonical(actual.aclProof.objects),'LOGICAL_DIRECT_GRANTOR_GRANTEE_PRIVILEGE_GRANT_OPTION_EXACT',report));
+  isolated('EFFECTIVE_ACL',()=>strictCompare(expected.aclProof.effective,actual.aclProof.effective,'LOGICAL_ALL_ROLE_EFFECTIVE_RIGHTS_EXACT',report));
+  isolated('DEFAULT_ACL',()=>strictCompare(expected.aclProof.defaults,actual.aclProof.defaults,'LOGICAL_DEFAULT_PRIVILEGES_EXACT',report));
+  isolated('ROLE_ATTRIBUTES',()=>strictCompare(expected.aclProof.roles,actual.aclProof.roles,'LOGICAL_ROLE_ATTRIBUTES_EXACT',report));
+  isolated('ROLE_MEMBERSHIPS',()=>strictCompare(expected.aclProof.memberships,actual.aclProof.memberships,'LOGICAL_ROLE_MEMBERSHIPS_EXACT',report));
+  if(failures.length===before){
+    const raw=firstDifference(rawAclOnly(expected.catalog),rawAclOnly(actual.catalog));
+    if(raw)report('ACL_REPRESENTATION_DIFFERENCE_ONLY '+raw);
+    report('PASS_CHECK LOGICAL_ACL_PROOF_COMPLETE');
+  }
+  isolated('SCOPED_DATA',()=>strictCompare(expected.data,actual.data,'LOGICAL_SCOPED_DATA_EXACT',report));
+  isolated('NON_ACL_CATALOG',()=>compareNonAclWithConstraint(withoutAcl(expected.catalog),withoutAcl(actual.catalog),expected.constraintProof,actual.constraintProof,report));
+  if(failures.length){report('FAIL_RECOVERY_DIMENSIONS_COUNT '+failures.length);throw Error('logical_recovery_integrity_failed');}
+  report('PASS_CHECK LOGICAL_RECOVERY_ALL_DIMENSIONS_EXACT_OR_NARROWLY_PROVEN');
 }

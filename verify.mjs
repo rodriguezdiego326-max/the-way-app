@@ -192,10 +192,15 @@ const logicalDataSQL=(installed)=>"SELECT jsonb_object_agg(name,val) FROM ("+(in
 const logicalSql=(db,q)=>psql(prefix+q,'postgres',db);
 const logicalJSON=(db,q)=>JSON.parse(logicalSql(db,q));
 const recoveryAclQuery=aclQuery(read('recovery-acl-audit.sql').toString(),scope);
+const constraintFingerprint=db=>{
+  try{return logicalJSON(db,read('recovery-constraint-audit.sql').toString());}
+  catch{console.log('FAIL_CHECK CONSTRAINT_AUDIT_QUERY_UNAVAILABLE');return null;}
+};
 const logicalFingerprint=(db,installed)=>({
   catalog:logicalJSON(db,catalogSelect+';'),
   data:logicalJSON(db,logicalDataSQL(installed)),
   aclProof:logicalJSON(db,recoveryAclQuery),
+  constraintProof:constraintFingerprint(db),
 });
 function compareLogical(expected,actual){
   compareRecoveredLogical(expected,actual);
