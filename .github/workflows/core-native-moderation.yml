@@ -1,4 +1,4 @@
-name: SOLAPATH isolated core native moderation qualification
+name: SOLAPATH isolated native recovery and concurrent locking
 on:
   push:
     branches:
@@ -23,11 +23,11 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(find .github/workflows -type f | wc -l)" = 1
-          echo "849e4d24b5178eecb1bbfa43d128ac21be7bcf80b32a7ea04c4317c43a72bb3b  MANIFEST.sha256" | sha256sum -c -
+          echo "2e8651e98c727d2ccab9649201f5b62c541474f7ddb7277def3483842ec8cf14  MANIFEST.sha256" | sha256sum -c -
           sha256sum -c --quiet MANIFEST.sha256
           node --check verify.mjs
           node verify.mjs --preflight
-      - name: One isolated native PostgreSQL and real signed synthetic Auth trial
+      - name: One isolated native PostgreSQL recovery and concurrent locking trial
         shell: bash
         run: |
           set -euo pipefail
