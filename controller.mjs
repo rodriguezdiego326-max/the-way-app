@@ -5,7 +5,7 @@ import {isIP} from 'node:net';
 import {cleanupLegacyStorage,BUCKET} from './legacyStorageCleanup.mjs';
 import {createLegacyStoragePort} from './storageApiAdapter.mjs';
 import {advanceClosure} from './closureProgress.mjs';
-const [db,storage,authIP,keyfile]=process.argv.slice(2);
+const [db,storage,authIP,keyfile,nativeClient,dbIP,clientIP]=process.argv.slice(2);
 let stage='preflight',checks=0;
 class FixtureFailure extends Error {}
 const check=(v,label)=>{if(!v)throw new FixtureFailure(label);};
@@ -23,7 +23,7 @@ function launch(args,input){
  const timer=setTimeout(()=>{p.kill();if(!settled){settled=true;reject(Error('fixture child timeout'));}},30000);
  p.stdout.on('data',x=>{out+=x;if(out.length>4*1024*1024)p.kill();});p.stderr.on('data',x=>{err+=x;if(err.length>4*1024*1024)p.kill();});
  p.on('error',()=>{if(!settled){settled=true;clearTimeout(timer);reject(Error('fixture child process'));}});
- p.on('close',code=>{if(!settled){settled=true;clearTimeout(timer);resolve({code,out:out.trim(),sqlstate:errCode(err)})}});
+ p.on('close',code=>{if(!settled){settled=true;clearTimeout(timer);resolve({code,out:out.trim(),sqlstate:errCode(err),authDenied:/password authentication failed|SASL authentication failed/i.test(err)})}});
  p.stdin.on('error',()=>{});p.stdin.end(input);
  });
 }
@@ -32,7 +32,7 @@ const sql=(q,label='native admin SQL')=>docker(psqlArgs,q+'\n',label);
 const fixtureRoles=['fixture_route','fixture_observer','fixture_eraser','fixture_writer'];
 const privateRoleArgs=r=>{
  check(fixtureRoles.includes(r),'fixture role');
- return ['exec','-i',db,'sh','-c','umask 077; PGPASSFILE="/tmp/actual-closure-$1.pgpass" exec psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U "$1" -d postgres','fixture-login',r];
+ return ['exec','-i',nativeClient,'sh','-c','umask 077; PGPASSFILE="/tmp/actual-closure-$1.pgpass" exec psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h "$2" -U "$1" -d postgres','fixture-login',r,dbIP];
 };
 const role=(r,q)=>docker(privateRoleArgs(r),q+'\n','native login/query '+r);
 const j=(r,q)=>JSON.parse(role(r,q));
@@ -52,7 +52,7 @@ function session(r){
   check(path.startsWith(prefix+'-')&&/^[-a-z0-9/]+$/.test(path),'private handshake path');
   const end=Date.now()+ms;
   while(Date.now()<end){
-   const v=docker(['exec',db,'sh','-c','if [ -f "$1" ]; then cat "$1"; fi','fixture-handshake',path],undefined,'native handshake read');
+   const v=docker(['exec',nativeClient,'sh','-c','if [ -f "$1" ]; then cat "$1"; fi','fixture-handshake',path],undefined,'native handshake read');
    if(v){check(match(v),label+' unexpected output');return v;}
    if(result||error)throw new FixtureFailure(label+' child exit '+(result?.code??'transport')+' SQLSTATE '+(result?.sqlstate??'unclassified'));
    await sleep(80);
@@ -84,17 +84,18 @@ async function admitNativeRoles(owner){
  for(const r of fixtureRoles){
   const passphrase=randomBytes(32).toString('hex');
   sql("ALTER ROLE "+r+" LOGIN PASSWORD '"+passphrase+"';","enable isolated fixture login "+r);
-  // Only synthetic private files inside the isolated database container, never CLI secret argument/log.
-  docker(['exec','-i',db,'sh','-c','umask 077; test ! -e "/tmp/actual-closure-$1.pgpass" && cat > "/tmp/actual-closure-$1.pgpass" && chmod 600 "/tmp/actual-closure-$1.pgpass"','fixture-passfile',r],"127.0.0.1:5432:postgres:"+r+":"+passphrase+"\n","private fixture passfile "+r);
-  check(role(r,"SELECT current_user=session_user AND session_user='"+r+"' AND inet_server_addr()='127.0.0.1'::inet AND inet_client_addr()='127.0.0.1'::inet AND current_database()='postgres' AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR NOT rolcanlogin));")==='t','separate local login least privilege '+r);
-  const wrong=await launch(['exec','-i',db,'sh','-c','PGPASSFILE=/dev/null PGPASSWORD=fixture-intentionally-invalid exec psql -w -X -qAt -h 127.0.0.1 -U "$1" -d postgres','fixture-negative',r],'SELECT 1;\n');
-  check(wrong.code!==0,'wrong password must be rejected '+r);
+  // Only synthetic private files inside the isolated native client container, never CLI secret argument/log.
+  docker(['exec','-i',nativeClient,'sh','-c','umask 077; test ! -e "/tmp/actual-closure-$1.pgpass" && cat > "/tmp/actual-closure-$1.pgpass" && chmod 600 "/tmp/actual-closure-$1.pgpass"','fixture-passfile',r],dbIP+":5432:postgres:"+r+":"+passphrase+"\n","private fixture passfile "+r);
+  check(role(r,"SELECT current_user=session_user AND session_user='"+r+"' AND inet_server_addr()='"+dbIP+"'::inet AND inet_client_addr()='"+clientIP+"'::inet AND current_database()='postgres' AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR NOT rolcanlogin));")==='t','separate local login least privilege '+r);
+  const wrong=await launch(['exec','-i',nativeClient,'sh','-c','PGPASSFILE=/dev/null PGPASSWORD=fixture-intentionally-invalid exec psql -w -X -qAt -h "$2" -U "$1" -d postgres','fixture-negative',r,dbIP],'SELECT 1;\n');
+  check(wrong.code!==0&&wrong.authDenied,'wrong password must be specifically rejected '+r);
+  console.log('DIAG independently authenticated non-loopback fixture role '+r+' wrong_password_denied=true');
  }
  check(role('fixture_writer',"SELECT has_table_privilege(current_user,'fixture.personal','INSERT') AND NOT has_table_privilege(current_user,'fixture.closure','SELECT') AND NOT has_schema_privilege(current_user,'auth','USAGE');")==='t','writer scoped permissions');
  check(role('fixture_observer',"SELECT NOT has_table_privilege(current_user,'fixture.closure','SELECT') AND NOT has_table_privilege(current_user,'fixture.personal','INSERT') AND NOT has_schema_privilege(current_user,'auth','USAGE') AND NOT pg_has_role(current_user,'fixture_route','SET') AND NOT pg_has_role(current_user,'fixture_eraser','SET');")==='t','observer bounded independent permissions');
  await deny('fixture_writer','SELECT * FROM fixture.closure;');
  await deny('fixture_observer','SET ROLE fixture_route;');
- pass('separate password-authenticated local writer route eraser observer, wrong-password denial and least-privilege boundaries');
+ pass('separate container password-authenticated writer route eraser observer, wrong-password denial and least-privilege boundaries');
 }
 function tracked(promise){const state={done:false,result:null,error:null};state.promise=promise.then(v=>{state.done=true;state.result=v;return v;},e=>{state.done=true;state.error=e;return null;});return state;}
 function ownerLockQuery(owner,pids,granted){
@@ -147,7 +148,7 @@ async function account(){
 }
 const selectOwner=o=>quoted(o.owner??o);
 try{
- check(/^[a-f0-9]{64}$/.test(db)&&/^[a-f0-9]{64}$/.test(storage)&&isIP(authIP)===4,'validated fixture containers');
+ check([db,storage,nativeClient].every(x=>/^[a-f0-9]{64}$/.test(x))&&new Set([db,storage,nativeClient]).size===3&&[authIP,dbIP,clientIP].every(x=>isIP(x)===4&&(/^10\./.test(x)||/^192\.168\./.test(x)||/^172\.(1[6-9]|2[0-9]|3[01])\./.test(x)))&&new Set([authIP,dbIP,clientIP]).size===3,'validated fixture containers and private IPs');
  const key=readFileSync(keyfile,'utf8').trim();check(key.length>20,'ephemeral fixture key');
  stage='actual service readiness';
  let ready=false;

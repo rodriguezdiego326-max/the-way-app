@@ -11,7 +11,7 @@ WORK=$(mktemp -d)
 LABEL="org.solapath.actual-closure=$GITHUB_RUN_ID"
 PREFIX="sp-actual-$GITHUB_RUN_ID"
 NETWORK="$PREFIX-net"; VOL="$PREFIX-dbvol"; STOREVOL="$PREFIX-files"
-DB="$PREFIX-db"; AUTH="$PREFIX-auth"; STORAGE="$PREFIX-storage"
+DB="$PREFIX-db"; AUTH="$PREFIX-auth"; STORAGE="$PREFIX-storage"; CLIENT="$PREFIX-client"
 declare -a OWN=()
 NET_CREATED=0; VOL_CREATED=0; STORE_CREATED=0
 cleanup(){
@@ -31,7 +31,7 @@ cleanup(){
  exit "$rc"
 }
 trap cleanup EXIT
-for c in "$DB" "$AUTH" "$STORAGE" "$AUTH-migrate" "$STORAGE-migrate"; do ! docker container inspect "$c" >/dev/null 2>&1 || exit 1; done
+for c in "$DB" "$AUTH" "$STORAGE" "$AUTH-migrate" "$STORAGE-migrate" "$CLIENT"; do ! docker container inspect "$c" >/dev/null 2>&1 || exit 1; done
 ! docker network inspect "$NETWORK" >/dev/null 2>&1 || exit 1
 ! docker volume inspect "$VOL" >/dev/null 2>&1 || exit 1
 ! docker volume inspect "$STOREVOL" >/dev/null 2>&1 || exit 1
@@ -147,10 +147,18 @@ echo 'PASS isolated test-only closure schema plus actual storage-owner policy/tr
 AID=$(docker create "${common[@]}" --name "$AUTH" --env-file "$WORK/auth.env" "$AUTH_IMAGE"); OWN+=("$AID"); assert_container "$AID" created; docker start "$AID" >/dev/null; assert_container "$AID" running; route_guard "$AID"
 SID=$(docker create "${common[@]}" --name "$STORAGE" --env-file "$WORK/storage.env" "$STORAGE_IMAGE"); OWN+=("$SID"); assert_container "$SID" created; docker start "$SID" >/dev/null; assert_container "$SID" running; route_guard "$SID"
 AUTH_IP=$(get_ip "$AID")
-docker network inspect "$NETWORK" | python3 -c 'import sys,json; n=json.load(sys.stdin)[0]; assert set(n["Containers"])==set(sys.argv[1:])' "$DB_ID" "$AID" "$SID"
+# Independent native client uses the existing pinned DB image, but never
+# starts a DB server, receives provider credentials, mounts DB data or publishes ports.
+CID=$(docker create "${common[@]}" --name "$CLIENT" --entrypoint /bin/sh "$PG_IMAGE" -c 'exec sleep 900')
+OWN+=("$CID"); assert_container "$CID" created; docker start "$CID" >/dev/null; assert_container "$CID" running; route_guard "$CID"
+docker inspect "$DB_ID" "$CID" | python3 -c 'import sys,json; d,c=json.load(sys.stdin); assert not ({m["Source"] for m in d["Mounts"]}&{m["Source"] for m in c["Mounts"]}); assert not any(e.split("=",1)[0] in {"POSTGRES_PASSWORD","JWT_SECRET","FIXTURE_ROOT_KEY","SERVICE_KEY","ANON_KEY","GOTRUE_DB_DATABASE_URL","DATABASE_URL"} for e in c["Config"]["Env"])'
+CLIENT_IP=$(get_ip "$CID")
+[[ "$CLIENT_IP" != "$DB_IP" && "$CLIENT_IP" != "$AUTH_IP" ]]
+docker network inspect "$NETWORK" | python3 -c 'import sys,json; n=json.load(sys.stdin)[0]; assert set(n["Containers"])==set(sys.argv[1:])' "$DB_ID" "$AID" "$SID" "$CID"
+echo 'PASS separate isolated native client container network and no host ports/default route' 
 docker cp client.mjs "$SID:/tmp/actual-closure-client.mjs"
 echo 'PASS live service containment, internal-only endpoints, no default route'
 [[ "$(docker exec "$SID" sh -c 'find /mnt -type f | wc -l' | tr -d ' ')" == 0 ]]
 # Only manually generated local credentials and validated container IDs/IPv4.
-node controller.mjs "$DB_ID" "$SID" "$AUTH_IP" "$WORK/service.key"
+node controller.mjs "$DB_ID" "$SID" "$AUTH_IP" "$WORK/service.key" "$CID" "$DB_IP" "$CLIENT_IP"
 echo 'ACTUAL_LOCAL_PROVIDER_TRIAL_PASS'
