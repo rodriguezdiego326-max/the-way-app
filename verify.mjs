@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import { randomBytes, randomUUID, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync, writeFileSync, unlinkSync, readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const envPath = join(root, '.fixture.env');
-const project = 'solapath-core-native-20261231';
+const project = 'solapath-core-recovery-20261231';
 const label = 'com.docker.compose.project=' + project;
 let stage = 'preflight', own = false, envCreated = false, passed = false, cleaned = false;
 const env = { PATH:process.env.PATH, HOME:process.env.HOME, LANG:'C.UTF-8' };
@@ -17,8 +17,10 @@ for (const key of ['FIXTURE_DB_PASSWORD','FIXTURE_JWT_SECRET','COMPOSE_FILE','CO
 const invoke = (args, input) => {
   const res = spawnSync('docker', args, {cwd: root, env, input, encoding:'utf8', timeout: 360000, maxBuffer: 4*1024*1024, windowsHide:true});
   if (res.status !== 0 || res.error) {
-    const match=(res.stderr??'').match(/ERROR:\s+([0-9A-Z]{5}):/);
+    const match=(res.stderr??'').match(/(?:ERROR|FATAL):\s+([0-9A-Z]{5}):/);
     if(match) console.log('POSTGRES_SQLSTATE: '+match[1]);
+    const diagnostic=(res.stderr??'');
+    if(args.includes('pg_restore')||args.includes('pg_dump'))console.log('NATIVE_LOGICAL_FAILURE_CATEGORY '+(/already exists/i.test(diagnostic)?'object_exists':/permission denied|must be owner|must be superuser/i.test(diagnostic)?'permission':/does not exist|not found/i.test(diagnostic)?'missing_dependency':/constraint|violates/i.test(diagnostic)?'constraint':/extension/i.test(diagnostic)?'extension':/no space/i.test(diagnostic)?'disk_space':'other'));
     throw new Error('docker command failed');
   }
   return res.stdout.trim();
@@ -68,8 +70,8 @@ function checkIsolation(services) {
   }
   requirePass(JSON.stringify(Object.keys(net.Containers??{}).sort())===JSON.stringify(expectedIds.sort()));
 }
-function psql(input, role='postgres') {
-  return compose(['exec','-T','db','psql','-X','-U',role,'-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-qAt','-f','-'],input);
+function psql(input, role='postgres', db='postgres') {
+  return compose(['exec','-T','db','psql','-X','-U',role,'-d',db,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-qAt','-f','-'],input);
 }
 function call(base,path,{method='GET',body,token,prefer}={}) {
   requirePass([AUTH,REST].includes(base) && path.startsWith('/') && !path.startsWith('//'));
@@ -145,10 +147,10 @@ const data=()=>parse(dataSQL);
 const oidSQL="SELECT jsonb_build_object('relations',(SELECT jsonb_agg(jsonb_build_array(n.nspname||'.'||c.relname,c.oid::text) ORDER BY n.nspname,c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname||'.'||c.relname IN ("+scope.relation_refs.map(x=>"'"+x+"'").join(',')+")),'functions',(SELECT jsonb_agg(jsonb_build_array(n.nspname||'.'||p.proname,p.oid::text) ORDER BY n.nspname,p.proname,p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname||'.'||p.proname IN ("+scope.function_names.map(x=>"'"+x+"'").join(',')+")));";
 const full=()=>({cat:catalog(),oids:parse(oidSQL),data:data()});
 const lockTables=[...new Set([...scope.new_triggers,...scope.new_policies].map(x=>x[1]).filter(t=>!scope.new_tables.includes(t)))].sort();
-function checkPermissions(){
+function checkPermissions(db='postgres'){
   const tbls=scope.new_tables.map(x=>"'"+x+"'").join(',');
-  requirePass(sql(`SELECT count(*) FROM unnest(ARRAY[${tbls}]) t CROSS JOIN unnest(ARRAY['anon','authenticated']) r CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p WHERE has_table_privilege(r,t,p);`)==='0');
-  requirePass(sql(`SELECT count(*) FROM unnest(ARRAY[${tbls}]) t CROSS JOIN unnest(ARRAY['anon','authenticated']) r CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','REFERENCES']) p WHERE has_any_column_privilege(r,t,p);`)==='0');
+  requirePass(logicalSql(db,`SELECT count(*) FROM unnest(ARRAY[${tbls}]) t CROSS JOIN unnest(ARRAY['anon','authenticated']) r CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p WHERE has_table_privilege(r,t,p);`)==='0');
+  requirePass(logicalSql(db,`SELECT count(*) FROM unnest(ARRAY[${tbls}]) t CROSS JOIN unnest(ARRAY['anon','authenticated']) r CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','REFERENCES']) p WHERE has_any_column_privilege(r,t,p);`)==='0');
 }
 function expectSqlFailure(input,marker){
   const args=['compose','-p',project,'--project-directory',root,'--env-file',envPath,'-f',join(root,'compose.yaml'),'exec','-T','db','psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-qAt','-f','-'];
@@ -182,6 +184,117 @@ const expectedFail=(r,regex)=>requirePass([400,401,403,404].includes(r.status)&&
 const ok=(r)=>{requirePass(r.status===200);return r.json;};
 const lookup=(t,tbl,id)=>rows(call(REST,'/'+tbl+'?select=id&id=eq.'+id,{token:t}));
 const labels=()=>['ps','volume','network'].every(s=>invoke(s==='ps'?['ps','-a','--filter','label='+label,'-q']:[s,'ls','--filter','label='+label,'-q'])==='');
+const depSelect=read('dependency-catalog.sql').toString().trim().replace(/;$/,'');
+const depDigest=()=>sql("SELECT md5((metadata-'settings')::text) FROM ("+depSelect+") q;");
+const logicalDataSQL=(installed)=>"SELECT jsonb_object_agg(name,val) FROM ("+(installed?scope.relation_refs:initial).slice().sort().map(t=>`SELECT '${t}' name,jsonb_build_array(count(*),md5(coalesce(string_agg(to_jsonb(x)::text,'' ORDER BY to_jsonb(x)::text),''))) val FROM ${t} x`).join(' UNION ALL ')+") data;";
+const logicalSql=(db,q)=>psql(prefix+q,'postgres',db);
+const logicalJSON=(db,q)=>JSON.parse(logicalSql(db,q));
+const logicalFingerprint=(db,installed)=>({
+  catalog:logicalJSON(db,catalogSelect+';'),
+  data:logicalJSON(db,logicalDataSQL(installed)),
+});
+function normalizeAcl(x){
+  // ACL order is not semantic after logical restore. Compare every ACL entry, never ignore ACL content.
+  if(Array.isArray(x))return x.map(normalizeAcl);
+  if(x&&typeof x==='object')return Object.fromEntries(Object.entries(x).map(([k,v])=>[k,k==='acl'&&typeof v==='string'&&v.startsWith('{')?'{'+v.slice(1,-1).split(',').sort().join(',')+'}':normalizeAcl(v)]));
+  return x;
+}
+function compareLogical(expected,actual){
+  exact(normalizeAcl(expected.catalog),normalizeAcl(actual.catalog));
+  exact(expected.data,actual.data);
+}
+const backups=new Map();
+const localDumpDir='/tmp/solapath-native-recovery';
+function snapshot(name){
+  requirePass(['baseline','latest'].includes(name)&&!backups.has(name));
+  const file=localDumpDir+'/'+name+'.dump';
+  requirePass(sql("SELECT count(*) FROM pg_subscription;")==='0');
+  requirePass(sql("SELECT count(*) FROM pg_foreign_server;")==='0');
+  requirePass(sql("SELECT count(*) FROM pg_extension WHERE extname IN ('pg_cron','pg_net','http','postgres_fdw','dblink');")==='0');
+  requirePass(sql("SELECT count(*) FROM vault.decrypted_secrets WHERE decrypted_secret IS NOT NULL;")==='0');
+  compose(['exec','-T','db','pg_dump','-U','supabase_admin','-d','postgres','--format=custom','--no-password','--file='+file]);
+  const sum=compose(['exec','-T','db','sha256sum',file]).split(/\s+/)[0];
+  const size=Number(compose(['exec','-T','db','stat','-c','%s',file]));
+  requirePass(/^[a-f0-9]{64}$/.test(sum)&&size>0&&size<100*1024*1024);
+  const listing=compose(['exec','-T','db','pg_restore','--list',file]);
+  requirePass(/TABLE DATA auth users /m.test(listing)&&/TABLE DATA public profiles /m.test(listing)&&/TABLE DATA public shared_prayers /m.test(listing));
+  if(name==='latest')requirePass(/TABLE DATA public community_abuse_reports /m.test(listing)&&/TABLE DATA private safety_events /m.test(listing)&&/TABLE DATA private community_service_restrictions /m.test(listing));
+  backups.set(name,{file,sum,size});
+  console.log('NATIVE_SYNTHETIC_LOGICAL_BACKUP '+name+' bytes='+size+' sha256='+sum);
+}
+function restoreSnapshot(name,db){
+  const b=backups.get(name);requirePass(b&&['solapath_recovery_baseline','solapath_recovery_latest'].includes(db));
+  const actual=compose(['exec','-T','db','sha256sum',b.file]).split(/\s+/)[0];requirePass(actual===b.sum);
+  requirePass(sql("SELECT count(*) FROM pg_database WHERE datname='"+db+"';")==='0');
+  psql("CREATE DATABASE "+db+" OWNER postgres TEMPLATE template0;",'supabase_admin');
+  psql("ALTER DATABASE "+db+" SET search_path TO public,extensions;",'supabase_admin');
+  compose(['exec','-T','db','pg_restore','-U','supabase_admin','--no-password','--exit-on-error','--single-transaction','--dbname='+db,b.file]);
+  requirePass(logicalSql(db,"SELECT current_setting('server_version_num');")==='170012');
+  requirePass(logicalSql(db,"SELECT count(*) FROM cron.job WHERE active;")==='0');
+  requirePass(logicalSql(db,"SELECT count(*) FROM pg_subscription;")==='0');
+  requirePass(logicalSql(db,"SELECT count(*) FROM vault.decrypted_secrets WHERE decrypted_secret IS NOT NULL;")==='0');
+}
+function trialArgs(db='postgres'){
+ return ['compose','-p',project,'--project-directory',root,'--env-file',envPath,'-f',join(root,'compose.yaml'),'exec','-T','db','psql','-X','-U','postgres','-d',db,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-qAt','-f','-'];
+}
+function failedNative(input,marker,requireStdout){
+ const r=spawnSync('docker',trialArgs(),{cwd:root,env,input,encoding:'utf8',timeout:20000,maxBuffer:4*1024*1024});
+ requirePass(r.status!==null&&r.status!==0&&!r.error&&marker.test(r.stderr??''));
+ if(requireStdout)requirePass((r.stdout??'').includes(requireStdout));
+}
+async function openHolder(name,sqlText){
+ requirePass(/^solapath_fixture_[a-z_]+$/.test(name));
+ const child=spawn('docker',trialArgs(),{cwd:root,env,stdio:['pipe','pipe','pipe']});
+ let output='',exit=null;
+ child.stdout.on('data',b=>{output+=b.toString();});
+ child.stderr.on('data',b=>{if(output.length<8192)output+=b.toString();});
+ child.stdin.on('error',()=>{});
+ const ended=new Promise(resolve=>{child.once('exit',(code,signal)=>{exit={code,signal};resolve(exit);});child.once('error',()=>{exit={error:true};resolve(exit);});});
+ const ready='SOLAPATH_HOLDER_READY';
+ child.stdin.write("SET application_name='"+name+"'; BEGIN; SET LOCAL transaction_timeout='20s'; SET LOCAL idle_in_transaction_session_timeout='15s'; "+sqlText+"; SELECT '"+ready+"';\n");
+ let pid=null;
+ try{
+  for(let i=0;i<40;i++){
+   await sleep(125);
+   if(exit)throw new Error('holder exited before readiness');
+   const value=sql("SELECT pid FROM pg_stat_activity WHERE datname='postgres' AND application_name='"+name+"' AND state='idle in transaction' AND xact_start IS NOT NULL AND query LIKE '%SOLAPATH_HOLDER_READY%';");
+   if(/^\d+$/.test(value)){pid=Number(value);break;}
+  }
+  requirePass(pid!==null);
+  return {child,ended,pid,name};
+ }catch(e){child.stdin.end('ROLLBACK;\n');child.kill();throw e;}
+}
+async function releaseHolder(h,{terminate=false}={}){
+ try{
+  if(terminate){
+   requirePass(sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid="+h.pid+" AND application_name='"+h.name+"' AND datname='postgres';")==='t');
+   h.child.stdin.end();
+  }else h.child.stdin.end('ROLLBACK;\n');
+  const result=await Promise.race([h.ended,sleep(4000).then(()=>null)]);
+  requirePass(result!==null);if(!terminate)requirePass(result.code===0);
+  requirePass(sql("SELECT count(*) FROM pg_stat_activity WHERE pid="+h.pid+" AND application_name='"+h.name+"';")==='0');
+ }finally{if(h.child.exitCode===null)h.child.kill();}
+}
+async function nativeContention(begin,guard,base,baseDep){
+ const specs=[
+  {name:'solapath_fixture_advisory_holder',hold:"SELECT pg_advisory_xact_lock(hashtextextended('solapath-core-moderation-first-install',721401))",check:"locktype='advisory' AND granted",marker:/55P03:.*advisory_lock_unavailable/},
+  {name:'solapath_fixture_auth_holder',hold:'LOCK TABLE ONLY auth.users IN ROW EXCLUSIVE MODE',check:"relation='auth.users'::regclass AND mode='RowExclusiveLock' AND granted",marker:/55P03:/},
+  {name:'solapath_fixture_target_holder',hold:'LOCK TABLE ONLY public.profiles IN ACCESS SHARE MODE',check:"relation='public.profiles'::regclass AND mode='AccessShareLock' AND granted",marker:/55P03:/}
+ ];
+ for(const spec of specs){
+  const h=await openHolder(spec.name,spec.hold);
+  try{
+   requirePass(sql("SELECT count(*) FROM pg_locks WHERE pid="+h.pid+" AND "+spec.check+";")==='1');
+   const t=Date.now();failedNative("SET application_name='solapath_fixture_contender';"+begin+guard+body+'COMMIT;',spec.marker);
+   requirePass(Date.now()-t<5000);
+   requirePass(sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='solapath_fixture_contender';")==='0');
+   requirePass(sql("SELECT count(*) FROM pg_stat_activity WHERE pid="+h.pid+" AND application_name='"+spec.name+"' AND state='idle in transaction';")==='1');
+  }finally{await releaseHolder(h);}
+  exact(full(),base);requirePass(depDigest()===baseDep);
+  mark('NATIVE_INDEPENDENT_'+spec.name.replace('solapath_fixture_','').toUpperCase()+'_IMMEDIATE_REJECTION_ROLLBACK_EXACT');
+ }
+}
+
 if(process.argv.includes('--preflight')){
   requirePass(totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',59)==='287082');
   const parts=scope.files.map(f=>{const b=read('moderation/'+f.path.split('/').at(-1));requirePass(sha256(b)===f.sha256);const m=b.toString().match(/^((?:--[^\n]*\n|\s)*)BEGIN;\s*\n([\s\S]*)\nCOMMIT;\s*$/);requirePass(m);return '-- BEGIN SOURCE '+f.path.split('/').at(-1)+' SHA256 '+f.sha256+'\n'+m[1]+m[2]+'\n-- END SOURCE '+f.path.split('/').at(-1)+'\n';});
@@ -241,19 +354,44 @@ try{
   INSERT INTO public.circle_members(circle_id,profile_id,role) VALUES ('${circle}','${a.id}','OWNER'),('${circle}','${b.id}','MEMBER');
   INSERT INTO private.app_admins(profile_id,role) VALUES ('${c.id}','APP_OWNER');
   INSERT INTO public.shared_reflections(id,profile_id,circle_id,body,visibility) VALUES ('${legacy}','${a.id}','${circle}','Historical synthetic content','circle'); COMMIT;`);
-  stage='native baseline fingerprints';const base=full();structure(base.cat,false);const md=digest();
+  stage='stop synthetic Auth during backup';compose(['stop','auth']);
+  stage='synthetic Auth FK-lock privilege';psql("GRANT MAINTAIN ON auth.users TO postgres;",'supabase_admin');
+  requirePass(sql("SELECT has_table_privilege('postgres','auth.users','MAINTAIN') AND has_column_privilege('postgres','auth.users','id','REFERENCES');")==='t');
+  stage='native baseline fingerprints';const base=full();structure(base.cat,false);const md=digest(), baseDep=depDigest();
+  requirePass(/^[a-f0-9]{32}$/.test(baseDep));
+  requirePass(lockTables.length===33);
+  const beforeLogical=logicalFingerprint('postgres',false);
+  stage='native baseline dump and isolated logical restore';compose(['exec','-T','db','mkdir','-m','700',localDumpDir]);
+  snapshot('baseline');restoreSnapshot('baseline','solapath_recovery_baseline');
+  compareLogical(beforeLogical,logicalFingerprint('solapath_recovery_baseline',false));
+  structure(logicalJSON('solapath_recovery_baseline',catalogSelect+';'),false);
+  mark('NATIVE_PG_DUMP_PG_RESTORE_BASELINE_38_RELATIONS_5_ROUTINES_DATA_ACL_MATCH');
+  exact(full(),base);
   requirePass(/^[a-f0-9]{32}$/.test(md));mark('BASELINE_38_RELATIONS_FIVE_ROUTINES_AND_DATA_DIGESTS');
-  const begin="BEGIN; SET LOCAL search_path=pg_catalog,public; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='30s'; SELECT pg_advisory_xact_lock(hashtextextended('solapath-core-moderation-first-install',721401)); LOCK TABLE "+lockTables.join(',')+" IN ACCESS EXCLUSIVE MODE;";
-  const guard=`DO $native_guard$ BEGIN IF current_setting('server_version_num')<>'170012' OR (SELECT count(*) FROM auth.users)<>4 OR EXISTS(SELECT 1 FROM auth.users WHERE id NOT IN (${[a,b,c,d].map(p=>"'"+p.id+"'").join(',')}) OR email NOT LIKE 'fixture-%@example.com') THEN RAISE EXCEPTION 'exact_native_synthetic_fixture_required'; END IF; IF (SELECT md5(metadata::text) FROM (${catalogSelect}) q)<>'${md}' THEN RAISE EXCEPTION 'exact_local_catalog_required'; END IF; END $native_guard$;`;
+  const begin="BEGIN; SET LOCAL search_path=pg_catalog,public; SET LOCAL transaction_timeout='60s'; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='1s'; SET LOCAL idle_in_transaction_session_timeout='10s'; DO $$ BEGIN IF NOT pg_try_advisory_xact_lock(hashtextextended('solapath-core-moderation-first-install',721401)) THEN RAISE EXCEPTION 'advisory_lock_unavailable' USING ERRCODE='55P03'; END IF; END $$; LOCK TABLE ONLY auth.users IN SHARE ROW EXCLUSIVE MODE NOWAIT; LOCK TABLE "+lockTables.map(t=>'ONLY '+t).join(',')+" IN ACCESS EXCLUSIVE MODE NOWAIT;";
+  const verifyLocks=`DO $$ BEGIN IF (SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid=l.relation JOIN pg_namespace n ON n.oid=c.relnamespace WHERE l.pid=pg_backend_pid() AND l.granted AND l.mode='AccessExclusiveLock' AND n.nspname||'.'||c.relname IN (${lockTables.map(t=>"'"+t+"'").join(',')}))<>33 OR NOT EXISTS(SELECT 1 FROM pg_locks WHERE pid=pg_backend_pid() AND relation='auth.users'::regclass AND mode='ShareRowExclusiveLock' AND granted) OR current_setting('transaction_timeout')<>'1min' OR current_setting('statement_timeout')<>'30s' OR current_setting('lock_timeout')<>'1s' OR current_setting('idle_in_transaction_session_timeout')<>'10s' OR current_setting('session_replication_role')<>'origin' THEN RAISE EXCEPTION 'native_lock_or_timeout_mismatch'; END IF; END $$;`;
+
+  const guard=`DO $native_guard$ BEGIN IF current_setting('server_version_num')<>'170012' OR (SELECT count(*) FROM auth.users)<>4 OR EXISTS(SELECT 1 FROM auth.users WHERE id NOT IN (${[a,b,c,d].map(p=>"'"+p.id+"'").join(',')}) OR email NOT LIKE 'fixture-%@example.com') THEN RAISE EXCEPTION 'exact_native_synthetic_fixture_required'; END IF; IF (SELECT md5(metadata::text) FROM (${catalogSelect}) q)<>'${md}' THEN RAISE EXCEPTION 'exact_local_catalog_required'; END IF; IF (SELECT md5((metadata-'settings')::text) FROM (${depSelect}) d)<>'${baseDep}' THEN RAISE EXCEPTION 'supplemental_dependency_mismatch'; END IF; END $native_guard$;`;
   const post=`DO $native_post$ DECLARE j jsonb; BEGIN SELECT metadata INTO j FROM (${catalogSelect}) q; IF jsonb_array_length(j->'relations')<>45 OR jsonb_array_length(j->'functions')<>38 OR EXISTS (SELECT 1 FROM jsonb_array_elements(j->'functions') v WHERE (v->>'anon')::boolean) THEN RAISE EXCEPTION 'postinstall_catalog_mismatch'; END IF; END $native_post$;`;
+  stage='independent native contention';await nativeContention(begin,guard,base,baseDep);
+  stage='real transaction timeout';failedNative("SET application_name='solapath_fixture_timeout'; BEGIN; SET LOCAL transaction_timeout='1s'; SET LOCAL statement_timeout='5s'; CREATE TABLE private.fixture_deadline_marker(id int); SELECT 'DEADLINE_WRITE_STAGED'; SELECT pg_sleep(3); COMMIT;",/terminating connection due to transaction timeout/i,'DEADLINE_WRITE_STAGED');
+  requirePass(sql("SELECT to_regclass('private.fixture_deadline_marker') IS NULL AND NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE application_name='solapath_fixture_timeout');")==='t');exact(full(),base);requirePass(depDigest()===baseDep);mark('NATIVE_TRANSACTION_TIMEOUT_TERMINATED_PRECOMMIT_AND_ROLLED_BACK');
+  stage='real precommit connection termination';const disconnected=await openHolder('solapath_fixture_disconnect','CREATE TABLE private.fixture_disconnect_marker(id int)');
+  await releaseHolder(disconnected,{terminate:true});
+  requirePass(sql("SELECT to_regclass('private.fixture_disconnect_marker') IS NULL;")==='t');exact(full(),base);requirePass(depDigest()===baseDep);mark('NATIVE_TERMINATED_PRECOMMIT_SESSION_ROLLBACK_EXACT');
+  stage='supplemental inbound dependency drift';expectSqlFailure(begin+"CREATE TABLE public.fixture_external_fk(id uuid PRIMARY KEY,profile_id uuid REFERENCES public.profiles(id));"+guard+body+'COMMIT;','supplemental_dependency_mismatch');exact(full(),base);requirePass(depDigest()===baseDep);mark('NATIVE_OUT_OF_SCOPE_INBOUND_FK_DRIFT_REJECTED');
+  stage='checked bounded lock set';sql(begin+verifyLocks+guard+'ROLLBACK;');exact(full(),base);mark('NATIVE_34_EXPLICIT_LOCKS_AND_FOUR_TIMEOUTS_OBSERVED');
   stage='wrong catalog drift rollback';expectSqlFailure(begin+'GRANT EXECUTE ON FUNCTION public.push_claim_activity(uuid) TO anon;'+guard+body+'COMMIT;','exact_local_catalog_required');exact(full(),base);mark('ACL_DRIFT_REJECTED_AND_ROLLED_BACK');
   stage='collision rollback';expectSqlFailure(begin+'CREATE TABLE private.safety_checks(id int);'+guard+body+'COMMIT;','exact_local_catalog_required');exact(full(),base);mark('PARTIAL_INSTALL_COLLISION_REJECTED_AND_ROLLED_BACK');
   stage='intentional late failure';expectSqlFailure(begin+guard+body+post+"DO $$ BEGIN RAISE EXCEPTION 'intentional_native_late_failure'; END $$; COMMIT;",'intentional_native_late_failure');exact(full(),base);mark('LATE_FAILURE_ROLLBACK_CATALOG_OIDS_DATA_EXACT');
   stage='successful full explicit rollback';sql(begin+guard+body+post+'ROLLBACK;');exact(full(),base);mark('SUCCESS_ROLLBACK_CATALOG_OIDS_DATA_EXACT');
-  stage='one disposable local commit';sql(begin+guard+body+post+'COMMIT;');const installed=full();structure(installed.cat,true);checkPermissions();exact(installed.data,base.data);mark('NATIVE_ATOMIC_INSTALL_FULL_SCOPE_45_RELATIONS_38_ROUTINES_57_TRIGGERS_23_POLICIES_168_GRANTS');
+  stage='one disposable local commit with simulated lost acknowledgement';failedNative("SET application_name='solapath_fixture_commit_uncertain';"+begin+verifyLocks+guard+body+post+"COMMIT; SELECT pg_terminate_backend(pg_backend_pid());",/terminating connection due to administrator command/i);
+  requirePass(sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='solapath_fixture_commit_uncertain';")==='0');
+  const installed=full();structure(installed.cat,true);checkPermissions();exact(installed.data,base.data);mark('NATIVE_COMMIT_OBSERVED_BY_INDEPENDENT_READBACK_AFTER_SIMULATED_LOST_ACK_45_RELATIONS_38_ROUTINES_168_GRANTS');
   stage='reinstall refused';expectSqlFailure(begin+guard+body+'COMMIT;','exact_local_catalog_required');exact(full(),installed);mark('REAPPLICATION_REFUSED_NO_MUTATION');
   stage='local alternate reviewer appointment';
   sql(`INSERT INTO private.safety_backups(profile_id,active_until,enabled) VALUES ('${d.id}',now()+interval '1 hour',true);`);
+  stage='restart isolated Auth after baseline dump';compose(['up','-d','--pull','never','--no-build','--wait','--wait-timeout','180','auth']);checkIsolation(['db','auth']);
   stage='fresh signed login after installation';const ta=login(a).token,tb=login(b).token,tc1=login(c).token,td1=login(d).token;
   for(const [p,t] of [[a,ta],[b,tb],[c,tc1],[d,td1]])claim(t,p,'aal1');
   stage='start private PostgREST';compose(['up','-d','--pull','never','--no-build','--wait','--wait-timeout','180','rest']);checkIsolation(['db','auth','rest']);
@@ -301,11 +439,32 @@ try{
   requirePass(sql("SELECT count(*) FROM public.shared_reflections WHERE id='"+legacy+"';")==='1'&&sql('SELECT count(*) FROM private.safety_events;')==='4');
   requirePass(ok(rpc('owner_community_page',page,tc)).items.length===0);
   mark('INDEPENDENT_REVIEWER_CONFLICT_PRIVACY_NO_FALSE_ATTRIBUTION_REMOVAL_RESTRICTION_FOUR_AUDITS');
+  stage='quiesce isolated services before latest snapshot';compose(['stop','rest','auth']);
+  const afterLogical=logicalFingerprint('postgres',true);
+  requirePass(afterLogical.data['public.community_abuse_reports'][0]===2&&afterLogical.data['private.safety_events'][0]===4&&afterLogical.data['private.community_service_restrictions'][0]===1);
+  stage='older restore cannot preserve recent reports';requirePass(logicalSql('solapath_recovery_baseline',"SELECT to_regclass('public.community_abuse_reports') IS NULL AND NOT EXISTS(SELECT 1 FROM public.shared_prayers WHERE id='"+postId+"');")==='t');
+  mark('STALE_NATIVE_BASELINE_RESTORE_MISSING_NEW_MODERATION_AND_CONTENT');
+  stage='native latest dump and isolated logical restore';snapshot('latest');restoreSnapshot('latest','solapath_recovery_latest');
+  const restored=logicalFingerprint('solapath_recovery_latest',true);compareLogical(afterLogical,restored);structure(restored.catalog,true);checkPermissions('solapath_recovery_latest');
+  requirePass(restored.data['public.community_abuse_reports'][0]===2&&restored.data['private.safety_events'][0]===4&&restored.data['private.community_service_restrictions'][0]===1);
+  mark('NATIVE_LATEST_LOGICAL_RESTORE_PRESERVES_ALL_SCOPED_DATA_ACL_REPORTS_AUDITS_RESTRICTION');
+  stage='restored synthetic low assurance and restricted-write safeguards';
+  const claims=id=>JSON.stringify({sub:id,role:'authenticated',aal:'aal1'});
+  const deniedOnRestore=(query,marker,id)=>{const r=spawnSync('docker',trialArgs('solapath_recovery_latest'),{cwd:root,env,input:"BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claims','"+claims(id)+"',true); "+query+"; ROLLBACK;",encoding:'utf8',timeout:15000,maxBuffer:1024*1024});requirePass(r.status!==null&&r.status!==0&&!r.error&&marker.test(r.stderr??''));};
+  deniedOnRestore("SELECT public.owner_portal_access()",/mfa_required/,c.id);
+  deniedOnRestore("SELECT * FROM public.community_abuse_reports",/permission denied/,b.id);
+  deniedOnRestore("INSERT INTO public.shared_prayers(title,profile_id,circle_id,visibility) VALUES('Restricted fixture','"+a.id+"','"+circle+"','circle')",/restricted|community_content_not_posted/,a.id);
+  const visible=logicalSql('solapath_recovery_latest',"BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claims','"+claims(b.id)+"',true); SELECT count(*) FROM public.shared_prayers WHERE id='"+postId+"'; ROLLBACK;").split(/\r?\n/).at(-1);
+  requirePass(visible==='0');compareLogical(afterLogical,logicalFingerprint('solapath_recovery_latest',true));compareLogical(afterLogical,logicalFingerprint('postgres',true));
+  mark('NATIVE_RESTORED_RLS_LOW_AAL_RESTRICTION_AND_SOURCE_DATA_PRESERVED');
+  stage='retire native logical backup files';compose(['exec','-T','db','rm','-rf',localDumpDir]);
+  requirePass(compose(['exec','-T','db','sh','-c','test ! -e /tmp/solapath-native-recovery && echo CLEAN'])==='CLEAN');
+  mark('SYNTHETIC_LOGICAL_DUMP_FILES_RETIRED');
   passed=true;
 }catch(e){console.log('FAIL_STAGE '+stage);console.log('FAIL_CLASS '+(e?.name??'Error'));const loc=String(e?.stack??'').match(/verify\.mjs:(\d+):(\d+)/);if(loc)console.log('FAIL_SOURCE_LINE '+loc[1]);}
 finally{
   try{if(own)compose(['down','--volumes','--remove-orphans','--timeout','10']);if(dockerConfig)requirePass(labels());cleaned=true;mark('SCOPED_CONTAINERS_NETWORK_VOLUMES_REMOVED');}catch{console.log('CLEANUP_NOT_VERIFIED');}
   try{if(envCreated)unlinkSync(envPath);if(dockerConfig)rmSync(dockerConfig,{recursive:true,force:true});requirePass(!existsSync(envPath));mark('SYNTHETIC_CREDENTIAL_FILE_RETIRED');}catch{cleaned=false;}
 }
-if(passed&&cleaned)console.log('SOLAPATH_NATIVE_POSTGRES_SIGNED_SYNTHETIC_AUTH_FULL_PASS; CLEANUP_PASS');
+if(passed&&cleaned)console.log('SOLAPATH_NATIVE_RECOVERY_CONCURRENT_LOCKING_AND_SIGNED_SYNTHETIC_MODERATION_FULL_PASS; CLEANUP_PASS');
 else {console.log('SOLAPATH_NATIVE_POSTGRES_SIGNED_SYNTHETIC_AUTH_NOT_PASSED');process.exitCode=1;}
