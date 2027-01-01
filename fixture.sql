@@ -27,10 +27,10 @@ CREATE FUNCTION fixture.owner_lock(o uuid) RETURNS void LANGUAGE plpgsql VOLATIL
  PERFORM pg_advisory_xact_lock(hashtextextended('solapath:closure:v2:'||o::text,0));
 END$$;
 CREATE FUNCTION fixture.open_owner(o uuid) RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path='' AS $$SELECT o IS NOT NULL AND NOT EXISTS(SELECT FROM fixture.closure WHERE owner=o)$$;
-CREATE FUNCTION fixture.actor_open() RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
+CREATE FUNCTION fixture.actor_open(owner_path text) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
 DECLARE o uuid:=auth.uid(); s text:=auth.jwt()->>'session_id';
 BEGIN
- IF o IS NULL OR s IS NULL OR s!~'^[a-f0-9-]{36}$' THEN RETURN false; END IF;
+ IF o IS NULL OR owner_path IS DISTINCT FROM o::text OR s IS NULL OR s!~'^[a-f0-9-]{36}$' THEN RETURN false; END IF;
  RETURN fixture.open_owner(o) AND EXISTS(SELECT FROM auth.sessions ss JOIN auth.users u ON u.id=ss.user_id WHERE ss.id=s::uuid AND ss.user_id=o AND (ss.not_after IS NULL OR ss.not_after>clock_timestamp()) AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until<=clock_timestamp()));
 END$$;
 CREATE FUNCTION fixture.guard_personal() RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$BEGIN
@@ -116,7 +116,7 @@ CREATE FUNCTION fixture.observe_final(o uuid,c uuid,s uuid) RETURNS boolean LANG
  UPDATE fixture.closure SET state='confirmed',final_seen=true WHERE owner=o AND cid=c AND sid=s AND state='auth_authorized' AND storage_seen AND data_seen AND auth_claimed; RETURN FOUND;
 END$$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA fixture FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION fixture.actor_open() TO authenticated,supabase_storage_admin;
+GRANT EXECUTE ON FUNCTION fixture.actor_open(text) TO authenticated,supabase_storage_admin;
 GRANT EXECUTE ON FUNCTION fixture.guard_storage() TO supabase_storage_admin;
 GRANT EXECUTE ON FUNCTION fixture.prepare(uuid,uuid,text),fixture.state(uuid,uuid,uuid),fixture.commit_data(uuid,uuid,uuid),fixture.authorize_auth(uuid,uuid,uuid) TO fixture_route;
 GRANT EXECUTE ON FUNCTION fixture.state(uuid,uuid,uuid),fixture.inventory(uuid,uuid,uuid,uuid),fixture.observe_storage(uuid,uuid,uuid,uuid),fixture.observe_data(uuid,uuid,uuid),fixture.observe_final(uuid,uuid,uuid) TO fixture_observer;

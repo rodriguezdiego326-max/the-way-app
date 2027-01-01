@@ -5,6 +5,6 @@ DO $$BEGIN
  NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='storage' AND c.relname='objects' AND r.rolname=current_user AND c.relrowsecurity)
  THEN RAISE EXCEPTION 'fixture storage owner/RLS unavailable'; END IF;
 END$$;
-CREATE POLICY fixture_own_storage ON storage.objects FOR ALL TO authenticated USING(bucket_id='sermon-transcription-temp' AND split_part(name,'/',1)=auth.uid()::text AND fixture.actor_open()) WITH CHECK(bucket_id='sermon-transcription-temp' AND split_part(name,'/',1)=auth.uid()::text AND fixture.actor_open());
+CREATE POLICY fixture_own_storage ON storage.objects FOR ALL TO authenticated USING(bucket_id='sermon-transcription-temp' AND fixture.actor_open(split_part(name,'/',1))) WITH CHECK(bucket_id='sermon-transcription-temp' AND fixture.actor_open(split_part(name,'/',1)));
 CREATE TRIGGER fixture_storage_guard BEFORE INSERT OR UPDATE ON storage.objects FOR EACH ROW EXECUTE FUNCTION fixture.guard_storage();
 COMMIT;

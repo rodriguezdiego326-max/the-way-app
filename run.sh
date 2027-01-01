@@ -136,10 +136,12 @@ migrate "$AUTH-migrate" "$AUTH_IMAGE" "$WORK/auth.env" Auth gotrue migrate
 [[ "$(printf '%s\n' "select to_regclass('auth.users') is not null and to_regclass('auth.sessions') is not null and to_regclass('storage.objects') is not null and to_regclass('cron.job') is null and not exists(select from auth.users) and not exists(select from storage.objects);" | psql_local)" == t ]]
 echo 'PASS actual Auth and Storage schema empty, no cron'
 psql_local <fixture.sql >/dev/null
+echo "PASS native synthetic control schema installed"
 # Actual storage objects is owned by supabase_storage_admin, not postgres in
 # this pinned image. Do not elevate postgres or any ordinary service role,
 # and do not ALTER the already-enabled RLS setting. Verify owner first.
 [[ "$(printf '%s\n' "SELECT r.rolname||':'||c.relrowsecurity::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='storage' AND c.relname='objects';" | psql_local)" == supabase_storage_admin:true ]]
+echo 'PASS verified actual Storage table owner and existing RLS'
 docker exec -i "$DB_ID" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U supabase_storage_admin -d postgres' <storage-owner.TEST-ONLY.sql >/dev/null
 echo 'PASS isolated test-only closure schema plus actual storage-owner policy/trigger installed'
 AID=$(docker create "${common[@]}" --name "$AUTH" --env-file "$WORK/auth.env" "$AUTH_IMAGE"); OWN+=("$AID"); assert_container "$AID" created; docker start "$AID" >/dev/null; assert_container "$AID" running; route_guard "$AID"

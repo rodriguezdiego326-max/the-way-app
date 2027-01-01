@@ -9,3 +9,6 @@ Second isolated run confirmed native owner/RLS precondition but socket authentic
 
 ### Exact image admission
 One pull per original pinned digest, anonymous fresh local Docker configuration, explicit linux/amd64 and RepoDigests checks. The only emitted pull failure details are the exact public ref, fixed error category, and exit code; raw logs are privately retired. Stop before service creation if any image fails. No alternative registries or tags. Backing file enumeration now fails closed if find fails.
+
+### Storage policy dependency correction
+Previous exact-digest admission passed all three images and native migrations but returned 42501 on the Auth schema while installing the test policy. Bind the owner path inside the existing narrowly granted SECURITY DEFINER actor_open(text) session predicate; the Storage policy no longer directly references auth.uid(). No new Auth schema grant, RLS relaxation, provider image or environment change. Additional source markers separate control schema and policy installation.
