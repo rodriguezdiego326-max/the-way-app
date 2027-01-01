@@ -29,7 +29,7 @@ function launch(args,input){
 }
 const psqlArgs=['exec','-i',db,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-h','/var/run/postgresql','-U','postgres','-d','postgres'];
 const sql=(q,label='native admin SQL')=>docker(psqlArgs,q+'\n',label);
-const fixtureRoles=['fixture_route','fixture_observer','fixture_eraser','fixture_writer'];
+const fixtureRoles=['fixture_route','fixture_observer','fixture_eraser','fixture_writer','fixture_support'];
 const privateRoleArgs=r=>{
  check(fixtureRoles.includes(r),'fixture role');
  return ['exec','-i',nativeClient,'sh','-c','umask 077; PGPASSFILE="/tmp/actual-closure-$1.pgpass" exec psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h "$2" -U "$1" -d postgres','fixture-login',r,dbIP];
@@ -177,7 +177,11 @@ try{
  stage='native writer permission admission';
  await admitNativeRoles(a.owner);
  stage='native writer and closure contention';
- const rcpt=hash(randomBytes(32));
+ const receiptSecret=randomBytes(32),rcpt=hash(receiptSecret);
+ const receiptStatus=secret=>j('fixture_support','SELECT fixture.receipt_status('+quoted(hash(secret))+');');
+ const receiptEquals=(secret,status)=>{const v=receiptStatus(secret);check(v.status===status&&Object.keys(v).sort().join(',')===(status==='receipt_unavailable'?'status':'accountDeletionComplete,providerConfirmed,status')&&(status==='receipt_unavailable'||(v.accountDeletionComplete===false&&v.providerConfirmed===false)),'receipt coarse state '+status);};
+ // Generic legacy client envelope: no success before independently confirmed final state.
+ const closureResponse=result=>result.status==='complete'?{status:200,body:{ok:true}}:{status:503,body:{ok:false,error:'deletion_failed',step:'auth'}};
  const prepareArgs=[a.owner,a.session,rcpt].map(quoted).join(',');
  // Three authenticated persistent psql sessions; commits only after exact pg_locks evidence.
  const pre=session('fixture_writer');
@@ -220,6 +224,12 @@ try{
  stage='fenced permission boundaries';
  check(role('fixture_route','SELECT fixture.prepare('+prepareArgs+');')===cid,'same receipt idempotent');
  check(role('fixture_route','SELECT fixture.prepare('+[a.owner,a.session,hash(randomBytes(32))].map(quoted).join(',')+');')==='','replacement receipt refused');
+ check(role('fixture_route','SELECT fixture.prepare('+[a.owner,b.session,rcpt].map(quoted).join(',')+');')==='','wrong-session receipt refused');
+ receiptEquals(receiptSecret,'awaiting_independent_observation');
+ receiptEquals(randomBytes(32),'receipt_unavailable');
+ for(const r of ['fixture_route','fixture_observer','fixture_eraser','fixture_writer'])await deny(r,'SELECT fixture.receipt_status('+quoted(rcpt)+');');
+ for(const query of ['SELECT * FROM fixture.closure;','SELECT * FROM fixture.personal;','SELECT * FROM auth.users;','SELECT fixture.state('+rpcArgs(scope)+');','SELECT fixture.observe_final('+rpcArgs(scope)+');','SELECT fixture.prepare('+prepareArgs+');'])await deny('fixture_support',query);
+ pass('RECEIPT_SCOPED_NATIVE_PERMISSIONS_AND_WRONG_SECRET_PASS');
  const state=getState(scope),lease=state.lease;check(uuid.test(lease),'scope lease');
  noSuccess(await read(a,0),'fenced user Storage read');
  noSuccess(await upload(a,3,late),'fenced user Storage write');
@@ -279,6 +289,9 @@ try{
  check(!observe('observe_final',scope),'cannot confirm before Auth removal');
  const third=await advanceClosure(scope,authority,authPort);check(third.status==='pending'&&third.reason==='auth-result-unconfirmed','lost ACK pending');
  const fourth=await advanceClosure(scope,authority,authPort);check(fourth.status==='pending'&&fourth.reason==='await-independent-confirmation'&&authCalls===1,'one-shot no double call');
+ receiptEquals(receiptSecret,'awaiting_independent_observation');
+ check(JSON.stringify(closureResponse(third))===JSON.stringify({status:503,body:{ok:false,error:'deletion_failed',step:'auth'}}),'lost acknowledgement legacy response remains failure');
+ pass('RECEIPT_LOST_AUTH_ACK_AND_LEGACY_PENDING_PASS');
  pass('actual GoTrue hard delete following persisted one-shot authorization; lost successful response stays pending without reissue');
  const missingAuth=await api('auth','/admin/users/'+a.owner,'GET',key);check(missingAuth.status===404,'independent GoTrue admin lookup absent HTTP '+missingAuth.status);
  noSuccess(await api('auth','/user','GET',a.token),'deleted Auth identity token');
@@ -294,7 +307,14 @@ try{
  truth("SELECT NOT EXISTS(SELECT FROM public.profiles WHERE id="+selectOwner(a)+") AND NOT EXISTS(SELECT FROM public.sermon_notes WHERE profile_id="+selectOwner(a)+") AND NOT EXISTS(SELECT FROM private.welcome_email_jobs WHERE user_id="+selectOwner(a)+") AND EXISTS(SELECT FROM public.profiles WHERE id="+selectOwner(b)+") AND EXISTS(SELECT FROM public.sermon_notes WHERE profile_id="+selectOwner(b)+") AND EXISTS(SELECT FROM private.welcome_email_jobs WHERE user_id="+selectOwner(b)+");",'source target absence and peer row preservation');
  pass('FULL_SOURCE_ACTUAL_HTTP_CLOSURE_SOURCE_ROWS_AND_PEER_PRESERVED_PASS');
  check(observe('observe_final',scope),'separate scoped final attestation');
- check((await advanceClosure(scope,authority,authPort)).status==='complete'&&authCalls===1,'only observer final state completes');
+ const final=await advanceClosure(scope,authority,authPort);
+ check(final.status==='complete'&&authCalls===1,'only observer final state completes');
+ check(JSON.stringify(closureResponse(final))===JSON.stringify({status:200,body:{ok:true}}),'legacy envelope success only after independent confirmation');
+ receiptEquals(receiptSecret,'database_confirmation_only');
+ receiptEquals(randomBytes(32),'receipt_unavailable');
+ sql('UPDATE fixture.closure SET receipt_expires_at=clock_timestamp()-interval \'1 second\' WHERE owner='+selectOwner(a)+' AND cid='+quoted(cid)+';');
+ receiptEquals(receiptSecret,'receipt_unavailable');
+ pass('RECEIPT_DB_ONLY_INDEPENDENT_CONFIRMATION_EXPIRY_AND_LEGACY_SUCCESS_PASS');
  pass('real Auth identity/admin/password/refresh removal, SQL user/session/identity absence, peer account and byte-exact files preserved; observer-only completion');
  console.log('ACTUAL_API_E2E_PASS checks='+checks);
 }catch(e){console.error('STOP '+stage+' — '+(e instanceof FixtureFailure?e.message:'unexpected fixture error; details withheld').replace(/[^a-zA-Z0-9 _:+-]/g,'').slice(0,180));process.exitCode=1;}finally{for(const h of activeSessions)h.stop();}

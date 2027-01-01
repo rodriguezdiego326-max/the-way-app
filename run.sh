@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # No repo, cloud, provider, Supabase or CI secret variables consumed.
-[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-existing-owner-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
+[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-actual-receipt-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 sha256sum -c --quiet MANIFEST.sha256

@@ -8,11 +8,13 @@ CREATE ROLE fixture_route NOLOGIN;
 CREATE ROLE fixture_observer NOLOGIN;
 CREATE ROLE fixture_eraser NOLOGIN;
 CREATE ROLE fixture_writer NOLOGIN;
+CREATE ROLE fixture_support NOLOGIN;
 CREATE SCHEMA fixture;
 REVOKE ALL ON SCHEMA fixture FROM PUBLIC;
-GRANT USAGE ON SCHEMA fixture TO fixture_route,fixture_observer,fixture_eraser,fixture_writer,authenticated,supabase_storage_admin;
+GRANT USAGE ON SCHEMA fixture TO fixture_route,fixture_observer,fixture_eraser,fixture_writer,fixture_support,authenticated,supabase_storage_admin;
 CREATE TABLE fixture.closure(
  owner uuid PRIMARY KEY, sid uuid NOT NULL, cid uuid UNIQUE NOT NULL DEFAULT gen_random_uuid(), lease uuid UNIQUE NOT NULL DEFAULT gen_random_uuid(), receipt text UNIQUE NOT NULL CHECK(receipt~'^[a-f0-9]{64}$'),
+ receipt_expires_at timestamptz NOT NULL DEFAULT (clock_timestamp()+interval '24 hours'),
  state text NOT NULL DEFAULT 'fenced' CHECK(state IN ('fenced','data_committed','auth_authorized','confirmed')),
  storage_seen boolean NOT NULL DEFAULT false,data_seen boolean NOT NULL DEFAULT false,final_seen boolean NOT NULL DEFAULT false,
  finalizer uuid UNIQUE, auth_claimed boolean NOT NULL DEFAULT false
@@ -120,10 +122,20 @@ CREATE FUNCTION fixture.observe_final(o uuid,c uuid,s uuid) RETURNS boolean LANG
  IF EXISTS(SELECT FROM auth.users WHERE id=o) OR EXISTS(SELECT FROM auth.sessions WHERE user_id=o) OR EXISTS(SELECT FROM auth.identities WHERE user_id=o) OR EXISTS(SELECT FROM auth.refresh_tokens WHERE user_id::text=o::text) OR EXISTS(SELECT FROM fixture.personal WHERE owner=o) OR EXISTS(SELECT FROM public.profiles WHERE id=o) OR EXISTS(SELECT FROM public.sermon_notes WHERE profile_id=o) OR EXISTS(SELECT FROM private.welcome_email_jobs WHERE user_id=o) OR EXISTS(SELECT FROM storage.objects z WHERE z.owner=o OR z.owner_id=o::text OR split_part(z.name,'/',1)=o::text) THEN RETURN false; END IF;
  UPDATE fixture.closure SET state='confirmed',final_seen=true WHERE owner=o AND cid=c AND sid=s AND state='auth_authorized' AND storage_seen AND data_seen AND auth_claimed; RETURN FOUND;
 END$$;
+-- Synthetic support receipt: only coarse database state, never provider proof or identifiers.
+CREATE FUNCTION fixture.receipt_status(d text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
+ SELECT coalesce((SELECT jsonb_build_object('status',
+ CASE WHEN x.state='confirmed' AND x.storage_seen AND x.data_seen AND x.final_seen AND x.auth_claimed
+ THEN 'database_confirmation_only' ELSE 'awaiting_independent_observation' END,
+ 'providerConfirmed',false,'accountDeletionComplete',false)
+ FROM fixture.closure x WHERE x.receipt=d AND x.receipt_expires_at>clock_timestamp()),
+ jsonb_build_object('status','receipt_unavailable'))
+$$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA fixture FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION fixture.actor_open(text) TO authenticated,supabase_storage_admin;
 GRANT EXECUTE ON FUNCTION fixture.guard_storage() TO supabase_storage_admin;
 GRANT EXECUTE ON FUNCTION fixture.prepare(uuid,uuid,text),fixture.state(uuid,uuid,uuid),fixture.commit_data(uuid,uuid,uuid),fixture.authorize_auth(uuid,uuid,uuid) TO fixture_route;
 GRANT EXECUTE ON FUNCTION fixture.state(uuid,uuid,uuid),fixture.inventory(uuid,uuid,uuid,uuid),fixture.observe_storage(uuid,uuid,uuid,uuid),fixture.observe_data(uuid,uuid,uuid),fixture.observe_final(uuid,uuid,uuid) TO fixture_observer;
 GRANT EXECUTE ON FUNCTION fixture.claim_auth(uuid,uuid,uuid,uuid) TO fixture_eraser;
+GRANT EXECUTE ON FUNCTION fixture.receipt_status(text) TO fixture_support;
 COMMIT;
