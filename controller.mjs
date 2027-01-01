@@ -29,9 +29,82 @@ function launch(args,input){
 }
 const psqlArgs=['exec','-i',db,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-h','/var/run/postgresql','-U','postgres','-d','postgres'];
 const sql=q=>docker(psqlArgs,q+'\n');
-const role=(r,q)=>{check(['fixture_route','fixture_observer','fixture_eraser','fixture_writer','authenticated','service_role'].includes(r),'fixture role');return sql('SET ROLE '+r+'; '+q);};
+const fixtureRoles=['fixture_route','fixture_observer','fixture_eraser','fixture_writer'];
+const privateRoleArgs=r=>{
+ check(fixtureRoles.includes(r),'fixture role');
+ return ['exec','-i',db,'sh','-c','PGPASSFILE="/tmp/actual-closure-$1.pgpass" exec stdbuf -oL -eL psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U "$1" -d postgres','fixture-login',r];
+};
+const role=(r,q)=>docker(privateRoleArgs(r),q+'\n');
 const j=(r,q)=>JSON.parse(role(r,q));
-async function deny(r,q){const v=await launch(psqlArgs,'SET ROLE '+r+'; '+q+'\n');check(v.code!==0&&v.sqlstate==='42501','real privilege must deny');}
+async function deny(r,q){const v=await launch(privateRoleArgs(r),q+'\n');check(v.code!==0&&v.sqlstate==='42501','real privilege must deny '+r+' SQLSTATE '+v.sqlstate);}
+const activeSessions=new Set();
+function session(r){
+ const p=spawn('docker',privateRoleArgs(r),{env:childEnv,stdio:['pipe','pipe','pipe']});
+ let out='',err='',result=null,error=false;
+ const handle={p,send(q){check(!result&&!error,'native session already exited '+r+' '+(result?.sqlstate??'transport'));p.stdin.write(q+'\n');},async line(label,match,ms=15000){
+  const end=Date.now()+ms;
+  while(Date.now()<end){
+   const i=out.indexOf('\n');
+   if(i>=0){const v=out.slice(0,i).trim();out=out.slice(i+1);check(match(v),label+' unexpected output');return v;}
+   if(result||error)throw new FixtureFailure(label+' child exit '+(result?.code??'transport')+' SQLSTATE '+(result?.sqlstate??'unclassified'));
+   await sleep(25);
+  }
+  throw new FixtureFailure(label+' handshake timeout');
+ },async finish(){
+  const end=Date.now()+18000; while(!result&&!error&&Date.now()<end)await sleep(25);
+  check(result&&!error,'native session did not exit '+r);
+  return result;
+ },status(){return result;},stop(){try{p.stdin.end();p.kill();}catch{}}};
+ activeSessions.add(handle);
+ p.stdout.on('data',x=>{out+=x;if(out.length>1024*1024)p.kill();});
+ p.stderr.on('data',x=>{err+=x;if(err.length>1024*1024)p.kill();});
+ p.on('error',()=>{error=true;activeSessions.delete(handle);});
+ p.on('close',code=>{result={code,sqlstate:errCode(err)};activeSessions.delete(handle);});
+ p.stdin.on('error',()=>{});
+ handle.send("SET statement_timeout='24s'; SET idle_in_transaction_session_timeout='24s'; SELECT pg_backend_pid();");
+ return handle;
+}
+async function admitNativeRoles(owner){
+ // Reproduce old role-switch mode before any credential/role changes; retain only boolean and SQLSTATE.
+ check(docker(['exec',db,'sh','-c','command -v stdbuf']).length>0,'line-buffered native psql available');
+ const canSet=sql("SELECT pg_has_role(session_user,'fixture_writer','SET');");
+ check(['t','f'].includes(canSet),'old SET role catalog check');
+ const prior=await launch(psqlArgs,"BEGIN; SET LOCAL ROLE fixture_writer; INSERT INTO fixture.personal(owner,body) VALUES("+quoted(owner)+",'permission-probe'); ROLLBACK;\n");
+ console.log('DIAG prior writer SET role allowed='+canSet+' insert_rollback_exit='+String(prior.code)+' SQLSTATE='+prior.sqlstate);
+ truth("SELECT NOT EXISTS(SELECT FROM fixture.personal WHERE owner="+quoted(owner)+");",'prior probe rolled back');
+ if(canSet==='f') check(prior.code!==0&&prior.sqlstate==='42501','old SET role denial must agree with catalog');
+ for(const r of fixtureRoles){
+  const passphrase=randomBytes(32).toString('hex');
+  sql("ALTER ROLE "+r+" LOGIN PASSWORD '"+passphrase+"';");
+  // Only synthetic private files inside the isolated database container, never CLI secret argument/log.
+  docker(['exec','-i',db,'sh','-c','umask 077; test ! -e "/tmp/actual-closure-$1.pgpass" && cat > "/tmp/actual-closure-$1.pgpass" && chmod 600 "/tmp/actual-closure-$1.pgpass"','fixture-passfile',r],"127.0.0.1:5432:postgres:"+r+":"+passphrase+"\n");
+  check(role(r,"SELECT current_user=session_user AND session_user='"+r+"' AND inet_server_addr()='127.0.0.1'::inet AND inet_client_addr()='127.0.0.1'::inet AND current_database()='postgres' AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR NOT rolcanlogin));")==='t','separate local login least privilege '+r);
+  const wrong=await launch(['exec','-i',db,'sh','-c','PGPASSFILE=/dev/null PGPASSWORD=fixture-intentionally-invalid exec psql -w -X -qAt -h 127.0.0.1 -U "$1" -d postgres','fixture-negative',r],'SELECT 1;\n');
+  check(wrong.code!==0,'wrong password must be rejected '+r);
+ }
+ check(role('fixture_writer',"SELECT has_table_privilege(current_user,'fixture.personal','INSERT') AND NOT has_table_privilege(current_user,'fixture.closure','SELECT') AND NOT has_schema_privilege(current_user,'auth','USAGE');")==='t','writer scoped permissions');
+ check(role('fixture_observer',"SELECT NOT has_table_privilege(current_user,'fixture.closure','SELECT') AND NOT has_table_privilege(current_user,'fixture.personal','INSERT') AND NOT has_schema_privilege(current_user,'auth','USAGE') AND NOT pg_has_role(current_user,'fixture_route','SET') AND NOT pg_has_role(current_user,'fixture_eraser','SET');")==='t','observer bounded independent permissions');
+ await deny('fixture_writer','SELECT * FROM fixture.closure;');
+ await deny('fixture_observer','SET ROLE fixture_route;');
+ pass('separate password-authenticated local writer route eraser observer, wrong-password denial and least-privilege boundaries');
+}
+function tracked(promise){const state={done:false,result:null,error:null};state.promise=promise.then(v=>{state.done=true;state.result=v;return v;},e=>{state.done=true;state.error=e;return null;});return state;}
+function ownerLockQuery(owner,pids,granted){
+ check(pids.every(x=>Number.isSafeInteger(x)&&x>0),'native backend PID');
+ const f=pids.length?' AND l.pid IN ('+pids.join(',')+')':'';
+ return "WITH key AS (SELECT hashtextextended('solapath:closure:v2:'||"+quoted(owner)+"::uuid::text,0) k) SELECT EXISTS(SELECT FROM pg_locks l,key WHERE l.locktype='advisory' AND l.database=(SELECT oid FROM pg_database WHERE datname=current_database()) AND l.objsubid=1 AND l.classid::bigint=((key.k >> 32)&4294967295::bigint) AND l.objid::bigint=(key.k&4294967295::bigint) AND l.mode='ExclusiveLock' AND l.granted="+(granted?'true':'false')+f+");";
+}
+async function waitNative(q,label,session,extra){
+ const end=Date.now()+12000;
+ while(Date.now()<end){
+  const st=session?.status();
+  if(st)throw new FixtureFailure(label+' child exit '+st.code+' SQLSTATE '+st.sqlstate);
+  if(extra?.done)throw new FixtureFailure(label+' provider completed before observed waiting lock');
+  if(sql(q)==='t')return;
+  await sleep(80);
+ }
+ throw new FixtureFailure(label+' exact native lock not observed');
+}
 const truth=(q,label)=>check(sql(q)==='t',label);
 function api(base,route,method='GET',token,body,mime){
  return launch(['exec','-i',storage,'node','/tmp/actual-closure-client.mjs',authIP],JSON.stringify({base,route,method,token,body,mime})).then(p=>{
@@ -65,7 +138,6 @@ async function account(){
  return {owner:me.id,session:claims.session_id,token:log.access_token,refresh:log.refresh_token,email,password};
 }
 const selectOwner=o=>quoted(o.owner??o);
-async function waitSQL(q,label,limit=60){for(let i=0;i<limit;i++){if(sql(q)==='t')return;await sleep(100);}throw new FixtureFailure(label);}
 try{
  check(/^[a-f0-9]{64}$/.test(db)&&/^[a-f0-9]{64}$/.test(storage)&&isIP(authIP)===4,'validated fixture containers');
  const key=readFileSync(keyfile,'utf8').trim();check(key.length>20,'ephemeral fixture key');
@@ -88,31 +160,49 @@ try{
  check(fileCount()===3,'actual backing file baseline count');
  noSuccess(await read(a,0,b.token),'cross-account object read');
  pass('parallel actual Storage uploads, owner readback, metadata and backing files; peer cross-read denied');
- // Do not intentionally call Auth hard-delete before storage erasure; the
- // fixture admission gate below demonstrates this safe sequencing refusal.
+ stage='native writer permission admission';
+ await admitNativeRoles(a.owner);
  stage='native writer and closure contention';
- const pre='fixture_pre_writer',closer='fixture_closer',lateWriter='fixture_late_writer';
  const rcpt=hash(randomBytes(32));
  const prepareArgs=[a.owner,a.session,rcpt].map(quoted).join(',');
- const before=launch(psqlArgs,"SET application_name='"+pre+"'; BEGIN; SET LOCAL ROLE fixture_writer; INSERT INTO fixture.personal(owner,body) VALUES("+selectOwner(a)+",'before'); SELECT pg_sleep(4); COMMIT;\n");
- await waitSQL("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='"+pre+"' AND wait_event='PgSleep');",'pre-fence writer lock not held');
- const closure=launch(psqlArgs,"SET application_name='"+closer+"'; BEGIN; SET LOCAL ROLE fixture_route; SET LOCAL lock_timeout='14s'; SELECT fixture.prepare("+prepareArgs+"); SELECT pg_sleep(6); COMMIT;\n");
- await waitSQL("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='"+closer+"' AND wait_event_type='Lock' AND wait_event='advisory');",'closure did not wait on pre-fence writer');
- check((await before).code===0,'pre-fence writer committed');
- await waitSQL("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='"+closer+"' AND wait_event='PgSleep');",'closure fence not held');
- const writer=launch(psqlArgs,"SET application_name='"+lateWriter+"'; BEGIN; SET LOCAL ROLE fixture_writer; SET LOCAL lock_timeout='12s'; INSERT INTO fixture.personal(owner,body) VALUES("+selectOwner(a)+",'late'); COMMIT;\n");
- const pendingUpload=upload(a,2,late);
- const pendingPeer=upload(b,1,peerLate);
- await waitSQL("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='"+lateWriter+"' AND wait_event_type='Lock' AND wait_event='advisory');",'late native writer did not wait');
- const pr=await closure;check(pr.code===0,'owner fence committed');const cid=pr.out.split(/\s+/)[0];check(uuid.test(cid),'closure UUID');
+ // Three authenticated persistent psql sessions; commits only after exact pg_locks evidence.
+ const pre=session('fixture_writer');
+ const prePid=Number(await pre.line('pre-writer PID',v=>/^\d+$/.test(v)));
+ pre.send("BEGIN; INSERT INTO fixture.personal(owner,body) VALUES("+selectOwner(a)+",'before');\n\\echo PRE_INSERTED");
+ await pre.line('pre-fence insert',v=>v==='PRE_INSERTED');
+ truth(ownerLockQuery(a.owner,[prePid],true),'pre-writer exact owner lock granted');
+ // Confirm independent connection cannot see uncommitted insert.
+ truth("SELECT NOT EXISTS(SELECT FROM fixture.personal WHERE owner="+selectOwner(a)+");",'pre-fence row uncommitted');
+ const closer=session('fixture_route'),closePid=Number(await closer.line('closure PID',v=>/^\d+$/.test(v)));
+ closer.send("BEGIN; SET LOCAL lock_timeout='18s'; SELECT fixture.prepare("+prepareArgs+");\n\\echo CLOSURE_PREPARED");
+ await waitNative(ownerLockQuery(a.owner,[closePid],false),'closure waits on exact owner lock',closer);
+ truth("SELECT "+prePid+"=ANY(pg_blocking_pids("+closePid+"));",'pre-writer actually blocks closer');
+ pre.send("COMMIT;\n\\q");check((await pre.finish()).code===0,'pre-fence writer committed');
+ const cid=await closer.line('closure result',v=>uuid.test(v));
+ await closer.line('closure prepared handshake',v=>v==='CLOSURE_PREPARED');
+ truth(ownerLockQuery(a.owner,[closePid],true),'closure exact owner lock granted');
+ truth("SELECT count(*)=1 FROM fixture.personal WHERE owner="+selectOwner(a)+" AND body='before';",'pre-fence writer committed data');
  const scope={owner:a.owner,closure:cid,session:a.session};
- const wr=await writer;check(wr.code!==0&&wr.sqlstate==='42501','late native writer rejected after waiting');pass('native concurrent connections: closure waits for first writer, subsequent writer waits then fails closed');
- const [la,pa]=await Promise.all([pendingUpload,pendingPeer]);noSuccess(la,'concurrent actual Storage owner upload failed closed');ok(pa,'peer concurrent upload');
+ const writer=session('fixture_writer'),writerPid=Number(await writer.line('late writer PID',v=>/^\d+$/.test(v)));
+ writer.send("BEGIN; SET LOCAL lock_timeout='18s'; INSERT INTO fixture.personal(owner,body) VALUES("+selectOwner(a)+",'late'); COMMIT;\n\\q");
+ await waitNative(ownerLockQuery(a.owner,[writerPid],false),'late writer waits on exact owner lock',writer);
+ truth("SELECT "+closePid+"=ANY(pg_blocking_pids("+writerPid+"));",'closer actually blocks late writer');
+ const pendingUpload=tracked(upload(a,2,late));
+ const pendingPeer=tracked(upload(b,1,peerLate));
+ // Third contender must be another backend waiting on the same owner lock.
+ const other=ownerLockQuery(a.owner,[],false).replace(" AND l.granted=false"," AND l.granted=false AND l.pid NOT IN ("+[prePid,closePid,writerPid].join(',')+")");
+ await waitNative(other,'actual Storage writer waits on owner key',closer,pendingUpload);
+ const pa=await pendingPeer.promise;check(pa&&!pendingPeer.error,'peer actual upload transport');ok(pa,'peer concurrent upload');
+ check(sql(ownerLockQuery(a.owner,[closePid],true))==='t','peer upload completed while closure holds exact owner lock');
+ closer.send("COMMIT;\n\\q");check((await closer.finish()).code===0,'owner fence committed');
+ const wr=await writer.finish();check(wr.code!==0&&wr.sqlstate==='42501','late native writer rejected after waiting SQLSTATE '+wr.sqlstate);
+ pass('native concurrent authenticated transactions: exact owner lock granted, closure blocked by writer, late writer blocked by closure then denied 42501');
+ const la=await pendingUpload.promise;check(la&&!pendingUpload.error,'owner racing upload transport');noSuccess(la,'concurrent actual Storage owner upload failed closed');
  check((await read(b,1)).bytes.equals(peerLate),'peer concurrent payload intact');
  truth("SELECT count(*)=1 FROM fixture.personal WHERE owner="+selectOwner(a)+" AND body='before';",'pre-fence data exists');
  truth("SELECT NOT EXISTS(SELECT FROM storage.objects WHERE name='"+name(a.owner,2)+"');",'late Storage metadata absent');
  check(fileCount()===4,'actual backing file count after failed racing upload');
- pass('real concurrent Storage writer rejected with no observed orphan; peer concurrent upload preserved');
+ pass('actual Storage backend waited on exact owner lock, owner upload rejected no observed orphan, peer upload completed during closure');
  stage='fenced permission boundaries';
  check(role('fixture_route','SELECT fixture.prepare('+prepareArgs+');')===cid,'same receipt idempotent');
  check(role('fixture_route','SELECT fixture.prepare('+[a.owner,a.session,hash(randomBytes(32))].map(quoted).join(',')+');')==='','replacement receipt refused');
@@ -160,7 +250,7 @@ try{
  check(result.status==='legacy-metadata-empty'&&result.acknowledged===2&&result.independentlyConfirmed===false,'actual scoped cleanup '+result.status+(result.reason?' '+result.reason:''));
  pass('reviewed cleanup module exercised actual paginated Storage list and batch remove; acknowledgment not final proof');
  stage='independent storage readback';
- // Fresh child HTTP processes and separate DB role; service token has broad
+ // Fresh child HTTP processes and separately password-authenticated DB observer; service token has broad
  // synthetic privilege, not an actual constrained production observer credential.
  for(let n=0;n<2;n++){const rr=await read(a,n,key);check(missing(rr),'actual independent provider absent HTTP '+rr.status);}
  check((await read(b,0,key)).bytes.equals(peerPayload)&&(await read(b,1,key)).bytes.equals(peerLate),'peer file positive readback');
@@ -188,4 +278,4 @@ try{
  check((await advanceClosure(scope,authority,authPort)).status==='complete'&&authCalls===1,'only observer final state completes');
  pass('real Auth identity/admin/password/refresh removal, SQL user/session/identity absence, peer account and byte-exact files preserved; observer-only completion');
  console.log('ACTUAL_API_E2E_PASS checks='+checks);
-}catch(e){console.error('STOP '+stage+' — '+(e instanceof FixtureFailure?e.message:'unexpected fixture error; details withheld').replace(/[^a-zA-Z0-9 _:+-]/g,'').slice(0,180));process.exitCode=1;}
+}catch(e){console.error('STOP '+stage+' — '+(e instanceof FixtureFailure?e.message:'unexpected fixture error; details withheld').replace(/[^a-zA-Z0-9 _:+-]/g,'').slice(0,180));process.exitCode=1;}finally{for(const h of activeSessions)h.stop();}
