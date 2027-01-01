@@ -6,5 +6,6 @@ DO $$BEGIN
  THEN RAISE EXCEPTION 'fixture storage owner/RLS unavailable'; END IF;
 END$$;
 CREATE POLICY fixture_own_storage ON storage.objects FOR ALL TO authenticated USING(bucket_id='sermon-transcription-temp' AND fixture.actor_open(split_part(name,'/',1))) WITH CHECK(bucket_id='sermon-transcription-temp' AND fixture.actor_open(split_part(name,'/',1)));
+CREATE POLICY fixture_owner_fence ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated USING(bucket_id='sermon-transcription-temp' AND fixture.actor_open(split_part(name,'/',1))) WITH CHECK(bucket_id='sermon-transcription-temp' AND fixture.actor_open(split_part(name,'/',1)));
 CREATE TRIGGER fixture_storage_guard BEFORE INSERT OR UPDATE ON storage.objects FOR EACH ROW EXECUTE FUNCTION fixture.guard_storage();
 COMMIT;

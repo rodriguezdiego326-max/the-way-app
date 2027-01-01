@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # No repo, cloud, provider, Supabase or CI secret variables consumed.
-[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-actual-deletion-20261231 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
+[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-fullsource-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 sha256sum -c --quiet MANIFEST.sha256
@@ -135,6 +135,34 @@ migrate "$STORAGE-migrate" "$STORAGE_IMAGE" "$WORK/storage.env" Storage node dis
 migrate "$AUTH-migrate" "$AUTH_IMAGE" "$WORK/auth.env" Auth gotrue migrate
 [[ "$(printf '%s\n' "select to_regclass('auth.users') is not null and to_regclass('auth.sessions') is not null and to_regclass('storage.objects') is not null and to_regclass('cron.job') is null and not exists(select from auth.users) and not exists(select from storage.objects);" | psql_local)" == t ]]
 echo 'PASS actual Auth and Storage schema empty, no cron'
+# Source-shaped replay on the real locally migrated Auth/Storage schemas.
+# The dedicated container has no default route and no published port. No target
+# project references, source credentials, production migration or live provider.
+psql_source(){ docker exec -i "$DB_ID" psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h /var/run/postgresql -U supabase_admin -d postgres; }
+if ! printf '%s\n' "SELECT current_user='supabase_admin' AND inet_server_addr() IS NULL AND (SELECT rolsuper FROM pg_roles WHERE rolname=current_user);" | psql_source >"$WORK/source-admin.log" 2>&1 || [[ "$(tr -d '\r\n' <"$WORK/source-admin.log")" != t ]]; then echo 'STOP source replay local privileged role unavailable'; exit 1; fi
+echo 'PASS synthetic local image superuser socket admission (not hosted authority)'
+if ! psql_source <platform-standins.sql >"$WORK/source.log" 2>&1; then echo 'STOP inert platform admission'; exit 1; fi
+if [[ "$(printf '%s\n' "SELECT to_regclass('vault.secrets') IS NULL;" | psql_source)" == t ]]; then
+ if ! psql_source <vault-standin.sql >"$WORK/source.log" 2>&1; then echo 'STOP inert vault creation'; exit 1; fi
+fi
+mkdir "$WORK/source"
+cat source-parts/part-* | base64 -d | tar -xz -C "$WORK/source"
+( cd "$WORK/source"; test "$(find . -type f -name '*.sql' | wc -l)" = 126; sha256sum -c --quiet "$ROOT/SOURCE-SHA256SUMS" )
+count=0
+while IFS= read -r f; do
+ if ! { printf 'SET search_path TO public,extensions; SET client_min_messages=warning;
+'; cat "$f"; } | psql_source >"$WORK/source.log" 2>&1; then
+   code="$(grep -oE 'ERROR:  [0-9A-Z]{5}:' "$WORK/source.log" | head -1 | cut -d: -f2 | tr -d ' ' || true)"
+   echo "STOP SOURCE_REPLAY unit=$(basename "$f") completed=$count SQLSTATE=${code:-unclassified}"; exit 1
+ fi
+ count=$((count+1))
+ if [[ $((count%20)) = 0 ]]; then echo "SOURCE_REPLAY_PROGRESS $count/126"; fi
+done < <(find "$WORK/source" -maxdepth 1 -type f -name '*.sql' | sort)
+[[ "$count" = 126 ]]
+# Permit the synthetic fixture definer to access only the exact source rows it tests.
+printf '%s\n' "GRANT USAGE ON SCHEMA private TO postgres; GRANT SELECT,INSERT,UPDATE,DELETE ON public.profiles,public.sermon_notes,private.welcome_email_jobs TO postgres; SELECT count(*) FROM pg_tables WHERE schemaname IN ('public','private');" | psql_source >"$WORK/source-rows.log"
+[[ "$(printf '%s\n' "SELECT NOT EXISTS(SELECT FROM cron.job WHERE active) AND to_regclass('private.welcome_email_jobs') IS NOT NULL AND to_regclass('public.sermon_notes') IS NOT NULL AND NOT EXISTS(SELECT FROM auth.users) AND NOT EXISTS(SELECT FROM storage.objects);" | psql_source)" == t ]]
+echo 'PASS FULL_SOURCE_SCHEMA_REPLAY_ON_ACTUAL_AUTH_STORAGE_126 (sanitized source; not all private review overlays)'
 psql_local <fixture.sql >/dev/null
 echo "PASS native synthetic control schema installed"
 # Actual storage objects is owned by supabase_storage_admin, not postgres in

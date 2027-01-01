@@ -159,6 +159,10 @@ try{
  truth("SELECT count(*)=2 AND count(DISTINCT id)=2 FROM auth.users WHERE id IN ("+selectOwner(a)+','+selectOwner(b)+');','auth users positive');
  truth("SELECT count(*)=2 FROM auth.sessions WHERE id IN ("+quoted(a.session)+','+quoted(b.session)+');','sessions positive');
  pass('two real Auth identities and bound persisted sessions');
+ // Source application rows, including the actual source welcome trigger; no private production data.
+ sql("INSERT INTO public.profiles(id,display_name,onboarding_completed) VALUES("+selectOwner(a)+",'Synthetic target',true),("+selectOwner(b)+",'Synthetic peer',true) ON CONFLICT(id) DO UPDATE SET onboarding_completed=true; INSERT INTO public.sermon_notes(profile_id,notes) VALUES("+selectOwner(a)+",'Synthetic target note'),("+selectOwner(b)+",'Synthetic peer note');",'source profile / sermon-note seed');
+ truth("SELECT count(*)=2 FROM private.welcome_email_jobs WHERE user_id IN ("+selectOwner(a)+","+selectOwner(b)+") AND status='suppressed' AND attempts=0;",'actual source welcome trigger suppressed baseline');
+ pass('FULL_SOURCE_API_IDENTITIES_SOURCE_PROFILE_NOTE_AND_WELCOME_TRIGGER_PASS');
  const p0=payload(),p1=payload(),peerPayload=payload(),peerLate=payload(),late=payload();
  const upload=(o,n,data)=>api('storage',url(o.owner,n),'POST',o.token,data.toString('base64'),'audio/mp4');
  const read=(o,n,token=o.token)=>api('storage',readURL(o.owner,n),'GET',token);
@@ -283,6 +287,8 @@ try{
  check((await read(b,0)).bytes.equals(peerPayload)&&(await read(b,1)).bytes.equals(peerLate),'peer bytes still intact');
  ok(await api('auth','/user','GET',b.token),'peer still authenticates');
  check(fileCount()===2&&inventory(scope,lease).length===0,'independent post-Auth file and metadata integrity');
+ truth("SELECT NOT EXISTS(SELECT FROM public.profiles WHERE id="+selectOwner(a)+") AND NOT EXISTS(SELECT FROM public.sermon_notes WHERE profile_id="+selectOwner(a)+") AND NOT EXISTS(SELECT FROM private.welcome_email_jobs WHERE user_id="+selectOwner(a)+") AND EXISTS(SELECT FROM public.profiles WHERE id="+selectOwner(b)+") AND EXISTS(SELECT FROM public.sermon_notes WHERE profile_id="+selectOwner(b)+") AND EXISTS(SELECT FROM private.welcome_email_jobs WHERE user_id="+selectOwner(b)+");",'source target absence and peer row preservation');
+ pass('FULL_SOURCE_ACTUAL_HTTP_CLOSURE_SOURCE_ROWS_AND_PEER_PRESERVED_PASS');
  check(observe('observe_final',scope),'separate scoped final attestation');
  check((await advanceClosure(scope,authority,authPort)).status==='complete'&&authCalls===1,'only observer final state completes');
  pass('real Auth identity/admin/password/refresh removal, SQL user/session/identity absence, peer account and byte-exact files preserved; observer-only completion');
