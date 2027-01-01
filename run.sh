@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # No repo, cloud, provider, Supabase or CI secret variables consumed.
-[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-storage-policy-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
+[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-registry-retry-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 sha256sum -c --quiet MANIFEST.sha256
@@ -41,28 +41,8 @@ for c in "$DB" "$AUTH" "$STORAGE" "$AUTH-migrate" "$STORAGE-migrate" "$CLIENT"; 
 mkdir "$WORK/docker-config"
 export DOCKER_CONFIG="$WORK/docker-config"
 [[ "$(docker context show)" == default ]]
-pull(){
- local ref=$1 rc platform category
- echo "CHECK pinned official image $ref" >&2
- if timeout 300 docker pull --platform linux/amd64 "$ref" >"$WORK/pull.log" 2>&1; then
-   :
- else
-   rc=$?
-   category=$(python3 pull_diagnostics.py "$rc" "$WORK/pull.log") || category=unclassified
-   echo "STOP pinned image pull ref=$ref category=$category exit=$rc" >&2
-   return 1
- fi
- if ! platform=$(docker image inspect "$ref" --format '{{.Os}}/{{.Architecture}}' 2>"$WORK/inspect.log") || [[ "$platform" != linux/amd64 ]]; then
-   echo "STOP pinned image platform verification ref=$ref" >&2
-   return 1
- fi
- if ! docker image inspect "$ref" --format '{{json .RepoDigests}}' 2>"$WORK/inspect.log" | python3 -c 'import json,sys; assert sys.argv[1] in json.load(sys.stdin)' "$ref" 2>"$WORK/digest.log"; then
-   echo "STOP pinned image digest verification ref=$ref" >&2
-   return 1
- fi
- echo "PASS pinned official image digest $ref" >&2
- printf '%s' "$ref"
-}
+source pull-with-bounded-backoff.REVIEW-ONLY.sh
+PULL_DEADLINE=$((SECONDS+600))
 PG_IMAGE=$(pull public.ecr.aws/supabase/postgres@sha256:965e2dfb5a23a0d6541b6106541e777b303656ebabd4e878746b189d550c0a66)
 AUTH_IMAGE=$(pull public.ecr.aws/supabase/gotrue@sha256:87db8c737af49a64236c461882ed3925f8b1e5c2c47176c64694dedc65153573)
 STORAGE_IMAGE=$(pull public.ecr.aws/supabase/storage-api@sha256:7c2baa572b6c75c5ba782ae3eef5762732b3905af83ae5202430fb0e02140cf2)

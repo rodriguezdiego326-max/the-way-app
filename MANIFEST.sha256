@@ -1,4 +1,4 @@
-69d8a3f16c4faf1394536d52d20ecaeb92ed73f77089233f26bea405d5b4bebf  ./README.md
+9690b28337cd76ef305d43e6aa5e50bd220167f1fd19e5a43387e910910641de  ./README.md
 627088f1289c098ceb24b85ec3a0afe2f6c9c82a309baaac39095bc1f2b3e988  ./SOURCE-SHA256SUMS
 8968edc19d65c0276a35607a40794aa906f2b5ffb980c9a0cab0cbe8bc4aa205  ./VENDOR-SHA256SUMS
 05971d547f21216ec85731cb03f7b4d12225f30c3eda12aa544e12b35aec7957  ./build-minimal-init.REVIEW-ONLY.py
@@ -12,8 +12,10 @@ cb4578d81d1a74f772e43b7e8b6e69597739d7e2bd939306e194c085a6eb3752  ./egress-admis
 c6081a97207809a6d69e4da90d6bedf33a86ec49e1e2456f833ba2c5e60278ac  ./owner-admission.sh
 2964ab9864b4ef37ff8ce0d462ca25bfc0fc09c440d14e070daa5d2de6d65860  ./platform-standins.sql
 781bab7f9a18f79865af8758ab05097f4f268eaf7432ad7ec76436bc71085806  ./preload-filter.sh
-f933f552c4000c477be939812717cdf265a233ff8c157846a44136ca0f6c5447  ./pull_diagnostics.py
-d9b3eb747a4222d2eefbe4ddfc777e978cbd99db6260b1c4a4bde71d045eccff  ./run.sh
+cf843392934cf6c79500b9797ae848bd8494205884a8e8b037dcad0b9c326f3c  ./pull-with-bounded-backoff.REVIEW-ONLY.sh
+dde8d897f41db3d7d6efcda583b0777c3b47c2b9eb1ff2fc9f950dc03d6b724d  ./pull_diagnostics.py
+7bab63ff2a83add9c495a52ba28fb4bed3f5201300d1e549f7ce1311a533fe5b  ./retry_after.py
+e3370d4eedce1dfa4bd5a3c1069e369d879b34cb86ab2edd836a3e3a06bae9bd  ./run.sh
 327afcdf214826597d969f4327fbe8410c08bafc2bcdfdc5145a19db9f474526  ./source-parts/part-aa
 c9c0396aac646dcdc17fb2d8c186edac7cebdd383287f02bd0985b541f693a33  ./source-parts/part-ab
 14876353845034b142aed26526b7c088921e9b9eb10bfffdcd8ffdcc90b197e0  ./source-parts/part-ac
@@ -23,8 +25,10 @@ b2ca8c87d62d0aea12601d8ccc6ac61a3c9c5d588a937c6a235d4dfa8fc320c3  ./source-parts
 10efb00b092f09359b59c4a7137625110392373b6a88b71e12be1bf70df0b855  ./storage-owner.TEST-ONLY.sql
 5a16166534dbf09cd8f814f959dffb518478ce6f810467217d3c28b0f2439ec8  ./storage-policy-admission.sh
 9ed40f728afab8b8f0880eadf0cc89128df973a3e6d9616f50662ed4602cfbc1  ./storageApiAdapter.mjs
+692d6d898b2a336c0f1278f1a9c5aa45e29c93f09991b72c429c21145386fab0  ./test-backoff.sh
 bc5d9fede3b6a535ef4828a5b25bd435f29fd28b9498bf582b2fe3e76ff78adb  ./test_no_egress.py
 92bd1bff185d473f673720fe9ca2501b8995ca0887e347d85e6b98c06b21e6c0  ./test_pull_diagnostics.py
+4073a160c703faa4f0c7fc64be11e8c44c6b0073ca848a5301131350b16e0927  ./test_retry_after.py
 6532bee02b0af2a927a2703d8c9599ef3e527ed0d2bd981adba8f04cbe4eee5b  ./vault-standin.sql
 81f7d60afa4316010b1c0df8eb8f0c80b27586a86b72f1bde85e129bfd10d52a  ./vendor/LICENSE
 ced0d2dd073c86f402e409ff540ecda07455997e6a0a1e8a738c154c6b962a20  ./vendor/_supabase.sql

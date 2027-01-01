@@ -2,13 +2,13 @@ name: SOLAPATH isolated actual Auth Storage and concurrent closure
 on:
   push:
     branches:
-      - codex/core-storage-policy-http-fixture-20270101
+      - codex/core-registry-retry-http-fixture-20270101
     paths:
       - .github/workflows/core-actual-deletion.yml
 permissions: {}
 jobs:
   isolated-actual:
-    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/core-storage-policy-http-fixture-20270101' && github.event_name == 'push' && github.event.repository.private == false && github.run_attempt == 1
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/core-registry-retry-http-fixture-20270101' && github.event_name == 'push' && github.event.repository.private == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -23,14 +23,16 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(find .github/workflows -type f | wc -l)" = 1
-          echo "f9282f03d34ed74f8bb7aecbf50d08695abf2ad31b4d02fc306f5fe5e696cd0d  MANIFEST.sha256" | sha256sum -c -
+          echo "ccc1ee35a97e82f7ba4e180fb09e5c3a86e351c692b56821eb25d569ebf34715  MANIFEST.sha256" | sha256sum -c -
           sha256sum -c --quiet MANIFEST.sha256
           sha256sum -c --quiet VENDOR-SHA256SUMS
-          bash -n run.sh owner-admission.sh preload-filter.sh fixture-entrypoint-tail.sh storage-policy-admission.sh
+          bash -n run.sh owner-admission.sh preload-filter.sh fixture-entrypoint-tail.sh storage-policy-admission.sh pull-with-bounded-backoff.REVIEW-ONLY.sh test-backoff.sh
           node --check controller.mjs
           node --check client.mjs
           PYTHONDONTWRITEBYTECODE=1 python3 test_pull_diagnostics.py
           PYTHONDONTWRITEBYTECODE=1 python3 test_no_egress.py
+          PYTHONDONTWRITEBYTECODE=1 python3 test_retry_after.py
+          PYTHONDONTWRITEBYTECODE=1 bash test-backoff.sh
       - name: One actual local provider and concurrent closure trial
         shell: bash
         run: |

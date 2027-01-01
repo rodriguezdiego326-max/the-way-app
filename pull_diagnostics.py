@@ -1,12 +1,12 @@
 """Classify private Docker pull errors without emitting provider log data."""
-import sys
+import sys,re
 from pathlib import Path
 
 def classify(rc, log):
     msg = log.lower()
     if rc == 124 or rc == 137:
         return "timeout_or_killed"
-    if any(s in msg for s in ("toomanyrequests", "too many requests", "rate limit", "429")):
+    if any(s in msg for s in ("toomanyrequests", "too many requests", "rate limit")) or re.search(r"\b(?:http(?:/\d(?:\.\d)?)?|status(?: code)?|response(?: code)?)\s*[:=]?\s*429\b", msg):
         return "registry_throttled"
     if any(s in msg for s in ("manifest unknown", "manifest not found", "no matching manifest", "not found: manifest")):
         return "manifest_unavailable"
