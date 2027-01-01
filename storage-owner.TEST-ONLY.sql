@@ -1,7 +1,7 @@
 -- Disposable fixture only, executed AS existing actual Storage table owner.
 BEGIN;
 DO $$BEGIN
- IF current_user<>'supabase_storage_admin' OR inet_server_addr() IS NOT NULL OR
+ IF current_user<>'supabase_storage_admin' OR inet_server_addr() IS DISTINCT FROM '127.0.0.1'::inet OR inet_client_addr() IS DISTINCT FROM '127.0.0.1'::inet OR current_database()<>'postgres' OR
  NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='storage' AND c.relname='objects' AND r.rolname=current_user AND c.relrowsecurity)
  THEN RAISE EXCEPTION 'fixture storage owner/RLS unavailable'; END IF;
 END$$;

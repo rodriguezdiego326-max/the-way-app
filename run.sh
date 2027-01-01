@@ -120,7 +120,7 @@ psql_local <fixture.sql >/dev/null
 # this pinned image. Do not elevate postgres or any ordinary service role,
 # and do not ALTER the already-enabled RLS setting. Verify owner first.
 [[ "$(printf '%s\n' "SELECT r.rolname||':'||c.relrowsecurity::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='storage' AND c.relname='objects';" | psql_local)" == supabase_storage_admin:true ]]
-docker exec -i "$DB_ID" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h /var/run/postgresql -U supabase_storage_admin -d postgres' <storage-owner.TEST-ONLY.sql >/dev/null
+docker exec -i "$DB_ID" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U supabase_storage_admin -d postgres' <storage-owner.TEST-ONLY.sql >/dev/null
 echo 'PASS isolated test-only closure schema plus actual storage-owner policy/trigger installed'
 AID=$(docker create "${common[@]}" --name "$AUTH" --env-file "$WORK/auth.env" "$AUTH_IMAGE"); OWN+=("$AID"); assert_container "$AID" created; docker start "$AID" >/dev/null; assert_container "$AID" running; route_guard "$AID"
 SID=$(docker create "${common[@]}" --name "$STORAGE" --env-file "$WORK/storage.env" "$STORAGE_IMAGE"); OWN+=("$SID"); assert_container "$SID" created; docker start "$SID" >/dev/null; assert_container "$SID" running; route_guard "$SID"
