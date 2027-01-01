@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # No repo, cloud, provider, Supabase or CI secret variables consumed.
-[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-owner-split-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
+[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-no-egress-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 sha256sum -c --quiet MANIFEST.sha256
@@ -67,6 +67,7 @@ PG_IMAGE=$(pull public.ecr.aws/supabase/postgres@sha256:965e2dfb5a23a0d6541b6106
 AUTH_IMAGE=$(pull public.ecr.aws/supabase/gotrue@sha256:87db8c737af49a64236c461882ed3925f8b1e5c2c47176c64694dedc65153573)
 STORAGE_IMAGE=$(pull public.ecr.aws/supabase/storage-api@sha256:7c2baa572b6c75c5ba782ae3eef5762732b3905af83ae5202430fb0e02140cf2)
 echo "PASS ALL_PINNED_IMAGES_AVAILABLE exact linux/amd64 digests"
+python3 build-minimal-init.REVIEW-ONLY.py "$ROOT" "$WORK/minimal-init.sql"
 docker network create --internal --ipv6=false --driver bridge --label "$LABEL" -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 -o com.docker.network.bridge.gateway_mode_ipv4=isolated "$NETWORK" >/dev/null
 NET_CREATED=1
 docker network inspect "$NETWORK" | python3 -c 'import json,sys;n=json.load(sys.stdin)[0];assert n["Internal"] and not n["EnableIPv6"] and n["Driver"]=="bridge" and n["Options"]["com.docker.network.bridge.gateway_mode_ipv4"]=="isolated" and not n["Containers"]'
@@ -92,8 +93,9 @@ put("storage.env",["DB_INSTALL_ROLES=false","DB_MIGRATIONS_FREEZE_AT=","ANON_KEY
 PY
 {
  printf '%s\n' "set -eu" "cat <<'FIXTURE_INIT_SQL' > /etc/postgresql.schema.sql"
- cat vendor/schema.sql vendor/webhook.sql vendor/_supabase.sql
- printf '%s\n' 'FIXTURE_INIT_SQL' 'printf "%s\n" "$FIXTURE_ROOT_KEY" > /etc/postgresql-custom/pgsodium_root.key' "cat <<'FIXTURE_PG_CONF' >> /etc/postgresql/postgresql.conf" "cron.launch_active_jobs = off" "FIXTURE_PG_CONF" 'exec docker-entrypoint.sh postgres -D /etc/postgresql'
+ cat "$WORK/minimal-init.sql"
+ printf '%s\n' 'FIXTURE_INIT_SQL' 'printf "%s\n" "$FIXTURE_ROOT_KEY" > /etc/postgresql-custom/pgsodium_root.key' "cat <<'FIXTURE_PG_CONF' >> /etc/postgresql/postgresql.conf" "cron.launch_active_jobs = off" "FIXTURE_PG_CONF"
+ cat preload-filter.sh fixture-entrypoint-tail.sh
 } > "$WORK/entrypoint.sh"
 common=(--pull=never --network "$NETWORK" --dns 127.0.0.1 --label "$LABEL" --security-opt no-new-privileges:true)
 assert_container(){
@@ -119,6 +121,16 @@ for i in $(seq 1 90); do if docker exec "$DB_ID" pg_isready -q -U postgres -h 12
 psql_local(){ docker exec -i "$DB_ID" psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h /var/run/postgresql -U postgres -d postgres; }
 [[ "$(printf '%s\n' "select current_database()='postgres' and inet_server_addr() is null and current_setting('server_version_num')::int/10000=17 and exists(select from pg_roles where rolname='supabase_auth_admin') and exists(select from pg_roles where rolname='supabase_storage_admin');" | psql_local)" == t ]]
 echo 'PASS native PostgreSQL 17 socket identity and service roles'
+egress_guard(){
+ local phase=$1 rc=0
+ psql_local <egress-admission.READ-ONLY.sql >"$WORK/egress-readback" 2>"$WORK/egress-error" || rc=$?
+ # Readback constrained to literal booleans and known allowlisted extension names.
+ grep -E '^(extension=(pg_cron|pg_net|http|postgres_fdw|dblink)|native_net_namespace_objects=(true|false)|native_cron_job=(true|false)|webhook_namespace=(true|false)|external_worker=(true|false)|outbound_preload=(true|false))$' "$WORK/egress-readback" || true
+ if [[ "$rc" != 0 ]]; then echo "STOP no-egress admission phase=$phase"; return 1; fi
+ [[ "$(grep -cxE '(native_net_namespace_objects|native_cron_job|webhook_namespace|external_worker|outbound_preload)=false' "$WORK/egress-readback")" == 5 ]]
+ echo "PASS no-egress initial catalog and worker admission phase=$phase"
+}
+egress_guard pre_service_migrations
 get_ip(){ docker inspect "$1" | python3 -c 'import sys,json,ipaddress;c=json.load(sys.stdin)[0];a=ipaddress.ip_address(c["NetworkSettings"]["Networks"][sys.argv[1]]["IPAddress"]);assert a.version==4 and a.is_private and not a.is_loopback;print(a)' "$NETWORK"; }
 DB_IP=$(get_ip "$DB_ID"); DB_PASS=$(cat "$WORK/db.pass")
 printf 'GOTRUE_DB_DATABASE_URL=postgresql://supabase_auth_admin:%s@%s:5432/postgres\n' "$DB_PASS" "$DB_IP" >> "$WORK/auth.env"
@@ -135,6 +147,7 @@ migrate "$STORAGE-migrate" "$STORAGE_IMAGE" "$WORK/storage.env" Storage node dis
 migrate "$AUTH-migrate" "$AUTH_IMAGE" "$WORK/auth.env" Auth gotrue migrate
 [[ "$(printf '%s\n' "select to_regclass('auth.users') is not null and to_regclass('auth.sessions') is not null and to_regclass('storage.objects') is not null and to_regclass('cron.job') is null and not exists(select from auth.users) and not exists(select from storage.objects);" | psql_local)" == t ]]
 echo 'PASS actual Auth and Storage schema empty, no cron'
+egress_guard post_service_migrations
 # Source-shaped replay on the real locally migrated Auth/Storage schemas.
 # The dedicated container has no default route and no published port. No target
 # project references, source credentials, production migration or live provider.
@@ -171,7 +184,9 @@ done < <(find "$WORK/source" -maxdepth 1 -type f -name '*.sql' | sort)
 # Permit the synthetic fixture definer to access only the exact source rows it tests.
 printf '%s\n' "GRANT USAGE ON SCHEMA private TO postgres; GRANT SELECT,INSERT,UPDATE,DELETE ON public.profiles,public.sermon_notes,private.welcome_email_jobs TO postgres; SELECT count(*) FROM pg_tables WHERE schemaname IN ('public','private');" | psql_source >"$WORK/source-rows.log"
 [[ "$(printf '%s\n' "SELECT NOT EXISTS(SELECT FROM cron.job WHERE active) AND to_regclass('private.welcome_email_jobs') IS NOT NULL AND to_regclass('public.sermon_notes') IS NOT NULL AND NOT EXISTS(SELECT FROM auth.users) AND NOT EXISTS(SELECT FROM storage.objects);" | psql_source)" == t ]]
-echo 'PASS FULL_SOURCE_SCHEMA_REPLAY_ON_ACTUAL_AUTH_STORAGE_126 (sanitized source; not all private review overlays)'
+[[ "$(printf '%s\n' "SELECT NOT EXISTS(SELECT FROM pg_extension WHERE extname IN ('pg_cron','pg_net','http','postgres_fdw','dblink')) AND NOT EXISTS(SELECT FROM pg_stat_activity WHERE backend_type ~* '(pg_net|pg_cron|net worker|cron scheduler)') AND to_regclass('net.http_request_queue') IS NULL AND to_regclass('net._http_response') IS NULL AND NOT EXISTS(SELECT FROM cron.job WHERE active);" | psql_source)" == t ]]
+echo 'PASS no native outbound extension/worker/queue after source replay; fixture cron inactive'
+echo 'PASS FULL_SOURCE_SCHEMA_REPLAY_ON_ACTUAL_AUTH_STORAGE_126 (sanitized source; not all private review overlays)' 
 if ! psql_local <fixture.sql >"$WORK/fixture.log" 2>&1; then echo "STOP native synthetic control schema SQLSTATE=$(sqlstate "$WORK/fixture.log")"; exit 1; fi
 if [[ "$added_ref" == 1 ]]; then
   echo "REVOKE REFERENCES(id) ON auth.users FROM postgres;" | psql_owner supabase_auth_admin >"$WORK/owner-op"
