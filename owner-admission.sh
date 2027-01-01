@@ -6,6 +6,12 @@ psql_owner(){
  [[ "$role" == supabase_auth_admin || "$role" == supabase_storage_admin ]]
  docker exec -i "$DB_ID" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U "$1" -d postgres' owner-login "$role"
 }
+# Exact existing platform role only, current ephemeral database password only.
+# The caller independently proves exact auth schema ownership before attempting
+# this login. No password reset, pg_hba edit, role creation, or privilege escalation.
+psql_platform(){
+ docker exec -i "$DB_ID" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U supabase_admin -d postgres'
+}
 check_query(){
  local role=$1 label=$2 query=$3 out
  if [[ "$role" == postgres ]]; then

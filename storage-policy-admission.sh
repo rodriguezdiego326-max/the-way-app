@@ -30,12 +30,32 @@ storage_policy_admission(){
   # independently has the grant option, never using SET ROLE or superuser.
   if [[ "$(printf '%s\n' "SELECT has_schema_privilege('supabase_auth_admin','auth','USAGE WITH GRANT OPTION');" | psql_source)" == t ]]; then grantor=supabase_auth_admin
   elif [[ "$(printf '%s\n' "SELECT has_schema_privilege(current_user,'auth','USAGE WITH GRANT OPTION');" | psql_source)" == t ]]; then grantor=postgres
-  else echo 'STOP no existing permitted Auth schema grantor'; return 1; fi
+  else
+   echo 'DIAG no existing permitted Auth schema grantor among service/application roles'
+   local owner_rc=0
+   existing_policy_authority || owner_rc=$?
+   if [[ "$owner_rc" == 0 ]]; then return 0; fi
+   [[ "$owner_rc" == 2 ]] || return 1
+   # Only the known platform role, only if actual auth schema owner, and only
+   # using an existing login. No reset, role creation, elevation or SET ROLE.
+   local owner_predicate platform_flags
+   owner_predicate=$(printf '%s\n' "SELECT EXISTS(SELECT FROM pg_namespace n JOIN pg_roles r ON r.oid=n.nspowner WHERE n.nspname='auth' AND r.rolname='supabase_admin' AND r.rolcanlogin);" | psql_source) || return 1
+   [[ "$owner_predicate" == t ]] || { echo 'STOP no existing permitted Storage policy owner authority'; return 1; }
+   platform_flags=$(printf '%s\n' "SELECT current_user=session_user AND current_user='supabase_admin' AND inet_server_addr()='127.0.0.1'::inet AND inet_client_addr()='127.0.0.1'::inet AND current_database()='postgres' AND (SELECT nspowner=current_user::regrole FROM pg_namespace WHERE nspname='auth') AND has_schema_privilege(current_user,'auth','USAGE WITH GRANT OPTION');" | psql_platform 2>"$WORK/platform-owner-error") || { echo "STOP exact platform schema owner login SQLSTATE=$(sqlstate "$WORK/platform-owner-error")"; return 1; }
+   [[ "$platform_flags" == t ]] || { echo 'STOP exact platform schema owner admission predicate=false'; return 1; }
+   echo 'PASS authenticated existing exact platform Auth schema owner role=supabase_admin'
+   grantor=supabase_admin
+  fi
   schema_op(){
    local sql=$1
    if [[ "$grantor" == postgres ]]; then printf '%s\n' "$sql" | psql_source >"$WORK/policy-grant.log" 2>&1
+   elif [[ "$grantor" == supabase_admin ]]; then printf '%s\n' "$sql" | psql_platform >"$WORK/policy-grant.log" 2>&1
    else printf '%s\n' "$sql" | psql_owner supabase_auth_admin >"$WORK/policy-grant.log" 2>&1; fi
   }
+  local acl_sql acl_before acl_after
+  acl_sql="SELECT md5(jsonb_build_array((SELECT jsonb_agg(jsonb_build_array(nspname,nspowner,(SELECT jsonb_agg(jsonb_build_array(a.grantor,a.grantee,a.privilege_type,a.is_grantable) ORDER BY a.grantor,a.grantee,a.privilege_type,a.is_grantable) FROM aclexplode(COALESCE(nspacl,acldefault('n',nspowner))) a)) ORDER BY nspname) FROM pg_namespace WHERE nspname IN ('auth','storage')),(SELECT jsonb_build_array(relowner,relacl,relrowsecurity,relforcerowsecurity) FROM pg_class WHERE oid='storage.objects'::regclass),(SELECT jsonb_agg(jsonb_build_array(roleid,member,grantor,admin_option,inherit_option,set_option) ORDER BY roleid,member,grantor) FROM pg_auth_members),(SELECT jsonb_agg(jsonb_build_array(oid,proowner,proacl) ORDER BY oid) FROM pg_proc WHERE oid IN ('auth.uid()'::regprocedure,'storage.foldername(text)'::regprocedure)))::text);"
+  acl_before=$(printf '%s\n' "$acl_sql" | psql_source) || return 1
+  [[ "$acl_before" =~ ^[a-f0-9]{32}$ ]] || return 1
   schema_op 'GRANT USAGE ON SCHEMA auth TO supabase_storage_admin;' || { echo "STOP exact usage grant SQLSTATE=$(sqlstate "$WORK/policy-grant.log")"; return 1; }
   added=1
   rc=0
@@ -45,6 +65,9 @@ storage_policy_admission(){
   # Revoke freshly added privilege even when the transactional DDL fails.
   schema_op 'REVOKE USAGE ON SCHEMA auth FROM supabase_storage_admin;' || { echo "STOP exact usage revocation SQLSTATE=$(sqlstate "$WORK/policy-grant.log")"; return 1; }
   check_query postgres restored_storage_owner_auth_usage "SELECT NOT has_schema_privilege('supabase_storage_admin','auth','USAGE');" || return 1
+  acl_after=$(printf '%s\n' "$acl_sql" | psql_source) || return 1
+  [[ "$acl_before" == "$acl_after" ]] || { echo 'STOP ACL or role/owner/RLS baseline differs after narrow grant'; return 1; }
+  echo 'PASS restored effective ACL/owner/membership/RLS fingerprint after narrow grant'
   [[ "$rc" == 0 ]] || { echo "STOP exact Storage source policy still denied SQLSTATE=$(sqlstate "$probe")"; return 1; }
   echo "PASS exact Storage source policy transaction with narrowly scoped temporary Auth schema USAGE restored grantor=$grantor"
  fi

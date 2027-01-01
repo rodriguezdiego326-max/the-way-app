@@ -1,4 +1,4 @@
-9690b28337cd76ef305d43e6aa5e50bd220167f1fd19e5a43387e910910641de  ./README.md
+0659a7919fd8c8bef78ea1a1ab5d604b7e4eccbb43b07e191d1ee7d89ef6304a  ./README.md
 627088f1289c098ceb24b85ec3a0afe2f6c9c82a309baaac39095bc1f2b3e988  ./SOURCE-SHA256SUMS
 8968edc19d65c0276a35607a40794aa906f2b5ffb980c9a0cab0cbe8bc4aa205  ./VENDOR-SHA256SUMS
 05971d547f21216ec85731cb03f7b4d12225f30c3eda12aa544e12b35aec7957  ./build-minimal-init.REVIEW-ONLY.py
@@ -6,16 +6,17 @@
 215c84cf681b6235b54f60ff720e098d9983225d60aea7524d6d2ee0ba11cabf  ./closureProgress.mjs
 db35b129932537cfaccd92df6b00918dd2c4b201d5eaa1f0debe0782fc6819de  ./controller.mjs
 cb4578d81d1a74f772e43b7e8b6e69597739d7e2bd939306e194c085a6eb3752  ./egress-admission.READ-ONLY.sql
+05732007142ce4d8f89fe35aaadf13e517a7a7f60ac964d8d5f2bd00bfc4c2fc  ./existing-policy-authority.REVIEW-ONLY.sh
 4a1cafc7c553f9959dd024eb3202cb47100a168e4254d6b6d4640fe70712bb0f  ./fixture-entrypoint-tail.sh
 6bd081b7247442fddcc9e9bd536a9c14880225793b4835c347aaf610754f8f8b  ./fixture.sql
 0e45698eaf5bdc7d026ebdcb445ae4019876b069aa891e2cfe7b69d27b8d651c  ./legacyStorageCleanup.mjs
-c6081a97207809a6d69e4da90d6bedf33a86ec49e1e2456f833ba2c5e60278ac  ./owner-admission.sh
+0f08a873935bdfa0245976ccbecff250705507d92039d561d9ce2d55a1f8f666  ./owner-admission.sh
 2964ab9864b4ef37ff8ce0d462ca25bfc0fc09c440d14e070daa5d2de6d65860  ./platform-standins.sql
 781bab7f9a18f79865af8758ab05097f4f268eaf7432ad7ec76436bc71085806  ./preload-filter.sh
 cf843392934cf6c79500b9797ae848bd8494205884a8e8b037dcad0b9c326f3c  ./pull-with-bounded-backoff.REVIEW-ONLY.sh
 dde8d897f41db3d7d6efcda583b0777c3b47c2b9eb1ff2fc9f950dc03d6b724d  ./pull_diagnostics.py
 7bab63ff2a83add9c495a52ba28fb4bed3f5201300d1e549f7ce1311a533fe5b  ./retry_after.py
-e3370d4eedce1dfa4bd5a3c1069e369d879b34cb86ab2edd836a3e3a06bae9bd  ./run.sh
+e9e6b94ce146e81e37d41aa31512605fa41e553ea350c3e8ec9f176a596f306f  ./run.sh
 327afcdf214826597d969f4327fbe8410c08bafc2bcdfdc5145a19db9f474526  ./source-parts/part-aa
 c9c0396aac646dcdc17fb2d8c186edac7cebdd383287f02bd0985b541f693a33  ./source-parts/part-ab
 14876353845034b142aed26526b7c088921e9b9eb10bfffdcd8ffdcc90b197e0  ./source-parts/part-ac
@@ -23,7 +24,7 @@ fecfab4ebfdeb721c97c07e745c256665c09f12399ffaad47b7d2f4cbe786fa9  ./source-parts
 b2ca8c87d62d0aea12601d8ccc6ac61a3c9c5d588a937c6a235d4dfa8fc320c3  ./source-parts/part-ae
 198d7379f1b24f1abf57b42d56af6f23dbbb15b3c38f84f390bf9accd03aff8c  ./split_source.py
 10efb00b092f09359b59c4a7137625110392373b6a88b71e12be1bf70df0b855  ./storage-owner.TEST-ONLY.sql
-5a16166534dbf09cd8f814f959dffb518478ce6f810467217d3c28b0f2439ec8  ./storage-policy-admission.sh
+5289ca8ed925b5d20463a0cbd6aa568416ccaa205e6ba126095e662a63cf3a3d  ./storage-policy-admission.sh
 9ed40f728afab8b8f0880eadf0cc89128df973a3e6d9616f50662ed4602cfbc1  ./storageApiAdapter.mjs
 692d6d898b2a336c0f1278f1a9c5aa45e29c93f09991b72c429c21145386fab0  ./test-backoff.sh
 bc5d9fede3b6a535ef4828a5b25bd435f29fd28b9498bf582b2fe3e76ff78adb  ./test_no_egress.py

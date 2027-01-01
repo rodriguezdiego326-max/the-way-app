@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # No repo, cloud, provider, Supabase or CI secret variables consumed.
-[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-registry-retry-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
+[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-existing-owner-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 sha256sum -c --quiet MANIFEST.sha256
@@ -16,6 +16,7 @@ declare -a OWN=()
 NET_CREATED=0; VOL_CREATED=0; STORE_CREATED=0
 cleanup(){
  local rc=$? cleanup_rc=0
+ if [[ "${count:-}" =~ ^[0-9]{1,3}$ ]]; then echo "SOURCE_REPLAY_COMPLETED $count/126"; fi
  trap - EXIT
  set +e
  for ((i=${#OWN[@]}-1;i>=0;i--)); do docker rm -fv "${OWN[i]}" >/dev/null 2>&1 || cleanup_rc=1; done
@@ -132,6 +133,7 @@ egress_guard post_service_migrations
 # The dedicated container has no default route and no published port. No target
 # project references, source credentials, production migration or live provider.
 source owner-admission.sh
+source existing-policy-authority.REVIEW-ONLY.sh
 source storage-policy-admission.sh
 if ! psql_source <platform-standins.sql >"$WORK/source.log" 2>&1; then echo "STOP inert platform admission SQLSTATE=$(sqlstate "$WORK/source.log")"; exit 1; fi
 if [[ "$(printf '%s\n' "SELECT to_regclass('vault.secrets') IS NULL;" | psql_source)" == t ]]; then

@@ -2,13 +2,13 @@ name: SOLAPATH isolated actual Auth Storage and concurrent closure
 on:
   push:
     branches:
-      - codex/core-registry-retry-http-fixture-20270101
+      - codex/core-existing-owner-http-fixture-20270101
     paths:
       - .github/workflows/core-actual-deletion.yml
 permissions: {}
 jobs:
   isolated-actual:
-    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/core-registry-retry-http-fixture-20270101' && github.event_name == 'push' && github.event.repository.private == false && github.run_attempt == 1
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/core-existing-owner-http-fixture-20270101' && github.event_name == 'push' && github.event.repository.private == false && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -23,10 +23,10 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(find .github/workflows -type f | wc -l)" = 1
-          echo "ccc1ee35a97e82f7ba4e180fb09e5c3a86e351c692b56821eb25d569ebf34715  MANIFEST.sha256" | sha256sum -c -
+          echo "dd83af5555b6a70559896ff91346055b2e5ce7a196a34a6f1b7cb8fa5de037bc  MANIFEST.sha256" | sha256sum -c -
           sha256sum -c --quiet MANIFEST.sha256
           sha256sum -c --quiet VENDOR-SHA256SUMS
-          bash -n run.sh owner-admission.sh preload-filter.sh fixture-entrypoint-tail.sh storage-policy-admission.sh pull-with-bounded-backoff.REVIEW-ONLY.sh test-backoff.sh
+          bash -n run.sh owner-admission.sh preload-filter.sh fixture-entrypoint-tail.sh storage-policy-admission.sh existing-policy-authority.REVIEW-ONLY.sh pull-with-bounded-backoff.REVIEW-ONLY.sh test-backoff.sh
           node --check controller.mjs
           node --check client.mjs
           PYTHONDONTWRITEBYTECODE=1 python3 test_pull_diagnostics.py
