@@ -6,7 +6,6 @@ CREATE SCHEMA IF NOT EXISTS cron;
 CREATE SCHEMA IF NOT EXISTS net;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 DO $$BEGIN IF NOT EXISTS(SELECT FROM pg_publication WHERE pubname='supabase_realtime') THEN EXECUTE 'CREATE PUBLICATION supabase_realtime';END IF;END$$;
-ALTER DATABASE postgres SET search_path TO public, extensions;
 SET search_path TO public, extensions;
 GRANT USAGE ON SCHEMA extensions TO anon,authenticated,service_role,postgres;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon,authenticated,service_role;

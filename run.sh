@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # No repo, cloud, provider, Supabase or CI secret variables consumed.
-[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-fullsource-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
+[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-owner-split-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 sha256sum -c --quiet MANIFEST.sha256
@@ -116,7 +116,7 @@ OWN+=("$DB_ID"); assert_container "$DB_ID" created; docker start "$DB_ID" >/dev/
 ready=0
 for i in $(seq 1 90); do if docker exec "$DB_ID" pg_isready -q -U postgres -h 127.0.0.1 -p 5432; then ready=1; break; fi; [[ "$(docker inspect -f '{{.State.Running}}' "$DB_ID")" == true ]] || break; sleep 2; done
 [[ "$ready" == 1 ]] || { echo 'STOP PostgreSQL startup'; exit 1; }
-psql_local(){ docker exec -i "$DB_ID" psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h /var/run/postgresql -U postgres -d postgres; }
+psql_local(){ docker exec -i "$DB_ID" psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h /var/run/postgresql -U postgres -d postgres; }
 [[ "$(printf '%s\n' "select current_database()='postgres' and inet_server_addr() is null and current_setting('server_version_num')::int/10000=17 and exists(select from pg_roles where rolname='supabase_auth_admin') and exists(select from pg_roles where rolname='supabase_storage_admin');" | psql_local)" == t ]]
 echo 'PASS native PostgreSQL 17 socket identity and service roles'
 get_ip(){ docker inspect "$1" | python3 -c 'import sys,json,ipaddress;c=json.load(sys.stdin)[0];a=ipaddress.ip_address(c["NetworkSettings"]["Networks"][sys.argv[1]]["IPAddress"]);assert a.version==4 and a.is_private and not a.is_loopback;print(a)' "$NETWORK"; }
@@ -138,23 +138,32 @@ echo 'PASS actual Auth and Storage schema empty, no cron'
 # Source-shaped replay on the real locally migrated Auth/Storage schemas.
 # The dedicated container has no default route and no published port. No target
 # project references, source credentials, production migration or live provider.
-psql_source(){ docker exec -i "$DB_ID" psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h /var/run/postgresql -U supabase_admin -d postgres; }
-if ! printf '%s\n' "SELECT current_user='supabase_admin' AND inet_server_addr() IS NULL AND (SELECT rolsuper FROM pg_roles WHERE rolname=current_user);" | psql_source >"$WORK/source-admin.log" 2>&1 || [[ "$(tr -d '\r\n' <"$WORK/source-admin.log")" != t ]]; then echo 'STOP source replay local privileged role unavailable'; exit 1; fi
-echo 'PASS synthetic local image superuser socket admission (not hosted authority)'
-if ! psql_source <platform-standins.sql >"$WORK/source.log" 2>&1; then echo 'STOP inert platform admission'; exit 1; fi
+source owner-admission.sh
+if ! psql_source <platform-standins.sql >"$WORK/source.log" 2>&1; then echo "STOP inert platform admission SQLSTATE=$(sqlstate "$WORK/source.log")"; exit 1; fi
 if [[ "$(printf '%s\n' "SELECT to_regclass('vault.secrets') IS NULL;" | psql_source)" == t ]]; then
- if ! psql_source <vault-standin.sql >"$WORK/source.log" 2>&1; then echo 'STOP inert vault creation'; exit 1; fi
+ if ! psql_source <vault-standin.sql >"$WORK/source.log" 2>&1; then echo "STOP inert vault creation SQLSTATE=$(sqlstate "$WORK/source.log")"; exit 1; fi
 fi
 mkdir "$WORK/source"
 cat source-parts/part-* | base64 -d | tar -xz -C "$WORK/source"
 ( cd "$WORK/source"; test "$(find . -type f -name '*.sql' | wc -l)" = 126; sha256sum -c --quiet "$ROOT/SOURCE-SHA256SUMS" )
+python3 split_source.py "$WORK/source" "$WORK/split"
 count=0
 while IFS= read -r f; do
- if ! { printf 'SET search_path TO public,extensions; SET client_min_messages=warning;
-'; cat "$f"; } | psql_source >"$WORK/source.log" 2>&1; then
-   code="$(grep -oE 'ERROR:  [0-9A-Z]{5}:' "$WORK/source.log" | head -1 | cut -d: -f2 | tr -d ' ' || true)"
-   echo "STOP SOURCE_REPLAY unit=$(basename "$f") completed=$count SQLSTATE=${code:-unclassified}"; exit 1
- fi
+ unit=$(basename "$f")
+ case "$unit" in
+   20261108150149_build134_sermon_transcripts_and_temp_audio.sql)
+     apply_source supabase_storage_admin "$WORK/split/storage-bucket.sql" "$unit:bucket"
+     apply_source postgres "$WORK/split/storage-app.sql" "$unit:app"
+     apply_source supabase_storage_admin "$WORK/split/storage-policies.sql" "$unit:policies"
+     check_query postgres source_storage_policies "SELECT count(*)=4 FROM pg_policy WHERE polrelid='storage.objects'::regclass AND polname IN ('select_own_transcription_temp_objects','insert_own_transcription_temp_objects','update_own_transcription_temp_objects','delete_own_transcription_temp_objects');"
+     ;;
+   20261205151257_communication_email_consent_unsubscribe_foundation.sql)
+     apply_source postgres "$WORK/split/auth-before.sql" "$unit:before"
+     auth_trigger "$unit"
+     apply_source postgres "$WORK/split/auth-after.sql" "$unit:after"
+     ;;
+   *) apply_source postgres "$f" "$unit";;
+ esac
  count=$((count+1))
  if [[ $((count%20)) = 0 ]]; then echo "SOURCE_REPLAY_PROGRESS $count/126"; fi
 done < <(find "$WORK/source" -maxdepth 1 -type f -name '*.sql' | sort)
@@ -163,14 +172,18 @@ done < <(find "$WORK/source" -maxdepth 1 -type f -name '*.sql' | sort)
 printf '%s\n' "GRANT USAGE ON SCHEMA private TO postgres; GRANT SELECT,INSERT,UPDATE,DELETE ON public.profiles,public.sermon_notes,private.welcome_email_jobs TO postgres; SELECT count(*) FROM pg_tables WHERE schemaname IN ('public','private');" | psql_source >"$WORK/source-rows.log"
 [[ "$(printf '%s\n' "SELECT NOT EXISTS(SELECT FROM cron.job WHERE active) AND to_regclass('private.welcome_email_jobs') IS NOT NULL AND to_regclass('public.sermon_notes') IS NOT NULL AND NOT EXISTS(SELECT FROM auth.users) AND NOT EXISTS(SELECT FROM storage.objects);" | psql_source)" == t ]]
 echo 'PASS FULL_SOURCE_SCHEMA_REPLAY_ON_ACTUAL_AUTH_STORAGE_126 (sanitized source; not all private review overlays)'
-psql_local <fixture.sql >/dev/null
+if ! psql_local <fixture.sql >"$WORK/fixture.log" 2>&1; then echo "STOP native synthetic control schema SQLSTATE=$(sqlstate "$WORK/fixture.log")"; exit 1; fi
+if [[ "$added_ref" == 1 ]]; then
+  echo "REVOKE REFERENCES(id) ON auth.users FROM postgres;" | psql_owner supabase_auth_admin >"$WORK/owner-op"
+  check_query postgres restored_auth_fk_grant "SELECT NOT has_column_privilege(current_user,'auth.users','id','REFERENCES');"
+fi
 echo "PASS native synthetic control schema installed"
 # Actual storage objects is owned by supabase_storage_admin, not postgres in
 # this pinned image. Do not elevate postgres or any ordinary service role,
 # and do not ALTER the already-enabled RLS setting. Verify owner first.
 [[ "$(printf '%s\n' "SELECT r.rolname||':'||c.relrowsecurity::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='storage' AND c.relname='objects';" | psql_local)" == supabase_storage_admin:true ]]
 echo 'PASS verified actual Storage table owner and existing RLS'
-docker exec -i "$DB_ID" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U supabase_storage_admin -d postgres' <storage-owner.TEST-ONLY.sql >/dev/null
+docker exec -i "$DB_ID" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U supabase_storage_admin -d postgres' <storage-owner.TEST-ONLY.sql >/dev/null
 echo 'PASS isolated test-only closure schema plus actual storage-owner policy/trigger installed'
 AID=$(docker create "${common[@]}" --name "$AUTH" --env-file "$WORK/auth.env" "$AUTH_IMAGE"); OWN+=("$AID"); assert_container "$AID" created; docker start "$AID" >/dev/null; assert_container "$AID" running; route_guard "$AID"
 SID=$(docker create "${common[@]}" --name "$STORAGE" --env-file "$WORK/storage.env" "$STORAGE_IMAGE"); OWN+=("$SID"); assert_container "$SID" created; docker start "$SID" >/dev/null; assert_container "$SID" running; route_guard "$SID"

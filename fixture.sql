@@ -40,7 +40,7 @@ CREATE FUNCTION fixture.guard_personal() RETURNS trigger LANGUAGE plpgsql VOLATI
  RETURN NEW;
 END$$;
 CREATE TRIGGER fixture_personal_guard BEFORE INSERT OR UPDATE ON fixture.personal FOR EACH ROW EXECUTE FUNCTION fixture.guard_personal();
-INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('sermon-transcription-temp','sermon-transcription-temp',false,26214400,ARRAY['audio/mp4']) ON CONFLICT(id) DO NOTHING;
+-- Actual source bucket already created by exact Storage owner; no duplicate write here.
 -- Actual Storage API has role-scoped RLS. Service-role bypass of RLS is
 -- covered for I/U by a path-bound transaction trigger; ordinary owner reads
 -- and deletes are denied after fence. Only provider cleanup service deletes.
@@ -117,7 +117,7 @@ CREATE FUNCTION fixture.claim_auth(o uuid,c uuid,s uuid,f uuid) RETURNS boolean 
  UPDATE fixture.closure SET auth_claimed=true WHERE owner=o AND cid=c AND sid=s AND finalizer=f AND state='auth_authorized' AND NOT auth_claimed; RETURN FOUND;
 END$$;
 CREATE FUNCTION fixture.observe_final(o uuid,c uuid,s uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$BEGIN
- IF EXISTS(SELECT FROM auth.users WHERE id=o) OR EXISTS(SELECT FROM auth.sessions WHERE user_id=o) OR EXISTS(SELECT FROM auth.identities WHERE user_id=o) OR EXISTS(SELECT FROM fixture.personal WHERE owner=o) OR EXISTS(SELECT FROM public.profiles WHERE id=o) OR EXISTS(SELECT FROM public.sermon_notes WHERE profile_id=o) OR EXISTS(SELECT FROM private.welcome_email_jobs WHERE user_id=o) OR EXISTS(SELECT FROM storage.objects z WHERE z.owner=o OR z.owner_id=o::text OR split_part(z.name,'/',1)=o::text) THEN RETURN false; END IF;
+ IF EXISTS(SELECT FROM auth.users WHERE id=o) OR EXISTS(SELECT FROM auth.sessions WHERE user_id=o) OR EXISTS(SELECT FROM auth.identities WHERE user_id=o) OR EXISTS(SELECT FROM auth.refresh_tokens WHERE user_id::text=o::text) OR EXISTS(SELECT FROM fixture.personal WHERE owner=o) OR EXISTS(SELECT FROM public.profiles WHERE id=o) OR EXISTS(SELECT FROM public.sermon_notes WHERE profile_id=o) OR EXISTS(SELECT FROM private.welcome_email_jobs WHERE user_id=o) OR EXISTS(SELECT FROM storage.objects z WHERE z.owner=o OR z.owner_id=o::text OR split_part(z.name,'/',1)=o::text) THEN RETURN false; END IF;
  UPDATE fixture.closure SET state='confirmed',final_seen=true WHERE owner=o AND cid=c AND sid=s AND state='auth_authorized' AND storage_seen AND data_seen AND auth_claimed; RETURN FOUND;
 END$$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA fixture FROM PUBLIC,anon,authenticated,service_role;

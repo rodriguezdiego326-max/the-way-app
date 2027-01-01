@@ -158,6 +158,7 @@ try{
  const a=await account(),b=await account();
  truth("SELECT count(*)=2 AND count(DISTINCT id)=2 FROM auth.users WHERE id IN ("+selectOwner(a)+','+selectOwner(b)+');','auth users positive');
  truth("SELECT count(*)=2 FROM auth.sessions WHERE id IN ("+quoted(a.session)+','+quoted(b.session)+');','sessions positive');
+ truth("SELECT count(DISTINCT user_id)=2 FROM auth.refresh_tokens WHERE user_id IN ("+selectOwner(a)+','+selectOwner(b)+');','positive Auth refresh records');
  pass('two real Auth identities and bound persisted sessions');
  // Source application rows, including the actual source welcome trigger; no private production data.
  sql("INSERT INTO public.profiles(id,display_name,onboarding_completed) VALUES("+selectOwner(a)+",'Synthetic target',true),("+selectOwner(b)+",'Synthetic peer',true) ON CONFLICT(id) DO UPDATE SET onboarding_completed=true; INSERT INTO public.sermon_notes(profile_id,notes) VALUES("+selectOwner(a)+",'Synthetic target note'),("+selectOwner(b)+",'Synthetic peer note');",'source profile / sermon-note seed');
@@ -283,7 +284,10 @@ try{
  noSuccess(await api('auth','/user','GET',a.token),'deleted Auth identity token');
  noSuccess(await api('auth','/token?grant_type=password','POST',undefined,{email:a.email,password:a.password}),'deleted account password');
  noSuccess(await api('auth','/token?grant_type=refresh_token','POST',undefined,{refresh_token:a.refresh}),'deleted account refresh');
- truth('SELECT NOT EXISTS(SELECT FROM auth.users WHERE id='+selectOwner(a)+') AND NOT EXISTS(SELECT FROM auth.sessions WHERE user_id='+selectOwner(a)+') AND NOT EXISTS(SELECT FROM auth.identities WHERE user_id='+selectOwner(a)+');','independent auth rows absent');
+ truth('SELECT NOT EXISTS(SELECT FROM auth.users WHERE id='+selectOwner(a)+') AND NOT EXISTS(SELECT FROM auth.sessions WHERE user_id='+selectOwner(a)+') AND NOT EXISTS(SELECT FROM auth.identities WHERE user_id='+selectOwner(a)+') AND NOT EXISTS(SELECT FROM auth.refresh_tokens WHERE user_id='+selectOwner(a)+') AND EXISTS(SELECT FROM auth.refresh_tokens WHERE user_id='+selectOwner(b)+');','independent auth and refresh rows absent, peer preserved');
+ noSuccess(await read(a,0),'deleted stale JWT Storage read');
+ noSuccess(await upload(a,5,late),'deleted stale JWT Storage write');
+ truth("SELECT NOT EXISTS(SELECT FROM storage.objects WHERE name='"+name(a.owner,5)+"');",'deleted stale JWT metadata absent');
  check((await read(b,0)).bytes.equals(peerPayload)&&(await read(b,1)).bytes.equals(peerLate),'peer bytes still intact');
  ok(await api('auth','/user','GET',b.token),'peer still authenticates');
  check(fileCount()===2&&inventory(scope,lease).length===0,'independent post-Auth file and metadata integrity');
