@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# No repo, cloud, provider, Supabase or CI secret variables consumed.
+[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-actual-deletion-20261231 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+sha256sum -c --quiet MANIFEST.sha256
+sha256sum -c --quiet VENDOR-SHA256SUMS
+umask 077
+WORK=$(mktemp -d)
+LABEL="org.solapath.actual-closure=$GITHUB_RUN_ID"
+PREFIX="sp-actual-$GITHUB_RUN_ID"
+NETWORK="$PREFIX-net"; VOL="$PREFIX-dbvol"; STOREVOL="$PREFIX-files"
+DB="$PREFIX-db"; AUTH="$PREFIX-auth"; STORAGE="$PREFIX-storage"
+declare -a OWN=()
+NET_CREATED=0; VOL_CREATED=0; STORE_CREATED=0
+cleanup(){
+ local rc=$?
+ trap - EXIT
+ set +e
+ for ((i=${#OWN[@]}-1;i>=0;i--)); do docker rm -fv "${OWN[i]}" >/dev/null 2>&1 || rc=1; done
+ if [[ "$STORE_CREATED" == 1 ]]; then docker volume rm "$STOREVOL" >/dev/null 2>&1 || rc=1; fi
+ if [[ "$VOL_CREATED" == 1 ]]; then docker volume rm "$VOL" >/dev/null 2>&1 || rc=1; fi
+ if [[ "$NET_CREATED" == 1 ]]; then docker network rm "$NETWORK" >/dev/null 2>&1 || rc=1; fi
+ [[ -z "$(docker ps -a --filter "label=$LABEL" -q)" ]] || rc=1
+ if [[ "$STORE_CREATED" == 1 ]] && docker volume inspect "$STOREVOL" >/dev/null 2>&1; then rc=1; fi
+ if [[ "$VOL_CREATED" == 1 ]] && docker volume inspect "$VOL" >/dev/null 2>&1; then rc=1; fi
+ if [[ "$NET_CREATED" == 1 ]] && docker network inspect "$NETWORK" >/dev/null 2>&1; then rc=1; fi
+ rm -rf -- "$WORK"
+ if [[ "$rc" == 0 ]]; then echo 'PASS CLEANUP_PASS synthetic containers, volumes, network and private credentials retired'; else echo 'STOP trial failed; scoped cleanup attempted and checked'; fi
+ exit "$rc"
+}
+trap cleanup EXIT
+for c in "$DB" "$AUTH" "$STORAGE" "$AUTH-migrate" "$STORAGE-migrate"; do ! docker container inspect "$c" >/dev/null 2>&1 || exit 1; done
+! docker network inspect "$NETWORK" >/dev/null 2>&1 || exit 1
+! docker volume inspect "$VOL" >/dev/null 2>&1 || exit 1
+! docker volume inspect "$STOREVOL" >/dev/null 2>&1 || exit 1
+# Pinned digests previously executed in isolated native Auth and Storage trial.
+pull(){
+ local ref=$1
+ timeout 300 docker pull --platform linux/amd64 "$ref" >"$WORK/pull.log" 2>&1 || { echo 'STOP pinned image pull failed' >&2; return 1; }
+ [[ "$(docker image inspect "$ref" --format '{{.Os}}/{{.Architecture}}')" == linux/amd64 ]]
+ docker image inspect "$ref" --format '{{json .RepoDigests}}' | python3 -c 'import json,sys; assert sys.argv[1] in json.load(sys.stdin)' "$ref"
+ echo "PASS pinned official image digest $ref" >&2
+ printf '%s' "$ref"
+}
+PG_IMAGE=$(pull public.ecr.aws/supabase/postgres@sha256:965e2dfb5a23a0d6541b6106541e777b303656ebabd4e878746b189d550c0a66)
+AUTH_IMAGE=$(pull public.ecr.aws/supabase/gotrue@sha256:87db8c737af49a64236c461882ed3925f8b1e5c2c47176c64694dedc65153573)
+STORAGE_IMAGE=$(pull public.ecr.aws/supabase/storage-api@sha256:7c2baa572b6c75c5ba782ae3eef5762732b3905af83ae5202430fb0e02140cf2)
+docker network create --internal --ipv6=false --driver bridge --label "$LABEL" -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 -o com.docker.network.bridge.gateway_mode_ipv4=isolated "$NETWORK" >/dev/null
+NET_CREATED=1
+docker network inspect "$NETWORK" | python3 -c 'import json,sys;n=json.load(sys.stdin)[0];assert n["Internal"] and not n["EnableIPv6"] and n["Driver"]=="bridge" and n["Options"]["com.docker.network.bridge.gateway_mode_ipv4"]=="isolated" and not n["Containers"]'
+NET_ID=$(docker network inspect -f '{{.Id}}' "$NETWORK"); [[ "$NET_ID" =~ ^[a-f0-9]{64}$ ]]
+ip -j address show dev "br-${NET_ID:0:12}" | python3 -c 'import json,sys;a=json.load(sys.stdin);assert len(a)==1 and not a[0]["addr_info"]'
+echo 'PASS isolated internal bridge, no host address, no other endpoints'
+docker volume create --label "$LABEL" "$VOL" >/dev/null; VOL_CREATED=1
+python3 - "$WORK" <<'PY'
+from pathlib import Path
+import base64,hashlib,hmac,json,secrets,sys,time
+p=Path(sys.argv[1]); password=secrets.token_hex(32); jwt=secrets.token_hex(32); root=secrets.token_hex(32)
+def enc(o): return base64.urlsafe_b64encode(o).decode().rstrip("=")
+def key(role):
+    data=enc(json.dumps({"alg":"HS256","typ":"JWT"},separators=(",",":")).encode())+"."+enc(json.dumps({"role":role,"iss":"local-fixture","iat":int(time.time()),"exp":int(time.time())+7200},separators=(",",":")).encode())
+    return data+"."+enc(hmac.new(jwt.encode(),data.encode(),hashlib.sha256).digest())
+def put(name,lines): (p/name).write_text("\n".join(lines)+"\n")
+put("db.env",["POSTGRES_PASSWORD="+password,"POSTGRES_HOST=/var/run/postgresql","JWT_SECRET="+jwt,"JWT_EXP=3600","FIXTURE_ROOT_KEY="+root])
+put("auth.env",["API_EXTERNAL_URL=http://127.0.0.1:9999","GOTRUE_LOG_LEVEL=error","GOTRUE_DB_DRIVER=postgres","GOTRUE_SITE_URL=http://127.0.0.1:3000","GOTRUE_JWT_SECRET="+jwt,
+"GOTRUE_API_HOST=0.0.0.0","GOTRUE_API_PORT=9999","GOTRUE_DISABLE_SIGNUP=false","GOTRUE_JWT_ADMIN_ROLES=service_role","GOTRUE_JWT_AUD=authenticated","GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated","GOTRUE_JWT_EXP=900","GOTRUE_EXTERNAL_EMAIL_ENABLED=true","GOTRUE_EXTERNAL_PHONE_ENABLED=false","GOTRUE_MAILER_AUTOCONFIRM=true"])
+put("storage.env",["DB_INSTALL_ROLES=false","DB_MIGRATIONS_FREEZE_AT=","ANON_KEY="+key("anon"),"SERVICE_KEY="+key("service_role"),"PGRST_JWT_SECRET="+jwt,"FILE_SIZE_LIMIT=52428800","STORAGE_BACKEND=file","STORAGE_FILE_BACKEND_PATH=/mnt","TENANT_ID=stub","REGION=stub","GLOBAL_S3_BUCKET=stub","SERVER_HOST=0.0.0.0","SERVER_PORT=5000","ENABLE_MULTITENANT=false","ENABLE_IMAGE_TRANSFORMATION=false"])
+(p/"db.pass").write_text(password)
+(p/"service.key").write_text(key("service_role"))
+PY
+{
+ printf '%s\n' "set -eu" "cat <<'FIXTURE_INIT_SQL' > /etc/postgresql.schema.sql"
+ cat vendor/schema.sql vendor/webhook.sql vendor/_supabase.sql
+ printf '%s\n' 'FIXTURE_INIT_SQL' 'printf "%s\n" "$FIXTURE_ROOT_KEY" > /etc/postgresql-custom/pgsodium_root.key' "cat <<'FIXTURE_PG_CONF' >> /etc/postgresql/postgresql.conf" "cron.launch_active_jobs = off" "FIXTURE_PG_CONF" 'exec docker-entrypoint.sh postgres -D /etc/postgresql'
+} > "$WORK/entrypoint.sh"
+common=(--pull=never --network "$NETWORK" --dns 127.0.0.1 --label "$LABEL" --security-opt no-new-privileges:true)
+assert_container(){
+ docker container inspect "$1" | python3 -c '
+import json,sys
+c=json.load(sys.stdin)[0];net,label,phase=sys.argv[1:]
+h=c["HostConfig"]
+assert c["Config"]["Labels"].get("org.solapath.actual-closure")==label
+assert not h["Privileged"] and not h.get("CapAdd") and not h.get("PortBindings") and not h["PublishAllPorts"]
+assert h["NetworkMode"]==net and h["PidMode"]!="host" and h["IpcMode"]!="host"
+assert "no-new-privileges:true" in h["SecurityOpt"] and all(m["Type"]=="volume" for m in c["Mounts"])
+assert set(c["NetworkSettings"]["Networks"])=={net}
+assert all(not v for v in (c["NetworkSettings"]["Ports"] or {}).values())
+if phase=="running": assert c["State"]["Running"]
+' "$NETWORK" "$GITHUB_RUN_ID" "$2"
+}
+route_guard(){ docker exec "$1" cat /proc/net/route | awk 'NR>1 && $2=="00000000" {bad=1} END {exit bad?1:0}'; docker exec "$1" cat /proc/net/ipv6_route | awk '$1=="00000000000000000000000000000000" && $2=="00" && $NF!="lo" {bad=1} END {exit bad?1:0}'; }
+DB_ID=$(docker create "${common[@]}" --name "$DB" --env-file "$WORK/db.env" --mount "type=volume,source=$VOL,target=/var/lib/postgresql/data" --entrypoint /bin/sh "$PG_IMAGE" -c "$(cat "$WORK/entrypoint.sh")")
+OWN+=("$DB_ID"); assert_container "$DB_ID" created; docker start "$DB_ID" >/dev/null; assert_container "$DB_ID" running; route_guard "$DB_ID"
+ready=0
+for i in $(seq 1 90); do if docker exec "$DB_ID" pg_isready -q -U postgres -h 127.0.0.1 -p 5432; then ready=1; break; fi; [[ "$(docker inspect -f '{{.State.Running}}' "$DB_ID")" == true ]] || break; sleep 2; done
+[[ "$ready" == 1 ]] || { echo 'STOP PostgreSQL startup'; exit 1; }
+psql_local(){ docker exec -i "$DB_ID" psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h /var/run/postgresql -U postgres -d postgres; }
+[[ "$(printf '%s\n' "select current_database()='postgres' and inet_server_addr() is null and current_setting('server_version_num')::int/10000=17 and exists(select from pg_roles where rolname='supabase_auth_admin') and exists(select from pg_roles where rolname='supabase_storage_admin');" | psql_local)" == t ]]
+echo 'PASS native PostgreSQL 17 socket identity and service roles'
+get_ip(){ docker inspect "$1" | python3 -c 'import sys,json,ipaddress;c=json.load(sys.stdin)[0];a=ipaddress.ip_address(c["NetworkSettings"]["Networks"][sys.argv[1]]["IPAddress"]);assert a.version==4 and a.is_private and not a.is_loopback;print(a)' "$NETWORK"; }
+DB_IP=$(get_ip "$DB_ID"); DB_PASS=$(cat "$WORK/db.pass")
+printf 'GOTRUE_DB_DATABASE_URL=postgresql://supabase_auth_admin:%s@%s:5432/postgres\n' "$DB_PASS" "$DB_IP" >> "$WORK/auth.env"
+printf 'DATABASE_URL=postgresql://supabase_storage_admin:%s@%s:5432/postgres\n' "$DB_PASS" "$DB_IP" >> "$WORK/storage.env"; unset DB_PASS
+migrate(){
+ local name=$1 image=$2 envfile=$3 phase=$4 id rc; shift 4
+ id=$(docker create "${common[@]}" --name "$name" --env-file "$envfile" "$image" "$@")
+ OWN+=("$id"); assert_container "$id" created; docker start "$id" >/dev/null
+ rc=$(timeout 150 docker wait "$id") || { echo "STOP $phase migration timeout"; return 1; }
+ [[ "$rc" == 0 ]] || { echo "STOP $phase migration failure"; return 1; }
+ echo "PASS $phase actual schema migration"
+}
+migrate "$STORAGE-migrate" "$STORAGE_IMAGE" "$WORK/storage.env" Storage node dist/scripts/migrate-call.js
+migrate "$AUTH-migrate" "$AUTH_IMAGE" "$WORK/auth.env" Auth gotrue migrate
+[[ "$(printf '%s\n' "select to_regclass('auth.users') is not null and to_regclass('auth.sessions') is not null and to_regclass('storage.objects') is not null and to_regclass('cron.job') is null and not exists(select from auth.users) and not exists(select from storage.objects);" | psql_local)" == t ]]
+echo 'PASS actual Auth and Storage schema empty, no cron'
+psql_local <fixture.sql >/dev/null
+echo 'PASS isolated test-only closure schema and policies installed'
+AID=$(docker create "${common[@]}" --name "$AUTH" --env-file "$WORK/auth.env" "$AUTH_IMAGE"); OWN+=("$AID"); assert_container "$AID" created; docker start "$AID" >/dev/null; assert_container "$AID" running; route_guard "$AID"
+SID=$(docker create "${common[@]}" --name "$STORAGE" --env-file "$WORK/storage.env" "$STORAGE_IMAGE"); OWN+=("$SID"); assert_container "$SID" created; docker start "$SID" >/dev/null; assert_container "$SID" running; route_guard "$SID"
+AUTH_IP=$(get_ip "$AID")
+docker network inspect "$NETWORK" | python3 -c 'import sys,json; n=json.load(sys.stdin)[0]; assert set(n["Containers"])==set(sys.argv[1:])' "$DB_ID" "$AID" "$SID"
+docker cp client.mjs "$SID:/tmp/actual-closure-client.mjs"
+echo 'PASS live service containment, internal-only endpoints, no default route'
+[[ "$(docker exec "$SID" sh -c 'find /mnt -type f | wc -l' | tr -d ' ')" == 0 ]]
+# Only manually generated local credentials and validated container IDs/IPv4.
+node controller.mjs "$DB_ID" "$SID" "$AUTH_IP" "$WORK/service.key"
+echo 'ACTUAL_LOCAL_PROVIDER_TRIAL_PASS'

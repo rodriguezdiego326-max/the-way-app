@@ -1,0 +1,36 @@
+name: SOLAPATH isolated actual Auth Storage and concurrent closure
+on:
+  push:
+    branches:
+      - codex/core-actual-deletion-20261231
+    paths:
+      - .github/workflows/core-actual-deletion.yml
+permissions: {}
+jobs:
+  isolated-actual:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/core-actual-deletion-20261231' && github.event_name == 'push' && github.event.repository.private == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Fetch exact public test-only tree without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_EVENT_NAME" = push
+          git init .
+          git -c credential.helper= fetch --no-tags --depth=1 https://github.com/rodriguezdiego326-max/the-way-app.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(find .github/workflows -type f | wc -l)" = 1
+          echo "3f4c7f0c8b97fda37bf79e05f52dfd6fd25fa4ea0f5a4f49406d8d9eb1f8122a  MANIFEST.sha256" | sha256sum -c -
+          sha256sum -c --quiet MANIFEST.sha256
+          sha256sum -c --quiet VENDOR-SHA256SUMS
+          bash -n run.sh
+          node --check controller.mjs
+          node --check client.mjs
+      - name: One actual local provider and concurrent closure trial
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash run.sh
