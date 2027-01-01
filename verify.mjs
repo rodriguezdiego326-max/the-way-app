@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { strictCompare, checked } from './recovery-diagnostics.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const envPath = join(root, '.fixture.env');
@@ -200,8 +201,10 @@ function normalizeAcl(x){
   return x;
 }
 function compareLogical(expected,actual){
-  exact(normalizeAcl(expected.catalog),normalizeAcl(actual.catalog));
-  exact(expected.data,actual.data);
+  // The original comparison was a generic assertion. Report first structural
+  // mismatch location, without returning catalog values or fixture records.
+  strictCompare(normalizeAcl(expected.catalog),normalizeAcl(actual.catalog),'LOGICAL_CATALOG_EXACT');
+  strictCompare(expected.data,actual.data,'LOGICAL_SCOPED_DATA_EXACT');
 }
 const backups=new Map();
 const localDumpDir='/tmp/solapath-native-recovery';
@@ -223,16 +226,30 @@ function snapshot(name){
   console.log('NATIVE_SYNTHETIC_LOGICAL_BACKUP '+name+' bytes='+size+' sha256='+sum);
 }
 function restoreSnapshot(name,db){
-  const b=backups.get(name);requirePass(b&&['solapath_recovery_baseline','solapath_recovery_latest'].includes(db));
-  const actual=compose(['exec','-T','db','sha256sum',b.file]).split(/\s+/)[0];requirePass(actual===b.sum);
-  requirePass(sql("SELECT count(*) FROM pg_database WHERE datname='"+db+"';")==='0');
+  checked(['baseline','latest'].includes(name)&&['solapath_recovery_baseline','solapath_recovery_latest'].includes(db),'RESTORE_EXACT_SCOPE');
+  checked((name==='baseline'&&db==='solapath_recovery_baseline')||(name==='latest'&&db==='solapath_recovery_latest'),'RESTORE_NAME_PAIR');
+  const b=backups.get(name);checked(Boolean(b),'RESTORE_BACKUP_PRESENT');
+  stage='restore '+name+' verify original checksum';
+  const actual=compose(['exec','-T','db','sha256sum',b.file]).split(/\s+/)[0];
+  checked(actual===b.sum,'RESTORE_CHECKSUM_MATCH');
+  stage='restore '+name+' verify isolated fresh destination';
+  checked(sql("SELECT count(*) FROM pg_database WHERE datname='"+db+"';")==='0','RESTORE_DESTINATION_ABSENT');
+  stage='restore '+name+' create exact template0 destination';
   psql("CREATE DATABASE "+db+" OWNER postgres TEMPLATE template0;",'supabase_admin');
+  checked(sql("SELECT count(*) FROM pg_database WHERE datname='"+db+"' AND pg_get_userbyid(datdba)='postgres' AND datallowconn;")==='1','RESTORE_FRESH_DESTINATION_CREATED');
+  stage='restore '+name+' set isolated database search path';
   psql("ALTER DATABASE "+db+" SET search_path TO public,extensions;",'supabase_admin');
+  stage='restore '+name+' native pg_restore single transaction';
   compose(['exec','-T','db','pg_restore','-U','supabase_admin','--no-password','--exit-on-error','--single-transaction','--dbname='+db,b.file]);
-  requirePass(logicalSql(db,"SELECT current_setting('server_version_num');")==='170012');
-  requirePass(logicalSql(db,"SELECT count(*) FROM cron.job WHERE active;")==='0');
-  requirePass(logicalSql(db,"SELECT count(*) FROM pg_subscription;")==='0');
-  requirePass(logicalSql(db,"SELECT count(*) FROM vault.decrypted_secrets WHERE decrypted_secret IS NOT NULL;")==='0');
+  mark('NATIVE_PG_RESTORE_COMMAND_SUCCEEDED_'+name.toUpperCase());
+  stage='restore '+name+' verify version';
+  checked(logicalSql(db,"SELECT current_setting('server_version_num');")==='170012','RESTORE_ENGINE_VERSION');
+  stage='restore '+name+' verify no active scheduler rows';
+  checked(logicalSql(db,"SELECT count(*) FROM cron.job WHERE active;")==='0','RESTORE_NO_ACTIVE_CRON');
+  stage='restore '+name+' verify no subscriptions';
+  checked(logicalSql(db,"SELECT count(*) FROM pg_subscription;")==='0','RESTORE_NO_SUBSCRIPTIONS');
+  stage='restore '+name+' verify no provider secret values';
+  checked(logicalSql(db,"SELECT count(*) FROM vault.decrypted_secrets WHERE decrypted_secret IS NOT NULL;")==='0','RESTORE_NO_DECRYPTED_SECRETS');
 }
 function trialArgs(db='postgres'){
  return ['compose','-p',project,'--project-directory',root,'--env-file',envPath,'-f',join(root,'compose.yaml'),'exec','-T','db','psql','-X','-U','postgres','-d',db,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-qAt','-f','-'];
@@ -361,12 +378,6 @@ try{
   requirePass(/^[a-f0-9]{32}$/.test(baseDep));
   requirePass(lockTables.length===33);
   const beforeLogical=logicalFingerprint('postgres',false);
-  stage='native baseline dump and isolated logical restore';compose(['exec','-T','db','mkdir','-m','700',localDumpDir]);
-  snapshot('baseline');restoreSnapshot('baseline','solapath_recovery_baseline');
-  compareLogical(beforeLogical,logicalFingerprint('solapath_recovery_baseline',false));
-  structure(logicalJSON('solapath_recovery_baseline',catalogSelect+';'),false);
-  mark('NATIVE_PG_DUMP_PG_RESTORE_BASELINE_38_RELATIONS_5_ROUTINES_DATA_ACL_MATCH');
-  exact(full(),base);
   requirePass(/^[a-f0-9]{32}$/.test(md));mark('BASELINE_38_RELATIONS_FIVE_ROUTINES_AND_DATA_DIGESTS');
   const begin="BEGIN; SET LOCAL search_path=pg_catalog,public; SET LOCAL transaction_timeout='60s'; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='1s'; SET LOCAL idle_in_transaction_session_timeout='10s'; DO $$ BEGIN IF NOT pg_try_advisory_xact_lock(hashtextextended('solapath-core-moderation-first-install',721401)) THEN RAISE EXCEPTION 'advisory_lock_unavailable' USING ERRCODE='55P03'; END IF; END $$; LOCK TABLE ONLY auth.users IN SHARE ROW EXCLUSIVE MODE NOWAIT; LOCK TABLE "+lockTables.map(t=>'ONLY '+t).join(',')+" IN ACCESS EXCLUSIVE MODE NOWAIT;";
   const verifyLocks=`DO $$ BEGIN IF (SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid=l.relation JOIN pg_namespace n ON n.oid=c.relnamespace WHERE l.pid=pg_backend_pid() AND l.granted AND l.mode='AccessExclusiveLock' AND n.nspname||'.'||c.relname IN (${lockTables.map(t=>"'"+t+"'").join(',')}))<>33 OR NOT EXISTS(SELECT 1 FROM pg_locks WHERE pid=pg_backend_pid() AND relation='auth.users'::regclass AND mode='ShareRowExclusiveLock' AND granted) OR current_setting('transaction_timeout')<>'1min' OR current_setting('statement_timeout')<>'30s' OR current_setting('lock_timeout')<>'1s' OR current_setting('idle_in_transaction_session_timeout')<>'10s' OR current_setting('session_replication_role')<>'origin' THEN RAISE EXCEPTION 'native_lock_or_timeout_mismatch'; END IF; END $$;`;
@@ -385,6 +396,18 @@ try{
   stage='collision rollback';expectSqlFailure(begin+'CREATE TABLE private.safety_checks(id int);'+guard+body+'COMMIT;','exact_local_catalog_required');exact(full(),base);mark('PARTIAL_INSTALL_COLLISION_REJECTED_AND_ROLLED_BACK');
   stage='intentional late failure';expectSqlFailure(begin+guard+body+post+"DO $$ BEGIN RAISE EXCEPTION 'intentional_native_late_failure'; END $$; COMMIT;",'intentional_native_late_failure');exact(full(),base);mark('LATE_FAILURE_ROLLBACK_CATALOG_OIDS_DATA_EXACT');
   stage='successful full explicit rollback';sql(begin+guard+body+post+'ROLLBACK;');exact(full(),base);mark('SUCCESS_ROLLBACK_CATALOG_OIDS_DATA_EXACT');
+  // The isolated no-commit contention/rollback checks are independent of
+  // recovery. Do them first so evidence remains useful even if restore fails.
+  // No migration commit is attempted before this entire recovery gate passes.
+  stage='source baseline exact after contention and rollback';exact(full(),base);requirePass(depDigest()===baseDep);
+  stage='native baseline dump';compose(['exec','-T','db','mkdir','-m','700',localDumpDir]);
+  snapshot('baseline');restoreSnapshot('baseline','solapath_recovery_baseline');
+  stage='native baseline restored catalog/data fingerprint';
+  compareLogical(beforeLogical,logicalFingerprint('solapath_recovery_baseline',false));
+  stage='native baseline restored structural scope';
+  structure(logicalJSON('solapath_recovery_baseline',catalogSelect+';'),false);
+  mark('NATIVE_PG_DUMP_PG_RESTORE_BASELINE_38_RELATIONS_5_ROUTINES_DATA_ACL_MATCH');
+  stage='native baseline source unchanged after restore';exact(full(),base);
   stage='one disposable local commit with simulated lost acknowledgement';failedNative("SET application_name='solapath_fixture_commit_uncertain';"+begin+verifyLocks+guard+body+post+"COMMIT; SELECT pg_terminate_backend(pg_backend_pid());",/terminating connection due to administrator command/i);
   requirePass(sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='solapath_fixture_commit_uncertain';")==='0');
   const installed=full();structure(installed.cat,true);checkPermissions();exact(installed.data,base.data);mark('NATIVE_COMMIT_OBSERVED_BY_INDEPENDENT_READBACK_AFTER_SIMULATED_LOST_ACK_45_RELATIONS_38_ROUTINES_168_GRANTS');
@@ -445,7 +468,9 @@ try{
   stage='older restore cannot preserve recent reports';requirePass(logicalSql('solapath_recovery_baseline',"SELECT to_regclass('public.community_abuse_reports') IS NULL AND NOT EXISTS(SELECT 1 FROM public.shared_prayers WHERE id='"+postId+"');")==='t');
   mark('STALE_NATIVE_BASELINE_RESTORE_MISSING_NEW_MODERATION_AND_CONTENT');
   stage='native latest dump and isolated logical restore';snapshot('latest');restoreSnapshot('latest','solapath_recovery_latest');
-  const restored=logicalFingerprint('solapath_recovery_latest',true);compareLogical(afterLogical,restored);structure(restored.catalog,true);checkPermissions('solapath_recovery_latest');
+  stage='native latest restored catalog/data fingerprint';
+  const restored=logicalFingerprint('solapath_recovery_latest',true);compareLogical(afterLogical,restored);
+  stage='native latest restored structural scope and effective permissions';structure(restored.catalog,true);checkPermissions('solapath_recovery_latest');
   requirePass(restored.data['public.community_abuse_reports'][0]===2&&restored.data['private.safety_events'][0]===4&&restored.data['private.community_service_restrictions'][0]===1);
   mark('NATIVE_LATEST_LOGICAL_RESTORE_PRESERVES_ALL_SCOPED_DATA_ACL_REPORTS_AUDITS_RESTRICTION');
   stage='restored synthetic low assurance and restricted-write safeguards';
@@ -467,4 +492,4 @@ finally{
   try{if(envCreated)unlinkSync(envPath);if(dockerConfig)rmSync(dockerConfig,{recursive:true,force:true});requirePass(!existsSync(envPath));mark('SYNTHETIC_CREDENTIAL_FILE_RETIRED');}catch{cleaned=false;}
 }
 if(passed&&cleaned)console.log('SOLAPATH_NATIVE_RECOVERY_CONCURRENT_LOCKING_AND_SIGNED_SYNTHETIC_MODERATION_FULL_PASS; CLEANUP_PASS');
-else {console.log('SOLAPATH_NATIVE_POSTGRES_SIGNED_SYNTHETIC_AUTH_NOT_PASSED');process.exitCode=1;}
+else {console.log('SOLAPATH_NATIVE_RECOVERY_CONCURRENT_LOCKING_NOT_PASSED');process.exitCode=1;}

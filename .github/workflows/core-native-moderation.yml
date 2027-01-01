@@ -23,9 +23,10 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(find .github/workflows -type f | wc -l)" = 1
-          echo "2e8651e98c727d2ccab9649201f5b62c541474f7ddb7277def3483842ec8cf14  MANIFEST.sha256" | sha256sum -c -
+          echo "78ff20fab9ce25966d8a9603606358bda77afb8add0e1ffda0ee92ca1dd04745  MANIFEST.sha256" | sha256sum -c -
           sha256sum -c --quiet MANIFEST.sha256
           node --check verify.mjs
+          node --check recovery-diagnostics.mjs
           node verify.mjs --preflight
       - name: One isolated native PostgreSQL recovery and concurrent locking trial
         shell: bash
