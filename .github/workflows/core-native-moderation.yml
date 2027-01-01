@@ -1,0 +1,34 @@
+name: SOLAPATH isolated core native moderation qualification
+on:
+  push:
+    branches:
+      - codex/core-native-moderation-20261231
+    paths:
+      - .github/workflows/core-native-moderation.yml
+permissions: {}
+jobs:
+  native-synthetic:
+    if: github.repository == 'rodriguezdiego326-max/the-way-app' && github.ref == 'refs/heads/codex/core-native-moderation-20261231' && github.event_name == 'push' && github.event.repository.private == false && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Fetch exact public synthetic test snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_EVENT_NAME" = push
+          git init .
+          git -c credential.helper= fetch --no-tags --depth=1 https://github.com/rodriguezdiego326-max/the-way-app.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(find .github/workflows -type f | wc -l)" = 1
+          echo "6d7535180b251bba3dd58f4d9e27622b5848c1e1c251ab2accfee980d70c6bb9  MANIFEST.sha256" | sha256sum -c -
+          sha256sum -c --quiet MANIFEST.sha256
+          node --check verify.mjs
+          node verify.mjs --preflight
+      - name: One isolated native PostgreSQL and real signed synthetic Auth trial
+        shell: bash
+        run: |
+          set -euo pipefail
+          node verify.mjs
