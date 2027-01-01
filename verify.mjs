@@ -27,9 +27,9 @@ const compose = (args, input) => invoke(['compose','-p',project,'--project-direc
 const requirePass = (yes) => { if (!yes) throw new Error('assertion failed'); };
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 const images = {
-  db: 'public.ecr.aws/supabase/postgres:17.12.0.012',
-  auth: 'public.ecr.aws/supabase/gotrue:v2.200.0',
-  rest: 'public.ecr.aws/supabase/postgrest:v16.8'
+  db: 'public.ecr.aws/supabase/postgres:17.12.0.012@sha256:407e2a430da86b95e9bd135dc2fab113265a6074d9c64b20e4f098829c98f626',
+  auth: 'ghcr.io/supabase/gotrue:v2.200.0@sha256:b782026e322b3a6926c36cf2037b3d68e2a821f76e0c3fc5548d9cef47f395dd',
+  rest: 'ghcr.io/postgrest/postgrest:v16.8@sha256:5098cf05ce4a0fbbccff855f8d3c05238187db1698267e5d8af0281e24533337'
 };
 const AUTH='http://auth:9999', REST='http://rest:3000';
 const sha256 = b => createHash('sha256').update(b).digest('hex');
@@ -197,11 +197,21 @@ try{
   stage='anonymous public images and fresh resources';
   dockerConfig=mkdtempSync(join(tmpdir(),'solapath-docker-'));env.DOCKER_CONFIG=dockerConfig;
   requirePass(invoke(['context','show'])==='default'&&invoke(['info','--format','{{.OSType}}'])==='linux'&&!existsSync(envPath)&&labels());
-  for(const img of Object.values(images)){
-    invoke(['pull','--platform','linux/amd64',img]);
-    const dig=JSON.parse(invoke(['image','inspect',img,'--format','{{json .RepoDigests}}']));
-    requirePass(dig.some(x=>/^public\.ecr\.aws\/supabase\/[a-z]+@sha256:[a-f0-9]{64}$/.test(x)));
-    console.log('PUBLIC_IMAGE '+img+' '+dig.find(x=>x.startsWith('public.ecr.aws/supabase/')));
+  for(const [service,img] of Object.entries(images)){
+    stage='anonymous public image pull '+service;
+    console.log('IMAGE_PULL_BEGIN '+service+' '+img);
+    const pulled=spawnSync('docker',['pull','--platform','linux/amd64',img],{cwd:root,env,encoding:'utf8',timeout:360000,maxBuffer:4*1024*1024});
+    if(pulled.status!==0||pulled.error){
+      const msg=(pulled.stderr??'')+' '+(pulled.stdout??'');
+      const category=pulled.error?.code==='ETIMEDOUT'?'timeout':/manifest unknown|not found|no matching manifest/i.test(msg)?'manifest_unavailable':/toomanyrequests|rate limit|429/i.test(msg)?'rate_limited':/unauthorized|denied|403|401/i.test(msg)?'registry_denied':/TLS|certificate|connection|network|DNS/i.test(msg)?'transport':/no space left/i.test(msg)?'disk_space':'other';
+      console.log('IMAGE_PULL_FAILURE '+service+' '+category);
+      throw new Error('public image pull failed');
+    }
+    stage='pinned image identity and architecture '+service;
+    const o=JSON.parse(invoke(['image','inspect',img]))[0];
+    const expected=img.replace(/:[^/:@]+@sha256:/,'@sha256:');
+    requirePass(o.Os==='linux'&&o.Architecture==='amd64'&&o.RepoDigests?.includes(expected));
+    console.log('PUBLIC_IMAGE '+service+' '+expected);
   }
   jwtSecret=randomBytes(48).toString('hex');
   writeFileSync(envPath,'FIXTURE_DB_PASSWORD='+randomBytes(32).toString('hex')+'\nFIXTURE_JWT_SECRET='+jwtSecret+'\n',{flag:'wx',mode:0o600});envCreated=true;
@@ -292,7 +302,7 @@ try{
   requirePass(ok(rpc('owner_community_page',page,tc)).items.length===0);
   mark('INDEPENDENT_REVIEWER_CONFLICT_PRIVACY_NO_FALSE_ATTRIBUTION_REMOVAL_RESTRICTION_FOUR_AUDITS');
   passed=true;
-}catch(e){console.log('FAIL_STAGE '+stage);console.log('FAIL_CLASS '+(e?.name??'Error'));}
+}catch(e){console.log('FAIL_STAGE '+stage);console.log('FAIL_CLASS '+(e?.name??'Error'));const loc=String(e?.stack??'').match(/verify\.mjs:(\d+):(\d+)/);if(loc)console.log('FAIL_SOURCE_LINE '+loc[1]);}
 finally{
   try{if(own)compose(['down','--volumes','--remove-orphans','--timeout','10']);if(dockerConfig)requirePass(labels());cleaned=true;mark('SCOPED_CONTAINERS_NETWORK_VOLUMES_REMOVED');}catch{console.log('CLEANUP_NOT_VERIFIED');}
   try{if(envCreated)unlinkSync(envPath);if(dockerConfig)rmSync(dockerConfig,{recursive:true,force:true});requirePass(!existsSync(envPath));mark('SYNTHETIC_CREDENTIAL_FILE_RETIRED');}catch{cleaned=false;}

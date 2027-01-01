@@ -1,6 +1,6 @@
 services:
   db:
-    image: public.ecr.aws/supabase/postgres:17.12.0.012
+    image: public.ecr.aws/supabase/postgres:17.12.0.012@sha256:407e2a430da86b95e9bd135dc2fab113265a6074d9c64b20e4f098829c98f626
     pull_policy: never
     environment:
       POSTGRES_HOST: /var/run/postgresql
@@ -20,7 +20,7 @@ services:
       timeout: 5s
       retries: 30
   auth:
-    image: public.ecr.aws/supabase/gotrue:v2.200.0
+    image: ghcr.io/supabase/gotrue:v2.200.0@sha256:b782026e322b3a6926c36cf2037b3d68e2a821f76e0c3fc5548d9cef47f395dd
     pull_policy: never
     depends_on:
       db:
@@ -51,7 +51,7 @@ services:
       timeout: 5s
       retries: 30
   rest:
-    image: public.ecr.aws/supabase/postgrest:v16.8
+    image: ghcr.io/postgrest/postgrest:v16.8@sha256:5098cf05ce4a0fbbccff855f8d3c05238187db1698267e5d8af0281e24533337
     pull_policy: never
     depends_on:
       db:
