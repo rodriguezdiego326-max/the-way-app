@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # No repo, cloud, provider, Supabase or CI secret variables consumed.
-[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-no-egress-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
+[[ "${GITHUB_REPOSITORY:-}" == rodriguezdiego326-max/the-way-app && "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/codex/core-storage-policy-http-fixture-20270101 && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ ]]
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 sha256sum -c --quiet MANIFEST.sha256
@@ -152,6 +152,7 @@ egress_guard post_service_migrations
 # The dedicated container has no default route and no published port. No target
 # project references, source credentials, production migration or live provider.
 source owner-admission.sh
+source storage-policy-admission.sh
 if ! psql_source <platform-standins.sql >"$WORK/source.log" 2>&1; then echo "STOP inert platform admission SQLSTATE=$(sqlstate "$WORK/source.log")"; exit 1; fi
 if [[ "$(printf '%s\n' "SELECT to_regclass('vault.secrets') IS NULL;" | psql_source)" == t ]]; then
  if ! psql_source <vault-standin.sql >"$WORK/source.log" 2>&1; then echo "STOP inert vault creation SQLSTATE=$(sqlstate "$WORK/source.log")"; exit 1; fi
@@ -167,8 +168,7 @@ while IFS= read -r f; do
    20261108150149_build134_sermon_transcripts_and_temp_audio.sql)
      apply_source supabase_storage_admin "$WORK/split/storage-bucket.sql" "$unit:bucket"
      apply_source postgres "$WORK/split/storage-app.sql" "$unit:app"
-     apply_source supabase_storage_admin "$WORK/split/storage-policies.sql" "$unit:policies"
-     check_query postgres source_storage_policies "SELECT count(*)=4 FROM pg_policy WHERE polrelid='storage.objects'::regclass AND polname IN ('select_own_transcription_temp_objects','insert_own_transcription_temp_objects','update_own_transcription_temp_objects','delete_own_transcription_temp_objects');"
+     storage_policy_admission "$unit"
      ;;
    20261205151257_communication_email_consent_unsubscribe_foundation.sql)
      apply_source postgres "$WORK/split/auth-before.sql" "$unit:before"
