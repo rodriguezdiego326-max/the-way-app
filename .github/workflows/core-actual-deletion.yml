@@ -23,12 +23,13 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(find .github/workflows -type f | wc -l)" = 1
-          echo "11e4acfa5309a981d973825657a0d81a74465cab094f4c037248bbca79111880  MANIFEST.sha256" | sha256sum -c -
+          echo "429366b617914f2f1a8e7cf72fdbdbbce194b5427fe01f9900124b05139fdfc5  MANIFEST.sha256" | sha256sum -c -
           sha256sum -c --quiet MANIFEST.sha256
           sha256sum -c --quiet VENDOR-SHA256SUMS
           bash -n run.sh
           node --check controller.mjs
           node --check client.mjs
+          PYTHONDONTWRITEBYTECODE=1 python3 test_pull_diagnostics.py
       - name: One actual local provider and concurrent closure trial
         shell: bash
         run: |

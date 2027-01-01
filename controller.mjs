@@ -41,7 +41,11 @@ function api(base,route,method='GET',token,body,mime){
 const ok=(r,label)=>{check(r.status>=200&&r.status<300,label+' HTTP '+r.status);return r;};
 const missing=(r)=>r.status===404||(r.status===400&&String(r.json?.statusCode)==='404');
 const noSuccess=(r,label)=>check(r.status>=400&&r.status<600,label+' HTTP '+r.status);
-const fileCount=()=>Number(docker(['exec',storage,'sh','-c','find /mnt -type f | wc -l']));
+const fileCount=()=>{
+ const raw=docker(['exec',storage,'sh','-c','test -d /mnt || exit 1; files=$(find /mnt -type f) || exit 1; if [ -z "$files" ]; then echo 0; else printf "%s\n" "$files" | wc -l; fi']).trim();
+ if (!/^\d+$/.test(raw)) throw new Error('invalid backing file count');
+ return Number(raw);
+};
 const rpcArgs=s=>[s.owner,s.closure,s.session].map(quoted).join(',');
 const inventory=(s,l)=>j('fixture_observer','SELECT fixture.inventory('+rpcArgs(s)+','+quoted(l)+');');
 const observe=(f,s,l)=>role('fixture_observer','SELECT fixture.'+f+'('+rpcArgs(s)+(l?','+quoted(l):'')+');')==='t';

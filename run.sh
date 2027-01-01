@@ -36,17 +36,37 @@ for c in "$DB" "$AUTH" "$STORAGE" "$AUTH-migrate" "$STORAGE-migrate"; do ! docke
 ! docker volume inspect "$VOL" >/dev/null 2>&1 || exit 1
 ! docker volume inspect "$STOREVOL" >/dev/null 2>&1 || exit 1
 # Pinned digests previously executed in isolated native Auth and Storage trial.
+# Fresh anonymous client config; do not select any external Docker daemon.
+[[ -z "${DOCKER_HOST:-}" && -z "${DOCKER_CONTEXT:-}" ]]
+mkdir "$WORK/docker-config"
+export DOCKER_CONFIG="$WORK/docker-config"
+[[ "$(docker context show)" == default ]]
 pull(){
- local ref=$1
- timeout 300 docker pull --platform linux/amd64 "$ref" >"$WORK/pull.log" 2>&1 || { echo 'STOP pinned image pull failed' >&2; return 1; }
- [[ "$(docker image inspect "$ref" --format '{{.Os}}/{{.Architecture}}')" == linux/amd64 ]]
- docker image inspect "$ref" --format '{{json .RepoDigests}}' | python3 -c 'import json,sys; assert sys.argv[1] in json.load(sys.stdin)' "$ref"
+ local ref=$1 rc platform category
+ echo "CHECK pinned official image $ref" >&2
+ if timeout 300 docker pull --platform linux/amd64 "$ref" >"$WORK/pull.log" 2>&1; then
+   :
+ else
+   rc=$?
+   category=$(python3 pull_diagnostics.py "$rc" "$WORK/pull.log") || category=unclassified
+   echo "STOP pinned image pull ref=$ref category=$category exit=$rc" >&2
+   return 1
+ fi
+ if ! platform=$(docker image inspect "$ref" --format '{{.Os}}/{{.Architecture}}' 2>"$WORK/inspect.log") || [[ "$platform" != linux/amd64 ]]; then
+   echo "STOP pinned image platform verification ref=$ref" >&2
+   return 1
+ fi
+ if ! docker image inspect "$ref" --format '{{json .RepoDigests}}' 2>"$WORK/inspect.log" | python3 -c 'import json,sys; assert sys.argv[1] in json.load(sys.stdin)' "$ref" 2>"$WORK/digest.log"; then
+   echo "STOP pinned image digest verification ref=$ref" >&2
+   return 1
+ fi
  echo "PASS pinned official image digest $ref" >&2
  printf '%s' "$ref"
 }
 PG_IMAGE=$(pull public.ecr.aws/supabase/postgres@sha256:965e2dfb5a23a0d6541b6106541e777b303656ebabd4e878746b189d550c0a66)
 AUTH_IMAGE=$(pull public.ecr.aws/supabase/gotrue@sha256:87db8c737af49a64236c461882ed3925f8b1e5c2c47176c64694dedc65153573)
 STORAGE_IMAGE=$(pull public.ecr.aws/supabase/storage-api@sha256:7c2baa572b6c75c5ba782ae3eef5762732b3905af83ae5202430fb0e02140cf2)
+echo "PASS ALL_PINNED_IMAGES_AVAILABLE exact linux/amd64 digests"
 docker network create --internal --ipv6=false --driver bridge --label "$LABEL" -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 -o com.docker.network.bridge.gateway_mode_ipv4=isolated "$NETWORK" >/dev/null
 NET_CREATED=1
 docker network inspect "$NETWORK" | python3 -c 'import json,sys;n=json.load(sys.stdin)[0];assert n["Internal"] and not n["EnableIPv6"] and n["Driver"]=="bridge" and n["Options"]["com.docker.network.bridge.gateway_mode_ipv4"]=="isolated" and not n["Containers"]'
