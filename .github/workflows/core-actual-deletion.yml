@@ -23,7 +23,7 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(find .github/workflows -type f | wc -l)" = 1
-          echo "3f4c7f0c8b97fda37bf79e05f52dfd6fd25fa4ea0f5a4f49406d8d9eb1f8122a  MANIFEST.sha256" | sha256sum -c -
+          echo "babd99cc928b962081e65bbcd1c296f925c85d8d55548b92c6b783a0e17cb5b9  MANIFEST.sha256" | sha256sum -c -
           sha256sum -c --quiet MANIFEST.sha256
           sha256sum -c --quiet VENDOR-SHA256SUMS
           bash -n run.sh

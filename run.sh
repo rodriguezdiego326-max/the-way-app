@@ -15,19 +15,19 @@ DB="$PREFIX-db"; AUTH="$PREFIX-auth"; STORAGE="$PREFIX-storage"
 declare -a OWN=()
 NET_CREATED=0; VOL_CREATED=0; STORE_CREATED=0
 cleanup(){
- local rc=$?
+ local rc=$? cleanup_rc=0
  trap - EXIT
  set +e
- for ((i=${#OWN[@]}-1;i>=0;i--)); do docker rm -fv "${OWN[i]}" >/dev/null 2>&1 || rc=1; done
- if [[ "$STORE_CREATED" == 1 ]]; then docker volume rm "$STOREVOL" >/dev/null 2>&1 || rc=1; fi
- if [[ "$VOL_CREATED" == 1 ]]; then docker volume rm "$VOL" >/dev/null 2>&1 || rc=1; fi
- if [[ "$NET_CREATED" == 1 ]]; then docker network rm "$NETWORK" >/dev/null 2>&1 || rc=1; fi
- [[ -z "$(docker ps -a --filter "label=$LABEL" -q)" ]] || rc=1
- if [[ "$STORE_CREATED" == 1 ]] && docker volume inspect "$STOREVOL" >/dev/null 2>&1; then rc=1; fi
- if [[ "$VOL_CREATED" == 1 ]] && docker volume inspect "$VOL" >/dev/null 2>&1; then rc=1; fi
- if [[ "$NET_CREATED" == 1 ]] && docker network inspect "$NETWORK" >/dev/null 2>&1; then rc=1; fi
+ for ((i=${#OWN[@]}-1;i>=0;i--)); do docker rm -fv "${OWN[i]}" >/dev/null 2>&1 || cleanup_rc=1; done
+ if [[ "$STORE_CREATED" == 1 ]]; then docker volume rm "$STOREVOL" >/dev/null 2>&1 || cleanup_rc=1; fi
+ if [[ "$VOL_CREATED" == 1 ]]; then docker volume rm "$VOL" >/dev/null 2>&1 || cleanup_rc=1; fi
+ if [[ "$NET_CREATED" == 1 ]]; then docker network rm "$NETWORK" >/dev/null 2>&1 || cleanup_rc=1; fi
+ [[ -z "$(docker ps -a --filter "label=$LABEL" -q)" ]] || cleanup_rc=1
+ if [[ "$STORE_CREATED" == 1 ]] && docker volume inspect "$STOREVOL" >/dev/null 2>&1; then cleanup_rc=1; fi
+ if [[ "$VOL_CREATED" == 1 ]] && docker volume inspect "$VOL" >/dev/null 2>&1; then cleanup_rc=1; fi
+ if [[ "$NET_CREATED" == 1 ]] && docker network inspect "$NETWORK" >/dev/null 2>&1; then cleanup_rc=1; fi
  rm -rf -- "$WORK"
- if [[ "$rc" == 0 ]]; then echo 'PASS CLEANUP_PASS synthetic containers, volumes, network and private credentials retired'; else echo 'STOP trial failed; scoped cleanup attempted and checked'; fi
+ if [[ "$cleanup_rc" == 0 ]]; then echo 'PASS CLEANUP_PASS synthetic containers, volumes, network and private credentials retired'; else echo 'STOP cleanup incomplete'; rc=1; fi
  exit "$rc"
 }
 trap cleanup EXIT
@@ -116,7 +116,12 @@ migrate "$AUTH-migrate" "$AUTH_IMAGE" "$WORK/auth.env" Auth gotrue migrate
 [[ "$(printf '%s\n' "select to_regclass('auth.users') is not null and to_regclass('auth.sessions') is not null and to_regclass('storage.objects') is not null and to_regclass('cron.job') is null and not exists(select from auth.users) and not exists(select from storage.objects);" | psql_local)" == t ]]
 echo 'PASS actual Auth and Storage schema empty, no cron'
 psql_local <fixture.sql >/dev/null
-echo 'PASS isolated test-only closure schema and policies installed'
+# Actual storage objects is owned by supabase_storage_admin, not postgres in
+# this pinned image. Do not elevate postgres or any ordinary service role,
+# and do not ALTER the already-enabled RLS setting. Verify owner first.
+[[ "$(printf '%s\n' "SELECT r.rolname||':'||c.relrowsecurity::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='storage' AND c.relname='objects';" | psql_local)" == supabase_storage_admin:true ]]
+docker exec -i "$DB_ID" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h /var/run/postgresql -U supabase_storage_admin -d postgres' <storage-owner.TEST-ONLY.sql >/dev/null
+echo 'PASS isolated test-only closure schema plus actual storage-owner policy/trigger installed'
 AID=$(docker create "${common[@]}" --name "$AUTH" --env-file "$WORK/auth.env" "$AUTH_IMAGE"); OWN+=("$AID"); assert_container "$AID" created; docker start "$AID" >/dev/null; assert_container "$AID" running; route_guard "$AID"
 SID=$(docker create "${common[@]}" --name "$STORAGE" --env-file "$WORK/storage.env" "$STORAGE_IMAGE"); OWN+=("$SID"); assert_container "$SID" created; docker start "$SID" >/dev/null; assert_container "$SID" running; route_guard "$SID"
 AUTH_IP=$(get_ip "$AID")

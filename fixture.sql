@@ -10,7 +10,7 @@ CREATE ROLE fixture_eraser NOLOGIN;
 CREATE ROLE fixture_writer NOLOGIN;
 CREATE SCHEMA fixture;
 REVOKE ALL ON SCHEMA fixture FROM PUBLIC;
-GRANT USAGE ON SCHEMA fixture TO fixture_route,fixture_observer,fixture_eraser,fixture_writer,authenticated;
+GRANT USAGE ON SCHEMA fixture TO fixture_route,fixture_observer,fixture_eraser,fixture_writer,authenticated,supabase_storage_admin;
 CREATE TABLE fixture.closure(
  owner uuid PRIMARY KEY, sid uuid NOT NULL, cid uuid UNIQUE NOT NULL DEFAULT gen_random_uuid(), lease uuid UNIQUE NOT NULL DEFAULT gen_random_uuid(), receipt text UNIQUE NOT NULL CHECK(receipt~'^[a-f0-9]{64}$'),
  state text NOT NULL DEFAULT 'fenced' CHECK(state IN ('fenced','data_committed','auth_authorized','confirmed')),
@@ -44,8 +44,6 @@ INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) V
 -- Actual Storage API has role-scoped RLS. Service-role bypass of RLS is
 -- covered for I/U by a path-bound transaction trigger; ordinary owner reads
 -- and deletes are denied after fence. Only provider cleanup service deletes.
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-CREATE POLICY fixture_own_storage ON storage.objects FOR ALL TO authenticated USING(bucket_id='sermon-transcription-temp' AND split_part(name,'/',1)=auth.uid()::text AND fixture.actor_open()) WITH CHECK(bucket_id='sermon-transcription-temp' AND split_part(name,'/',1)=auth.uid()::text AND fixture.actor_open());
 CREATE FUNCTION fixture.guard_storage() RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
 DECLARE o uuid; p text;
 BEGIN
@@ -59,7 +57,6 @@ BEGIN
  IF NOT fixture.open_owner(o) THEN RAISE EXCEPTION 'closure pending' USING ERRCODE='42501'; END IF;
  RETURN NEW;
 END$$;
-CREATE TRIGGER fixture_storage_guard BEFORE INSERT OR UPDATE ON storage.objects FOR EACH ROW EXECUTE FUNCTION fixture.guard_storage();
 CREATE FUNCTION fixture.prepare(o uuid,s uuid,h text) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE x fixture.closure%ROWTYPE;
 BEGIN
@@ -119,7 +116,8 @@ CREATE FUNCTION fixture.observe_final(o uuid,c uuid,s uuid) RETURNS boolean LANG
  UPDATE fixture.closure SET state='confirmed',final_seen=true WHERE owner=o AND cid=c AND sid=s AND state='auth_authorized' AND storage_seen AND data_seen AND auth_claimed; RETURN FOUND;
 END$$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA fixture FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION fixture.actor_open() TO authenticated;
+GRANT EXECUTE ON FUNCTION fixture.actor_open() TO authenticated,supabase_storage_admin;
+GRANT EXECUTE ON FUNCTION fixture.guard_storage() TO supabase_storage_admin;
 GRANT EXECUTE ON FUNCTION fixture.prepare(uuid,uuid,text),fixture.state(uuid,uuid,uuid),fixture.commit_data(uuid,uuid,uuid),fixture.authorize_auth(uuid,uuid,uuid) TO fixture_route;
 GRANT EXECUTE ON FUNCTION fixture.state(uuid,uuid,uuid),fixture.inventory(uuid,uuid,uuid,uuid),fixture.observe_storage(uuid,uuid,uuid,uuid),fixture.observe_data(uuid,uuid,uuid),fixture.observe_final(uuid,uuid,uuid) TO fixture_observer;
 GRANT EXECUTE ON FUNCTION fixture.claim_auth(uuid,uuid,uuid,uuid) TO fixture_eraser;
