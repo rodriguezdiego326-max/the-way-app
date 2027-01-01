@@ -16,7 +16,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const quoted=x=>{check(typeof x==='string'&&(uuid.test(x)||/^[a-f0-9]{64}$/.test(x)),'non-fixture data parameter');return "'"+x+"'";};
 const errCode=e=>String(e??'').match(/ERROR:\s+([0-9A-Z]{5}):/)?.[1]??'unclassified';
 const childEnv={PATH:process.env.PATH,HOME:process.env.HOME,LANG:'C.UTF-8'};
-const docker=(args,input)=>{const p=spawnSync('docker',args,{input,encoding:'utf8',env:childEnv,timeout:30000,maxBuffer:4*1024*1024});if(p.status!==0||p.error)throw new FixtureFailure('fixture command '+errCode(p.stderr));return p.stdout.trim();};
+const docker=(args,input,label='fixture command')=>{const p=spawnSync('docker',args,{input,encoding:'utf8',env:childEnv,timeout:30000,maxBuffer:4*1024*1024});if(p.status!==0||p.error)throw new FixtureFailure(label+' exit '+String(p.status??'transport')+' SQLSTATE '+errCode(p.stderr));return p.stdout.trim();};
 function launch(args,input){
  return new Promise((resolve,reject)=>{
  const p=spawn('docker',args,{env:childEnv,stdio:['pipe','pipe','pipe']});let out='',err='',settled=false;
@@ -28,26 +28,34 @@ function launch(args,input){
  });
 }
 const psqlArgs=['exec','-i',db,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-h','/var/run/postgresql','-U','postgres','-d','postgres'];
-const sql=q=>docker(psqlArgs,q+'\n');
+const sql=(q,label='native admin SQL')=>docker(psqlArgs,q+'\n',label);
 const fixtureRoles=['fixture_route','fixture_observer','fixture_eraser','fixture_writer'];
 const privateRoleArgs=r=>{
  check(fixtureRoles.includes(r),'fixture role');
- return ['exec','-i',db,'sh','-c','PGPASSFILE="/tmp/actual-closure-$1.pgpass" exec stdbuf -oL -eL psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U "$1" -d postgres','fixture-login',r];
+ return ['exec','-i',db,'sh','-c','umask 077; PGPASSFILE="/tmp/actual-closure-$1.pgpass" exec psql -w -X -qAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -h 127.0.0.1 -U "$1" -d postgres','fixture-login',r];
 };
-const role=(r,q)=>docker(privateRoleArgs(r),q+'\n');
+const role=(r,q)=>docker(privateRoleArgs(r),q+'\n','native login/query '+r);
 const j=(r,q)=>JSON.parse(role(r,q));
 async function deny(r,q){const v=await launch(privateRoleArgs(r),q+'\n');check(v.code!==0&&v.sqlstate==='42501','real privilege must deny '+r+' SQLSTATE '+v.sqlstate);}
 const activeSessions=new Set();
 function session(r){
  const p=spawn('docker',privateRoleArgs(r),{env:childEnv,stdio:['pipe','pipe','pipe']});
- let out='',err='',result=null,error=false;
- const handle={p,send(q){check(!result&&!error,'native session already exited '+r+' '+(result?.sqlstate??'transport'));p.stdin.write(q+'\n');},async line(label,match,ms=15000){
+ let out='',err='',result=null,error=false,index=0;
+ const prefix='/tmp/actual-closure-handshake-'+randomUUID();
+ const handle={p,send(q){check(!result&&!error,'native session already exited '+r+' '+(result?.sqlstate??'transport'));p.stdin.write(q+'\n');},request(q){
+  check(!q.includes(';')&&!q.includes('\n'),'single handshake SQL');
+  const path=prefix+'-'+(++index);
+  // psql \g closes the query output; atomically publish only after close.
+  handle.send(q+'\n\\g '+path+'.tmp\n\\! mv '+path+'.tmp '+path);
+  return path;
+ },async read(path,label,match,ms=15000){
+  check(path.startsWith(prefix+'-')&&/^[-a-z0-9/]+$/.test(path),'private handshake path');
   const end=Date.now()+ms;
   while(Date.now()<end){
-   const i=out.indexOf('\n');
-   if(i>=0){const v=out.slice(0,i).trim();out=out.slice(i+1);check(match(v),label+' unexpected output');return v;}
+   const v=docker(['exec',db,'sh','-c','if [ -f "$1" ]; then cat "$1"; fi','fixture-handshake',path],undefined,'native handshake read');
+   if(v){check(match(v),label+' unexpected output');return v;}
    if(result||error)throw new FixtureFailure(label+' child exit '+(result?.code??'transport')+' SQLSTATE '+(result?.sqlstate??'unclassified'));
-   await sleep(25);
+   await sleep(80);
   }
   throw new FixtureFailure(label+' handshake timeout');
  },async finish(){
@@ -61,13 +69,13 @@ function session(r){
  p.on('error',()=>{error=true;activeSessions.delete(handle);});
  p.on('close',code=>{result={code,sqlstate:errCode(err)};activeSessions.delete(handle);});
  p.stdin.on('error',()=>{});
- handle.send("SET statement_timeout='24s'; SET idle_in_transaction_session_timeout='24s'; SELECT pg_backend_pid();");
+ handle.send("SET statement_timeout='24s'; SET idle_in_transaction_session_timeout='24s';");
+ handle.pidPath=handle.request("SELECT pg_backend_pid()");
  return handle;
 }
 async function admitNativeRoles(owner){
  // Reproduce old role-switch mode before any credential/role changes; retain only boolean and SQLSTATE.
- check(docker(['exec',db,'sh','-c','command -v stdbuf']).length>0,'line-buffered native psql available');
- const canSet=sql("SELECT pg_has_role(session_user,'fixture_writer','SET');");
+ const canSet=sql("SELECT pg_has_role(session_user,'fixture_writer','SET');","prior role SET capability catalog");
  check(['t','f'].includes(canSet),'old SET role catalog check');
  const prior=await launch(psqlArgs,"BEGIN; SET LOCAL ROLE fixture_writer; INSERT INTO fixture.personal(owner,body) VALUES("+quoted(owner)+",'permission-probe'); ROLLBACK;\n");
  console.log('DIAG prior writer SET role allowed='+canSet+' insert_rollback_exit='+String(prior.code)+' SQLSTATE='+prior.sqlstate);
@@ -75,9 +83,9 @@ async function admitNativeRoles(owner){
  if(canSet==='f') check(prior.code!==0&&prior.sqlstate==='42501','old SET role denial must agree with catalog');
  for(const r of fixtureRoles){
   const passphrase=randomBytes(32).toString('hex');
-  sql("ALTER ROLE "+r+" LOGIN PASSWORD '"+passphrase+"';");
+  sql("ALTER ROLE "+r+" LOGIN PASSWORD '"+passphrase+"';","enable isolated fixture login "+r);
   // Only synthetic private files inside the isolated database container, never CLI secret argument/log.
-  docker(['exec','-i',db,'sh','-c','umask 077; test ! -e "/tmp/actual-closure-$1.pgpass" && cat > "/tmp/actual-closure-$1.pgpass" && chmod 600 "/tmp/actual-closure-$1.pgpass"','fixture-passfile',r],"127.0.0.1:5432:postgres:"+r+":"+passphrase+"\n");
+  docker(['exec','-i',db,'sh','-c','umask 077; test ! -e "/tmp/actual-closure-$1.pgpass" && cat > "/tmp/actual-closure-$1.pgpass" && chmod 600 "/tmp/actual-closure-$1.pgpass"','fixture-passfile',r],"127.0.0.1:5432:postgres:"+r+":"+passphrase+"\n","private fixture passfile "+r);
   check(role(r,"SELECT current_user=session_user AND session_user='"+r+"' AND inet_server_addr()='127.0.0.1'::inet AND inet_client_addr()='127.0.0.1'::inet AND current_database()='postgres' AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR NOT rolcanlogin));")==='t','separate local login least privilege '+r);
   const wrong=await launch(['exec','-i',db,'sh','-c','PGPASSFILE=/dev/null PGPASSWORD=fixture-intentionally-invalid exec psql -w -X -qAt -h 127.0.0.1 -U "$1" -d postgres','fixture-negative',r],'SELECT 1;\n');
   check(wrong.code!==0,'wrong password must be rejected '+r);
@@ -167,23 +175,23 @@ try{
  const prepareArgs=[a.owner,a.session,rcpt].map(quoted).join(',');
  // Three authenticated persistent psql sessions; commits only after exact pg_locks evidence.
  const pre=session('fixture_writer');
- const prePid=Number(await pre.line('pre-writer PID',v=>/^\d+$/.test(v)));
- pre.send("BEGIN; INSERT INTO fixture.personal(owner,body) VALUES("+selectOwner(a)+",'before');\n\\echo PRE_INSERTED");
- await pre.line('pre-fence insert',v=>v==='PRE_INSERTED');
+ const prePid=Number(await pre.read(pre.pidPath,'pre-writer PID',v=>/^\d+$/.test(v)));
+ pre.send("BEGIN; INSERT INTO fixture.personal(owner,body) VALUES("+selectOwner(a)+",'before');");
+ await pre.read(pre.request("SELECT 'PRE_INSERTED'"),'pre-fence insert',v=>v==='PRE_INSERTED');
  truth(ownerLockQuery(a.owner,[prePid],true),'pre-writer exact owner lock granted');
  // Confirm independent connection cannot see uncommitted insert.
  truth("SELECT NOT EXISTS(SELECT FROM fixture.personal WHERE owner="+selectOwner(a)+");",'pre-fence row uncommitted');
- const closer=session('fixture_route'),closePid=Number(await closer.line('closure PID',v=>/^\d+$/.test(v)));
- closer.send("BEGIN; SET LOCAL lock_timeout='18s'; SELECT fixture.prepare("+prepareArgs+");\n\\echo CLOSURE_PREPARED");
+ const closer=session('fixture_route'),closePid=Number(await closer.read(closer.pidPath,'closure PID',v=>/^\d+$/.test(v)));
+ closer.send("BEGIN; SET LOCAL lock_timeout='18s';");
+ const resultPath=closer.request("SELECT fixture.prepare("+prepareArgs+")");
  await waitNative(ownerLockQuery(a.owner,[closePid],false),'closure waits on exact owner lock',closer);
  truth("SELECT "+prePid+"=ANY(pg_blocking_pids("+closePid+"));",'pre-writer actually blocks closer');
  pre.send("COMMIT;\n\\q");check((await pre.finish()).code===0,'pre-fence writer committed');
- const cid=await closer.line('closure result',v=>uuid.test(v));
- await closer.line('closure prepared handshake',v=>v==='CLOSURE_PREPARED');
+ const cid=await closer.read(resultPath,'closure result',v=>uuid.test(v));
  truth(ownerLockQuery(a.owner,[closePid],true),'closure exact owner lock granted');
  truth("SELECT count(*)=1 FROM fixture.personal WHERE owner="+selectOwner(a)+" AND body='before';",'pre-fence writer committed data');
  const scope={owner:a.owner,closure:cid,session:a.session};
- const writer=session('fixture_writer'),writerPid=Number(await writer.line('late writer PID',v=>/^\d+$/.test(v)));
+ const writer=session('fixture_writer'),writerPid=Number(await writer.read(writer.pidPath,'late writer PID',v=>/^\d+$/.test(v)));
  writer.send("BEGIN; SET LOCAL lock_timeout='18s'; INSERT INTO fixture.personal(owner,body) VALUES("+selectOwner(a)+",'late'); COMMIT;\n\\q");
  await waitNative(ownerLockQuery(a.owner,[writerPid],false),'late writer waits on exact owner lock',writer);
  truth("SELECT "+closePid+"=ANY(pg_blocking_pids("+writerPid+"));",'closer actually blocks late writer');
